@@ -33,6 +33,12 @@ const (
 	// wire value oauth rather than o_auth.
 	ReleasePointerKindOauth
 	ReleasePointerKindApplication
+	// ReleasePointerKindEmail pins a project's email settings revision
+	// (on-ramp.md §4).
+	ReleasePointerKindEmail
+	// ReleasePointerKindAuthorization pins a project's authorization model
+	// revision (docs/design/api/on-ramp.md §5).
+	ReleasePointerKindAuthorization
 )
 
 // ReleaseBrandingHandle is the handle every branding pointer carries. Branding
@@ -118,6 +124,27 @@ func ErrReleaseNoDefault() Error {
 	return newError(PrefixRelease.ErrorCodePrefix("no_default"), "the project has no primary deployment", nil, nil)
 }
 
+// LoginConfigConflictDetails names the login config version live when an
+// apply or undo that expected another was refused.
+type LoginConfigConflictDetails struct {
+	LiveVersion string `json:"live_version"`
+}
+
+// ErrLoginConfigConflict refuses an apply or undo whose expected_version is
+// not the version live, or one that raced another writer. Read the login
+// config again and apply the change on top of it.
+func ErrLoginConfigConflict(liveVersion string) Error {
+	return newError(PrefixRelease.ErrorCodePrefix("login_config_conflict"),
+		"login config: another change went live first; read the login config again and reapply",
+		LoginConfigConflictDetails{LiveVersion: liveVersion}, nil)
+}
+
+// ErrLoginConfigInvalid refuses a login config change that is not one,
+// such as removing a resource the live config does not hold.
+func ErrLoginConfigInvalid(message string) Error {
+	return ErrReleaseInvalid(nil, nil).WithMessage("login config: " + message)
+}
+
 // ReleasePointer pins one revision of one resource. Handle names the resource
 // and RevisionID the revision of it, so two revisions of the same resource
 // share a handle and cannot both appear in a release.
@@ -197,6 +224,8 @@ type ReleaseContent struct {
 	Policies        []*Policy
 	Branding        *Branding
 	OAuth           *OAuthSettings
+	Email           *EmailSettings
+	Authorization   *AuthorizationModel
 }
 
 // Pointers returns one pointer per revision, under the handle it declares,
@@ -237,6 +266,12 @@ func (c ReleaseContent) pointers() ([]ReleasePointer, error) {
 	}
 	if c.OAuth != nil {
 		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindOauth, Handle: ReleaseOAuthHandle, RevisionID: c.OAuth.ID})
+	}
+	if c.Email != nil {
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindEmail, Handle: ReleaseEmailHandle, RevisionID: c.Email.ID})
+	}
+	if c.Authorization != nil {
+		pointers = append(pointers, ReleasePointer{Kind: ReleasePointerKindAuthorization, Handle: ReleaseAuthorizationHandle, RevisionID: c.Authorization.ID})
 	}
 
 	for _, pointer := range pointers {

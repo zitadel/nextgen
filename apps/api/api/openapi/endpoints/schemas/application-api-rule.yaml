@@ -1,0 +1,38 @@
+title: ApplicationAPIRule
+description: One rule of an action.
+type: object
+required:
+  - name
+  - decide
+additionalProperties: false
+properties:
+  name:
+    type: string
+    pattern: ^[a-z0-9][a-z0-9_-]*$
+    x-zitadel-pattern-message: "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -"
+    maxLength: 64
+    description: The rule's name, unique in the action, recorded with every decision it makes.
+    examples:
+      - small
+  when:
+    type: string
+    minLength: 1
+    maxLength: 2048
+    description: |
+      A CEL expression over `context`, `caller` (`user_id`, `client_id`,
+      `delegated`, `scopes`) and `action` that must be true for the rule to
+      match. A rule without it always matches.
+    examples:
+      - context.amount <= 500
+  decide:
+    type: string
+    enum:
+      - allow
+      - deny
+      - ask
+    description: '`allow` lets the call run once, `deny` refuses it, and `ask` waits for people who hold `approver` on the API.'
+  approvals:
+    type: integer
+    minimum: 1
+    maximum: 10
+    description: How many people must approve, only with `decide` `ask`. Defaults to 1.

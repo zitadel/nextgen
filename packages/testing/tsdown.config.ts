@@ -28,7 +28,7 @@ export default defineConfig([
     deps: {
       neverBundle: [
         "@zitadel/api",
-        "@zitadel/cli",
+        "@zitadel/server",
         "@zitadel/config",
         "@playwright/test",
         /^vitest(\/|$)/,
@@ -50,7 +50,7 @@ export default defineConfig([
     clean: false,
     target: "es2022",
     deps: {
-      neverBundle: ["@zitadel/cli", "@playwright/test"],
+      neverBundle: ["@zitadel/server", "@playwright/test"],
       alwaysBundle: [/^@zitadel\/(api|config)(\/|$)/],
     },
   },

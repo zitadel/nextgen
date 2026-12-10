@@ -38,21 +38,16 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	// project's variables when it builds the authorize URL.
 	oidcConn.ClientID = "${{ GOOGLE_CLIENT_ID }}"
 	connection.Oidc = api.NewOptIdpConnectionOidc(oidcConn)
-	created := f.create(t, connection)
+	// The connection is live once set, so the variable it names needs a value first.
 	varsResp, err := f.client.SetVariables(t.Context(), api.UpdateVariablesRequest{
 		"GOOGLE_CLIENT_ID": api.NewVariableScalarVariableInput(api.NewStringVariableScalar("google-client")),
 	}, api.SetVariablesParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.VariablesByKind{}, varsResp, helpers.MustMarshal(t, varsResp))
-	// A deployment freezes the variables, so these need one of their own.
+	created := f.create(t, connection)
 
 	f.enableSSO(t)
-	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
-		FlowDefinition: ssoLoginFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, f.client, f.projectID(), ssoLoginFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)))
 
 	deployPrimary(t, string(f.projectID()))
 	createResp, err := f.client.CreateFlow(t.Context(), &api.CreateFlowRequest{

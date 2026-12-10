@@ -4,7 +4,6 @@ export * from "./defaults.js";
 export * from "./idp/index.js";
 export * from "./meta-schemas.js";
 export * from "./normalize.js";
-export * from "./readmes.js";
 export * from "./schemas.js";
 export * from "./template.js";
 export * from "./validation/index.js";

@@ -1,5 +1,6 @@
 get:
   operationId: getAuthAttempt
+  x-zitadel-surface: runtime
   x-zitadel-plane: app
   summary: Get an authentication attempt by ID
   description: |

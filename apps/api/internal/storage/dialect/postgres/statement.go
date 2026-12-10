@@ -30,8 +30,13 @@ type statements struct {
 	previewStatements
 	teamStatements
 	teamMembershipStatements
+	teamConnectionStatements
+	trustedIssuerStatements
 	tokenStatements
 	sessionStatements
+	destinationStatements
+	emailStatements
+	authorizationStatements
 	authAttemptStatements
 	userStatements
 	userPasswordStatements
@@ -46,6 +51,8 @@ type statements struct {
 	authRequestStatements
 	refreshGrantStatements
 	consentStatements
+	decisionStatements
+	delegationStatements
 	invitationStatements
 	resourceScopeStatements
 	searchEntryStatements
@@ -82,8 +89,13 @@ func newStatements(client queryExecutor) statements {
 		previewStatements:             newPreviewStatements(client),
 		teamStatements:                newTeamStatements(client),
 		teamMembershipStatements:      newTeamMembershipStatements(client),
+		teamConnectionStatements:      newTeamConnectionStatements(client),
+		trustedIssuerStatements:       newTrustedIssuerStatements(client),
 		tokenStatements:               newTokenStatements(client),
 		sessionStatements:             newSessionStatements(client),
+		destinationStatements:         newDestinationStatements(client),
+		emailStatements:               newEmailStatements(client),
+		authorizationStatements:       newAuthorizationStatements(client),
 		authAttemptStatements:         newAuthAttemptStatements(client),
 		userStatements:                newUserStatements(client),
 		userPasswordStatements:        newUserPasswordStatements(client),
@@ -98,6 +110,8 @@ func newStatements(client queryExecutor) statements {
 		authRequestStatements:         newAuthRequestStatements(client),
 		refreshGrantStatements:        newRefreshGrantStatements(client),
 		consentStatements:             newConsentStatements(client),
+		decisionStatements:            newDecisionStatements(client),
+		delegationStatements:          newDelegationStatements(client),
 		invitationStatements:          newInvitationStatements(client),
 		resourceScopeStatements:       newResourceScopeStatements(client),
 		searchEntryStatements:         newSearchEntryStatements(client),

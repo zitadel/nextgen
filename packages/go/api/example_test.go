@@ -24,6 +24,16 @@ func (projectSecret) SessionCookie(context.Context, api.OperationName) (api.Sess
 	return api.SessionCookie{}, ogenerrors.ErrSkipClientSecurity
 }
 
+// ClientBasic and ProjectBearer are skipped too: they are for an API's
+// backend asking for decisions and for a person answering an approval.
+func (projectSecret) ClientBasic(context.Context, api.OperationName) (api.ClientBasic, error) {
+	return api.ClientBasic{}, ogenerrors.ErrSkipClientSecurity
+}
+
+func (projectSecret) ProjectBearer(context.Context, api.OperationName) (api.ProjectBearer, error) {
+	return api.ProjectBearer{}, ogenerrors.ErrSkipClientSecurity
+}
+
 // The README's example: a client on a deployment's origin, authenticated
 // with a project secret, reading one project. The deployment here is a test
 // server answering that one operation, so the example runs offline.
@@ -31,7 +41,8 @@ func ExampleNew() {
 	deployment := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"id":"proj_123","name":"Example project","origins":[],`+
-			`"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","owning_team_id":"team_1"}`)
+			`"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","owning_team_id":"team_1",`+
+			`"claim":{"status":"claimed"}}`)
 	}))
 	defer deployment.Close()
 

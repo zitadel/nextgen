@@ -425,7 +425,7 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	status, body := bearerCall(t, token("project.write", "project.read"), http.MethodPost, invitations, viewer)
 	refused(t, status, body)
 
-	status, body = bearerCall(t, token("grant.create"), http.MethodPost, invitations, viewer)
+	status, body = approvedBearerCall(t, session, token("grant.create"), http.MethodPost, invitations, viewer)
 	require.Equal(t, http.StatusCreated, status, body)
 	var created struct {
 		ID string `json:"id"`
@@ -453,13 +453,16 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	replace := func(metadata string) string {
 		return `{"type":"project_member","project_member":{"relation":"viewer"},"replaces_invitation_id":"` + created.ID + `"` + metadata + `}`
 	}
-	status, body = bearerCall(t, token("grant.create", "grant.read"), http.MethodPost, invitations, replace(""))
+	// The approval opens before the operation's own checks
+	// (agent-authority.md §4), so the person approves and the call is still
+	// refused.
+	status, body = approvedBearerCall(t, session, token("grant.create", "grant.read"), http.MethodPost, invitations, replace(""))
 	refused(t, status, body)
-	status, body = bearerCall(t, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(""))
+	status, body = approvedBearerCall(t, session, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(""))
 	refused(t, status, body)
 	status, body = bearerCall(t, token("grant.read"), http.MethodGet, one, "")
 	require.Equal(t, http.StatusOK, status, "a refused replace leaves the original: "+body)
-	status, body = bearerCall(t, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(`,"metadata":{"name":"Ada"}`))
+	status, body = approvedBearerCall(t, session, token("grant.create", "grant.delete"), http.MethodPost, invitations, replace(`,"metadata":{"name":"Ada"}`))
 	require.Equal(t, http.StatusCreated, status, body)
 	require.NoError(t, json.Unmarshal([]byte(body), &created))
 	one = "/invitations/" + created.ID + "?project_id=" + project.ID

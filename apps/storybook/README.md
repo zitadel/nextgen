@@ -42,6 +42,7 @@ sit under `Orchestrator/`:
 | `Atoms/Button` | `<zl-button>` | `autodocs` |
 | `Atoms/Card` | `<zl-card>` | `autodocs` |
 | `Atoms/Checkbox` | `<zl-checkbox>` | `autodocs` |
+| `Atoms/Code` | `<zl-code>` | `autodocs` |
 | `Atoms/Icon` | `<zl-icon>` | `autodocs` |
 | `Atoms/Page Shell` | `<zl-page-shell>` | `autodocs` |
 | `Atoms/Pill` | `<zl-pill>` | `autodocs` |

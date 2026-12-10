@@ -29,6 +29,8 @@ type flowAuthRequestWorld struct {
 	// last consent stored.
 	remembered *domain.Consent
 	put        *domain.Consent
+	// delegations are the delegations created, in order.
+	delegations []*domain.Delegation
 	// events are the events written, in order.
 	events []*domain.Event
 	sut    *service.FlowAuthRequests
@@ -82,6 +84,12 @@ func newFlowAuthRequestWorld(t *testing.T) *flowAuthRequestWorld {
 			}
 			return w.remembered, nil
 		}).AnyTimes()
+	w.stmts.EXPECT().GetDelegation(gomock.Any(), "proj_1", gomock.Any()).Return(nil, database.NewNoRowFoundError(nil)).AnyTimes()
+	w.stmts.EXPECT().CreateDelegation(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, delegation *domain.Delegation) error {
+		delegation.ID = "dlg_1"
+		w.delegations = append(w.delegations, delegation)
+		return nil
+	}).AnyTimes()
 	w.stmts.EXPECT().PutConsent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, consent *domain.Consent) error {
 		stored := *consent
 		w.put = &stored

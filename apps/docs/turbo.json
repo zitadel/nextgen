@@ -3,8 +3,7 @@
   "extends": ["//"],
   "tasks": {
     // Turns the committed OpenAPI embed and its error YAML into .generated/,
-    // which lib/openapi.ts and lib/error-reference.ts import, plus the CLI's
-    // command reference (its reference test) and release notes (Changesets).
+    // which lib/openapi.ts and lib/error-reference.ts import.
     // Regenerate the embed (@zitadel/server#generate) before this when the OpenAPI
     // YAML changes.
     //
@@ -22,17 +21,13 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/apps/api/api/openapi/bundled/openapi.json",
         "$TURBO_ROOT$/apps/api/api/openapi/components/schemas/errors/**/*.yaml",
-        "$TURBO_ROOT$/apps/api/api/openapi/endpoints/**/*-error-response.yaml",
-        "$TURBO_ROOT$/apps/cli/command-reference.json",
-        "$TURBO_ROOT$/apps/cli/CHANGELOG.md"
+        "$TURBO_ROOT$/apps/api/api/openapi/endpoints/**/*-error-response.yaml"
       ],
       "outputs": [
         ".generated/openapi.mjs",
         ".generated/openapi.d.mts",
         ".generated/errors.mjs",
-        ".generated/errors.d.mts",
-        ".generated/cli.mjs",
-        ".generated/cli.d.mts"
+        ".generated/errors.d.mts"
       ]
     },
     // The API reference's TypeScript samples compile against the client

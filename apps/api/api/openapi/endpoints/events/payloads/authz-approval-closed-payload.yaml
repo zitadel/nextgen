@@ -1,0 +1,18 @@
+title: AuthzApprovalClosedPayload
+type: object
+description: |
+  Payload for `authz.approval.closed`: how an approval ended. The approval ID
+  is the event's `entity_id`, the decision ID its `correlation_id`.
+required:
+  - decision_id
+  - status
+properties:
+  decision_id:
+    type: string
+    description: The decision that waited for this approval.
+  status:
+    type: string
+    enum:
+      - granted
+      - declined
+      - expired

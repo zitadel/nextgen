@@ -1,5 +1,6 @@
 get:
   operationId: listMyConsents
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: List my consents
   description: |
@@ -65,6 +66,7 @@ get:
       $ref: listMyConsents-error-response.yaml
 delete:
   operationId: revokeMyConsents
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: Revoke all my consents
   description: |

@@ -45,6 +45,22 @@ type Config struct {
 	// the server's own (ADR 036, amendment of 2026-11-25). Nil, no request
 	// may name a resource.
 	PlatformAPI *ProtectedAPI
+	// APIs finds the APIs a customer project's login config declares. Nil,
+	// no customer project's request may name a resource.
+	APIs APIResolver
+	// AgentTokens issues the tokens of client_credentials and token
+	// exchange. Nil, neither grant is served.
+	AgentTokens AgentTokens
+	// Assertions and IssuerKeys serve the jwt-bearer grant with identity
+	// assertions (ID-JAG) of a project's trusted issuers. Nil, it is not
+	// served.
+	Assertions AssertionGrants
+	IssuerKeys IssuerKeys
+	// ApprovalClientID is the approval page's client on every project's
+	// issuer (docs/design/api/agent-authority.md §4), which must sign the
+	// person in afresh: a request of it without max_age=0 or prompt=login
+	// is refused. Empty, no client is held to that.
+	ApprovalClientID string
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -77,6 +93,13 @@ type opServer struct {
 	jwksMaxAge      time.Duration
 	platformAPI     *ProtectedAPI
 	platformLogin   string
+	apis            APIResolver
+	agentTokens     AgentTokens
+	assertions      AssertionGrants
+	issuerKeys      IssuerKeys
+	admission       Admission
+	publicBase      *url.URL
+	approvalClient  string
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -100,6 +123,13 @@ func New(cfg Config) *Handlers {
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,
 		platformLogin:   cfg.PlatformLoginPath,
+		apis:            cfg.APIs,
+		agentTokens:     cfg.AgentTokens,
+		assertions:      cfg.Assertions,
+		issuerKeys:      cfg.IssuerKeys,
+		admission:       cfg.Admission,
+		publicBase:      cfg.PublicBase,
+		approvalClient:  cfg.ApprovalClientID,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),

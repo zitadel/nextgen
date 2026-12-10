@@ -43,18 +43,21 @@ import {
   answeredStep,
   consentStep,
   doneStep,
+  forgotStep,
   identifierStep,
+  newPasswordStep,
   passkeyLoginStep,
   passkeySetupStep,
   passkeyUpsellStep,
   passwordStep,
-  recoverStep,
   registerPasskeyStep,
   registerPasswordStep,
   registerStep,
   registerSsoStep,
   ssoConflictStep,
   ssoRedirectStep,
+  totpStep,
+  verifyStep,
   type MockAuthRequest,
   flowClient,
 } from "./fixtures/login.js";
@@ -185,7 +188,10 @@ const STEP_PURPOSES: Partial<Record<FlowStepName, CreateFlow201StepPurpose>> = {
   register: "register",
   "register-password": "register",
   "register-sso": "register",
-  recover: "recovery",
+  verify: "register",
+  forgot: "recovery",
+  totp: "recovery",
+  new_password: "recovery",
 };
 
 /**
@@ -636,8 +642,14 @@ export function setupMockHandlers(
         );
       case "register-password":
         return withBranding(registerPasswordStep(input));
-      case "recover":
-        return withBranding(recoverStep(input));
+      case "verify":
+        return withBranding(verifyStep(input));
+      case "forgot":
+        return withBranding(forgotStep(input, snapshot.context.codeSent));
+      case "totp":
+        return withBranding(totpStep(input));
+      case "new_password":
+        return withBranding(newPasswordStep(input));
       case "password":
         return withBranding(passwordStep(input));
       case "passkey-upsell":
@@ -895,7 +907,8 @@ export function setupMockHandlers(
       if (
         routesByAccount &&
         (before === "register" || before === "register-password" || before === "register-sso") &&
-        after.value === "done" &&
+        // The password submit creates the user before its address is verified.
+        (after.value === "done" || after.value === "verify") &&
         createdEmail
       ) {
         authn.addAccount(createdEmail);

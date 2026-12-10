@@ -9,40 +9,6 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-func (h *Handler) PublishApplication(ctx context.Context, req *api.CreateApplicationRequest, params api.PublishApplicationParams) (api.PublishApplicationRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), applicationAccess, opWrite); err != nil {
-		return nil, err
-	}
-	document, err := req.Application.MarshalJSON()
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to encode application")
-	}
-	result, err := h.applicationService.CreateOrReviseRegistered(ctx, string(params.ProjectID), document, params.IdempotencyKey.Or(""))
-	if err != nil {
-		return nil, err
-	}
-	app, err := toAPIApplicationResponse(result.Application)
-	if err != nil {
-		return nil, err
-	}
-	resp := api.CreateApplicationResponse{
-		ID:         app.ID,
-		RevisionID: app.RevisionID,
-		Slug:       app.Slug,
-		Declared:   app.Declared,
-		CreatedAt:  app.CreatedAt,
-		UpdatedAt:  app.UpdatedAt,
-		Definition: app.Definition,
-	}
-	for _, secret := range result.Secrets {
-		resp.ClientSecrets = append(resp.ClientSecrets, api.ApplicationClientSecret{Client: secret.Slug, ClientID: secret.ClientID, Secret: secret.Secret})
-	}
-	if result.Created {
-		return new(api.PublishApplicationCreated(resp)), nil
-	}
-	return new(api.PublishApplicationOK(resp)), nil
-}
-
 func (h *Handler) GetApplication(ctx context.Context, params api.GetApplicationParams) (api.GetApplicationRes, error) {
 	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.ApplicationID, applicationAccess, opRead)
 	if err != nil {
@@ -60,9 +26,8 @@ func (h *Handler) GetApplication(ctx context.Context, params api.GetApplicationP
 }
 
 // RotateApplicationClientSecret gives a client of a registered application a
-// new secret. It is a write on the application, as publishing a revision is,
-// so it asks what publishApplication asks: the editor relation on the
-// project, which a retry of a publish already replaced a secret under.
+// new secret. It is a write on the application, as setting it in the login
+// config is, so it asks the editor relation on the project.
 func (h *Handler) RotateApplicationClientSecret(ctx context.Context, req *api.RotateClientSecretRequest, params api.RotateApplicationClientSecretParams) (api.RotateApplicationClientSecretRes, error) {
 	projectID := string(params.ProjectID)
 	if err := h.requireProjectAccess(ctx, projectID, applicationAccess, opWrite); err != nil {
@@ -155,7 +120,7 @@ func toAPIApplicationResponse(entity *domain.Application) (api.ApplicationRespon
 
 func applicationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
-	case domain.ErrApplicationNotFound().Code, domain.ErrApplicationClientNotFound().Code:
+	case domain.ErrApplicationNotFound().Code, domain.ErrApplicationClientNotFound().Code, domain.ErrApplicationAPINotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrApplicationClientSecretInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusUnauthorized, err)

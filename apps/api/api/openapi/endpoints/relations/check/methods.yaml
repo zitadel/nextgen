@@ -1,0 +1,38 @@
+post:
+  operationId: checkRelation
+  x-zitadel-surface: runtime
+  x-zitadel-read-only: true
+  summary: Check a relation
+  description: |
+    Answers whether a user or client holds a relation on an object, by the
+    project's own authorization model and the relations stored.
+
+    The app's backend calls it with HTTP Basic authentication as a client of
+    the project. It records nothing and writes no event, as an app may check
+    often; a check that should be on record goes through a decision, whose
+    rules call `allowed(relation, object)`.
+
+    Without a model the call answers `409 rln.no_model`; a relation or type
+    the model does not declare answers `400 rln.invalid`, and a check that
+    would read more than 256 times answers `400 rln.too_complex`. A token
+    Zitadel did not issue, or whose session or delegation ended, answers
+    `400 dec.token_invalid`.
+  tags:
+    - Relations
+  security:
+    - clientBasic: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: check-relation-request.yaml
+  responses:
+    '200':
+      description: The answer.
+      content:
+        application/json:
+          schema:
+            $ref: check-relation-response.yaml
+    default:
+      $ref: checkRelation-error-response.yaml

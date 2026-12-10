@@ -432,6 +432,8 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			pool := servicemocks.NewMockPool(ctrl)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
+			expectNoAppLinks(stmts)
+			expectNoConsent(stmts)
 			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 			keys := servicemocks.NewMockKeyService(ctrl)
 
@@ -496,7 +498,8 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			}
 			stmts.EXPECT().RedeemAuthRequestCode(gomock.Any(), "proj_1", domain.HashSecret(redeemCode)).Return(request, tt.redeemErr)
 			if request.ReleaseID != "" && tt.reach >= reachRelease {
-				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(release, tt.releaseErr)
+				// Read again for the lifetime of a token for an API.
+				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(release, tt.releaseErr).MinTimes(1).MaxTimes(2)
 			}
 			if tt.reach >= reachSession {
 				stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_1").Return(session, tt.sessionErr)
@@ -595,17 +598,17 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				"aud":       []any{"shop"},
 				"client_id": "shop",
 				"jti":       "tkn_1",
+				"sid":       "sess_1",
 			}
 			if request.Resource != "" {
 				want["aud"] = []any{request.Resource}
-				want[service.AccessTokenSessionClaim] = "sess_1"
 			}
-			wantPayload := `{"client_id":"shop"}`
+			wantPayload := `{"client_id":"shop","grant_type":"authorization_code"}`
 			if len(request.Scopes) > 0 {
 				want["scope"] = "read write"
-				wantPayload = `{"client_id":"shop","scopes":["read","write"]}`
+				wantPayload = `{"client_id":"shop","grant_type":"authorization_code","scopes":["read","write"]}`
 			}
-			assert.Equal(t, want, claims, "no nbf, sid only for an API, and scope only with stored scopes")
+			assert.Equal(t, want, claims, "no nbf, sid on every token of a session, and scope only with stored scopes")
 
 			require.Len(t, events, 1)
 			event := events[0]

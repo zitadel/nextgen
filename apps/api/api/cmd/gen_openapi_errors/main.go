@@ -306,6 +306,9 @@ func writeErrorResponses(
 		}
 		if endpoint.personToken {
 			errFuncs = append(errFuncs, personTokenErrors...)
+			if approvedOperations[endpoint.operationID] {
+				errFuncs = append(errFuncs, "domain.ErrAuthApprovalRequired")
+			}
 		}
 		errFuncs = slices.DeleteFunc(errFuncs, func(errFunc string) bool {
 			return slices.Contains(remappedErrors, errFunc)
@@ -991,6 +994,30 @@ var csrfErrors = []string{
 // names, before dispatch (ADR 036, amendment of 2026-11-25).
 var personTokenErrors = []string{
 	"domain.ErrAuthScopeInsufficient",
+}
+
+// approvedOperations let someone in or lock someone out: the security
+// handler answers an agent's call of one with the approval a person gives
+// first, before dispatch (agent-authority contracts §4). internal/api's
+// approvedOperations is the list it refuses; a test there holds the two
+// together.
+var approvedOperations = map[string]bool{
+	"addProjectOrigin":              true,
+	"createDestination":             true,
+	"createGrant":                   true,
+	"createInvitation":              true,
+	"createMyPersonalAccessToken":   true,
+	"createTeamMembership":          true,
+	"createUserPasskeyRegistration": true,
+	"deleteDestination":             true,
+	"deleteGrant":                   true,
+	"importUsers":                   true,
+	"removeProjectOrigin":           true,
+	"revokeDelegation":              true,
+	"rotateApplicationClientSecret": true,
+	"setTeamConnection":             true,
+	"setTeamTrustedIssuer":          true,
+	"setUserPassword":               true,
 }
 
 // acceptsBearer reports whether the operation lists the oauth2 scheme among

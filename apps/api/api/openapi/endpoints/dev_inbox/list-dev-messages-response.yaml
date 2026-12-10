@@ -1,0 +1,17 @@
+title: ListDevMessagesResponse
+description: A page of the project's dev inbox, newest first.
+type: object
+required:
+  - messages
+properties:
+  messages:
+    type: array
+    items:
+      $ref: dev-message.yaml
+  next_page_token:
+    description: |
+      Token to pass as `page_token` in the next request to fetch the following page.
+      Absent when there are no more results.
+    oneOf:
+      - $ref: ../../components/schemas/page-token.yaml
+      - type: 'null'

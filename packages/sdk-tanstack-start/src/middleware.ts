@@ -3,6 +3,7 @@ import type {
   ZitadelProxyRoute,
   ZitadelMiddlewareOptions,
   ZitadelServerConnection,
+  ZitadelVouching,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 
@@ -19,6 +20,7 @@ import {
   requiresProjectSecret,
   resolveSession,
   serializeSessionCookie,
+  vouchCreatedFlow,
 } from "@zitadel/sdk-core/middleware";
 
 /**
@@ -191,6 +193,8 @@ function buildUpstreamHeaders(
  * @param projectSecret - The project secret, sent only on the session handoff.
  * @param clientAddress - The direct client address to append to `X-Forwarded-For`.
  * @param proxyTimeoutMs - The upstream timeout in milliseconds.
+ * @param vouching - The app's vouch callback and client credentials, which vouch for the app's
+ *   signed-in user on a sign-in the widget starts ({@link vouchCreatedFlow}).
  * @returns The backend's answer, with the session cookie renamed for the browser.
  */
 async function proxyRequest(
@@ -202,6 +206,7 @@ async function proxyRequest(
   projectSecret: string | undefined,
   clientAddress: string | undefined,
   proxyTimeoutMs: number,
+  vouching: ZitadelVouching,
 ): Promise<Response> {
   const suffix = route.path;
   const target = `${joinURL(authUrl, suffix)}${url.search}`;
@@ -245,13 +250,25 @@ async function proxyRequest(
     upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
   }
 
-  const upstream = await fetch(target, {
-    method,
-    headers: upstreamHeaders,
-    body,
-    redirect: "manual",
-    signal: AbortSignal.timeout(proxyTimeoutMs),
-  });
+  const upstream = await vouchCreatedFlow(
+    await fetch(target, {
+      method,
+      headers: upstreamHeaders,
+      body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(proxyTimeoutMs),
+    }),
+    {
+      method,
+      path: suffix,
+      requestUrl: url,
+      requestHeaders: request.headers,
+      upstreamHeaders,
+      target,
+      timeoutMs: proxyTimeoutMs,
+    },
+    vouching,
+  );
 
   // The app's own request URL: the origin a proxied redirect may name, and the
   // base a relative one resolves against (the IdP callback's 303 needs it).
@@ -420,6 +437,11 @@ export async function handleZitadelRequest(
       projectSecret,
       clientAddress,
       proxyTimeoutMs,
+      {
+        vouch: options.vouch,
+        clientId: options.clientId || PROCESS_ENV.ZITADEL_CLIENT_ID,
+        clientSecret: options.clientSecret || PROCESS_ENV.ZITADEL_CLIENT_SECRET,
+      },
     );
     return { type: "proxy", response };
   }

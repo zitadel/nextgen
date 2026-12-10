@@ -52,6 +52,7 @@ func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitation
 		Type:                 domain.InvitationTypeProjectMember,
 		ProjectMember:        &domain.InvitationProjectMember{Relation: string(body.ProjectMember.Relation)},
 		ReplacesInvitationID: string(body.ReplacesInvitationID.Or("")),
+		Email:                body.Email.Or(""),
 	}
 	if metadata, ok := body.Metadata.Get(); ok {
 		input.Metadata = &domain.InvitationMetadata{Name: metadata.Name}
@@ -79,6 +80,10 @@ func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitation
 		ProjectMember: inv.ProjectMember,
 		Link:          created.Link,
 	})
+	if created.EmailDelivery != "" {
+		resp.CreateInvitationProjectMemberResponse.EmailDelivery = api.NewOptCreateInvitationProjectMemberResponseEmailDelivery(
+			api.CreateInvitationProjectMemberResponseEmailDelivery(created.EmailDelivery))
+	}
 	if v, ok := inv.CreatedByType.Get(); ok {
 		resp.CreateInvitationProjectMemberResponse.CreatedByType.SetTo(api.CreateInvitationProjectMemberResponseCreatedByType(v))
 	} else {

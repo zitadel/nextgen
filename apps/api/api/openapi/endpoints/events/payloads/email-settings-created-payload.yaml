@@ -1,0 +1,20 @@
+title: EmailSettingsCreatedPayload
+type: object
+description: |
+  Payload for `email_settings.created`: how the project sends mail. Secrets
+  are references to variables and never appear.
+required:
+  - provider
+  - from
+properties:
+  provider:
+    type: string
+    enum:
+      - resend
+      - smtp
+  from:
+    type: string
+  smtp_host:
+    type: string
+  smtp_port:
+    type: integer

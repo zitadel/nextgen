@@ -1,0 +1,66 @@
+---
+title: Add Zitadel to an app that has users
+description: Follow Shop, an app with its own users, as an agent adds Zitadel, vouches for signed-in users, imports the rest, lets store managers refund and goes live.
+---
+
+Most apps meet Zitadel with users already in them. This page follows Shop, the sample store in the repository (`apps/demo-shop`), from its own users table and sign-in form to a live project, with a coding agent doing the work and a person clicking only where a person must. Each step links to the guide that explains it.
+
+Shop starts with three customers in its own table: Ana (`u_8812`), Ben (`u_8813`) and Cara (`u_8814`), who also runs Shop's Downtown store. Their passwords are bcrypt hashes, and Shop finds each customer's orders by its own id.
+
+```mermaid
+flowchart TD
+  start["1. Agent creates a project, no account<br/>loopback origins only"] --> vouch
+  vouch["2. Ana connects Claude to Shop's MCP server<br/>Shop vouches: no second sign-in"] --> import
+  import["3. Agent imports Ben and Cara with their hashes<br/>Ben signs in with his old password, Cara resets hers by email"] --> relations
+  relations["4. Agent writes Shop's model and relations<br/>Cara refunds orders of her store only"] --> live
+  live["5. Agent adds shop.example.com<br/>403 claim.required, a person claims with a passkey"] --> done(("Shop is live"))
+```
+
+## 1. Start without an account
+
+The agent creates a project with no credential and only `localhost` origins, keeps the project secret in the app's git-ignored env file, and declares Shop's MCP server. Nobody signs up first. An unclaimed project serves loopback origins only. See [Connect an agent](/docs/guides/connect-an-agent).
+
+## 2. Vouch for a user who is signed in already
+
+Ana is signed in to Shop when she connects Claude to Shop's MCP server. Shop's server knows who she is, so it vouches for her through the SDK's `vouch` option: Zitadel links her by Shop's own id (`app:shop`), never asks for a password, and her token carries `app_sub`, which Shop's tools read as `caller.appUserId`. See [Sign in through your app](/docs/guides/existing-users#sign-in-through-your-app).
+
+```ts
+// apps/demo-shop/src/proxy.ts: shopVouch reads Shop's own session cookie,
+// and Shop's web client (named in the login config's vouch.clients) signs the vouch.
+return zitadelMiddleware(req, {
+  vouch: shopVouch,
+  clientId: process.env.ZITADEL_CLIENT_ID,
+  clientSecret: process.env.ZITADEL_CLIENT_SECRET,
+});
+```
+
+## 3. Import the rest with their passwords
+
+The agent calls `importUsers` with Shop's export: each user keeps Shop's id as the link, and the bcrypt hash travels as `encoded_hash`. Ben then signs in to Shop through Zitadel with the password he had. See [Bring your existing users](/docs/guides/existing-users).
+
+Cara forgot hers. The agent adds a flow with the `recovery` purpose whose first step mails a code (an `email_code` action) and whose last sets the new password (`on_success: set_password`). The code goes only to an address the user verified, and the import marked Shop's addresses verified with `email_verified`. An unclaimed project sends no mail: the message waits in the project's dev inbox, which `listDevMessages` reads while you test. Shop's sign-in page links "Forgot password?" to a page whose `<ZitadelLogin purpose="recovery">` runs the flow; Cara types the code into the code box and sets a new password.
+
+## 4. Let store managers refund their store's orders
+
+Shop keeps no list of who runs which store. The agent adds a model to the login config, writes who manages each store and which store took each order as relations, and gives Shop's `store_refund.create` action one rule that asks the model:
+
+```json
+{ "name": "store_manager", "when": "allowed(\"can_refund\", \"order:\" + context.order_id)", "decide": "allow" }
+```
+
+Cara may refund any customer's order at Downtown and nothing at Harbor; each decision records the relation it checked. See [Model who may do what in your app](/docs/guides/authorization-models).
+
+## 5. Go live
+
+The agent adds `https://shop.example.com`. Zitadel answers `403 claim.required` with a claim link, the person signs in with a passkey and claims the project, and the agent sends the same call again. See [Claim](/docs/concepts/project-team-user#claim).
+
+## Run the walkthrough
+
+The story harness in `apps/agent-e2e` runs each step as a journey (`journeys/onramp-*.yaml`) against a local server, with a real agent or, in solve mode, with the harness doing the agent's part:
+
+```bash
+cd apps/agent-e2e
+EVAL_AGENT=solve EVAL_JOURNEYS=onramp-4-store-managers npx vitest run tests/journey.eval.test.ts
+```
+
+The server needs `NEXTGEN_OAUTH_ENABLED=true` and `NEXTGEN_SERVER_PUBLIC_BASE` set to its own URL; the harness README lists the rest.

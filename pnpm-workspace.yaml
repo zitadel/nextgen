@@ -36,7 +36,6 @@ catalog:
   "@biomejs/biome": ^2.6.6
   "@clack/prompts": ^1.8.1
   "@custom-elements-manifest/analyzer": ^0.11.0
-  "@dagrejs/dagre": ^3.1.3
   "@edge-runtime/vm": ^5.0.0
   "@faker-js/faker": ^10.5.0
   '@fontsource/arimo': ^5.2.8
@@ -100,10 +99,10 @@ catalog:
   "@vitest/browser-playwright": ^4.1.12
   "@vitest/coverage-v8": ^4.1.12
   ajv: ^8.20.0
+  bcryptjs: ^3.0.3
   botid: ^1.5.12
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
-  cmdk: ^1.1.1
   cookie-parser: ^1.4.7
   culori: ^4.0.2
   dompurify: ^3.4.16
@@ -128,6 +127,9 @@ catalog:
   lucide-react: ^1.70.0
   marked: ^18.1.3
   memfs: ^4.80.0
+  # The docs' diagrams: ```mermaid blocks, drawn in the browser
+  # (apps/docs/components/mermaid.tsx).
+  mermaid: ^12.4.1
   msw: ^2.15.0
   msw-storybook-addon: ^3.0.3
   nanostores: ^1.5.5

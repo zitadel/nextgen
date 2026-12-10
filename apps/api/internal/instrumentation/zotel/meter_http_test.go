@@ -22,6 +22,14 @@ func (allowAll) HandleSessionCookie(ctx context.Context, _ oasapi.OperationName,
 	return ctx, nil
 }
 
+func (allowAll) HandleClientBasic(ctx context.Context, _ oasapi.OperationName, _ oasapi.ClientBasic) (context.Context, error) {
+	return ctx, nil
+}
+
+func (allowAll) HandleProjectBearer(ctx context.Context, _ oasapi.OperationName, _ oasapi.ProjectBearer) (context.Context, error) {
+	return ctx, nil
+}
+
 func (allowAll) HandleOAuth2(ctx context.Context, _ oasapi.OperationName, _ oasapi.OAuth2) (context.Context, error) {
 	return ctx, nil
 }

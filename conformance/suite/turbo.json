@@ -22,34 +22,12 @@
     "typecheck": {
       "dependsOn": ["^build"]
     },
-    // Rewrites a fixture from the built CLI's `setup`, by hand only: never
-    // cached, and no task depends on it.
-    "generate": {
-      "cache": false,
-      "outputs": [],
-      "dependsOn": ["@zitadel/cli#build", "@zitadel/server#build", "@zitadel/testing#build"]
-    },
-    // The drift check: regenerates into a temp dir and fails on any difference.
-    // Cached: its result is a function of the CLI build (the patchers and the
-    // framework CLI pins), the server it sets up against, the generator script
-    // and the fixture's files, as long as the pinned framework CLI writes the
-    // same files, which a fixture marked `generatorPinned: false` cannot
-    // promise; that one's check runs only nightly. The ci script names it
-    // beside `conformance`, not before it: a registry outage fails the check
-    // and still runs the lane. It sets the app up against its own port
-    // (`generatePort`), so the two run side by side.
-    "check-generate": {
-      "outputs": [],
-      "dependsOn": ["@zitadel/cli#build", "@zitadel/server#build", "@zitadel/testing#build", "@zitadel/conformance#typecheck"],
-      "env": ["ZITADEL_SERVER_BINARY"],
-      "passThroughEnv": ["CONFORMANCE_KEEP_WORK_DIR", "CONFORMANCE_UNPINNED"]
-    },
     // The shared spec against the committed app, on a fresh server and
     // project. Cached like the kit's other real-instance lanes; its key holds
     // the switches that change what it tests.
     "conformance": {
       "outputs": [],
-      "dependsOn": ["^build", "@zitadel/conformance#install-browsers", "@zitadel/conformance#typecheck", "@zitadel/cli#build", "@zitadel/server#build"],
+      "dependsOn": ["^build", "@zitadel/conformance#install-browsers", "@zitadel/conformance#typecheck", "@zitadel/server#build"],
       "env": ["ZITADEL_*", "NEXTGEN_*", "!ZITADEL_TELEMETRY*"],
       "passThroughEnv": ["ZITADEL_TELEMETRY*", "PLAYWRIGHT_*", "PWDEBUG", "DEBUG"]
     }

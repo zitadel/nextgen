@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
@@ -62,6 +63,10 @@ func (a *ProjectAdmission) Admit(ctx context.Context, projectID, origin string) 
 			return err
 		}
 		return domain.ErrInternal(err).WithMessage("failed to read the project")
+	}
+	// A project whose claim window ended unclaimed issues nothing.
+	if err := project.CheckRunning(time.Now()); err != nil {
+		return err
 	}
 	// A literal primary origin only: a preview or a wildcard is never an issuer.
 	if !slices.ContainsFunc(project.Origins, func(o domain.Origin) bool {

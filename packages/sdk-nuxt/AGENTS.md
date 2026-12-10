@@ -34,3 +34,5 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
 - `tsconfig.json` references the parts that `dev:prepare` (`nuxt-module-prepare`) generates in
   `.nuxt`; a task that loads it depends on `dev:prepare`. Never add a `declare module "#imports"`
   stub: it would replace Nuxt's.
+- The specs' `#imports` is the app's; type a Nitro-only name that a spec loads in the
+  augmentation `src/__tests__/stubs/nitro-imports.d.ts`.

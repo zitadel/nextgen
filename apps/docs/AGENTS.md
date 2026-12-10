@@ -36,7 +36,7 @@ MCP, `llms.txt`, Open Graph images, `.md` pages) live under `/docs` here.
   `proxy.ts` as an exclusion, or a request for Markdown gets a 404.
 - Keep `assetPrefix`; never switch to `basePath`, or the URLs in `llms.txt`,
   the Markdown and the MCP answers lose their `/docs`.
-- Link content by full path: `/docs/reference/cli`, not `/reference/cli`.
+- Link content by full path: `/docs/reference/api`, not `/reference/api`.
 - A route that serves text to download (`.md`, `llms-full.txt`,
   `openapi.json`) passes it through `absoluteDocsLinks` and sends `cdnCached`
   (`lib/absolute-links.ts`): it then runs per request, so the CDN must keep it.
@@ -69,7 +69,7 @@ MCP, `llms.txt`, Open Graph images, `.md` pages) live under `/docs` here.
 - Explain shared behaviour once and link to it; leave exhaustive parameters
   and errors to the generated operation pages.
 - Aim for sentences under 20 words; split compound clauses.
-- Write procedures in the imperative: "Run `zitadel deploy`".
+- Write procedures as what to ask the agent, then the operation it calls: "Ask for 20-character passwords; the agent calls `applyLoginConfig`".
 - Use sentence case for titles and headings; lead a task heading with its
   outcome: "Enable passkeys", not "How to configure passkey authentication".
 - State behaviour, defaults, limits and side effects, not adjectives:
@@ -83,7 +83,7 @@ MCP, `llms.txt`, Open Graph images, `.md` pages) live under `/docs` here.
   leave an instruction only in a live example, an image or another page.
 - Keep code blocks runnable; mark a placeholder `<like-this>`, never `...`.
 - Install with the npm dist-tag of the release the page documents; check it
-  with `npm view @zitadel/cli dist-tags`.
+  with `npm view @zitadel/sdk-next dist-tags`.
 
 ### Page types
 
@@ -112,13 +112,12 @@ else, such as a customer's backend or a SaaS product's tenants.
 | sign in, sign out | log in, log out |
 | ID (`id` only as a field name) | id in prose |
 | login component (`<zitadel-login>`) | widget, orchestrator |
-| local runtime | local server, local Zitadel, backend |
 | authentication attempt | auth attempt |
 | identity provider; IdP after first use | IDP |
 | for example | e.g. |
 | console | Console, management console |
 | project | tenant |
-| deploy | apply |
+| apply (a login config change) | deploy, publish, release |
 
 ## Content
 
@@ -136,10 +135,6 @@ else, such as a customer's backend or a SaaS product's tenants.
   YAML changes).
 - An API tag's page is prose and `<Operations />`, its operations from that
   document; give its folder no `meta.json`, so the sidebar keeps their order.
-- The CLI reference pages come from the CLI's `command-reference.json`
-  (`lib/cli-reference.ts`), which the CLI's reference test writes: change the
-  command, never the page ([`apps/cli/AGENTS.md`](../cli/AGENTS.md)). Its
-  release notes come from the CLI's `CHANGELOG.md`: fix an entry there.
 - The API reference's Errors page comes from the error schemas and each
   operation's error set (`lib/error-reference.ts`): change the server's errors,
   never the page ([`apps/api/api/openapi/AGENTS.md`](../api/api/openapi/AGENTS.md#error-codes)).
@@ -150,12 +145,10 @@ else, such as a customer's backend or a SaaS product's tenants.
   (`lib/source.ts`), never `getOpenAPIPageProps()` directly, which hands the
   client component the whole OpenAPI document.
 - `llms-full.txt` leaves out operations and webhooks, and its test fails on a
-  Markdown link to one: link prose to the section's page. Of the CLI's release
-  notes it carries the newest version only.
-- An operation's samples are its `@zitadel/api` call (`lib/sdk-sample.ts`),
-  its `zitadel` command (`x-zitadel-cli`, `lib/cli-sample.ts`) and cURL
-  (`components/api-page.tsx`); its Markdown repeats all three for the default
-  request (`lib/source.ts`).
+  Markdown link to one: link prose to the section's page.
+- An operation's samples are its `@zitadel/api` call (`lib/sdk-sample.ts`)
+  and cURL (`components/api-page.tsx`); its Markdown repeats both for the
+  default request (`lib/source.ts`).
 - `typecheck` compiles every sample against `@zitadel/api`
   (`scripts/sdk-samples.ts`). A new security scheme fails it until
   `lib/sdk-sample.ts` can authenticate with it.

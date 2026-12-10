@@ -57,6 +57,9 @@ func ValidateRelease(content ReleaseContent) error {
 	if err := validateReleaseReferencesClosed(content, pointers, documents); err != nil {
 		return err
 	}
+	if err := validateReleaseAPIIdentifiers(content); err != nil {
+		return err
+	}
 	if err := validateReleaseFlowDefinitions(content, documents); err != nil {
 		return err
 	}
@@ -88,6 +91,15 @@ func validateReleaseReferencesClosed(content ReleaseContent, pointers []ReleaseP
 					return errReleaseUnresolved(ReleasePointerKindFlowDefinition, flow.Name, "step "+step.Name+" sso_providers", slug)
 				}
 			}
+		}
+	}
+	for _, application := range content.Applications {
+		doc, err := ParseApplicationDocument(application.Document)
+		if err != nil {
+			return ErrInternal(err).WithMessage("failed to parse application")
+		}
+		if doc.Vouch != nil && doc.Vouch.Schema != "" && !included[key{ReleasePointerKindSchema, doc.Vouch.Schema}] {
+			return errReleaseUnresolved(ReleasePointerKindApplication, doc.Slug, "vouch.schema", doc.Vouch.Schema)
 		}
 	}
 	for _, schema := range content.Schemas {
@@ -135,6 +147,27 @@ func validateReleaseFlowDefinitions(content ReleaseContent, documents map[string
 				details = reason.Message
 			}
 			return ErrReleaseInvalid(details, err).WithMessage(fmt.Sprintf("%s %s: invalid", ReleasePointerKindFlowDefinition, flow.Name))
+		}
+	}
+	return nil
+}
+
+// validateReleaseAPIIdentifiers requires each API identifier to be declared
+// by one application of the release: the identifier is a token's audience,
+// so two APIs sharing one would take each other's tokens.
+func validateReleaseAPIIdentifiers(content ReleaseContent) error {
+	declaredBy := map[string]string{}
+	for _, application := range content.Applications {
+		doc, err := ParseApplicationDocument(application.Document)
+		if err != nil {
+			return ErrInternal(err).WithMessage("failed to parse application")
+		}
+		for _, api := range doc.APIs {
+			if other, ok := declaredBy[api.Identifier]; ok && other != doc.Slug {
+				return ErrReleaseInvalid(map[string]string{"identifier": api.Identifier}, nil).
+					WithMessage(fmt.Sprintf("%s %s: API identifier %s is declared by %s %s too", ReleasePointerKindApplication, doc.Slug, api.Identifier, ReleasePointerKindApplication, other))
+			}
+			declaredBy[api.Identifier] = doc.Slug
 		}
 	}
 	return nil

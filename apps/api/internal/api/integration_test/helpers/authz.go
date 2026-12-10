@@ -61,3 +61,21 @@ func (h *Harness) SeedOwningTeam(t testing.TB, projectID, teamID string) *domain
 	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), asgn))
 	return asgn
 }
+
+// SeedAPIApprover writes the approver grant createGrant writes for a user of
+// the project on the API with identifier api (agent-authority.md §3),
+// without the claim and approval that creating one over the API asks for.
+func (h *Harness) SeedAPIApprover(t testing.TB, projectID, api, userID string) *domain.AuthzAssignment {
+	t.Helper()
+	asgn := &domain.AuthzAssignment{
+		ProjectID:     projectID,
+		CatalogID:     domain.SystemCatalogID,
+		PrincipalType: domain.AuthzPrincipalTypeUser,
+		PrincipalID:   userID,
+		ObjectType:    domain.AuthzObjectTypeAPI,
+		Relation:      domain.AuthzRelationAPIApprover,
+	}
+	asgn.ApplyScope(domain.NewResourceAssignmentScope(api))
+	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), asgn))
+	return asgn
+}

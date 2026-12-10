@@ -130,8 +130,10 @@ func TestCreateProject(t *testing.T) {
 			req: &api.CreateProjectRequest{
 				Name: helpers.ProjectName(),
 				Origins: []api.ProjectOrigin{
-					{Pattern: "https://*-acme.vercel.app", Kind: api.ProjectOriginKindPreview},
-					{Pattern: "https://*--acme.netlify.app", Kind: api.ProjectOriginKindPreview},
+					// Without a credential the project is unclaimed, and an
+					// unclaimed project takes loopback origins only.
+					{Pattern: "http://localhost:3000", Kind: api.ProjectOriginKindPrimary},
+					{Pattern: "http://*.localhost:5173", Kind: api.ProjectOriginKindPreview},
 				},
 			},
 		},
@@ -214,12 +216,27 @@ func TestCreateProjectProvisionsDefaultLoginFlow(t *testing.T) {
 	assert.Equal(t, []domain.Field{"x-auth-methods#password"}, registerPasswordStep.Fields)
 	require.NotNil(t, registerPasswordStep.OnSuccess)
 	assert.Equal(t, domain.FlowOnSuccessCreateUser, *registerPasswordStep.OnSuccess)
-	// Registration completes directly — no passkey upsell step; passkey
-	// registration is offered up front on the register step instead.
-	assert.Equal(t, "done", registerPasswordStep.Transitions[flowengine.ActionSubmit].Target)
+	// Registration verifies the email, then completes — no passkey upsell
+	// step; passkey registration is offered up front on the register step
+	// instead.
+	assert.Equal(t, "verify", registerPasswordStep.Transitions[flowengine.ActionSubmit].Target)
+	verifyStep, ok := flowDef.FindStep("verify")
+	require.True(t, ok)
+	require.Len(t, verifyStep.Actions, 1)
+	assert.Equal(t, domain.FlowActionKindEmailCode, verifyStep.Actions[0].Kind)
+	assert.Equal(t, "done", verifyStep.Transitions["verify"].Target)
 
 	_, ok = flowDef.FindStep("passkey-upsell")
 	assert.False(t, ok)
+
+	// "Forgot password?" on the password step switches to recovery, which
+	// ends by setting the new password.
+	assert.Equal(t, "forgot", flowDef.Purposes[domain.FlowDefinitionPurposeRecovery])
+	assert.Contains(t, actionNames(passwordStep.Actions), "recover")
+	newPasswordStep, ok := flowDef.FindStep("new_password")
+	require.True(t, ok)
+	require.NotNil(t, newPasswordStep.OnSuccess)
+	assert.Equal(t, domain.FlowOnSuccessSetPassword, *newPasswordStep.OnSuccess)
 }
 
 func TestCreateProjectSkipsDefaultLoginFlow(t *testing.T) {
@@ -547,8 +564,8 @@ func TestPatchProjectPasswordHash(t *testing.T) {
 	})
 
 	// The deployment's limits are the bar a project chooses inside. This
-	// harness bounds bcrypt to 10..16, so cost 4 is refused, and it registers
-	// no scrypt verifier, so scrypt is refused whatever it costs.
+	// harness bounds bcrypt to 10..16, so cost 4 is refused, and scrypt to
+	// ln 12..16, so ln 20 is refused.
 	t.Run("refuses a method the deployment would not take back", func(t *testing.T) {
 		invalid := domain.ErrProjectPasswordHashInvalid()
 		for name, policy := range map[string]api.PasswordHashPolicy{
@@ -556,9 +573,9 @@ func TestPatchProjectPasswordHash(t *testing.T) {
 				Algorithm: api.PasswordHashPolicyAlgorithmBcrypt,
 				Params:    api.PasswordHashPolicyParams{Cost: api.NewOptInt(4)},
 			},
-			"algorithm with no verifier": {
+			"cost above the limit": {
 				Algorithm: api.PasswordHashPolicyAlgorithmScrypt,
-				Params:    api.PasswordHashPolicyParams{Cost: api.NewOptInt(15)},
+				Params:    api.PasswordHashPolicyParams{Cost: api.NewOptInt(20)},
 			},
 			"parameters of another algorithm": {
 				Algorithm: api.PasswordHashPolicyAlgorithmArgon2id,

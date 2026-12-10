@@ -115,23 +115,36 @@ func TestConsentService_RevokeAllMine(t *testing.T) {
 	t.Run("ends_and_records", func(t *testing.T) {
 		t.Parallel()
 		svc, stmts := newService(t)
-		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(3), nil)
-		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
-			assert.Equal(t, domain.EventTypeAuthTokenRevoked, event.EventType)
-			assert.JSONEq(t, `{"reason":"apps_disconnected","count":3}`, string(event.Payload))
-			return nil
-		})
+		gomock.InOrder(
+			stmts.EXPECT().RevokeUserDelegations(gomock.Any(), "proj_1", "user_1", gomock.Any(), domain.AuthTokenRevokedReasonAppsDisconnected).
+				Return([]*domain.Delegation{{ProjectID: "proj_1", ID: "dlg_1", Type: domain.DelegationTypeConsent, UserID: "user_1", ClientID: "client_1", Grantor: "user_1", RevokedReason: "apps_disconnected"}}, nil),
+			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+				assert.Equal(t, domain.EventTypeAuthzDelegationRevoked, event.EventType, "every client acting for the person stops, each with its event")
+				require.NotNil(t, event.EntityID)
+				assert.Equal(t, "dlg_1", *event.EntityID)
+				assert.JSONEq(t, `{"reason":"apps_disconnected","revoked_children":0}`, string(event.Payload))
+				return nil
+			}),
+			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(3), nil),
+			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+				assert.Equal(t, domain.EventTypeAuthTokenRevoked, event.EventType)
+				assert.JSONEq(t, `{"reason":"apps_disconnected","count":3}`, string(event.Payload))
+				return nil
+			}),
+		)
 		require.NoError(t, svc.RevokeAllMine(t.Context(), input))
 	})
 	t.Run("nothing_to_end", func(t *testing.T) {
 		t.Parallel()
 		svc, stmts := newService(t)
+		stmts.EXPECT().RevokeUserDelegations(gomock.Any(), "proj_1", "user_1", gomock.Any(), gomock.Any())
 		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
 		require.NoError(t, svc.RevokeAllMine(t.Context(), input))
 	})
 	t.Run("fails", func(t *testing.T) {
 		t.Parallel()
 		svc, stmts := newService(t)
+		stmts.EXPECT().RevokeUserDelegations(gomock.Any(), "proj_1", "user_1", gomock.Any(), gomock.Any())
 		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), errors.New("connection reset"))
 		assert.ErrorIs(t, svc.RevokeAllMine(t.Context(), input), domain.ErrInternal(nil))
 	})
@@ -168,6 +181,7 @@ func TestConsentService_RevokeAllOfUser(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			svc, stmts := newService(t)
+			stmts.EXPECT().RevokeUserDelegations(gomock.Any(), "proj_1", "user_1", gomock.Any(), domain.AuthTokenRevokedReasonAdminRevoked)
 			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(tc.ended, nil)
 			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
 				assert.Equal(t, domain.EventTypeAuthTokenRevoked, event.EventType)

@@ -104,3 +104,11 @@ func (b bearer) OAuth2(context.Context, api.OperationName) (api.OAuth2, error) {
 func (bearer) SessionCookie(context.Context, api.OperationName) (api.SessionCookie, error) {
 	return api.SessionCookie{}, nil
 }
+
+func (bearer) ClientBasic(context.Context, api.OperationName) (api.ClientBasic, error) {
+	return api.ClientBasic{}, nil
+}
+
+func (bearer) ProjectBearer(context.Context, api.OperationName) (api.ProjectBearer, error) {
+	return api.ProjectBearer{}, nil
+}

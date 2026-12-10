@@ -1,0 +1,27 @@
+get:
+  operationId: getApproval
+  x-zitadel-surface: runtime
+  summary: Read an approval
+  description: |
+    Returns an approval with exactly what it asks: the action, its context,
+    the caller chain, the rule, and the answers so far.
+
+    Only a user of the approval's project who holds `approver` on the API may
+    read it (anyone else gets `403` with code `apv.forbidden`), and never the
+    user the decision acts for or a person in the chain that acts (`403`
+    with code `apv.self`).
+  tags:
+    - Approvals
+  security:
+    - projectBearer: []
+  parameters:
+    - $ref: ../../../components/parameters/approval-id.yaml
+  responses:
+    '200':
+      description: The approval.
+      content:
+        application/json:
+          schema:
+            $ref: ../approval.yaml
+    default:
+      $ref: getApproval-error-response.yaml

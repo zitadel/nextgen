@@ -1,0 +1,139 @@
+get:
+  operationId: getTeamConnection
+  summary: Get a team's connection
+  description: |
+    Returns the team's own OIDC sign-in, without its client secret, and the
+    redirect URIs to register at the provider.
+
+    A team without one answers `404 team.connection_not_found`.
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../components/parameters/team-id-path.yaml
+  security:
+    - oauth2:
+        - idp.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The team's connection.
+      content:
+        application/json:
+          schema:
+            $ref: team-connection.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '404':
+      description: The team is unknown, or has no connection.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: getTeamConnection-error-response.yaml
+
+put:
+  operationId: setTeamConnection
+  x-zitadel-takes-secret: true
+  x-zitadel-agent-note: "Connects a business customer's OIDC provider (Okta, Entra, Google) to its team at runtime; no login config change. Register the answer's redirect_uris at the provider. Read skill://zitadel-team-sso/SKILL.md first."
+  summary: Set a team's connection
+  description: |
+    Connects the team to its own OIDC identity provider, such as a business
+    customer's Okta, or changes that connection. It is live when the call
+    returns: no login config change and no release.
+
+    A flow step that sets `team_connections` offers the team's connection to
+    the people of the team: to a sign-in whose page hints the team
+    (`hint.team_id` on createFlow), and to one that knows an email in one of
+    the connection's `domains`. A person new to the project gets an account
+    owned by the team and becomes an active member of it, only when their
+    email is in one of the `domains`. An existing account with the same email
+    is never linked by the match: the person proves the account another way
+    first. A returning person reaches the account linked to their subject at
+    the provider.
+
+    The connection's document is an identity provider connection (`idp_id`)
+    with the slug `team.<team_id>`: every change appends a revision, and
+    `issuer` is fixed for its life (`idp.field_immutable`). The client secret
+    is write-only and stored encrypted: required the first time, kept when
+    left out after that.
+
+    Adding or changing a connection lets people in, so the caller needs to
+    write identity providers on the team's project (`idp.write`).
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../components/parameters/team-id-path.yaml
+  security:
+    - oauth2:
+        - idp.write
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: set-team-connection-request.yaml
+        examples:
+          okta:
+            summary: A customer's Okta
+            value:
+              template: okta
+              display_name: Acme
+              issuer: https://acme.okta.com
+              client_id: 0oa1b2c3d4e5f6g7h8i9
+              client_secret: s3cr3t-from-okta
+              domains:
+                - acme.com
+  responses:
+    '200':
+      description: The team's connection, as it is now live.
+      content:
+        application/json:
+          schema:
+            $ref: team-connection.yaml
+    '400':
+      description: |
+        The connection is invalid: a field fails its pattern, the first write
+        has no client secret, or the issuer of an existing connection
+        changes.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '404':
+      description: The team is unknown or deactivated.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '409':
+      description: Another team's connection answers for one of the domains.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: setTeamConnection-error-response.yaml

@@ -29,6 +29,9 @@ type stubProjectService struct {
 func (s stubProjectService) Create(context.Context, string, []domain.Origin, bool) (*domain.Project, error) {
 	return s.created, nil
 }
+func (s stubProjectService) CreateUnclaimed(context.Context, string, []domain.Origin, bool) (*domain.Project, error) {
+	return s.created, nil
+}
 func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.Origin, _ bool, platformProjectID, userID string) (*domain.Project, error) {
 	if s.owned == nil {
 		return nil, domain.ErrInternal(nil).WithMessage("CreateOwned was not expected")

@@ -35,9 +35,11 @@ const (
 
 // rfc8414Fields are the metadata names RFC 8414 §2 defines, and those
 // registered for it since: RFC 8628's device_authorization_endpoint, RFC
-// 9207's authorization_response_iss_parameter_supported and the client ID
-// metadata document draft's client_id_metadata_document_supported. Every
-// field the server emits must be one of them.
+// 9207's authorization_response_iss_parameter_supported, the client ID
+// metadata document draft's client_id_metadata_document_supported and the
+// identity assertion authorization grant draft's
+// authorization_grant_profiles_supported. Every field the server emits must
+// be one of them.
 var rfc8414Fields = map[string]bool{
 	"issuer": true, "authorization_endpoint": true, "token_endpoint": true, "jwks_uri": true,
 	"registration_endpoint": true, "scopes_supported": true, "response_types_supported": true,
@@ -51,6 +53,7 @@ var rfc8414Fields = map[string]bool{
 	"device_authorization_endpoint":                  true,
 	"authorization_response_iss_parameter_supported": true,
 	"client_id_metadata_document_supported":          true,
+	"authorization_grant_profiles_supported":         true,
 }
 
 // forwarded is the header set of a request that reached the server through
@@ -103,10 +106,24 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	require.NoError(t, json.Unmarshal(body, &doc), string(body))
 	assert.Equal(t, issuer, doc["issuer"])
 	assert.Equal(t, issuer+"/authorize", doc["authorization_endpoint"])
-	assert.Equal(t, backChannel+"/token", doc["token_endpoint"])
+	// A client calls the token endpoint on the issuer's own domain, as
+	// Claude requires; a resource server reads the keys from the server.
+	assert.Equal(t, issuer+"/token", doc["token_endpoint"])
+	assert.Equal(t, issuer+"/revoke", doc["revocation_endpoint"])
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
-	assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+	grantTypes := []any{"authorization_code", "refresh_token"}
+	if issuer != backChannel {
+		// A customer project's agents get tokens too, and trade identity
+		// assertions for them (agent-authority.md §2, §10).
+		grantTypes = append(grantTypes, "client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange", "urn:ietf:params:oauth:grant-type:jwt-bearer")
+	} else {
+		// The platform's people reach Zitadel's MCP endpoint on an identity
+		// assertion of their team's trusted issuer (agent-authority.md §2).
+		grantTypes = append(grantTypes, "urn:ietf:params:oauth:grant-type:jwt-bearer")
+	}
+	assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])
+	assert.Equal(t, grantTypes, doc["grant_types_supported"])
 	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])
 	assert.Contains(t, doc["scopes_supported"], "offline_access", "a client asks for a refresh token only when the document lists the scope")
 	assert.Equal(t, []any{"S256"}, doc["code_challenge_methods_supported"])
@@ -133,27 +150,19 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	params := api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)}
 	issuerPath := "/oauth/" + project.ID
 	backChannel := helpers.ConsoleOrigin + issuerPath
 
-	// Nothing is deployed yet: the issuer does not exist.
+	// Nothing is live yet: the issuer does not exist.
 	resp, body := getMetadata(t, wellKnown(issuerPath), forwarded(t, oauthAppOrigin, httputil.ProxyPrefix))
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode, string(body))
 
-	// Building a release with oauth pins a revision, and the revision reads
-	// back.
-	built, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-		Bundle:  api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
-		Message: api.NewOptString("enable oauth"),
-	}, params)
-	require.NoError(t, err)
-	require.IsType(t, &api.BuildReleaseCreated{}, built, helpers.MustMarshal(t, built))
-	release := api.Release(*built.(*api.BuildReleaseCreated))
-	require.Len(t, release.Pointers, 1)
-	assert.Equal(t, api.ReleasePointerKindOAuth, release.Pointers[0].Kind)
-	assert.Equal(t, domain.ReleaseOAuthHandle, release.Pointers[0].Handle)
-	revisionID := release.Pointers[0].RevisionID
+	// Setting oauth in the login config pins a revision, and the revision
+	// reads back. The project lists primary origins, so the change goes live.
+	applied := helpers.ApplyLoginConfig(t, client, api.ProjectID(project.ID), api.ConfigurationBundle{
+		OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true}),
+	})
+	revisionID := helpers.LiveRevision(t, applied, api.ReleasePointerKindOAuth, domain.ReleaseOAuthHandle)
 	assert.True(t, domain.PrefixOAuthSettings.Matches(revisionID), revisionID)
 
 	read, err := client.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{OAuthSettingsID: revisionID})
@@ -163,13 +172,11 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	assert.Equal(t, revisionID, revision.ID)
 	assert.True(t, revision.OAuth.Enabled)
 
-	// The same bundle again reuses the revision and the release.
-	again, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-		Bundle: api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
-	}, params)
-	require.NoError(t, err)
-	require.IsType(t, &api.BuildReleaseOK{}, again, helpers.MustMarshal(t, again))
-	assert.Equal(t, release.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
+	// The same settings again keep the revision.
+	again := helpers.ApplyLoginConfig(t, client, api.ProjectID(project.ID), api.ConfigurationBundle{
+		OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true}),
+	})
+	assert.Equal(t, revisionID, helpers.LiveRevision(t, again, api.ReleasePointerKindOAuth, domain.ReleaseOAuthHandle))
 
 	// A revision of another project is not readable through this one.
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
@@ -181,15 +188,6 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	require.NoError(t, err)
 	require.IsType(t, &api.ErrorDetails{}, denied, helpers.MustMarshal(t, denied))
 	assert.Equal(t, api.ErrorCode(domain.ErrOAuthSettingsNotFound().Code), denied.(*api.ErrorDetails).Code)
-
-	// Deploying the release to the primary origins turns the issuers on.
-	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
-		ProjectID: project.ID,
-		ReleaseID: string(release.ID),
-		To:        domain.DeployToPrimary(),
-		Reason:    domain.DeploymentReasonDeploy,
-	})
-	require.NoError(t, err)
 
 	t.Run("through the SDK proxy", func(t *testing.T) {
 		resp, body := getMetadata(t, wellKnown(issuerPath), forwarded(t, oauthAppOrigin, httputil.ProxyPrefix))

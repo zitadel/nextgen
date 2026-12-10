@@ -101,12 +101,7 @@ func newSSOConflictFixture(t *testing.T) *ssoResolutionFixture {
 	f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
 	var def api.FlowDefinition
 	require.NoError(t, def.UnmarshalJSON(fmt.Appendf(nil, ssoConflictFlowDefinition, defaultSchemaURL())))
-	resp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
-		FlowDefinition: def,
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
+	helpers.ApplyFlowDefinition(t, f.client, f.projectID(), def)
 	f.definitionName = "sso-conflict-login"
 	return f
 }

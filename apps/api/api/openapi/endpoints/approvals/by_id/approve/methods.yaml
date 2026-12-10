@@ -1,0 +1,28 @@
+post:
+  operationId: approve
+  x-zitadel-surface: runtime
+  summary: Approve an action
+  description: |
+    Approves the action. Once `required` people approve, the approval is `granted` and its decision `allowed` for 5 minutes, so the API may act once.
+
+    Each person answers once. They must hold `approver` on the API
+    (`403`, `apv.forbidden`), must not be the user the decision acts for or
+    anyone in the chain that acts (`403`, `apv.self`), and must have signed in with a passkey with
+    user verification or through the company's identity provider in the
+    last five minutes (`401`, `apv.step_up_required`). An approval that is
+    no longer pending, or a second answer, is `409` (`apv.conflict`).
+  tags:
+    - Approvals
+  security:
+    - projectBearer: []
+  parameters:
+    - $ref: ../../../../components/parameters/approval-id.yaml
+  responses:
+    '200':
+      description: The approval after the answer.
+      content:
+        application/json:
+          schema:
+            $ref: ../../approval.yaml
+    default:
+      $ref: approve-error-response.yaml

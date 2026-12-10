@@ -52,9 +52,11 @@ type signInFixture struct {
 	secrets map[string]string
 	// applicationID is the application of the registered clients.
 	applicationID string
-	userID        string
-	email         string
-	password      string
+	// teamID is the team the person is a member of.
+	teamID   string
+	userID   string
+	email    string
+	password string
 }
 
 func newSignInFixture(t *testing.T) signInFixture {
@@ -67,6 +69,7 @@ func newSignInFixture(t *testing.T) signInFixture {
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 	f := signInFixture{
 		project:  project,
+		teamID:   team.ID,
 		userID:   "user_" + helpers.RandString(10),
 		email:    helpers.RandString(10) + "@example.com",
 		password: "correct-horse-battery-staple",
@@ -89,28 +92,21 @@ func newSignInFixture(t *testing.T) signInFixture {
 	f.client, err = helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, f.client, project)
-	published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, published, helpers.MustMarshal(t, published))
+	helpers.ApplyFlowDefinition(t, f.client, api.ProjectID(project.ID), passwordLoginFlowDefinition(schemaURL))
 
 	own := webClient(signInOwnClient, signInOwnClient)
 	own.FirstParty = api.NewOptBool(true)
 	own.GrantTypes = append(own.GrantTypes, api.ApplicationClientGrantTypesItemRefreshToken)
 	keeper := webClient(signInKeeperClient, signInKeeperClient)
 	keeper.GrantTypes = append(keeper.GrantTypes, api.ApplicationClientGrantTypesItemRefreshToken)
-	application, err := f.client.PublishApplication(t.Context(), &api.CreateApplicationRequest{Application: api.Application{
+	application := applicationFixture{project: project, client: f.client}.create(t, api.Application{
 		Slug:    "reports",
 		Name:    "Acme Reports",
 		Clients: []api.ApplicationClient{own, webClient(signInPartnerClient, signInPartnerClient), keeper},
-	}}, api.PublishApplicationParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	require.IsType(t, &api.PublishApplicationCreated{}, application, helpers.MustMarshal(t, application))
+	})
 	f.secrets = map[string]string{}
-	f.applicationID = application.(*api.PublishApplicationCreated).ID
-	for _, secret := range application.(*api.PublishApplicationCreated).ClientSecrets {
+	f.applicationID = application.ID
+	for _, secret := range application.ClientSecrets {
 		f.secrets[secret.ClientID] = secret.Secret
 	}
 
@@ -178,13 +174,15 @@ type flowAnswer struct {
 				DocumentHost string `json:"document_host"`
 				Loopback     bool   `json:"loopback"`
 			} `json:"client"`
-			Resource string `json:"resource"`
-			Scopes   []struct {
-				Name     string `json:"name"`
-				TextKey  string `json:"text_key"`
-				Group    string `json:"group"`
-				Access   string `json:"access"`
-				Selected bool   `json:"selected"`
+			Resource     string `json:"resource"`
+			ResourceName string `json:"resource_name"`
+			Scopes       []struct {
+				Name        string `json:"name"`
+				TextKey     string `json:"text_key"`
+				Description string `json:"description"`
+				Group       string `json:"group"`
+				Access      string `json:"access"`
+				Selected    bool   `json:"selected"`
 			} `json:"scopes"`
 		} `json:"consent"`
 	} `json:"step"`

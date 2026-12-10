@@ -256,6 +256,25 @@ func (PasskeyRegistrationChallenge) ChallengeCheckType() domain.AuthCheckType {
 	return domain.AuthCheckTypePasskeyRegistration
 }
 
+// EmailCodeChallenge mails a code to UserID. The caller draws Code and
+// sends it to Address; the challenge keeps only their hashes. An empty
+// UserID, Code or Address issues a blind challenge that no code verifies.
+type EmailCodeChallenge struct {
+	UserID  string
+	Purpose domain.EmailCodePurpose
+	Code    string
+	Address string
+}
+
+func (EmailCodeChallenge) ChallengeCheckType() domain.AuthCheckType {
+	return domain.AuthCheckTypeEmailCode
+}
+
+// TOTPChallenge asks for the code of the attempt's user's authenticator app.
+type TOTPChallenge struct{}
+
+func (TOTPChallenge) ChallengeCheckType() domain.AuthCheckType { return domain.AuthCheckTypeTOTP }
+
 // ---- Proof types (discriminated union) --------------------------------------
 
 // Proof is implemented by each check-type-specific proof value.
@@ -321,6 +340,25 @@ type PasskeyRegistrationProof struct {
 func (PasskeyRegistrationProof) proofCheckType() domain.AuthCheckType {
 	return domain.AuthCheckTypePasskeyRegistration
 }
+
+// EmailCodeProof carries the code the user typed from the mail.
+type EmailCodeProof struct {
+	Code string
+}
+
+func (EmailCodeProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypeEmailCode }
+
+// TOTPProof carries the code of the user's authenticator app. Secrets
+// decrypts the stored secret: the project's crypter for secrets.
+type TOTPProof struct {
+	Code    string
+	Secrets crypto.Decrypter
+}
+
+func (TOTPProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypeTOTP }
+
+// errCodeMismatch is the parent of a rejected email or TOTP code.
+var errCodeMismatch = errors.New("the code does not match")
 
 // ---- Secondary ports -------------------------------------------------------------
 
@@ -671,6 +709,10 @@ func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *d
 // emitDirectAuthFactor records the audit event for a factor written without a
 // challenge/proof cycle.
 func emitDirectAuthFactor(ctx context.Context, stmts EventStatements, attempt *domain.AuthAttempt, factor domain.AuthFactor, checkID string) error {
+	var clientID string
+	if vouch, ok := factor.(*domain.AuthFactorVouch); ok {
+		clientID = vouch.ClientID
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeAuthCheckSucceeded,
 		Category:   domain.EventCategoryAuth,
@@ -683,6 +725,7 @@ func emitDirectAuthFactor(ctx context.Context, stmts EventStatements, attempt *d
 			CheckID:       checkID,
 			CheckType:     factor.Type().String(),
 			AuthAttemptID: attempt.ID,
+			ClientID:      clientID,
 		},
 	})
 }
@@ -698,6 +741,10 @@ func checkUserID(attempt *domain.AuthAttempt, factor domain.AuthFactor) string {
 	case *domain.AuthFactorPasskey:
 		userID = f.UserID
 	case *domain.AuthFactorPasskeyRegistration:
+		userID = f.UserID
+	case *domain.AuthFactorEmailCode:
+		userID = f.UserID
+	case *domain.AuthFactorTOTP:
 		userID = f.UserID
 	}
 	if userID != "" {
@@ -830,6 +877,27 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 			return nil, domain.ErrAuthAttemptInvalidRequest().WithParent(err).WithMessage("invalid relying-party configuration")
 		}
 		return attempt.SetPasskeyRegistrationChallenge(registrationChallenge, provisional), nil
+
+	case EmailCodeChallenge:
+		if err := attempt.PrepareEmailCodeChallenge(typ.UserID); err != nil {
+			return nil, err
+		}
+		code, address := typ.Code, typ.Address
+		if typ.UserID == "" {
+			code, address = "", ""
+		}
+		challenge, err := domain.NewEmailCodeChallenge(typ.UserID, typ.Purpose, code, address, time.Now())
+		if err != nil {
+			return nil, domain.ErrInternal(err)
+		}
+		return attempt.SetEmailCodeChallenge(challenge), nil
+
+	case TOTPChallenge:
+		userID, err := attempt.PrepareTOTPChallenge()
+		if err != nil {
+			return nil, err
+		}
+		return attempt.SetTOTPChallenge(userID), nil
 
 	default:
 		return nil, domain.ErrAuthAttemptInvalidRequest()
@@ -964,6 +1032,12 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			}
 		}
 		return passwordChallenge, attempt.SetPasswordFactor(), nil, nil
+
+	case EmailCodeProof:
+		return s.verifyEmailCode(attempt, p, challengeID)
+
+	case TOTPProof:
+		return s.verifyTOTP(ctx, attempt, p, challengeID)
 
 	case PasskeyProof:
 		challenge, userFactor, err := attempt.PreparePasskeyVerification(challengeID)
@@ -1259,3 +1333,100 @@ func userPasskeyKeyFilter(projectID, userID, credentialID string) database.Filte
 }
 
 var _ AuthAttemptService = (*authAttemptService)(nil)
+
+// verifyEmailCode checks the code against the challenge. A code that verifies
+// the user's email records the address as verified in the success
+// transaction, while it is still the user's email attribute: an address
+// changed since the code was sent stays unverified.
+func (s *authAttemptService) verifyEmailCode(attempt *domain.AuthAttempt, p EmailCodeProof, challengeID string) (domain.AuthChallenge, domain.AuthFactor, func(context.Context, AllStatements) error, error) {
+	challenge, err := attempt.PrepareEmailCodeVerification(challengeID, time.Now())
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !challenge.Matches(p.Code) {
+		return challenge, nil, nil, domain.ErrAuthAttemptProofRejected(errCodeMismatch)
+	}
+	factor := attempt.SetEmailCodeFactor(challenge)
+	if challenge.Purpose != domain.EmailCodePurposeVerification {
+		return challenge, factor, nil, nil
+	}
+	return challenge, factor, func(ctx context.Context, stmts AllStatements) error {
+		address, err := userEmailAddress(ctx, stmts, attempt.ProjectID, challenge.UserID)
+		if err != nil {
+			return err
+		}
+		if address == "" || !challenge.SentTo(address) {
+			return nil
+		}
+		return SetUserVerifiedEmail(ctx, stmts, attempt.ProjectID, challenge.UserID, address)
+	}, nil
+}
+
+// verifyTOTP checks the code against the user's authenticator secret. A user
+// without one gets the answer a wrong code gets (ADR 097 §3). A code works
+// once: its period is stored in the success transaction, and an earlier or
+// equal period is refused.
+func (s *authAttemptService) verifyTOTP(ctx context.Context, attempt *domain.AuthAttempt, p TOTPProof, challengeID string) (domain.AuthChallenge, domain.AuthFactor, func(context.Context, AllStatements) error, error) {
+	challenge, err := attempt.PrepareTOTPVerification(challengeID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	filter := database.And(
+		database.Equal(database.Col(domain.UserTOTPFieldProjectID), attempt.ProjectID),
+		database.Equal(database.Col(domain.UserTOTPFieldUserID), challenge.UserID),
+	)
+	enrolled, err := s.stmts.Statements().GetUserTOTP(ctx, filter)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok || (err == nil && enrolled.VerifiedAt.IsZero()) {
+		return challenge, nil, nil, domain.ErrAuthAttemptProofRejected(errCodeMismatch)
+	}
+	if err != nil {
+		return nil, nil, nil, domain.ErrInternal(err).WithMessage("failed to read the authenticator app")
+	}
+	if p.Secrets == nil {
+		return nil, nil, nil, domain.ErrInternal(errors.New("totp: no decrypter"))
+	}
+	plain, err := p.Secrets.Decrypt(string(enrolled.Secret))
+	if err != nil {
+		return nil, nil, nil, domain.ErrInternal(err).WithMessage("failed to decrypt the authenticator secret")
+	}
+	secret, err := domain.DecodeTOTPSecret(plain)
+	if err != nil {
+		return nil, nil, nil, domain.ErrInternal(err)
+	}
+	var lastPeriod int64 = -1
+	if enrolled.LastSuccessfulCheck != nil {
+		lastPeriod = domain.TOTPPeriodOf(*enrolled.LastSuccessfulCheck)
+	}
+	period, ok := domain.VerifyTOTP(secret, p.Code, time.Now(), lastPeriod)
+	if !ok {
+		return challenge, nil, nil, domain.ErrAuthAttemptProofRejected(errCodeMismatch)
+	}
+	factor := attempt.SetTOTPFactor(challenge.UserID)
+	return challenge, factor, func(ctx context.Context, stmts AllStatements) error {
+		return stmts.UpdateUserTOTP(ctx, filter, &domain.UserTOTPLastSuccessfulCheckUpdate{
+			LastSuccessfulCheck: time.Unix(period*int64(domain.TOTPPeriod/time.Second), 0),
+		})
+	}, nil
+}
+
+// userEmailAddress is the user's email attribute, empty when they have none.
+func userEmailAddress(ctx context.Context, stmts UserStatements, projectID, userID string) (string, error) {
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserFieldID), userID),
+	), UserQueryOptions{AttributeKeys: []string{"email"}})
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return "", nil
+	}
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to read the user")
+	}
+	for _, attr := range user.Attributes {
+		if attr.Key == "email" {
+			if address, ok := attr.Value.(string); ok {
+				return address, nil
+			}
+		}
+	}
+	return "", nil
+}

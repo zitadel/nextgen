@@ -42,12 +42,19 @@ type AllStatements interface {
 	PreviewStatements
 	TeamStatements
 	TeamMembershipStatements
+	TeamConnectionStatements
+	TrustedIssuerStatements
 	TokenStatements
 	SessionStatements
+	DestinationStatements
+	EmailStatements
+	AuthorizationStatements
 	AuthAttemptStatements
 	AuthRequestStatements
 	RefreshGrantStatements
 	ConsentStatements
+	DecisionStatements
+	DelegationStatements
 	UserStatements
 	UserPasswordStatements
 	UserTOTPStatements
@@ -113,6 +120,17 @@ type ProjectStatements interface {
 	// read. Returns
 	// [database.NoRowFoundError] when no project carries the id.
 	LockProject(ctx context.Context, id string) error
+	// SetProjectClaimWindowEnd sets or, with nil, clears the end of the
+	// project's claim window (domain.Project.ClaimWindowEndsAt). Returns
+	// [database.NoRowFoundError] when no project carries the id.
+	SetProjectClaimWindowEnd(ctx context.Context, id string, end *time.Time) error
+	// GetProjectClaimWindowEnd reads only the end of the project's claim
+	// window: the stop check every project-secret request makes. Returns
+	// [database.NoRowFoundError] when no project carries the id.
+	GetProjectClaimWindowEnd(ctx context.Context, id string) (*time.Time, error)
+	// ListLapsedProjectIDs lists up to limit projects whose claim window
+	// ended before endedBefore, oldest first.
+	ListLapsedProjectIDs(ctx context.Context, endedBefore time.Time, limit int) ([]string, error)
 }
 
 // OriginStatements persists project origin patterns under the natural key
@@ -381,6 +399,52 @@ type ApplicationStatements interface {
 }
 
 // IDPIdentityLinkStatements stores which user a provider subject resolves to.
+// TeamConnectionStatements store what changes in place on a team's own
+// connection: whether it is on, its email domains and its encrypted client
+// secret. The connection's document is an [IDPConnectionStatements] row.
+type TeamConnectionStatements interface {
+	Statements
+	// GetTeamConnection returns the connection of teamID with its domains, or
+	// *database.NoRowFoundError.
+	GetTeamConnection(ctx context.Context, projectID, teamID string) (*domain.TeamConnection, error)
+	// GetTeamConnectionByConnectionID returns the team connection whose
+	// document is connection connectionID, or *database.NoRowFoundError.
+	GetTeamConnectionByConnectionID(ctx context.Context, projectID, connectionID string) (*domain.TeamConnection, error)
+	// GetTeamConnectionByDomain returns the team connection that answers for
+	// the email domain, or *database.NoRowFoundError.
+	GetTeamConnectionByDomain(ctx context.Context, projectID, emailDomain string) (*domain.TeamConnection, error)
+	// ListTeamConnectionsByIssuer lists the project's team connections whose
+	// document has issuer, ordered by team; none is an empty list.
+	ListTeamConnectionsByIssuer(ctx context.Context, projectID, issuer string) ([]*domain.TeamConnection, error)
+	// PutTeamConnection inserts the connection of its team, or updates its
+	// enabled, client secret and updated_at, keeping created_at, and replaces
+	// its domains, in one transaction. It sets CreatedAt and UpdatedAt. A
+	// domain another team's connection holds returns *database.UniqueError.
+	PutTeamConnection(ctx context.Context, connection *domain.TeamConnection) error
+}
+
+// TrustedIssuerStatements store the teams' trusted issuers and the identity
+// assertions the token endpoint accepted (agent-authority contracts §2, §10).
+type TrustedIssuerStatements interface {
+	Statements
+	// GetTeamTrustedIssuer returns the trusted issuer of teamID, or
+	// *database.NoRowFoundError.
+	GetTeamTrustedIssuer(ctx context.Context, projectID, teamID string) (*domain.TeamTrustedIssuer, error)
+	// GetTeamTrustedIssuerByIssuer returns the team's trusted issuer whose
+	// issuer is issuer, or *database.NoRowFoundError.
+	GetTeamTrustedIssuerByIssuer(ctx context.Context, projectID, issuer string) (*domain.TeamTrustedIssuer, error)
+	// PutTeamTrustedIssuer inserts the team's trusted issuer, or updates its
+	// issuer, enabled and updated_at, keeping created_at. It sets CreatedAt
+	// and UpdatedAt. An issuer another team trusts returns
+	// *database.UniqueError.
+	PutTeamTrustedIssuer(ctx context.Context, trusted *domain.TeamTrustedIssuer) error
+	// UseAssertionJTI records that an assertion of issuer with the jti whose
+	// hex SHA-256 is jtiHash was accepted, to be remembered until expiresAt,
+	// and reports whether it was new: false means the jti was used before.
+	// It deletes the issuer's records that expired before now.
+	UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error)
+}
+
 type IDPIdentityLinkStatements interface {
 	Statements
 	// CreateIDPIdentityLink inserts one link and sets its id and CreatedAt. It
@@ -554,6 +618,10 @@ type SessionStatements interface {
 	// (project_id, id, user_id, expires_at) for Path B emitters. Also deletes
 	// tokens and resource_scope for those sessions; checks cascade from sessions.
 	DeleteSessions(ctx context.Context, opts *database.ListOptions[domain.SessionField]) ([]*domain.Session, error)
+	// DeleteSessionsByLoginConfigVersion deletes the project's sessions
+	// signed in under the login config version, with their tokens and
+	// resource_scope rows, and returns them (project_id, id, user_id).
+	DeleteSessionsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.Session, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -568,6 +636,9 @@ type AuthAttemptStatements interface {
 	GetAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) (*domain.AuthAttempt, error)
 	GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error)
 	DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error
+	// DeleteAuthAttemptsByRelease deletes the project's attempts sealed to
+	// the release, so none of them can still end in a session.
+	DeleteAuthAttemptsByRelease(ctx context.Context, projectID, releaseID string) error
 	// HandoffAuthAttempt stores the handoff token only on an attempt that was not
 	// handed off yet, so two concurrent handoffs cannot both return a token. The
 	// loser gets ErrAuthAttemptAlreadyHandedOff; a missing attempt still gets a
@@ -673,8 +744,8 @@ type UserQueryOptions struct {
 	IncludeLifecycleOwnerTeam bool
 }
 
-// UserSearch finds users by the start of an attribute's search text
-// ([domain.SearchText]), which only the attributes a user's schema designates
+// UserSearch finds users by the start, or with Exact the whole, of an
+// attribute's search text ([domain.SearchText]), which only the attributes a user's schema designates
 // as identifier or display part carry. Every arm is one range of the search
 // index, read in index order, so the cost of a page does not grow with the
 // number of users that match.
@@ -682,6 +753,9 @@ type UserSearch struct {
 	ProjectID string
 	// Prefix is the term as [domain.SearchText] returns it. Never empty.
 	Prefix string
+	// Exact matches only the search texts equal to Prefix, not every text
+	// that starts with it.
+	Exact bool
 	// Arms are the attribute keys searched, each read on its own and merged.
 	// A search with no arm finds nobody. A user matching in two arms is
 	// returned once per arm, so a caller that pages gives the arms disjoint
@@ -928,6 +1002,10 @@ type AuthRequestStatements interface {
 	// at now, or already has a code is left as it is, and returns a
 	// [database.NoRowFoundError].
 	ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error
+	// DeleteAuthRequestsByRelease deletes the project's authorization
+	// requests sealed to the release, so no code of theirs can still be
+	// issued or redeemed.
+	DeleteAuthRequestsByRelease(ctx context.Context, projectID, releaseID string) error
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
 	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
@@ -955,6 +1033,45 @@ type RefreshGrantStatements interface {
 	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
+	// ListRefreshGrantsByLoginConfigVersion returns the project's grants
+	// given under the login config version, ordered by id.
+	ListRefreshGrantsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.RefreshGrant, error)
+}
+
+// DelegationStatements persists delegations: who acts for whom, under which
+// consent or token exchange (agent-authority contracts §2).
+type DelegationStatements interface {
+	Statements
+	// CreateDelegation inserts delegation, generates its id when empty, and
+	// sets created_at.
+	CreateDelegation(ctx context.Context, delegation *domain.Delegation) error
+	// GetDelegation returns the delegation, revoked, expired or not, or a
+	// [database.NoRowFoundError].
+	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// ListDelegations returns at most limit delegations of the project that
+	// match filter, in id order, starting after the id afterID ("" for the
+	// first page).
+	ListDelegations(ctx context.Context, filter domain.DelegationFilter, afterID string, limit int) ([]*domain.Delegation, error)
+	// UpdateDelegation replaces the scopes, session and expiry of a
+	// delegation that is not revoked, as a re-answered consent does. One
+	// that is unknown or revoked returns a [database.NoRowFoundError].
+	UpdateDelegation(ctx context.Context, delegation *domain.Delegation) error
+	// RevokeDelegations revokes the delegation id and every delegation whose
+	// parent chain leads to it, at now: id with reason, the others with
+	// [domain.DelegationRevokedReasonParent]. A delegation already revoked
+	// keeps its revocation. It returns the delegations it revoked.
+	RevokeDelegations(ctx context.Context, projectID, id string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// RevokeUserDelegations revokes every delegation of the user that is
+	// not revoked, at now with reason, and returns them. A chain holds the
+	// delegations of one user, so it ends whole.
+	RevokeUserDelegations(ctx context.Context, projectID, userID string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// RevokeIssuerDelegations revokes every id_jag delegation from issuer
+	// that is not revoked yet, with reason, and returns them.
+	RevokeIssuerDelegations(ctx context.Context, projectID, issuer string, now time.Time, reason string) ([]*domain.Delegation, error)
+	// ListDelegationsByLoginConfigVersion returns the project's delegations
+	// given under the login config version that are not revoked, in id
+	// order: what an undo of that version ends.
+	ListDelegationsByLoginConfigVersion(ctx context.Context, projectID, version string) ([]*domain.Delegation, error)
 }
 
 // ConsentStatements persists what people consented to clients doing (ADR 082
@@ -985,6 +1102,42 @@ type ConsentStatements interface {
 	// loses its grant too (ADR 082, amendment of 2026-12-03), and returns how
 	// many refresh grants ended. A person with none is no error.
 	EndUserGrants(ctx context.Context, projectID, userID string) (grants int64, err error)
+}
+
+// DecisionStatements persists the decisions an API asked for and their
+// approvals (docs/design/api/agent-authority.md §3, §4). A decision id and
+// an approval id are unique across projects: the runtime calls name only
+// them.
+type DecisionStatements interface {
+	Statements
+	// CreateDecision inserts decision, mints its id and, when it has an
+	// approval, the approval's id, and sets CreatedAt and UpdatedAt.
+	CreateDecision(ctx context.Context, decision *domain.Decision) error
+	// GetDecision returns the decision, or a [database.NoRowFoundError].
+	GetDecision(ctx context.Context, id string) (*domain.Decision, error)
+	// GetDecisionByApproval returns the decision whose approval id is
+	// approvalID, or a [database.NoRowFoundError].
+	GetDecisionByApproval(ctx context.Context, approvalID string) (*domain.Decision, error)
+	// FindOwnDecision returns the newest allowed or pending decision of the
+	// project about one of Zitadel's own operations, for userID through
+	// clientID, whose request hash is requestSHA256, or a
+	// [database.NoRowFoundError].
+	FindOwnDecision(ctx context.Context, projectID, operation, userID, clientID, requestSHA256 string) (*domain.Decision, error)
+	// UpdateDecision writes decision's status, approval status, approvals
+	// given, outcome detail and expiry, and sets UpdatedAt, only while the
+	// stored status and approval status are still from and fromApproval. A
+	// row that moved on is left as it is and returns a
+	// [database.NoRowFoundError].
+	UpdateDecision(ctx context.Context, decision *domain.Decision, from domain.DecisionStatus, fromApproval domain.ApprovalStatus) error
+	// CreateApprovalAnswer inserts answer and sets CreatedAt. A second
+	// answer of the same person is a [database.UniqueError].
+	CreateApprovalAnswer(ctx context.Context, answer *domain.ApprovalAnswer) error
+	// ListApprovalAnswers returns the answers to the approval, first first.
+	ListApprovalAnswers(ctx context.Context, projectID, approvalID string) ([]*domain.ApprovalAnswer, error)
+	// ListLapsedDecisions returns at most limit decisions, of any project,
+	// whose status is status and whose expiry is at or before now, the
+	// oldest expiry first.
+	ListLapsedDecisions(ctx context.Context, status domain.DecisionStatus, now time.Time, limit int) ([]*domain.Decision, error)
 }
 
 // InvitationStatements persists invitations (ADR 086). A pending invitation
@@ -1022,6 +1175,9 @@ type ClaimStatements interface {
 	// SHA-256 hash of the challenge token, minted by the caller.
 	CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error
 	GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error)
+	// GetOpenChallenge returns the project's pending challenge, of which there
+	// is at most one, or NoRowFoundError.
+	GetOpenChallenge(ctx context.Context, projectID string) (*domain.ClaimChallenge, error)
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
@@ -1318,4 +1474,87 @@ type EventStatements interface {
 	// settled, because the dialect stamps events in commit order. Call it
 	// outside a transaction, or at READ COMMITTED, before the list it bounds.
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
+}
+
+// EmailStatements store a project's email settings revisions and its dev
+// inbox (on-ramp.md §4).
+type EmailStatements interface {
+	// CreateEmailSettings stores a revision, minting its ID when empty.
+	CreateEmailSettings(ctx context.Context, s *domain.EmailSettings) error
+	// GetEmailSettings returns a revision, or a not-found error.
+	GetEmailSettings(ctx context.Context, projectID, id string) (*domain.EmailSettings, error)
+	// ListEmailSettings returns up to limit of the project's revisions,
+	// newest first.
+	ListEmailSettings(ctx context.Context, projectID string, limit int) ([]*domain.EmailSettings, error)
+	// CreateDevMessage stores m in the project's dev inbox, minting its ID,
+	// and deletes the project's messages created before expiredBefore.
+	CreateDevMessage(ctx context.Context, m *domain.DevMessage, expiredBefore time.Time) error
+	// ListDevMessages returns up to limit of the project's messages created
+	// at or after since, newest first.
+	ListDevMessages(ctx context.Context, projectID string, since time.Time, limit int) ([]*domain.DevMessage, error)
+	// SetUserVerifiedEmail records email as the address the user proved, in
+	// place of any earlier one.
+	SetUserVerifiedEmail(ctx context.Context, projectID, userID, email string) error
+	// GetUserVerifiedEmail returns the address the user proved, empty when
+	// none.
+	GetUserVerifiedEmail(ctx context.Context, projectID, userID string) (string, error)
+}
+
+// AuthorizationStatements store a project's authorization model revisions
+// and the relations it writes about its own objects
+// (docs/design/api/on-ramp.md §5).
+type AuthorizationStatements interface {
+	// CreateAuthorizationModel stores a revision, minting its ID when empty,
+	// and sets CreatedAt.
+	CreateAuthorizationModel(ctx context.Context, m *domain.AuthorizationModel) error
+	// GetAuthorizationModel returns a revision, or a not-found error.
+	GetAuthorizationModel(ctx context.Context, projectID, id string) (*domain.AuthorizationModel, error)
+	// FindAuthorizationModel returns the newest revision whose model is
+	// exactly model, or a not-found error.
+	FindAuthorizationModel(ctx context.Context, projectID, model string) (*domain.AuthorizationModel, error)
+	// WriteRelation stores t and reports whether it was new; writing a
+	// stored relation changes nothing.
+	WriteRelation(ctx context.Context, t *domain.RelationTuple) (bool, error)
+	// DeleteRelation deletes t and reports whether it was stored.
+	DeleteRelation(ctx context.Context, t domain.RelationTuple) (bool, error)
+	// QueryRelations returns the project's relations that match f, in key
+	// order, at most f.Limit.
+	QueryRelations(ctx context.Context, projectID string, f domain.RelationFilter) ([]*domain.RelationTuple, error)
+	// CountRelationsUsingType counts the relations whose object or subject
+	// has the type.
+	CountRelationsUsingType(ctx context.Context, projectID, objectType string) (int, error)
+	// CountRelationsUsingRelation counts the relations of objectType#relation.
+	CountRelationsUsingRelation(ctx context.Context, projectID, objectType, relation string) (int, error)
+	// HasRelation reports whether exactly t is stored.
+	HasRelation(ctx context.Context, t domain.RelationTuple) (bool, error)
+	// HasTeamRelation reports whether object#relation@team:T#member is
+	// stored for a team T the user is an active member of.
+	HasTeamRelation(ctx context.Context, projectID, objectType, objectID, relation, userID string) (bool, error)
+	// RelatedObjects lists the ids of the objects of targetType that
+	// object#relation names, at most limit, in id order.
+	RelatedObjects(ctx context.Context, projectID, objectType, objectID, relation, targetType string, limit int) ([]string, error)
+	// IsActiveTeamMember reports whether the user is an active member of
+	// the team.
+	IsActiveTeamMember(ctx context.Context, projectID, teamID, userID string) (bool, error)
+}
+
+// DestinationStatements store a project's event destinations
+// (agent-authority.md §6) and their delivery cursor.
+type DestinationStatements interface {
+	// CreateDestination stores d, minting its ID when empty, and sets
+	// CreatedAt and the delivery cursor to the time of creation: a new
+	// destination receives the events that happen after it exists.
+	CreateDestination(ctx context.Context, d *domain.Destination) error
+	// GetDestination returns the destination, or a not-found error.
+	GetDestination(ctx context.Context, projectID, id string) (*domain.Destination, error)
+	// ListDestinations returns the project's destinations, oldest first.
+	ListDestinations(ctx context.Context, projectID string) ([]*domain.Destination, error)
+	// ListDueDestinations returns up to limit destinations of any project
+	// that are not paused and whose next attempt is due at now.
+	ListDueDestinations(ctx context.Context, now time.Time, limit int) ([]*domain.Destination, error)
+	// DeleteDestination deletes it and reports whether it existed.
+	DeleteDestination(ctx context.Context, projectID, id string) (bool, error)
+	// UpdateDestinationDelivery stores the delivery state and reports
+	// whether the destination still exists.
+	UpdateDestinationDelivery(ctx context.Context, projectID, id string, d domain.DestinationDelivery) (bool, error)
 }

@@ -1,5 +1,6 @@
 post:
   operationId: exchangeHandoff
+  x-zitadel-surface: runtime
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Exchange a handoff token for a session
@@ -30,10 +31,11 @@ post:
     with `proj.mismatch`.
 
     The exchange resolves a deployment the same way as other runtime operations.
-    A deployment makes a release live, and a release is the configuration that
-    `zitadel deploy` publishes. With no browser `Origin` and
+    A deployment makes a release live, and a release is the login config
+    that `applyLoginConfig` publishes. With no browser `Origin` and
     nothing deployed to the resolved target, the response is `409` with
-    `rel.not_deployed`: run `zitadel deploy`, then retry. A revoked release
+    `rel.not_deployed`: apply a login config with `applyLoginConfig`, then
+    retry. A revoked release
     answers `409` with `rel.revoked`.
   tags:
     - Sessions
@@ -96,7 +98,8 @@ post:
       description: |
         Nothing is deployed to the resolved target (`rel.not_deployed`), or the
         release of that deployment is revoked (`rel.revoked`). For
-        `rel.not_deployed`, run `zitadel deploy` and retry.
+        `rel.not_deployed`, apply a login config with `applyLoginConfig` and
+        retry.
       content:
         application/json:
           schema:

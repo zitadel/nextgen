@@ -3,18 +3,30 @@
 package api
 
 // setDefaults set default value of fields.
-func (s *Branding) setDefaults() {
+func (s *ApplicationAPI) setDefaults() {
 	{
-		val := BrandingLayout("centered")
-		s.Layout.SetTo(val)
+		val := bool(false)
+		s.ThirdParty.SetTo(val)
+	}
+	{
+		val := string("5m")
+		s.AccessTokenLifetime.SetTo(val)
 	}
 }
 
 // setDefaults set default value of fields.
-func (s *BuildReleaseRequest) setDefaults() {
+func (s *ApplicationVouch) setDefaults() {
 	{
-		val := bool(false)
-		s.GitDirty.SetTo(val)
+		val := ApplicationVouchCreate("auto")
+		s.Create.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *Branding) setDefaults() {
+	{
+		val := BrandingLayout("centered")
+		s.Layout.SetTo(val)
 	}
 }
 
@@ -31,14 +43,6 @@ func (s *CreateProjectRequest) setDefaults() {
 	{
 		val := bool(true)
 		s.SeedDefaults.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *CreateReleaseRequest) setDefaults() {
-	{
-		val := bool(false)
-		s.GitDirty.SetTo(val)
 	}
 }
 
@@ -144,6 +148,14 @@ func (s *IdpConnectionProvisioning) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *ImportUser) setDefaults() {
+	{
+		val := bool(false)
+		s.EmailVerified.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *PasswordSetEvaluateFacts) setDefaults() {
 	{
 		val := bool(true)
@@ -157,6 +169,14 @@ func (s *PasswordSetEvaluateFacts) setDefaults() {
 
 // setDefaults set default value of fields.
 func (s *QueryApplicationsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *QueryDelegationsRequest) setDefaults() {
 	{
 		val := int(20)
 		s.Limit.SetTo(Limit(val))
@@ -188,6 +208,14 @@ func (s *QueryProjectsRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *QueryRelationsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *QuerySessionsRequest) setDefaults() {
 	{
 		val := int(20)
@@ -212,18 +240,30 @@ func (s *QueryUsersRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
-func (s *ReleaseMetadata) setDefaults() {
-	{
-		val := bool(false)
-		s.GitDirty = val
-	}
-}
-
-// setDefaults set default value of fields.
 func (s *SearchRequest) setDefaults() {
 	{
 		val := int(5)
 		s.LimitPerType.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *SetTeamConnectionRequest) setDefaults() {
+	{
+		val := SetTeamConnectionRequestTemplate("oidc")
+		s.Template.SetTo(val)
+	}
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *SetTeamTrustedIssuerRequest) setDefaults() {
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
 	}
 }
 

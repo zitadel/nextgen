@@ -40,6 +40,9 @@ type AuthAttemptService interface {
 	// [domain.ErrAuthAttemptStaleChallenge], and a ceremony whose new user
 	// conflicts with an existing one as [domain.ErrUserAlreadyExists].
 	VerifyChallenge(ctx context.Context, in VerifyChallengeInput) (userID string, err error)
+	// HasTOTP reports whether the user has an authenticator app enrolled,
+	// which a password reset also asks for (ADR 097 §4.4).
+	HasTOTP(ctx context.Context, projectID, userID string) (bool, error)
 	// Handoff mints the single-use token the client exchanges for a
 	// session. Called by the state machine on the terminal step.
 	Handoff(ctx context.Context, in HandoffInput) (HandoffOutput, error)
@@ -121,6 +124,27 @@ type PasskeyRegistrationChallengeParams struct {
 
 func (PasskeyRegistrationChallengeParams) CheckType() domain.AuthCheckType {
 	return domain.AuthCheckTypePasskeyRegistration
+}
+
+// EmailCodeChallengeParams asks for a code mailed to UserID. An empty UserID
+// issues a blind challenge: nothing is mailed and no code verifies it, so a
+// recovery step for an unknown identifier looks like one for a known one.
+type EmailCodeChallengeParams struct {
+	UserID  string
+	Purpose domain.EmailCodePurpose
+}
+
+func (EmailCodeChallengeParams) CheckType() domain.AuthCheckType {
+	return domain.AuthCheckTypeEmailCode
+}
+
+// TOTPChallengeParams asks for the code of UserID's authenticator app.
+type TOTPChallengeParams struct {
+	UserID string
+}
+
+func (TOTPChallengeParams) CheckType() domain.AuthCheckType {
+	return domain.AuthCheckTypeTOTP
 }
 
 // IssuedChallenge is the issued challenge. Options is the JSON the client

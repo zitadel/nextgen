@@ -233,25 +233,42 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Issuer:    request.Issuer,
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
-			}, now)
+			}, request.ReleaseID, now)
 			if err != nil {
 				return err
 			}
 		}
+		lifetime, err := requestAPILifetime(ctx, stmts, request)
+		if err != nil {
+			return err
+		}
+		// A client the person consented to acts under the consent's
+		// delegation; its token names it.
+		delegation, err := consentDelegation(ctx, stmts, request.ProjectID, request.UserID, request.ClientID, request.Resource, now)
+		if err != nil {
+			return err
+		}
 		var tokenID string
+		appSub, err := appSubject(ctx, stmts, request.ProjectID, request.ReleaseID, request.Resource, request.UserID)
+		if err != nil {
+			return err
+		}
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
-			Issuer:    request.Issuer,
-			UserID:    request.UserID,
-			SessionID: request.SessionID,
-			GrantID:   grantID,
-			ClientID:  request.ClientID,
-			Resource:  request.Resource,
-			Scopes:    scopes,
+			Issuer:       request.Issuer,
+			UserID:       request.UserID,
+			SessionID:    request.SessionID,
+			GrantID:      grantID,
+			ClientID:     request.ClientID,
+			Resource:     request.Resource,
+			Scopes:       scopes,
+			Lifetime:     lifetime,
+			DelegationID: delegationIDOf(delegation),
+			AppSubject:   appSub,
 		}, session, now)
 		if err != nil {
 			return err
 		}
-		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID)
+		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID, "authorization_code", delegation)
 	}); err != nil {
 		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
 			return IssuedTokens{}, domain.ErrUnavailable().WithParent(err)
@@ -339,4 +356,26 @@ func refusalError(reason string) error {
 		return domain.ErrAuthCodeResourceMismatch()
 	}
 	return domain.ErrAuthCodeInvalid()
+}
+
+// requestAPILifetime is how long an access token for the API request names
+// lives, as the release that served the request declares it: zero, the
+// default, for a request that names none and on the platform project's
+// issuer, whose API is the server's own.
+func requestAPILifetime(ctx context.Context, stmts AllStatements, request *domain.AuthRequest) (time.Duration, error) {
+	if request.Resource == "" || request.ProjectID == domain.PlatformProjectID || request.ReleaseID == "" {
+		return 0, nil
+	}
+	release, err := stmts.GetReleaseByID(ctx, request.ProjectID, request.ReleaseID)
+	if err != nil {
+		return 0, err
+	}
+	served, err := releaseAPI(ctx, stmts, request.ProjectID, release, request.Resource)
+	if errors.Is(err, domain.ErrApplicationAPINotFound()) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return served.API.Lifetime(), nil
 }

@@ -120,12 +120,16 @@ var (
 	grantCodes       = gateCodes{domain.ErrGrantPermissionDenied().Code, domain.ErrGrantNotFound().Code, domain.ErrGrantNotFound().Code}
 	applicationCodes = gateCodes{domain.ErrApplicationPermissionDenied().Code, domain.ErrApplicationNotFound().Code, domain.ErrApplicationNotFound().Code}
 	idpCodes         = gateCodes{domain.ErrIDPConnectionPermissionDenied().Code, domain.ErrIDPConnectionNotFound().Code, domain.ErrIDPConnectionNotFound().Code}
+	relationCodes    = gateCodes{domain.ErrRelationPermissionDenied().Code, domain.ErrRelationNotFound().Code, domain.ErrRelationNotFound().Code}
+	destinationCodes = gateCodes{domain.ErrDestinationPermissionDenied().Code, domain.ErrDestinationNotFound().Code, domain.ErrDestinationNotFound().Code}
+	devInboxCodes    = gateCodes{domain.ErrDevInboxPermissionDenied().Code, domain.ErrDevInboxNotFound().Code, domain.ErrDevInboxNotFound().Code}
 	invitationCodes  = gateCodes{domain.ErrInvitationPermissionDenied().Code, domain.ErrInvitationNotFound().Code, domain.ErrInvitationNotFound().Code}
 	originCodes      = gateCodes{domain.ErrOriginPermissionDenied().Code, domain.ErrOriginNotFound().Code, domain.ErrOriginNotFound().Code}
 	policyCodes      = gateCodes{domain.ErrPolicyPermissionDenied().Code, domain.ErrPolicyNotFound().Code, domain.ErrPolicyInvalid(nil, nil).Code}
 	projectCodes     = gateCodes{domain.ErrProjectPermissionDenied().Code, domain.ErrProjectNotFound().Code, domain.ErrProjectNotFound().Code}
 	releaseCodes     = gateCodes{domain.ErrReleasePermissionDenied().Code, domain.ErrReleaseNotFound().Code, domain.ErrReleaseProjectNotFound().Code}
 	schemaCodes      = gateCodes{domain.ErrJSONSchemaPermissionDenied().Code, domain.ErrJSONSchemaNotFound().Code, domain.ErrJSONSchemaInvalid().Code}
+	delegationCodes  = gateCodes{domain.ErrDelegationPermissionDenied().Code, domain.ErrDelegationNotFound().Code, domain.ErrDelegationNotFound().Code}
 	sessionCodes     = gateCodes{domain.ErrSessionPermissionDenied().Code, domain.ErrSessionNotFound().Code, domain.ErrSessionNotFound().Code}
 	teamCodes        = gateCodes{domain.ErrTeamPermissionDenied().Code, domain.ErrTeamNotFound().Code, domain.ErrTeamProjectNotFound().Code}
 	userCodes        = gateCodes{domain.ErrUserPermissionDenied().Code, domain.ErrUserNotFound().Code, domain.ErrUserInvalid().Code}
@@ -146,11 +150,12 @@ const (
 	whyGrantEscalation      = "a grant can carry any role up to admin, so an editor minting one could escalate itself (grant.go)"
 	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a grant asks (ADR 086)"
 	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin grant, carries admin, so an editor adding one could raise its own role"
+	whyDestinationCreate    = "a destination sends every event of the project out of it (agent-authority.md §6)"
+	whyDevInboxRead         = "a dev inbox message holds a code or link that signs a user in (on-ramp.md §4)"
 	whyInvitationRead       = "ADR 086 asks admin for every invitation operation, reads included"
 	whyEvaluate             = "evaluates a policy against the request's input and changes nothing"
-	whyPreviewRemoval       = "ends a preview early and keeps its deployments in the history; the spec scopes it to deployment.write"
-	whyReleaseRevoke        = "marks the release revoked and keeps it; the spec scopes it to release.write"
 	whyVariableDelete       = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
+	whyDelegationRead       = "who acts for which user is the project's record of authority, which its admins manage (agent-authority contracts §2)"
 	whySessionList          = "each session records the IP and user agent its user signed in from, so only the project's admins list them; a person lists their own with listMySessions (ADR 094 §3)"
 	whyCredentialTier       = "sets or adds another user's sign-in factor, which is account takeover by another name: admin, then the cover check (ADR 094 §4)"
 )
@@ -160,18 +165,10 @@ const (
 var gateRows = []gateRow{
 	// Branding.
 	{op: "ListBranding", cookie: true, relation: viewer, target: onProject, list: true, miss: brandingCodes.readMiss},
-	{op: "PublishBranding", relation: editor, target: onProject, denied: brandingCodes.denied, miss: brandingCodes.writeMiss},
 	{op: "GetBranding", cookie: true, relation: viewer, target: onResource, idField: "BrandingID", kind: domain.ResourceKindBranding, denied: brandingCodes.denied, miss: brandingCodes.readMiss},
 	{op: "GetOAuthSettings", cookie: true, relation: viewer, target: onResource, idField: "OAuthSettingsID", kind: domain.ResourceKindOAuthSettings, denied: oauthSetCodes.denied, miss: oauthSetCodes.readMiss},
 
 	// Deployments and previews.
-	{op: "ListDeployments", cookie: true, relation: viewer, target: onProject, list: true, miss: deploymentCodes.readMiss},
-	{op: "CreateDeployment", cookie: true, relation: editor, target: onProject, denied: deploymentCodes.denied, miss: deploymentCodes.writeMiss},
-	{op: "GetDeployment", cookie: true, relation: viewer, target: onProject, denied: deploymentCodes.denied, miss: deploymentCodes.readMiss},
-	{op: "RollbackDeployment", cookie: true, relation: editor, target: onProject, denied: deploymentCodes.denied, miss: deploymentCodes.writeMiss},
-	{op: "ListDeploymentVariables", relation: viewer, target: onProject, denied: deploymentCodes.denied, miss: deploymentCodes.readMiss},
-	{op: "ListProjectPreviews", relation: viewer, target: onProject, denied: deploymentCodes.denied, miss: deploymentCodes.readMiss},
-	{op: "RemoveProjectPreview", relation: editor, why: whyPreviewRemoval, target: onProject, denied: deploymentCodes.denied, miss: deploymentCodes.writeMiss, open: openWriteIsNotDelete},
 
 	// Events.
 	{op: "ListEvents", cookie: true, relation: viewer, target: onProject, denied: eventCodes.denied, miss: eventCodes.readMiss},
@@ -179,8 +176,12 @@ var gateRows = []gateRow{
 
 	// Flow definitions.
 	{op: "ListFlowDefinitions", cookie: true, relation: viewer, target: onProject, list: true, miss: flowDefCodes.readMiss},
-	{op: "PublishFlowDefinition", relation: editor, target: onProject, denied: flowDefCodes.denied, miss: flowDefCodes.writeMiss},
 	{op: "GetFlowDefinition", cookie: true, relation: viewer, target: onResource, idField: "FlowDefinitionID", kind: domain.ResourceKindFlowDefinition, denied: flowDefCodes.denied, miss: flowDefCodes.readMiss},
+
+	// A project's own relations and authorization model (on-ramp.md §5).
+	{op: "WriteRelations", cookie: true, relation: editor, target: onProject, denied: relationCodes.denied, miss: relationCodes.writeMiss},
+	{op: "QueryRelations", cookie: true, relation: viewer, why: whyQuery, target: onProject, denied: relationCodes.denied, miss: relationCodes.readMiss},
+	{op: "GetAuthorizationModel", cookie: true, relation: viewer, target: onProject, denied: relationCodes.denied, miss: relationCodes.readMiss},
 
 	// Grants.
 	{op: "CreateGrant", cookie: true, relation: admin, why: whyGrantEscalation, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
@@ -189,7 +190,6 @@ var gateRows = []gateRow{
 	{op: "DeleteGrant", cookie: true, relation: admin, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
 
 	// Identity provider connections.
-	{op: "PublishIdp", relation: editor, target: onProject, denied: idpCodes.denied, miss: idpCodes.writeMiss},
 	{op: "QueryIdps", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: idpCodes.readMiss},
 	{op: "GetIdp", cookie: true, relation: viewer, target: onResource, idField: "IdpID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
 	{op: "ListIdpRevisions", relation: viewer, target: onResource, idField: "IdpID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
@@ -231,6 +231,13 @@ var gateRows = []gateRow{
 		},
 	},
 
+	// Destinations.
+	{op: "CreateDestination", cookie: true, relation: admin, why: whyDestinationCreate, target: onProject, denied: destinationCodes.denied, miss: destinationCodes.readMiss},
+	{op: "ListDestinations", cookie: true, relation: viewer, target: onProject, denied: destinationCodes.denied, miss: destinationCodes.readMiss},
+	{op: "GetDestination", cookie: true, relation: viewer, target: onProject, denied: destinationCodes.denied, miss: destinationCodes.readMiss},
+	{op: "ListDevMessages", cookie: true, relation: admin, why: whyDevInboxRead, target: onProject, denied: devInboxCodes.denied, miss: devInboxCodes.readMiss},
+	{op: "DeleteDestination", cookie: true, relation: admin, target: onProject, denied: destinationCodes.denied, miss: destinationCodes.readMiss},
+
 	// Invitations.
 	{op: "CreateInvitation", cookie: true, relation: admin, why: whyInvitationGrant, target: onProject, denied: invitationCodes.denied, miss: invitationCodes.readMiss},
 	{op: "ListInvitations", cookie: true, relation: admin, why: whyInvitationRead, target: onProject, denied: invitationCodes.denied, miss: invitationCodes.readMiss, open: openInvitationRead},
@@ -239,7 +246,6 @@ var gateRows = []gateRow{
 
 	// Operation policies.
 	{op: "ListPolicies", cookie: true, relation: viewer, target: onProject, list: true, miss: policyCodes.readMiss},
-	{op: "PublishPolicy", relation: editor, target: onProject, denied: policyCodes.denied, miss: policyCodes.writeMiss},
 	{op: "EvaluatePolicy", cookie: true, relation: viewer, why: whyEvaluate, target: onProject, denied: policyCodes.denied, miss: policyCodes.readMiss},
 	{op: "GetPolicyRevision", cookie: true, relation: viewer, target: onProject, denied: policyCodes.denied, miss: policyCodes.readMiss},
 	{op: "GetPolicy", cookie: true, relation: viewer, target: onResource, idField: "PolicyID", kind: domain.ResourceKindPolicy, denied: policyCodes.denied, miss: policyCodes.readMiss},
@@ -256,19 +262,23 @@ var gateRows = []gateRow{
 	{op: "RemoveProjectOrigin", cookie: true, relation: admin, target: onProject, denied: originCodes.denied, miss: originCodes.readMiss},
 
 	// Releases.
-	{op: "ListReleases", cookie: true, relation: viewer, target: onProject, list: true, miss: releaseCodes.readMiss},
-	{op: "CreateRelease", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
-	{op: "BuildRelease", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
-	{op: "GetRelease", cookie: true, relation: viewer, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.readMiss},
-	{op: "RevokeRelease", cookie: true, relation: editor, why: whyReleaseRevoke, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss, open: openWriteIsNotDelete},
+
+	// The login config: the releases and deployments it makes for the caller.
+	{op: "GetLoginConfig", cookie: true, relation: viewer, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.readMiss},
+	{op: "ApplyLoginConfig", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
+	{op: "UndoLoginConfig", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
 
 	// User schemas.
 	{op: "ListSchemas", cookie: true, relation: viewer, target: onProject, list: true, miss: schemaCodes.readMiss},
-	{op: "PublishSchema", relation: editor, target: onProject, denied: schemaCodes.denied, miss: schemaCodes.writeMiss},
 	{op: "GetSchema", cookie: true, relation: viewer, target: onResource, idField: "SchemaID", kind: domain.ResourceKindSchema, denied: schemaCodes.denied, miss: schemaCodes.readMiss},
 
 	// Search answers for the project before it reads any type.
 	{op: "Search", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: projectCodes.readMiss},
+
+	// Delegations: read and revoked by the project's admins.
+	{op: "ListDelegations", relation: admin, why: whyDelegationRead, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
+	{op: "GetDelegation", relation: admin, why: whyDelegationRead, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
+	{op: "RevokeDelegation", relation: admin, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
 
 	// Sessions (ADR 094 §3): read and ended by the session's own user, an
 	// admin of its project and operators; listed to the project's admins.
@@ -282,6 +292,12 @@ var gateRows = []gateRow{
 	{op: "QueryTeams", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: teamCodes.readMiss},
 	{op: "GetTeam", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "UpdateTeam", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	// A team's own connection asks the team first; the second Check, the
+	// project's identity providers, runs only once the first allowed.
+	{op: "SetTeamConnection", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	{op: "GetTeamConnection", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	{op: "SetTeamTrustedIssuer", cookie: true, relation: editor, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
+	{op: "GetTeamTrustedIssuer", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
 	{op: "DeactivateTeam", relation: admin, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.denied},
 	// Adding or removing a member reads what the team confers once the admin
 	// Check found a foothold: a team that owns a project lets its own active
@@ -319,6 +335,7 @@ var gateRows = []gateRow{
 	{op: "ListUserPasskeys", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "ImportUsers", relation: admin, why: whyCredentialTier, target: onProject, denied: userCodes.denied, miss: userCodes.writeMiss},
 	{op: "SetUserPassword", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "RevokeUserConsents", relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "CreateUserPasskeyRegistration", relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
@@ -472,7 +489,7 @@ func newGateFixture(t *testing.T, foothold bool, answers ...bool) *gateFixture {
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	stmts := &recordingAuthzStmts{
-		MockAllStatements: servicemocks.NewMockAllStatements(ctrl),
+		MockAllStatements: mockStatements(ctrl),
 		answers:           answers,
 		foothold:          foothold,
 		rsi:               map[string]domain.ResourceScope{},

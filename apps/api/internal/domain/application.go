@@ -31,6 +31,15 @@ const (
 	grantTypeAuthorizationCode = "authorization_code"
 	grantTypeRefreshToken      = "refresh_token"
 
+	// GrantTypeClientCredentials gets a client a token in its own name.
+	GrantTypeClientCredentials = "client_credentials"
+	// GrantTypeTokenExchange trades a user's access token for one that acts
+	// for the user (RFC 8693).
+	GrantTypeTokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange"
+	// GrantTypeJWTBearer takes an identity assertion of a trusted identity
+	// provider (RFC 7523, ID-JAG).
+	GrantTypeJWTBearer = "urn:ietf:params:oauth:grant-type:jwt-bearer"
+
 	clientTypeConfidential = "confidential"
 	clientTypePublic       = "public"
 )
@@ -48,6 +57,10 @@ const (
 	ApplicationFieldDocument
 )
 
+// confidentialOnlyGrants are the grants only a client that keeps a secret may
+// use: each authenticates the client at the token endpoint.
+var confidentialOnlyGrants = []string{GrantTypeClientCredentials, GrantTypeTokenExchange, GrantTypeJWTBearer}
+
 // refreshTokenIssuingGrants are the grants that issue a refresh token, which
 // a refresh_token grant then renews.
 var refreshTokenIssuingGrants = []string{grantTypeAuthorizationCode}
@@ -63,6 +76,11 @@ type ApplicationDocument struct {
 	Slug    string                      `json:"slug"`
 	Name    string                      `json:"name"`
 	Clients []ApplicationClientDocument `json:"clients"`
+	// APIs are the APIs and MCP servers the application serves.
+	APIs []ApplicationAPIDocument `json:"apis"`
+	// Vouch lets the application's server confirm who is signed in to it
+	// during a sign-in flow; nil, it cannot.
+	Vouch *ApplicationVouchDocument `json:"vouch"`
 }
 
 type ApplicationClientDocument struct {
@@ -393,7 +411,7 @@ func ErrApplicationNotFound() Error {
 // ErrApplicationDeclared refuses an API write to an application a release
 // declares: the release is its one writer.
 func ErrApplicationDeclared() Error {
-	return newError(PrefixApplication.ErrorCodePrefix("declared"), "application: declared in a release, so only a deploy revises it", nil, nil)
+	return newError(PrefixApplication.ErrorCodePrefix("declared"), "application: declared in the login config, so only applyLoginConfig revises it", nil, nil)
 }
 
 // ErrApplicationRegistered refuses a release that declares an application
@@ -476,6 +494,14 @@ func ValidateRegisteredApplication(doc ApplicationDocument) error {
 			failures[fmt.Sprintf("/clients/%d/secret", i)] = "only a client declared in a release names its secret; the server generates a registered client's secret"
 		}
 	}
+	// An API is part of the login config, whose release serves it; a
+	// registered application is served outside any release.
+	if len(doc.APIs) > 0 {
+		failures["/apis"] = "only an application of the login config (applyLoginConfig) declares APIs"
+	}
+	if doc.Vouch != nil {
+		failures["/vouch"] = "only an application of the login config (applyLoginConfig) vouches for its users"
+	}
 	if len(failures) > 0 {
 		return ErrApplicationInvalid(failures, nil)
 	}
@@ -521,12 +547,22 @@ func validateApplicationDocument(doc ApplicationDocument) map[string]string {
 		if slices.Contains(client.GrantTypes, grantTypeAuthorizationCode) && len(client.RedirectURIs) == 0 {
 			failures[at+"/redirect_uris"] = "authorization_code requires at least one redirect URI"
 		}
+		if !client.IsConfidential() {
+			for _, grant := range confidentialOnlyGrants {
+				if slices.Contains(client.GrantTypes, grant) {
+					failures[at+"/grant_types"] = grant + " requires a confidential client"
+					break
+				}
+			}
+		}
 		for j, uri := range client.RedirectURIs {
 			if err := validateRedirectURI(uri); err != nil {
 				failures[fmt.Sprintf("%s/redirect_uris/%d", at, j)] = err.Error()
 			}
 		}
 	}
+	validateApplicationAPIs(doc, failures)
+	validateApplicationVouch(doc, failures)
 	return failures
 }
 

@@ -11,8 +11,6 @@
 	"scripts": {
 		"dev": "vite dev --port 3211 --strictPort",
 		"typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"generate": "conformance-fixture generate",
-		"check-generate": "conformance-fixture check",
 		"conformance": "playwright test"
 	},
 	"dependencies": {

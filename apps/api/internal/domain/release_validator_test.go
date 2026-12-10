@@ -174,6 +174,37 @@ func TestValidateReleaseFlowMustFitItsSchema(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrFlowDefinitionInvalid(nil, nil))
 }
 
+func vouchingApplication(t *testing.T, schema string) *domain.Application {
+	t.Helper()
+	return &domain.Application{
+		ID: "app_1", Slug: "shop", RevisionID: "apprev_1",
+		Document: []byte(`{"slug":"shop","name":"Shop","clients":[{"slug":"web","client_id":"shop-web","type":"confidential","grant_types":["authorization_code"],"redirect_uris":["https://shop.example/callback"]}],"vouch":{"clients":["web"],"schema":"` + schema + `"}}`),
+	}
+}
+
+// A vouched user is created with the application's vouch.schema, so the
+// release must pin it: otherwise the vouch would fail at sign-in.
+func TestValidateReleaseVouchSchema(t *testing.T) {
+	t.Parallel()
+
+	t.Run("pinned", func(t *testing.T) {
+		t.Parallel()
+		err := domain.ValidateRelease(domain.ReleaseContent{
+			Schemas:      []*domain.JSONSchema{humanUser(humanUserDocument)},
+			Applications: []*domain.Application{vouchingApplication(t, "human-user")},
+		})
+		assert.NoError(t, err)
+	})
+	t.Run("not pinned", func(t *testing.T) {
+		t.Parallel()
+		err := domain.ValidateRelease(domain.ReleaseContent{
+			Schemas:      []*domain.JSONSchema{humanUser(humanUserDocument)},
+			Applications: []*domain.Application{vouchingApplication(t, "default")},
+		})
+		requireUnresolved(t, err, "application shop: vouch.schema default not found")
+	})
+}
+
 func TestValidateReleaseMFA(t *testing.T) {
 	t.Parallel()
 

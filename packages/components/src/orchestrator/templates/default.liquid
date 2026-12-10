@@ -138,6 +138,27 @@
     {% endfor %}
 
     {% comment %}
+      A code challenge (`email_code`, `totp`) asks for the code inside the
+      field group, under the fields that identified the user. The action that
+      issued it submits it, so that action's button below reads "Verify".
+    {% endcomment %}
+    {% assign code_challenge = false %}
+    {% if challenge.method == "email_code" or challenge.method == "totp" %}
+      {% assign code_challenge = true %}
+      {% assign code_action = actions | where: "kind", challenge.method | first %}
+      <zl-code
+        name="code"
+        data-testid="zitadel-code"
+        label="{{ 'code.label' | t }}"
+        help="{% if challenge.method == 'totp' %}{{ 'code.help.totp' | t }}{% else %}{{ 'code.help.email_code' | t }}{% endif %}"
+        digits="{{ challenge.options.digits | default: 6 }}"
+        action="{{ code_action.name }}"
+        required
+        {% if challenge.options.resend_after %}resend-after="{{ challenge.options.resend_after }}" resend-label="{{ 'code.resend' | t }}" resend-wait-label="{{ 'code.resend_wait' | t }}"{% endif %}
+      ></zl-code>
+    {% endif %}
+
+    {% comment %}
       Form-level errors close the field group rather than opening the card: the
       design puts the alert directly above the actions, where it reads as a
       reason the last attempt failed rather than a banner about the screen.
@@ -179,7 +200,7 @@
           block
           action="{{ a.name }}"
           data-testid="zitadel-action-{{ a.name }}"
-          label="{{ a.text_key | t }}"
+          {% if code_challenge and a.kind == challenge.method %}label="{{ 'code.action.verify' | t }}"{% else %}label="{{ a.text_key | t }}"{% endif %}
           {% comment %} Only the control that started the submit shows progress. {% endcomment %}
           {% if loading %}{% if pending_action == blank or pending_action == a.name %}loading{% endif %}{% endif %}
         ></zl-button>
@@ -210,7 +231,7 @@
           block
           action="{{ a.name }}"
           data-testid="zitadel-action-{{ a.name }}"
-          label="{{ a.text_key | t }}"
+          {% if code_challenge and a.kind == challenge.method %}label="{{ 'code.action.verify' | t }}"{% else %}label="{{ a.text_key | t }}"{% endif %}
           {% if loading and pending_action == a.name %}loading{% endif %}
         ></zl-button>
       {% endunless %}

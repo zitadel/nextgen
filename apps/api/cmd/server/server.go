@@ -48,6 +48,7 @@ import (
 	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/email"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -367,13 +368,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
-	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
+	claimService := service.NewClaimService(serviceDBPool, keyService, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
-	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingService := service.NewBrandingService(serviceDBPool)
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
 	variableService := service.NewVariableService(serviceDBPool, keyService)
 	idpConnectionService := service.NewIDPConnectionService(serviceDBPool, schemaValidator)
+	teamConnectionService := service.NewTeamConnectionService(serviceDBPool, schemaValidator, keyService)
 	applicationService := service.NewApplicationService(serviceDBPool, schemaValidator, secrets.NewRandomSecretGenerator(), variableService, keyService)
 	deploymentService := service.NewDeploymentService(serviceDBPool, variableService)
 	eventService := service.NewEventService(serviceDBPool, cfg.Platform.ResolvedProjectID())
@@ -488,6 +489,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
+	// A trusted issuer's discovery document and keys are fetched the same
+	// way, within the bounds of a key set.
+	issuerKeysConfig := clientDocumentConfig
+	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
+	issuerKeysClient, err := issuerKeysConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the trusted issuer http client: %w", err)
+	}
+	issuerKeysClient.Transport = zotel.ClientSpans(issuerKeysClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -506,31 +516,45 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	clientDirectory := service.NewClientDirectory(applicationService,
 		service.NewClientDocuments(clientDocumentClient, clientDocumentCache),
-		service.PlatformClientDocuments{Admitted: cfg.OAuth.ClientDocuments}, clientAdmission, ownOrigin).
+		service.IssuerClientDocuments{Admitted: cfg.OAuth.ClientDocuments, APIs: applicationService}, clientAdmission, ownOrigin).
 		WithPlatformFirstPartyClients(cfg.OAuth.FirstPartyClients)
 	secretScopes, err := platformSecretScopes(cfg.Server.PublicBase)
 	if err != nil {
 		return err
 	}
-	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
-		SecretScopes:   secretScopes,
-		NoConsentSkip:  !cfg.OAuth.ConsentSkip,
-		DB:             serviceDBPool,
-		Schemas:        storageSchemaResolver,
-		SchemaStore:    schemaStore,
-		AuthAttempts:   authAttemptSvc,
-		AuthRequests:   authRequestService,
-		Clients:        clientDirectory,
-		Users:          userService,
-		IDPConnections: idpConnectionService,
-		Keys:           keyService,
-		Variables:      variableService,
-		Hashers:        projectHashers,
-		Passwords:      passwordPolicy,
-		Protection:     signupProtection,
-		HTTPClient:     egressClient,
+	liveConfig := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
+	// A project's mail goes out through its own provider, over the hardened
+	// egress path (ADR 061), or into its dev inbox (on-ramp.md §4).
+	mailer, err := service.NewMailer(serviceDBPool, liveConfig, variableService, service.MailerConfig{
+		Egress:            cfg.HTTPClient,
+		ResendBaseURL:     cfg.Email.ResendBaseURL,
+		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
 	})
-	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
+	if err != nil {
+		return err
+	}
+	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
+		SecretScopes:    secretScopes,
+		NoConsentSkip:   !cfg.OAuth.ConsentSkip,
+		DB:              serviceDBPool,
+		Schemas:         storageSchemaResolver,
+		SchemaStore:     schemaStore,
+		AuthAttempts:    authAttemptSvc,
+		AuthRequests:    authRequestService,
+		Clients:         clientDirectory,
+		Users:           userService,
+		IDPConnections:  idpConnectionService,
+		Keys:            keyService,
+		Variables:       variableService,
+		Hashers:         projectHashers,
+		Passwords:       passwordPolicy,
+		Protection:      signupProtection,
+		HTTPClient:      egressClient,
+		TeamConnections: teamConnectionService,
+		Mailer:          mailer,
+	})
+	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient).
+		WithTeamConnections(teamConnectionService)
 
 	flowService := service.NewFlowService(serviceDBPool, stateMachine, builtinBases, signupProtection, clientDirectory)
 	tokenService := service.NewTokenService(keyService, serviceDBPool)
@@ -562,7 +586,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
 	} else {
-		slog.Info("no project exists yet; the first project created (e.g. by `zitadel setup`) becomes the default")
+		slog.Info("no project exists yet; the first project created (e.g. by the MCP tool `createProject`) becomes the default")
 	}
 
 	// ── HTTP Server ─────────────────
@@ -580,7 +604,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	retentionJob.Start()
 	defer retentionJob.Close()
 
-	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
+	// A destination's URL is the customer's: delivery uses the hardened
+	// egress client (ADR 061).
+	destinationDelivery := audit.NewDestinationDelivery(serviceDBPool.Statements(), service.DestinationSecrets(keyService), egressClient)
+	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC, destinationDelivery)
 	if err != nil {
 		return fmt.Errorf("start jobs engine: %w", err)
 	}
@@ -604,6 +631,48 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		PublicBase: cfg.Server.PublicBase,
 	}
 	pinger := serviceping.New(cfg.ServicePing, facts)
+	// Decisions and approvals (docs/design/api/agent-authority.md §3, §4):
+	// an API asks about an action with its own client's secret and the
+	// caller's token, both read from the project's live login config; the
+	// people who hold approver on the API answer on the approval page, a
+	// console page that signs them in afresh on the project's issuer as a
+	// client every issuer serves.
+	approvalPage, err := approvalPageOf(consoleBase)
+	if err != nil {
+		return err
+	}
+	clientDirectory.ServeApprovalClient(approvalPage.clientID, approvalPage.callback)
+	decisionDirectory := service.NewDecisionDirectory(serviceDBPool, clientDirectory)
+	// A receipt names the project's back-channel issuer, as a client's own
+	// token does when no origin issued it.
+	receiptBase, err := browserPublicBase(cfg.Server.PublicBase)
+	if err != nil {
+		return err
+	}
+	decisionTokens := service.NewProjectDecisionTokens(keyService, serviceDBPool)
+	// A project's own authorization model (on-ramp.md §5): relations are
+	// checked by the project's clients, as decisions are asked, and by the
+	// rules of its decisions with allowed().
+	authorizationService := service.NewAuthorizationService(serviceDBPool, liveConfig.Live, decisionDirectory, decisionTokens, decisionDirectory)
+	decisionService := service.NewDecisionService(serviceDBPool, decisionDirectory, decisionDirectory,
+		decisionTokens,
+		service.NewDecisionReceipts(keyService, func(projectID string) string {
+			return oauth.BackChannelIssuer(receiptBase, projectID)
+		}),
+		authorizationService)
+	approvalService := service.NewApprovalService(serviceDBPool, cfg.Platform.ResolvedProjectID(),
+		service.NewProjectApprovers(keyService, serviceDBPool, approvalPage.clients()),
+		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() },
+			cfg.Platform.ResolvedProjectID()),
+		clientDirectory, userRefs)
+	// Zitadel's own operations that let someone in or lock someone out are
+	// approved by the platform's people on the platform issuer; without it
+	// nothing signs the token an agent would call them with.
+	platformIssuer := ""
+	if cfg.OAuth.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
+		platformIssuer = oauth.PlatformIssuer(receiptBase)
+	}
+
 	pinger.Start()
 	defer pinger.Close()
 
@@ -619,6 +688,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
 		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
 	}
+	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID(), mailer)
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -651,8 +721,15 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
+			WithDestinationService(service.NewDestinationService(serviceDBPool, keyService)).
+			WithTeamConnections(teamConnectionService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
 			WithPersonalAccessTokenService(personalAccessTokens).
+			WithDecisionService(decisionService, approvalPage.base).
+			WithApprovalService(approvalService, approvalPage.clientID, platformIssuer).
+			WithLiveConfig(liveConfig).
+			WithDevInboxService(service.NewDevInboxService(serviceDBPool)).
+			WithAuthorizationService(authorizationService).
 			WithReadinessCheck(pool),
 		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
@@ -669,17 +746,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
 	var mcpDiscovery *mcp.Discovery
 	if cfg.OAuth.Enabled {
-		publicBase, err := url.Parse(cfg.Server.PublicBase)
-		if err != nil {
-			return fmt.Errorf("failed to parse server public base: %w", err)
-		}
 		// Endpoint URLs and the platform issuer keep the public base's path,
 		// but spell its origin as a browser does, without a default port.
-		origin, err := publicOrigin(cfg.Server.PublicBase)
+		publicBase, err := browserPublicBase(cfg.Server.PublicBase)
 		if err != nil {
 			return err
 		}
-		publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
 		// The CLI signs in to the platform issuer as the client whose
 		// document that issuer serves, and which it answers from memory
 		// (ADR 095 §5).
@@ -695,10 +767,20 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			Settings:        oauth.NewReleaseSettings(runtimeResolver, oauthSettingsService),
 			Clients:         clientDirectory,
 			ClientDocuments: clientDirectory,
+			APIs:            clientDirectory,
 			AuthRequests:    authRequestService,
 			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
-			SigningKeys:     keyService,
-			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
+			AgentTokens:     service.NewAgentTokenService(serviceDBPool, keyService),
+			// The jwt-bearer grant takes identity assertions (ID-JAG) of the
+			// issuers a project trusts.
+			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService, teamConnectionService,
+				service.NewTrustedIssuerService(serviceDBPool),
+				service.NewTeamSubjectService(serviceDBPool, teamConnectionService, flowService, userService, schemaStore, builtinBases)),
+			IssuerKeys:  oauth.NewIssuerKeys(issuerKeysClient),
+			SigningKeys: keyService,
+			JWKSMaxAge:  cfg.OAuth.JWKSMaxAge,
+			// Every approval is a fresh sign-in.
+			ApprovalClientID: approvalPage.clientID,
 			// The platform project's login is the Console's sign-in page.
 			PlatformLoginPath: platformLoginPath(publicBase, cfg.Server.ConsolePath),
 			// The platform project's issuer signs tokens for the server's
@@ -710,6 +792,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
+				// A team's trusted issuer gets its people a token for the
+				// MCP endpoint alone, with the scopes it offers a person
+				// unless the request or assertion names fewer.
+				Asserted:       endpointAudience(publicBase),
+				AssertedScopes: api.PersonScopes,
 			},
 		})
 		// The API takes the access tokens the platform project's issuer
@@ -719,7 +806,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
 			securityHandler.WithAccessTokens(
 				service.NewAccessTokenVerifier(keyService, serviceDBPool, domain.PlatformProjectID, oauth.PlatformIssuer(publicBase)),
-				apiAudience(publicBase), endpointAudience(publicBase))
+				apiAudience(publicBase), endpointAudience(publicBase)).
+				// An agent's call that lets someone in or locks someone
+				// out asks a person to approve it (agent-authority §4).
+				WithOwnDecisions(decisionService, func(approvalID string) string {
+					return approvalPage.base.JoinPath("approvals", approvalID).String()
+				})
 			// A client that holds no credential learns from the endpoint
 			// where to sign a person in (RFC 9728): the metadata names the
 			// platform project's issuer and the scopes a person's token can
@@ -737,7 +829,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The MCP endpoint (ADR 092), unless mcp.enabled turns it off.
 	var mounts []muxMount
 	if cfg.MCP.Enabled {
-		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
+		accountPage := ""
+		if cfg.Server.ConsoleEnabled {
+			accountPage = strings.TrimSuffix(cfg.Server.ConsolePath, "/") + "/account"
+		}
+		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery, accountPage))
 	}
 
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
@@ -808,9 +904,25 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 // startJobsEngine builds the shared jobs.Engine, optionally registers
 // sessions.gc and SetPeriodic from config, and Start()s the poll loop when
 // jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
-func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig) (*jobs.Engine, error) {
+func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig, destinations *audit.DestinationDelivery) (*jobs.Engine, error) {
 	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
 	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
+	if err := engine.RegisterWorker("destinations", audit.JobNameDestinationDelivery, func(ctx context.Context, _ jobs.Work) error {
+		return destinations.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setDestinations := func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, audit.JobNameDestinationDelivery, audit.DestinationDeliveryPeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setDestinations(ctx); err != nil {
+		// Soft-fail like sessions.gc: delivery catches up once the schedule lands.
+		slog.Warn("jobs: could not SetPeriodic destinations.deliver; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setDestinations)
+	}
 	if gcCfg.Enabled {
 		reaper := service.NewSessionsGC(pool, gcCfg)
 		if err := engine.RegisterWorker("sessions-gc", service.JobNameSessionsGC, func(ctx context.Context, _ jobs.Work) error {
@@ -827,6 +939,42 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 			slog.Warn("jobs: could not SetPeriodic sessions.gc; retrying in background", slogctx.Err(err))
 			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
 		}
+	}
+	// decisions.lapse records an outcome nobody reported as unknown and
+	// expires unanswered approvals; it always runs.
+	lapse := service.NewDecisionsLapse(pool)
+	if err := engine.RegisterWorker("decisions-lapse", service.JobNameDecisionsLapse, func(ctx context.Context, _ jobs.Work) error {
+		return lapse.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setLapse := func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameDecisionsLapse, service.DecisionsLapsePeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setLapse(ctx); err != nil {
+		slog.Warn("jobs: could not SetPeriodic decisions.lapse; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setLapse)
+	}
+	// claims.lapse deletes a project nobody claimed once it has been stopped
+	// for the grace period (docs/design/api/on-ramp.md §1); it always runs.
+	claimsLapse := service.NewClaimsLapse(pool)
+	if err := engine.RegisterWorker("claims-lapse", service.JobNameClaimsLapse, func(ctx context.Context, _ jobs.Work) error {
+		return claimsLapse.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setClaimsLapse := func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameClaimsLapse, service.ClaimsLapsePeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setClaimsLapse(ctx); err != nil {
+		slog.Warn("jobs: could not SetPeriodic claims.lapse; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setClaimsLapse)
 	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
 	if jobsCfg.TriggerSecret != "" {
@@ -863,13 +1011,13 @@ func retrySetPeriodic(ctx context.Context, initial, maxBackoff time.Duration, se
 		}
 		err := set(ctx)
 		if err == nil {
-			slog.Info("jobs: SetPeriodic sessions.gc succeeded after retry")
+			slog.Info("jobs: SetPeriodic succeeded after retry")
 			return
 		}
 		if ctx.Err() != nil {
 			return
 		}
-		slog.Warn("jobs: SetPeriodic sessions.gc retry failed", slogctx.Err(err))
+		slog.Warn("jobs: SetPeriodic retry failed", slogctx.Err(err))
 		if backoff < maxBackoff {
 			backoff *= 2
 			if backoff > maxBackoff {
@@ -919,6 +1067,22 @@ func consoleBaseURL(publicBase, consolePath string) (string, error) {
 // publicOrigin is the browser origin of the deployment's public base: where
 // its console runs. A browser never spells out the scheme's default port, so
 // neither does this.
+// browserPublicBase is the public base with its origin spelled as a
+// browser does, without a default port, and its path kept: the base of the
+// issuers' URLs.
+func browserPublicBase(publicBase string) (*url.URL, error) {
+	base, err := url.Parse(publicBase)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse server public base: %w", err)
+	}
+	origin, err := publicOrigin(publicBase)
+	if err != nil {
+		return nil, err
+	}
+	base.Scheme, base.Host, _ = strings.Cut(origin, "://")
+	return base, nil
+}
+
 func publicOrigin(publicBase string) (string, error) {
 	origin, err := browserOrigin(publicBase)
 	if err != nil {
@@ -1057,14 +1221,16 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 		crypto.HashNameMd5Salted,
 		crypto.HashNamePHPass,
 		crypto.HashNameDrupal7,
+		crypto.HashNameFirebaseScrypt,
 	})
 	// The limits bound what a stored hash may cost: too cheap and it is not
 	// protecting anything, too dear and reading one back is a denial of service.
-	// They apply to hashes arriving from an import and to a hashing method a
-	// project picks for itself (ADR 029 §Hashing) -- the deployment says what is
-	// acceptable, a project chooses inside it. An algorithm left at zero here
-	// accepts nothing, which is why every algorithm with a verifier a project
-	// may hash with carries a range. Each spans passwap's recommended
+	// Both bounds apply to a hashing method a project picks for itself (ADR 029
+	// §Hashing) -- the deployment says what is acceptable, a project chooses
+	// inside it. A stored or imported hash is held to the maximum only: the
+	// source already held a cheaper one, and its first sign-in rehashes it.
+	// An algorithm left at zero here accepts nothing, which is why every
+	// algorithm with a verifier a project may hash with carries a range. Each spans passwap's recommended
 	// parameters: bcrypt 12, argon2id t=3/m=64MiB/p=4, scrypt ln=15,
 	// pbkdf2 290k rounds, sha2 5k rounds.
 	v.SetDefault("password_hasher.limits", crypto.HashLimitsConfig{
@@ -1112,6 +1278,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("httpclient.allow_https_downgrade", false)
 	v.SetDefault("httpclient.deny_list", httputil.DefaultDenyList)
 	v.SetDefault("httpclient.allow_list", []string{})
+	v.SetDefault("email.resend_base_url", email.ResendBaseURL)
 	// origins.shared_hosts is not SetDefault'd: viper merges map defaults with
 	// overrides, which would break replace-defaults. Nil after unmarshal means
 	// "use DefaultSharedHosts"; an explicit empty map disables the checks.
@@ -1553,7 +1720,7 @@ type muxMount func(mux *http.ServeMux, chain, observe func(http.Handler) http.Ha
 // token nor a session cookie. Each tool call is the operation's own request
 // to the API behind the whole chain, with the caller's credential, so it is
 // authorized, limited and recorded as that request is over HTTP.
-func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount {
+func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery, accountPage string) muxMount {
 	return func(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler, servers api.Servers) error {
 		handler, err := mcp.New(mcp.Config{
 			Version:    build.Version(),
@@ -1571,9 +1738,10 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
 			},
 			// What the client says it is, on the call's request.api event.
-			Annotate:  annotateMCPCall,
-			Logger:    slog.Default(),
-			Discovery: discovery,
+			Annotate:    annotateMCPCall,
+			Logger:      slog.Default(),
+			Discovery:   discovery,
+			AccountPage: accountPage,
 		})
 		if err != nil {
 			return fmt.Errorf("build the MCP endpoint: %w", err)
@@ -1786,4 +1954,32 @@ func annotateMCPCall(ctx context.Context, call mcp.Call) context.Context {
 		ProtocolVersion: call.ProtocolVersion,
 		Confirmed:       call.Confirmed,
 	})
+}
+
+// approvalPage is the console's approval page
+// (docs/design/api/agent-authority.md §4): an approval's URL is
+// base/approvals/{id}, and the page signs in on the project's issuer as
+// clientID, which comes back to callback.
+type approvalPage struct {
+	base     *url.URL
+	clientID string
+	callback string
+}
+
+func approvalPageOf(consoleBase string) (approvalPage, error) {
+	base, err := url.Parse(consoleBase)
+	if err != nil {
+		return approvalPage{}, fmt.Errorf("failed to parse console base: %w", err)
+	}
+	return approvalPage{
+		base:     base,
+		clientID: base.JoinPath("approvals", "client.json").String(),
+		callback: base.JoinPath("approvals", "callback").String(),
+	}, nil
+}
+
+// clients names the client whose tokens may answer an approval: the
+// approval page's, the same for every project's issuer.
+func (p approvalPage) clients() func(projectID string) []string {
+	return func(string) []string { return []string{p.clientID} }
 }

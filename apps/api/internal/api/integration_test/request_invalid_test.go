@@ -26,7 +26,7 @@ func TestRequestInvalidNamesTheFieldABodyGotWrong(t *testing.T) {
 
 	refusal := func(t *testing.T, path, body string) (int, string, []string) {
 		t.Helper()
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPut,
 			harness.APIBaseURL(t)+path+"?project_id="+project.ID, strings.NewReader(body))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
@@ -50,19 +50,18 @@ func TestRequestInvalidNamesTheFieldABodyGotWrong(t *testing.T) {
 
 	for _, tt := range []struct {
 		name   string
-		path   string
 		body   string
 		fields []string
 	}{
-		{name: "a value outside its enum", path: "/branding", body: `{"layout":"diagonal"}`, fields: []string{"layout"}},
-		{name: "a value of the wrong type", path: "/branding", body: `{"theme":"dark"}`, fields: []string{"theme"}},
-		{name: "a field the body has no property for", path: "/branding", body: `{"layuot":"split"}`, fields: []string{"layuot"}},
-		{name: "a value of the wrong type below the top", path: "/branding", body: `{"typography":{"font_family":5}}`, fields: []string{"typography.font_family"}},
-		{name: "fields missing below the top", path: "/applications", body: `{"application":{"slug":"shop"}}`, fields: []string{"application.name", "application.clients"}},
+		{name: "a value outside its enum", body: `{"set":{"branding":{"layout":"diagonal"}}}`, fields: []string{"set.branding.layout"}},
+		{name: "a value of the wrong type", body: `{"set":{"branding":{"theme":"dark"}}}`, fields: []string{"set.branding.theme"}},
+		{name: "a field the body has no property for", body: `{"set":{"branding":{"layuot":"split"}}}`, fields: []string{"set.branding.layuot"}},
+		{name: "a value of the wrong type below the top", body: `{"set":{"branding":{"typography":{"font_family":5}}}}`, fields: []string{"set.branding.typography.font_family"}},
+		{name: "fields missing in a list", body: `{"set":{"applications":[{"slug":"shop"}]}}`, fields: []string{"set.applications.name", "set.applications.clients"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			status, code, fields := refusal(t, tt.path, tt.body)
+			status, code, fields := refusal(t, "/login_config", tt.body)
 			assert.Equal(t, http.StatusBadRequest, status)
 			assert.Equal(t, "req.invalid", code)
 			assert.Equal(t, tt.fields, fields)

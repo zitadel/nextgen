@@ -206,8 +206,13 @@ properties:
     properties:
       method:
         type: string
-        enum: [passkey, passkey_register]
-        description: Challenge method. Determines which component handles the ceremony.
+        enum: [passkey, passkey_register, email_code, totp]
+        description: |
+          Challenge method. Determines which component handles the ceremony.
+          `email_code` and `totp` ask for a six-digit code: the one mailed to
+          the user, or the one their authenticator app shows. An email code
+          is mailed when the flow enters the step; `options.resend_after`
+          says when submitting the action without a proof sends a new one.
       challenge_id:
         type: string
         description: |
@@ -302,6 +307,13 @@ properties:
           Absent when the request names none: the token is then for the
           client itself.
         example: https://zitadel.example/api/v1
+      resource_name:
+        type: string
+        description: |
+          The name the API gives itself in its application's `apis`, to show
+          beside or in place of `resource`. Absent for the server's own API
+          and when the request names no API.
+        example: Shop support
       scopes:
         type: array
         description: The scopes the client asks for, in the request's order.
@@ -344,5 +356,15 @@ properties:
               description: |
                 Localization key for the scope's line, resolved client-side
                 from a locale dictionary: `consent.scope.<name>`. A client
-                with no text for the key shows `name`.
+                with no text for the key shows `description` when there is
+                one, and `name` otherwise.
               example: consent.scope.user.read
+            description:
+              type: string
+              description: |
+                What the scope lets the client do, as the API that defines
+                it describes it in its application's `apis`. The API's own
+                text, in its own language: show it as text, never as markup,
+                in place of a dictionary text the client has none for.
+                Absent for the server's own scopes and `offline_access`.
+              example: See your orders

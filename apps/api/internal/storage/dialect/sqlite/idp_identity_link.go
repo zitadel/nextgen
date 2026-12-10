@@ -13,9 +13,9 @@ import (
 
 const (
 	createIDPIdentityLinkStmt = `INSERT INTO idp_identity_links ` +
-		`(project_id, id, connection_id, subject, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)`
+		`(project_id, id, connection_id, source, subject, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
 
-	idpIdentityLinkQuery = `SELECT project_id, id, connection_id, subject, user_id, created_at
+	idpIdentityLinkQuery = `SELECT project_id, id, COALESCE(connection_id, ''), COALESCE(source, ''), subject, user_id, created_at
 FROM idp_identity_links`
 )
 
@@ -34,7 +34,8 @@ func (s idpIdentityLinkStatements) CreateIDPIdentityLink(ctx context.Context, li
 	if _, err := s.client.Exec(ctx, createIDPIdentityLinkStmt,
 		link.ProjectID,
 		link.ID,
-		link.ConnectionID,
+		nullIfEmpty(link.ConnectionID),
+		nullIfEmpty(link.Source),
 		link.Subject,
 		link.UserID,
 		now,
@@ -99,6 +100,7 @@ func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
 		&link.ProjectID,
 		&link.ID,
 		&link.ConnectionID,
+		&link.Source,
 		&link.Subject,
 		&link.UserID,
 		&createdNano,

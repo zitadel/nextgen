@@ -43,13 +43,17 @@ var platformConfigurationAccess = map[string]resourceAccess{
 // The resources that say who may use the platform, what they hold, and its
 // own record: written on the platform project as on any other.
 var platformOwnAccess = map[string]resourceAccess{
-	"eventsAccess":     eventsAccess,
-	"grantAccess":      grantAccess,
-	"invitationAccess": invitationAccess,
-	"projectAccess":    projectAccess,
-	"sessionAccess":    sessionAccess,
-	"teamAccess":       teamAccess,
-	"userAccess":       userAccess,
+	"delegationAccess":  delegationAccess,
+	"destinationAccess": destinationAccess,
+	"devInboxAccess":    devInboxAccess,
+	"eventsAccess":      eventsAccess,
+	"grantAccess":       grantAccess,
+	"invitationAccess":  invitationAccess,
+	"projectAccess":     projectAccess,
+	"relationAccess":    relationAccess,
+	"sessionAccess":     sessionAccess,
+	"teamAccess":        teamAccess,
+	"userAccess":        userAccess,
 }
 
 // deniedCodes names resources by their denial, as the contract's rows do.
@@ -61,25 +65,12 @@ func deniedCodes(resources map[string]resourceAccess) []string {
 	return codes
 }
 
-// PublishApplication is gated, and the contract's table has no row for it: it
-// still lists the operation as not implemented. This row holds it to the
-// platform project's admins until the table has one.
-var platformUnlistedWrites = []gateRow{
-	{op: "PublishApplication", relation: editor, target: onProject, denied: domain.ErrApplicationPermissionDenied().Code},
-}
-
 // The configuration writes that ask editor on a project, and so ask admin on
 // top of it on the reserved platform project. RemoveProjectOrigin asks admin anywhere.
 var platformAdminOnlyOperations = []string{
-	"PublishApplication", "RotateApplicationClientSecret",
-	"PublishBranding",
-	"CreateDeployment", "RollbackDeployment", "RemoveProjectPreview",
-	"PublishFlowDefinition",
-	"PublishIdp",
-	"PublishPolicy",
+	"RotateApplicationClientSecret",
 	"AddProjectOrigin",
-	"CreateRelease", "BuildRelease", "RevokeRelease",
-	"PublishSchema",
+	"ApplyLoginConfig", "UndoLoginConfig",
 	"SetVariables", "DeleteVariable",
 }
 
@@ -192,7 +183,7 @@ func TestPlatformProjectConfigurationWritesRefuseAnEditor(t *testing.T) {
 	configurationDenied := deniedCodes(platformConfigurationAccess)
 	var held []string
 
-	for _, row := range slices.Concat(gateRows, platformUnlistedWrites) {
+	for _, row := range gateRows {
 		if row.relation == viewer || !slices.Contains(configurationDenied, row.denied) {
 			continue
 		}

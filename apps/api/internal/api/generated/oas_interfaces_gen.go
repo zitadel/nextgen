@@ -21,6 +21,14 @@ type ApplicationUpdatedRes interface {
 	applicationUpdatedRes()
 }
 
+type ApplyLoginConfigRes interface {
+	applyLoginConfigRes()
+}
+
+type ApproveRes interface {
+	approveRes()
+}
+
 type AuthAttemptCreatedRes interface {
 	authAttemptCreatedRes()
 }
@@ -81,8 +89,56 @@ type AuthTokenRevokedRes interface {
 	authTokenRevokedRes()
 }
 
+type AuthzApprovalAnsweredRes interface {
+	authzApprovalAnsweredRes()
+}
+
+type AuthzApprovalClosedRes interface {
+	authzApprovalClosedRes()
+}
+
+type AuthzDecisionAllowedRes interface {
+	authzDecisionAllowedRes()
+}
+
+type AuthzDecisionAskedRes interface {
+	authzDecisionAskedRes()
+}
+
+type AuthzDecisionDeniedRes interface {
+	authzDecisionDeniedRes()
+}
+
+type AuthzDelegationCreatedRes interface {
+	authzDelegationCreatedRes()
+}
+
+type AuthzDelegationRevokedRes interface {
+	authzDelegationRevokedRes()
+}
+
 type AuthzGrantedRes interface {
 	authzGrantedRes()
+}
+
+type AuthzModelUpdatedRes interface {
+	authzModelUpdatedRes()
+}
+
+type AuthzOutcomeReportedRes interface {
+	authzOutcomeReportedRes()
+}
+
+type AuthzOutcomeUnknownRes interface {
+	authzOutcomeUnknownRes()
+}
+
+type AuthzRelationDeletedRes interface {
+	authzRelationDeletedRes()
+}
+
+type AuthzRelationWrittenRes interface {
+	authzRelationWrittenRes()
 }
 
 type AuthzRevokedRes interface {
@@ -93,12 +149,12 @@ type BrandingCreatedRes interface {
 	brandingCreatedRes()
 }
 
-type BuildReleaseRes interface {
-	buildReleaseRes()
-}
-
 type CancelInvitationRes interface {
 	cancelInvitationRes()
+}
+
+type CheckRelationRes interface {
+	checkRelationRes()
 }
 
 type ClaimChallengeCreatedRes interface {
@@ -129,8 +185,8 @@ type CreateAuthAttemptRes interface {
 	createAuthAttemptRes()
 }
 
-type CreateDeploymentRes interface {
-	createDeploymentRes()
+type CreateDestinationRes interface {
+	createDestinationRes()
 }
 
 type CreateFlowRes interface {
@@ -157,10 +213,6 @@ type CreateProjectRes interface {
 	createProjectRes()
 }
 
-type CreateReleaseRes interface {
-	createReleaseRes()
-}
-
 type CreateSessionRes interface {
 	createSessionRes()
 }
@@ -185,6 +237,14 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
+type DeclineRes interface {
+	declineRes()
+}
+
+type DeleteDestinationRes interface {
+	deleteDestinationRes()
+}
+
 type DeleteGrantRes interface {
 	deleteGrantRes()
 }
@@ -203,6 +263,26 @@ type DeleteVariableRes interface {
 
 type DeploymentCreatedRes interface {
 	deploymentCreatedRes()
+}
+
+type DestinationCreatedRes interface {
+	destinationCreatedRes()
+}
+
+type DestinationDeletedRes interface {
+	destinationDeletedRes()
+}
+
+type EmailFailedRes interface {
+	emailFailedRes()
+}
+
+type EmailSentRes interface {
+	emailSentRes()
+}
+
+type EmailSettingsCreatedRes interface {
+	emailSettingsCreatedRes()
 }
 
 type EvaluatePolicyRes interface {
@@ -241,16 +321,36 @@ type GetApplicationRevisionRes interface {
 	getApplicationRevisionRes()
 }
 
+type GetApprovalRes interface {
+	getApprovalRes()
+}
+
+type GetApprovalSignInRes interface {
+	getApprovalSignInRes()
+}
+
 type GetAuthAttemptRes interface {
 	getAuthAttemptRes()
+}
+
+type GetAuthorizationModelRes interface {
+	getAuthorizationModelRes()
 }
 
 type GetBrandingRes interface {
 	getBrandingRes()
 }
 
-type GetDeploymentRes interface {
-	getDeploymentRes()
+type GetDecisionRes interface {
+	getDecisionRes()
+}
+
+type GetDelegationRes interface {
+	getDelegationRes()
+}
+
+type GetDestinationRes interface {
+	getDestinationRes()
 }
 
 type GetEventRes interface {
@@ -283,6 +383,10 @@ type GetInvitationRes interface {
 
 type GetLiveRes interface {
 	getLiveRes()
+}
+
+type GetLoginConfigRes interface {
+	getLoginConfigRes()
 }
 
 type GetMyPasswordStateRes interface {
@@ -333,10 +437,6 @@ type GetReadyRes interface {
 	getReadyRes()
 }
 
-type GetReleaseRes interface {
-	getReleaseRes()
-}
-
 type GetSchemaRes interface {
 	getSchemaRes()
 }
@@ -345,8 +445,16 @@ type GetSessionRes interface {
 	getSessionRes()
 }
 
+type GetTeamConnectionRes interface {
+	getTeamConnectionRes()
+}
+
 type GetTeamRes interface {
 	getTeamRes()
+}
+
+type GetTeamTrustedIssuerRes interface {
+	getTeamTrustedIssuerRes()
 }
 
 type GetUserPasswordStateRes interface {
@@ -373,6 +481,10 @@ type IdpUpdatedRes interface {
 	idpUpdatedRes()
 }
 
+type ImportUsersRes interface {
+	importUsersRes()
+}
+
 type InvitationAcceptedRes interface {
 	invitationAcceptedRes()
 }
@@ -393,12 +505,16 @@ type ListBrandingRes interface {
 	listBrandingRes()
 }
 
-type ListDeploymentVariablesRes interface {
-	listDeploymentVariablesRes()
+type ListDelegationsRes interface {
+	listDelegationsRes()
 }
 
-type ListDeploymentsRes interface {
-	listDeploymentsRes()
+type ListDestinationsRes interface {
+	listDestinationsRes()
+}
+
+type ListDevMessagesRes interface {
+	listDevMessagesRes()
 }
 
 type ListEventsRes interface {
@@ -455,14 +571,6 @@ type ListPolicyRevisionsRes interface {
 
 type ListProjectMembersRes interface {
 	listProjectMembersRes()
-}
-
-type ListProjectPreviewsRes interface {
-	listProjectPreviewsRes()
-}
-
-type ListReleasesRes interface {
-	listReleasesRes()
 }
 
 type ListSchemasRes interface {
@@ -533,30 +641,6 @@ type ProjectUpdatedRes interface {
 	projectUpdatedRes()
 }
 
-type PublishApplicationRes interface {
-	publishApplicationRes()
-}
-
-type PublishBrandingRes interface {
-	publishBrandingRes()
-}
-
-type PublishFlowDefinitionRes interface {
-	publishFlowDefinitionRes()
-}
-
-type PublishIdpRes interface {
-	publishIdpRes()
-}
-
-type PublishPolicyRes interface {
-	publishPolicyRes()
-}
-
-type PublishSchemaRes interface {
-	publishSchemaRes()
-}
-
 type QueryApplicationsRes interface {
 	queryApplicationsRes()
 }
@@ -571,6 +655,10 @@ type QueryIdpsRes interface {
 
 type QueryProjectsRes interface {
 	queryProjectsRes()
+}
+
+type QueryRelationsRes interface {
+	queryRelationsRes()
 }
 
 type QuerySessionsRes interface {
@@ -601,12 +689,20 @@ type RemoveProjectOriginRes interface {
 	removeProjectOriginRes()
 }
 
-type RemoveProjectPreviewRes interface {
-	removeProjectPreviewRes()
+type ReportOutcomeRes interface {
+	reportOutcomeRes()
 }
 
 type RequestApiRes interface {
 	requestApiRes()
+}
+
+type RequestDecisionRes interface {
+	requestDecisionRes()
+}
+
+type RevokeDelegationRes interface {
+	revokeDelegationRes()
 }
 
 type RevokeMyConsentRes interface {
@@ -625,20 +721,12 @@ type RevokeMySessionRes interface {
 	revokeMySessionRes()
 }
 
-type RevokeReleaseRes interface {
-	revokeReleaseRes()
-}
-
 type RevokeSessionRes interface {
 	revokeSessionRes()
 }
 
 type RevokeUserConsentsRes interface {
 	revokeUserConsentsRes()
-}
-
-type RollbackDeploymentRes interface {
-	rollbackDeploymentRes()
 }
 
 type RotateApplicationClientSecretRes interface {
@@ -665,6 +753,14 @@ type SessionExpiredRes interface {
 	sessionExpiredRes()
 }
 
+type SetTeamConnectionRes interface {
+	setTeamConnectionRes()
+}
+
+type SetTeamTrustedIssuerRes interface {
+	setTeamTrustedIssuerRes()
+}
+
 type SetUserPasswordRes interface {
 	setUserPasswordRes()
 }
@@ -675,6 +771,10 @@ type SetVariablesRes interface {
 
 type SubmitFlowStepRes interface {
 	submitFlowStepRes()
+}
+
+type TeamConnectionUpdatedRes interface {
+	teamConnectionUpdatedRes()
 }
 
 type TeamCreatedRes interface {
@@ -689,8 +789,16 @@ type TeamMembershipUpdatedRes interface {
 	teamMembershipUpdatedRes()
 }
 
+type TeamTrustedIssuerUpdatedRes interface {
+	teamTrustedIssuerUpdatedRes()
+}
+
 type TeamUpdatedRes interface {
 	teamUpdatedRes()
+}
+
+type UndoLoginConfigRes interface {
+	undoLoginConfigRes()
 }
 
 type UpdateMyUserRes interface {
@@ -739,4 +847,12 @@ type VariableSetRes interface {
 
 type VerifyAuthAttemptChallengeRes interface {
 	verifyAuthAttemptChallengeRes()
+}
+
+type VouchFlowRes interface {
+	vouchFlowRes()
+}
+
+type WriteRelationsRes interface {
+	writeRelationsRes()
 }

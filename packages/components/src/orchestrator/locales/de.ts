@@ -252,6 +252,39 @@ export const de: Locale = {
   "error.passkey_failed": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
   "error.passkey_invalid":
     "Dieser Passkey konnte nicht bestätigt werden. Bitte versuche es erneut.",
+
+  // --- Email verification and password recovery (default login flow) ---
+  "verify.title": "Bestätige deine E-Mail-Adresse",
+  "verify.description": "Wir haben dir einen Code an deine E-Mail-Adresse geschickt.",
+  "verify.action.verify": "Bestätigen",
+  "forgot.title": "Passwort zurücksetzen",
+  "forgot.description":
+    "Gib deine E-Mail-Adresse ein. Gehört sie zu einem Konto, schicken wir dir einen Code.",
+  "forgot.field.email": "E-Mail",
+  "forgot.action.send": "Code senden",
+  "forgot.action.sign_in.link": "Zurück zur Anmeldung",
+  "totp.title": "Code aus der Authenticator-App",
+  "totp.description": "Öffne deine Authenticator-App und gib den angezeigten Code ein.",
+  "totp.action.check": "Bestätigen",
+  "new_password.title": "Neues Passwort wählen",
+  "new_password.description": "Sobald es gespeichert ist, bist du angemeldet.",
+  "new_password.field.password": "Neues Passwort",
+  "new_password.action.submit": "Passwort speichern",
+
+  // --- One-time codes (email_code, totp) ---
+  "code.label": "Code",
+  "code.help.email_code":
+    "Gib den Code ein, den wir dir per E-Mail geschickt haben. Er ist 10 Minuten gültig.",
+  "code.help.totp": "Gib den Code aus deiner Authenticator-App ein.",
+  "code.resend": "Neuen Code senden",
+  "code.resend_wait": "Neuer Code in {seconds} s",
+  "code.action.verify": "Bestätigen",
+  "error.code_invalid": "Dieser Code stimmt nicht. Bitte prüfe ihn und versuche es erneut.",
+  "error.code_required": "Gib den Code ein, um fortzufahren.",
+  "error.code_expired": "Dieser Code ist abgelaufen. Bitte fordere einen neuen an.",
+  "error.totp_required": "Gib den Code aus deiner Authenticator-App ein, um fortzufahren.",
+  "error.recovery_required":
+    "Hier kannst du kein Passwort setzen. Bestätige zuerst deine E-Mail-Adresse oder melde dich mit deinem Passkey an.",
   "error.sso_creation_disabled":
     "Für diese Anmeldung gibt es kein Konto, und mit diesem Anbieter können keine neuen Konten erstellt werden.",
   "error.flow_restart_required":

@@ -18,9 +18,10 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 }
 
 // The browser-facing endpoints hang off the issuer, wherever it is served
-// from; the back-channel ones are under the server's public base, path
-// included, at the same project ID path, and the platform project's at the
-// prefix itself.
+// from, and so do a customer issuer's token and revocation endpoints, which
+// clients such as Claude require on the issuer's domain, and userinfo; JWKS
+// is under the server's public base, path included, at the same project ID
+// path, and the platform project's endpoints all at the prefix itself.
 func TestEndpointFactoryFor(t *testing.T) {
 	t.Parallel()
 	factory := NewEndpointFactory(mustParseURL(t, "https://api.example.com/zitadel/"))
@@ -36,10 +37,10 @@ func TestEndpointFactoryFor(t *testing.T) {
 			want: EndpointURLs{
 				Authorization: "https://app.example.com/__nextgen/oauth/proj_123/authorize",
 				EndSession:    "https://app.example.com/__nextgen/oauth/proj_123/end_session",
-				Token:         "https://api.example.com/zitadel/oauth/proj_123/token",
-				Revocation:    "https://api.example.com/zitadel/oauth/proj_123/revoke",
+				Token:         "https://app.example.com/__nextgen/oauth/proj_123/token",
+				Revocation:    "https://app.example.com/__nextgen/oauth/proj_123/revoke",
 				JWKS:          "https://api.example.com/zitadel/oauth/proj_123/jwks",
-				Userinfo:      "https://api.example.com/zitadel/oauth/proj_123/userinfo",
+				Userinfo:      "https://app.example.com/__nextgen/oauth/proj_123/userinfo",
 			},
 		},
 		{
@@ -60,10 +61,10 @@ func TestEndpointFactoryFor(t *testing.T) {
 			want: EndpointURLs{
 				Authorization: "http://localhost:3000/oauth/proj_123/authorize",
 				EndSession:    "http://localhost:3000/oauth/proj_123/end_session",
-				Token:         "https://api.example.com/zitadel/oauth/proj_123/token",
-				Revocation:    "https://api.example.com/zitadel/oauth/proj_123/revoke",
+				Token:         "http://localhost:3000/oauth/proj_123/token",
+				Revocation:    "http://localhost:3000/oauth/proj_123/revoke",
 				JWKS:          "https://api.example.com/zitadel/oauth/proj_123/jwks",
-				Userinfo:      "https://api.example.com/zitadel/oauth/proj_123/userinfo",
+				Userinfo:      "http://localhost:3000/oauth/proj_123/userinfo",
 			},
 		},
 	} {

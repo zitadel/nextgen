@@ -20,16 +20,14 @@ export function inviterLabel(invitation: Pick<InvitationLookup, "inviter">): str
   return inviter.display || inviter.identifier || inviter.user_id;
 }
 
-export type InvitationStatus = Invitation["status"];
-
 /** A project role an invitation grants, named as in `POST /grants`. */
 export type ProjectRelation = Extract<
   Invitation,
   { type: "project_member" }
 >["project_member"]["relation"];
 
-/** The roles in the order the invite dialog offers them, with what each allows. */
-export const PROJECT_ROLES: readonly {
+/** The project roles an invitation can grant, with what each allows. */
+const PROJECT_ROLES: readonly {
   relation: ProjectRelation;
   label: string;
   description: string;
@@ -71,21 +69,6 @@ export function analyticsRole(invitation: Grants): string {
     : "team_member";
 }
 
-/**
- * The status to show. The server derives `expired` on read, so a row read as
- * `pending` can pass its expiry while the page is open; the link is dead from
- * then on, and the row says so.
- */
-export function effectiveStatus(
-  invitation: Pick<Invitation, "status" | "expires_at">,
-  now: Date = new Date(),
-): InvitationStatus {
-  if (invitation.status === "pending" && Date.parse(invitation.expires_at) <= now.getTime()) {
-    return "expired";
-  }
-  return invitation.status;
-}
-
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
@@ -105,27 +88,6 @@ export function describeExpiry(expiresAt: string, now: Date = new Date()): strin
   }
   const days = Math.round(hours / 24);
   return `Expires in ${days} ${days === 1 ? "day" : "days"}`;
-}
-
-/**
- * The message an administrator copies and sends: the link is only useful with
- * what it is for and how long it lasts beside it.
- */
-export function invitationMessage(projectName: string, invitation: Grants, link: string): string {
-  return [
-    `You're invited to join ${projectName} on Zitadel as ${roleInProse(invitation)}.`,
-    "",
-    "Accept the invitation:",
-    link,
-    "",
-    "This link expires in 72 hours.",
-  ].join("\n");
-}
-
-/** What a create or a replace returned that the console shows: the link, once. */
-export interface CreatedInvitation {
-  relation: ProjectRelation;
-  link: string;
 }
 
 /** What the invitation page found for the link it was opened with. */
@@ -188,6 +150,8 @@ export function describeHeldAccess(access: HeldAccess, projectName: string): str
 }
 
 /** Whether a looked-up invitation can still be acted on. */
-export function isOpen(invitation: InvitationLookup): boolean {
-  return effectiveStatus(invitation) === "pending";
+export function isOpen(invitation: InvitationLookup, now: Date = new Date()): boolean {
+  // The server derives `expired` on read, so a link read as `pending` can pass
+  // its expiry while the page is open; it is dead from then on.
+  return invitation.status === "pending" && Date.parse(invitation.expires_at) > now.getTime();
 }

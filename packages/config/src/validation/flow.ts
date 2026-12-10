@@ -37,6 +37,7 @@ export const RESERVED_OUTCOMES = [
   "user_already_exists",
   "sso_user_not_found",
   "sso_authenticated",
+  "totp_required",
 ] as const;
 
 /** Mirrors the `FlowDefinitionPurpose` enum (snake transform) in flow_definition.go. */
@@ -69,10 +70,17 @@ const UNWIRED_SWITCH_EFFECTS: Readonly<Record<string, string>> = {
 };
 
 /** Purposes a definition may declare whose journeys the engine does not run yet. */
-const RESERVED_PURPOSES = new Set(["recovery", "profiling", "reauth", "link_account"]);
+const RESERVED_PURPOSES = new Set(["profiling", "reauth", "link_account"]);
 
 /** Action kinds a flow author may declare; `back` is engine-injected. */
-const DECLARABLE_ACTION_KINDS = new Set(["submit", "passkey", "passkey_register", "navigate"]);
+const DECLARABLE_ACTION_KINDS = new Set([
+  "submit",
+  "passkey",
+  "passkey_register",
+  "navigate",
+  "email_code",
+  "totp",
+]);
 
 /** Action kinds that offer a passkey: an assertion, or an enrolment. */
 const PASSKEY_ACTION_KINDS = new Set(["passkey", "passkey_register"]);
@@ -102,6 +110,7 @@ const AUTH_METHOD_PREFIX = "x-auth-methods#";
 /** Mirrors the `Manifest` entries of `flowOnSuccessSpecs` in flow_on_success.go. */
 const ON_SUCCESS_MANIFESTS: Readonly<Record<string, readonly FieldChallenge[]>> = {
   create_user: ["identifier", "password"],
+  set_password: ["password"],
 };
 
 type FieldChallenge = "identifier" | "password";
@@ -201,6 +210,7 @@ type FlowStep = {
   actions: { name: string; kind: string }[];
   gateCount: number;
   ssoProviderCount: number;
+  teamConnections: boolean;
   transitions: Map<string, FlowTransition>;
   onSuccess: string | undefined;
   terminal: boolean;
@@ -270,6 +280,7 @@ function readFlow(flow: object): FlowDef {
           : [],
         gateCount: isPlainObject(value.gates) ? Object.keys(value.gates).length : 0,
         ssoProviderCount: Array.isArray(value.sso_providers) ? value.sso_providers.length : 0,
+        teamConnections: value.team_connections === true,
         transitions,
         onSuccess: typeof value.on_success === "string" ? value.on_success : undefined,
         terminal: value.complete !== undefined && value.complete !== null,
@@ -309,12 +320,13 @@ function validateStep(step: FlowStep): FlowValidationIssue[] {
       step.actions.length > 0 ||
       step.transitions.size > 0 ||
       step.gateCount > 0 ||
-      step.ssoProviderCount > 0
+      step.ssoProviderCount > 0 ||
+      step.teamConnections
     ) {
       issues.push(
         error(
           "steps",
-          `step ${q(name)} is terminal (complete is set) but has fields, actions, transitions, gates, or sso_providers`,
+          `step ${q(name)} is terminal (complete is set) but has fields, actions, transitions, gates, sso_providers, or team_connections`,
           name,
         ),
       );
@@ -398,6 +410,16 @@ function validateStep(step: FlowStep): FlowValidationIssue[] {
     );
   }
 
+  if (step.teamConnections && !hasSsoAuthenticated) {
+    issues.push(
+      error(
+        "steps",
+        `step ${q(name)}: has team_connections but is missing transitions.sso_authenticated`,
+        name,
+      ),
+    );
+  }
+
   for (const actionName of actionNames) {
     if (!step.transitions.has(actionName)) {
       issues.push(
@@ -414,7 +436,7 @@ function validateStep(step: FlowStep): FlowValidationIssue[] {
       issues.push(
         error(
           "steps",
-          `step ${q(name)}: transition key ${q(transitionKey)} is not an action name or reserved outcome (user_not_found, user_already_exists, sso_user_not_found, sso_authenticated)`,
+          `step ${q(name)}: transition key ${q(transitionKey)} is not an action name or reserved outcome (user_not_found, user_already_exists, sso_user_not_found, sso_authenticated, totp_required)`,
           name,
         ),
       );

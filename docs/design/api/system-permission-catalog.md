@@ -132,6 +132,8 @@ the target catalog for the planned paths in
 | `policy.write` | `POST /policies` | Publish a new immutable policy revision. |
 | `oauth_settings.read` | `GET /oauth_settings/{oauth_settings_id}` | Read an OAuth settings revision. |
 | `oauth_settings.write` | `POST /releases/build` with `oauth` in the bundle | Publish a new immutable OAuth settings revision; a release is the only writer. |
+| `email.write` | `PUT /login_config` with `email` in the bundle | Publish a new immutable email settings revision (provider, sender, secret-variable references); the login config is the only writer and there is no read endpoint. |
+| `dev_inbox.read` | `GET /dev_inbox/messages` | Read the dev inbox: what an unclaimed project, or a claimed one with no `email`, would have mailed. Holds sign-in codes, so the handler asks `admin`. |
 | `domain.read` | Read/list `/projects/{id}/domains` | Domain context known to Zitadel; does not imply DNS/TLS infrastructure management. |
 | `domain.write` | Add/update a domain | Create + manage. |
 | `domain.delete` | Remove a domain | |
@@ -143,9 +145,9 @@ the target catalog for the planned paths in
 | `signing_key.create` | Create a successor signing key | **Rotation = create successor** (no `signing_key.rotate`). Manual or sweep-driven; activation follows [ADR 039](../../adrs/039-signing-key-rotation-and-incident-response.md). Not in-place secret replacement. |
 | `signing_key.read` | Read/list `/projects/{id}/signing_keys` | Public/status metadata only; never exposes private key material. |
 | `signing_key.delete` | Delete a signing key | Includes emergency removal after a successor exists. Keep `create`/`delete`; do not fold rotation into a single rotate verb. |
-| `webhook.read` | Read/list `/projects/{id}/webhooks` | |
-| `webhook.write` | Create/update a webhook | Create + manage. |
-| `webhook.delete` | Remove a webhook | |
+| `destination.read` | Read/list `/destinations`, with delivery status | Replaces the reserved `webhook.*` scopes (agent-authority.md §6). |
+| `destination.write` | Create a destination (webhook or OTLP) | Lets the project's events out: the handler asks `admin`. |
+| `destination.delete` | Remove a destination | |
 
 Some configuration may continue to be delivered through `zitadel push` rather
 than resource-specific REST endpoints; the pushed operation must still require
@@ -422,11 +424,12 @@ project.create, project.read, project.write, project.delete,
 branding.read, branding.write,
 policy.read, policy.write,
 oauth_settings.read, oauth_settings.write,
+email.write, dev_inbox.read,
 domain.read, domain.write, domain.delete,
 feature.read, feature.write,
 origin.read, origin.write, origin.delete,
 signing_key.create, signing_key.read, signing_key.delete,
-webhook.read, webhook.write, webhook.delete,
+destination.read, destination.write, destination.delete,
 team.create, team.read, team.write, team.delete,
 user.create, user.read, user.write, user.set_password, user.delete,
 team_membership.create, team_membership.read, team_membership.write, team_membership.delete,
@@ -461,7 +464,7 @@ domain.read,
 feature.read,
 origin.read,
 signing_key.read,
-webhook.read,
+destination.read,
 team.read,
 user.read,
 team_membership.read,

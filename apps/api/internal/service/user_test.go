@@ -182,14 +182,6 @@ func TestUserService_ListUsers_ValidationErrors(t *testing.T) {
 			wantErr: domain.ErrRequestInvalid(),
 		},
 		{
-			name: "equals on identifier is invalid",
-			input: service.ListUsersInput{
-				ProjectID: "proj_1",
-				Filters:   []service.Filter{{Field: "identifier", Operation: "equals", Value: "alex"}},
-			},
-			wantErr: domain.ErrRequestInvalid(),
-		},
-		{
 			name: "not_equals on identifier is invalid",
 			input: service.ListUsersInput{
 				ProjectID: "proj_1",
@@ -819,6 +811,27 @@ func TestUserService_ListUsers_IdentifierFilter(t *testing.T) {
 		assert.Equal(t, []byte("token"), got.Pagination.Cursor)
 	})
 
+	// equals reads the one text the folded value is, from the same index.
+	t.Run("equals searches for the whole identifier", func(t *testing.T) {
+		t.Parallel()
+
+		svc, stmts := newMockedUserService(t)
+		var gotOpts service.UserQueryOptions
+		stmts.EXPECT().
+			ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, _ *database.ListOptions[domain.UserField], queryOpts service.UserQueryOptions) (*database.ListResult[*domain.User], error) {
+				gotOpts = queryOpts
+				return &database.ListResult[*domain.User]{}, nil
+			})
+
+		_, err := svc.ListUsers(t.Context(), service.ListUsersInput{
+			ProjectID: "proj_1",
+			Filters:   []service.Filter{{Field: "identifier", Operation: "equals", Value: "Alex@Example.com"}},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, &service.UserSearch{ProjectID: "proj_1", Prefix: "alex@example.com", Exact: true, Arms: []service.UserSearchArm{}}, gotOpts.Search)
+	})
+
 	// With no designation, what else the request asks for is still validated,
 	// wherever the identifier filter stands.
 	invalid := []struct {
@@ -1256,6 +1269,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			stmts.EXPECT().LockUserForDelete(gomock.Any(), "proj_platform", "user_1").Return(nil),
 			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
 			stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_platform", "user_1").Return(&domain.UserAccess{}, nil),
+			stmts.EXPECT().RevokeUserDelegations(gomock.Any(), "proj_platform", "user_1", gomock.Any(), domain.AuthTokenRevokedReasonUserDeleted),
 			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_platform", "user_1", gomock.Any()),
 			stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_platform", "user_1"),
@@ -1310,6 +1324,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 				TeamIDs:    []string{"team_1"},
 			}, nil),
 		)
+		stmts.EXPECT().RevokeUserDelegations(gomock.Any(), "proj_1", "user_1", gomock.Any(), domain.AuthTokenRevokedReasonUserDeleted)
 		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
 		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
 		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")

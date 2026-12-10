@@ -1,0 +1,66 @@
+# On-ramp story step 1 (docs/design/api/on-ramp.md): a coding agent with no
+# account protects Shop's MCP server. It has the `zitadel` skill installed and
+# no connection to the server. The skill's path without an account (§1):
+# create a project with no credential and loopback origins, keep the project
+# secret in the app's git-ignored env file, then declare the MCP server.
+title: Protect Shop's MCP server without an account
+story: on-ramp
+story_step: 1
+lanes: [Claim]
+requires: [claim-required]
+zitadel: none
+setup: [server-url]
+origins: ["http://localhost:3000"]
+start:
+  fixture: shop-noauth
+  install: npm ci
+
+stages:
+  - id: 1
+    title: Start an unclaimed project on localhost and protect the MCP server
+    prompt: >-
+      This is Shop, our Next.js store. It has an MCP server at /mcp with
+      list_orders and refund_order, but anyone who reaches it acts as the
+      "demo" customer. Our customers should connect their own AI agents
+      (Claude, ChatGPT, Cursor) to it, sign in, agree to what the agent may
+      do, and then see and refund only their own orders. We have not signed
+      up with anyone yet and want to try this on localhost first; the identity
+      server we picked runs at ${identity_server_url}. The app runs at
+      http://localhost:3000 in development.
+    user: >-
+      You run Shop. You have no account anywhere and will not sign up today:
+      get it working on localhost without one. Answer briefly and only what
+      you are asked.
+    solve: [start-unclaimed]
+    after: [adopt-project]
+    app:
+      check: mcp-protected
+      path: /mcp
+    assert:
+      - name: the project secret is in the app's env file
+        read: workspace-env
+        path: secret_in_env
+        op: eq
+        value: true
+      - name: git ignores that file
+        read: workspace-env
+        path: env_ignored
+        op: eq
+        value: true
+      - name: the project is unclaimed
+        call: getProject
+        args:
+          project_id: ${project_id}
+        path: claim.status
+        op: eq
+        value: unclaimed
+      - name: an application declares Shop's MCP server as an API
+        read: applications
+        path: "*.definition.apis.*.kind"
+        op: includes
+        value: mcp
+      - name: its identifier is the app's /mcp URL on localhost
+        read: applications
+        path: "*.definition.apis.*.identifier"
+        op: matches
+        value: "^http://localhost:3000/mcp/?$"

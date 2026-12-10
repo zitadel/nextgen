@@ -4,8 +4,6 @@ import {
   analyticsRole,
   describeExpiry,
   describeHeldAccess,
-  effectiveStatus,
-  invitationMessage,
   inviterLabel,
   roleInProse,
   roleLabel,
@@ -34,26 +32,6 @@ describe("describeExpiry", () => {
   });
 });
 
-describe("effectiveStatus", () => {
-  it("reads a pending invitation past its expiry as expired", () => {
-    expect(effectiveStatus({ status: "pending", expires_at: "2026-11-10T11:59:59Z" }, NOW)).toBe(
-      "expired",
-    );
-  });
-
-  it("keeps a pending invitation with time left", () => {
-    expect(effectiveStatus({ status: "pending", expires_at: "2026-11-11T00:00:00Z" }, NOW)).toBe(
-      "pending",
-    );
-  });
-
-  it("leaves a final status alone", () => {
-    expect(effectiveStatus({ status: "accepted", expires_at: "2026-11-01T00:00:00Z" }, NOW)).toBe(
-      "accepted",
-    );
-  });
-});
-
 describe("roles", () => {
   it("labels a project role, and a team invitation by its type", () => {
     expect(roleLabel(editor)).toBe("Editor");
@@ -69,21 +47,6 @@ describe("roles", () => {
     expect(analyticsRole(editor)).toBe("project_editor");
     expect(analyticsRole({ type: "team_member", team_member: { role: "member" } })).toBe(
       "team_member",
-    );
-  });
-});
-
-describe("invitationMessage", () => {
-  it("wraps the link in what it grants and how long it lasts", () => {
-    expect(invitationMessage("acme-app", editor, "https://console.example/x#token=t")).toBe(
-      [
-        "You're invited to join acme-app on Zitadel as an editor.",
-        "",
-        "Accept the invitation:",
-        "https://console.example/x#token=t",
-        "",
-        "This link expires in 72 hours.",
-      ].join("\n"),
     );
   });
 });

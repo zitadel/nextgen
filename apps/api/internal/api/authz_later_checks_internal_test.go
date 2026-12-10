@@ -55,10 +55,6 @@ func filterUsersByTeam(t *testing.T, a opArgs) {
 	argOf[api.QueryUsersRequest](t, a).Filter = []api.QueryUsersRequestFilterItem{{Field: api.UserFilterFieldTeamID}}
 }
 
-func expandReleases(t *testing.T, a opArgs) {
-	argOf[api.ListDeploymentsParams](t, a).Expand = []api.DeploymentExpand{api.DeploymentExpandRelease}
-}
-
 func expandSchemasInUse(t *testing.T, a opArgs) {
 	argOf[api.ListSchemasParams](t, a).Expand = []api.SchemaExpand{api.SchemaExpandInUse}
 }
@@ -77,11 +73,6 @@ var laterCheckRows = []laterCheckRow{
 	{op: "QueryUsers", variant: "teams and owner team", principal: sessionPrincipal, gate: projectWide, expand: expandUsers(api.UserExpandTeams, api.UserExpandLifecycleOwnerTeam)},
 	{op: "QueryUsers", variant: "teams and owner team", principal: secretPrincipal, gate: projectWide, expand: expandUsers(api.UserExpandTeams, api.UserExpandLifecycleOwnerTeam)},
 	{op: "QueryUsers", variant: "teams and owner team", principal: secretPrincipal, gate: partialList, expand: expandUsers(api.UserExpandTeams, api.UserExpandLifecycleOwnerTeam)},
-
-	{op: "ListDeployments", variant: "release", principal: sessionPrincipal, gate: partialList, expand: expandReleases, refused: deploymentCodes.denied, mentions: "release.read"},
-	{op: "ListDeployments", variant: "release", principal: sessionPrincipal, gate: projectWide, expand: expandReleases},
-	{op: "ListDeployments", variant: "release", principal: secretPrincipal, gate: projectWide, expand: expandReleases},
-	{op: "ListDeployments", variant: "release", principal: secretPrincipal, gate: partialList, expand: expandReleases},
 
 	// in_use reads every user of the project, so a partial view refuses it
 	// whatever the credential.
@@ -111,8 +102,6 @@ func reachService(t *testing.T, f *gateFixture, op string) func(*testing.T) {
 		return userServiceReached(f, "GetUserByID")
 	case "ListUserTeams":
 		return userServiceReached(f, "ListUserTeams")
-	case "ListDeployments":
-		f.stmts.MockAllStatements.EXPECT().ListDeployments(gomock.Any(), gomock.Any()).Return(nil, errReachedService)
 	case "ListSchemas":
 		f.stmts.MockAllStatements.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errReachedService)
 	default:

@@ -15,3 +15,8 @@ properties:
     type: string
   auth_attempt_id:
     type: string
+  client_id:
+    type: string
+    description: |
+      The client that vouched for the user, on a `Vouch` check
+      (`vouchFlow`) alone.

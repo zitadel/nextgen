@@ -22,12 +22,29 @@ oneOf:
   - $ref: types/auth-sso-exchange-succeeded-event.yaml
   - $ref: types/auth-token-issued-event.yaml
   - $ref: types/auth-token-revoked-event.yaml
+  - $ref: types/authz-approval-answered-event.yaml
+  - $ref: types/authz-approval-closed-event.yaml
+  - $ref: types/authz-decision-allowed-event.yaml
+  - $ref: types/authz-decision-asked-event.yaml
+  - $ref: types/authz-decision-denied-event.yaml
+  - $ref: types/authz-delegation-created-event.yaml
+  - $ref: types/authz-delegation-revoked-event.yaml
   - $ref: types/authz-granted-event.yaml
+  - $ref: types/authz-model-updated-event.yaml
+  - $ref: types/authz-outcome-reported-event.yaml
+  - $ref: types/authz-outcome-unknown-event.yaml
+  - $ref: types/authz-relation-deleted-event.yaml
+  - $ref: types/authz-relation-written-event.yaml
   - $ref: types/authz-revoked-event.yaml
   - $ref: types/branding-created-event.yaml
   - $ref: types/claim-challenge_created-event.yaml
   - $ref: types/claim-completed-event.yaml
   - $ref: types/deployment-created-event.yaml
+  - $ref: types/destination-created-event.yaml
+  - $ref: types/destination-deleted-event.yaml
+  - $ref: types/email-failed-event.yaml
+  - $ref: types/email-sent-event.yaml
+  - $ref: types/email_settings-created-event.yaml
   - $ref: types/flow-signup_challenge-consumed-event.yaml
   - $ref: types/flow-signup_challenge-issued-event.yaml
   - $ref: types/flowdef-created-event.yaml
@@ -58,9 +75,11 @@ oneOf:
   - $ref: types/session-deleted-event.yaml
   - $ref: types/session-established-event.yaml
   - $ref: types/session-expired-event.yaml
+  - $ref: types/team-connection-updated-event.yaml
   - $ref: types/team-created-event.yaml
   - $ref: types/team-deactivated-event.yaml
   - $ref: types/team-membership-updated-event.yaml
+  - $ref: types/team-trusted_issuer-updated-event.yaml
   - $ref: types/team-updated-event.yaml
   - $ref: types/user-create-failed-event.yaml
   - $ref: types/user-created-event.yaml
@@ -90,12 +109,29 @@ discriminator:
     auth.sso.exchange.succeeded: types/auth-sso-exchange-succeeded-event.yaml
     auth.token.issued: types/auth-token-issued-event.yaml
     auth.token.revoked: types/auth-token-revoked-event.yaml
+    authz.approval.answered: types/authz-approval-answered-event.yaml
+    authz.approval.closed: types/authz-approval-closed-event.yaml
+    authz.decision.allowed: types/authz-decision-allowed-event.yaml
+    authz.decision.asked: types/authz-decision-asked-event.yaml
+    authz.decision.denied: types/authz-decision-denied-event.yaml
+    authz.delegation.created: types/authz-delegation-created-event.yaml
+    authz.delegation.revoked: types/authz-delegation-revoked-event.yaml
     authz.granted: types/authz-granted-event.yaml
+    authz.model.updated: types/authz-model-updated-event.yaml
+    authz.outcome.reported: types/authz-outcome-reported-event.yaml
+    authz.outcome.unknown: types/authz-outcome-unknown-event.yaml
+    authz.relation.deleted: types/authz-relation-deleted-event.yaml
+    authz.relation.written: types/authz-relation-written-event.yaml
     authz.revoked: types/authz-revoked-event.yaml
     branding.created: types/branding-created-event.yaml
     claim.challenge_created: types/claim-challenge_created-event.yaml
     claim.completed: types/claim-completed-event.yaml
     deployment.created: types/deployment-created-event.yaml
+    destination.created: types/destination-created-event.yaml
+    destination.deleted: types/destination-deleted-event.yaml
+    email.failed: types/email-failed-event.yaml
+    email.sent: types/email-sent-event.yaml
+    email_settings.created: types/email_settings-created-event.yaml
     flow.signup_challenge.consumed: types/flow-signup_challenge-consumed-event.yaml
     flow.signup_challenge.issued: types/flow-signup_challenge-issued-event.yaml
     flowdef.created: types/flowdef-created-event.yaml
@@ -126,9 +162,11 @@ discriminator:
     session.deleted: types/session-deleted-event.yaml
     session.established: types/session-established-event.yaml
     session.expired: types/session-expired-event.yaml
+    team.connection.updated: types/team-connection-updated-event.yaml
     team.created: types/team-created-event.yaml
     team.deactivated: types/team-deactivated-event.yaml
     team.membership.updated: types/team-membership-updated-event.yaml
+    team.trusted_issuer.updated: types/team-trusted_issuer-updated-event.yaml
     team.updated: types/team-updated-event.yaml
     user.create.failed: types/user-create-failed-event.yaml
     user.created: types/user-created-event.yaml

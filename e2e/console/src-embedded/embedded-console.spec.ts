@@ -1,8 +1,6 @@
 import { expect, test } from "@zitadel/testing/playwright";
 
-import { withErrorBody } from "../support/api";
 import { recordPolicyViolations } from "../support/policy";
-import { openAddTeam, uniqueName } from "../support/screens";
 import { EMBEDDED_LOGIN_URL, signIn } from "../support/sign-in";
 
 /**
@@ -61,80 +59,40 @@ test("signs in end to end against the embedded API", async ({ page, seed }) => {
   // back into the console, where the guard's `GET /sessions/me` now answers
   // 200. Four more calls that only resolve if the base is right.
   await page.waitForURL((url) => !url.pathname.endsWith("/login"));
-  // `/` is the project's Overview (D35), which acts on a selected project.
-  // The seeded user holds no grant, so `GET /users/me/projects` lists
-  // nothing and there is no project to select for them
-  // (`resolveDefaultProjectScope`): `/` lands on Projects instead, never on the
-  // project the console signed into, which they could not manage.
-  // That read is authenticated by the session cookie alone (#1237), so it
-  // answering 200 is what proves the base and the cookie are right.
+  // `/` is the home, which lists the person's projects. That read is
+  // authenticated by the session cookie alone (#1237), so it answering 200 is
+  // what proves the base and the cookie are right.
   expect((await myProjects).status()).toBe(200);
-  await expect(page).toHaveURL(/\/ui\/console\/projects(\?|$)/);
-  expect(new URL(page.url()).searchParams.get("project")).toBeNull();
+  await expect(page).toHaveURL(/\/ui\/console\/(\?|$)/);
 
   // The shell, not the screen: it is what shows the signed-in console was
-  // reached. Projects is the home, heading the account's list in the sidebar.
-  await expect(page.getByRole("button", { name: /^Account:/ })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Account" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Create your first project" })).toBeVisible();
+  // reached.
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Account", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run Zitadel from your agent" })).toBeVisible();
   expect(violations, "policy violations").toEqual([]);
 });
 
-test("manages the project with the session cookie alone", async ({ page, seed, zitadel }) => {
+test("disconnects the person's apps with the session cookie alone", async ({
+  page,
+  seed,
+  zitadel,
+}) => {
   // #1300: nothing on this lane holds the project secret — the binary serves
   // the console and the API at one origin and no proxy adds a credential — so
-  // a granted operator's session cookie is what authorizes a management read
-  // and a management write. The grant is written from the test process.
-  const operator = await seed.user();
-  const colleague = await seed.user();
-  await signIn(page, zitadel, operator, EMBEDDED_LOGIN_URL);
-
-  await page.goto("/ui/console/users");
-  await expect(page.getByRole("link", { name: colleague.email, exact: true })).toBeVisible();
-
-  const name = uniqueName("Embedded");
-  await page.goto("/ui/console/teams?status=active");
-  const addTeam = await openAddTeam(page);
-  await addTeam.name.fill(name);
-  const created = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/v1/teams" &&
-      response.request().method() === "POST",
-  );
-  await addTeam.submit.click();
-  expect((await created).status()).toBe(201);
-  await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
-});
-
-test("shows each user's team on the Users screen with the session cookie", async ({
-  page,
-  zitadel,
-  seed,
-}) => {
-  // #1300 §4: `expand: ["teams"]` needs team_membership.read, which a session
-  // never carries; QueryUsers lets a session through once it may list the
-  // project. Proven through the console, not only the API: without it the
-  // Users screen falls back to the unexpanded read and drops its Member of column,
-  // while every Go test stays green.
-  const { projectId, schemaId } = zitadel.handle;
-  const team = await withErrorBody(
-    zitadel.api.createTeam({ name: uniqueName("Support") }, { project_id: projectId }),
-  );
-  // Created straight into the team: the membership the Member of column shows.
-  const member = seed.identity().email;
-  await withErrorBody(
-    zitadel.api.createUser(
-      { schema: schemaId, attributes: { email: member } },
-      { project_id: projectId, team_id: team.id },
-    ),
-  );
+  // the session cookie, with its CSRF token, is what authorizes the write.
   await signIn(page, zitadel, await seed.user(), EMBEDDED_LOGIN_URL);
 
-  await page.goto("/ui/console/users");
-  await expect(page.getByRole("columnheader", { name: "Member of" })).toBeVisible();
-  const row = page.getByRole("row").filter({ hasText: member });
-  await expect(row.getByText(team.name, { exact: true })).toBeVisible();
+  await page.goto("/ui/console/account");
+  await page.getByRole("button", { name: "Disconnect all", exact: true }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Disconnect all apps?" });
+  const revoked = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/users/me/consents" &&
+      response.request().method() === "DELETE",
+  );
+  await confirm.getByRole("button", { name: "Disconnect all", exact: true }).click();
+  expect((await revoked).status()).toBe(204);
 });
 
 test("calls the API only under /api/v1", async ({ page, baseURL }) => {

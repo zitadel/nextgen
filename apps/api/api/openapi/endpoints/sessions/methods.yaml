@@ -1,5 +1,6 @@
 post:
   operationId: createSession
+  x-zitadel-surface: runtime
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Create an anonymous session

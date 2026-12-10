@@ -1,0 +1,13 @@
+title: ProjectDeletedPayload
+type: object
+description: |
+  Payload for `project.deleted`.
+properties:
+  reason:
+    type: string
+    enum:
+      - claim_window_lapsed
+    description: |
+      Why the project was deleted. Absent when someone deleted it;
+      `claim_window_lapsed` when nobody claimed it within its claim window
+      and the grace period after it.

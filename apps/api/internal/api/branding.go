@@ -11,26 +11,6 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-func (h *Handler) PublishBranding(ctx context.Context, req *api.Branding, params api.PublishBrandingParams) (api.PublishBrandingRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), brandingAccess, opWrite); err != nil {
-		return nil, err
-	}
-	branding, err := h.brandingService.Create(ctx, service.CreateBrandingInput{
-		ProjectID:      string(params.ProjectID),
-		Layout:         string(req.Layout.Value),
-		LiquidTemplate: req.LiquidTemplate.Value,
-		LogoURL:        optURIString(req.LogoURL),
-		HeroURL:        optURIString(req.HeroURL),
-		Theme:          brandingThemeFromAPI(req.Theme),
-		Typography:     brandingTypographyFromAPI(req.Typography),
-		Shape:          brandingShapeFromAPI(req.Shape),
-	})
-	if err != nil {
-		return nil, err
-	}
-	return brandingRevisionResponse(branding), nil
-}
-
 func (h *Handler) GetBranding(ctx context.Context, params api.GetBrandingParams) (api.GetBrandingRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, params.BrandingID, brandingAccess, opRead)
 	if err != nil {

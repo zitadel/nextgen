@@ -48,12 +48,7 @@ func TestStepUpRequiresSessionProof(t *testing.T) {
 		assert.Equal(t, own.Session.SessionID, linked)
 	})
 
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: combinedPasswordFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), combinedPasswordFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)))
 
 	deployPrimary(t, project.ID)
 	startFlow := func(t *testing.T, sessionID string, token *string) api.CreateFlowRes {

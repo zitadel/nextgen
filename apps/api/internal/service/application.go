@@ -11,6 +11,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/secrets"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -99,6 +100,15 @@ type ApplicationService interface {
 	// confidential or the secret does not match, and dep.not_found when
 	// deploymentID names no deployment of the project.
 	AuthenticateClient(ctx context.Context, projectID, deploymentID, clientID, secret string) (*ServedApplicationClient, error)
+	// ServedAPI finds the API a resource names in the login config the
+	// deployment serves, or the live one when deploymentID is empty.
+	ServedAPI(ctx context.Context, projectID, deploymentID, identifier string) (*ServedAPI, error)
+	// ServedAPIs lists every API the release of deploymentID serves, the
+	// live login config's when deploymentID is empty.
+	ServedAPIs(ctx context.Context, projectID, deploymentID string) ([]*ServedAPI, error)
+	// HasThirdPartyAPI reports whether the live login config serves an API
+	// with third_party: true.
+	HasThirdPartyAPI(ctx context.Context, projectID string) (bool, error)
 	// RotateClientSecret gives a registered confidential client a new
 	// secret, returned once, and revokes the secrets it held or keeps them
 	// working for [domain.ApplicationClientSecretOverlap]. It records
@@ -351,9 +361,28 @@ func (s *applicationService) validate(document []byte, declared bool) (domain.Ap
 		return domain.ApplicationDocument{}, nil, domain.ErrRequestInvalid().WithParent(err)
 	}
 	if declared {
-		return doc, document, domain.ValidateDeclaredApplication(doc)
+		if err := domain.ValidateDeclaredApplication(doc); err != nil {
+			return doc, document, err
+		}
+		return doc, document, compileDecisionRules(doc)
 	}
 	return doc, document, domain.ValidateRegisteredApplication(doc)
+}
+
+// compileDecisionRules compiles every API's actions, so a rule the server
+// cannot decide is refused when the login config is applied, not at the
+// first decision call (docs/design/api/agent-authority.md §3).
+func compileDecisionRules(doc domain.ApplicationDocument) error {
+	failures := map[string]string{}
+	for i, api := range doc.APIs {
+		if err := policy.CompileDecisionActions(api.Identifier, api.Actions); err != nil {
+			failures[fmt.Sprintf("/apis/%d/actions", i)] = err.Error()
+		}
+	}
+	if len(failures) > 0 {
+		return domain.ErrApplicationInvalid(failures, nil)
+	}
+	return nil
 }
 
 func (s *applicationService) createRegistered(ctx context.Context, projectID string, next domain.ApplicationDocument, document []byte, key *domain.ApplicationIdempotencyKey) (*CreateApplicationOutput, error) {
@@ -900,7 +929,7 @@ func (s *applicationService) AuthenticateClient(ctx context.Context, projectID, 
 		if !ok {
 			return nil, domain.ErrApplicationClientSecretInvalid()
 		}
-		want, err := secretVariable(ctx, s.variables, decrypterOfWritingKey(ctx, s.keys), projectID, cmp.Or(sealedDeploymentID(ctx), deploymentID), name)
+		want, err := secretVariable(ctx, s.variables, projectID, cmp.Or(sealedDeploymentID(ctx), deploymentID), name)
 		if err != nil {
 			return nil, err
 		}

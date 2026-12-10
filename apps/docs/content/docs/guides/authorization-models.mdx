@@ -1,0 +1,123 @@
+---
+title: Model who may do what in your app
+description: Describe your app's objects and roles as a model, write relations as your data changes, and ask whether a user, a team's members or a client may act.
+---
+
+Scopes say what an app may ask for. Your app's own permissions are finer: Ann manages store s1, order o1 belongs to s1, so Ann may refund o1. A project can hold these as an **authorization model**: the types of your app's objects and the relations users, teams and clients hold on them. Your app writes relations as its data changes, and asks Zitadel whether someone may act. Zitadel follows the model through teams and parent objects to answer.
+
+This page continues the Shop example from [Decide risky actions and ask for approval](/docs/guides/decisions-and-approvals): store managers may refund the orders of their store.
+
+## How a check is answered
+
+```mermaid
+flowchart LR
+  ann["user:ann"] -->|member| team["team:support#member"]
+  team -->|manager| store["store:s1"]
+  store -->|"refunder: [user, client] or manager"| refunder(("refunder on store:s1"))
+  order["order:o1"] -->|store| store
+  refunder -->|"can_refund: refunder from store"| can(("can_refund on order:o1"))
+```
+
+Ann is a member of the support team, the team's members manage store s1, managers are refunders, and order o1 belongs to s1. So `checkRelation` answers that Ann may `can_refund` on `order:o1`.
+
+## Write the model
+
+The model is part of the login config, in the [OpenFGA DSL](https://openfga.dev/docs/configuration-language), schema 1.1. Your agent applies it with `applyLoginConfig`; it is live when the call returns.
+
+```json
+{
+  "set": {
+    "authorization": {
+      "model": "model\n  schema 1.1\ntype user\ntype client\ntype team\n  relations\n    define member: [user]\ntype store\n  relations\n    define manager: [user, team#member]\n    define refunder: [user, client] or manager\ntype order\n  relations\n    define store: [store]\n    define can_refund: refunder from store\n"
+    }
+  }
+}
+```
+
+The same model, laid out:
+
+```text
+model
+  schema 1.1
+type user
+type client
+type team
+  relations
+    define member: [user]
+type store
+  relations
+    define manager: [user, team#member]
+    define refunder: [user, client] or manager
+type order
+  relations
+    define store: [store]
+    define can_refund: refunder from store
+```
+
+- `user`, `team` and `client` are Zitadel's own types: your project's users, teams and clients. A team's `member` comes from its memberships, so you never write it.
+- Every other type is yours, with ids such as `store:s1` or `order:ord_42`.
+- Zitadel takes direct relations, computed relations (`or manager`), union, `from` up to 4 hops, and `team#member`. It refuses intersection (`and`), exclusion (`but not`), conditions, wildcards and contextual tuples, naming the line and column of each.
+- Removing a type or relation that stored relations still use is refused with `409 azm.in_use` and the counts. Delete those relations first. `undoLoginConfig` brings the previous model back.
+
+Setting the model needs the `authorization.write` scope; reading it with `getAuthorizationModel` needs `authorization.read`.
+
+## Write relations
+
+As your data changes, write relations with `writeRelations`, up to 100 writes and deletes in one transaction:
+
+```bash
+curl -X POST "$ZITADEL_URL/api/v1/relations?project_id=$ZITADEL_PROJECT_ID" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{
+    "writes": [
+      { "object": "store:s1", "relation": "manager", "subject": "team:team_01H...#member" },
+      { "object": "order:o1", "relation": "store", "subject": "store:s1" }
+    ]
+  }'
+```
+
+A relation the model does not allow refuses the whole call with `400 rln.invalid` and the index of the one at fault. Writing a relation that exists, or deleting one that does not, changes nothing. Each change is an `authz.relation.written` or `authz.relation.deleted` event, and a new model is `authz.model.updated`, so your [destinations](/docs/guides/destinations-and-undo) receive them.
+
+`queryRelations` lists what is stored, filtered by object, relation and subject.
+
+## Check
+
+Your backend asks `checkRelation` with HTTP Basic as a confidential client of the project:
+
+```bash
+curl -X POST "$ZITADEL_URL/api/v1/relations/check" \
+  -u "$ZITADEL_CLIENT_ID:$ZITADEL_CLIENT_SECRET" -H "Content-Type: application/json" \
+  -d '{ "project_id": "'"$ZITADEL_PROJECT_ID"'", "subject": "user:user_01H...", "relation": "can_refund", "object": "order:o1" }'
+```
+
+```json
+{ "allowed": true }
+```
+
+Instead of `subject`, send the caller's access `token`: Zitadel checks the token and asks about its user, or its client when an agent acts as itself. A client can hold relations too, so an agent can be allowed on its own.
+
+A check records nothing, as your app may check often. A check that should be on record, such as a refund, belongs in a decision.
+
+## Check in a decision
+
+An action's rules can ask the model with `allowed(relation, object)`: true when the caller holds `relation` on `object`. The caller is the user the token acts for, or the client when an agent acts as itself. Build the object from the call's `resource` or `context`:
+
+```json
+"rules": [
+  { "name": "blocked", "when": "allowed(\"blocked\", resource)", "decide": "deny" },
+  { "name": "manager", "when": "allowed(\"can_refund\", \"order:\" + context.order_id) && context.amount <= 500", "decide": "allow" },
+  { "name": "manager_large", "when": "allowed(\"can_refund\", \"order:\" + context.order_id)", "decide": "ask" },
+  { "name": "default", "decide": "deny" }
+]
+```
+
+Your API makes the one [decision](/docs/guides/decisions-and-approvals) call it already makes. The decision's event lists every relation the rules checked, with the subject and the answer, so "why was this allowed" names the relation too:
+
+```json
+"relations": [
+  { "relation": "blocked", "object": "order:o1", "subject": "user:user_01H...", "allowed": false },
+  { "relation": "can_refund", "object": "order:o1", "subject": "user:user_01H...", "allowed": true }
+]
+```
+
+A check `allowed()` cannot answer never counts as false: without a model, for a relation or type the model does not declare, for a malformed object, or past 8 different checks in one decision, the call answers `400 dec.invalid` and records nothing. So a rule such as `!allowed("blocked", resource)` never matches by mistake. A rule that reads `resource` refuses a call that sends none.

@@ -1,29 +1,23 @@
 ---
 title: Overview
-description: Where to begin with the Zitadel preview, what ships today, and how to read these docs as an agent.
+description: What the Zitadel preview is, how an agent builds with it through MCP, and how to read these docs as an agent.
 ---
 
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-The Zitadel preview is a pre-release version of the identity platform. You set it up locally with the CLI, keep its configuration as files in your repository, and prove sign-in in a browser, by hand or with a coding agent.
+The Zitadel preview is a pre-release version of the identity platform, built for agents. Your coding agent connects to Zitadel's MCP server, creates your project, adds sign-up and sign-in to your app and changes how your users sign in. Your app calls a small HTTP API at runtime. There is no CLI, and no build or deploy step: a change to sign-in is live as soon as it is applied.
 
-Zitadel v4 remains maintained while this preview evolves. The preview is pre-release: APIs, CLI flags, packages, and docs can change before this becomes a future major version. The public product name may also change.
+Zitadel v4 remains maintained while this preview evolves. The preview is pre-release: APIs, packages, and docs can change before this becomes a future major version. The public product name may also change.
 
 ## Where to start
 
 <Cards>
-  <Card title="Quickstart" href="/docs/get-started/quickstart" description="From an empty directory to a local app with working sign-in." />
-  <Card title="Add Zitadel to an existing app" href="/docs/get-started/existing-app" description="Run setup in an app you already have." />
-  <Card title="Agent setup" href="/docs/get-started/agents" description="Let a coding agent drive the CLI and prove sign-in in a browser." />
-  <Card title="CLI reference" href="/docs/reference/cli" description="Every zitadel command, with its flags and examples." />
+  <Card title="Quickstart" href="/docs/get-started/quickstart" description="Connect your agent and ask it to add sign-in to your app." />
+  <Card title="Add Zitadel to an existing app" href="/docs/get-started/existing-app" description="What the agent changes in an app you already have." />
+  <Card title="Run Zitadel yourself" href="/docs/get-started/self-host" description="Run the server on your machine or your own infrastructure." />
+  <Card title="Connect an AI agent" href="/docs/guides/connect-an-agent" description="How agents sign in to the MCP server and what they may do there." />
+  <Card title="Change how users sign in" href="/docs/guides/login-config" description="The login config: read, change and undo it, live at once." />
 </Cards>
-
-## What ships today
-
-The shipped path is local sign-in setup through the `@zitadel/cli` package:
-- `zitadel start` runs the released `@zitadel/server` npm binary, with no Docker, Go or source checkout ([Run Zitadel locally](/docs/guides/local-runtime)).
-- `zitadel setup` scaffolds sign-in into a new app or adds it to yours.
-- Claiming a project, which attaches it to your team, is shipped end to end. A local project needs none ([Claim](/docs/concepts/project-team-user#claim)).
 
 ## Read the docs as an agent
 
@@ -35,3 +29,5 @@ The docs site exposes these for agents and LLM tools:
 - `/docs/api/search?query=…` for search.
 - `/docs/api/mcp` for MCP clients, with the tools `search`, `list_pages`, and `get_page`.
 - `/docs/openapi.json` for the server's whole OpenAPI document. A running server also serves the contract it was built from at `/api/v1/openapi.json`.
+
+The Zitadel server's own MCP endpoint, `/api/v1/mcp`, also serves skills as resources (`skill://zitadel-project/SKILL.md` and others): they say how to do each task with its tools, in the version the server runs.

@@ -24,14 +24,15 @@ type AudienceJSON struct {
 }
 
 type StepJSON struct {
-	Name         string                    `json:"name"`
-	Fields       []string                  `json:"fields,omitempty"`
-	Actions      []ActionJSON              `json:"actions,omitempty"`
-	Gates        map[string]GateJSON       `json:"gates,omitempty"`
-	SSOProviders []SSOProviderJSON         `json:"sso_providers,omitempty"`
-	OnSuccess    *string                   `json:"on_success,omitempty"`
-	Complete     *string                   `json:"complete,omitempty"`
-	Transitions  map[string]TransitionJSON `json:"transitions,omitempty"`
+	Name            string                    `json:"name"`
+	Fields          []string                  `json:"fields,omitempty"`
+	Actions         []ActionJSON              `json:"actions,omitempty"`
+	Gates           map[string]GateJSON       `json:"gates,omitempty"`
+	SSOProviders    []SSOProviderJSON         `json:"sso_providers,omitempty"`
+	TeamConnections bool                      `json:"team_connections,omitempty"`
+	OnSuccess       *string                   `json:"on_success,omitempty"`
+	Complete        *string                   `json:"complete,omitempty"`
+	Transitions     map[string]TransitionJSON `json:"transitions,omitempty"`
 }
 
 type ActionJSON struct {
@@ -153,6 +154,7 @@ func marshalStep(s domain.FlowDefinitionStep) StepJSON {
 			out.SSOProviders[j] = SSOProviderJSON(slug)
 		}
 	}
+	out.TeamConnections = s.TeamConnections
 	if s.OnSuccess != nil {
 		onSuccess := s.OnSuccess.String()
 		out.OnSuccess = &onSuccess
@@ -292,6 +294,7 @@ func unmarshalStep(s StepJSON) (domain.FlowDefinitionStep, error) {
 			step.SSOProviders[j] = string(slug)
 		}
 	}
+	step.TeamConnections = s.TeamConnections
 	if s.OnSuccess != nil {
 		onSuccess, err := domain.FlowOnSuccessString(*s.OnSuccess)
 		if err != nil {

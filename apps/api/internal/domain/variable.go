@@ -58,6 +58,25 @@ func ErrVariableLimitExceeded() Error {
 	return newError(PrefixVariable.ErrorCodePrefix("limit_exceeded"), "the variables of this kind would not fit in one deployment", nil, nil)
 }
 
+// ErrVariableInUse refuses removing a secret, emptying it or making it plain
+// while the live login config names it: the config reads a secret on every
+// use, so its clients would stop signing in at once. The details list the
+// names and the clients that name them; apply a config without the reference
+// first.
+func ErrVariableInUse() Error {
+	return newError(PrefixVariable.ErrorCodePrefix("in_use"), "the live login config names this secret", nil, nil)
+}
+
+// VariableSecretUse is one client of the live login config that names a
+// secret variable: an application client by its client_id, or an identity
+// provider connection by its slug.
+type VariableSecretUse struct {
+	Variable         string `json:"variable"`
+	Application      string `json:"application,omitempty"`
+	ClientID         string `json:"client_id,omitempty"`
+	IdentityProvider string `json:"identity_provider,omitempty"`
+}
+
 func ErrFailedToDecryptVariable(parent error) Error {
 	return newError(PrefixVariable.ErrorCodePrefix("decryption_failed"), "failed to decrypt variable", nil, parent)
 }

@@ -78,6 +78,20 @@ const (
 	// `error.<field>_<rule>` shape so it cannot read as a field's validation
 	// error.
 	StepErrorSignInFirst = "error.sign_in_first"
+	// StepErrorCodeInvalid reports a wrong email or authenticator code. The
+	// code step stays, so the user can try again while the code has tries
+	// left.
+	StepErrorCodeInvalid = "error.code_invalid"
+	// StepErrorCodeExpired reports an email code that ran out of time or
+	// tries. Submitting the action again sends a new one.
+	StepErrorCodeExpired = "error.code_expired"
+	// StepErrorTOTPRequired reports a recovery that also needs the user's
+	// authenticator app, on a step without a totp_required transition.
+	StepErrorTOTPRequired = "error.totp_required"
+	// StepErrorRecoveryRequired reports a new password submitted before
+	// the flow took the recovery checks set_password needs, or for a user
+	// who signs in only with passkeys.
+	StepErrorRecoveryRequired = "error.recovery_required"
 )
 
 // unwiredOutcomeErrors maps an implicit outcome the current step does not
@@ -86,6 +100,7 @@ var unwiredOutcomeErrors = map[string]string{
 	domain.FlowImplicitOutcomeUserNotFound:      StepErrorUserNotFound,
 	domain.FlowImplicitOutcomeUserAlreadyExists: StepErrorUserAlreadyExists,
 	domain.FlowImplicitOutcomeSSOUserNotFound:   StepErrorSSOUserNotFound,
+	domain.FlowImplicitOutcomeTOTPRequired:      StepErrorTOTPRequired,
 }
 
 // UnwiredOutcomeError returns the step error an unwired outcome renders.
@@ -137,6 +152,9 @@ type StateMachine interface {
 	Process(ctx context.Context, defs Definitions, state *State, in SubmitInput) (StepResult, error)
 	// Render re-emits the current step without advancing. Backs GET /flows/{flow_id}.
 	Render(ctx context.Context, defs Definitions, state *State) (StepResult, error)
+	// Vouch signs an open flow in as the user an application vouches for
+	// and completes it. Backs POST /flows/{flow_id}/vouch.
+	Vouch(ctx context.Context, defs Definitions, state *State, in VouchInput) (StepResult, VouchOutcome, error)
 }
 
 // StartInput carries everything the state machine needs to
@@ -157,10 +175,16 @@ type StartInput struct {
 	// keeps them for every later request of the flow.
 	DeploymentID string
 	ReleaseID    string
+	// Origin is the request Origin the project admitted when the flow
+	// started, empty for a request that carried none.
+	Origin string
 	// CorrelationID is the chain of requests the flow belongs to.
 	CorrelationID string
 	// LoginHint is the identifier the flow pre-fills, empty for none.
 	LoginHint string
+	// TeamHint is the team the flow was started for, empty for none: a
+	// step with team_connections offers that team's connection.
+	TeamHint string
 }
 
 // SubmitInput carries a single client submission.
@@ -324,6 +348,15 @@ const ChallengeMethodPasskey = "passkey"
 // [PendingChallenge.Method] value for the WebAuthn registration ceremony.
 const ChallengeMethodPasskeyRegister = "passkey_register"
 
+// ChallengeMethodEmailCode is the [StepChallenge.Method] /
+// [PendingChallenge.Method] value for a code mailed to the user.
+const ChallengeMethodEmailCode = "email_code"
+
+// ChallengeMethodTOTP is the [StepChallenge.Method] /
+// [PendingChallenge.Method] value for the code of the user's authenticator
+// app.
+const ChallengeMethodTOTP = "totp"
+
 // passkeyDefaultUserVerification is the WebAuthn user-verification
 // requirement used when issuing a passkey challenge from a flow. The RP
 // origin/id come from the request; user verification is defaulted.
@@ -363,36 +396,47 @@ type LiveSession struct {
 
 // Runtime is the production [StateMachine].
 type Runtime struct {
-	schemas       domain.SchemaResolver
-	schemaStore   domain.JSONSchemaStore
-	fields        domain.FlowFieldResolver
-	userCreater   OnSuccessHandler
-	authAttempts  AuthAttemptService
-	ssoProviders  SSOProviderResolver
-	ssoIdentities SSOIdentityService
-	ssoRedirects  SSORedirectIssuer
-	passwords     PasswordPolicy
-	authRequests  AuthRequestService
-	now           func() time.Time
+	schemas        domain.SchemaResolver
+	schemaStore    domain.JSONSchemaStore
+	fields         domain.FlowFieldResolver
+	userCreater    OnSuccessHandler
+	passwordSetter OnSuccessHandler
+	authAttempts   AuthAttemptService
+	ssoProviders   SSOProviderResolver
+	teams          TeamConnectionResolver
+	ssoIdentities  SSOIdentityService
+	ssoRedirects   SSORedirectIssuer
+	passwords      PasswordPolicy
+	authRequests   AuthRequestService
+	vouches        VouchService
+	now            func() time.Time
 }
 
 // Deps are the services the runtime calls. Now is injectable
 // so tests can produce deterministic [State.IssuedAt] values; nil
 // means [time.Now].
 type Deps struct {
-	Schemas       domain.SchemaResolver
-	SchemaStore   domain.JSONSchemaStore
-	Fields        domain.FlowFieldResolver
-	CreateUser    OnSuccessHandler
-	AuthAttempts  AuthAttemptService
-	SSOProviders  SSOProviderResolver
-	SSOIdentities SSOIdentityService
-	SSORedirects  SSORedirectIssuer
-	Passwords     PasswordPolicy
+	Schemas     domain.SchemaResolver
+	SchemaStore domain.JSONSchemaStore
+	Fields      domain.FlowFieldResolver
+	CreateUser  OnSuccessHandler
+	// SetPassword applies set_password. Nil, a step declaring it fails.
+	SetPassword  OnSuccessHandler
+	AuthAttempts AuthAttemptService
+	SSOProviders SSOProviderResolver
+	// TeamConnections answers steps with team_connections. Nil, such a step
+	// offers no team connection.
+	TeamConnections TeamConnectionResolver
+	SSOIdentities   SSOIdentityService
+	SSORedirects    SSORedirectIssuer
+	Passwords       PasswordPolicy
 	// AuthRequests answers the authorization request a flow was started
 	// for. Nil, such a flow cannot complete.
 	AuthRequests AuthRequestService
-	Now          func() time.Time
+	// Vouches settles an application's vouch for its signed-in user. Nil,
+	// no flow takes a vouch.
+	Vouches VouchService
+	Now     func() time.Time
 }
 
 // New wires the runtime.
@@ -402,17 +446,20 @@ func New(deps Deps) *Runtime {
 		now = time.Now
 	}
 	return &Runtime{
-		schemas:       deps.Schemas,
-		schemaStore:   deps.SchemaStore,
-		fields:        deps.Fields,
-		userCreater:   deps.CreateUser,
-		authAttempts:  deps.AuthAttempts,
-		ssoProviders:  deps.SSOProviders,
-		ssoIdentities: deps.SSOIdentities,
-		ssoRedirects:  deps.SSORedirects,
-		passwords:     deps.Passwords,
-		authRequests:  deps.AuthRequests,
-		now:           now,
+		schemas:        deps.Schemas,
+		schemaStore:    deps.SchemaStore,
+		fields:         deps.Fields,
+		userCreater:    deps.CreateUser,
+		passwordSetter: deps.SetPassword,
+		authAttempts:   deps.AuthAttempts,
+		ssoProviders:   deps.SSOProviders,
+		teams:          deps.TeamConnections,
+		ssoIdentities:  deps.SSOIdentities,
+		ssoRedirects:   deps.SSORedirects,
+		passwords:      deps.Passwords,
+		authRequests:   deps.AuthRequests,
+		vouches:        deps.Vouches,
+		now:            now,
 	}
 }
 
@@ -463,6 +510,7 @@ func newState(in StartInput, now time.Time) (*State, error) {
 		UserSchemaURL:  in.UserSchemaURL,
 		DeploymentID:   in.DeploymentID,
 		ReleaseID:      in.ReleaseID,
+		Origin:         in.Origin,
 		CorrelationID:  in.CorrelationID,
 		DefinitionID:   in.Definition.ID,
 		Purpose:        in.Purpose,
@@ -473,6 +521,7 @@ func newState(in StartInput, now time.Time) (*State, error) {
 		SessionID:      in.Session.ID,
 		SessionVersion: in.Session.Version,
 		LoginHint:      in.LoginHint,
+		TeamHint:       in.TeamHint,
 	}
 	if in.AuthRequest != nil {
 		state.AuthRequestID = &in.AuthRequest.ID

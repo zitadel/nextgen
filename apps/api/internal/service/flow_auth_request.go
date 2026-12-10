@@ -100,6 +100,9 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 		Resource: request.Resource,
 		Scopes:   request.Scopes,
 	}
+	if err := a.describeAPI(ctx, request, consent); err != nil {
+		return nil, err
+	}
 	remembered, err := a.remembered(ctx, in, request, client.Digest)
 	if err != nil || remembered == nil {
 		return consent, err
@@ -134,6 +137,34 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 		consent.Selected = ticked
 	}
 	return consent, nil
+}
+
+// describeAPI fills in the name and scope descriptions the customer API the
+// request names gives in its application's `apis`, as the release that
+// served the request declares them. The server's own API, on the platform
+// project's issuer, has its texts in the login's dictionary.
+func (a *FlowAuthRequests) describeAPI(ctx context.Context, request *domain.AuthRequest, consent *flowengine.Consent) error {
+	if request.Resource == "" || request.ProjectID == domain.PlatformProjectID || request.ReleaseID == "" {
+		return nil
+	}
+	stmts := a.db.Statements()
+	release, err := stmts.GetReleaseByID(ctx, request.ProjectID, request.ReleaseID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the release that served the request")
+	}
+	served, err := releaseAPI(ctx, stmts, request.ProjectID, release, request.Resource)
+	if errors.Is(err, domain.ErrApplicationAPINotFound()) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	consent.ResourceName = served.API.Name
+	consent.Descriptions = make(map[string]string, len(served.API.Scopes))
+	for _, scope := range served.API.Scopes {
+		consent.Descriptions[scope.Name] = scope.Description
+	}
+	return nil
 }
 
 // remembered is the person's live consent for the request's client and API,
@@ -242,19 +273,27 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes, never)
 	audit.JoinCorrelation(ctx, request.CorrelationID)
 	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		// The consent is a delegation: the tokens issued under it name it,
+		// and revoking it ends them (agent-authority contracts §2).
+		if err := rememberConsentDelegation(ctx, tx.Statements(), consent, request.ReleaseID, now); err != nil {
+			return err
+		}
 		if err := tx.Statements().PutConsent(ctx, consent); err != nil {
 			return err
 		}
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
-			Type:       domain.EventTypeAuthConsentGranted,
-			Category:   domain.EventCategoryAuth,
-			ProjectID:  consent.ProjectID,
-			EntityType: "auth_request",
-			EntityID:   request.ID,
-			UserID:     consent.UserID,
-			SessionID:  optionalString(consent.SessionID),
-			ClientID:   consent.ClientID,
-			Payload:    domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
+			Type:           domain.EventTypeAuthConsentGranted,
+			Category:       domain.EventCategoryAuth,
+			ProjectID:      consent.ProjectID,
+			EntityType:     "auth_request",
+			EntityID:       request.ID,
+			UserID:         consent.UserID,
+			SessionID:      optionalString(consent.SessionID),
+			ClientID:       consent.ClientID,
+			DelegationID:   consent.DelegationID,
+			Grantor:        consent.UserID,
+			DelegationType: domain.DelegationTypeConsent.EventDelegationType(),
+			Payload:        domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
 		})
 	}); err != nil {
 		err = mapStorageError(err)

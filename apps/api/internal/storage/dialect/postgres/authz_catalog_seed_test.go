@@ -60,6 +60,8 @@ WHERE catalog_kind = 'system' AND owner_id = $1 AND status = 'active'`,
 			{"session", "user"},
 			{"session", "reader"},
 			{"session", "revoker"},
+			// The people who answer an API's approvals.
+			{"api", "approver"},
 		}
 		rows, err := testPool.pool.Query(ctx, `
 SELECT object_type, relation FROM zitadel_nextgen.authz_relations
@@ -86,8 +88,8 @@ WHERE catalog_id = $1`, domain.SystemCatalogID).Scan(&edgeCount))
 		// each of viewer (→ editor) and editor (→ admin); direct + two on
 		// admin (TTU on project.team and on project.platform); and on each of
 		// session.reader and session.revoker, the session's user and admin
-		// from its project.
-		assert.Equal(t, 17, edgeCount)
+		// from its project; api.approver direct.
+		assert.Equal(t, 18, edgeCount)
 
 		var refCount int
 		require.NoError(t, testPool.pool.QueryRow(ctx, `
@@ -95,16 +97,16 @@ SELECT COUNT(*) FROM zitadel_nextgen.authz_relation_references
 WHERE catalog_id = $1`, domain.SystemCatalogID).Scan(&refCount))
 		// team.member←user, project.team←team, platform.operator←user,
 		// project.platform←platform, session.project←project,
-		// session.user←user, and user + team#member on each of viewer, editor
-		// and admin.
-		assert.Equal(t, 12, refCount)
+		// session.user←user, and user + team#member on each of viewer, editor,
+		// admin and api.approver.
+		assert.Equal(t, 14, refCount)
 
 		var identityCount int
 		require.NoError(t, testPool.pool.QueryRow(ctx, `
 SELECT COUNT(*) FROM zitadel_nextgen.authz_relation_closure
 WHERE catalog_id = $1 AND from_object_type = to_object_type AND from_relation = to_relation AND depth = 0`,
 			domain.SystemCatalogID).Scan(&identityCount))
-		assert.Equal(t, 11, identityCount)
+		assert.Equal(t, 12, identityCount)
 
 		// Roles are monotonic (ADR 054 §5): admin closes to editor and viewer,
 		// editor to viewer, and nothing closes upward. An exact match of the

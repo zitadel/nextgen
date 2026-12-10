@@ -106,6 +106,16 @@ const (
 	classTokenCredential = "token credential"
 	classNotImplemented  = "not implemented"
 	classOwnCredentials  = "own credentials"
+	// classAPIClient authenticates with HTTP Basic as one of an API's
+	// clients, in the project of the token or decision the call names.
+	classAPIClient = "an API's client"
+	// classVouchingClient authenticates with HTTP Basic as a confidential
+	// client its application's vouch.clients names, in the project of the
+	// flow whose sealed cookie the call carries.
+	classVouchingClient = "a vouching client"
+	// classApprover is a person signed in to the approval's project who
+	// holds approver on its API, checked by the approval service.
+	classApprover = "an approver"
 )
 
 type reasonOnly struct{ class, reason string }
@@ -128,8 +138,19 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"ListMyPersonalAccessTokens":  {classOwnCredentials, "a person lists their own PATs with any credential of theirs (ADR 095 §5)"},
 	"RevokeMyPersonalAccessToken": {classOwnCredentials, "a person revokes their own PATs with any credential of theirs (ADR 095 §5)"},
 
-	"PublishApplication": {classNotImplemented, "answers 501"},
-	"GetApplication":     {classNotImplemented, "answers 501"},
+	"RequestDecision": {classAPIClient, "the API's client authenticates with its secret in the token's project and must be one of the API's clients (TestDecisionService_Refuses)"},
+	"GetDecision":     {classAPIClient, "the API's client authenticates in the decision's project; another API's client reads not found (TestDecisionService_GetDecisionForStrangers)"},
+	"ReportOutcome":   {classAPIClient, "as GetDecision"},
+	"CheckRelation":   {classAPIClient, "a client of the project authenticates with its secret in the project named, or in the token's; it records nothing (TestAuthorizationService_CheckRelation)"},
+
+	"VouchFlow": {classVouchingClient, "a client its application lets vouch authenticates in the project of the flow its cookie seals; a flow id alone is 404 (TestVouchFlow)"},
+
+	"GetApprovalSignIn": {classTokenCredential, "the unguessable approval id is the credential; it answers only where to sign in, and 404 once the approval is no longer pending"},
+	"GetApproval":       {classApprover, "the token of the approval's project names a person who holds approver on its API and is not excluded (TestApprovalService_GetApproval)"},
+	"Approve":           {classApprover, "as GetApproval, plus a passkey or SSO sign-in in the last five minutes (TestApprovalService_Refusals)"},
+	"Decline":           {classApprover, "as Approve"},
+
+	"GetApplication": {classNotImplemented, "answers 501"},
 }
 
 // ungatedClasses maps each ungated operation to the classes it is listed in.

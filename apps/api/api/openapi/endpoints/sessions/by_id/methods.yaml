@@ -1,6 +1,6 @@
 get:
   operationId: getSession
-  x-zitadel-cli: session get
+  x-zitadel-surface: runtime
   summary: Get a session by ID
   description: |
     Returns the current state of a session, including its factors and all currently satisfied assurance levels.
@@ -50,7 +50,7 @@ get:
 
 delete:
   operationId: revokeSession
-  x-zitadel-cli: session revoke
+  x-zitadel-surface: runtime
   summary: Revoke a session
   description: |
     Revokes a session by deleting it, immediately and for good. A later

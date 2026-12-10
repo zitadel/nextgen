@@ -136,6 +136,16 @@ func JoinCorrelation(ctx context.Context, id string) {
 	markServerSpan(ctx, middleware.CorrelationFromContext(ctx).Join(id))
 }
 
+// CarrierContext is the context a job writes a carrier's events in: it is in
+// the carrier's chain alone, as a request that read the carrier would be,
+// also when the job drains inside a trigger request that has a chain of its
+// own.
+func CarrierContext(ctx context.Context, id string) context.Context {
+	ctx = middleware.WithNewCorrelation(ctx)
+	JoinCorrelation(ctx, id)
+	return ctx
+}
+
 // EnsureCorrelation is the chain a carrier the request creates stores: the
 // one the request is in, or a new one, which the request then joins. Outside
 // a request it mints one for the carrier alone.

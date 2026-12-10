@@ -2,9 +2,8 @@ x-meta-schema: true
 title: Application
 description: |
   An application that authenticates its users via Zitadel, with its OAuth
-  clients. The document is a `.zitadel/applications/<slug>.json` file, which
-  a release declares, or the `application` field of the `publishApplication`
-  (`POST /applications`) body, which registers it.
+  clients, as the `applications` entry of the login config that
+  `applyLoginConfig` (`PUT /login_config`) sets declares it.
 type: object
 required:
   - slug
@@ -40,3 +39,14 @@ properties:
     items:
       $ref: application-client.yaml
     description: The application's OAuth clients. Each slug is unique within the application.
+  apis:
+    type: array
+    maxItems: 20
+    items:
+      $ref: application-api.yaml
+    description: |
+      The APIs and MCP servers the application serves, which Zitadel issues
+      access tokens for. Each slug is unique within the application, and each
+      identifier within the project.
+  vouch:
+    $ref: application-vouch.yaml

@@ -423,3 +423,51 @@ func TestEventToAPI_RequestAPIMCPClient(t *testing.T) {
 	assert.Equal(t, "2026-07-28", mcp.ProtocolVersion.Or(""))
 	assert.True(t, mcp.Confirmed.Or(false))
 }
+
+// An id_jag delegation's event, and the token issued with it, read back
+// through the API: a payload the spec does not allow would fail the whole
+// page of events.
+func TestEventToAPI_IDJAGDelegationAndToken(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	userID := "user_1"
+	event := func(t *testing.T, eventType domain.EventType, category domain.EventCategory, payload any) *api.Event {
+		t.Helper()
+		raw, err := json.Marshal(payload)
+		require.NoError(t, err)
+		got, err := eventToAPI(&domain.Event{
+			ID:             "evt_1",
+			ProjectID:      "proj_1",
+			EventType:      eventType,
+			Category:       category,
+			OccurredAt:     now,
+			CreatedAt:      now,
+			UserID:         &userID,
+			ClientID:       "https://claude.ai/oauth/mcp-oauth-client-metadata",
+			DelegationType: domain.DelegationTypeIDJAG.EventDelegationType(),
+			Payload:        raw,
+		})
+		require.NoError(t, err)
+		return got
+	}
+
+	created := event(t, domain.EventTypeAuthzDelegationCreated, domain.EventCategoryAuthz, domain.AuthzDelegationCreatedPayload{
+		Type:      domain.DelegationTypeIDJAG,
+		Scopes:    []string{"orders.read"},
+		Issuer:    "https://identity.anthropic.com/issuers/iss_1",
+		ExpiresAt: now.Add(time.Hour),
+	})
+	v, ok := created.GetAuthzDelegationCreatedEvent()
+	require.True(t, ok)
+	assert.Equal(t, "id_jag", string(v.Payload.Type))
+	assert.Equal(t, "https://identity.anthropic.com/issuers/iss_1", v.Payload.Issuer.Or(""))
+
+	issued := event(t, domain.EventTypeAuthTokenIssued, domain.EventCategoryAuth, domain.AuthTokenIssuedPayload{
+		Scopes:    []string{"orders.read"},
+		ClientID:  "https://claude.ai/oauth/mcp-oauth-client-metadata",
+		GrantType: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+	})
+	token, ok := issued.GetAuthTokenIssuedEvent()
+	require.True(t, ok)
+	assert.Equal(t, "urn:ietf:params:oauth:grant-type:jwt-bearer", string(token.Payload.GrantType.Or("")))
+}

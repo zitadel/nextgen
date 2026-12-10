@@ -117,7 +117,7 @@ role_grants AS (
   WHERE a.project_id = `)
 	w.WriteArg(projectID)
 	w.WriteString(` AND `)
-	w.WriteString(ManagedGrantListConjunct)
+	w.WriteString(ProjectRoleGrantConjunct)
 	w.WriteString(` AND a.relation IN (`)
 	writeRelations()
 	w.WriteString(`) AND `)

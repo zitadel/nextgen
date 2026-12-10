@@ -1,6 +1,5 @@
 post:
   operationId: queryTeams
-  x-zitadel-cli: team list
   x-zitadel-read-only: true
   summary: Query teams
   description: |

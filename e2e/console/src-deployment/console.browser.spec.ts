@@ -32,7 +32,7 @@ test("a deep link lands on the sign-in screen, whose widget asks for an email", 
   });
 
   try {
-    await page.goto("/console/users");
+    await page.goto("/console/account");
     await expect(
       page.getByRole("heading", { name: "Sign in to the Zitadel console" }),
     ).toBeVisible();
@@ -40,7 +40,7 @@ test("a deep link lands on the sign-in screen, whose widget asks for an email", 
 
     const url = new URL(page.url());
     expect(url.pathname).toBe("/console/login");
-    expect(url.searchParams.get("next")).toBe("/users");
+    expect(url.searchParams.get("next")).toBe("/account");
   } finally {
     // Reported next to whatever failed above: on a blank page, the requests
     // that failed say why.

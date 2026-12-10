@@ -1,0 +1,74 @@
+title: AuthzDecisionPayload
+type: object
+description: |
+  Payload for `authz.decision.allowed`, `authz.decision.denied` and
+  `authz.decision.asked`: what an API asked and what the rules of its
+  application revision decided. The decision ID is the event's `entity_id`
+  and `correlation_id`.
+required:
+  - api
+  - action
+  - context
+  - application_revision_id
+properties:
+  api:
+    type: string
+    description: The API's identifier, the `aud` of its access tokens.
+  action:
+    type: string
+    description: The action the API asked about, for example `refund`.
+  rule:
+    type: string
+    description: The rule that matched. Empty when no rule matched or the rules never ran.
+  resource:
+    type: string
+    description: The resource the action is on, as the API named it.
+  context:
+    type: object
+    additionalProperties: true
+    description: The context the API sent, which the rules read.
+  application_revision_id:
+    type: string
+    description: The application revision whose rules decided.
+  reason:
+    type: string
+    enum:
+      - rule
+      - no_rule
+      - scope
+      - delegation
+    description: |
+      On a denial, why: a rule denied it, no rule matched, the token lacks the
+      action's scope, or the delegation behind the token ended.
+  approval_id:
+    type: string
+    description: On `authz.decision.asked`, the approval the action waits for.
+  required:
+    type: integer
+    description: On `authz.decision.asked`, how many people must approve.
+  relations:
+    type: array
+    description: |
+      The relations the rules checked with `allowed(relation, object)`, each
+      once, in the order they were asked, with the answer. Absent when no
+      rule checked one.
+    items:
+      type: object
+      required:
+        - relation
+        - object
+        - subject
+        - allowed
+      properties:
+        relation:
+          type: string
+          description: The relation checked.
+        object:
+          type: string
+          description: The object, `type:id`.
+        subject:
+          type: string
+          description: Who was checked, `user:<id>`, or `client:<id>` for an agent acting as itself.
+        allowed:
+          type: boolean
+          description: Whether the subject held the relation.

@@ -199,6 +199,8 @@ func TestRefreshService_Refresh(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			pool := servicemocks.NewMockPool(ctrl)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
+			expectNoAppLinks(stmts)
+			expectNoConsent(stmts)
 			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 			keys := servicemocks.NewMockKeyService(ctrl)
 			signer, verifyKey := refreshSigner(t)
@@ -428,6 +430,8 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
+	expectNoAppLinks(stmts)
+	expectNoConsent(stmts)
 	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 	keys := servicemocks.NewMockKeyService(ctrl)
 	signer, _ := refreshSigner(t)
@@ -601,6 +605,8 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			pool := servicemocks.NewMockPool(ctrl)
 			stmts := servicemocks.NewMockAllStatements(ctrl)
+			expectNoAppLinks(stmts)
+			expectNoConsent(stmts)
 			statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
 			keys := servicemocks.NewMockKeyService(ctrl)
 			signer, verifyKey := refreshSigner(t)
@@ -705,8 +711,15 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			assert.Equal(t, "shop", events[0].ClientID)
 			assert.Equal(t, new("token"), events[1].EntityType)
 			assert.Equal(t, new("tkn_access"), events[1].EntityID)
-			assert.JSONEq(t, `{"client_id":"shop","scopes":["user.read"]}`, string(events[1].Payload))
+			assert.JSONEq(t, `{"client_id":"shop","grant_type":"authorization_code","scopes":["user.read"]}`, string(events[1].Payload))
 			assert.Equal(t, "shop", events[1].ClientID)
 		})
 	}
+}
+
+// expectNoConsent answers that the person gave the client no consent, so its
+// tokens name no delegation.
+func expectNoConsent(stmts *servicemocks.MockAllStatements) {
+	stmts.EXPECT().GetConsent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+		Return(nil, database.NewNoRowFoundError(nil)).AnyTimes()
 }

@@ -72,6 +72,25 @@ type operation struct {
 	// tags are the spec's tags of the operation, which name the tool set it
 	// is in.
 	tags []string
+	// shallow says the tool lists its body's resources by name only
+	// (x-zitadel-agent-schema: shallow): each resource's fields are in the
+	// skill the operation's agent note names, and the API checks them on
+	// the call. It keeps a tool whose body holds every kind of config in the
+	// list every session carries.
+	shallow bool
+	// coveredAs is the operation a credential must cover for the tool to be
+	// offered, when the tool is written in code over another operation;
+	// empty, it is the tool's own.
+	coveredAs string
+	// engine says the operation is the machinery behind the login config
+	// (x-zitadel-surface: engine): releases, deployments and the per-kind
+	// publishes. An agent changes sign-in through the login config, so no
+	// such operation is a tool.
+	engine bool
+	// runtime says the operation is part of the HTTP API an app or a backend
+	// calls with the project's secret (x-zitadel-surface: runtime), the one
+	// promised outside the agent.
+	runtime bool
 }
 
 // asks reports whether the endpoint asks the person at the client before it
@@ -169,6 +188,8 @@ type documentOperation struct {
 	Plane         string                      `json:"x-zitadel-plane"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
 	Lists         string                      `json:"x-zitadel-lists"`
+	Surface       string                      `json:"x-zitadel-surface"`
+	AgentSchema   string                      `json:"x-zitadel-agent-schema"`
 	Tags          []string                    `json:"tags"`
 }
 
@@ -257,6 +278,9 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		appPlane:       declared.Plane == "app",
 		self:           declared.Self,
 		tags:           declared.Tags,
+		engine:         declared.Surface == surfaceEngine,
+		runtime:        declared.Surface == surfaceRuntime,
+		shallow:        declared.AgentSchema == "shallow",
 	}
 	if op.id == "" {
 		return operation{}, fmt.Errorf("%s %s has no operationId", method, path)
@@ -438,8 +462,17 @@ func objectSchema(schema map[string]any) bool {
 // decides who is shown it: a person's own reads are a person's token's, never
 // a project secret's (ADR 094 §6).
 func (op operation) offered() bool {
-	return op.bearer && !op.cookie && !op.appPlane
+	return op.bearer && !op.cookie && !op.appPlane && !op.engine
 }
+
+// surfaceEngine is the x-zitadel-surface of an operation that only the login
+// config calls. runtime marks what an app or a backend calls over HTTP, and
+// an operation with no surface is an agent's, offered here and nowhere else.
+const surfaceEngine = "engine"
+
+// surfaceRuntime is the x-zitadel-surface of an operation of the promised
+// HTTP API: what an app, a backend or CI calls, with or without an agent.
+const surfaceRuntime = "runtime"
 
 // bodyArgument is the argument a tool takes its JSON body under.
 const bodyArgument = "body"
@@ -516,10 +549,98 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 	if len(required) > 0 {
 		schema["required"] = required
 	}
+	if op.shallow {
+		defs = shallowDefs(properties, defs)
+	}
 	if len(defs) > 0 {
 		schema["$defs"] = defs
 	}
 	return schema, nil
+}
+
+// shallowDepth is how many references deep a shallow tool's schema keeps
+// whole: the body, and what it holds. A deeper object is a stub that says
+// what it is.
+const shallowDepth = 2
+
+// shallowDefs cuts the component schemas a shallow tool's arguments reach
+// past shallowDepth to their first sentence, and drops what then goes
+// unreached. A scalar component, such as an enum, stays whole: it weighs
+// little, and a client checks a call against it.
+func shallowDefs(properties map[string]any, defs map[string]any) map[string]any {
+	depth := map[string]int{}
+	frontier := refsIn(properties)
+	for level := 0; len(frontier) > 0; level++ {
+		var next []string
+		for _, name := range frontier {
+			if _, seen := depth[name]; seen {
+				continue
+			}
+			depth[name] = level
+			if level < shallowDepth || !holdsSchemas(defs[name]) {
+				next = append(next, refsIn(defs[name])...)
+			}
+		}
+		frontier = next
+	}
+	cut := make(map[string]any, len(depth))
+	for name, level := range depth {
+		def := defs[name]
+		if level >= shallowDepth && holdsSchemas(def) {
+			def = stub(def)
+		}
+		cut[name] = def
+	}
+	return cut
+}
+
+// holdsSchemas reports a schema that holds other schemas: an object's
+// properties, an array's items, or a choice of schemas.
+func holdsSchemas(schema any) bool {
+	object, _ := schema.(map[string]any)
+	for _, keyword := range []string{"properties", "items", "allOf", "oneOf", "anyOf", "additionalProperties", "patternProperties"} {
+		if _, ok := object[keyword]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// stub is a schema cut to what it is: its type and its first sentence.
+func stub(schema any) map[string]any {
+	object, _ := schema.(map[string]any)
+	cut := map[string]any{}
+	if kind, ok := object["type"]; ok {
+		cut["type"] = kind
+	}
+	if description, ok := object["description"]; ok {
+		cut["description"] = description
+	}
+	return cut
+}
+
+// refsIn are the names of the $defs a schema refers to, in the order met.
+func refsIn(node any) []string {
+	var names []string
+	switch value := node.(type) {
+	case []any:
+		for _, item := range value {
+			names = append(names, refsIn(item)...)
+		}
+	case map[string]any:
+		for keyword, item := range value {
+			if keyword == "$ref" {
+				if ref, ok := item.(string); ok {
+					if name, ok := strings.CutPrefix(ref, defsRefPrefix); ok {
+						names = append(names, name)
+					}
+				}
+				continue
+			}
+			names = append(names, refsIn(item)...)
+		}
+	}
+	return names
 }
 
 // property copies a schema for a tool's input schema, with the component

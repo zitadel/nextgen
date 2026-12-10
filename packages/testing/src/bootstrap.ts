@@ -1,6 +1,5 @@
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 import {
-  DEFAULT_FLOW_SCHEMA_URI,
   getDefaultHumanUserSchemaBody,
   getDefaultLoginFlow,
   type SetupPreset,
@@ -31,13 +30,13 @@ export interface BootstrappedProject {
 const DEFAULT_PROJECT_NAME = "zitadel-testing";
 
 /**
- * Server-side half of `zitadel setup`, without any file scaffolding:
- * `POST /projects` is unauthenticated and mints the projectSecret used as the
- * bearer for everything else; the schema is uploaded without `$id` so the
- * server assigns an opaque id, which the flow must then reference.
+ * Creates a project and sets its login config: `POST /projects` is
+ * unauthenticated and mints the projectSecret used as the bearer for
+ * everything else; the schema is set without `$id` so the server assigns an
+ * opaque id.
  */
 /**
- * A deployment needs a primary origin. A loopback origin is always admitted, so
+ * The login config is served on the primary origins. A loopback origin is always admitted, so
  * listing this one opens nothing up.
  */
 const FALLBACK_APP_ORIGIN = "http://localhost:3000";
@@ -63,37 +62,28 @@ export async function bootstrapProject(
     preset: options.preset,
     useCase: options.useCase,
   });
-  const schema = await client.publishSchema(schemaBody, { project_id: project.id });
-
   const flowBody = getDefaultLoginFlow({
     preset: options.preset,
     useCase: options.useCase,
   });
-  const flow = await client.publishFlowDefinition({
-    project_id: project.id,
-    schema_uri: DEFAULT_FLOW_SCHEMA_URI,
-    flow_definition: flowBody,
-  });
-
-  const release = await client.createRelease(
-    {
-      pointers: [
-        { kind: "schema", revision_id: schema.id },
-        { kind: "flow_definition", revision_id: flow.id },
-      ],
-    },
+  // One change, live on the project's primary origins when it returns.
+  const config = await client.applyLoginConfig(
+    { set: { schemas: [schemaBody], flow_definitions: [flowBody] } },
     { project_id: project.id },
   );
-  await client.createDeployment(
-    { release_id: release.id, targets: "primary" },
-    { project_id: project.id },
-  );
+  const revisionOf = (kind: "schema" | "flow_definition"): string => {
+    const resource = config.resources.find((item) => item.kind === kind);
+    if (!resource) {
+      throw new Error(`the login config holds no ${kind}`);
+    }
+    return resource.revision_id;
+  };
 
   return {
     projectId: project.id,
     projectSecret: project.project_secret,
     previewSecret: project.preview_secret,
-    schemaId: schema.id,
-    flowId: flow.id,
+    schemaId: revisionOf("schema"),
+    flowId: revisionOf("flow_definition"),
   };
 }

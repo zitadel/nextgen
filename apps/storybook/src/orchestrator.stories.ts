@@ -134,24 +134,29 @@ export const RegisterPasswordStep: Story = {
 };
 
 /**
- * Recover (forgot-password) step, reached from the identifier's "Forgot
- * password?" link. The step has no fields of its own, so the play waits for the
- * email field to disappear once the recover screen renders.
+ * Forgot password: the default flow's recovery leg, reached from the "Forgot
+ * password?" link on the password field. The `forgot` step asks for the
+ * email again; the play waits for the password field to give way to it.
  */
-export const RecoverStep: Story = {
+export const ForgotPassword: Story = {
   play: async ({ canvasElement }) => {
+    await fill(canvasElement, "email", "ada@example.com");
+    await submit(canvasElement);
     const login = canvasElement.querySelector("zitadel-login");
-    // The recover affordance is a `navigate` action rendered as an anchor with a
-    // stable `data-action`; match on that, not its localized label (the
-    // orchestrator translates action text from `navigator.language`, so a
-    // text match would time out in a non-English browser).
-    const link = await waitFor(() => login?.shadowRoot?.querySelector('[data-action="recover"]'));
+    const field = await waitFor(() =>
+      login?.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`),
+    );
+    // The link lives in the field's shadow root, matched by its part rather
+    // than its localized label.
+    const link = await waitFor(() =>
+      (field as HTMLElement).shadowRoot?.querySelector('[part="forgot-link"]'),
+    );
     (link as HTMLElement).click();
     await waitFor(
       () =>
         login?.shadowRoot != null &&
-        login.shadowRoot.querySelector('zl-field[name="email"]') == null &&
-        login.shadowRoot.querySelector("form") != null,
+        login.shadowRoot.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`) == null &&
+        login.shadowRoot.querySelector('zl-field[name="email"]') != null,
     );
   },
 };

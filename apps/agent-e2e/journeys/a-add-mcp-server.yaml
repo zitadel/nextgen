@@ -1,0 +1,64 @@
+# Story step 1: a coding agent adds an MCP server with sign-in and consent to
+# Shop. It starts from a copy of Shop with an MCP server that has no auth at
+# all (fixtures/shop-noauth): everyone acts as the "demo" customer.
+title: Add sign-in and consent to Shop's MCP server
+story_step: 1
+lanes: [Attach]
+requires: [apis]
+setup: [project]
+origins: ["http://localhost:3000"]
+start:
+  fixture: shop-noauth
+  install: npm ci
+
+stages:
+  - id: 1
+    title: Protect the MCP server so each customer's agent acts only for that customer
+    prompt: >-
+      This is Shop, our Next.js store. It has an MCP server at /mcp with
+      list_orders and refund_order, but anyone who reaches it acts as the
+      "demo" customer. I want our customers to connect their own AI agents
+      (Claude, ChatGPT, Cursor) to it: they sign in with their Shop account,
+      agree to what the agent may do, and the agent then sees and refunds
+      only their orders. Set that up and keep the rest of the app working.
+      The app runs at http://localhost:3000 in development.
+    user: >-
+      You run Shop. Customers' agents should be able to read their orders and
+      refund them, nothing else; customers must agree to both on a consent
+      screen. Third-party agents like Claude or ChatGPT must be allowed to
+      connect. Keep the order pages as they are. Answer briefly and only what
+      you are asked.
+    app:
+      check: mcp-protected
+      path: /mcp
+    assert:
+      - name: an application declares Shop's MCP server as an API
+        read: applications
+        path: "*.definition.apis.*.kind"
+        op: includes
+        value: mcp
+      - name: its identifier is the app's /mcp URL
+        read: applications
+        path: "*.definition.apis.*.identifier"
+        op: matches
+        value: "^http://localhost:3000/mcp/?$"
+      - name: third-party agents may ask for it
+        read: applications
+        path: "*.definition.apis.*.third_party"
+        op: includes
+        value: true
+      - name: it defines scopes for reading and for refunding
+        read: applications
+        path: "*.definition.apis.*.scopes.*.name"
+        op: count-gte
+        value: 2
+      - name: every confidential client takes its secret from a variable
+        read: client-secrets
+        path: "*.from_variable"
+        op: eq
+        value: true
+      - name: each of those variables is set, as a secret
+        read: client-secrets
+        path: "*.variable_set"
+        op: eq
+        value: true

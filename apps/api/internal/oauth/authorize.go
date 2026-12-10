@@ -157,12 +157,19 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	if err := checkAuthRequest(req, r.Form.Get("request_uri"), c); err != nil {
 		return nil, err
 	}
+	if err := s.checkFreshSignIn(req, c); err != nil {
+		return nil, err
+	}
 	issuer, _ := IssuerFromContext(ctx)
 	resource := r.Form.Get("resource")
 	if issuer.Platform {
 		resource = s.platformAPI.resourceOf(resource)
 	}
-	scopes, err := s.grantedScopes(issuer, resource, c)
+	api, err := s.apiFor(ctx, issuer.ProjectID, c.settings.DeploymentID, resource, c)
+	if err != nil {
+		return nil, err
+	}
+	scopes, err := grantedScopes(resource, api.scopes, c)
 	if err != nil {
 		return nil, err
 	}
@@ -206,6 +213,20 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 	login.RawQuery = url.Values{"auth_request": {request.ID}}.Encode()
 	header := http.Header{"Set-Cookie": bindingCookies(issuer, r.Header, request.ID, nonce)}
 	return &op.Redirect{URL: login.String(), Header: header}, nil
+}
+
+// checkFreshSignIn refuses a request of the approval page's client that
+// would let a sign-in from before stand: every approval is answered by a
+// person who has just signed in (docs/design/api/agent-authority.md §4).
+// `prompt=login` arrives as max_age 0 too.
+func (s opServer) checkFreshSignIn(req *oidc.AuthRequest, c *client) error {
+	if s.approvalClient == "" || c.id != s.approvalClient {
+		return nil
+	}
+	if req.MaxAge == nil || *req.MaxAge != 0 {
+		return oidc.ErrInvalidRequest().WithDescription("the approval page signs in afresh: send max_age=0")
+	}
+	return nil
 }
 
 // documentReason is why a client's document cannot be used, as the domain
@@ -412,6 +433,14 @@ type ProtectedAPI struct {
 	// Scopes reads the scopes the API defines. A request for the API may ask
 	// for these and for no other.
 	Scopes func() ([]string, error)
+	// Asserted is the one identifier an identity assertion (ID-JAG) of a
+	// team's trusted issuer gets a token for: the MCP endpoint's. Empty,
+	// the issuer takes no assertion.
+	Asserted string
+	// AssertedScopes reads the scopes such a token holds when neither the
+	// request nor the assertion names any: what the MCP endpoint offers a
+	// person. Nil, it holds none.
+	AssertedScopes func() ([]string, error)
 }
 
 // resourceOf is the resource a request names, as the issuer reads it: an
@@ -441,20 +470,92 @@ const invalidTarget = "invalid_target"
 // (ADR 082 §2).
 var standardScopes = []string{oidc.ScopeOpenID, oidc.ScopeProfile, oidc.ScopeEmail, oidc.ScopePhone, oidc.ScopeAddress, oidc.ScopeOfflineAccess}
 
+// APIResolver finds the APIs a customer project's login config declares
+// (agent-authority.md §1): [service.ClientDirectory].
+type APIResolver interface {
+	// API finds the API identifier names among the applications the
+	// deployment serves, the live login config when deploymentID is
+	// empty. An unknown identifier is [domain.ErrApplicationAPINotFound].
+	API(ctx context.Context, projectID, deploymentID, identifier string) (*service.ServedAPI, error)
+	// ApplicationOf is the application the client belongs to, empty for a
+	// client that belongs to none.
+	ApplicationOf(ctx context.Context, projectID, deploymentID, clientID string) (string, error)
+	// APIs lists the APIs the deployment serves, the live login config's
+	// when deploymentID is empty.
+	APIs(ctx context.Context, projectID, deploymentID string) ([]*service.ServedAPI, error)
+}
+
+// namedAPI is what a request's resource names: the scopes its API defines,
+// and how long its access tokens live, zero for the server's default.
+type namedAPI struct {
+	scopes   []string
+	lifetime time.Duration
+	// thirdParty is whether the API is open to any client.
+	thirdParty bool
+}
+
+// apiFor is the API resource names on projectID's issuer, for client c: on
+// the platform project's issuer, the server's own; on a customer project's,
+// one its login config declares, which c may ask for only when the API is
+// open to third parties or c is a first-party client of the application
+// that declares it (ADR 082 §5). Any other resource is invalid_target, and
+// so is every resource for the approval page's client. No resource names no
+// API.
+func (s opServer) apiFor(ctx context.Context, projectID, deploymentID, resource string, c *client) (namedAPI, error) {
+	if resource == "" {
+		return namedAPI{}, nil
+	}
+	// The approval page's tokens answer approvals and call no API.
+	if s.approvalClient != "" && c.id == s.approvalClient {
+		return namedAPI{}, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("the approval page's client is issued no token for an API")
+	}
+	unknown := (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource names no API of this issuer")
+	if projectID == domain.PlatformProjectID {
+		if s.platformAPI == nil || !slices.Contains(s.platformAPI.Identifiers, resource) {
+			return namedAPI{}, unknown
+		}
+		defined, err := s.platformAPI.Scopes()
+		if err != nil {
+			return namedAPI{}, oidc.ErrServerError().WithParent(err)
+		}
+		return namedAPI{scopes: defined}, nil
+	}
+	if s.apis == nil {
+		return namedAPI{}, unknown
+	}
+	served, err := s.apis.API(ctx, projectID, deploymentID, resource)
+	if errors.Is(err, domain.ErrApplicationAPINotFound()) {
+		return namedAPI{}, unknown
+	}
+	if err != nil {
+		return namedAPI{}, apiLookupError(err)
+	}
+	applicationID, err := s.apis.ApplicationOf(ctx, projectID, deploymentID, c.id)
+	if err != nil {
+		return namedAPI{}, apiLookupError(err)
+	}
+	if !domain.APIAdmitsClient(served.API, served.Application.ID, applicationID, c.firstParty) {
+		return namedAPI{}, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("the API is not open to this client")
+	}
+	return namedAPI{scopes: served.API.ScopeNames(), lifetime: served.API.Lifetime(), thirdParty: served.API.ThirdParty}, nil
+}
+
+// apiLookupError answers a failed read of the project's APIs.
+func apiLookupError(err error) error {
+	if errors.Is(err, domain.ErrUnavailable()) {
+		return op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+	}
+	return oidc.ErrServerError().WithParent(err)
+}
+
 // grantedScopes are the scopes a request is granted: with a resource the
-// requested scopes of that API, and offline_access when the client asked for
-// it and may refresh, which is what gives the grant a refresh token. Only
-// the platform project's issuer has an API to name, its own. A resource no
-// issuer knows is invalid_target, and a scope the API does not define is
-// invalid_scope: a client that asks for more than exists learns so before
-// anyone signs in.
-func (s opServer) grantedScopes(issuer Issuer, resource string, c *client) ([]string, error) {
+// requested scopes of that API, which defines defined, and offline_access
+// when the client asked for it and may refresh, which is what gives the
+// grant a refresh token. A scope the API does not define is invalid_scope:
+// a client that asks for more than exists learns so before anyone signs in.
+func grantedScopes(resource string, defined []string, c *client) ([]string, error) {
 	granted := []string{}
 	if resource != "" {
-		defined, err := s.definedScopes(issuer.Platform, resource)
-		if err != nil {
-			return nil, err
-		}
 		for _, scope := range c.requested {
 			switch {
 			case slices.Contains(standardScopes, scope), slices.Contains(granted, scope):
@@ -472,23 +573,6 @@ func (s opServer) grantedScopes(issuer Issuer, resource string, c *client) ([]st
 		granted = append(granted, oidc.ScopeOfflineAccess)
 	}
 	return granted, nil
-}
-
-// definedScopes are the scopes the API resource names defines. Only the
-// platform project's issuer has an API, its own; any other resource is
-// invalid_target.
-func (s opServer) definedScopes(platform bool, resource string) ([]string, error) {
-	if resource == "" {
-		return nil, nil
-	}
-	if !platform || s.platformAPI == nil || !slices.Contains(s.platformAPI.Identifiers, resource) {
-		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource names no API of this issuer")
-	}
-	defined, err := s.platformAPI.Scopes()
-	if err != nil {
-		return nil, oidc.ErrServerError().WithParent(err)
-	}
-	return defined, nil
 }
 
 // loginURL is the issuer's login page: its origin and loginPath, or

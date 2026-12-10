@@ -4,8 +4,7 @@
 real instance and drives it, and the login, from Playwright; `./vitest`
 runs backend tests against it. Its API:
 [`README.md`](README.md). The repo dogfoods it in `e2e/demo-next`'s real lane,
-`e2e/console`, the console's `dev:real` and `e2e/journey`, whose testkit variant
-installs the kit from the local registry as a customer would.
+`e2e/console` and the console's `dev:real`.
 
 ## Which layer a test belongs in
 
@@ -44,8 +43,8 @@ upward.
 - Playwright's `require()` hook needs a CJS chain end to end, so
   `tsdown.config.ts` builds ESM with the workspace deps external and CJS with
   `@zitadel/api` and `@zitadel/config` bundled (`deps.alwaysBundle`; the
-  deprecated `noExternal` silently loses to auto-external). `@zitadel/cli`
-  stays external in both. Decide a new workspace runtime dep's side
+  deprecated `noExternal` silently loses to auto-external). `@zitadel/server`
+  (the binary the kit starts) stays external in both. Decide a new workspace runtime dep's side
   explicitly.
 - `@playwright/test` is an optional peer: only the `./playwright` entry may
   import it, so the root entry works without Playwright.
@@ -105,6 +104,7 @@ Test credentials come from the kit's boot contract, never from the server
   of their own after the build-and-test run (the root `ci` script).
 - Run a lane with `turbo run <lane> --filter=@zitadel/e2e`.
 - Run one turbo invocation of the lanes at a time: two collide on their fixed
-  ports. `pnpm run cli -- stop --all` sweeps the runtimes an aborted run left.
+  ports. An aborted run can leave a server behind; its pid is in the state
+  dir's `server.pid`.
 - A mock lane turbo runs fails on a taken port; stop what holds it. Only a
   direct `playwright test --config …` uses a server you started by hand.

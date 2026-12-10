@@ -3,7 +3,8 @@ post:
   operationId: projectDeleted
   summary: project.deleted
   description: |
-    A project was deleted.
+    A project was deleted, by someone or, when nobody claimed it in time, by
+    the server.
 
     The body is the event as `GET /events` returns it.
   tags:

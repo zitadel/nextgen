@@ -11,20 +11,10 @@ The kit is in preview: until 1.0.0, a minor version can change its API, and its 
 
 ## Before you start
 
-- **A Next.js app from `zitadel setup`** ([Quickstart](/docs/get-started/quickstart)). Next.js is the only framework whose test setup an end-to-end run of this repository proves; see [Other frameworks](#other-frameworks).
-- **Node.js 24 or later**, as for the CLI.
+- **A Next.js app with Zitadel sign-in** ([Quickstart](/docs/get-started/quickstart)). Next.js is the only framework whose test setup an end-to-end run of this repository proves; see [Other frameworks](#other-frameworks).
+- **Node.js 24 or later.**
 
-The kit does not use the project `setup` created or the runtime `zitadel start` runs. Each test run boots its own Zitadel server on a port you choose and creates a fresh project in it. When the run ends, the kit stops that server and deletes its data.
-
-## Let the CLI add the tests
-
-In a Next.js app that `setup` wired up, `tests add` writes the config and both tests this guide shows. It adds the kit and Playwright as dev dependencies, installs them, and adds a `test:e2e` script:
-
-```sh
-npx @zitadel/cli@latest tests add
-```
-
-Then follow its next steps: install Playwright's Chromium, and run `npm run test:e2e`. The sections below show what it writes, for an app you wire up by hand.
+The kit does not use your app's project or any server you run. Each test run boots its own Zitadel server on a port you choose and creates a fresh project in it. When the run ends, the kit stops that server and deletes its data.
 
 ## Install the kit
 
@@ -35,7 +25,7 @@ npm install --save-dev @zitadel/testing@latest @playwright/test
 npx playwright install chromium
 ```
 
-The kit runs the `zitadel` CLI, which finds the `@zitadel/server` binary on its own. There is no binary path or environment variable to set.
+The kit runs the server binary from the `@zitadel/server` package it depends on. There is no binary path or environment variable to set; `ZITADEL_SERVER_BINARY` overrides it.
 
 Add the kit's files and Playwright's output to `.gitignore`. `.zitadel-testing/` holds the test server's handshake file, which carries the test project's secret:
 
@@ -47,7 +37,7 @@ playwright-report/
 
 ## Configure Playwright
 
-`withZitadel()` returns the `webServer` entries that boot the test server and then your app's dev server against it. It hands the app the test server's URL, project ID and secret through environment variables, which win over the values `setup` wrote to `.env.local`:
+`withZitadel()` returns the `webServer` entries that boot the test server and then your app's dev server against it. It hands the app the test server's URL, project ID and secret through environment variables, which win over the values in `.env.local`:
 
 ```ts title="playwright.config.mts"
 import { defineConfig } from "@playwright/test";
@@ -115,7 +105,7 @@ test("a signed-in user sees the profile page", async ({ authenticatedPage }) => 
 });
 ```
 
-`setup` protects `/profile`, so a signed-out visitor is sent to `/login` instead, and the test fails. `zitadel-session-logout` is the sign-out control of the session card on that page. The default `page` fixture stays signed out, for tests of the sign-in itself.
+The app's proxy protects `/profile`, so a signed-out visitor is sent to `/login` instead, and the test fails. `zitadel-session-logout` is the sign-out control of the session card on that page. The default `page` fixture stays signed out, for tests of the sign-in itself.
 
 ## Run the tests
 
@@ -136,7 +126,7 @@ The README documents each of these with an example:
 
 ## Other frameworks
 
-Only the Next.js setup above is proven by an end-to-end run. For another framework, the app must take the test server's URL, project ID and secret from the environment `withZitadel()` hands it. A Vite app from `zitadel setup` (React, Vue, Solid, Svelte or Qwik) does, so pass `viteAppEnv` as the app's `env`. Its dev proxy reads `ZITADEL_URL` from the process environment first, then from `.env.development.local`, `.env.development`, `.env.local` and `.env`. Without one, it uses the server setup ran against. A Vite app set up by an older CLI has that server fixed in `vite.config.*`. Run `zitadel doctor --fix` to make it read `ZITADEL_URL` too. The README explains the env template: [Quick start](https://github.com/zitadel/nextgen/tree/main/packages/testing#quick-start-playwright).
+Only the Next.js setup above is proven by an end-to-end run. For another framework, the app must take the test server's URL, project ID and secret from the environment `withZitadel()` hands it. A Vite app (React, Vue, Solid, Svelte or Qwik) whose dev proxy reads `ZITADEL_URL` from the process environment does, so pass `viteAppEnv` as the app's `env`. A dev proxy with the server fixed in `vite.config.*` must read `ZITADEL_URL` instead. The README explains the env template: [Quick start](https://github.com/zitadel/nextgen/tree/main/packages/testing#quick-start-playwright).
 
 ## Limits
 
@@ -147,6 +137,19 @@ Only the Next.js setup above is proven by an end-to-end run. For another framewo
 
 ## When a run fails
 
-- **The test server does not boot.** Another process holds its `port`: choose another, or stop what holds it. `npx @zitadel/cli@latest stop --all` stops every runtime the CLI started, including ones a crashed run left behind. A failed boot keeps the test server's directory and prints its path.
+- **The test server does not boot.** Another process holds its `port`: choose another, or stop what holds it. A failed boot keeps the test server's directory and prints its path.
 - **Playwright says the app's URL is already in use.** The kit always starts the app itself. Stop the dev server on `appOrigin`'s port, or move `appOrigin` to a free port.
-- **You need the server's log of a run that booted.** Give the test server a directory of your own, which the kit keeps: add `zitadel: { dir: join(import.meta.dirname, ".zitadel-testing", "server") }` to `withZitadel()`'s options, with `join` from `node:path`. The log is `.zitadel/local/server.log` in that directory.
+- **You need the server's log of a run that booted.** Give the test server a directory of your own, which the kit keeps: add `zitadel: { dir: join(import.meta.dirname, ".zitadel-testing", "server") }` to `withZitadel()`'s options, with `join` from `node:path`. The log is `server.log` in that directory.
+
+## Drive the login from any browser driver
+
+`<zitadel-login>` and `<zitadel-session>` are web components that render in a shadow DOM, and the fields and buttons inside them have shadow roots of their own. Browser drivers with shadow-DOM-aware locators can target the test hooks directly. Generic DOM-eval drivers need to recurse through every shadow root.
+
+The hooks are `data-testid` values. Useful ones include:
+
+- `zitadel-field-email` and `zitadel-field-password` (the field elements)
+- `zitadel-input-email` and `zitadel-input-password` (the native inputs inside them)
+- `zitadel-action-submit` (the submit button element)
+- `zitadel-action-submit-button` (the native button inside it)
+
+For sign-out, a profile page that renders `<zitadel-session>` has `[data-testid="zitadel-session-logout"]`. An app that renders `<zitadel-logout>` instead, as the React, Vue, Solid, Svelte, and Qwik manual samples do, has no test id there: click its "Open user menu" button, then target the `.signout-btn` button.

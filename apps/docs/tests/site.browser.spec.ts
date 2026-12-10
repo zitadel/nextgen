@@ -21,9 +21,9 @@ test("a page renders, navigates client-side and logs no errors", async ({ page }
   await expect(page.getByRole("heading", { level: 1, name: "Quickstart" })).toBeVisible();
 
   // The sidebar is the page tree; following it is a client-side navigation.
-  await page.getByRole("link", { name: "Agent setup" }).first().click();
-  await expect(page).toHaveURL(/\/docs\/get-started\/agents$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Agent setup" })).toBeVisible();
+  await page.getByRole("link", { name: "Run Zitadel yourself" }).first().click();
+  await expect(page).toHaveURL(/\/docs\/get-started\/self-host$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Run Zitadel yourself" })).toBeVisible();
 
   expect(errors).toEqual([]);
   expect(violations, "policy violations").toEqual([]);
@@ -89,8 +89,8 @@ test("the sidebar steps down into a section and back up", async ({ page }) => {
   const sidebar = page.locator("#nd-sidebar");
   await page.goto("/docs/get-started/quickstart");
 
-  await sidebar.getByRole("link", { name: "CLI reference" }).click();
-  await expect(page).toHaveURL(/\/docs\/reference\/cli$/);
+  await sidebar.getByRole("link", { name: "API reference" }).click();
+  await expect(page).toHaveURL(/\/docs\/reference\/api$/);
   await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveAttribute(
     "data-active",
     "true",
@@ -98,16 +98,16 @@ test("the sidebar steps down into a section and back up", async ({ page }) => {
   await expect(sidebar.getByRole("link", { name: "Quickstart" })).toHaveCount(0);
 
   // The row back up lines up with the rows under it.
-  const back = sidebar.getByRole("button", { name: "Back to all sections from CLI reference" });
+  const back = sidebar.getByRole("button", { name: "Back to all sections from API reference" });
   const left = async (row: typeof back) => (await row.boundingBox())?.x;
   expect(await left(back)).toBe(await left(sidebar.getByRole("link", { name: "Overview" })));
 
   await back.click();
-  await expect(sidebar.getByRole("link", { name: "API reference" })).toBeVisible();
-  await expect(page).toHaveURL(/\/docs\/reference\/cli$/);
+  await expect(sidebar.getByRole("link", { name: "Concepts" })).toBeVisible();
+  await expect(page).toHaveURL(/\/docs\/reference\/api$/);
 
-  await sidebar.getByRole("button", { name: "CLI reference", exact: true }).click();
-  await expect(sidebar.getByRole("link", { name: "Overview" })).toBeVisible();
+  await sidebar.getByRole("button", { name: "API reference", exact: true }).click();
+  await expect(sidebar.getByRole("link", { name: "Errors" })).toBeVisible();
 });
 
 /**
@@ -221,8 +221,8 @@ test("an unsent rating stays on its page when the reader moves on", async ({ pag
   await page.getByRole("textbox", { name: "Your feedback" }).fill("Meant for the quickstart.");
 
   // A sidebar link is a client-side navigation: the card must start over.
-  await page.getByRole("link", { name: "Agent setup" }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Agent setup" })).toBeVisible();
+  await page.getByRole("link", { name: "Run Zitadel yourself" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Run Zitadel yourself" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Very helpful", exact: true })).toHaveAttribute(
     "aria-pressed",
     "false",

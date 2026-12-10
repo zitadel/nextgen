@@ -136,7 +136,7 @@ func TestOnlyAPersonsTokenCreatesAPersonalAccessToken(t *testing.T) {
 
 	_, err = accessTokenHandler(&stubAccessTokens{token: personToken(testAPIAudience, "user.read", domain.ScopePersonalAccessTokenCreate)}).HandleOAuth2(t.Context(),
 		api.CreateMyPersonalAccessTokenOperation, api.OAuth2{Token: testAccessToken, Scopes: needed})
-	require.NoError(t, err)
+	require.ErrorIs(t, err, domain.ErrAuthApprovalRequired(), "with the scope, the agent's call waits for the person's approval")
 
 	verifier := &stubPersonalAccessTokens{token: personalAccessToken("user.read", domain.ScopePersonalAccessTokenCreate)}
 	_, err = personalAccessTokenHandler(verifier).HandleOAuth2(t.Context(),
@@ -216,7 +216,7 @@ func TestCredentialOfBearerForAPersonalAccessToken(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.False(t, credential.Covers("createMyPersonalAccessToken", []string{domain.ScopePersonalAccessTokenCreate}), "not even one that held the scope")
-	assert.False(t, credential.Covers("publishApplication", []string{"user.read"}), "where a person's token is not taken")
+	assert.False(t, credential.Covers("rotateApplicationClientSecret", []string{"user.read"}), "where a person's token is not taken")
 }
 
 // With personal_access_tokens.enabled off the server holds no PAT service,

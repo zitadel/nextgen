@@ -735,6 +735,9 @@ func TestGetUser(t *testing.T) {
 	// The roster lives at /users/{user_id}/teams; the user itself only reports
 	// who owns its lifecycle, and this one is self-owned.
 	assert.True(t, resp.(*api.User).Metadata.LifecycleOwnerTeamID.Null)
+	// A user is read by ID wherever it lives, so the answer says where: the
+	// project to ask its sessions and delegations in.
+	assert.Equal(t, project.ID, resp.(*api.User).ProjectID.Value)
 }
 
 func TestPatchUser(t *testing.T) {
@@ -1758,9 +1761,9 @@ func TestListUserIdentityLinks(t *testing.T) {
 		links := resp.(*api.ListUserIdentityLinksResponse).IdentityLinks
 		require.Len(t, links, 2)
 		assert.Equal(t, first.ID, links[0].ID)
-		assert.Equal(t, google.ID, links[0].ConnectionID)
+		assert.Equal(t, api.NewOptString(google.ID), links[0].ConnectionID)
 		assert.Equal(t, second.ID, links[1].ID)
-		assert.Equal(t, github.ID, links[1].ConnectionID)
+		assert.Equal(t, api.NewOptString(github.ID), links[1].ConnectionID)
 		assert.False(t, links[0].CreatedAt.IsZero())
 		assert.NotContains(t, helpers.MustMarshal(t, resp), "google-subject")
 	})

@@ -199,7 +199,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 		de, ok := errors.AsType[domain.Error](err)
 		require.True(t, ok)
 		assert.Equal(t,
-			"nothing is deployed to http://localhost:3000; add it with zitadel origin add http://localhost:3000 --kind primary, then run zitadel deploy",
+			"the project does not list http://localhost:3000; add it with addProjectOrigin (kind primary), and its login config is live there at once",
 			de.Message, "no deployment can name an origin the project does not list")
 	})
 
@@ -374,7 +374,7 @@ func TestRuntimeResolver_Resolve(t *testing.T) {
 		assert.True(t, errors.Is(err, domain.ErrReleaseNotDeployed(nil)))
 		de, ok := errors.AsType[domain.Error](err)
 		require.True(t, ok)
-		assert.Equal(t, "nothing is deployed to "+origin+"; run zitadel deploy", de.Message)
+		assert.Equal(t, "the project has no login config live on "+origin+"; apply one with applyLoginConfig", de.Message)
 	})
 
 	t.Run("primary origin with deployment seals release", func(t *testing.T) {

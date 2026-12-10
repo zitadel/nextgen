@@ -56,44 +56,39 @@ func newSSOCollectionFixture(t *testing.T) *ssoCollectionFixture {
 		"dependentRequired": {"country": ["zip"]}
 	}`)
 	submit := api.StepAction{Name: "submit", Kind: api.StepActionKindSubmit, Primary: api.NewOptBool(true)}
-	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: f.projectID(),
-		FlowDefinition: api.FlowDefinition{
-			Name:       "sso-collection",
-			UserSchema: schemaURL,
-			Purposes:   api.FlowDefinitionPurposes{"login": "identifier"},
-			Steps: []api.FlowDefinitionStep{
-				{
-					Name:         "identifier",
-					Fields:       []string{"email"},
-					SSOProviders: []string{"google"},
-					Actions:      []api.StepAction{submit},
-					Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-						"submit":              api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
-						"sso_authenticated":   api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
-						"user_already_exists": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("identifier")},
-						"sso_user_not_found":  api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("register-sso")},
-					}),
-				},
-				{
-					Name:      "register-sso",
-					Fields:    []string{"email", "username", "country", "zip", "badge"},
-					OnSuccess: api.NewOptFlowDefinitionStepOnSuccess(api.FlowDefinitionStepOnSuccessCreateUserWithSSO),
-					Actions:   []api.StepAction{submit},
-					Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
-						"submit":              api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
-						"user_already_exists": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("identifier")},
-					}),
-				},
-				{
-					Name:     "done",
-					Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow),
-				},
+	helpers.ApplyFlowDefinition(t, f.client, f.projectID(), api.FlowDefinition{
+		Name:       "sso-collection",
+		UserSchema: schemaURL,
+		Purposes:   api.FlowDefinitionPurposes{"login": "identifier"},
+		Steps: []api.FlowDefinitionStep{
+			{
+				Name:         "identifier",
+				Fields:       []string{"email"},
+				SSOProviders: []string{"google"},
+				Actions:      []api.StepAction{submit},
+				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
+					"submit":              api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
+					"sso_authenticated":   api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
+					"user_already_exists": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("identifier")},
+					"sso_user_not_found":  api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("register-sso")},
+				}),
+			},
+			{
+				Name:      "register-sso",
+				Fields:    []string{"email", "username", "country", "zip", "badge"},
+				OnSuccess: api.NewOptFlowDefinitionStepOnSuccess(api.FlowDefinitionStepOnSuccessCreateUserWithSSO),
+				Actions:   []api.StepAction{submit},
+				Transitions: api.NewOptFlowDefinitionStepTransitions(api.FlowDefinitionStepTransitions{
+					"submit":              api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("done")},
+					"user_already_exists": api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString("identifier")},
+				}),
+			},
+			{
+				Name:     "done",
+				Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow),
 			},
 		},
 	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	f.definitionName = "sso-collection"
 	return &ssoCollectionFixture{ssoResolutionFixture: f, schemaURL: schemaURL}
 }

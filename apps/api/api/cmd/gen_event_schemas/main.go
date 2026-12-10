@@ -36,7 +36,7 @@ var payloadByEventType = map[string]string{
 
 	"project.created": "project-payload.yaml",
 	"project.updated": "project-payload.yaml",
-	"project.deleted": "empty-event-payload.yaml",
+	"project.deleted": "project-deleted-payload.yaml",
 
 	"user.created":       "user-created-payload.yaml",
 	"user.create.failed": "user-create-failed-payload.yaml",
@@ -44,10 +44,12 @@ var payloadByEventType = map[string]string{
 	"user.deleted":       "empty-event-payload.yaml",
 	"user.deactivated":   "user-deactivated-payload.yaml",
 
-	"team.created":            "team-payload.yaml",
-	"team.updated":            "team-payload.yaml",
-	"team.deactivated":        "empty-event-payload.yaml",
-	"team.membership.updated": "team-membership-updated-payload.yaml",
+	"team.created":                "team-payload.yaml",
+	"team.updated":                "team-payload.yaml",
+	"team.deactivated":            "empty-event-payload.yaml",
+	"team.membership.updated":     "team-membership-updated-payload.yaml",
+	"team.connection.updated":     "team-connection-updated-payload.yaml",
+	"team.trusted_issuer.updated": "team-trusted-issuer-updated-payload.yaml",
 
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
 	"auth.token.revoked": "auth-token-revoked-payload.yaml",
@@ -80,6 +82,9 @@ var payloadByEventType = map[string]string{
 	"branding.created": "branding-created-payload.yaml",
 
 	"oauth_settings.created": "oauth-settings-created-payload.yaml",
+	"email_settings.created": "email-settings-created-payload.yaml",
+	"email.sent":             "email-payload.yaml",
+	"email.failed":           "email-payload.yaml",
 
 	"policy.created": "policy-payload.yaml",
 	"policy.updated": "policy-payload.yaml",
@@ -107,10 +112,20 @@ var payloadByEventType = map[string]string{
 	"variable.set":     "variable-set-payload.yaml",
 	"variable.removed": "variable-removed-payload.yaml",
 
+	"destination.created": "destination-payload.yaml",
+	"destination.deleted": "destination-payload.yaml",
+
 	"preview.removed": "empty-event-payload.yaml",
 
 	"authz.granted": "authz-granted-payload.yaml",
 	"authz.revoked": "authz-granted-payload.yaml",
+
+	"authz.delegation.created": "authz-delegation-created-payload.yaml",
+	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
+
+	"authz.relation.written": "authz-relation-payload.yaml",
+	"authz.relation.deleted": "authz-relation-payload.yaml",
+	"authz.model.updated":    "authz-model-updated-payload.yaml",
 
 	"invitation.created":   "invitation-created-payload.yaml",
 	"invitation.accepted":  "invitation-accepted-payload.yaml",
@@ -122,6 +137,14 @@ var payloadByEventType = map[string]string{
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
+
+	"authz.decision.allowed":  "authz-decision-payload.yaml",
+	"authz.decision.denied":   "authz-decision-payload.yaml",
+	"authz.decision.asked":    "authz-decision-payload.yaml",
+	"authz.approval.answered": "authz-approval-answered-payload.yaml",
+	"authz.approval.closed":   "authz-approval-closed-payload.yaml",
+	"authz.outcome.reported":  "authz-outcome-reported-payload.yaml",
+	"authz.outcome.unknown":   "authz-outcome-unknown-payload.yaml",
 }
 
 // webhookTag groups the webhooks; the spec root declares it.
@@ -156,7 +179,7 @@ var webhookByEventType = map[string]webhookDoc{
 	"project.created": {description: "A project was created."},
 	"project.updated": {description: "A project was updated. The payload holds the fields that changed, " +
 		"with their new values."},
-	"project.deleted": {description: "A project was deleted."},
+	"project.deleted": {description: "A project was deleted, by someone or, when nobody claimed it in time, by the server."},
 
 	"user.created": {description: "A user was created. The payload lists the attribute keys written, " +
 		"with values only for schema fields marked `x-audit`."},
@@ -176,6 +199,12 @@ var webhookByEventType = map[string]webhookDoc{
 	"team.deactivated": {description: "A team was deactivated."},
 	"team.membership.updated": {description: "A user was added to a team, or removed from it. " +
 		"The payload's `status` is the membership's new state."},
+	"team.connection.updated": {description: "A team's own identity provider connection was set: created, revised, " +
+		"turned on or off, or given other email domains. The payload names the connection's revision, its domains, " +
+		"whether it is on, and whether the client secret was replaced; never the secret."},
+	"team.trusted_issuer.updated": {description: "A team's trusted issuer of identity assertions was set: trusted, " +
+		"replaced, or turned on or off. Turning one off revokes the delegations granted on its assertions, each with " +
+		"its own `authz.delegation.revoked`."},
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
@@ -229,6 +258,12 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"branding.created": {description: "A branding revision was created."},
 
+	"email_settings.created": {description: "A project set how it sends mail in its login config: a new revision of its " +
+		"email settings. Secrets never appear."},
+	"email.sent": {description: "A message went out through the project's email provider, or into its dev inbox " +
+		"(`provider: dev_inbox`). The recipient is `user_id`; the address and any code never appear."},
+	"email.failed": {description: "The project's email provider did not take a message; `reason` and `status` say why. " +
+		"The address and any code never appear."},
 	"oauth_settings.created": {description: "A project published a new revision of its OAuth settings, " +
 		"which say whether its OAuth authorization server answers. A release build publishes one when the " +
 		"bundle's `oauth` resource differs from every earlier revision."},
@@ -246,19 +281,19 @@ var webhookByEventType = map[string]webhookDoc{
 		"says that it happened. Sent only by a server that records every policy decision; by default only refusals " +
 		"are recorded."},
 
-	"release.created": {description: "A release was created. A [release](/docs/concepts/repo-config) is an immutable " +
-		"build of the project's configuration, which a deployment makes live."},
+	"release.created": {description: "A login config version was recorded: `applyLoginConfig` and `undoLoginConfig` " +
+		"store each version as a release, the immutable set of revisions it pins " +
+		"([Change how users sign in](/docs/guides/login-config))."},
 	"release.revoked": {description: "A release was revoked."},
 
-	"application.created": {description: "An application was created, through the API or by the release build " +
-		"that first declared it."},
-	"application.updated": {description: "An application was revised, through the API or by a release build. " +
+	"application.created": {description: "An application was created by the login config change that first " +
+		"declared it."},
+	"application.updated": {description: "An application was revised by a login config change. " +
 		"The payload holds the new " +
 		"revision, the name when it changed, and the clients the revision added."},
-	"application.client_secret.rotated": {description: "A client's secret was replaced: by " +
-		"`rotateApplicationClientSecret` (`POST /applications/{application_id}/client_secret/rotate`), or by a retry " +
-		"of `publishApplication` (`POST /applications`) with the same `Idempotency-Key`, which replaces the secrets of " +
-		"the clients the first request created. The payload holds those clients, the application's newest revision " +
+	"application.client_secret.rotated": {description: "A client's secret was replaced by " +
+		"`rotateApplicationClientSecret` (`POST /applications/{application_id}/client_secret/rotate`). " +
+		"The payload holds the clients, the application's newest revision " +
 		"and when the secrets they held before stop working; the event's actor is who replaced them."},
 
 	"idp.created": {description: "An identity provider (IdP) connection was created."},
@@ -268,8 +303,8 @@ var webhookByEventType = map[string]webhookDoc{
 	"idp.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
 		"and linked to the provider account."},
 
-	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +
-		"per deployment, however many targets it has. A deployment makes a release live on a set of origins."},
+	"deployment.created": {description: "A login config version went live on the project's origins: " +
+		"`applyLoginConfig` applied it, or `undoLoginConfig` went back to it. One event per change."},
 
 	"origin.added": {description: "An origin was added to a project. The payload holds its `pattern` " +
 		"and its `kind`, `primary` or `preview`."},
@@ -281,6 +316,10 @@ var webhookByEventType = map[string]webhookDoc{
 	"variable.removed": {description: "A variable's value was removed. One event per kind removed."},
 
 	"preview.removed": {description: "A preview was removed before its expiry."},
+
+	"destination.created": {description: "A destination was created: the project's events are sent from now on " +
+		"to the payload's `url`, as a signed webhook or over OTLP/HTTP. The signing secret never appears."},
+	"destination.deleted": {description: "A destination was deleted; nothing more is sent to it."},
 
 	"authz.granted": {description: "A role on a project was granted."},
 	"authz.revoked": {description: "A role on a project was revoked."},
@@ -301,6 +340,37 @@ var webhookByEventType = map[string]webhookDoc{
 	"claim.completed": {description: "A claim of the project finished: the challenge completed and the owning " +
 		"team grant was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
 		"The grant itself is recorded as `authz.granted`."},
+
+	"authz.decision.allowed": {description: "An API asked whether an action may run, and the rules of its " +
+		"application revision allowed it. The `entity_id` is the decision; `correlation_id` carries it too, so " +
+		"the outcome joins the decision. The API reports the outcome before the decision expires, else " +
+		"`authz.outcome.unknown` follows."},
+	"authz.decision.denied": {description: "An API asked whether an action may run and it may not: a rule " +
+		"denied it, no rule matched, the token lacks the action's scope, or the delegation behind the token " +
+		"ended. The payload's `reason` says which."},
+	"authz.decision.asked": {description: "An API asked whether an action may run and a rule wants people to " +
+		"approve it first. The payload names the approval and how many approvals it needs."},
+	"authz.approval.answered": {description: "A person approved or declined an action that waits for approval. " +
+		"The `entity_id` is the approval; the payload names the person and how they confirmed it was them."},
+	"authz.approval.closed": {description: "An approval ended: granted once enough people approved, declined, " +
+		"or expired unanswered."},
+	"authz.outcome.reported": {description: "The API reported what happened to an allowed action: it " +
+		"succeeded or failed."},
+	"authz.outcome.unknown": {description: "An allowed decision expired and the API reported no outcome, so " +
+		"nobody knows whether the action ran. The server writes it."},
+	"authz.delegation.created": {description: "A client may now act for a user: the user consented to it, or it " +
+		"exchanged a token of theirs (`type`). `user_id` names the user, `client_id` who acts, `delegation_id` the " +
+		"delegation every token issued under it names, and `grantor` who allowed it."},
+	"authz.delegation.revoked": {description: "A delegation ended before it expired, and every delegation whose " +
+		"parent chain leads to it ended too, with the tokens and refresh tokens issued under them. The payload says " +
+		"why and how many delegations below it ended."},
+	"authz.relation.written": {description: "A relation of the project's own authorization model was written: " +
+		"`subject` now holds `relation` on `object`. Writing one that existed writes no event."},
+	"authz.relation.deleted": {description: "A relation of the project's own authorization model was deleted. " +
+		"Deleting one that did not exist writes no event."},
+	"authz.model.updated": {description: "The live login config now carries another authorization model, or " +
+		"none: a change set or removed it, or an undo went back. The payload names the login config version and " +
+		"the model's revision."},
 }
 
 func main() {

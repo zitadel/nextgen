@@ -1,7 +1,5 @@
-import { Link } from "@tanstack/react-router";
-
 import { IdText } from "@/components/id-text";
-import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
+import { MONO_VALUE } from "@/components/typography";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/date";
 import type { IdpConnection, UserIdentityLink } from "@/features/authentication/model";
@@ -40,34 +38,22 @@ export function IdentityLinks({
   return (
     <ul className="flex flex-col">
       {links.map((link) => {
-        const idp = byId.get(link.connection_id);
+        const idp = link.connection_id ? byId.get(link.connection_id) : undefined;
         // The connection list may be refused (`idp.read`); the id is still the
-        // honest name for it.
+        // honest name for it. A link an import made names the application it
+        // came from (`app:<slug>`) instead of a connection.
+        const label = link.connection_id ?? link.source ?? "";
         const linked = idp && linkIdps;
         const name = idp ? (
           <span className={cn("truncate text-sm font-medium", !linked && "text-foreground")}>
             {idp.definition.display_name}
           </span>
         ) : (
-          <IdText
-            id={link.connection_id}
-            title={link.connection_id}
-            className={`${MONO_VALUE} text-foreground`}
-          />
+          <IdText id={label} title={label} className={`${MONO_VALUE} text-foreground`} />
         );
         return (
           <li key={link.id} className={METHOD_ROW}>
-            {idp && linkIdps ? (
-              <Link
-                to="/authentication/idps/$idpId"
-                params={{ idpId: idp.id }}
-                className={`${SECONDARY_LINK} min-w-0`}
-              >
-                {name}
-              </Link>
-            ) : (
-              name
-            )}
+            {name}
             <span className={`${METHOD_NOTE} shrink-0`}>Linked {formatDate(link.created_at)}</span>
           </li>
         );

@@ -20,6 +20,10 @@ const (
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
 	EventCategoryPolicy  EventCategory = "policy"
+	// EventCategoryAuthz holds the record of delegated authority: who acts
+	// for whom, what was decided, who approved and how it ended
+	// (agent-authority contracts §3-§5).
+	EventCategoryAuthz EventCategory = "authz"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -34,6 +38,7 @@ func EventCategories() []EventCategory {
 		EventCategoryEntity,
 		EventCategorySignal,
 		EventCategoryPolicy,
+		EventCategoryAuthz,
 	}
 }
 
@@ -102,10 +107,12 @@ const (
 	// deactivated (ADR 024).
 	EventTypeUserDeactivated EventType = "user.deactivated"
 
-	EventTypeTeamCreated           EventType = "team.created"
-	EventTypeTeamUpdated           EventType = "team.updated"
-	EventTypeTeamDeactivated       EventType = "team.deactivated"
-	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
+	EventTypeTeamCreated              EventType = "team.created"
+	EventTypeTeamUpdated              EventType = "team.updated"
+	EventTypeTeamDeactivated          EventType = "team.deactivated"
+	EventTypeTeamMembershipUpdated    EventType = "team.membership.updated"
+	EventTypeTeamConnectionUpdated    EventType = "team.connection.updated"
+	EventTypeTeamTrustedIssuerUpdated EventType = "team.trusted_issuer.updated"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"
@@ -155,11 +162,25 @@ const (
 
 	EventTypeOAuthSettingsCreated EventType = "oauth_settings.created"
 
+	// How a project sends mail, and each message it sent or could not send
+	// (on-ramp.md §4).
+	EventTypeEmailSettingsCreated EventType = "email_settings.created"
+	EventTypeEmailSent            EventType = "email.sent"
+	EventTypeEmailFailed          EventType = "email.failed"
+
 	EventTypePolicyCreated EventType = "policy.created"
 	EventTypePolicyUpdated EventType = "policy.updated"
 
 	EventTypePolicyEvaluateDenied  EventType = "policy.evaluate.denied"
 	EventTypePolicyEvaluateAllowed EventType = "policy.evaluate.allowed"
+
+	EventTypeAuthzDecisionAllowed  EventType = "authz.decision.allowed"
+	EventTypeAuthzDecisionDenied   EventType = "authz.decision.denied"
+	EventTypeAuthzDecisionAsked    EventType = "authz.decision.asked"
+	EventTypeAuthzApprovalAnswered EventType = "authz.approval.answered"
+	EventTypeAuthzApprovalClosed   EventType = "authz.approval.closed"
+	EventTypeAuthzOutcomeReported  EventType = "authz.outcome.reported"
+	EventTypeAuthzOutcomeUnknown   EventType = "authz.outcome.unknown"
 
 	EventTypeReleaseCreated EventType = "release.created"
 	EventTypeReleaseRevoked EventType = "release.revoked"
@@ -183,8 +204,24 @@ const (
 
 	EventTypePreviewRemoved EventType = "preview.removed"
 
+	// A project's events destination (agent-authority.md §6).
+	EventTypeDestinationCreated EventType = "destination.created"
+	EventTypeDestinationDeleted EventType = "destination.deleted"
+
 	EventTypeAuthzGranted EventType = "authz.granted"
 	EventTypeAuthzRevoked EventType = "authz.revoked"
+
+	// A client may now act for a user: a person consented to it, or it
+	// exchanged their token (agent-authority contracts §2, §5).
+	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
+	// A delegation ended before it expired, with every delegation its chain
+	// leads to.
+	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
+
+	// A project's own relations and authorization model (on-ramp.md §5).
+	EventTypeAuthzRelationWritten EventType = "authz.relation.written"
+	EventTypeAuthzRelationDeleted EventType = "authz.relation.deleted"
+	EventTypeAuthzModelUpdated    EventType = "authz.model.updated"
 
 	EventTypeInvitationCreated   EventType = "invitation.created"
 	EventTypeInvitationAccepted  EventType = "invitation.accepted"

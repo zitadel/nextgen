@@ -1,6 +1,5 @@
 post:
   operationId: createMyPersonalAccessToken
-  x-zitadel-cli: personal-access-token create
   x-zitadel-self: true
   x-zitadel-asks: true
   x-zitadel-returns-secret: true
@@ -55,7 +54,7 @@ post:
               name: Deploy from CI
               scopes:
                 - project.read
-                - deployment.read
+                - login_config.read
               expires_at: '2027-03-02T10:00:00Z'
   responses:
     '201':
@@ -105,7 +104,6 @@ post:
 
 get:
   operationId: listMyPersonalAccessTokens
-  x-zitadel-cli: personal-access-token list
   x-zitadel-self: true
   x-zitadel-agent-note: Lists the records of the caller's own personal access tokens; it never returns a token.
   summary: List my personal access tokens

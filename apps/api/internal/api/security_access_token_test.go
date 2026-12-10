@@ -110,7 +110,7 @@ func TestHandleOAuth2RefusesAScopeTheTokenLacks(t *testing.T) {
 		wantScope string
 	}{
 		{name: "the one scope", granted: []string{"user.read"}, needed: []string{"user.write"}, wantScope: "user.write"},
-		{name: "one of two", granted: []string{"release.write"}, needed: []string{"release.write", "deployment.write"}, wantScope: "deployment.write"},
+		{name: "one of two", granted: []string{"login_config.write"}, needed: []string{"login_config.write", "schema.write"}, wantScope: "schema.write"},
 		{name: "no scope at all", needed: []string{"user.read"}, wantScope: "user.read"},
 		// For a project secret project.write stands for every scope. For a
 		// person it is one scope among the others.
@@ -323,7 +323,7 @@ func TestASecretsCredentialCoversByItsScopes(t *testing.T) {
 	t.Parallel()
 	full := BearerCredential{granted: []string{"project.write", "project.read"}}
 	assert.True(t, full.Covers("deleteUser", []string{"user.delete"}))
-	assert.True(t, full.Covers("publishApplication", []string{"application.write"}))
+	assert.True(t, full.Covers("rotateApplicationClientSecret", []string{"application.write"}))
 	preview := BearerCredential{granted: []string{"project.read"}}
 	assert.False(t, preview.Covers("getProject", []string{"project.write"}), "the read scope is a person's way in, not the preview secret's")
 	assert.False(t, preview.Covers("queryUsers", []string{"user.read"}))

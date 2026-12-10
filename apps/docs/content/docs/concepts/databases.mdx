@@ -5,7 +5,7 @@ description: Choose SQLite or PostgreSQL for the Zitadel server.
 
 Zitadel persists projects, users, sessions, and related state in a SQL database. Configure exactly one dialect, which is the kind of database. When `database:` is omitted, the server uses **SQLite** at `<server.data_dir>/zitadel.db`.
 
-- **SQLite**: local development, CLI `zitadel start`, and small single-node or homelab deployments. Single-writer limits apply.
+- **SQLite**: local development ([Run Zitadel yourself](/docs/get-started/self-host)) and small single-node or homelab deployments. Single-writer limits apply.
 - **PostgreSQL**: production and the Docker Compose operator stack.
 
-PostgreSQL is the production database. For the CLI binary runtime path, see [Run Zitadel locally](/docs/guides/local-runtime). For YAML and environment examples, see the repository [configuration guide](https://github.com/zitadel/nextgen/blob/main/docs/quick-start/configuration.md).
+PostgreSQL is the production database. To run the server on your machine, see [Run Zitadel yourself](/docs/get-started/self-host). For YAML and environment examples, see the repository [configuration guide](https://github.com/zitadel/nextgen/blob/main/docs/quick-start/configuration.md).

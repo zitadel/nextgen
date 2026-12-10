@@ -123,6 +123,14 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 		if err != nil {
 			return nil, err
 		}
+	case oidc.GrantTypeClientCredentials, oidc.GrantTypeTokenExchange:
+		// An agent's grant names no deployment: its client authenticates
+		// through the one that serves the request's issuer, or the
+		// project's newest primary one at the back channel.
+		deploymentID, err = s.requestDeployment(ctx, projectID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	doc, err := s.tokenClientDocument(ctx, projectID, deploymentID, r.Data.ClientID, r.Data.ClientSecret, refused)
 	if err != nil {
@@ -130,6 +138,7 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	}
 	c := newClient(r.Data.ClientID, doc)
 	c.projectID = projectID
+	c.deploymentID = deploymentID
 	// A back-channel request derives no issuer, so the authenticated client
 	// is what names the project its request.api belongs to, and the client
 	// itself is what names client_id on that event.
@@ -290,18 +299,32 @@ func (s opServer) issuerDeployment(ctx context.Context, issuer Issuer) (string, 
 	return deploymentOf(s.settings.Get(ctx, issuer))
 }
 
+// issuerSettings are the settings that serve issuer, with the deployment
+// and login config version they were read from; zero when its
+// authorization server is off.
+func (s opServer) issuerSettings(ctx context.Context, issuer Issuer) (Settings, error) {
+	return enabledSettings(s.settings.Get(ctx, issuer))
+}
+
 // deploymentOf is the deployment settings name, none when their
 // authorization server is off, or the answer to the error reading them.
 func deploymentOf(settings Settings, err error) (string, error) {
+	settings, err = enabledSettings(settings, err)
+	return settings.DeploymentID, err
+}
+
+// enabledSettings are settings whose authorization server is on, zero when
+// it is off, or the answer to the error reading them.
+func enabledSettings(settings Settings, err error) (Settings, error) {
 	switch {
 	case errors.Is(err, domain.ErrUnavailable()):
-		return "", op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+		return Settings{}, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
 	case err != nil:
-		return "", op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+		return Settings{}, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
 	case !settings.Enabled:
-		return "", nil
+		return Settings{}, nil
 	}
-	return settings.DeploymentID, nil
+	return settings, nil
 }
 
 // resourceFor is the resource a token request names as the issuer reads it:
@@ -352,14 +375,15 @@ func (s opServer) RefreshToken(ctx context.Context, r *op.ClientRequest[oidc.Ref
 	if resource := s.resourceFor(c, r.Form.Get("resource")); resource != "" && resource != token.Resource {
 		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource is not the one the grant was given for")
 	}
-	defined, err := s.definedScopes(c.projectID == domain.PlatformProjectID, token.Resource)
+	api, err := s.apiFor(ctx, c.projectID, c.deploymentID, token.Resource, c)
 	if err != nil {
 		return nil, err
 	}
 	tokens, err := s.refreshTokens.Refresh(ctx, service.RefreshInput{
 		Token:     token,
 		ClientID:  c.id,
-		Defined:   defined,
+		Defined:   api.scopes,
+		Lifetime:  api.lifetime,
 		Requested: r.Data.Scopes,
 	})
 	if err != nil {

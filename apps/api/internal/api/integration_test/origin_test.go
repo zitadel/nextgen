@@ -35,8 +35,8 @@ func TestOriginsAddRemove(t *testing.T) {
 		created, err := unauth.CreateProject(t.Context(), &api.CreateProjectRequest{
 			Name: helpers.ProjectName(),
 			Origins: []api.ProjectOrigin{
-				{Pattern: "https://app.example.com", Kind: api.ProjectOriginKindPrimary},
-				{Pattern: "https://*-acme.vercel.app", Kind: api.ProjectOriginKindPreview},
+				{Pattern: "http://localhost:3000", Kind: api.ProjectOriginKindPrimary},
+				{Pattern: "http://*.localhost:5173", Kind: api.ProjectOriginKindPreview},
 			},
 			SeedDefaults: api.NewOptBool(false),
 		})
@@ -44,8 +44,8 @@ func TestOriginsAddRemove(t *testing.T) {
 		resp, ok := created.(*api.CreateProjectResponse)
 		require.True(t, ok, helpers.MustMarshal(t, created))
 		assert.ElementsMatch(t, []api.ProjectOrigin{
-			{Pattern: "https://app.example.com", Kind: api.ProjectOriginKindPrimary},
-			{Pattern: "https://*-acme.vercel.app", Kind: api.ProjectOriginKindPreview},
+			{Pattern: "http://localhost:3000", Kind: api.ProjectOriginKindPrimary},
+			{Pattern: "http://*.localhost:5173", Kind: api.ProjectOriginKindPreview},
 		}, resp.Origins)
 		harness.CleanupProject(t, resp.ID)
 	})

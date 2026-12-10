@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"net/url"
 	"sync/atomic"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -28,21 +29,47 @@ type Handler struct {
 	releaseService        service.ReleaseService
 	deploymentService     *service.DeploymentService
 	idpConnectionService  service.IDPConnectionService
-	applicationService    service.ApplicationService
-	eventService          *service.EventService
-	tokenService          service.TokenService
-	keyService            service.KeyService
-	claimService          service.ClaimService
-	grantService          *service.GrantService
-	invitationService     *service.InvitationService
-	consentService        service.ConsentService
-	variableService       service.VariableService
+	// teamConnections serves the teams' own connections (see
+	// WithTeamConnections); nil answers them not implemented.
+	teamConnections    *service.TeamConnectionService
+	applicationService service.ApplicationService
+	eventService       *service.EventService
+	tokenService       service.TokenService
+	keyService         service.KeyService
+	claimService       service.ClaimService
+	grantService       *service.GrantService
+	invitationService  *service.InvitationService
+	destinationService *service.DestinationService
+	devInboxService    *service.DevInboxService
+	consentService     service.ConsentService
+	delegationService  service.DelegationService
+	trustedIssuers     *service.TrustedIssuerService
+	// decisionService serves the decision operations (see
+	// WithDecisionService); nil answers them not implemented.
+	decisionService *service.DecisionService
+	// authorizationService serves the relation operations (see
+	// WithAuthorizationService); nil answers them not implemented.
+	authorizationService *service.AuthorizationService
+	// approvalBase is the server's public base, where approval pages are.
+	approvalBase *url.URL
+	// approvalService serves the approval operations.
+	approvalService *service.ApprovalService
+	// approvalClientID is the approval page's client on every issuer.
+	approvalClientID string
+	// platformIssuer is the platform project's issuer, where one of
+	// Zitadel's own operations is approved.
+	platformIssuer  string
+	variableService service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens
 	// operations (see WithPersonalAccessTokenService); nil answers them as on
 	// a server without a platform project.
 	personalAccessTokens service.PersonalAccessTokenService
 	runtime              *service.RuntimeResolver
 	pool                 *service.DB
+	// liveConfig serves the login config operations and makes a new
+	// project's default config live (see WithLiveConfig); nil answers them
+	// not implemented.
+	liveConfig *service.LiveConfigService
 
 	// platformProjectID is the deployment's platform project (ADR 046 §2):
 	// the reserved domain.PlatformProjectID, the only one PlatformConfig.Validate
@@ -92,6 +119,8 @@ func NewHandler(
 ) *Handler {
 	return &Handler{
 		consentService:        service.NewConsentService(pool),
+		delegationService:     service.NewDelegationService(pool),
+		trustedIssuers:        service.NewTrustedIssuerService(pool),
 		flowService:           flowService,
 		authAttemptService:    authAttemptService,
 		sessionService:        sessionService,

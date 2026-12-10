@@ -52,56 +52,19 @@ between files are the sign the component is missing.
 
 ## Screens
 
-- A list screen composes `src/components/resource-list.tsx` and a detail
-  screen `src/components/detail-page.tsx` ("Resource list layout" and
-  "Resource detail layout" in `docs/styling.md`). Follow the shipped screens
-  under `src/routes/_authed/`: loader-fetched data, `$param` detail routes.
-- Narrow a list through `ResourceFilter` by the "List filters" recipe in
-  `docs/styling.md`, never a select of the screen's own.
-- Keep a filter's value in the URL and send it to the server; never filter the
-  rows already loaded.
-- A screen that acts on one project declares `staticData.scope: "project"`
-  and reads the selected project (`?project=`) through
-  `src/features/projects/project-scope.ts`: `projectScopeDeps` +
-  `requireProjectScope` in loaders, `useRequiredProjectScope` in components.
+The console holds only what a person must see in a browser; everything else
+is the agent's, over MCP. Its screens are sign-in (`/login`), claim
+(`/claim`), accepting an invitation (`/invitations/accept`), and, signed in,
+Home (`/`: the MCP endpoint and the person's projects) and Account
+(`/account`: who they are, their sign-in methods, and the apps and agents
+they allowed, with Revoke). The approval page (`/approvals/$id`) joins them.
+
+- Never add a screen that manages a project's resources: that is an MCP tool.
 - A screen's route declares `staticData.view` (`list`, `details` or `none`),
   which its page views carry; `src/analytics/page-views.spec.ts` fails without.
-- Never scope a management call with `getConsoleProjectId()`: that is the
-  project the console signs into, not the one being managed.
-- A project's sidebar lists its screens; opened without a selection, a screen
-  asks for a project first (Projects with `?next=`, D31).
-- The root's sidebar lists Projects, the platform project's screens and
-  Settings (`useAccountListItems`, D42). `/settings` lists the platform
-  project's Settings pages and the add-on's (`useSettingsListItems`, D29); the
-  person's profile is `/account`, opened from the account menu.
-- The reserved platform project is the root, never a project to choose (D42):
-  read its id only from `getPlatformProjectId()`, and send `exclude_platform`
-  with every `listMyProjects`.
-- Its screens are the project screens with it selected: never add a route or
-  a copy of a screen for the root. A row that opens one sets `project` to it.
-- The chrome treats that selection as the root (`usePlatformSelected`): never
-  show the platform project's name, or list or remember it as a project.
-- The bar names where the person is (D44): on a root screen the root alone
-  (`Platform`, or `All projects` without platform access); in a project, the
-  root then the project.
-- A project's Settings opens its own list too (`nav.view: "project-settings"`,
-  D40); add a project setting as a page there, never as a tab.
-- An open team shows a list of its own (`nav.view: "team"`, [ADR 0005](docs/adrs/0005-team-navigation.md) §2);
-  add a team section as a page there, never as a tab.
-- Root screens (`isRootPath`) hold the root, never a project (D44): link up
-  with `useRootSearch`; the `_authed` guard enforces it for any URL.
-- `/` is the project's Overview (D35): only reads a screen already makes, and no
-  figures, since the API has no counts.
-- Screens outside every project (billing, operators) go in one of those lists,
-  never beside a project's screens; every screen keeps the one frame.
-- `/events` swaps the project's list for Events' (`NavView` `"events"`, D30): a view
-  picker and the filters chosen from a list; a pasted value belongs in the search.
-- An event opens in a drawer over Events' list: `/events/$eventId` is the list
-  route's child, so it never reads the list again (D30).
-- Send any combination of Events' filters: the server bounds every read (root
-  ADR 048). One that must fill its pages needs an index and a read plan there.
-- A short Events page with a token is not the end: say so and offer
-  `Keep looking` (D30), and never follow a token without a click.
+- Send `exclude_platform` with every `listMyProjects`.
+- The add-on's screens (`src/addon/screens.tsx`) are linked in the header
+  from their `staticData.nav`, in its `order`.
 - Never hand-edit `src/routeTree.gen.ts`; the TanStack Router plugin
   regenerates it from `src/routes/`.
 - In specs, assert on `router.state.resolvedLocation`, never
@@ -161,11 +124,9 @@ turbo run typecheck test build --filter=@zitadel/console
   account can't claim the project". `dev:claim` pins the console to
   `proj_platform`, so list screens read empty and you register on the claim
   page instead of using the seeded users.
-- Both tasks build the CLI they boot the server through. A direct
-  `pnpm run dev:real` does not: run `turbo run build --filter=@zitadel/cli` first, or the server
-  starts unmigrated and dies with `no such table: projects`.
-- Run `pnpm install` after a rebase: a stale `node_modules` fails the built CLI
-  on a missing transitive dependency.
-- A server binary launched by hand (`dist/server/nextgen`) needs `--migrate`;
-  the CLI passes it for you.
+- Both tasks build the server binary they boot (`dist/server/nextgen`). A
+  direct `pnpm run dev:real` does not: run `turbo run build --filter=@zitadel/server`
+  first.
+- A server binary launched by hand needs `--migrate`; `@zitadel/testing`
+  passes it for you.
 - Set `CONSOLE_DEV_ORIGIN` to run a second loop beside the first.

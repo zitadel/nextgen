@@ -165,8 +165,9 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 
 // TestPlatformOperatorReadsUnclaimedEvents pins ADR 049 §4 as amended on
 // 2026-11-10: a platform operator reads the events of a project nobody has
-// claimed, while the project's own secret and a platform user with a grant on
-// it, who is no operator, still read none until the claim.
+// claimed, and on-ramp.md §1 lets the project's own secret read them too (the
+// agent that built it debugs it); a platform user with a grant on it, who is
+// no operator, still reads none until the claim.
 func TestPlatformOperatorReadsUnclaimedEvents(t *testing.T) {
 	t.Parallel()
 
@@ -208,14 +209,17 @@ func TestPlatformOperatorReadsUnclaimedEvents(t *testing.T) {
 		assert.Contains(t, raw, eventID)
 	})
 
-	t.Run("the project's own secret reads none", func(t *testing.T) {
+	// The agent that built the project debugs it before anyone claims it
+	// (on-ramp.md §1).
+	t.Run("the project's own secret reads them", func(t *testing.T) {
 		bearer := map[string]string{"Authorization": "Bearer " + harness.ProjectSecret(t, customer)}
 
 		status, raw := cookieRequest(t, nil, http.MethodGet, list, "", bearer)
-		assert.Empty(t, listed(t, status, raw))
+		assert.Contains(t, listed(t, status, raw), eventID)
 
 		status, raw = cookieRequest(t, nil, http.MethodGet, get, "", bearer)
-		assert.Equal(t, http.StatusNotFound, status, raw)
+		require.Equal(t, http.StatusOK, status, raw)
+		assert.Contains(t, raw, eventID)
 	})
 
 	t.Run("a platform user with a grant, who is no operator, reads none", func(t *testing.T) {

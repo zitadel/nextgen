@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { ClaimOutcomeCard } from "@/features/claim/components/claim-outcome";
 import { NoProjectYet, STANDALONE_BODY, StandaloneScreen } from "@/components/standalone-screen";
 import { Badge } from "@/components/ui/badge";
+import { InlineCode } from "@/components/ui/inline-code";
 import { useConsoleProject } from "@/features/sign-in/use-console-project";
 import { withBasePath } from "@/lib/base-path";
 import { type ClaimOutcome, type ClaimWindow, spendClaim } from "@/features/claim/api";
@@ -19,12 +20,12 @@ export function ClaimShell({ children }: { children: ReactNode }) {
  * The claim window, as the badge the design draws beside the trustmark
  * ("Blocks / signup", `Badge` variant `secondary`).
  *
- * It is about the *project*, not the link in the address bar: an unclaimed
- * project can be claimed for 14 days after it is created (ADR 046), while the
- * link itself lapses in minutes. Both can therefore be true at once — an
- * expired link with eleven days still on the window — so it renders beside a
- * failed outcome rather than instead of one. A claimed project is the
- * exception: nothing is left to count down, and `CompleteClaim` drops it.
+ * The claim link lives exactly as long as the project's claim window: an
+ * unclaimed project can be claimed for 14 days after it is created (ADR 046,
+ * docs/design/api/on-ramp.md §1), and every claim link for it is the same
+ * link until then. The badge counts down that window, and its text names the
+ * project. A claimed project is the exception: nothing is left to count down,
+ * and `CompleteClaim` drops it.
  *
  * Days, not a ticking clock: the window is two weeks long, so a
  * second-by-second timer would be motion that never tells the reader anything.
@@ -37,10 +38,10 @@ function ClaimWindowBadge({ window, slot }: { window: ClaimWindow; slot?: string
   return (
     <Badge variant="secondary" slot={slot}>
       {window.expired
-        ? "Claim window expired"
+        ? "Claim window closed"
         : days === 0
-          ? "Expires today"
-          : `Expires in ${days} ${days === 1 ? "day" : "days"}`}
+          ? "Project claimable until today"
+          : `Project claimable for ${days} more ${days === 1 ? "day" : "days"}`}
     </Badge>
   );
 }
@@ -62,11 +63,11 @@ function daysUntil(at: Date): number {
  * see that file for why attributes would lose to the app-wide
  * `configureZitadel()`).
  *
- * `purpose="register"`, not `"login"`: a developer arriving from `zitadel
- * claim` in their terminal has, in the normal case, no account on this
+ * `purpose="register"`, not `"login"`: a developer arriving from a claim
+ * link their agent made has, in the normal case, no account on this
  * deployment yet, so the sign-in step is a dead end they have to notice a
  * link to escape. The default flow's `register` purpose enters at the
- * `register` step (`packages/config/defaults/default-login.json`), whose
+ * `register` step (`packages/config/defaults/platform-login.json`), whose
  * `sign_in` action navigates back to `identifier` for the returning
  * developer — so the rarer case costs one click and the common case costs
  * none. A claim-specific flow would attach here via the widget's flow key
@@ -89,8 +90,8 @@ export function ClaimLogin({
   if (!project) {
     return (
       <NoProjectYet>
-        This deployment has nothing to sign in to yet, so the claim cannot start. Finish the setup
-        in your terminal, then reopen the claim link.
+        This deployment has nothing to sign in to yet, so the claim cannot start. Ask your agent to
+        create a project through <InlineCode>/api/v1/mcp</InlineCode>, then reopen the claim link.
       </NoProjectYet>
     );
   }

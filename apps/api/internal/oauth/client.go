@@ -41,6 +41,11 @@ type client struct {
 	// public is whether the client holds no secret (ADR 082 §3): it proves
 	// itself with PKCE and authenticates with nothing.
 	public bool
+	// firstParty is whether the client is the project's own (ADR 082 §3),
+	// which decides the APIs of the project it may ask for.
+	firstParty bool
+	// deploymentID is the deployment a token request resolved the client in.
+	deploymentID string
 	// refreshing is the refresh token a refresh request presented, as
 	// VerifyClient opened it to find the deployment that serves the client.
 	refreshing *domain.RefreshToken
@@ -54,7 +59,7 @@ type client struct {
 
 // newClient wraps doc, the client holding clientID.
 func newClient(clientID string, doc domain.ApplicationClientDocument) *client {
-	c := &client{id: clientID, redirectURIs: doc.RedirectURIs, public: doc.IsPublic()}
+	c := &client{id: clientID, redirectURIs: doc.RedirectURIs, public: doc.IsPublic(), firstParty: doc.IsFirstParty}
 	for _, grant := range doc.GrantTypes {
 		c.grantTypes = append(c.grantTypes, oidc.GrantType(grant))
 	}

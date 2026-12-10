@@ -15,6 +15,7 @@ properties:
       - admin_revoked
       - client_revoked
       - user_deleted
+      - config_undone
     description: |
       Why the tokens ended. `password_set`: a password set ended the person's
       personal access tokens. `apps_disconnected`: the person disconnected
@@ -24,8 +25,10 @@ properties:
       person (`revokeUserConsents`). `client_revoked`: the client revoked its
       refresh token at the revocation endpoint (RFC 7009), which ended its
       grant. `user_deleted`: the user was deleted, which ended their
-      sessions, refresh grants and personal access tokens. Absent for a token
-      that ended otherwise.
+      sessions, refresh grants and personal access tokens. `config_undone`:
+      an undo (`undoLoginConfig`) took back the login config version they
+      were issued under, which had let more in. Absent for a token that
+      ended otherwise.
   type:
     type: string
     enum:

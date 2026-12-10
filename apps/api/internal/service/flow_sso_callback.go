@@ -41,6 +41,16 @@ type FlowSSOCallback struct {
 	// httpClient is the hardened egress client; the token endpoint is a
 	// tenant-authored URL (ADR 061).
 	httpClient *http.Client
+	// teams holds the secrets of teams' own connections; nil, a sign-in
+	// through one fails at the exchange.
+	teams *TeamConnectionService
+}
+
+// WithTeamConnections lets the callback finish sign-ins through teams' own
+// connections, with their stored secrets.
+func (c *FlowSSOCallback) WithTeamConnections(teams *TeamConnectionService) *FlowSSOCallback {
+	c.teams = teams
+	return c
 }
 
 func NewFlowSSOCallback(connections IDPConnectionService, attempts AuthAttemptService, keys KeyService, variables VariableService, httpClient *http.Client) *FlowSSOCallback {
@@ -197,7 +207,13 @@ func (c *FlowSSOCallback) exchange(ctx context.Context, projectID, deploymentID,
 	if err := resolveSSOClientID(ctx, c.variables, projectID, deploymentID, &conn); err != nil {
 		return idp.ExternalIdentity{}, err
 	}
-	secret, err := c.resolveClientSecret(ctx, projectID, deploymentID, conn)
+	var secret string
+	var err error
+	if domain.IsTeamConnectionSlug(pending.ProviderSlug) {
+		secret, err = c.teamClientSecret(ctx, projectID, pending)
+	} else {
+		secret, err = c.resolveClientSecret(ctx, projectID, deploymentID, conn)
+	}
 	if err != nil {
 		return idp.ExternalIdentity{}, err
 	}
@@ -219,6 +235,27 @@ func (c *FlowSSOCallback) exchange(ctx context.Context, projectID, deploymentID,
 	})
 }
 
+// teamClientSecret is the stored secret of the team connection the state
+// pins. A connection turned off, or of a team deactivated, while the person
+// was at the provider ends the sign-in here.
+func (c *FlowSSOCallback) teamClientSecret(ctx context.Context, projectID string, pending *domain.SSOStatePayload) (string, error) {
+	if c.teams == nil {
+		return "", errors.New("team connections are not served")
+	}
+	revision, err := c.connections.GetRevision(ctx, projectID, pending.ConnectionRevisionID)
+	if err != nil {
+		return "", err
+	}
+	secret, ok, err := c.teams.LiveClientSecret(ctx, projectID, revision.ID)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", fmt.Errorf("connection %q belongs to no team", pending.ProviderSlug)
+	}
+	return secret, nil
+}
+
 // resolveClientSecret reads the secret for the token exchange from the
 // variable the connection names. A plain value is refused: it is readable
 // through the variables surface, and refusing it makes the misconfiguration
@@ -231,7 +268,7 @@ func (c *FlowSSOCallback) resolveClientSecret(ctx context.Context, projectID, de
 		// logged.
 		return "", errors.New("client_secret is not a variable reference")
 	}
-	secret, err := secretVariable(ctx, c.variables, decrypterOfWritingKey(ctx, c.keys), projectID, deploymentID, name)
+	secret, err := secretVariable(ctx, c.variables, projectID, deploymentID, name)
 	if err != nil {
 		return "", err
 	}

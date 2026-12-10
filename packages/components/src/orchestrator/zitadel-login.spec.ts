@@ -573,6 +573,136 @@ describe("<zitadel-login> against the typed Flow API", () => {
     });
   });
 
+  describe("a code challenge", () => {
+    /** Serves a step whose `check` action carries a TOTP code challenge, and records submits. */
+    function serveCodeStep(primary = true): Array<Record<string, unknown>> {
+      const step: CreateFlow201["step"] = {
+        name: "totp",
+        texts: { title_key: "totp.title" },
+        fields: [],
+        actions: [
+          primary
+            ? { name: "check", kind: "totp", text_key: "totp.action.check", primary: true }
+            : { name: "check", kind: "totp", text_key: "totp.action.check" },
+        ],
+        gates: {},
+        challenge: {
+          method: "totp",
+          challenge_id: "ch_totp",
+          options: { digits: 6, resend_after: 30 },
+        },
+      };
+      const body: CreateFlow201 = {
+        id: "flow_code",
+        session_id: "sess_code",
+        session_token: "st_code",
+        step,
+        branding: {},
+      };
+      const submits: Array<Record<string, unknown>> = [];
+      server.use(
+        http.post("*/flows", () => HttpResponse.json(body, { status: 201 }), { once: true }),
+        http.post("*/flows/flow_code/submit", async ({ request }) => {
+          submits.push((await request.json()) as Record<string, unknown>);
+          return HttpResponse.json(body, { status: 200 });
+        }),
+      );
+      return submits;
+    }
+
+    async function mountCode(): Promise<{
+      element: ZitadelLogin;
+      code: HTMLElement & { formValue: string };
+    }> {
+      const element = attachLogin(host);
+      const code = await waitFor(() =>
+        element.shadowRoot?.querySelector<HTMLElement & { formValue: string }>("zl-code"),
+      );
+      return { element, code };
+    }
+
+    it("renders <zl-code> for the challenge and labels its action Verify", async () => {
+      serveCodeStep();
+      const { element, code } = await mountCode();
+      expect(code.getAttribute("action")).toBe("check");
+      expect(code.getAttribute("digits")).toBe("6");
+      expect(code.getAttribute("resend-after")).toBe("30");
+      const button = element.shadowRoot?.querySelector('zl-button[action="check"]');
+      expect(button?.getAttribute("label")).toBe("Verify");
+    });
+
+    it("sends the typed code as the action's challenge_response", async () => {
+      const submits = serveCodeStep();
+      const { element, code } = await mountCode();
+      code.formValue = "123456";
+      submit(element, "check");
+      await waitFor(() => (submits.length > 0 ? submits : null));
+      expect(submits[0]).toMatchObject({
+        action: "check",
+        challenge_response: {
+          challenge_id: "ch_totp",
+          method: "totp",
+          proof: { code: "123456" },
+        },
+      });
+    });
+
+    it("sends the code from Enter when the code's action is not the primary one", async () => {
+      const submits = serveCodeStep(false);
+      const { element, code } = await mountCode();
+      const button = element.shadowRoot?.querySelector('zl-button[action="check"]');
+      expect(button?.getAttribute("hierarchy")).toBe("secondary");
+      expect(button?.getAttribute("label")).toBe("Verify");
+      code.formValue = "654321";
+      const input = code.shadowRoot?.querySelector("input") as HTMLInputElement;
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+      );
+      await waitFor(() => (submits.length > 0 ? submits : null));
+      expect(submits[0]).toMatchObject({
+        action: "check",
+        challenge_response: { challenge_id: "ch_totp", method: "totp", proof: { code: "654321" } },
+      });
+    });
+
+    it("says the code is missing instead of asking for a new one", async () => {
+      const submits = serveCodeStep();
+      const { element } = await mountCode();
+      submit(element, "check");
+      await waitFor(() => element.shadowRoot?.querySelector("[data-zl-step-error]"));
+      expect(element.shadowRoot?.querySelector("[data-zl-step-error]")?.textContent).toContain(
+        "Enter the code to continue.",
+      );
+      expect(submits).toEqual([]);
+    });
+
+    it("asks for a new code with the action and no proof", async () => {
+      const submits = serveCodeStep();
+      const { code } = await mountCode();
+      code.formValue = "123456";
+      code.dispatchEvent(
+        new CustomEvent("zl-code-resend", {
+          bubbles: true,
+          detail: { name: "code", action: "check" },
+        }),
+      );
+      await waitFor(() => (submits.length > 0 ? submits : null));
+      expect(submits[0]?.action).toBe("check");
+      expect(submits[0]).not.toHaveProperty("challenge_response");
+    });
+
+    it("never broadcasts the code as zitadel-flow-input", async () => {
+      serveCodeStep();
+      const { element, code } = await mountCode();
+      const seen: unknown[] = [];
+      element.addEventListener("zitadel-flow-input", (event) => seen.push(event));
+      const input = code.shadowRoot?.querySelector("input") as HTMLInputElement;
+      input.value = "123456";
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      expect(seen).toEqual([]);
+    });
+  });
+
   it("submits with {session_token, action, fields} and applies the next step", async () => {
     const element = await mount(host);
 
@@ -2889,13 +3019,20 @@ describe("<zitadel-login> against the typed Flow API", () => {
         const element = attachLogin(host);
         element.postSignInUrl = "/admin";
         await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-        await navigateToRegisterPassword(element);
+        // identifier → password, a step with a back action, so the
+        // sentinel is armed. (The sign-up path no longer fits: its
+        // register-password step leads to verify, which has none.)
+        type(element, "email", "alice@acme.com");
+        submit(element);
+        await waitFor(() =>
+          element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`),
+        );
         await settleHistory();
         expect((history.state as { zl?: boolean } | null)?.zl).toBe(true);
         window.addEventListener("popstate", onPopstate);
         const backCallsBefore = back.mock.calls.length;
 
-        // register-password → done, which navigates via post-sign-in-url.
+        // password → done, which navigates via post-sign-in-url.
         type(element, PASSWORD_FIELD, "hunter2secure");
         submit(element);
         await waitFor(() => (assign.mock.calls.length > 0 ? assign : null));

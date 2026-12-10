@@ -7,6 +7,7 @@ export type { ZlSubmitDetail } from "./events.js";
 export { ZlButton, zlButtonManifest } from "./zl-button.js";
 export { ZlCard, zlCardManifest } from "./zl-card.js";
 export { ZlCheckbox, zlCheckboxManifest, type ZlCheckboxChangeDetail } from "./zl-checkbox.js";
+export { ZlCode, zlCodeManifest, type ZlCodeResendDetail } from "./zl-code.js";
 export { ZlConsent, zlConsentManifest } from "./zl-consent.js";
 export type { ConsentAccess, ConsentChoice } from "./zl-consent.js";
 export { ZlField, zlFieldManifest, type ZlFieldInputDetail, type ZlFieldType } from "./zl-field.js";

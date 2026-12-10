@@ -64,7 +64,8 @@ func TestCatalogOffersWhatAnOperatorCalls(t *testing.T) {
 		{name: "a create", id: "createUser", offered: true},
 		{name: "a delete", id: "deleteUser", offered: true},
 		{name: "an operation an application calls while a user signs in", id: "createAuthAttempt"},
-		{name: "an operation that returns a client secret", id: "publishApplication", offered: true},
+		{name: "an operation that returns a client secret", id: "rotateApplicationClientSecret", offered: true},
+		{name: "the login config", id: "applyLoginConfig", offered: true},
 		{name: "an operation that returns a link anyone can redeem", id: "createInvitation", offered: true},
 		{name: "an operation that returns a link whoever opens claims the project with", id: "createProjectClaim", offered: true},
 		{name: "an application's operation that returns a session token", id: "createSession"},
@@ -119,9 +120,7 @@ func TestCatalogMarksWhatDestroys(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
 	assert.True(t, operationNamed(t, c, "deleteUser").destructive, "every DELETE")
-	assert.True(t, operationNamed(t, c, "revokeRelease").destructive, "a POST the spec marks")
-	assert.True(t, operationNamed(t, c, "rollbackDeployment").destructive, "a rollback replaces what is live")
-	assert.True(t, operationNamed(t, c, "createDeployment").destructive, "and so does a deployment")
+	assert.True(t, operationNamed(t, c, "removeProjectOrigin").destructive, "a POST the spec marks")
 	assert.True(t, operationNamed(t, c, "setUserPassword").destructive, "a PUT that replaces a credential")
 	assert.False(t, operationNamed(t, c, "createUser").destructive)
 }
@@ -356,16 +355,6 @@ func TestInputSchemaKeepsPropertiesNamedLikeExtensions(t *testing.T) {
 		}
 		check(schema)
 	}
-
-	at := slices.IndexFunc(c.operations, func(op operation) bool { return op.id == "publishSchema" })
-	require.GreaterOrEqual(t, at, 0)
-	schema, err := c.inputSchema(c.operations[at])
-	require.NoError(t, err)
-	encoded, err := json.Marshal(schema)
-	require.NoError(t, err)
-	for _, name := range []string{"x-auth-methods", "x-identifier", "x-display"} {
-		assert.Containsf(t, string(encoded), `"`+name+`":`, "publishSchema lost the property %s", name)
-	}
 }
 
 // What is data stays as it is, and a keyword is still dropped where it is
@@ -456,9 +445,10 @@ func TestOnlyTheseToolsAreHeavy(t *testing.T) {
 		}
 	}
 
-	// buildRelease takes the files of .zitadel/ as written on disk, and its
-	// input repeats the schema of every kind of config.
-	assert.Equal(t, []string{"buildRelease"}, heavy)
+	// applyLoginConfig takes every kind of config, and lists each kind's
+	// resources by name only (x-zitadel-agent-schema: shallow), so it stays
+	// in the list every session carries.
+	assert.Empty(t, heavy)
 }
 
 // The tool sets are the spec's tags, each operation in the set of its one
@@ -470,10 +460,10 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "build_release", "deployments", "events",
-		"flow_definitions", "grants", "identity_providers", "invitations",
-		"oauth_settings", "policies", "previews", "projects", "releases",
-		"schemas", "search", "sessions", "teams", "users", "variables",
+		"applications", "branding", "delegations", "destinations", "dev_inbox", "events", "flow_definitions", "grants",
+		"identity_providers", "invitations", "login_config", "oauth_settings",
+		"policies", "projects", "relations", "schemas", "search", "sessions", "teams",
+		"users", "variables",
 	}, sets)
 	for _, op := range embeddedCatalog(t).operations {
 		if op.offered() {
@@ -486,7 +476,7 @@ func TestSetName(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
 		"Users": "users", "Flow Definitions": "flow_definitions", "OAuth Settings": "oauth_settings",
-		"Identity Providers": "identity_providers", "buildRelease": "build_release", "getOAuthSettings": "get_oauth_settings",
+		"Identity Providers": "identity_providers", "applyLoginConfig": "apply_login_config", "getOAuthSettings": "get_oauth_settings",
 	} {
 		assert.Equal(t, want, setName(in), in)
 	}
@@ -520,7 +510,7 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createDestination", "createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "rotateApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)
@@ -651,7 +641,7 @@ func TestInputSchemaTakesFieldsWhereTheAnswerIsAResource(t *testing.T) {
 	for id, takes := range map[string]bool{
 		"listEvents": true, "queryUsers": true, "getUser": true, "deleteUser": false,
 		// Their answers hold a credential shown once, which a path could cut.
-		"publishApplication": false, "createInvitation": false, "createProjectClaim": false,
+		"rotateApplicationClientSecret": false, "createInvitation": false, "createProjectClaim": false,
 	} {
 		schema, err := c.inputSchema(operationNamed(t, c, id))
 		require.NoError(t, err)

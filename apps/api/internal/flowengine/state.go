@@ -34,6 +34,11 @@ type State struct {
 	DeploymentID string
 	ReleaseID    string
 
+	// Origin is the request Origin the project admitted when the flow
+	// started, empty when that request carried none. An application vouches
+	// only for a flow started on one of its project's origins.
+	Origin string `json:",omitempty"`
+
 	// Progress is the user's current progress: which definition is
 	// running, which step is being shown, and what's been collected so
 	// far. Promoted to the top level so callers read e.g.
@@ -104,6 +109,11 @@ type State struct {
 	// `hint.login_name`. It fills the identifier field until the user types
 	// one, and is never submitted for them (ADR 081 §8.5).
 	LoginHint string `json:",omitempty"`
+
+	// TeamHint is the team the flow was started for (`hint.team_id`). A
+	// step with team_connections offers that team's connection instead of
+	// the one the email's domain names.
+	TeamHint string `json:",omitempty"`
 
 	// RedirectURI is the terminal redirect destination for `complete:
 	// redirect` flows (typically the OIDC callback). Nil for `complete:

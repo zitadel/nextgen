@@ -4,12 +4,10 @@
 // server. The session the showcase was recorded from (showcase/sessions.ts)
 // ran the same, with `doctor` first. The hero shows them, with the folder as
 // its terminal's title, and the showcase's first two steps start and setup;
-// /llms.txt hands them to agents after the folder's command; the footer
-// offers start.
+// the footer offers start.
 export const appFolder = "myapp";
 // The folder as the windows' title bars show it.
 export const appPath = `~/${appFolder}`;
-export const folderCommand = `mkdir ${appFolder} && cd ${appFolder}`;
 export const startCommand = "npx @zitadel/cli@latest start";
 export const setupCommand = "npx @zitadel/cli@latest setup --framework next --server local";
 
@@ -18,7 +16,7 @@ export const devCommand = "npm run dev";
 export const commands = [startCommand, setupCommand, devCommand];
 
 // What publishes a change to the user model or the login flow, as steps 3
-// and 4 run it and /llms.txt tells agents.
+// and 4 run it.
 export const dryRunCommand = "npx @zitadel/cli@latest deploy --dry-run";
 export const deployCommand = "npx @zitadel/cli@latest deploy";
 

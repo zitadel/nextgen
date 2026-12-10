@@ -13,13 +13,16 @@ properties:
     example: submit
   kind:
     type: string
-    enum: [submit, passkey, passkey_register, navigate, back]
+    enum: [submit, passkey, passkey_register, email_code, totp, navigate, back]
     example: submit
     description: |
       How the client should treat the action:
       - `submit`: collect the step's fields and submit.
       - `passkey`: run a WebAuthn assertion, then submit the result.
       - `passkey_register`: run a WebAuthn registration, then submit the result.
+      - `email_code`, `totp`: ask for the six-digit code of the step's
+        `challenge` and submit it as `challenge_response`; submitting the
+        action without one asks for a new email code.
       - `navigate`: submit without collecting fields; pure routing.
       - `back`: return the user to the previous step. Server-injected, never
         declared in a flow definition.

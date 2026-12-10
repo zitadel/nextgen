@@ -28,6 +28,16 @@ func (projectSecret) SessionCookie(context.Context, api.OperationName) (api.Sess
 	return api.SessionCookie{}, ogenerrors.ErrSkipClientSecurity
 }
 
+// ClientBasic and ProjectBearer are skipped too: they are for an API's
+// backend asking for decisions and for a person answering an approval.
+func (projectSecret) ClientBasic(context.Context, api.OperationName) (api.ClientBasic, error) {
+	return api.ClientBasic{}, ogenerrors.ErrSkipClientSecurity
+}
+
+func (projectSecret) ProjectBearer(context.Context, api.OperationName) (api.ProjectBearer, error) {
+	return api.ProjectBearer{}, ogenerrors.ErrSkipClientSecurity
+}
+
 func main() {
 	// The deployment's origin; api.New puts the API's path prefix after it.
 	client, err := api.New("https://zitadel.example.com", projectSecret("zps_…"))

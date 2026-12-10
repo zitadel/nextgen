@@ -12,9 +12,11 @@ import (
 )
 
 const (
-	createClaimChallengeStmt = `INSERT INTO zitadel_nextgen.claim_challenges (id, project_id, initiating_secret_hash, status, expires_at, correlation_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING created_at`
+	createClaimChallengeStmt = `INSERT INTO zitadel_nextgen.claim_challenges (id, project_id, initiating_secret_hash, status, expires_at, correlation_id, token_encrypted) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING created_at`
 
-	getClaimChallengeStmt = `SELECT id, project_id, initiating_secret_hash, status, expires_at, created_at, correlation_id FROM zitadel_nextgen.claim_challenges WHERE id = $1 AND project_id = $2`
+	getClaimChallengeStmt = `SELECT id, project_id, initiating_secret_hash, status, expires_at, created_at, correlation_id, token_encrypted FROM zitadel_nextgen.claim_challenges WHERE id = $1 AND project_id = $2`
+
+	getOpenClaimChallengeStmt = `SELECT id, project_id, initiating_secret_hash, status, expires_at, created_at, correlation_id, token_encrypted FROM zitadel_nextgen.claim_challenges WHERE project_id = $1 AND status = 'pending'`
 
 	markClaimChallengeCompletedStmt = `UPDATE zitadel_nextgen.claim_challenges SET status = 'completed' WHERE id = $1 AND project_id = $2 AND status = 'pending'`
 
@@ -55,7 +57,7 @@ func newClaimStatements(client queryExecutor) claimStatements {
 func (s claimStatements) CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error {
 	err := s.client.QueryRow(ctx, createClaimChallengeStmt,
 		entity.ID, entity.ProjectID, entity.InitiatingSecretHash, entity.Status.String(), entity.ExpiresAt,
-		authattempt.EmptyStringArg(entity.CorrelationID),
+		authattempt.EmptyStringArg(entity.CorrelationID), authattempt.EmptyStringArg(entity.TokenEncrypted),
 	).Scan(&entity.CreatedAt)
 	if err != nil {
 		return wrapError(err)
@@ -66,6 +68,19 @@ func (s claimStatements) CreateChallenge(ctx context.Context, entity *domain.Cla
 // GetChallengeByID implements [service.ClaimStatements].
 func (s claimStatements) GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error) {
 	rows, err := s.client.Query(ctx, getClaimChallengeStmt, id, projectID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	challenge, err := pgx.CollectExactlyOneRow(rows, scanClaimChallenge)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return challenge, nil
+}
+
+// GetOpenChallenge implements [service.ClaimStatements].
+func (s claimStatements) GetOpenChallenge(ctx context.Context, projectID string) (*domain.ClaimChallenge, error) {
+	rows, err := s.client.Query(ctx, getOpenClaimChallengeStmt, projectID)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -119,6 +134,7 @@ func scanClaimChallenge(row pgx.CollectableRow) (*domain.ClaimChallenge, error) 
 	var (
 		status        string
 		correlationID *string
+		token         *string
 	)
 	if err := row.Scan(
 		&challenge.ID,
@@ -128,11 +144,15 @@ func scanClaimChallenge(row pgx.CollectableRow) (*domain.ClaimChallenge, error) 
 		&challenge.ExpiresAt,
 		&challenge.CreatedAt,
 		&correlationID,
+		&token,
 	); err != nil {
 		return nil, err
 	}
 	if correlationID != nil {
 		challenge.CorrelationID = *correlationID
+	}
+	if token != nil {
+		challenge.TokenEncrypted = *token
 	}
 	challenge.Status = domain.ClaimChallengeStatus(status)
 	return challenge, nil

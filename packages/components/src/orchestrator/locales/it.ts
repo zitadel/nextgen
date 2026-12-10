@@ -247,6 +247,38 @@ export const it: Locale = {
   "error.passkey_unsupported": "Questo dispositivo non supporta le passkey",
   "error.passkey_failed": "Qualcosa è andato storto. Riprova.",
   "error.passkey_invalid": "Non è stato possibile verificare questa passkey. Riprova.",
+
+  // --- Email verification and password recovery (default login flow) ---
+  "verify.title": "Verifica la tua email",
+  "verify.description": "Abbiamo inviato un codice al tuo indirizzo email.",
+  "verify.action.verify": "Verifica",
+  "forgot.title": "Reimposta la password",
+  "forgot.description": "Inserisci la tua email. Se appartiene a un account, ti inviamo un codice.",
+  "forgot.field.email": "Email",
+  "forgot.action.send": "Invia codice",
+  "forgot.action.sign_in.link": "Torna all'accesso",
+  "totp.title": "Codice dell'app di autenticazione",
+  "totp.description": "Apri la tua app di autenticazione e inserisci il codice che mostra.",
+  "totp.action.check": "Verifica",
+  "new_password.title": "Scegli una nuova password",
+  "new_password.description": "Una volta salvata, hai effettuato l'accesso.",
+  "new_password.field.password": "Nuova password",
+  "new_password.action.submit": "Salva password",
+
+  // --- One-time codes (email_code, totp) ---
+  "code.label": "Codice",
+  "code.help.email_code":
+    "Inserisci il codice che ti abbiamo inviato via email. È valido per 10 minuti.",
+  "code.help.totp": "Inserisci il codice mostrato dalla tua app di autenticazione.",
+  "code.resend": "Invia un nuovo codice",
+  "code.resend_wait": "Nuovo codice tra {seconds} s",
+  "code.action.verify": "Verifica",
+  "error.code_invalid": "Il codice non è corretto. Controllalo e riprova.",
+  "error.code_required": "Inserisci il codice per continuare.",
+  "error.code_expired": "Il codice è scaduto. Richiedine uno nuovo.",
+  "error.totp_required": "Inserisci il codice della tua app di autenticazione per continuare.",
+  "error.recovery_required":
+    "Qui non puoi impostare una password. Conferma prima la tua email oppure accedi con la tua passkey.",
   "error.sso_creation_disabled":
     "Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.",
   "error.flow_restart_required": "Non è stato possibile proseguire l'accesso. Ricomincia da capo.",

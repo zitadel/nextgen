@@ -1,4 +1,4 @@
-import { Link, useMatch, useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 import { Loader2 } from "lucide-react";
@@ -8,22 +8,9 @@ import { Button } from "@/components/ui/button";
 
 import { fetchSession, invalidateSessionCache } from "@/auth/session";
 import { describeError } from "@/lib/api-error";
-import { routerRelativeHref, withoutTrailingSlash } from "@/lib/base-path";
-import { titleCase } from "@/lib/text";
+import { routerRelativeHref } from "@/lib/base-path";
 
-import { navItemFor, useNavItems } from "./use-nav-items";
 import { EYEBROW } from "@/components/typography";
-
-declare module "@tanstack/react-router" {
-  interface StaticDataRouteOption {
-    /**
-     * What a detail screen shows, as a lower-case noun: `"user"`. A 404 there
-     * says which thing is gone, "User not found", and leads back to the
-     * sidebar entry the screen sits beneath.
-     */
-    resource?: string;
-  }
-}
 
 const STATE_ROW = "flex items-center justify-center gap-2 text-muted-foreground";
 
@@ -92,35 +79,9 @@ function ErrorPage({
 function ProjectsLink() {
   return (
     <Button asChild>
-      <Link to="/projects" search={{ project: undefined }}>
-        Go to Projects
-      </Link>
+      <Link to="/">Go home</Link>
     </Button>
   );
-}
-
-interface NavLink {
-  to: string;
-  label: string;
-}
-
-/**
- * For a 404 on a detail screen, what is gone and the list the screen sits
- * beneath, where the person was a step before. The project stays selected; if
- * it is what is missing, the list fails in turn and offers Projects.
- */
-function useGone(error: unknown): { resource: string; list: NavLink } | undefined {
-  const match = useMatch({ strict: false, shouldThrow: false });
-  // A root page's resource leads back to its row of the root's list (D42).
-  const items = [...useNavItems(), ...useNavItems("account")];
-  const resource = match?.staticData.resource;
-  if (!match || !resource || !(error instanceof ApiError) || error.status !== 404) {
-    return undefined;
-  }
-  const path = withoutTrailingSlash(match.fullPath);
-  const item = navItemFor(items, path);
-  if (!item || item.to === path) return undefined;
-  return { resource, list: { to: item.to, label: item.nav.label } };
 }
 
 /** Shared pending boundary (Console ADR 0001). */
@@ -157,7 +118,6 @@ export function PendingState() {
  */
 export function ErrorState({ error }: ErrorComponentProps) {
   const router = useRouter();
-  const gone = useGone(error);
   const unauthenticated =
     error instanceof ApiError &&
     (error.status === 401 || apiErrorCode(error) === "sess.project_mismatch");
@@ -208,26 +168,6 @@ export function ErrorState({ error }: ErrorComponentProps) {
           <span>Checking your session…</span>
         </div>
       </StatePage>
-    );
-  }
-
-  // The page names what is gone itself: the server's `user not found` only
-  // repeats the status, under a title that would say it again.
-  if (gone) {
-    const { resource, list } = gone;
-    return (
-      <ErrorPage
-        status={404}
-        title={`${titleCase(resource)} not found`}
-        requestId={error instanceof ApiError ? error.requestId : undefined}
-        action={
-          <Button asChild>
-            <Link to={list.to}>Go to {list.label}</Link>
-          </Button>
-        }
-      >
-        There is no {resource} with this ID. It may have been deleted, or the link may be broken.
-      </ErrorPage>
     );
   }
 

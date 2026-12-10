@@ -160,6 +160,12 @@ func (h *PasswapHasher) ValidateHash(encoded string) error {
 	if encoded == "" {
 		return nil
 	}
+	// Decided by format first: a verifier that skips a string it does not
+	// read may still report why, which would make an unknown format look
+	// like a broken one.
+	if !h.EncodingSupported(encoded) {
+		return ErrAlgorithmNotSupported
+	}
 	err := h.swapper.Validate(encoded)
 	if err == nil {
 		return nil
@@ -232,6 +238,24 @@ type HashLimitsConfig struct {
 	Sha2    Sha2LimitsConfig
 	PHPass  PHPassLimitsConfig
 	Drupal7 Drupal7LimitsConfig
+}
+
+// ceilings keeps only the upper bounds: what a verifier holds a stored or
+// imported hash to. A hash below a minimum was already held by the source it
+// came from; refusing it would only strand its user, and the first sign-in
+// that matches stores a new hash with the project's method (ADR 038). Above a
+// maximum, reading the hash back costs the server too much, so that bound
+// stays. A project's own hashing method keeps both bounds (checkLimits).
+// Every floor is 1, not 0: passwap reads a zero minimum as its own default.
+func (l HashLimitsConfig) ceilings() HashLimitsConfig {
+	l.Bcrypt.MinCost = 1
+	l.Argon2.MinTime, l.Argon2.MinMemory, l.Argon2.MinThreads = 1, 1, 1
+	l.Scrypt.MinLN, l.Scrypt.MinR, l.Scrypt.MinP = 1, 1, 1
+	l.PBKDF2.MinRounds = 1
+	l.Sha2.MinSha256Rounds, l.Sha2.MinSha512Rounds = 1, 1
+	l.PHPass.MinRounds = 1
+	l.Drupal7.MinIterations = 1
+	return l
 }
 
 type BcryptLimitsConfig struct {
@@ -395,7 +419,7 @@ func (c *HashConfig) largestHash() int64 {
 	if slices.Contains(c.Verifiers, HashNameArgon2) {
 		worst = max(worst, c.Limits.worstArgon2Memory())
 	}
-	if slices.Contains(c.Verifiers, HashNameScrypt) {
+	if slices.Contains(c.Verifiers, HashNameScrypt) || slices.Contains(c.Verifiers, HashNameFirebaseScrypt) {
 		worst = max(worst, c.Limits.worstScryptMemory())
 	}
 	return worst
@@ -406,7 +430,10 @@ func (f *HasherFactory) Default() *PasswapHasher {
 }
 
 func (f *HasherFactory) New(cfg HasherConfig) (*PasswapHasher, error) {
-	hasher, prefixes, err := cfg.buildHasher(f.limits)
+	// The hasher also reads hashes in its own format, stored or imported, so
+	// it holds them to the ceilings only; its own parameters were checked
+	// against both bounds (Check).
+	hasher, prefixes, err := cfg.buildHasher(f.limits.ceilings())
 	if err != nil {
 		return nil, fmt.Errorf("password hash config invalid: %w", err)
 	}
@@ -430,7 +457,7 @@ func (f *HasherFactory) New(cfg HasherConfig) (*PasswapHasher, error) {
 }
 
 func (f *HasherFactory) Check(cfg HasherConfig) error {
-	_, prefixes, err := cfg.buildHasher(f.limits)
+	_, prefixes, err := cfg.buildHasher(f.limits.ceilings())
 	if err != nil {
 		return fmt.Errorf("password hash config invalid: %w", err)
 	}
@@ -589,6 +616,12 @@ var knowVerifiers = map[HashName]verifierFactory{
 			verifier: phpass.NewVerifier(l.PHPass.validationOpts()),
 		}
 	},
+	HashNameFirebaseScrypt: func(l HashLimitsConfig) prefixVerifier {
+		return prefixVerifier{
+			prefixes: []string{FirebaseScryptPrefix},
+			verifier: firebaseScryptVerifier{limits: l.Scrypt},
+		}
+	},
 	HashNameDrupal7: func(l HashLimitsConfig) prefixVerifier {
 		return prefixVerifier{
 			prefixes: []string{drupal7.Identifier},
@@ -605,7 +638,7 @@ func (c *HashConfig) buildVerifiers() (verifiers []verifier.Verifier, prefixes [
 		if !ok {
 			return nil, nil, fmt.Errorf("invalid verifier %q", name)
 		}
-		v := factory(c.Limits)
+		v := factory(c.Limits.ceilings())
 		verifiers[i] = v.verifier
 		prefixes = append(prefixes, v.prefixes...)
 	}
@@ -633,7 +666,7 @@ func (c *HasherConfig) buildHasher(limits HashLimitsConfig) (hasher passwap.Hash
 		return c.sha2(limits)
 	case "":
 		return nil, nil, fmt.Errorf("missing hasher algorithm")
-	case HashNameArgon2, HashNameMd5, HashNameMd5Plain, HashNameMd5Salted, HashNamePHPass, HashNameDrupal7:
+	case HashNameArgon2, HashNameMd5, HashNameMd5Plain, HashNameMd5Salted, HashNamePHPass, HashNameDrupal7, HashNameFirebaseScrypt:
 		fallthrough
 	default:
 		return nil, nil, fmt.Errorf("invalid algorithm %q", c.Algorithm)

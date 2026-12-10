@@ -1,6 +1,6 @@
 post:
   operationId: querySessions
-  x-zitadel-cli: session list
+  x-zitadel-surface: runtime
   x-zitadel-read-only: true
   summary: Query sessions
   description: |

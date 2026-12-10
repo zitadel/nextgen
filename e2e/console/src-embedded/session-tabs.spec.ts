@@ -1,7 +1,6 @@
 import type { Page, Response } from "@playwright/test";
 import { expect, test } from "@zitadel/testing/playwright";
 
-import { openAddTeam, uniqueName } from "../support/screens";
 import { completeLogin, EMBEDDED_LOGIN_URL, signIn } from "../support/sign-in";
 
 /**
@@ -26,27 +25,27 @@ type Person = { email: string; password: string };
 /** Logs the current person out in `page` and signs `person` in there. */
 async function switchTo(page: Page, person: Person): Promise<void> {
   await page.goto("/ui/console/");
-  await page.getByRole("button", { name: /^Account:/ }).click();
-  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/\/ui\/console\/login/);
   await completeLogin(page, person, EMBEDDED_LOGIN_URL);
 }
 
-/** Opens Add team with a name filled in, ready to submit. */
-async function prepareTeam(page: Page, name: string) {
-  await page.goto("/ui/console/teams?status=active");
-  const addTeam = await openAddTeam(page);
-  await addTeam.name.fill(name);
-  return addTeam.submit;
+/** Opens Disconnect all on the account page, ready to confirm. */
+async function prepareDisconnect(page: Page) {
+  await page.goto("/ui/console/account");
+  await page.getByRole("button", { name: "Disconnect all", exact: true }).click();
+  return page
+    .getByRole("alertdialog", { name: "Disconnect all apps?" })
+    .getByRole("button", { name: "Disconnect all", exact: true });
 }
 
-/** Every `POST /teams` answer `page` sees, in order. */
-function teamWrites(page: Page): Response[] {
+/** Every `DELETE /users/me/consents` answer `page` sees, in order. */
+function disconnectWrites(page: Page): Response[] {
   const seen: Response[] = [];
   page.on("response", (response) => {
     if (
-      new URL(response.url()).pathname === "/api/v1/teams" &&
-      response.request().method() === "POST"
+      new URL(response.url()).pathname === "/api/v1/users/me/consents" &&
+      response.request().method() === "DELETE"
     ) {
       seen.push(response);
     }
@@ -73,10 +72,9 @@ test("a write after the same person signed in again in another tab goes through"
 }) => {
   const operator = await seed.user();
   await signIn(page, zitadel, operator, EMBEDDED_LOGIN_URL);
-  const name = uniqueName("Retried");
-  const submit = await prepareTeam(page, name);
+  const submit = await prepareDisconnect(page);
   const sameDocument = await markDocument(page);
-  const writes = teamWrites(page);
+  const writes = disconnectWrites(page);
 
   // Another tab: the same person signs out and in again, so the cookie, and
   // the token bound to it, are new.
@@ -84,10 +82,10 @@ test("a write after the same person signed in again in another tab goes through"
   await switchTo(other, operator);
 
   await submit.click();
-  await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+  await expect.poll(() => writes.length).toBe(2);
 
   // Refused once for the stale token, then retried with the new one.
-  expect(writes.map((response) => response.status())).toEqual([403, 201]);
+  expect(writes.map((response) => response.status())).toEqual([403, 204]);
   expect(await writes[0]?.json()).toMatchObject({ code: "auth.csrf_invalid" });
   expect(await sameDocument()).toBe(true);
 });
@@ -101,9 +99,9 @@ test("a write after someone else signed in in another tab reloads instead of wri
   const operator = await seed.user();
   const colleague = await seed.user();
   await signIn(page, zitadel, operator, EMBEDDED_LOGIN_URL);
-  const submit = await prepareTeam(page, uniqueName("Never"));
+  const submit = await prepareDisconnect(page);
   const sameDocument = await markDocument(page);
-  const writes = teamWrites(page);
+  const writes = disconnectWrites(page);
 
   const other = await context.newPage();
   await switchTo(other, colleague);
@@ -116,5 +114,5 @@ test("a write after someone else signed in in another tab reloads instead of wri
   expect(writes.map((response) => response.status())).toEqual([403]);
   expect(await sameDocument()).toBe(false);
   // The new document starts as the colleague.
-  await expect(page.getByRole("button", { name: `Account: ${colleague.email}` })).toBeVisible();
+  await expect(page.getByText(colleague.email, { exact: true }).first()).toBeVisible();
 });

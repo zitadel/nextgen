@@ -58,9 +58,17 @@ type BuildReleaseInput struct {
 	Policies        []BuildPolicy
 	Branding        *CreateBrandingInput
 	OAuth           *CreateOAuthSettingsInput
+	Email           *domain.EmailSettings
+	Authorization   *CreateAuthorizationModelInput
 	Message         *string
 	GitSHA          *string
 	GitDirty        bool
+	// Base is the config the bundle changes: the login config live now,
+	// minus what the change removes. Each of its resources the bundle does
+	// not carry is pinned as it is, a flow names its schema there before it
+	// looks for the project's newest, and the whole config is checked as one
+	// before anything is stored. Empty for a plain build.
+	Base []domain.ReleasePointer
 }
 
 type preparedIDP struct {
@@ -130,6 +138,22 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			failures.add(domain.ReleasePointerKindOauth, 0, domain.ReleaseOAuthHandle, err)
 		}
 	}
+	var preparedEmail *domain.EmailSettings
+	if input.Email != nil {
+		preparedEmail = input.Email
+		preparedEmail.ProjectID = input.ProjectID
+		if err := domain.ValidateEmailSettings(preparedEmail); err != nil {
+			failures.add(domain.ReleasePointerKindEmail, 0, domain.ReleaseEmailHandle, err)
+		}
+	}
+	if input.Authorization != nil {
+		if err := prepareAuthorizationModel(*input.Authorization); err != nil {
+			if domain.IsServerFault(err) {
+				return nil, err
+			}
+			failures.add(domain.ReleasePointerKindAuthorization, 0, domain.ReleaseAuthorizationHandle, err)
+		}
+	}
 	// In-tx checks (flows, schema-URL resolve, IDP immutables, application
 	// writers) can still add to the bag. When nothing in-tx can run, surface
 	// pure-prepare failures without opening a transaction.
@@ -156,7 +180,11 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			return err
 		}
 
-		preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, schemaByHandle, failures)
+		flowSchemas, err := s.withBaseSchemas(ctx, stmts, input, schemaByHandle)
+		if err != nil {
+			return err
+		}
+		preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, flowSchemas, failures)
 		if err != nil {
 			return err
 		}
@@ -236,7 +264,24 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			}
 			content.OAuth = settings
 		}
+		if preparedEmail != nil {
+			settings, err := resolveOrCreateEmailSettings(ctx, stmts, input.ProjectID, preparedEmail)
+			if err != nil {
+				return err
+			}
+			content.Email = settings
+		}
+		if input.Authorization != nil {
+			model, err := resolveOrCreateAuthorizationModel(ctx, stmts, input.ProjectID, input.Authorization.Model)
+			if err != nil {
+				return err
+			}
+			content.Authorization = model
+		}
 
+		if err := s.mergeBase(ctx, stmts, input, &content); err != nil {
+			return err
+		}
 		if err := s.autoPinReferences(ctx, stmts, input.ProjectID, &content); err != nil {
 			return err
 		}
@@ -305,13 +350,15 @@ func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 		policies[i] = domain.BundleShapePolicy{Index: policy.Index, Name: policy.Name}
 	}
 	return domain.BundleShapeInput{
-		Schemas:      schemas,
-		Flows:        flows,
-		IDPs:         idps,
-		Applications: applications,
-		Policies:     policies,
-		HasBranding:  input.Branding != nil,
-		HasOAuth:     input.OAuth != nil,
+		Schemas:          schemas,
+		Flows:            flows,
+		IDPs:             idps,
+		Applications:     applications,
+		Policies:         policies,
+		HasBranding:      input.Branding != nil,
+		HasOAuth:         input.OAuth != nil,
+		HasAuthorization: input.Authorization != nil,
+		HasEmail:         input.Email != nil,
 	}
 }
 
@@ -409,6 +456,12 @@ func (s *releaseService) prepareBundleFlows(
 	failures *BundleValidationError,
 ) ([]*domain.FlowDefinition, error) {
 	bundleFlows := bundleFlowNames(input.FlowDefinitions)
+	// A flow of the config the bundle changes is a target too.
+	for _, pointer := range input.Base {
+		if pointer.Kind == domain.ReleasePointerKindFlowDefinition {
+			bundleFlows[pointer.Handle] = true
+		}
+	}
 	prepared := make([]*domain.FlowDefinition, 0, len(input.FlowDefinitions))
 	for _, flow := range input.FlowDefinitions {
 		if shapeFailed(failures, domain.ReleasePointerKindFlowDefinition, flow.Index) {
@@ -637,6 +690,100 @@ func isBundleResourceFailure(err error) bool {
 	return de.Code != domain.ErrInternal(nil).Code && de.Code != domain.ErrUnavailable().Code
 }
 
+// withBaseSchemas is the schemas a bundled flow names its user schema
+// from: the bundle's own, then the base config's, before the project's
+// newest. A flow sent alone is checked against the schema that serves it.
+func (s *releaseService) withBaseSchemas(
+	ctx context.Context,
+	stmts AllStatements,
+	input BuildReleaseInput,
+	bundleSchemas map[string]*domain.JSONSchema,
+) (map[string]*domain.JSONSchema, error) {
+	if len(input.Base) == 0 {
+		return bundleSchemas, nil
+	}
+	out := maps.Clone(bundleSchemas)
+	if out == nil {
+		out = map[string]*domain.JSONSchema{}
+	}
+	for _, pointer := range input.Base {
+		if pointer.Kind != domain.ReleasePointerKindSchema {
+			continue
+		}
+		if _, ok := out[pointer.Handle]; ok {
+			continue
+		}
+		schema, err := s.builtinBases.GetJSONSchema(ctx, stmts, input.ProjectID, pointer.RevisionID)
+		if err != nil {
+			return nil, mapRevisionLookupError(err, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
+		}
+		out[pointer.Handle] = schema
+	}
+	return out, nil
+}
+
+// mergeBase adds to content every resource of the base config the bundle
+// does not carry, at the revision the base pins, so the release is the whole
+// changed config and not the bundle alone.
+func (s *releaseService) mergeBase(ctx context.Context, stmts AllStatements, input BuildReleaseInput, content *domain.ReleaseContent) error {
+	if len(input.Base) == 0 {
+		return nil
+	}
+	carried, err := content.Pointers()
+	if err != nil {
+		return err
+	}
+	type key struct {
+		kind   domain.ReleasePointerKind
+		handle string
+	}
+	have := make(map[key]bool, len(carried))
+	for _, pointer := range carried {
+		have[key{pointer.Kind, pointer.Handle}] = true
+	}
+	var missing []CreateReleasePointer
+	for _, pointer := range input.Base {
+		if have[key{pointer.Kind, pointer.Handle}] {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindBranding && content.Branding != nil {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindOauth && content.OAuth != nil {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindEmail && content.Email != nil {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindAuthorization && content.Authorization != nil {
+			continue
+		}
+		missing = append(missing, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
+	}
+	base, err := s.loadContentOn(ctx, stmts, input.ProjectID, missing)
+	if err != nil {
+		return err
+	}
+	content.Schemas = append(content.Schemas, base.Schemas...)
+	content.FlowDefinitions = append(content.FlowDefinitions, base.FlowDefinitions...)
+	content.IDPConnections = append(content.IDPConnections, base.IDPConnections...)
+	content.Applications = append(content.Applications, base.Applications...)
+	content.Policies = append(content.Policies, base.Policies...)
+	if base.Branding != nil {
+		content.Branding = base.Branding
+	}
+	if base.OAuth != nil {
+		content.OAuth = base.OAuth
+	}
+	if base.Email != nil {
+		content.Email = base.Email
+	}
+	if base.Authorization != nil {
+		content.Authorization = base.Authorization
+	}
+	return nil
+}
+
 // autoPinReferences adds project revisions for handles named by the bundle
 // but not carried in it. A handle neither holds is left for ValidateRelease.
 // Schema pins run first; IDP needs are collected afterwards so providers
@@ -664,6 +811,17 @@ func (s *releaseService) autoPinReferences(
 	for _, flow := range content.FlowDefinitions {
 		if !included[key{domain.ReleasePointerKindSchema, flow.UserSchema}] {
 			needSchema[flow.UserSchema] = struct{}{}
+		}
+	}
+	// An application's vouch.schema is the schema a vouched user is created
+	// with, so the release pins it as it pins a flow's.
+	for _, application := range content.Applications {
+		doc, err := domain.ParseApplicationDocument(application.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse application")
+		}
+		if doc.Vouch != nil && doc.Vouch.Schema != "" && !included[key{domain.ReleasePointerKindSchema, doc.Vouch.Schema}] {
+			needSchema[doc.Vouch.Schema] = struct{}{}
 		}
 	}
 

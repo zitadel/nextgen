@@ -126,7 +126,7 @@ func TestFlowAuthAttempts_Start_ReturnsAttemptID(t *testing.T) {
 	fake := &fakeAuthAttempts{
 		createAttempt: &domain.AuthAttempt{ProjectID: "proj-1", ID: "att-1"},
 	}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	id, err := flowAttempts.Start(context.Background(), flowengine.CreateAttemptInput{
 		ProjectID: "proj-1",
@@ -163,7 +163,7 @@ func TestFlowAuthAttempts_Usable(t *testing.T) {
 		{name: "read fails", readErr: readFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, attemptDB(t, tc.attempt, tc.readErr), nil, nil)
+			flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, attemptDB(t, tc.attempt, tc.readErr), nil, nil, nil, nil)
 
 			usable, err := flowAttempts.Usable(t.Context(), "proj", "att-1")
 			if tc.readErr != nil {
@@ -181,7 +181,7 @@ func TestFlowAuthAttempts_SubmitIdentifier_HappyPath(t *testing.T) {
 		issueAttempt:  attemptWithUserChallenge("ch-user"),
 		verifyAttempt: attemptWithUserFactor("ch-user", "user-1"),
 	}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	userID, err := flowAttempts.SubmitIdentifier(context.Background(), flowengine.SubmitIdentifierInput{
 		ProjectID:     "proj-1",
@@ -210,7 +210,7 @@ func TestFlowAuthAttempts_SubmitIdentifier_ProofRejectedSurfaces(t *testing.T) {
 		issueAttempt: attemptWithUserChallenge("ch-user"),
 		verifyErr:    domain.ErrAuthAttemptProofRejected(errors.New("no such user")),
 	}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	_, err := flowAttempts.SubmitIdentifier(context.Background(), flowengine.SubmitIdentifierInput{
 		ProjectID:     "proj-1",
@@ -226,7 +226,7 @@ func TestFlowAuthAttempts_SubmitPassword_HappyPath(t *testing.T) {
 		issueAttempt:  attemptWithPasswordChallenge("ch-pw"),
 		verifyAttempt: &domain.AuthAttempt{},
 	}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	err := flowAttempts.SubmitPassword(context.Background(), flowengine.SubmitPasswordInput{
 		ProjectID: "proj-1",
@@ -248,7 +248,7 @@ func TestFlowAuthAttempts_SubmitPassword_ProofRejectedSurfaces(t *testing.T) {
 		issueAttempt: attemptWithPasswordChallenge("ch-pw"),
 		verifyErr:    domain.ErrAuthAttemptProofRejected(errors.New("hash mismatch")),
 	}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	err := flowAttempts.SubmitPassword(context.Background(), flowengine.SubmitPasswordInput{
 		ProjectID: "proj-1",
@@ -277,7 +277,7 @@ func (r *recordingSignupProtection) Consume(_ context.Context, state *flowengine
 func submitRegistration(t *testing.T, protection service.SignupProtection, in flowengine.VerifyChallengeInput) func(context.Context, string) ([]service.UserAction, error) {
 	t.Helper()
 	fake := &fakeAuthAttempts{verifyAttempt: &domain.AuthAttempt{}}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, protection)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, protection, nil, nil)
 	userID, err := flowAttempts.VerifyChallenge(t.Context(), in)
 	require.NoError(t, err)
 	require.Empty(t, userID, "a registration's user is the one bound at issue")
@@ -358,7 +358,7 @@ func TestFlowAuthAttempts_IssueChallenge_Passkey(t *testing.T) {
 	attempt := &domain.AuthAttempt{}
 	attempt.SetPasskeyChallenge(&domain.PasskeyChallenge{Challenge: "Y2hhbGxlbmdl"}).SetID("ch-pk")
 	fake := &fakeAuthAttempts{issueAttempt: attempt}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	out, err := flowAttempts.IssueChallenge(t.Context(), flowengine.IssueChallengeInput{
 		ProjectID: "proj-1",
@@ -394,7 +394,7 @@ func TestFlowAuthAttempts_IssueChallenge_PasskeyRegistration(t *testing.T) {
 		Username:  "alice@example.com",
 	}, true).SetID("ch-reg")
 	fake := &fakeAuthAttempts{issueAttempt: attempt}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	out, err := flowAttempts.IssueChallenge(t.Context(), flowengine.IssueChallengeInput{
 		ProjectID: "proj-1",
@@ -422,7 +422,7 @@ func TestFlowAuthAttempts_IssueChallenge_PasskeyRegistration(t *testing.T) {
 // authenticated comes back.
 func TestFlowAuthAttempts_VerifyChallenge_Passkey(t *testing.T) {
 	fake := &fakeAuthAttempts{verifyAttempt: attemptWithUserFactor("ch-user", "user-1")}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	userID, err := flowAttempts.VerifyChallenge(t.Context(), flowengine.VerifyChallengeInput{
 		ProjectID:   "proj-1",
@@ -439,7 +439,7 @@ func TestFlowAuthAttempts_VerifyChallenge_Passkey(t *testing.T) {
 
 func TestFlowAuthAttempts_VerifyChallenge_RejectionSurfaces(t *testing.T) {
 	fake := &fakeAuthAttempts{verifyErr: domain.ErrAuthAttemptProofRejected(errors.New("bad signature"))}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	_, err := flowAttempts.VerifyChallenge(t.Context(), flowengine.VerifyChallengeInput{
 		Check:       domain.AuthCheckTypePasskey,
@@ -452,7 +452,7 @@ func TestFlowAuthAttempts_VerifyChallenge_RejectionSurfaces(t *testing.T) {
 // service.
 func TestFlowAuthAttempts_UnsupportedChallenge(t *testing.T) {
 	fake := &fakeAuthAttempts{}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	_, err := flowAttempts.IssueChallenge(t.Context(), flowengine.IssueChallengeInput{})
 	require.Error(t, err)
@@ -476,7 +476,7 @@ func TestFlowAuthAttempts_Handoff_HappyPath(t *testing.T) {
 	handedOffAt := time.Unix(1700000000, 0).UTC()
 	attempt := attemptWithHandoff(t, handedOffAt)
 	fake := &fakeAuthAttempts{handoffAttempt: attempt}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	out, err := flowAttempts.Handoff(context.Background(), flowengine.HandoffInput{
 		ProjectID: "proj-1",
@@ -491,7 +491,7 @@ func TestFlowAuthAttempts_Handoff_HappyPath(t *testing.T) {
 
 func TestFlowAuthAttempts_Handoff_NilTokenIsError(t *testing.T) {
 	fake := &fakeAuthAttempts{handoffAttempt: &domain.AuthAttempt{}}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	_, err := flowAttempts.Handoff(context.Background(), flowengine.HandoffInput{
 		ProjectID: "proj-1",
@@ -503,7 +503,7 @@ func TestFlowAuthAttempts_Handoff_NilTokenIsError(t *testing.T) {
 
 func TestFlowAuthAttempts_Handoff_PropagatesServiceError(t *testing.T) {
 	fake := &fakeAuthAttempts{handoffErr: errors.New("boom")}
-	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
+	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil, nil, nil)
 
 	_, err := flowAttempts.Handoff(context.Background(), flowengine.HandoffInput{
 		ProjectID: "proj-1",

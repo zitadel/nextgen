@@ -9,7 +9,6 @@ Always read in this order:
 Start with:
 - [AGENTS.md](AGENTS.md)
 - [apps/api/internal/storage/AGENTS.md](apps/api/internal/storage/AGENTS.md)
-- [e2e/journey/AGENTS.md](e2e/journey/AGENTS.md)
 
 Minting a resource ID? Never write custom ULID/UUID helpers — the canonical
 minting contract lives in

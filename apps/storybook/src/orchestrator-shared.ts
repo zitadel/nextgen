@@ -249,7 +249,7 @@ export async function submit(canvasElement: HTMLElement): Promise<void> {
 }
 
 /**
- * Click a named step action (e.g. `passkey`, `recover`) rather than the primary
+ * Click a named step action (e.g. `passkey`, `send`) rather than the primary
  * submit. The orchestrator renders each action as `<zl-button action="…">`; this
  * clicks its inner native button, the same path a visitor takes, so the mock
  * sees a real `SUBMIT` with that action.

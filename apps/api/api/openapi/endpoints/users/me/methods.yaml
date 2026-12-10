@@ -1,5 +1,6 @@
 get:
   operationId: getMyUser
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: Get my user information
   description: |
@@ -57,6 +58,7 @@ get:
 
 patch:
   operationId: updateMyUser
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: Update my user information
   description: |

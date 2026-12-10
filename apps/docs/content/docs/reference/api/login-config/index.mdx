@@ -1,0 +1,17 @@
+---
+title: Login Config
+description: Read, change and undo how a project's users sign up and sign in, live on every origin of the project.
+---
+
+The login config is one document per project: the user schemas, the flows,
+the branding, the identity providers, the applications and the policies its
+users sign in with. Applying a change makes it live on every origin of the
+project when the call returns; there is no build or deploy step. Each apply
+takes the `version` you read as `expected_version`, so two writers never
+overwrite each other, and undoing goes back one change at a time.
+
+Agents change the login config through the MCP server
+(`/api/v1/mcp`), which also serves the skill that describes each resource.
+A backend or CI calls these operations with the project's secret.
+
+<Operations />

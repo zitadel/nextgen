@@ -4,50 +4,124 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../../components/schemas/errors/auth-approval_required.yaml'
         - $ref: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../../../components/schemas/errors/claim_challenge-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/claim-project_stopped.yaml'
+        - $ref: '../../../../components/schemas/errors/claim-required.yaml'
+        - $ref: '../../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-conflict.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-variables_missing.yaml'
+        - $ref: '../../../../components/schemas/errors/dep-variables_not_secret.yaml'
+        - $ref: '../../../../components/schemas/errors/enc_key-encrypt_failed.yaml'
+        - $ref: '../../../../components/schemas/errors/enc_key-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/var-decryption_failed.yaml'
         - $ref: '../../../../components/schemas/errors/internal.yaml'
+        - $ref: '../../../../components/schemas/errors/tkn-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/rel-login_config_conflict.yaml'
         - $ref: '../../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../../components/schemas/errors/origin-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/origin-kind_conflict.yaml'
         - $ref: '../../../../components/schemas/errors/origin-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/origin-permission_denied.yaml'
         - $ref: '../../../../components/schemas/errors/origin-primary_not_exact.yaml'
+        - $ref: '../../../../components/schemas/errors/proj-already_claimed.yaml'
+        - $ref: '../../../../components/schemas/errors/proj-claim_window_expired.yaml'
         - $ref: '../../../../components/schemas/errors/proj-missing_id.yaml'
         - $ref: '../../../../components/schemas/errors/proj-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
+        - $ref: '../../../../components/schemas/errors/rel-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/enc_key-unknown_alg.yaml'
         - $ref: '../../../../components/schemas/errors/unavailable.yaml'
+        - $ref: '../../../../components/schemas/errors/var-document_too_deep.yaml'
       discriminator:
         propertyName: code
         mapping:
+          auth.approval_required: '../../../../components/schemas/errors/auth-approval_required.yaml'
           auth.csrf_invalid: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
           auth.scope_insufficient: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../../components/schemas/errors/auth-unauthorized.yaml'
+          claim_challenge.invalid: '../../../../components/schemas/errors/claim_challenge-invalid.yaml'
+          claim.project_stopped: '../../../../components/schemas/errors/claim-project_stopped.yaml'
+          claim.required: '../../../../components/schemas/errors/claim-required.yaml'
+          enc_key.decrypt_failed: '../../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
+          dep.conflict: '../../../../components/schemas/errors/dep-conflict.yaml'
+          dep.invalid: '../../../../components/schemas/errors/dep-invalid.yaml'
+          dep.not_found: '../../../../components/schemas/errors/dep-not_found.yaml'
+          dep.variables_missing: '../../../../components/schemas/errors/dep-variables_missing.yaml'
+          dep.variables_not_secret: '../../../../components/schemas/errors/dep-variables_not_secret.yaml'
+          enc_key.encrypt_failed: '../../../../components/schemas/errors/enc_key-encrypt_failed.yaml'
+          enc_key.not_found: '../../../../components/schemas/errors/enc_key-not_found.yaml'
           evt.invalid: '../../../../components/schemas/errors/evt-invalid.yaml'
+          var.decryption_failed: '../../../../components/schemas/errors/var-decryption_failed.yaml'
           internal: '../../../../components/schemas/errors/internal.yaml'
+          tkn.invalid: '../../../../components/schemas/errors/tkn-invalid.yaml'
+          rel.login_config_conflict: '../../../../components/schemas/errors/rel-login_config_conflict.yaml'
           not_implemented: '../../../../components/schemas/errors/not_implemented.yaml'
           origin.invalid: '../../../../components/schemas/errors/origin-invalid.yaml'
           origin.kind_conflict: '../../../../components/schemas/errors/origin-kind_conflict.yaml'
           origin.not_found: '../../../../components/schemas/errors/origin-not_found.yaml'
           origin.permission_denied: '../../../../components/schemas/errors/origin-permission_denied.yaml'
           origin.primary_not_exact: '../../../../components/schemas/errors/origin-primary_not_exact.yaml'
+          proj.already_claimed: '../../../../components/schemas/errors/proj-already_claimed.yaml'
+          proj.claim_window_expired: '../../../../components/schemas/errors/proj-claim_window_expired.yaml'
           proj.missing_id: '../../../../components/schemas/errors/proj-missing_id.yaml'
           proj.not_found: '../../../../components/schemas/errors/proj-not_found.yaml'
+          proj.origin_not_allowed: '../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
+          rel.not_found: '../../../../components/schemas/errors/rel-not_found.yaml'
+          rel.revoked: '../../../../components/schemas/errors/rel-revoked.yaml'
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
+          enc_key.unknown_alg: '../../../../components/schemas/errors/enc_key-unknown_alg.yaml'
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
+          var.document_too_deep: '../../../../components/schemas/errors/var-document_too_deep.yaml'
     examples:
+      auth.approval_required:
+        $ref: '../../../../components/examples/errors/auth-approval_required.yaml'
       auth.csrf_invalid:
         $ref: '../../../../components/examples/errors/auth-csrf_invalid.yaml'
       auth.scope_insufficient:
         $ref: '../../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../../components/examples/errors/auth-unauthorized.yaml'
+      claim_challenge.invalid:
+        $ref: '../../../../components/examples/errors/claim_challenge-invalid.yaml'
+      claim.project_stopped:
+        $ref: '../../../../components/examples/errors/claim-project_stopped.yaml'
+      claim.required:
+        $ref: '../../../../components/examples/errors/claim-required.yaml'
+      enc_key.decrypt_failed:
+        $ref: '../../../../components/examples/errors/enc_key-decrypt_failed.yaml'
+      dep.conflict:
+        $ref: '../../../../components/examples/errors/dep-conflict.yaml'
+      dep.invalid:
+        $ref: '../../../../components/examples/errors/dep-invalid.yaml'
+      dep.not_found:
+        $ref: '../../../../components/examples/errors/dep-not_found.yaml'
+      dep.variables_missing:
+        $ref: '../../../../components/examples/errors/dep-variables_missing.yaml'
+      dep.variables_not_secret:
+        $ref: '../../../../components/examples/errors/dep-variables_not_secret.yaml'
+      enc_key.encrypt_failed:
+        $ref: '../../../../components/examples/errors/enc_key-encrypt_failed.yaml'
+      enc_key.not_found:
+        $ref: '../../../../components/examples/errors/enc_key-not_found.yaml'
       evt.invalid:
         $ref: '../../../../components/examples/errors/evt-invalid.yaml'
+      var.decryption_failed:
+        $ref: '../../../../components/examples/errors/var-decryption_failed.yaml'
       internal:
         $ref: '../../../../components/examples/errors/internal.yaml'
+      tkn.invalid:
+        $ref: '../../../../components/examples/errors/tkn-invalid.yaml'
+      rel.login_config_conflict:
+        $ref: '../../../../components/examples/errors/rel-login_config_conflict.yaml'
       not_implemented:
         $ref: '../../../../components/examples/errors/not_implemented.yaml'
       origin.invalid:
@@ -60,11 +134,25 @@ content:
         $ref: '../../../../components/examples/errors/origin-permission_denied.yaml'
       origin.primary_not_exact:
         $ref: '../../../../components/examples/errors/origin-primary_not_exact.yaml'
+      proj.already_claimed:
+        $ref: '../../../../components/examples/errors/proj-already_claimed.yaml'
+      proj.claim_window_expired:
+        $ref: '../../../../components/examples/errors/proj-claim_window_expired.yaml'
       proj.missing_id:
         $ref: '../../../../components/examples/errors/proj-missing_id.yaml'
       proj.not_found:
         $ref: '../../../../components/examples/errors/proj-not_found.yaml'
+      proj.origin_not_allowed:
+        $ref: '../../../../components/examples/errors/proj-origin_not_allowed.yaml'
+      rel.not_found:
+        $ref: '../../../../components/examples/errors/rel-not_found.yaml'
+      rel.revoked:
+        $ref: '../../../../components/examples/errors/rel-revoked.yaml'
       req.invalid:
         $ref: '../../../../components/examples/errors/req-invalid.yaml'
+      enc_key.unknown_alg:
+        $ref: '../../../../components/examples/errors/enc_key-unknown_alg.yaml'
       unavailable:
         $ref: '../../../../components/examples/errors/unavailable.yaml'
+      var.document_too_deep:
+        $ref: '../../../../components/examples/errors/var-document_too_deep.yaml'

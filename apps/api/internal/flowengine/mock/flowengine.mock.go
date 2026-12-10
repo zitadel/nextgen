@@ -183,6 +183,45 @@ func (c *MockAuthAttemptServiceHandoffCall) DoAndReturn(f func(context.Context, 
 	return c
 }
 
+// HasTOTP mocks base method.
+func (m *MockAuthAttemptService) HasTOTP(ctx context.Context, projectID, userID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasTOTP", ctx, projectID, userID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasTOTP indicates an expected call of HasTOTP.
+func (mr *MockAuthAttemptServiceMockRecorder) HasTOTP(ctx, projectID, userID any) *MockAuthAttemptServiceHasTOTPCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasTOTP", reflect.TypeOf((*MockAuthAttemptService)(nil).HasTOTP), ctx, projectID, userID)
+	return &MockAuthAttemptServiceHasTOTPCall{Call: call}
+}
+
+// MockAuthAttemptServiceHasTOTPCall wrap *gomock.Call
+type MockAuthAttemptServiceHasTOTPCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthAttemptServiceHasTOTPCall) Return(arg0 bool, arg1 error) *MockAuthAttemptServiceHasTOTPCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthAttemptServiceHasTOTPCall) Do(f func(context.Context, string, string) (bool, error)) *MockAuthAttemptServiceHasTOTPCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthAttemptServiceHasTOTPCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAuthAttemptServiceHasTOTPCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // IssueChallenge mocks base method.
 func (m *MockAuthAttemptService) IssueChallenge(ctx context.Context, in flowengine.IssueChallengeInput) (flowengine.IssuedChallenge, error) {
 	m.ctrl.T.Helper()
@@ -619,18 +658,18 @@ func (c *MockSSOIdentityServiceCreateLinkedCall) DoAndReturn(f func(context.Cont
 }
 
 // FindUniqueOwner mocks base method.
-func (m *MockSSOIdentityService) FindUniqueOwner(ctx context.Context, projectID, userSchemaURL, attribute string, value any) (string, error) {
+func (m *MockSSOIdentityService) FindUniqueOwner(ctx context.Context, projectID, userSchemaURL, connectionID, attribute string, value any) (string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "FindUniqueOwner", ctx, projectID, userSchemaURL, attribute, value)
+	ret := m.ctrl.Call(m, "FindUniqueOwner", ctx, projectID, userSchemaURL, connectionID, attribute, value)
 	ret0, _ := ret[0].(string)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // FindUniqueOwner indicates an expected call of FindUniqueOwner.
-func (mr *MockSSOIdentityServiceMockRecorder) FindUniqueOwner(ctx, projectID, userSchemaURL, attribute, value any) *MockSSOIdentityServiceFindUniqueOwnerCall {
+func (mr *MockSSOIdentityServiceMockRecorder) FindUniqueOwner(ctx, projectID, userSchemaURL, connectionID, attribute, value any) *MockSSOIdentityServiceFindUniqueOwnerCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindUniqueOwner", reflect.TypeOf((*MockSSOIdentityService)(nil).FindUniqueOwner), ctx, projectID, userSchemaURL, attribute, value)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindUniqueOwner", reflect.TypeOf((*MockSSOIdentityService)(nil).FindUniqueOwner), ctx, projectID, userSchemaURL, connectionID, attribute, value)
 	return &MockSSOIdentityServiceFindUniqueOwnerCall{Call: call}
 }
 
@@ -646,13 +685,13 @@ func (c *MockSSOIdentityServiceFindUniqueOwnerCall) Return(userID string, err er
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockSSOIdentityServiceFindUniqueOwnerCall) Do(f func(context.Context, string, string, string, any) (string, error)) *MockSSOIdentityServiceFindUniqueOwnerCall {
+func (c *MockSSOIdentityServiceFindUniqueOwnerCall) Do(f func(context.Context, string, string, string, string, any) (string, error)) *MockSSOIdentityServiceFindUniqueOwnerCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockSSOIdentityServiceFindUniqueOwnerCall) DoAndReturn(f func(context.Context, string, string, string, any) (string, error)) *MockSSOIdentityServiceFindUniqueOwnerCall {
+func (c *MockSSOIdentityServiceFindUniqueOwnerCall) DoAndReturn(f func(context.Context, string, string, string, string, any) (string, error)) *MockSSOIdentityServiceFindUniqueOwnerCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

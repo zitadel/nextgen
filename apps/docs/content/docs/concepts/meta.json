@@ -3,9 +3,7 @@
   "pages": [
     "project-team-user",
     "access-and-memberships",
-    "repo-config",
-    "releases-and-deployments",
-    "origins-and-previews",
+    "agent-authority",
     "flows-and-schemas",
     "policies",
     "sessions-auth-attempts",

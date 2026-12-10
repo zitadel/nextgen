@@ -24,6 +24,29 @@ type FlowSSORedirectIssuer struct {
 	// httpClient is the hardened egress client; discovery fetches a
 	// tenant-authored URL (ADR 061).
 	httpClient *http.Client
+	// teams serves teams' own connections, which no release pins; nil, none
+	// is found.
+	teams *TeamConnectionService
+}
+
+// WithTeamConnections lets the issuer start sign-ins through teams' own
+// connections, at their newest revision.
+func (i *FlowSSORedirectIssuer) WithTeamConnections(teams *TeamConnectionService) *FlowSSORedirectIssuer {
+	i.teams = teams
+	return i
+}
+
+// ssoConnection is the revision a sign-in through slug uses: a team's own
+// connection's newest one while it is live, else the one the request's
+// release pins.
+func ssoConnection(ctx context.Context, connections IDPConnectionService, teams *TeamConnectionService, projectID, slug string) (*domain.IDPConnection, error) {
+	if !domain.IsTeamConnectionSlug(slug) {
+		return pinnedIDPConnection(ctx, connections, projectID, slug)
+	}
+	if teams == nil {
+		return nil, domain.ErrIDPConnectionNotFound()
+	}
+	return teams.LiveConnection(ctx, projectID, slug)
 }
 
 func NewFlowSSORedirectIssuer(connections IDPConnectionService, attempts AuthAttemptService, keys KeyService, variables VariableService, httpClient *http.Client) *FlowSSORedirectIssuer {
@@ -33,7 +56,7 @@ func NewFlowSSORedirectIssuer(connections IDPConnectionService, attempts AuthAtt
 var _ flowengine.SSORedirectIssuer = (*FlowSSORedirectIssuer)(nil)
 
 func (i *FlowSSORedirectIssuer) Issue(ctx context.Context, in flowengine.IssueSSORedirectInput) (flowengine.SSORedirectOutput, error) {
-	connection, err := pinnedIDPConnection(ctx, i.connections, in.ProjectID, in.ProviderSlug)
+	connection, err := ssoConnection(ctx, i.connections, i.teams, in.ProjectID, in.ProviderSlug)
 	if err != nil {
 		return flowengine.SSORedirectOutput{}, err
 	}
@@ -128,21 +151,30 @@ func plainVariable(ctx context.Context, variables VariableService, projectID, de
 	return value, nil
 }
 
-// secretVariable is the decrypted string of a secret variable. A missing
+// secretVariable is the decrypted string of a secret variable, read live
+// rather than from the set the deployment froze: setVariables rotates a
+// secret at once, and an undo never brings a replaced one back. A missing
 // name or a plain value returns an empty string. A decrypt failure is
 // [domain.ErrFailedToDecryptVariable], as [VariableService.GetDecryptedVariables]
 // reports one.
-func secretVariable(ctx context.Context, variables VariableService, decrypter crypto.Decrypter, projectID, deploymentID, name string) (string, error) {
-	variable, err := ssoVariable(ctx, variables, projectID, deploymentID, name)
-	if err != nil || variable == nil || !variable.IsSecret {
+func secretVariable(ctx context.Context, variables VariableService, projectID, deploymentID, name string) (string, error) {
+	if deploymentID == "" {
+		return "", domain.ErrReleaseNotDeployed(nil)
+	}
+	// Every deployment serves the primary kind: previews are gone.
+	kind := domain.DeploymentOriginKindPrimary
+	read, err := variables.GetDecryptedVariables(ctx, domain.VariableOwner{ProjectID: projectID}, &kind, name)
+	if err != nil {
 		return "", err
 	}
-	plain, err := variable.GetDecryptedValue(decrypter)
-	if err != nil {
-		return "", domain.ErrFailedToDecryptVariable(err).WithDetails(map[string]any{"name": name})
+	for _, variable := range read {
+		if variable.Name != name || !variable.IsSecret {
+			continue
+		}
+		value, _ := variable.Value.(string)
+		return value, nil
 	}
-	value, _ := plain.(string)
-	return value, nil
+	return "", nil
 }
 
 // sealedDeploymentID is the deployment the request sealed, empty when the

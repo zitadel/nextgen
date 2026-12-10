@@ -1,0 +1,24 @@
+type: object
+description: The approval a rule that asks opens; present only for `ask`.
+required:
+  - approval_id
+  - url
+  - required
+  - given
+properties:
+  approval_id:
+    type: string
+    description: The approval ID (`apv_<opaque>`).
+    example: apv_01JD3B7K2M9P4R6T8V0X2Z4C6E
+  url:
+    type: string
+    format: uri
+    description: The approval page on Zitadel, where an approver signs in and answers.
+  required:
+    type: integer
+    minimum: 1
+    description: How many people must approve.
+  given:
+    type: integer
+    minimum: 0
+    description: How many have approved so far.

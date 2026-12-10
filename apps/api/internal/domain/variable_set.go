@@ -60,6 +60,24 @@ func NewVariableSet(projectID string, vars []*Variable) (*VariableSet, error) {
 	}, nil
 }
 
+// WithoutSecrets is the set with every secret left out. A deployment freezes
+// only plain values: a secret is read live where a request uses it, so
+// setVariables rotates it at once and an undo never brings a replaced one
+// back.
+func (s *VariableSet) WithoutSecrets() (*VariableSet, error) {
+	entries := make([]VariableSetEntry, 0, len(s.Entries))
+	for _, entry := range s.Entries {
+		if !entry.IsSecret {
+			entries = append(entries, entry)
+		}
+	}
+	hash, err := variableSetHash(entries)
+	if err != nil {
+		return nil, err
+	}
+	return &VariableSet{ProjectID: s.ProjectID, Hash: hash, Entries: entries}, nil
+}
+
 // Variables returns the set the way a read of its project would, keyed by
 // name, so a set can feed [ReplaceVariables] and [Variables.DecryptAll] like
 // live variables do. Kind is left at its zero value: a set is resolved and

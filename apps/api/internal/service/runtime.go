@@ -120,6 +120,11 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the project")
 	}
+	// A stopped project serves nothing, on any origin or none
+	// (docs/design/api/on-ramp.md §1).
+	if err := project.CheckRunning(r.now()); err != nil {
+		return nil, err
+	}
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
 		return r.resolutionForDefault(ctx, project, "")
@@ -142,12 +147,11 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 	if dep != nil {
 		return r.finish(ctx, project, matched.origin, matched.pattern, "origin", dep)
 	}
-	message := "nothing is deployed to " + matched.origin + "; run zitadel deploy"
+	message := "the project has no login config live on " + matched.origin + "; apply one with applyLoginConfig"
 	if matched.pattern == "" {
-		// A loopback origin the project does not list: no deployment can name
-		// it until it is a primary origin.
-		message = "nothing is deployed to " + matched.origin + "; add it with zitadel origin add " +
-			matched.origin + " --kind primary, then run zitadel deploy"
+		// A loopback origin the project does not list: no login config is
+		// live on it until it is a primary origin.
+		message = "the project does not list " + matched.origin + "; add it with addProjectOrigin (kind primary), and its login config is live there at once"
 	}
 	return nil, domain.ErrReleaseNotDeployed(map[string]string{"origin": matched.origin}).
 		WithMessage(message)
@@ -246,6 +250,10 @@ func (r *RuntimeResolver) isOwnOrigin(origin string) bool {
 // lists it if any. A preview pattern admits nothing else by itself: the
 // preview row for the exact URL does.
 func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, origin string) (*matchedOrigin, error) {
+	// A project whose claim window ended unclaimed signs nobody in.
+	if err := project.CheckRunning(r.now()); err != nil {
+		return nil, err
+	}
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
 		return nil, nil
@@ -273,13 +281,13 @@ func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, ori
 	if err != nil {
 		if isNoRowFound(err) {
 			return nil, domain.ErrProjectPreviewNotLive(map[string]string{"origin": normalized}).
-				WithMessage("no live preview for " + normalized + "; run zitadel preview on this branch")
+				WithMessage("no live preview for " + normalized + "")
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the preview")
 	}
 	if row.Expired(r.now()) {
 		return nil, domain.ErrProjectPreviewNotLive(map[string]string{"origin": normalized}).
-			WithMessage("no live preview for " + normalized + "; run zitadel preview on this branch")
+			WithMessage("no live preview for " + normalized + "")
 	}
 	return &matchedOrigin{origin: normalized, pattern: entry.Pattern}, nil
 }

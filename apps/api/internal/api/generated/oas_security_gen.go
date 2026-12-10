@@ -13,8 +13,20 @@ import (
 
 // SecurityHandler is handler for security parameters.
 type SecurityHandler interface {
+	// HandleClientBasic handles clientBasic security.
+	// HTTP Basic authentication as one of an API's clients: the client's `client_id` as the user name and
+	// its client secret as the password, as at the token endpoint. The client must be listed in the API's
+	// `clients` in the application document. A wrong or unknown client answers `401` with code
+	// `dec.client_unauthorized`.
+	HandleClientBasic(ctx context.Context, operationName OperationName, t ClientBasic) (context.Context, error)
 	// HandleOAuth2 handles oauth2 security.
 	HandleOAuth2(ctx context.Context, operationName OperationName, t OAuth2) (context.Context, error)
+	// HandleProjectBearer handles projectBearer security.
+	// An access token that the approval's project issued to the person who answers, the way the approval
+	// page signs them in through the project's own issuer. Each answer checks that the person signed in
+	// with a passkey with user verification, or through the company's identity provider, in the last five
+	// minutes.
+	HandleProjectBearer(ctx context.Context, operationName OperationName, t ProjectBearer) (context.Context, error)
 	// HandleSessionCookie handles sessionCookie security.
 	// The session cookie issued at session creation or superseding handoff exchange.
 	//
@@ -50,6 +62,36 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 	return "", false
 }
 
+// operationRolesClientBasic is a private map storing roles per operation.
+var operationRolesClientBasic = map[string][]string{
+	CheckRelationOperation:   []string{},
+	GetDecisionOperation:     []string{},
+	ReportOutcomeOperation:   []string{},
+	RequestDecisionOperation: []string{},
+	VouchFlowOperation:       []string{},
+}
+
+// GetRolesForClientBasic returns the required roles for the given operation.
+//
+// This is useful for authorization scenarios where you need to know which roles
+// are required for an operation.
+//
+// Example:
+//
+//	requiredRoles := GetRolesForClientBasic(AddPetOperation)
+//
+// Returns nil if the operation has no role requirements or if the operation is unknown.
+func GetRolesForClientBasic(operation string) []string {
+	roles, ok := operationRolesClientBasic[operation]
+	if !ok {
+		return nil
+	}
+	// Return a copy to prevent external modification
+	result := make([]string, len(roles))
+	copy(result, roles)
+	return result
+}
+
 // oauth2ScopesOAuth2 is a private map storing OAuth2 scopes per operation.
 var oauth2ScopesOAuth2 = map[string][]string{
 	AcceptInvitationOperation: []string{
@@ -58,8 +100,8 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	AddProjectOriginOperation: []string{
 		"origin.write",
 	},
-	BuildReleaseOperation: []string{
-		"release.write",
+	ApplyLoginConfigOperation: []string{
+		"login_config.write",
 	},
 	CancelInvitationOperation: []string{
 		"grant.delete",
@@ -76,8 +118,8 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateAuthAttemptHandoffOperation: []string{
 		"auth_attempt.write",
 	},
-	CreateDeploymentOperation: []string{
-		"deployment.write",
+	CreateDestinationOperation: []string{
+		"destination.write",
 	},
 	CreateGrantOperation: []string{
 		"grant.create",
@@ -93,9 +135,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	CreateProjectClaimOperation: []string{
 		"project.write",
-	},
-	CreateReleaseOperation: []string{
-		"release.write",
 	},
 	CreateSessionOperation: []string{
 		"session.write",
@@ -114,6 +153,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	DeactivateTeamOperation: []string{
 		"team.delete",
+	},
+	DeleteDestinationOperation: []string{
+		"destination.delete",
 	},
 	DeleteGrantOperation: []string{
 		"grant.delete",
@@ -142,11 +184,17 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetAuthAttemptOperation: []string{
 		"auth_attempt.read",
 	},
+	GetAuthorizationModelOperation: []string{
+		"authorization.read",
+	},
 	GetBrandingOperation: []string{
 		"branding.read",
 	},
-	GetDeploymentOperation: []string{
-		"deployment.read",
+	GetDelegationOperation: []string{
+		"delegation.read",
+	},
+	GetDestinationOperation: []string{
+		"destination.read",
 	},
 	GetEventOperation: []string{
 		"events.read",
@@ -165,6 +213,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetInvitationOperation: []string{
 		"grant.read",
+	},
+	GetLoginConfigOperation: []string{
+		"login_config.read",
 	},
 	GetMyPasswordStateOperation: []string{
 		"user.read",
@@ -190,9 +241,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetProjectClaimStatusOperation: []string{
 		"project.write",
 	},
-	GetReleaseOperation: []string{
-		"release.read",
-	},
 	GetSchemaOperation: []string{
 		"schema.read",
 	},
@@ -201,6 +249,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetTeamOperation: []string{
 		"team.read",
+	},
+	GetTeamConnectionOperation: []string{
+		"idp.read",
+	},
+	GetTeamTrustedIssuerOperation: []string{
+		"idp.read",
 	},
 	GetUserOperation: []string{
 		"user.read",
@@ -211,15 +265,20 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetVariableOperation: []string{
 		"variable.read",
 	},
+	ImportUsersOperation: []string{
+		"user.write",
+	},
 	ListBrandingOperation: []string{
 		"branding.read",
 	},
-	ListDeploymentVariablesOperation: []string{
-		"deployment.read",
-		"variable.read",
+	ListDelegationsOperation: []string{
+		"delegation.read",
 	},
-	ListDeploymentsOperation: []string{
-		"deployment.read",
+	ListDestinationsOperation: []string{
+		"destination.read",
+	},
+	ListDevMessagesOperation: []string{
+		"dev_inbox.read",
 	},
 	ListEventsOperation: []string{
 		"events.read",
@@ -263,12 +322,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListProjectMembersOperation: []string{
 		"project.write",
 	},
-	ListProjectPreviewsOperation: []string{
-		"deployment.read",
-	},
-	ListReleasesOperation: []string{
-		"release.read",
-	},
 	ListSchemasOperation: []string{
 		"schema.read",
 	},
@@ -288,24 +341,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	LookupInvitationOperation: []string{
 		"grant.read",
 	},
-	PublishApplicationOperation: []string{
-		"application.write",
-	},
-	PublishBrandingOperation: []string{
-		"branding.write",
-	},
-	PublishFlowDefinitionOperation: []string{
-		"flow_definition.write",
-	},
-	PublishIdpOperation: []string{
-		"idp.write",
-	},
-	PublishPolicyOperation: []string{
-		"policy.write",
-	},
-	PublishSchemaOperation: []string{
-		"schema.write",
-	},
 	QueryApplicationsOperation: []string{
 		"application.read",
 	},
@@ -317,6 +352,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	QueryProjectsOperation: []string{
 		"project.write",
+	},
+	QueryRelationsOperation: []string{
+		"authorization.read",
 	},
 	QuerySessionsOperation: []string{
 		"session.read",
@@ -333,14 +371,11 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RemoveProjectOriginOperation: []string{
 		"origin.delete",
 	},
-	RemoveProjectPreviewOperation: []string{
-		"deployment.write",
+	RevokeDelegationOperation: []string{
+		"delegation.delete",
 	},
 	RevokeMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.delete",
-	},
-	RevokeReleaseOperation: []string{
-		"release.write",
 	},
 	RevokeSessionOperation: []string{
 		"session.delete",
@@ -348,20 +383,26 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RevokeUserConsentsOperation: []string{
 		"user.write",
 	},
-	RollbackDeploymentOperation: []string{
-		"deployment.write",
-	},
 	RotateApplicationClientSecretOperation: []string{
 		"application.write",
 	},
 	SearchOperation: []string{
 		"project.write",
 	},
+	SetTeamConnectionOperation: []string{
+		"idp.write",
+	},
+	SetTeamTrustedIssuerOperation: []string{
+		"idp.write",
+	},
 	SetUserPasswordOperation: []string{
 		"user.set_password",
 	},
 	SetVariablesOperation: []string{
 		"variable.write",
+	},
+	UndoLoginConfigOperation: []string{
+		"login_config.write",
 	},
 	UpdateMyUserOperation: []string{
 		"user.write",
@@ -377,6 +418,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	VerifyAuthAttemptChallengeOperation: []string{
 		"auth_attempt.write",
+	},
+	WriteRelationsOperation: []string{
+		"authorization.write",
 	},
 }
 
@@ -402,33 +446,64 @@ func GetOAuth2ScopesForOAuth2(operation string) []string {
 	return result
 }
 
+// operationRolesProjectBearer is a private map storing roles per operation.
+var operationRolesProjectBearer = map[string][]string{
+	ApproveOperation:     []string{},
+	DeclineOperation:     []string{},
+	GetApprovalOperation: []string{},
+}
+
+// GetRolesForProjectBearer returns the required roles for the given operation.
+//
+// This is useful for authorization scenarios where you need to know which roles
+// are required for an operation.
+//
+// Example:
+//
+//	requiredRoles := GetRolesForProjectBearer(AddPetOperation)
+//
+// Returns nil if the operation has no role requirements or if the operation is unknown.
+func GetRolesForProjectBearer(operation string) []string {
+	roles, ok := operationRolesProjectBearer[operation]
+	if !ok {
+		return nil
+	}
+	// Return a copy to prevent external modification
+	result := make([]string, len(roles))
+	copy(result, roles)
+	return result
+}
+
 // operationRolesSessionCookie is a private map storing roles per operation.
 var operationRolesSessionCookie = map[string][]string{
 	AcceptInvitationOperation:            []string{},
 	AddProjectOriginOperation:            []string{},
 	CancelInvitationOperation:            []string{},
 	CompleteProjectClaimOperation:        []string{},
-	CreateDeploymentOperation:            []string{},
+	CreateDestinationOperation:           []string{},
 	CreateGrantOperation:                 []string{},
 	CreateInvitationOperation:            []string{},
 	CreateMyPersonalAccessTokenOperation: []string{},
 	CreateTeamOperation:                  []string{},
 	CreateTeamMembershipOperation:        []string{},
 	CreateUserOperation:                  []string{},
+	DeleteDestinationOperation:           []string{},
 	DeleteGrantOperation:                 []string{},
 	DeleteTeamMembershipOperation:        []string{},
 	DeleteUserOperation:                  []string{},
 	EvaluatePolicyOperation:              []string{},
 	GetApplicationOperation:              []string{},
 	GetApplicationRevisionOperation:      []string{},
+	GetAuthorizationModelOperation:       []string{},
 	GetBrandingOperation:                 []string{},
-	GetDeploymentOperation:               []string{},
+	GetDestinationOperation:              []string{},
 	GetEventOperation:                    []string{},
 	GetFlowDefinitionOperation:           []string{},
 	GetGrantOperation:                    []string{},
 	GetIdpOperation:                      []string{},
 	GetIdpRevisionOperation:              []string{},
 	GetInvitationOperation:               []string{},
+	GetLoginConfigOperation:              []string{},
 	GetMyPasswordStateOperation:          []string{},
 	GetMySessionOperation:                []string{},
 	GetMySessionCsrfTokenOperation:       []string{},
@@ -438,14 +513,16 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPolicyOperation:                   []string{},
 	GetPolicyRevisionOperation:           []string{},
 	GetProjectOperation:                  []string{},
-	GetReleaseOperation:                  []string{},
 	GetSchemaOperation:                   []string{},
 	GetTeamOperation:                     []string{},
+	GetTeamConnectionOperation:           []string{},
+	GetTeamTrustedIssuerOperation:        []string{},
 	GetUserOperation:                     []string{},
 	GetUserPasswordStateOperation:        []string{},
 	GetVariableOperation:                 []string{},
 	ListBrandingOperation:                []string{},
-	ListDeploymentsOperation:             []string{},
+	ListDestinationsOperation:            []string{},
+	ListDevMessagesOperation:             []string{},
 	ListEventsOperation:                  []string{},
 	ListFlowDefinitionsOperation:         []string{},
 	ListInvitationsOperation:             []string{},
@@ -459,7 +536,6 @@ var operationRolesSessionCookie = map[string][]string{
 	ListPoliciesOperation:                []string{},
 	ListPolicyRevisionsOperation:         []string{},
 	ListProjectMembersOperation:          []string{},
-	ListReleasesOperation:                []string{},
 	ListSchemasOperation:                 []string{},
 	ListUserIdentityLinksOperation:       []string{},
 	ListUserPasskeysOperation:            []string{},
@@ -469,6 +545,7 @@ var operationRolesSessionCookie = map[string][]string{
 	QueryApplicationsOperation:           []string{},
 	QueryGrantsOperation:                 []string{},
 	QueryIdpsOperation:                   []string{},
+	QueryRelationsOperation:              []string{},
 	QueryTeamsOperation:                  []string{},
 	QueryUsersOperation:                  []string{},
 	RejectInvitationOperation:            []string{},
@@ -477,13 +554,14 @@ var operationRolesSessionCookie = map[string][]string{
 	RevokeMyConsentsOperation:            []string{},
 	RevokeMyPersonalAccessTokenOperation: []string{},
 	RevokeMySessionOperation:             []string{},
-	RevokeReleaseOperation:               []string{},
-	RollbackDeploymentOperation:          []string{},
 	SearchOperation:                      []string{},
+	SetTeamConnectionOperation:           []string{},
+	SetTeamTrustedIssuerOperation:        []string{},
 	UpdateMyUserOperation:                []string{},
 	UpdateProjectOperation:               []string{},
 	UpdateTeamOperation:                  []string{},
 	UpdateUserOperation:                  []string{},
+	WriteRelationsOperation:              []string{},
 }
 
 // GetRolesForSessionCookie returns the required roles for the given operation.
@@ -507,6 +585,27 @@ func GetRolesForSessionCookie(operation string) []string {
 	return result
 }
 
+func (s *Server) securityClientBasic(ctx context.Context, operationName OperationName, req *http.Request) (context.Context, bool, error) {
+	var t ClientBasic
+	if _, ok := findAuthorization(req.Header, "Basic"); !ok {
+		return ctx, false, nil
+	}
+	username, password, ok := req.BasicAuth()
+	if !ok {
+		return nil, false, errors.New("invalid basic auth")
+	}
+	t.Username = username
+	t.Password = password
+	t.Roles = operationRolesClientBasic[operationName]
+	rctx, err := s.sec.HandleClientBasic(ctx, operationName, t)
+	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
+		return nil, false, nil
+	} else if err != nil {
+		return nil, false, err
+	}
+	return rctx, true, err
+}
+
 func (s *Server) securityOAuth2(ctx context.Context, operationName OperationName, req *http.Request) (context.Context, bool, error) {
 	var t OAuth2
 	token, ok := findAuthorization(req.Header, "Bearer")
@@ -516,6 +615,23 @@ func (s *Server) securityOAuth2(ctx context.Context, operationName OperationName
 	t.Token = token
 	t.Scopes = oauth2ScopesOAuth2[operationName]
 	rctx, err := s.sec.HandleOAuth2(ctx, operationName, t)
+	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
+		return nil, false, nil
+	} else if err != nil {
+		return nil, false, err
+	}
+	return rctx, true, err
+}
+
+func (s *Server) securityProjectBearer(ctx context.Context, operationName OperationName, req *http.Request) (context.Context, bool, error) {
+	var t ProjectBearer
+	token, ok := findAuthorization(req.Header, "Bearer")
+	if !ok {
+		return ctx, false, nil
+	}
+	t.Token = token
+	t.Roles = operationRolesProjectBearer[operationName]
+	rctx, err := s.sec.HandleProjectBearer(ctx, operationName, t)
 	if errors.Is(err, ogenerrors.ErrSkipServerSecurity) {
 		return nil, false, nil
 	} else if err != nil {

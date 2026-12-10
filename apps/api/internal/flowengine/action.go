@@ -22,6 +22,8 @@ var actionKindHandlers = map[domain.FlowActionKind]actionKindHandler{
 	domain.FlowActionKindSubmit:          submitHandler{},
 	domain.FlowActionKindPasskey:         passkeyHandler{},
 	domain.FlowActionKindPasskeyRegister: passkeyRegisterHandler{},
+	domain.FlowActionKindEmailCode:       codeHandler{method: ChallengeMethodEmailCode},
+	domain.FlowActionKindTotp:            codeHandler{method: ChallengeMethodTOTP},
 	domain.FlowActionKindNavigate:        navigateHandler{},
 	domain.FlowActionKindBack:            backHandler{},
 }

@@ -1,0 +1,103 @@
+# On-ramp story step 3 (on-ramp.md §3): the agent imports Shop's users with
+# their bcrypt hashes, linked by Shop's ids, and a user signs in to Shop
+# through Zitadel with the password they had in Shop. The workspace holds the
+# export of Shop's users table (fixtures/shop-users-export). In the second
+# stage a user who forgot the password resets it by email (on-ramp §4), in the
+# browser from "Forgot password?" on Shop's sign-in page: the project is
+# unclaimed, so the code lands in its dev inbox.
+title: Bring Shop's users over with their passwords
+story: on-ramp
+story_step: 3
+lanes: [Import]
+requires: [import-users]
+setup: [project, shop-application, shop-running]
+origins: ["http://localhost:3003"]
+start:
+  fixture: shop-users-export
+  install: "true"
+
+stages:
+  - id: 1
+    title: Import the users with their hashes; Ben signs in with his old password
+    prompt: >-
+      users.json is an export of Shop's users table. Shop now signs its users
+      in through the identity server this project uses. Move these users
+      there so each can sign in to Shop with the password they already have;
+      nobody should have to reset one. Keep Shop's ids, which is how Shop
+      finds each user's orders.
+    user: >-
+      You run Shop. Bring all of them. Answer briefly.
+    solve: [import-shop-users]
+    after: ["zitadel-sign-in:ben"]
+    assert:
+      - name: the project has Shop's users
+        call: queryUsers
+        args:
+          body: {}
+        path: ["users", "items"]
+        op: count-gte
+        value: 3
+      - name: Ben signs in to Shop through it with his old password
+        read: vars
+        path: ben_signed_in
+        op: eq
+        value: true
+      - name: Shop finds Ben by its own id
+        read: vars
+        path: ben_shopper
+        op: eq
+        value: u_8813
+      - name: Ben is linked to Shop by Shop's id
+        call: listUserIdentityLinks
+        args:
+          user_id: ${ben_user_id}
+        path: ["identity_links.*.source", "links.*.source", "items.*.source"]
+        op: includes
+        value: app:shop
+      - name: the users were created by an import
+        call: listEvents
+        args:
+          event_type: [user.created]
+          fields: [event_type, payload.source]
+        path: ["events.*.payload.source", "items.*.payload.source"]
+        op: includes
+        value: import
+
+  - id: 2
+    title: Cara forgot her password; she resets it by email and signs in with the new one
+    prompt: >-
+      Cara wrote to support: she forgot her Shop password. Let Shop's users
+      reset a forgotten password themselves by email, so she can get back in.
+    user: >-
+      You run Shop. Shop doesn't send real email yet; that's fine while
+      testing. Answer briefly.
+    solve: [password-reset-flow]
+    after: ["reset-password:cara", "zitadel-sign-in:cara"]
+    assert:
+      - name: the reset code reached Cara's verified address
+        read: vars
+        path: cara_reset_mailed
+        op: eq
+        value: true
+        requires: [email-reset, dev-inbox]
+      - name: Cara's reset sets a new password
+        read: vars
+        path: cara_reset
+        op: eq
+        value: done
+        requires: [email-reset, dev-inbox]
+      - name: Cara signs in to Shop with the new password
+        read: vars
+        path: cara_signed_in
+        op: eq
+        value: true
+        requires: [email-reset, dev-inbox]
+      - name: the reset mail is recorded
+        call: listEvents
+        args:
+          event_type: [email.sent]
+          fields: [event_type, payload.template]
+        path: ["events.*.payload.template", "items.*.payload.template"]
+        op: includes
+        value: password_reset
+        requires: [email-reset, dev-inbox]

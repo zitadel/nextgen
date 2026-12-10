@@ -25,7 +25,7 @@ properties:
       type: string
     example:
       - project.read
-      - deployment.read
+      - login_config.read
   created_at:
     type: string
     format: date-time

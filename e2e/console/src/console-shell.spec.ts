@@ -56,12 +56,12 @@ test("unauthenticated console redirects to login under the embed base", async ({
 
 test("deep links survive the auth guard via ?next=", async ({ page }) => {
   await serveRuntime(page, AWAITING_SETUP);
-  await page.goto("/ui/console/users");
+  await page.goto("/ui/console/account");
   await expect(page.getByRole("heading", { name: "No project yet" })).toBeVisible();
 
   const url = new URL(page.url());
   expect(url.pathname).toBe("/ui/console/login");
-  expect(url.searchParams.get("next")).toBe("/users");
+  expect(url.searchParams.get("next")).toBe("/account");
 });
 
 test("an erroring runtime endpoint renders a retryable connectivity error", async ({ page }) => {

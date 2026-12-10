@@ -1,6 +1,6 @@
 get:
   operationId: getUser
-  x-zitadel-cli: user get
+  x-zitadel-surface: runtime
   summary: Get a user by ID
   description: |
     Returns a user by ID, with the attributes its schema defines.
@@ -67,7 +67,7 @@ get:
 
 patch:
   operationId: updateUser
-  x-zitadel-cli: user update
+  x-zitadel-surface: runtime
   summary: Update a user by ID
   description: |
     Partially updates a user's schema-defined attributes, and optionally
@@ -76,7 +76,7 @@ patch:
     last-write-wins.
 
     To move the user, send `schema` with the `id` of a registered schema, as
-    `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+    `listSchemas` (`GET /schemas`) lists it.
 
     To ask whether a patch would succeed, send it with `"dry_run": true`. It takes
     the same permission and answers the same status and `details` as the real
@@ -179,7 +179,7 @@ patch:
 
 delete:
     operationId: deleteUser
-    x-zitadel-cli: user delete
+    x-zitadel-surface: runtime
     summary: Delete a user by ID
     description: |
       Deletes a user, removes them from every team they belong to, and revokes

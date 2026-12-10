@@ -38,6 +38,11 @@ type SecurityHandler struct {
 	// personalAccessTokens verifies a personal access token (ADR 095). Nil
 	// refuses every one.
 	personalAccessTokens PersonalAccessTokenVerifier
+	// ownDecisions asks a person to approve an agent's call that lets
+	// someone in or locks someone out, on the page approvalURL names. Nil
+	// refuses every such call.
+	ownDecisions OwnDecisions
+	approvalURL  func(approvalID string) string
 }
 
 // PersonalAccessTokenVerifier verifies a personal access token: the
@@ -149,6 +154,13 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 	if err := admitPersonToken(operationName, t.Scopes, token.Scopes); err != nil {
 		return nil, err
 	}
+	// An agent's call that lets someone in or locks someone out waits for
+	// a person to approve that very request (agent-authority contracts §4).
+	if s.asksApproval(ctx, operationName, token.Asserted) {
+		if err := s.admitApproved(ctx, token); err != nil {
+			return nil, err
+		}
+	}
 
 	session := token.SessionToken()
 	ctx = context.WithValue(ctx, sessionTokenKey{}, session)
@@ -158,8 +170,16 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 	if actor, ok := audit.ActorFromContext(ctx); ok {
 		actor.ClientID = token.ClientID
 		actor.TokenID = token.TokenID
+		actor.DelegationID = token.DelegationID
+		actor.Grantor = token.Grantor
+		if token.Asserted {
+			actor.DelegationType = string(domain.DelegationTypeIDJAG)
+		}
 		ctx = audit.WithActorContext(ctx, actor)
 	}
+	// A token issued on an identity assertion stands in no session, so the
+	// handlers that guard the platform's own sign-in learn it from here.
+	ctx = context.WithValue(ctx, assertedTokenKey{}, token.Asserted)
 	scope := ScopeContext{
 		ProjectID:     token.ProjectID,
 		PrincipalType: domain.AuthzPrincipalTypeUser,
@@ -211,6 +231,27 @@ func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operatio
 		Limited:           true,
 		PlatformProjectID: s.platformProjectID,
 	}), nil
+}
+
+// assertedTokenKey marks a request made with a token issued on an identity
+// assertion.
+type assertedTokenKey struct{}
+
+// requireSignedInOnPlatform refuses a token issued on an identity assertion
+// on an operation that changes how the platform project signs people in:
+// its login config and its origins (agent-authority contracts §2), unless a
+// person approved the request. A customer project's are open to it, within
+// the person's grants.
+func requireSignedInOnPlatform(ctx context.Context, projectID string) error {
+	asserted, _ := ctx.Value(assertedTokenKey{}).(bool)
+	if !asserted || approvedRequest(ctx) {
+		return nil
+	}
+	scope, ok := GetScopeContext(ctx)
+	if ok && scope.PlatformProjectID != "" && projectID == scope.PlatformProjectID {
+		return domain.ErrAuthApprovalRequired()
+	}
+	return nil
 }
 
 // admitPersonToken decides whether a token held for a person, an access token
@@ -546,32 +587,35 @@ var sessionCookieOperations = map[api.OperationName]bool{
 // session-only operation nothing else can satisfy, so the skip becomes the 401
 // the contract declares.
 var userBoundSessionOperations = map[api.OperationName]bool{
-	api.CreateGrantOperation:         true,
-	api.GetGrantOperation:            true,
-	api.DeleteGrantOperation:         true,
-	api.QueryGrantsOperation:         true,
-	api.QueryUsersOperation:          true,
-	api.QueryTeamsOperation:          true,
-	api.SearchOperation:              true,
-	api.GetTeamOperation:             true,
-	api.GetMyUserOperation:           true,
-	api.UpdateMyUserOperation:        true,
-	api.ListMyProjectsOperation:      true,
-	api.GetMyUserSchemaOperation:     true,
-	api.ListMyTeamsOperation:         true,
-	api.ListMyPasskeysOperation:      true,
-	api.ListMyIdentityLinksOperation: true,
-	api.GetMyPasswordStateOperation:  true,
-	api.ListMySessionsOperation:      true,
-	api.ListMyConsentsOperation:      true,
-	api.RevokeMyConsentOperation:     true,
-	api.RevokeMyConsentsOperation:    true,
-	api.GetProjectOperation:          true,
-	api.UpdateProjectOperation:       true,
-	api.ListProjectMembersOperation:  true,
-	api.LookupInvitationOperation:    true,
-	api.AcceptInvitationOperation:    true,
-	api.RejectInvitationOperation:    true,
+	api.CreateGrantOperation:           true,
+	api.WriteRelationsOperation:        true,
+	api.QueryRelationsOperation:        true,
+	api.GetAuthorizationModelOperation: true,
+	api.GetGrantOperation:              true,
+	api.DeleteGrantOperation:           true,
+	api.QueryGrantsOperation:           true,
+	api.QueryUsersOperation:            true,
+	api.QueryTeamsOperation:            true,
+	api.SearchOperation:                true,
+	api.GetTeamOperation:               true,
+	api.GetMyUserOperation:             true,
+	api.UpdateMyUserOperation:          true,
+	api.ListMyProjectsOperation:        true,
+	api.GetMyUserSchemaOperation:       true,
+	api.ListMyTeamsOperation:           true,
+	api.ListMyPasskeysOperation:        true,
+	api.ListMyIdentityLinksOperation:   true,
+	api.GetMyPasswordStateOperation:    true,
+	api.ListMySessionsOperation:        true,
+	api.ListMyConsentsOperation:        true,
+	api.RevokeMyConsentOperation:       true,
+	api.RevokeMyConsentsOperation:      true,
+	api.GetProjectOperation:            true,
+	api.UpdateProjectOperation:         true,
+	api.ListProjectMembersOperation:    true,
+	api.LookupInvitationOperation:      true,
+	api.AcceptInvitationOperation:      true,
+	api.RejectInvitationOperation:      true,
 	// Console management screens (#1300 §1). Their writes need the CSRF token
 	// (ADR 053 §5, csrf.go).
 	api.CreateUserOperation:            true,
@@ -584,6 +628,10 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.DeleteUserOperation:            true,
 	api.CreateTeamOperation:            true,
 	api.UpdateTeamOperation:            true,
+	api.SetTeamConnectionOperation:     true,
+	api.GetTeamConnectionOperation:     true,
+	api.SetTeamTrustedIssuerOperation:  true,
+	api.GetTeamTrustedIssuerOperation:  true,
 	api.CreateTeamMembershipOperation:  true,
 	api.DeleteTeamMembershipOperation:  true,
 	api.ListSchemasOperation:           true,
@@ -602,13 +650,6 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.GetApplicationOperation:    true,
 	// The Releases screens read a project's releases and where each went,
 	// deploy one, roll a deployment back and revoke a release.
-	api.ListReleasesOperation:       true,
-	api.GetReleaseOperation:         true,
-	api.ListDeploymentsOperation:    true,
-	api.GetDeploymentOperation:      true,
-	api.CreateDeploymentOperation:   true,
-	api.RollbackDeploymentOperation: true,
-	api.RevokeReleaseOperation:      true,
 	// The Project settings page adds and removes origins and reads variables
 	// (#2320).
 	api.AddProjectOriginOperation:    true,
@@ -653,23 +694,37 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QuerySessionsOperation:                 true,
 	api.GetSessionOperation:                    true,
 	api.RevokeSessionOperation:                 true,
-	api.ListProjectPreviewsOperation:           true,
-	api.RemoveProjectPreviewOperation:          true,
-	api.ListDeploymentVariablesOperation:       true,
 	api.SetVariablesOperation:                  true,
 	api.DeleteVariableOperation:                true,
-	api.PublishSchemaOperation:                 true,
-	api.PublishFlowDefinitionOperation:         true,
-	api.PublishBrandingOperation:               true,
-	api.PublishPolicyOperation:                 true,
-	api.PublishIdpOperation:                    true,
 	api.ListIdpRevisionsOperation:              true,
-	api.PublishApplicationOperation:            true,
 	api.RotateApplicationClientSecretOperation: true,
-	api.CreateReleaseOperation:                 true,
-	api.BuildReleaseOperation:                  true,
 	api.SetUserPasswordOperation:               true,
 	api.DeactivateTeamOperation:                true,
+	// The login config is how a person, through the agent they signed in
+	// to the MCP endpoint, changes how the project's users sign in: there is
+	// no release or deployment for them to make.
+	api.GetLoginConfigOperation:   true,
+	api.ApplyLoginConfigOperation: true,
+	api.UndoLoginConfigOperation:  true,
+	// A project admin reads and revokes the project's delegations, who acts
+	// for which user, through the agent they signed in to the MCP endpoint
+	// (agent-authority contracts §2).
+	api.ListDelegationsOperation:  true,
+	api.GetDelegationOperation:    true,
+	api.RevokeDelegationOperation: true,
+	// A project's destinations (agent-authority.md §6): an agent sets up
+	// where the project's events go, at the admin gate its handler asks.
+	api.CreateDestinationOperation: true,
+	api.ListDestinationsOperation:  true,
+	api.GetDestinationOperation:    true,
+	api.DeleteDestinationOperation: true,
+	// The dev inbox (on-ramp.md §4): an agent testing a flow reads the code
+	// a message carries, at the admin gate its handler asks.
+	api.ListDevMessagesOperation: true,
+	// An agent brings an app's users into the project with their password
+	// hashes (on-ramp.md), at the admin gate and the cover check for a user
+	// it changes. Agent tokens need a person's approval for it.
+	api.ImportUsersOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the
@@ -678,11 +733,13 @@ const sessionUnauthorizedMessage = "Missing or invalid session token."
 
 // secretHashOperations lists the operations whose handlers read
 // ScopeContext.SecretHash: claim init stores it, claim status compares it
-// (ADR 046 §3). An operation missing here gets an empty hash and the claim
+// (ADR 046 §3), and addProjectOrigin opens one when it answers claim.required
+// (on-ramp.md §1). An operation missing here gets an empty hash and the claim
 // service answers 403, so a new claim leg must be added to this map.
 var secretHashOperations = map[api.OperationName]bool{
 	api.CreateProjectClaimOperation:    true,
 	api.GetProjectClaimStatusOperation: true,
+	api.AddProjectOriginOperation:      true,
 }
 
 type sessionTokenKey struct{}
@@ -902,4 +959,57 @@ func withActorFromToken(ctx context.Context, token *domain.Token) context.Contex
 		ac.RequestID = &reqID
 	}
 	return audit.WithActorContext(ctx, ac)
+}
+
+// clientBasicKey carries the HTTP Basic credentials of an API's client to
+// the decision handlers, which authenticate the client in the project the
+// call names: the security handler cannot know that project yet.
+type clientBasicKey struct{}
+
+// clientBasic is what HandleClientBasic stashes.
+type clientBasic struct {
+	clientID string
+	secret   string
+}
+
+// HandleClientBasic implements the clientBasic scheme of the decision
+// operations. It only keeps the credentials: the decision service checks
+// them against the project of the token or decision the call names
+// (docs/design/api/agent-authority.md §3).
+func (s SecurityHandler) HandleClientBasic(ctx context.Context, operation api.OperationName, t api.ClientBasic) (context.Context, error) {
+	if t.Username == "" || t.Password == "" {
+		if operation == api.VouchFlowOperation {
+			return nil, domain.ErrVouchClientUnauthorized()
+		}
+		return nil, domain.ErrDecisionClientUnauthorized()
+	}
+	return context.WithValue(ctx, clientBasicKey{}, clientBasic{clientID: t.Username, secret: t.Password}), nil
+}
+
+func clientBasicFromContext(ctx context.Context) (clientBasic, error) {
+	c, ok := ctx.Value(clientBasicKey{}).(clientBasic)
+	if !ok {
+		return clientBasic{}, domain.ErrDecisionClientUnauthorized()
+	}
+	return c, nil
+}
+
+// projectBearerKey carries the access token of the person who answers an
+// approval to the approval handlers, which verify it against the project of
+// the approval: the security handler cannot know that project yet.
+type projectBearerKey struct{}
+
+// HandleProjectBearer implements the projectBearer scheme of the approval
+// operations. It only keeps the token: the approval service verifies it
+// against the approval's project (docs/design/api/agent-authority.md §4).
+func (s SecurityHandler) HandleProjectBearer(ctx context.Context, _ api.OperationName, t api.ProjectBearer) (context.Context, error) {
+	if t.Token == "" {
+		return nil, domain.ErrApprovalUnauthorized()
+	}
+	return context.WithValue(ctx, projectBearerKey{}, t.Token), nil
+}
+
+func projectBearerFromContext(ctx context.Context) string {
+	token, _ := ctx.Value(projectBearerKey{}).(string)
+	return token
 }

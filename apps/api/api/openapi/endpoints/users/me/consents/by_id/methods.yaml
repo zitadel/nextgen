@@ -1,5 +1,6 @@
 delete:
   operationId: revokeMyConsent
+  x-zitadel-surface: runtime
   x-zitadel-self: true
   summary: Revoke my consent
   description: |

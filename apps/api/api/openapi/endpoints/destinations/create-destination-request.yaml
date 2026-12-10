@@ -1,0 +1,23 @@
+title: CreateDestinationRequest
+type: object
+required:
+  - name
+  - type
+  - url
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: A name for the destination, unique in the project.
+    example: siem
+  type:
+    $ref: destination-type.yaml
+  url:
+    type: string
+    maxLength: 2048
+    description: |
+      Where events are sent: an `https` URL, or `http` on `localhost` for
+      local development. For `otlp`, the full logs path, such as
+      `https://collector.example.com/v1/logs`.
+    example: https://siem.example.com/zitadel

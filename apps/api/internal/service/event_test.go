@@ -113,7 +113,7 @@ func TestEventService_noPlatformProjectGatesEveryProject(t *testing.T) {
 
 // operatorAnswers is a PlatformOperatorCheck that answers operator and err,
 // and counts how often it was asked.
-func operatorAnswers(operator bool, err error) (service.PlatformOperatorCheck, *int) {
+func operatorAnswers(operator bool, err error) (service.UnclaimedReaderCheck, *int) {
 	asked := new(int)
 	return func(context.Context) (bool, error) {
 		*asked++
@@ -140,7 +140,7 @@ func TestEventService_operatorReadsUnclaimedProject(t *testing.T) {
 	stmts.EXPECT().GetEventByID(gomock.Any(), "proj_1", "evt_1").Return(want, nil)
 	operator, asked := operatorAnswers(true, nil)
 
-	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1", PlatformOperator: operator})
+	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1", UnclaimedReader: operator})
 	require.NoError(t, err)
 	require.Len(t, resp.Events, 1)
 	assert.Equal(t, "evt_1", resp.Events[0].ID)
@@ -156,7 +156,7 @@ func TestEventService_operatorReadsUnclaimedProject(t *testing.T) {
 // the handler never asks about (nil) is no operator either.
 func TestEventService_unclaimedProjectHiddenFromNonOperators(t *testing.T) {
 	notOperator, _ := operatorAnswers(false, nil)
-	for name, check := range map[string]service.PlatformOperatorCheck{
+	for name, check := range map[string]service.UnclaimedReaderCheck{
 		"not an operator": notOperator,
 		"never asked":     nil,
 	} {
@@ -164,7 +164,7 @@ func TestEventService_unclaimedProjectHiddenFromNonOperators(t *testing.T) {
 			svc, stmts := newMockedEventServiceOnPlatform(t, "proj_platform")
 			expectUnclaimed(stmts, "proj_1", 2)
 
-			resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1", PlatformOperator: check})
+			resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1", UnclaimedReader: check})
 			require.NoError(t, err)
 			assert.Empty(t, resp.Events)
 			assert.Empty(t, resp.NextPageToken)
@@ -189,15 +189,15 @@ func TestEventService_operatorAskedOnlyOfUnclaimedProjects(t *testing.T) {
 	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_claimed").Return(&domain.AuthzAssignment{PrincipalID: "team_1"}, nil)
 	stmts.EXPECT().ListEvents(gomock.Any(), gomock.Any()).
 		Return(&database.ListResult[*domain.Event]{Items: []*domain.Event{}}, nil).Times(2)
-	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_claimed", PlatformOperator: never})
+	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_claimed", UnclaimedReader: never})
 	require.NoError(t, err)
 	assert.Empty(t, resp.Events)
 
-	_, err = svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_platform", PlatformOperator: never})
+	_, err = svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_platform", UnclaimedReader: never})
 	require.NoError(t, err)
 
 	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_gone").Return(nil, database.NewNoRowFoundError(nil)).Times(2)
-	resp, err = svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_gone", PlatformOperator: never})
+	resp, err = svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_gone", UnclaimedReader: never})
 	require.NoError(t, err)
 	assert.Empty(t, resp.Events)
 	_, err = svc.Get(context.Background(), "proj_gone", "evt_1", never)
@@ -211,7 +211,7 @@ func TestEventService_operatorCheckFailureIsAServerFault(t *testing.T) {
 	expectUnclaimed(stmts, "proj_1", 2)
 	failed, _ := operatorAnswers(false, domain.ErrInternal(errors.New("database down")))
 
-	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1", PlatformOperator: failed})
+	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1", UnclaimedReader: failed})
 	require.ErrorIs(t, err, domain.ErrInternal(nil))
 	assert.Nil(t, resp)
 
@@ -339,7 +339,7 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 	byOperation := func(operations, classes []string) []database.Filter[domain.EventField] {
 		return each(domain.EventFieldOperationStatus, keys(operations, classes))
 	}
-	everyCategory := []string{"request", "auth", "session", "admin", "entity", "signal", "policy"}
+	everyCategory := []string{"request", "auth", "session", "admin", "entity", "signal", "policy", "authz"}
 	everyClass := []string{"1xx", "2xx", "3xx", "4xx", "5xx"}
 	after := time.Date(2026, 11, 3, 8, 0, 0, 0, time.UTC)
 

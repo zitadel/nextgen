@@ -1,0 +1,124 @@
+get:
+  operationId: getTeamTrustedIssuer
+  x-zitadel-read-only: true
+  summary: Get a team's trusted issuer
+  description: |
+    Returns the issuer of identity assertions the team trusts.
+
+    A team without one answers `404 team.trusted_issuer_not_found`.
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../components/parameters/team-id-path.yaml
+  security:
+    - oauth2:
+        - idp.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The team's trusted issuer.
+      content:
+        application/json:
+          schema:
+            $ref: team-trusted-issuer.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '404':
+      description: The team is unknown, or trusts no issuer.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: getTeamTrustedIssuer-error-response.yaml
+
+put:
+  operationId: setTeamTrustedIssuer
+  x-zitadel-agent-note: "Lets a business customer's agent platform (Claude's Claude-issued Enterprise Managed Auth) reach the project's APIs for the team's members, with no sign-in connection. Give the answer's tenant_id to the customer's admin. Read skill://zitadel-team-sso/SKILL.md first."
+  summary: Set a team's trusted issuer
+  description: |
+    Trusts an issuer of identity assertions for the team, such as a Claude
+    organization's `https://identity.anthropic.com/issuers/<id>`. An agent
+    of that issuer, a client the API admits as third party, then gets
+    tokens for the team's members by the JWT bearer grant (ID-JAG) at the
+    project's token endpoint, with no consent screen and no refresh token.
+    The member is the one active member of the team whose `email`, a
+    unique claim, equals the assertion's `email`, case ignored; nobody is
+    ever created.
+
+    One per team. An issuer is trusted once in a project: one another
+    team trusts, or a team connection's issuer, answers
+    `409 team.trusted_issuer_taken`. Turning it off, or replacing it,
+    revokes the active delegations granted on its assertions (reason
+    `issuer_disabled`).
+
+    It lets people in, so the caller needs to write identity providers on
+    the team's project (`idp.write`).
+  tags:
+    - Teams
+  parameters:
+    - $ref: ../../../../components/parameters/team-id-path.yaml
+  security:
+    - oauth2:
+        - idp.write
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: set-team-trusted-issuer-request.yaml
+        examples:
+          claude:
+            summary: A customer's Claude organization
+            value:
+              issuer: https://identity.anthropic.com/issuers/3f2a9c
+  responses:
+    '200':
+      description: The team's trusted issuer, as it is now live.
+      content:
+        application/json:
+          schema:
+            $ref: team-trusted-issuer.yaml
+    '400':
+      description: The issuer is no https URL.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '404':
+      description: The team is unknown or deactivated.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '409':
+      description: The project already trusts the issuer, as another team's or a team connection's.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: setTeamTrustedIssuer-error-response.yaml

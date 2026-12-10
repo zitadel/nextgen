@@ -204,3 +204,24 @@ func TestVariableSetVariables(t *testing.T) {
 	}, vars["client_secret"])
 	assert.Equal(t, float64(3), vars["retries"].Value)
 }
+
+func TestVariableSetWithoutSecrets(t *testing.T) {
+	t.Parallel()
+	set, err := domain.NewVariableSet("proj_1", variableSetVariables())
+	require.NoError(t, err)
+
+	plain, err := set.WithoutSecrets()
+	require.NoError(t, err)
+	assert.Equal(t, "proj_1", plain.ProjectID)
+	names := make([]string, 0, len(plain.Entries))
+	for _, entry := range plain.Entries {
+		assert.False(t, entry.IsSecret, entry.Name)
+		names = append(names, entry.Name)
+	}
+	assert.Equal(t, []string{"api_url", "retries", "verbose"}, names)
+	assert.NotEqual(t, set.Hash, plain.Hash)
+
+	want, err := domain.VariableSetHash(plain.Entries)
+	require.NoError(t, err)
+	assert.Equal(t, want, plain.Hash, "the hash covers the plain entries only")
+}

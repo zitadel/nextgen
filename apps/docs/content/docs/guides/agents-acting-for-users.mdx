@@ -1,0 +1,106 @@
+---
+title: Let agents act for your users
+description: Give an agent a token for your API, in its own name or for a signed-in user, revoke what it holds, and let Claude act for a company's people.
+---
+
+An agent that calls your API or MCP server needs a token. Zitadel issues it in one of three ways: in the agent's own name, for a user who signed in to your app, or for a user whose company vouches for them through an identity assertion. Each token a user's agent holds stands under a **delegation**: a record of who acts, for whom, on which API and with which scopes. You can list delegations, and revoking one ends every token issued under it at once.
+
+| The agent acts | Grant | Who allowed it |
+| --- | --- | --- |
+| As itself, for nobody | `client_credentials` | Nobody: the client's secret is the credential |
+| For a user signed in to your app | token exchange (RFC 8693) | The user, by signing in |
+| For a company's person, through Claude | jwt-bearer with an ID-JAG | The company, by trusting its Claude organization |
+
+## Before you start
+
+- **A project with an API.** Your login config declares the API on an application, with its `identifier` and `scopes`. Ask your [connected agent](/docs/guides/connect-an-agent) to protect your MCP server; it follows the `zitadel-mcp-server` skill and calls `applyLoginConfig`.
+- **The project's issuer.** It is your app's origin, then `/__nextgen/oauth/`, then the project ID, such as `https://shop.example.com/__nextgen/oauth/proj_<id>`. Its metadata is at `<issuer>/.well-known/oauth-authorization-server`, and its `token_endpoint` is `<issuer>/token`.
+- **A confidential client for the agent.** Declare it on the same application with a secret from a secret variable: `"type": "confidential"`, `"secret": "${{ SUPPORT_AGENT_SECRET }}"`. Ask your agent to generate and store the secret; it calls `setVariables` before `applyLoginConfig`.
+
+## Get a token in the agent's own name
+
+Give the client the `client_credentials` grant type and ask for the API by its identifier:
+
+```sh
+curl -X POST "$ISSUER/token" \
+  -u "support-agent:$SUPPORT_AGENT_SECRET" \
+  -d grant_type=client_credentials \
+  -d resource=https://shop.example.com/mcp \
+  -d scope=orders.read
+```
+
+The token's `sub` and `client_id` are both `support-agent`, and it has no `act` claim. Use it for work that belongs to nobody, such as a nightly report. It lives as long as the API's `access_token_lifetime`, and the agent asks for a new one when it expires.
+
+## Act for a signed-in user with token exchange
+
+A user signs in to your web app with the authorization code flow; your server keeps their access token. When the user asks your support agent for help, the agent trades that token for one of its own, for the same user:
+
+```sh
+curl -X POST "$ISSUER/token" \
+  -u "support-agent:$SUPPORT_AGENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  -d subject_token="$USER_ACCESS_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
+  -d resource=https://shop.example.com/mcp \
+  -d scope=orders.read
+```
+
+The new token has `sub` set to the user, `client_id` set to `support-agent`, `act` set to `{"sub": "support-agent"}` and a `delegation_id`. Your API reads `act` to tell an agent's call from the user's own.
+
+- **The subject token's client must belong to the same application** as the agent's client. Exchanging across applications answers `invalid_grant`.
+- **The scopes are never more than the subject token's.** Ask for fewer to give the agent less.
+- **The token ends when the user's session does.** Signing out, or an admin revoking the session, ends it.
+
+## See and revoke what an agent may do
+
+Ask your agent "which agents act for this user?"; it calls `listDelegations` with the user's ID. Each delegation shows `type` (`consent`, `exchange` or `id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `parent_id` and `active`.
+
+To end one, ask the agent to revoke it; it calls `revokeDelegation`. That ends the delegation, every delegation below it in its `parent_id` chain, and every token and refresh grant issued under them. The next call with any of those tokens answers `401`. The `zitadel-who-allowed` skill walks an agent from an event back to the delegation that allowed it.
+
+Undoing a login config change with `undoLoginConfig` also ends the delegations granted while that version was live, with `revoked_reason` `config_undone`.
+
+## Let Claude act for a company's people
+
+Claude's **Enterprise Managed Auth** lets a Claude Team or Enterprise organization sign its members in to your MCP server without a sign-in page: Claude's identity service signs an **identity assertion** (an ID-JAG) for the member, and Zitadel trades it for a token. You trust the organization on the team that holds the company's people.
+
+```mermaid
+sequenceDiagram
+    participant U as Company member
+    participant C as Claude
+    participant A as Anthropic issuer
+    participant Z as Zitadel token endpoint
+    participant API as Your MCP server
+    U->>C: Ask for their orders
+    C->>A: Ask for an assertion for the member and the MCP server
+    A-->>C: ID-JAG (iss = organization issuer, aud = project issuer, email)
+    C->>Z: POST /token, grant_type=jwt-bearer, assertion
+    Z->>Z: Check the team trusts the issuer, the signature, aud, client_id, exp and jti
+    Z->>Z: Find the team's member with that email
+    Z->>Z: Record an id_jag delegation
+    Z-->>C: Access token (sub = member, delegation_id)
+    C->>API: Call a tool with the token
+    API->>API: Verify the token with @zitadel/sdk-resource
+    API-->>C: The member's orders
+```
+
+1. **Declare the MCP server as open to any client.** Claude signs in with a client ID metadata document, so the API needs `third_party: true`.
+2. **Put the company's people in a team.** Each member's `email` must be the address they use in Claude. Ask your agent to create the team and add the members; it calls `createTeam` and `createTeamMembership`.
+3. **Trust the Claude organization on the team.** Its issuer is in Claude's admin settings, under the organization's identity, and looks like `https://identity.anthropic.com/issuers/<id>`. Ask your agent to trust it; it calls `setTeamTrustedIssuer` with the team's ID and `{"issuer": "<issuer>"}`. This lets people in, so a project admin approves it first.
+4. **Add the connector in Claude.** In Claude's admin settings, add your MCP server's URL as a custom connector and set Auto-connect to Claude-issued.
+
+Check it: a member asks Claude for something your MCP server answers. `listDelegations` with `type` `id_jag` then shows a delegation for that member, with `issuer` set to the organization's.
+
+- **Only the team's active members get a token**, matched by email with case ignored. Nobody is created. An assertion for any other email answers `access_denied`: add the person to the team.
+- **An assertion is used once.** Claude asks for a new one for each token. Tokens from an assertion have no refresh token.
+- **Turning the issuer off ends access at once.** Call `setTeamTrustedIssuer` with `"enabled": false`: new assertions are refused and every `id_jag` delegation from that issuer is revoked with `revoked_reason` `issuer_disabled`.
+- **An issuer is trusted once per project.** Trusting an issuer another team already trusts answers `409 team.trusted_issuer_taken`.
+
+A team can also trust the company's own identity provider through its [team connection](/docs/guides/team-sso). Assertions from that provider find people through the connection instead of by email.
+
+## Let Claude manage Zitadel itself
+
+The same works for the people who run Zitadel: trust your Claude organization on a team of the platform project, the project your console account belongs to. Its members then reach Zitadel's own MCP server from Claude without signing in.
+
+- The token is for Zitadel's MCP server only, and holds no more than the member: each call is checked against their own roles, as a [personal access token](/docs/guides/personal-access-tokens) is.
+- It lets no one in and locks no one out without a person. Creating a grant, invitation, team membership, personal access token, destination or client secret, setting a password, revoking a delegation, setting a team's connection or trusted issuer, and adding or removing an origin answer `403 auth.approval_required` with an approval link; see [When an agent manages Zitadel](/docs/guides/decisions-and-approvals#when-an-agent-manages-zitadel). Changing the platform project's own login config answers it with no link: do that signed in to the console.
+- It can change a customer project's login config within the member's roles.

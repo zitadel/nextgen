@@ -39,7 +39,7 @@ const appDir = import.meta.dirname;
 // scanned reservation domains. Neighbors: 8092 e2e:demo-next-real,
 // 8093 e2e:console-real, 8094 console dev-real.
 const zitadelPort = Number(process.env.EMBEDDED_ZITADEL_PORT ?? 8095);
-const origin = `http://127.0.0.1:${zitadelPort}`;
+const origin = `http://localhost:${zitadelPort}`;
 
 export default defineConfig({
   ...e2eTimeouts,

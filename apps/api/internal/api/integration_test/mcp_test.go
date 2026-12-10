@@ -167,7 +167,7 @@ func TestMCPEndpoint(t *testing.T) {
 			require.NoError(t, err)
 			names = append(names, tool.Name)
 		}
-		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser", "publishApplication", "createInvitation", "createProjectClaim"} {
+		for _, name := range []string{"getProject", "queryUsers", "createTeam", "deleteUser", "applyLoginConfig", "createInvitation", "createProjectClaim"} {
 			assert.Contains(t, names, name)
 		}
 		assert.NotContains(t, names, "createSession", "an application calls it while a user signs in")
@@ -180,7 +180,7 @@ func TestMCPEndpoint(t *testing.T) {
 			require.NoError(t, err)
 			names = append(names, tool.Name)
 		}
-		assert.ElementsMatch(t, []string{"queryProjects", "getProject", "listProjectMembers", "getProjectClaimStatus", "queryTeams", "getTeam"}, names)
+		assert.ElementsMatch(t, []string{"queryProjects", "getProject", "listProjectMembers", "getProjectClaimStatus", "queryTeams", "getTeam", "getTeamConnection", "getTeamTrustedIssuer"}, names)
 
 		read, err := narrowed.CallTool(t.Context(), &sdk.CallToolParams{Name: "getProject"})
 		require.NoError(t, err)
@@ -203,30 +203,18 @@ func TestMCPEndpoint(t *testing.T) {
 
 	t.Run("an operation that answers with a credential answers the tool with it", func(t *testing.T) {
 		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-			Name: "publishApplication",
-			Arguments: map[string]any{"body": map[string]any{"application": map[string]any{
-				"slug": "shop",
-				"name": "Shop",
-				"clients": []any{map[string]any{
-					"slug":          "web",
-					"type":          "confidential",
-					"grant_types":   []any{"authorization_code"},
-					"redirect_uris": []any{"https://web.example.com/callback"},
-				}},
-			}}},
+			Name:      "createProject",
+			Arguments: map[string]any{"body": map[string]any{"name": helpers.ProjectName()}},
 		})
 		require.NoError(t, err)
 		require.False(t, result.IsError, mcpText(t, result))
-		var published struct {
-			ClientSecrets []struct {
-				Client string `json:"client"`
-				Secret string `json:"secret"`
-			} `json:"client_secrets"`
+		var created struct {
+			ID            string `json:"id"`
+			ProjectSecret string `json:"project_secret"`
 		}
-		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &published))
-		require.Len(t, published.ClientSecrets, 1)
-		assert.Equal(t, "web", published.ClientSecrets[0].Client)
-		assert.NotEmpty(t, published.ClientSecrets[0].Secret)
+		require.NoError(t, json.Unmarshal([]byte(mcpText(t, result)), &created))
+		assert.True(t, domain.PrefixProject.Matches(created.ID), created.ID)
+		assert.NotEmpty(t, created.ProjectSecret)
 	})
 
 	t.Run("a project's claim is started through its tool, which answers with the link", func(t *testing.T) {

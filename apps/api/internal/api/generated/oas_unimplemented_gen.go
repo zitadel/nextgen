@@ -40,9 +40,14 @@ func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *Invitatio
 // URL with no wildcard. A `preview` pattern may include a single DNS-label wildcard.
 //
 // While the project has no patterns, it admits no origin except a loopback origin, so the first
-// pattern you add opens it to the origins that pattern matches. Admitting an origin is not serving it:
-// a new `primary` origin answers `rel.not_deployed` until the next deploy to primary
-// (`zitadel deploy`).
+// pattern you add opens it to the origins that pattern matches. A new `primary` origin serves the
+// project's login config as soon as the call returns; a `preview` origin serves nothing until
+// something is deployed to it.
+//
+// A project nobody claimed yet takes loopback patterns only. Any other pattern, sent with the project
+// secret, answers `403` with `claim.required`, whose details carry the `claim_url` a person opens to
+// claim the project, its `challenge_id` and `expires_at`. Hand the link to the person, and send the
+// same request again once they claimed it.
 //
 // Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 // stored origin. If the pattern exists with the other kind, the request is refused with
@@ -54,45 +59,56 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 	return r, ht.ErrNotImplemented
 }
 
-// BuildRelease implements buildRelease operation.
+// ApplyLoginConfig implements applyLoginConfig operation.
 //
-// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
-// transaction.
+// Changes the project's login config and makes it live on every origin of the project, in one call.
+// There is no build and no deploy step.
 //
-// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `deploy` command builds its release with this
-// operation.
+// Send only what changes. Each resource in `set` replaces the live resource of the same kind and
+// handle (a schema's `objectType`, a flow's `name`, an identity provider's or application's `slug`, a
+// policy's `policy`), or adds one. `remove` drops resources. Everything else stays as it is live.
+// Resources reference each other by handle: a flow names its user schema by `objectType`, a flow step
+// offers identity providers by `slug`.
 //
-// If the project already holds a release with the same content, the same `content_hash`, the request
-// answers `200` with that release and allocates nothing, however long ago it was built. Metadata is
-// excluded from the comparison, so the same content under a different `message` is the same release.
+// The whole config is checked before anything goes live, as one: a flow against the schema it names,
+// every reference against what it names. A failure answers `400` with `rel.invalid` and changes
+// nothing that serves; `details.resources` lists each resource that failed.
 //
-// Otherwise every resource is compared with the project's newest revision of the same handle.
-// Unchanged content reuses that revision, and changed content allocates a new one. The request answers
-// `201` with the new release. A policy whose config matches only an older revision allocates a new one
-// too, so the policy reads back as the config the build carried.
+// With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+// `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+// `x-auth-methods`. Each flow of such a schema must reach a step with a `passkey` action under its
+// `login` purpose and a step with a `passkey_register` action under its `register` purpose; the
+// default login flow does not. This check runs on the whole config: it answers `rel.invalid` with one
+// message, such as `policy factor_enrollment: invalid`, `schema <object type>: invalid` or
+// `flow_definition <name>: invalid`, the fix in `details.details` and no `details.resources`.
 //
-// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
-// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
-// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
-// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
-// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
-// Add the missing resource to the bundle.
+// Pass `expected_version` to apply only on top of the version you read. A config identical to the live
+// one answers `200` and changes nothing. Undo the last change with `undoLoginConfig`
+// (`POST /login_config/undo`).
 //
-// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
+// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
+// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
+// `branding.write`, `idp.write`, `application.write`, `policy.write`, `oauth_settings.write` and
+// `email.write`.
 //
-// Building a release does not deploy it. A release is not tied to an origin, and the same release can
-// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`).
+// PUT /login_config
+func (UnimplementedHandler) ApplyLoginConfig(ctx context.Context, req *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (r ApplyLoginConfigRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// Approve implements approve operation.
 //
-// POST /releases/build
-func (UnimplementedHandler) BuildRelease(ctx context.Context, req *BuildReleaseRequest, params BuildReleaseParams) (r BuildReleaseRes, _ error) {
+// Approves the action. Once `required` people approve, the approval is `granted` and its decision
+// `allowed` for 5 minutes, so the API may act once.
+//
+// Each person answers once. They must hold `approver` on the API (`403`, `apv.forbidden`), must not be
+// the user the decision acts for or anyone in the chain that acts (`403`, `apv.self`), and must have
+// signed in with a passkey with user verification or through the company's identity provider in the
+// last five minutes (`401`, `apv.step_up_required`). An approval that is no longer pending, or a
+// second answer, is `409` (`apv.conflict`).
+//
+// POST /approvals/{approval_id}/approve
+func (UnimplementedHandler) Approve(ctx context.Context, params ApproveParams) (r ApproveRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -107,6 +123,25 @@ func (UnimplementedHandler) BuildRelease(ctx context.Context, req *BuildReleaseR
 //
 // DELETE /invitations/{invitation_id}
 func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelInvitationParams) (r CancelInvitationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CheckRelation implements checkRelation operation.
+//
+// Answers whether a user or client holds a relation on an object, by the project's own authorization
+// model and the relations stored.
+//
+// The app's backend calls it with HTTP Basic authentication as a client of the project. It records
+// nothing and writes no event, as an app may check often; a check that should be on record goes
+// through a decision, whose rules call `allowed(relation, object)`.
+//
+// Without a model the call answers `409 rln.no_model`; a relation or type the model does not declare
+// answers `400 rln.invalid`, and a check that would read more than 256 times answers
+// `400 rln.too_complex`. A token Zitadel did not issue, or whose session or delegation ended, answers
+// `400 dec.token_invalid`.
+//
+// POST /relations/check
+func (UnimplementedHandler) CheckRelation(ctx context.Context, req *CheckRelationRequest) (r CheckRelationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -224,64 +259,34 @@ func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req 
 //   - Created once: a second call answers `409 att.already_handed_off`, even with the same idempotency
 //     key.
 //
-// A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
-// that `zitadel deploy` publishes.
+// A revoked release is refused when the handoff is exchanged, not here. A release is the login config
+// that `applyLoginConfig` publishes.
 //
 // POST /auth_attempts/{attempt_id}/handoff
 func (UnimplementedHandler) CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (r CreateAuthAttemptHandoffRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
-// CreateDeployment implements createDeployment operation.
+// CreateDestination implements createDestination operation.
 //
-// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
+// Creates a destination that sends every event of the project to your own system, from now on, as a
+// signed webhook or over OTLP/HTTP.
 //
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values for its kind, with no fallback between primary and preview
-// values. The call is atomic: on success every target serves the release and the deployment is
-// recorded, and it records a `deployment.created` event. On failure nothing changes and nothing is
-// recorded.
+// A `webhook` destination is sent `POST` requests of `{ "events": [ ... ] }`, each event in the shape
+// `getEvent` (`GET /events/{event_id}`) answers, in order and at least once: a receiver drops an event
+// `id` it has seen. Each request carries a `Zitadel-Signature: t=<unix>,v1=<hex>` header, the hex
+// HMAC-SHA256 of `<t>.<body>` with the `signing_secret`, which only this response holds. Answer `2xx`
+// to take the batch; anything else is retried, backing off from 5 seconds to 10 minutes, and a
+// destination that has failed for 24 hours is paused (`getDestination` says so).
 //
-// Name the release by exactly one of `release_id` or `content_hash`. Take the release ID from the `id`
-// that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases`
-// (`GET /releases`) returns. The release must already exist in the project. `targets` is `primary`,
-// which means every primary origin, or a list of preview URLs. `["primary"]`, which clients released
-// before this shape send, still deploys to every primary origin until 1.0.0; its answer carries a
-// `Deprecation` header (RFC 9745) and a `Link` to these docs.
+// An `otlp` destination is sent one OTLP/HTTP log record per event, as JSON, to the `url` you give
+// (the collector's `/v1/logs`): the envelope as attributes and the event as the body.
 //
-// The project's newest primary deployment also serves every request with no `Origin`, such as a
-// backend, a native app or the CLI, and the console's login preview of a project that does not list
-// the console's origin. A preview URL serves only itself.
+// Creating a destination lets the project's events out, so it needs the project `admin` role. A
+// project holds at most 10. Records a `destination.created` event.
 //
-// `primary` records the project's current primary origins. One added later serves nothing until the
-// next deployment to `primary`; one removed stops being served at once.
-//
-// A deployment to `primary` changes nothing when the project's newest primary deployment has the same
-// release and frozen values and covers exactly the current primary origins. The call then answers
-// `200` with that deployment. Any other request writes a new deployment and answers `201`. For preview
-// URLs, that deployment renews their previews.
-//
-// If the request is refused, fix the cause and send it again:
-//
-//   - `400 dep.invalid`: the request names both or neither of `release_id` and `content_hash`, names a
-//     primary origin among the preview URLs, sends `primary` for a project with no primary origin,
-//     sends `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct the request.
-//   - `400 dep.variables_missing`: a variable the release references has no value for the kind.
-//     `details` names the kind and every missing variable. Set each one for that kind with
-//     `setVariables` (`PATCH /variables`), then deploy again.
-//   - `403 proj.origin_not_allowed`: a preview URL matches no preview pattern of the project, or is a
-//     loopback URL. Use a URL that matches a pattern.
-//   - `404 rel.not_found`: the release ID or digest names no release in this project. List the
-//     project's releases with `listReleases`.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the deployment this write replaces, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID as
-//     `expected_deployment_id`, or stop.
-//   - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
-//     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
-//     returns the same revoked release.
-//
-// POST /deployments
-func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDeploymentRequest, params CreateDeploymentParams) (r CreateDeploymentRes, _ error) {
+// POST /destinations
+func (UnimplementedHandler) CreateDestination(ctx context.Context, req *CreateDestinationRequest, params CreateDestinationParams) (r CreateDestinationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -305,14 +310,14 @@ func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDep
 // keep the same configuration.
 //
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
-//     the project lists no origins. Add the origin with `zitadel origin add`.
+//     the project lists no origins. Add the origin with `addProjectOrigin`.
 //   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
-//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
-//     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
+//     `proj.preview_not_live`: no login config is live there.
+//   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`.
+//     Apply a login config with `applyLoginConfig`: it serves every primary origin, and a primary
+//     origin added later serves the live config as soon as it is added.
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
-//     deployment can name it. Add it with `zitadel origin add <origin> --kind primary`, then run
-//     `zitadel deploy`.
+//     deployment can name it. Add it as a primary origin with `addProjectOrigin`.
 //   - A revoked release answers `409` with `rel.revoked`.
 //
 // A request with no `Origin` passes the check, and so does the server's own origin, from which its
@@ -443,11 +448,15 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-// credential here: a secret names no person whose team could own the project.
+// credential here: a secret names no person whose team could own the project. Such a project takes
+// loopback origins only (`http://localhost:3000`, `http://*.localhost:5173`); any other origin is
+// refused with `claim.origin_needs_claim`, and goes live once a person claimed the project. Its
+// `claim` in `getProject` says when it stops: 14 days after creation, unless claimed, it answers
+// `claim.project_stopped`, and 7 days after that it is deleted.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
-// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
-// from `.zitadel/`.
+// project starts with a default user schema and flow. Set it to `false` to start empty and set the
+// project's own with `applyLoginConfig` (`PUT /login_config`).
 //
 // POST /projects
 func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjectRequest) (r CreateProjectRes, _ error) {
@@ -460,11 +469,12 @@ func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjec
 // `claim_url` to open in a browser.
 //
 // A claim [attaches a project to a team] so that the team's members administer it. This operation
-// mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
-// signs in and completes the claim in the browser; see `completeProjectClaim`
-// (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
-// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id`, as `zitadel claim`
-// does. The response's `expires_at` carries the exact expiry.
+// returns the project's open challenge, minting it on the first call: one challenge per project, valid
+// until the claim window ends, so every call answers the same `claim_url` until a person completes it.
+// The developer opens `claim_url`, signs in and completes the claim in the browser; see
+// `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
+// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id` until it completes. The
+// response's `expires_at` carries the exact expiry.
 //
 // Authenticate with the project secret that `createProject` (`POST /projects`) returns as
 // `project_secret`.
@@ -476,48 +486,6 @@ func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjec
 //
 // POST /projects/{project_id}/claim/init
 func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params CreateProjectClaimParams) (r CreateProjectClaimRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreateRelease implements createRelease operation.
-//
-// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
-// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
-//
-// A release is a snapshot of the project's configuration: it pins one revision of each resource it
-// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
-//
-// Each revision must exist in the project and is recorded under the handle it declares. The release
-// must be complete and consistent:
-//
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
-//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
-//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
-//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
-//
-// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
-// `200` with the existing release. A new release answers `201`.
-//
-// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`) to make the release live.
-//
-// POST /releases
-func (UnimplementedHandler) CreateRelease(ctx context.Context, req *CreateReleaseRequest, params CreateReleaseParams) (r CreateReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -601,10 +569,10 @@ func (UnimplementedHandler) CreateTeamMembership(ctx context.Context, req *Creat
 //
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
-// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
-// `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With
-// `team_id`, the user also becomes an active member of that team. A value the schema marks unique that
-// another user already holds is refused with `409`; send a different value.
+// The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as `listSchemas`
+// (`GET /schemas`) lists it. With `team_id`, the user also becomes an active member of that team. A
+// value the schema marks unique that another user already holds is refused with `409`; send a
+// different value.
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
@@ -675,6 +643,31 @@ func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, r
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (r DeactivateTeamRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// Decline implements decline operation.
+//
+// Declines the action. One decline ends the approval: it is `declined` and its decision too.
+//
+// Each person answers once. They must hold `approver` on the API (`403`, `apv.forbidden`), must not be
+// the user the decision acts for or anyone in the chain that acts (`403`, `apv.self`), and must have
+// signed in with a passkey with user verification or through the company's identity provider in the
+// last five minutes (`401`, `apv.step_up_required`). An approval that is no longer pending, or a
+// second answer, is `409` (`apv.conflict`).
+//
+// POST /approvals/{approval_id}/decline
+func (UnimplementedHandler) Decline(ctx context.Context, params DeclineParams) (r DeclineRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteDestination implements deleteDestination operation.
+//
+// Deletes a destination; nothing more is sent to it. A delivery already under way may still arrive.
+// Records a `destination.deleted` event. Needs the project `admin` role.
+//
+// DELETE /destinations/{destination_id}
+func (UnimplementedHandler) DeleteDestination(ctx context.Context, params DeleteDestinationParams) (r DeleteDestinationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -751,8 +744,12 @@ func (UnimplementedHandler) DeleteUser(ctx context.Context, params DeleteUserPar
 
 // DeleteVariable implements deleteVariable operation.
 //
-// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
-// keep the values they froze. Each kind removed records a `variable.removed` event.
+// Deletes a variable for the requested kind, or for both kinds without `kind`. Each kind removed
+// records a `variable.removed` event.
+//
+// A secret the live login config names as a client secret cannot be deleted: that answers `409` with
+// `var.in_use`, whose details list the names and the clients that name them. Apply a login config
+// without the reference first.
 //
 // A name with no value for that kind answers `var.not_found`: there is nothing to delete.
 // `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
@@ -819,9 +816,10 @@ func (UnimplementedHandler) EvaluatePolicy(ctx context.Context, req EvaluatePoli
 // secret. A query `project_id` that disagrees answers `403` with `proj.mismatch`.
 //
 // The exchange resolves a deployment the same way as other runtime operations. A deployment makes a
-// release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
+// release live, and a release is the login config that `applyLoginConfig` publishes. With no browser
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
-// run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+// apply a login config with `applyLoginConfig`, then retry. A revoked release answers `409` with
+// `rel.revoked`.
 //
 // POST /sessions/exchange
 func (UnimplementedHandler) ExchangeHandoff(ctx context.Context, req *ExchangeRequest, params ExchangeHandoffParams) (r ExchangeHandoffRes, _ error) {
@@ -831,8 +829,8 @@ func (UnimplementedHandler) ExchangeHandoff(ctx context.Context, req *ExchangeRe
 // GetApplication implements getApplication operation.
 //
 // Returns an application that authenticates its users via Zitadel, by ID at its newest revision, with
-// each client's `client_id` in `definition`. It never returns a client secret: `publishApplication`
-// (`POST /applications`) shows one once, when it creates the client.
+// each client's `client_id` in `definition`. It never returns a client secret: a confidential client's
+// secret is a secret variable the login config names.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -855,6 +853,36 @@ func (UnimplementedHandler) GetApplicationRevision(ctx context.Context, params G
 	return r, ht.ErrNotImplemented
 }
 
+// GetApproval implements getApproval operation.
+//
+// Returns an approval with exactly what it asks: the action, its context, the caller chain, the rule,
+// and the answers so far.
+//
+// Only a user of the approval's project who holds `approver` on the API may read it (anyone else gets
+// `403` with code `apv.forbidden`), and never the user the decision acts for or a person in the chain
+// that acts (`403` with code `apv.self`).
+//
+// GET /approvals/{approval_id}
+func (UnimplementedHandler) GetApproval(ctx context.Context, params GetApprovalParams) (r GetApprovalRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetApprovalSignIn implements getApprovalSignIn operation.
+//
+// Returns the issuer and the client the approval page signs an approver in with: the approval's
+// project's issuer on the origin of its live deployment, and the approval page's own client there.
+//
+// The request needs no credential, because the approval page calls it before anyone has signed in.
+// Holding the approval ID, which is opaque and unguessable, is the authorization. The response names
+// the issuer and nothing about the approval itself; reading it takes a token from that issuer
+// (`getApproval`). An unknown approval, or a project with nothing deployed, is `404` with code
+// `apv.not_found`.
+//
+// GET /approvals/{approval_id}/sign_in
+func (UnimplementedHandler) GetApprovalSignIn(ctx context.Context, params GetApprovalSignInParams) (r GetApprovalSignInRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetAuthAttempt implements getAuthAttempt operation.
 //
 // Returns the current state of an authentication attempt, one sign-in round.
@@ -870,30 +898,59 @@ func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAt
 	return r, ht.ErrNotImplemented
 }
 
+// GetAuthorizationModel implements getAuthorizationModel operation.
+//
+// Returns the project's live authorization model, the `authorization` resource of its login config.
+// Without one it answers `404 azm.not_found`; set one with `applyLoginConfig`.
+//
+// GET /authorization_model
+func (UnimplementedHandler) GetAuthorizationModel(ctx context.Context, params GetAuthorizationModelParams) (r GetAuthorizationModelRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetBranding implements getBranding operation.
 //
-// Returns one branding revision, including its stored configuration. Pass the `id` that
-// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+// Returns one branding revision, including its stored configuration. Pass the `id` that `listBranding`
+// (`GET /branding`) returns.
 //
 // GET /branding/{branding_id}
 func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingParams) (r GetBrandingRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
-// GetDeployment implements getDeployment operation.
+// GetDecision implements getDecision operation.
 //
-// Returns one deployment: the release it made live, the origins it made it live on, and whether they
-// still serve it.
+// Returns a decision that `requestDecision` (`POST /decisions`) gave, with where it stands now.
 //
-// Pass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) or `listDeployments` (`GET /deployments`) returns.
+// Call it with HTTP Basic authentication as one of the API's `clients`. Poll it while `status` is
+// `pending`: once the approval is granted the decision is `allowed` with a new `expires_at` 5 minutes
+// ahead, and the API may act once. An approval that is declined or runs out reads `declined` or
+// `expired`. An allowed decision no outcome was reported for reads `unknown` once it expires.
 //
-// The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// deployments in projects the caller cannot read.
+// GET /decisions/{decision_id}
+func (UnimplementedHandler) GetDecision(ctx context.Context, params GetDecisionParams) (r GetDecisionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetDelegation implements getDelegation operation.
 //
-// GET /deployments/{deployment_id}
-func (UnimplementedHandler) GetDeployment(ctx context.Context, params GetDeploymentParams) (r GetDeploymentRes, _ error) {
+// Returns a delegation, revoked, expired or not.
+//
+// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+// `delegation.read` scope and the admin role on the project.
+//
+// GET /delegations/{delegation_id}
+func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegationParams) (r GetDelegationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetDestination implements getDestination operation.
+//
+// Returns one destination and where its delivery stands: the last event delivered, the last error, and
+// whether it is failing or paused. The signing secret never appears.
+//
+// GET /destinations/{destination_id}
+func (UnimplementedHandler) GetDestination(ctx context.Context, params GetDestinationParams) (r GetDestinationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -916,8 +973,8 @@ func (UnimplementedHandler) GetEvent(ctx context.Context, params GetEventParams)
 
 // GetFlowDefinition implements getFlowDefinition operation.
 //
-// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
-// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+// Returns one flow definition revision. Pass the `id` that `listFlowDefinitions`
+// (`GET /flow_definitions`) returns.
 //
 // GET /flow_definitions/{flow_definition_id}
 func (UnimplementedHandler) GetFlowDefinition(ctx context.Context, params GetFlowDefinitionParams) (r GetFlowDefinitionRes, _ error) {
@@ -1023,6 +1080,20 @@ func (UnimplementedHandler) GetLive(ctx context.Context) (r GetLiveRes, _ error)
 	return r, ht.ErrNotImplemented
 }
 
+// GetLoginConfig implements getLoginConfig operation.
+//
+// Returns the project's live login config: its version, the origins it is live on and the resources it
+// holds, each with the revision live.
+//
+// A project created with default settings has a login config from the start: the default user schema,
+// the default flow (sign-in and sign-up with email and password), the recommended password policy and
+// the sign-up protection.
+//
+// GET /login_config
+func (UnimplementedHandler) GetLoginConfig(ctx context.Context, params GetLoginConfigParams) (r GetLoginConfigRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetMyPasswordState implements getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
@@ -1104,11 +1175,10 @@ func (UnimplementedHandler) GetMyUserSchema(ctx context.Context, params GetMyUse
 // GetOAuthSettings implements getOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-// (`GET /releases/{release_id}`) return.
+// OAuth settings that `getLoginConfig` (`GET /login_config`) returns.
 //
-// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-// on its own: put `oauth` in the bundle that `buildRelease` takes.
+// The login config is the only writer of OAuth settings: set `oauth` with `applyLoginConfig`
+// (`PUT /login_config`).
 //
 // GET /oauth_settings/{oauth_settings_id}
 func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (r GetOAuthSettingsRes, _ error) {
@@ -1120,7 +1190,7 @@ func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAut
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
 // A policy holds a project's rules for the operations that evaluate it, such as setting a password.
-// Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+// Pass the `id` that `listPolicies` (`GET /policies`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
@@ -1134,8 +1204,7 @@ func (UnimplementedHandler) GetPolicy(ctx context.Context, params GetPolicyParam
 //
 // Returns one revision of a policy, the newest or an older one.
 //
-// Pass the `revision_id` that `publishPolicy` (`POST /policies`) or `listPolicyRevisions`
-// (`GET /policies/{policy_id}/revisions`) returns.
+// Pass the `revision_id` that `listPolicyRevisions` (`GET /policies/{policy_id}/revisions`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 // exactly as an unknown ID does.
@@ -1162,10 +1231,9 @@ func (UnimplementedHandler) GetProject(ctx context.Context, params GetProjectPar
 // Returns the status of a claim challenge, `pending` or `completed`, while a browser completes the
 // claim.
 //
-// A [claim attaches a project to a team]. `zitadel claim` polls this operation after
-// `createProjectClaim` (`POST /projects/{project_id}/claim/init`) starts the claim. Once the project
-// is claimed, the response is `completed` with the owning team, the claim timestamp and the dashboard
-// URL.
+// A [claim attaches a project to a team]. A client polls this operation after `createProjectClaim`
+// (`POST /projects/{project_id}/claim/init`) starts the claim. Once the project is claimed, the
+// response is `completed` with the owning team, the claim timestamp and the dashboard URL.
 //
 // The claim itself, not the polled challenge, decides the status. A project claimed through another
 // concurrent challenge also reports `completed`. A completed claim keeps reporting `completed` past
@@ -1218,28 +1286,6 @@ func (UnimplementedHandler) GetReady(ctx context.Context) (r GetReadyRes, _ erro
 	return r, ht.ErrNotImplemented
 }
 
-// GetRelease implements getRelease operation.
-//
-// Returns one release: its digest, its metadata, whether it was revoked, and the
-// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
-// configuration.
-//
-// The path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`), `buildRelease`
-// (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its
-// digest, list with the `content_hash` filter and read the matched entry's `id`.
-//
-// The response does not embed resource content. Resolve each `revision_id` through the per-kind read
-// endpoints when the bytes are needed.
-//
-// The lookup is scoped to the project in `project_id`. A release ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// releases in projects the caller cannot read.
-//
-// GET /releases/{release_id}
-func (UnimplementedHandler) GetRelease(ctx context.Context, params GetReleaseParams) (r GetReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetSchema implements getSchema operation.
 //
 // Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
@@ -1285,6 +1331,29 @@ func (UnimplementedHandler) GetTeam(ctx context.Context, params GetTeamParams) (
 	return r, ht.ErrNotImplemented
 }
 
+// GetTeamConnection implements getTeamConnection operation.
+//
+// Returns the team's own OIDC sign-in, without its client secret, and the redirect URIs to register at
+// the provider.
+//
+// A team without one answers `404 team.connection_not_found`.
+//
+// GET /teams/{team_id}/connection
+func (UnimplementedHandler) GetTeamConnection(ctx context.Context, params GetTeamConnectionParams) (r GetTeamConnectionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetTeamTrustedIssuer implements getTeamTrustedIssuer operation.
+//
+// Returns the issuer of identity assertions the team trusts.
+//
+// A team without one answers `404 team.trusted_issuer_not_found`.
+//
+// GET /teams/{team_id}/trusted_issuer
+func (UnimplementedHandler) GetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (r GetTeamTrustedIssuerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetUser implements getUser operation.
 //
 // Returns a user by ID, with the attributes its schema defines.
@@ -1320,6 +1389,49 @@ func (UnimplementedHandler) GetVariable(ctx context.Context, params GetVariableP
 	return r, ht.ErrNotImplemented
 }
 
+// ImportUsers implements importUsers operation.
+//
+// Imports up to 500 users from another system, with their password hashes, so they sign in with the
+// password they already have.
+//
+// `source` is the slug of an application of the project, the one whose users these are. Each user is
+// linked to it by `id`, the source's own id for the user, as an identity link with `source`
+// `app:<slug>`. The import is idempotent by that link: a user already linked with the same `id` is
+// updated, its attributes replaced by the ones sent, and answers `updated`, or `unchanged` when
+// nothing differs.
+//
+// Each user is written in a transaction of its own, so one user's failure leaves the others in place.
+// The call answers `200` even when some users failed; each entry of `users`, in the order sent, says
+// what happened, and a failed one carries the error's `code` and `message`. Fix the failed users and
+// send them again.
+//
+// `password.encoded_hash` takes a hash in any format the server verifies: argon2, bcrypt, scrypt,
+// pbkdf2, sha2 crypt, the md5 forms, phpass, drupal7 and Firebase's scrypt (`$firebase-scrypt$...`;
+// the `zitadel-bring-users` skill says how to write one). A format the server does not verify fails
+// the user with `user.password_hash_unsupported`, and a hash it cannot read, or whose cost is outside
+// the deployment's limits, with `user.password_hash_invalid`. A hash is not held to the password
+// policy; the policy applies when the user next sets a password. On the user's first sign-in with it,
+// the password is hashed again with the project's own method ([ADR 038]). An update sets a password
+// only for a user who has none: it never replaces one.
+//
+// `identity_links` link the user to the project's identity providers, so the user signs in through one
+// at once; `idp_id` is an `id` that `queryIdps` (`POST /idps/query`) lists.
+//
+// Every change is recorded as `createUser`, `updateUser` and `setUserPassword` record theirs, with
+// `source` `import` (`user.created`, `user.updated`, `auth.factor.password.set`), and each new link
+// with `idp.identity_link.created`. No event holds a hash.
+//
+// Who may call it: a project secret, or an admin of the project. Updating a user who already exists
+// also passes the check `setUserPassword` makes for another user's sign-in, and fails that user with
+// `user.permission_denied` when it does not pass.
+//
+// POST /users/import
+//
+// [ADR 038]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/038-user-credential-migration-and-recovery.md
+func (UnimplementedHandler) ImportUsers(ctx context.Context, req *ImportUsersRequest, params ImportUsersParams) (r ImportUsersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListBranding implements listBranding operation.
 //
 // Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
@@ -1336,46 +1448,46 @@ func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandin
 	return r, ht.ErrNotImplemented
 }
 
-// ListDeploymentVariables implements listDeploymentVariables operation.
+// ListDelegations implements listDelegations operation.
 //
-// Returns the variable values the deployment froze when it was made. Later changes to the project's
-// variables do not affect them. A secret reads back as `{"secret": true}`.
+// Returns a page of a project's delegations: which client acts for which user, under a consent or a
+// token exchange.
 //
-// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
-// (`GET /deployments`) returns.
+// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+// `active`. They come in the order they were created. Filter by `user_id`, `client_id`, `resource`,
+// `type` or `active`, each with `equals`.
 //
-// GET /deployments/{deployment_id}/variables
-func (UnimplementedHandler) ListDeploymentVariables(ctx context.Context, params ListDeploymentVariablesParams) (r ListDeploymentVariablesRes, _ error) {
+// Requires the `delegation.read` scope and the admin role on the project.
+//
+// POST /delegations/query
+func (UnimplementedHandler) ListDelegations(ctx context.Context, req *QueryDelegationsRequest, params ListDelegationsParams) (r ListDelegationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
-// ListDeployments implements listDeployments operation.
+// ListDestinations implements listDestinations operation.
 //
-// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
-// served now.
+// Lists the project's destinations, oldest first, each with where its delivery stands, paginated with
+// `limit` and `page_token`. The signing secret never appears.
 //
-// A deployment makes a release live on origins. By default the list is the history, newest first:
-// every deployment of the project, with every target it made the release live on. With `origin`, it is
-// the history of that origin alone. With `release_id`, it is every deployment of that release,
-// superseded ones included.
+// GET /destinations
+func (UnimplementedHandler) ListDestinations(ctx context.Context, params ListDestinationsParams) (r ListDestinationsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListDevMessages implements listDevMessages operation.
 //
-// With `live=true`, the list is what is served now, newest first. It holds the project's newest
-// primary deployment with every origin it names, an origin the project no longer lists included: that
-// deployment also serves requests with no `Origin`, so it stays live. It also holds the newest
-// deployment to each live preview URL, narrowed to the URLs it still serves. Combined with `origin`,
-// it is the one deployment that origin serves, or empty, as it is for an origin the project no longer
-// lists. Combined with `release_id`, it is the deployments of the live view that serve that release:
-// the primary deployment only when it is of that release, and the previews serving it.
+// Lists the messages the project kept instead of sending them, newest first, from the last 24 hours,
+// paginated with `limit` and `page_token`.
 //
-// The `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),
-// `listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) take.
+// An unclaimed project sends no mail, and a claimed one whose login config names no `email` neither:
+// verification codes, password reset codes and invitations land here, so an agent can read a code
+// while it tests a flow. Each message holds its `code` or `link` beside the text.
 //
-// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
-// does not change the ordering or the page tokens.
+// It needs the project secret or the project `admin` role: a message holds a code that signs a user
+// in.
 //
-// GET /deployments
-func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDeploymentsParams) (r ListDeploymentsRes, _ error) {
+// GET /dev_inbox/messages
+func (UnimplementedHandler) ListDevMessages(ctx context.Context, params ListDevMessagesParams) (r ListDevMessagesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1587,9 +1699,9 @@ func (UnimplementedHandler) ListMyTeams(ctx context.Context, params ListMyTeamsP
 //
 // Lists the project's policies, one per policy name, each as its newest revision.
 //
-// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
-// The list is ordered by `created_at` (first publish) and then `id`. Filter by `policy` to read the
-// policy of one name; a project that never published one gets an empty list.
+// A policy holds a project's rules for one operation, such as setting a password. The list is ordered
+// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
+// project that never published one gets an empty list.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -1604,7 +1716,7 @@ func (UnimplementedHandler) ListPolicies(ctx context.Context, params ListPolicie
 // is no `sorting`.
 //
 // Each publish of a policy adds a revision. Pass the policy `id` that `listPolicies` (`GET /policies`)
-// or `publishPolicy` (`POST /policies`) returns.
+// returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
@@ -1651,38 +1763,6 @@ func (UnimplementedHandler) ListPolicyRevisions(ctx context.Context, params List
 //
 // GET /projects/{project_id}/members
 func (UnimplementedHandler) ListProjectMembers(ctx context.Context, params ListProjectMembersParams) (r ListProjectMembersRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListProjectPreviews implements listProjectPreviews operation.
-//
-// Lists the project's live previews, newest first by `created_at`.
-//
-// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
-// is not listed. What was deployed to it stays in `GET /deployments`.
-//
-// GET /projects/{project_id}/previews
-func (UnimplementedHandler) ListProjectPreviews(ctx context.Context, params ListProjectPreviewsParams) (r ListProjectPreviewsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListReleases implements listReleases operation.
-//
-// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
-//
-// Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
-// with `getRelease` (`GET /releases/{release_id}`) to get its pointers.
-//
-// The `id` of an entry is the release ID that `getRelease`, `revokeRelease`
-// (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.
-//
-// `content_hash` looks a release up by its content, as the CLI does when a person types the digest a
-// transcript printed. The project holds at most one release per digest, so the filtered list has one
-// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
-// only, so use the matched entry's `id` there.
-//
-// GET /releases
-func (UnimplementedHandler) ListReleases(ctx context.Context, params ListReleasesParams) (r ListReleasesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1766,177 +1846,16 @@ func (UnimplementedHandler) LookupInvitation(ctx context.Context, req *Invitatio
 	return r, ht.ErrNotImplemented
 }
 
-// PublishApplication implements publishApplication operation.
-//
-// Creates or revises a registered application that authenticates its users via Zitadel. If the slug
-// does not already exist in the project, a new application is created. If one with that slug already
-// exists, a revision is created.
-//
-// A revision gets a new `revision_id` and does not modify the application's `id`. Without an
-// `Idempotency-Key`, sending an unchanged document also creates a revision. Each client is matched to
-// the stored one by its slug and keeps its `client_id`: a revision that changes a client's `client_id`
-// is rejected with `app.field_immutable`. A revision keeps every client of the stored document: one
-// that omits a client is also rejected with `app.field_immutable`, since removing a client is not
-// available yet. A client with a new slug is a new client. It takes the `client_id` the document
-// supplies, or the server generates one, and every response carries it in `definition`. A `client_id`
-// another client of the project holds, or ever held, is rejected with `app.client_id_taken`.
-//
-// Every new client gets a secret, generated by the server and returned once in `client_secrets`. The
-// server stores only its hash, so no later read returns it.
-//
-// The document is validated against the `application.json` schema before anything is stored, and then
-// against the rules the authorization server applies: `refresh_token` comes with `authorization_code`,
-// a client with `authorization_code` has at least one redirect URI, and each redirect URI meets the
-// rules `redirect_uris` states. A document that breaks one is refused with `app.invalid`, whose
-// details identify the setting.
-//
-// An application a release declares has one writer, the release: a slug one holds is refused with
-// `app.declared`. Edit its file under `.zitadel/applications/` and deploy instead. A client here
-// leaves `secret` out, which only a release sets; one that sets it is refused with `app.invalid`.
-//
-// If the document is refused, no change is stored and an existing application keeps its current
-// revision.
-//
-// POST /applications
-func (UnimplementedHandler) PublishApplication(ctx context.Context, req *CreateApplicationRequest, params PublishApplicationParams) (r PublishApplicationRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishBranding implements publishBranding operation.
-//
-// Publishes a new immutable branding revision for the project, and records a `branding.created` event.
-// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
-// carry the branding revision the request's release pins.
-//
-// The `id` of the new revision is the revision ID a release pins for `kind: branding`.
-//
-// The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
-// `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
-// runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
-//
-// POST /branding
-func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, params PublishBrandingParams) (r PublishBrandingRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishFlowDefinition implements publishFlowDefinition operation.
-//
-// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-// records a `flowdef.created` event.
-//
-// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-// journey, such as registration, login or password reset. The body follows the flow definition schema,
-// which includes the flow's purpose, audience and steps.
-//
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
-//
-// [flow definition]: /docs/concepts/flows-and-schemas
-//
-// POST /flow_definitions
-func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (r PublishFlowDefinitionRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishIdp implements publishIdp operation.
-//
-// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-// document. If the slug does not already exist, a new identity provider is created. If one with that
-// slug already exists, a revision is created.
-//
-// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
-// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
-// attempts stay pinned to the revision they captured.
-//
-// Identity fields are fixed for the life of the identity provider and a revision that changes one is
-// rejected: `protocol`, `subject_claim`, and `issuer`, the field that names the authority. Their
-// values decide which provider account a stored subject belongs to, so changing one would silently
-// repoint existing identities at a different provider.
-//
-// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
-// `subject_claim` to a different value than the one set during creation, the request is rejected.
-//
-// OIDC is the only protocol.
-//
-// The document is validated against the `idp-connection.json` schema before anything is stored. The
-// rules the server applies when it starts a sign-in then run on the document, so a document that could
-// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
-// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
-// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
-// the missing endpoints.
-//
-// A refused document stores nothing, and on a revise the current revision stays unchanged.
-//
-// POST /idps
-func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (r PublishIdpRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishPolicy implements publishPolicy operation.
-//
-// Publishes one policy of the project as a new immutable revision, creating the policy on its first
-// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
-// so a stricter password policy applies the next time a password is set.
-//
-// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
-// The first publish records a `policy.created` event and every later one a `policy.updated` event.
-//
-// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
-// outside its bounds, answers `req.invalid` like any malformed request.
-//
-// The template of the policy then checks the config again, together with the rules that relate
-// settings to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
-// `details.details.violations` lists everything that failed, settings first, then rules.
-// `{"setting": "min_length"}` names one setting. `{"config_rule":
-// "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across
-// settings, with the settings it reads. Fix what the violations list and publish again. To check a
-// config without publishing it, call `evaluatePolicy` (`POST /policies/evaluate`).
-//
-// A setting left out is off, and `{}` switches every rule off; there are no defaults.
-//
-// POST /policies
-func (UnimplementedHandler) PublishPolicy(ctx context.Context, req PublishPolicyRequest, params PublishPolicyParams) (r PublishPolicyRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishSchema implements publishSchema operation.
-//
-// Publishes a user schema, the JSON Schema that says which attributes a user has and which attribute
-// identifies the user.
-//
-// The request is either a user schema (`kind: user-schema`) or a schema URL (`kind: schema-url`) that
-// the server resolves. The response is the stored schema, as `getSchema` (`GET /schemas/{schema_id}`)
-// returns it; its `id` is what `createUser` (`POST /users`) takes as `schema`.
-//
-// The optional `$id` is the JSON Schema document URI that identifies the schema in later requests. It
-// is a stable identity for GitOps, not a free-form resource key. When `$id` is omitted, the server
-// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
-// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
-// project is refused; pick another or omit it.
-//
-// POST /schemas
-func (UnimplementedHandler) PublishSchema(ctx context.Context, req PublishSchemaReq, params PublishSchemaParams) (r PublishSchemaRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // QueryApplications implements queryApplications operation.
 //
 // Returns the applications of a project, paginated with a cursor. Each application appears once, at
 // its newest revision, with each client's `client_id` in `definition`.
 //
-// The list holds both the applications a release declares and the ones registered through
-// `publishApplication` (`POST /applications`). An entry with `declared: true` comes from a release: to
-// change it, edit its file under `.zitadel/applications/` and deploy. An entry with `declared: false`
-// is registered: to change it, call `publishApplication`.
+// An entry with `declared: true` comes from the login config: to change it, set it with
+// `applyLoginConfig` (`PUT /login_config`).
 //
-// It never returns a client secret. A registered client's secret is only in the response of the
-// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
-// reference from its file, which names the variable holding the secret.
+// It never returns a client secret. A declared client's `secret` is the `${{ NAME }}` reference the
+// login config holds, which names the secret variable holding the secret.
 //
 // POST /applications/query
 func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (r QueryApplicationsRes, _ error) {
@@ -1948,11 +1867,11 @@ func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApp
 // Returns a page of a project's grants.
 //
 // Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
-// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
-// (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
-// and a console session whose person holds `viewer` on the project. The scope it declares is
-// `grant.read`, which the server does not check yet.
+// or admin role, or make them an approver for an API. Expired grants are included, so a client can
+// revoke them with `deleteGrant` (`DELETE /grants/{grant_id}`) before it grants the same binding
+// again. Project-secret setup (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It
+// answers a project secret, and a console session whose person holds `viewer` on the project. The
+// scope it declares is `grant.read`, which the server does not check yet.
 //
 // `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
 // the principal's home project (the platform project when the server has one), for project secrets and
@@ -1985,6 +1904,20 @@ func (UnimplementedHandler) QueryIdps(ctx context.Context, req *QueryIdpsRequest
 //
 // POST /projects/query
 func (UnimplementedHandler) QueryProjects(ctx context.Context, req *QueryProjectsRequest) (r QueryProjectsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// QueryRelations implements queryRelations operation.
+//
+// Lists the project's stored relations, filtered by `object`, `relation` and `subject` in any
+// combination, in key order. It reads what is stored, including relations a type or relation the model
+// no longer declares still holds.
+//
+// Pass the response's `next_page_token` as `page_token` to read the next page. `project_id` names the
+// project; without it, the credential's own project is read.
+//
+// POST /relations/query
+func (UnimplementedHandler) QueryRelations(ctx context.Context, req *QueryRelationsRequest, params QueryRelationsParams) (r QueryRelationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2065,19 +1998,67 @@ func (UnimplementedHandler) RemoveProjectOrigin(ctx context.Context, req *Remove
 	return r, ht.ErrNotImplemented
 }
 
-// RemoveProjectPreview implements removeProjectPreview operation.
+// ReportOutcome implements reportOutcome operation.
 //
-// Ends a preview before it expires: the URL stops being served at once.
+// Records whether an action that a decision allowed succeeded or failed.
 //
-// The deployments to it stay in the history. The call is idempotent. A URL with no live preview
-// answers `204` too. That includes one that expired or was removed before, so a cleanup that races the
-// expiry still succeeds.
+// Call it with HTTP Basic authentication as one of the API's `clients`, after running the action that
+// `requestDecision` (`POST /decisions`) allowed. It is accepted once, while the decision's `status` is
+// `allowed` and before its `expires_at`, and answers `409` with code `dec.conflict` otherwise. It
+// writes an `authz.outcome.reported` event. An allowed decision without an outcome when it expires
+// becomes `unknown`, with an `authz.outcome.unknown` event: a gap shows up, it is not silence.
 //
-// The URL travels in the body rather than the path because an origin contains `/`. Take it from
-// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
+// POST /decisions/{decision_id}/outcome
+func (UnimplementedHandler) ReportOutcome(ctx context.Context, req *ReportOutcomeRequest, params ReportOutcomeParams) (r ReportOutcomeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RequestDecision implements requestDecision operation.
 //
-// POST /projects/{project_id}/previews/remove
-func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (r RemoveProjectPreviewRes, _ error) {
+// Decides whether the caller of an API may run one of the API's actions, and records the answer.
+//
+// The API's backend calls it before a risky action, such as a refund, with HTTP Basic authentication
+// as one of the API's `clients`. It sends the access token it received, and Zitadel verifies that
+// token itself: the caller chain in the decision (`user_id`, `client_id`, `act`, `delegation_id`) is
+// Zitadel's, not what the API claims.
+//
+// The action's `rules` decide in order, and the first that matches wins:
+//
+//   - `allow`: run the action once before `expires_at` (5 minutes), then report how it ended with
+//     `reportOutcome` (`POST /decisions/{decision_id}/outcome`).
+//   - `deny`: final. A token without the action's `scope` is denied with `reason` `scope`, a caller
+//     whose delegation was revoked or expired with `reason` `delegation`, and a call no rule matches
+//     with `reason` `no_rule`.
+//   - `ask`: an approval is open until `expires_at` (24 hours). Send a person to `approval.url`; read
+//     the decision with `getDecision` (`GET /decisions/{decision_id}`) until its `status` is `allowed`.
+//
+// Every answer writes an `authz.decision.allowed`, `authz.decision.denied` or `authz.decision.asked`
+// event, with the application revision whose rules decided. A token Zitadel did not issue, or whose
+// session, grant or delegation ended, answers `400` with code `dec.token_invalid`; an unknown API or
+// action, a token for another API, or a context that does not fit the action answers `400` with code
+// `dec.invalid`.
+//
+// POST /decisions
+func (UnimplementedHandler) RequestDecision(ctx context.Context, req *RequestDecisionRequest) (r RequestDecisionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeDelegation implements revokeDelegation operation.
+//
+// Revokes a delegation, every delegation whose `parent_id` chain leads to it, and every token and
+// refresh grant issued under them.
+//
+// An access token issued under one of them is refused from its next call. A consent among them goes
+// with the client's refresh tokens and unredeemed authorization codes for the user, so the client has
+// to ask the user again. Each delegation it ends writes `authz.delegation.revoked`: this one with
+// `reason` `admin_revoked` and the count of `revoked_children`, the others with `parent_revoked`.
+//
+// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+// `delegation.delete` scope and the admin role on the project.
+//
+// POST /delegations/{delegation_id}/revoke
+func (UnimplementedHandler) RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (r RevokeDelegationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2154,34 +2135,6 @@ func (UnimplementedHandler) RevokeMySession(ctx context.Context, params RevokeMy
 	return r, ht.ErrNotImplemented
 }
 
-// RevokeRelease implements revokeRelease operation.
-//
-// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
-// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
-// returns. It records a `release.revoked` event.
-//
-// From then on the release cannot be deployed. Every path that would serve it refuses it with
-// `rel.revoked`, including a build that pins its digest.
-//
-// A release that any origin still serves cannot be revoked. An origin serves the release of the newest
-// deployment to it, so the call answers `409` with `rel.in_use`, naming each such origin, that
-// deployment and whether the origin is primary or a preview. Deploy another release to a primary
-// origin or roll it back, and remove a preview, then revoke. Revoking therefore never takes an origin
-// down. Deployments that named the release earlier stay in the history.
-//
-// The call is idempotent: revoking a release that is already revoked answers `200` with the release
-// unchanged, and `revoked_at` still names the first revocation. There is no un-revoke. To serve that
-// configuration again, change it and build a new release: rebuilding unchanged content returns the
-// same revoked release.
-//
-// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
-// another project answers not found exactly as an unknown ID does.
-//
-// POST /releases/{release_id}/revoke
-func (UnimplementedHandler) RevokeRelease(ctx context.Context, params RevokeReleaseParams) (r RevokeReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // RevokeSession implements revokeSession operation.
 //
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
@@ -2227,47 +2180,6 @@ func (UnimplementedHandler) RevokeSession(ctx context.Context, params RevokeSess
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (r RevokeUserConsentsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// RollbackDeployment implements rollbackDeployment operation.
-//
-// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
-// same variable values. A listed primary origin that deployment left out serves nothing until the next
-// deployment to `primary`, and one it named serves its release again, even when the live deployment
-// left it out.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values with it.
-//
-// The deployment ID in the path is the deployment to return to, not the one to undo. Take it from the
-// `id` that `listDeployments` (`GET /deployments`) returns, which lists the newest deployment first.
-//
-// A rollback is a new deployment, not an undo. It has `reason: rollback`, and its `rollback_to` names
-// the deployment you returned to. It uses the variable values that deployment froze, not the project's
-// current ones, and creates no release.
-//
-// To guard against a deployment that landed since you looked, set `expected_deployment_id` in the
-// request body to the newest primary deployment, the one live now. The call then fails with
-// `409 dep.conflict` if another deployment has replaced it.
-//
-// A rollback is idempotent like a deployment to `primary`. When nothing would change, it answers `200`
-// with the newest primary deployment.
-//
-// If the request is refused:
-//
-//   - `400 dep.invalid`: the deployment went to preview URLs, which cannot be rolled back. Deploy to
-//     the preview again with `createDeployment` (`POST /deployments`).
-//   - `404 dep.not_found`: no deployment of the project has that ID, or that deployment recorded no
-//     variables to restore, so it cannot be a rollback target. List them with `listDeployments` and
-//     pick another.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the project's newest primary deployment, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
-//   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
-//     a deployment of a release that is not revoked.
-//
-// POST /deployments/{deployment_id}/rollback
-func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (r RollbackDeploymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2355,6 +2267,52 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 	return r, ht.ErrNotImplemented
 }
 
+// SetTeamConnection implements setTeamConnection operation.
+//
+// Connects the team to its own OIDC identity provider, such as a business customer's Okta, or changes
+// that connection. It is live when the call returns: no login config change and no release.
+//
+// A flow step that sets `team_connections` offers the team's connection to the people of the team: to
+// a sign-in whose page hints the team (`hint.team_id` on createFlow), and to one that knows an email
+// in one of the connection's `domains`. A person new to the project gets an account owned by the team
+// and becomes an active member of it, only when their email is in one of the `domains`. An existing
+// account with the same email is never linked by the match: the person proves the account another way
+// first. A returning person reaches the account linked to their subject at the provider.
+//
+// The connection's document is an identity provider connection (`idp_id`) with the slug
+// `team.<team_id>`: every change appends a revision, and `issuer` is fixed for its life
+// (`idp.field_immutable`). The client secret is write-only and stored encrypted: required the first
+// time, kept when left out after that.
+//
+// Adding or changing a connection lets people in, so the caller needs to write identity providers on
+// the team's project (`idp.write`).
+//
+// PUT /teams/{team_id}/connection
+func (UnimplementedHandler) SetTeamConnection(ctx context.Context, req *SetTeamConnectionRequest, params SetTeamConnectionParams) (r SetTeamConnectionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetTeamTrustedIssuer implements setTeamTrustedIssuer operation.
+//
+// Trusts an issuer of identity assertions for the team, such as a Claude organization's
+// `https://identity.anthropic.com/issuers/<id>`. An agent of that issuer, a client the API admits as
+// third party, then gets tokens for the team's members by the JWT bearer grant (ID-JAG) at the
+// project's token endpoint, with no consent screen and no refresh token. The member is the one active
+// member of the team whose `email`, a unique claim, equals the assertion's `email`, case ignored;
+// nobody is ever created.
+//
+// One per team. An issuer is trusted once in a project: one another team trusts, or a team
+// connection's issuer, answers `409 team.trusted_issuer_taken`. Turning it off, or replacing it,
+// revokes the active delegations granted on its assertions (reason `issuer_disabled`).
+//
+// It lets people in, so the caller needs to write identity providers on the team's project
+// (`idp.write`).
+//
+// PUT /teams/{team_id}/trusted_issuer
+func (UnimplementedHandler) SetTeamTrustedIssuer(ctx context.Context, req *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (r SetTeamTrustedIssuerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SetUserPassword implements setUserPassword operation.
 //
 // Sets a user's password, hashed with the project's current password hashing policy.
@@ -2376,13 +2334,12 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 //
 // If the request is refused:
 //
-//   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
-//     `zitadel origin add`.
-//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-//     `zitadel preview` on the branch.
-//   - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
-//   - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
-//     `zitadel deploy`.
+//   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with `addProjectOrigin`.
+//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+//   - `409 rel.not_deployed`: nothing is deployed to the origin. Apply a login config with
+//     `applyLoginConfig`.
+//   - `409 rel.no_default`: the request names no origin and the project has no primary deployment.
+//     Apply a login config with `applyLoginConfig`.
 //   - `409 rel.revoked`: the release that serves the origin is revoked.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
@@ -2407,7 +2364,12 @@ func (UnimplementedHandler) SetUserPassword(ctx context.Context, req *SetUserPas
 // SetVariables implements setVariables operation.
 //
 // Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
-// in the body are untouched. Existing deployments keep the values they froze.
+// in the body are untouched. A plain value reaches the login config with its next change; a secret is
+// read where a request uses it, so a new secret value applies at once.
+//
+// A secret the live login config names as a client secret cannot be removed, emptied or made plain
+// here: that answers `409` with `var.in_use`, whose details list the names and the clients that name
+// them. Apply a login config without the reference first.
 //
 // A bare scalar enters a non-secret value. `{"value": …, "secret": true}` stores the value encrypted
 // under the project's active `secret` key, after which it can be referenced but not read back. `null`
@@ -2496,6 +2458,23 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 	return r, ht.ErrNotImplemented
 }
 
+// UndoLoginConfig implements undoLoginConfig operation.
+//
+// Makes the login config live before the current one live again, on every origin of the project.
+// Undoing twice goes back two changes; a change that only served the same config on a new origin is no
+// change of its own.
+//
+// Pass `expected_version` to undo only while the version you read is live.
+//
+// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
+// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
+// `application.write`, `policy.write`, `oauth_settings.write` and `email.write`.
+//
+// POST /login_config/undo
+func (UnimplementedHandler) UndoLoginConfig(ctx context.Context, req OptUndoLoginConfigReq, params UndoLoginConfigParams) (r UndoLoginConfigRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateMyUser implements updateMyUser operation.
 //
 // Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -2545,8 +2524,8 @@ func (UnimplementedHandler) UpdateTeam(ctx context.Context, req *UpdateTeamReque
 // registered schema. The merged result is validated against the schema before commit. Concurrent
 // writes are last-write-wins.
 //
-// To move the user, send `schema` with the `id` of a registered schema, as `publishSchema`
-// (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.
+// To move the user, send `schema` with the `id` of a registered schema, as `listSchemas`
+// (`GET /schemas`) lists it.
 //
 // To ask whether a patch would succeed, send it with `"dry_run": true`. It takes the same permission
 // and answers the same status and `details` as the real request, and it changes nothing and emits no
@@ -2594,5 +2573,56 @@ func (UnimplementedHandler) UpdateUser(ctx context.Context, req *PatchUserReques
 //
 // POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (r VerifyAuthAttemptChallengeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// VouchFlow implements vouchFlow operation.
+//
+// Signs a flow in as the user the application's own server says is signed in to it, so the person is
+// not asked to sign in again.
+//
+// The server SDK's sign-in proxy calls it on the application's sign-in page, right after the widget's
+// `createFlow` (`POST /flows`), when the app's own session names a user. It authenticates with HTTP
+// Basic as one of the application's confidential clients that its `vouch.clients` in the login config
+// names, and it sends the browser's flow cookie, `_zflow_{flow_id}`, which binds the call to that
+// browser's flow: a flow id alone gets nothing. The flow must be an open sign-in or sign-up, belong to
+// the client's project and have been started on an origin the project admits.
+//
+// Zitadel finds the user linked to `app:<application slug>` with subject `user.id`. With none,
+// `vouch.create` `auto` creates a user from `email` and `name` and links it; `link_only` answers `404`
+// `vouch.user_unknown`. An email another user of the project holds answers `409` `vouch.email_taken`
+// and creates nothing: vouching never merges accounts. The proxy then lets the flow run as usual.
+//
+// It records a `vouch` check on the flow's attempt and answers as `submitFlowStep`
+// (`POST /flows/{flow_id}/submit`) does with the step that follows: the completed flow with its
+// handoff token, or, for a third-party client such as an AI agent, the consent step. A vouch stands
+// for one credential: when the flow asks for a second one, as a flow that requires a passkey after the
+// password does, the answer is the step that asks for it. It is not a passkey or a second factor: an
+// approval still asks for a fresh passkey or company sign-in.
+//
+// Emits `auth.check.succeeded` (`check_type` `Vouch`, with the vouching `client_id`), and when a user
+// was created `user.created` with `source` `vouch` and `idp.identity_link.created` with `source`
+// `app:<slug>`.
+//
+// POST /flows/{flow_id}/vouch
+func (UnimplementedHandler) VouchFlow(ctx context.Context, req *VouchFlowRequest, params VouchFlowParams) (r VouchFlowRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WriteRelations implements writeRelations operation.
+//
+// Writes and deletes relations of the project's own authorization model, at most 100 in all, in one
+// transaction: all of them happen, or none.
+//
+// The model is the `authorization` resource of the login config; without one the call answers
+// `409 rln.no_model`. A write the model does not allow, or a malformed object or subject, answers
+// `400 rln.invalid` with `details.index`, counted over `writes` then `deletes`. Writing a relation
+// that exists, or deleting one that does not, succeeds and changes nothing.
+//
+// Each relation written or deleted writes an `authz.relation.written` or `authz.relation.deleted`
+// event.
+//
+// POST /relations
+func (UnimplementedHandler) WriteRelations(ctx context.Context, req *WriteRelationsRequest, params WriteRelationsParams) (r WriteRelationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

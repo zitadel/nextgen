@@ -450,3 +450,54 @@ func runListCursorTie(
 	assert.Equal(t, wantSecond, projectIDs(second.Items))
 	assert.Empty(t, second.NextCursor)
 }
+
+// The claim window of an unclaimed project (docs/design/api/on-ramp.md §1):
+// stored on create, cleared on claim, and read by the claims.lapse job.
+func TestProjectStatements_ClaimWindow(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		createWithWindow := func(t *testing.T, end *time.Time) string {
+			t.Helper()
+			project := newTestProject(uniqueProjectID(t))
+			project.ClaimWindowEndsAt = end
+			require.NoError(t, d.stmts.CreateProject(t.Context(), project))
+			t.Cleanup(func() { _, _ = d.stmts.DeleteProjectByID(context.Background(), project.ID) })
+			return project.ID
+		}
+
+		t.Run("round_trips_and_clears", func(t *testing.T) {
+			end := time.Now().Add(domain.ClaimWindow).UTC()
+			id := createWithWindow(t, &end)
+
+			got, err := d.stmts.GetProjectByID(t.Context(), id)
+			require.NoError(t, err)
+			require.NotNil(t, got.ClaimWindowEndsAt)
+			assert.WithinDuration(t, end, *got.ClaimWindowEndsAt, time.Millisecond)
+
+			read, err := d.stmts.GetProjectClaimWindowEnd(t.Context(), id)
+			require.NoError(t, err)
+			require.NotNil(t, read)
+			assert.WithinDuration(t, end, *read, time.Millisecond)
+
+			require.NoError(t, d.stmts.SetProjectClaimWindowEnd(t.Context(), id, nil))
+			read, err = d.stmts.GetProjectClaimWindowEnd(t.Context(), id)
+			require.NoError(t, err)
+			assert.Nil(t, read)
+		})
+
+		t.Run("lists_only_windows_ended_before_the_cutoff", func(t *testing.T) {
+			// Far in the past, so no other test's project is in the way.
+			cutoff := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+			lapsedEnd := cutoff.Add(-time.Hour)
+			laterEnd := cutoff.Add(time.Hour)
+			lapsed := createWithWindow(t, &lapsedEnd)
+			later := createWithWindow(t, &laterEnd)
+			owned := createWithWindow(t, nil)
+
+			ids, err := d.stmts.ListLapsedProjectIDs(t.Context(), cutoff, 100)
+			require.NoError(t, err)
+			assert.Contains(t, ids, lapsed)
+			assert.NotContains(t, ids, later)
+			assert.NotContains(t, ids, owned)
+		})
+	})
+}

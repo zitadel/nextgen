@@ -45,7 +45,7 @@ import (
 // apiDouble stands in for a generated server: it routes as one, through a
 // real server on UnimplementedHandler, and hands the request to serve.
 type apiDouble struct {
-	*oasapi.Server
+	api.Router
 	serve http.HandlerFunc
 }
 
@@ -58,7 +58,7 @@ func doubleServers(t *testing.T, serve func(mount string) http.HandlerFunc) api.
 	servers, err := api.NewServers(oasapi.UnimplementedHandler{}, api.NewSecurityHandler(nil))
 	require.NoError(t, err)
 	double := func(server api.Router, mount string) api.Router {
-		return apiDouble{Server: server.(*oasapi.Server), serve: serve(mount)}
+		return apiDouble{Router: server, serve: serve(mount)}
 	}
 	return api.Servers{
 		API:    double(servers.API, "api"),
@@ -264,7 +264,7 @@ func TestBuildHTTPMuxMountsTheOAuthServer(t *testing.T) {
 func TestBuildHTTPMuxMountsTheMCPEndpoint(t *testing.T) {
 	resolver := staticResolver(consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_first"}, nil)
 	mounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil, ""))
 	require.NoError(t, err)
 	unmounted, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
 		resolver, nil, nil, nil, nil)
@@ -306,10 +306,10 @@ func TestBuildHTTPMuxServesTheMCPEndpointsMetadata(t *testing.T) {
 		Scopes:               func() ([]string, error) { return []string{"user.read"}, nil },
 	}
 	discovering, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, handlers, mountMCP(api.NewSecurityHandler(nil), discovery))
+		resolver, nil, nil, nil, handlers, mountMCP(api.NewSecurityHandler(nil), discovery, ""))
 	require.NoError(t, err)
 	silent, err := buildHTTPMux(uiConfig(false), idgen.NewULID(), doubleServers(t, echo), idpCallbackEcho(),
-		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil))
+		resolver, nil, nil, nil, nil, mountMCP(api.NewSecurityHandler(nil), nil, ""))
 	require.NoError(t, err)
 
 	challenged := serve(t, discovering, http.MethodPost, mcp.Path)

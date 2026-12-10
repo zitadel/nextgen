@@ -1,6 +1,5 @@
 post:
   operationId: queryIdps
-  x-zitadel-cli: idp list
   x-zitadel-read-only: true
   summary: Query identity providers
   description: |

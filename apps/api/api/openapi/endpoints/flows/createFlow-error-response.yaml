@@ -4,9 +4,11 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../components/schemas/errors/app-api_not_found.yaml'
         - $ref: '../../components/schemas/errors/app-client_not_found.yaml'
         - $ref: '../../components/schemas/errors/att-invalid_request.yaml'
         - $ref: '../../components/schemas/errors/authreq-code_not_issued.yaml'
+        - $ref: '../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../components/schemas/errors/clientdoc-invalid.yaml'
         - $ref: '../../components/schemas/errors/clientdoc-not_admitted.yaml'
         - $ref: '../../components/schemas/errors/clientdoc-unavailable.yaml'
@@ -38,9 +40,11 @@ content:
       discriminator:
         propertyName: code
         mapping:
+          app.api_not_found: '../../components/schemas/errors/app-api_not_found.yaml'
           app.client_not_found: '../../components/schemas/errors/app-client_not_found.yaml'
           att.invalid_request: '../../components/schemas/errors/att-invalid_request.yaml'
           authreq.code_not_issued: '../../components/schemas/errors/authreq-code_not_issued.yaml'
+          claim.project_stopped: '../../components/schemas/errors/claim-project_stopped.yaml'
           clientdoc.invalid: '../../components/schemas/errors/clientdoc-invalid.yaml'
           clientdoc.not_admitted: '../../components/schemas/errors/clientdoc-not_admitted.yaml'
           clientdoc.unavailable: '../../components/schemas/errors/clientdoc-unavailable.yaml'
@@ -70,12 +74,16 @@ content:
           enc_key.unknown_alg: '../../components/schemas/errors/enc_key-unknown_alg.yaml'
           unavailable: '../../components/schemas/errors/unavailable.yaml'
     examples:
+      app.api_not_found:
+        $ref: '../../components/examples/errors/app-api_not_found.yaml'
       app.client_not_found:
         $ref: '../../components/examples/errors/app-client_not_found.yaml'
       att.invalid_request:
         $ref: '../../components/examples/errors/att-invalid_request.yaml'
       authreq.code_not_issued:
         $ref: '../../components/examples/errors/authreq-code_not_issued.yaml'
+      claim.project_stopped:
+        $ref: '../../components/examples/errors/claim-project_stopped.yaml'
       clientdoc.invalid:
         $ref: '../../components/examples/errors/clientdoc-invalid.yaml'
       clientdoc.not_admitted:

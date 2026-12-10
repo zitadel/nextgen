@@ -93,8 +93,9 @@ function wrap(
  * `step.identifier` for a step that collects the password on its own: the
  * address captured earlier, or nothing when the step was reached without one
  * (an SSO flow that skipped the identifier step). Which steps carry it is the
- * caller's business — only {@link passwordStep} and
- * {@link registerPasswordStep} ask.
+ * caller's business — only the steps that collect a password ask:
+ * {@link passwordStep}, {@link registerPasswordStep} and
+ * {@link newPasswordStep}.
  */
 function collectedIdentifier(input: StepFixtureInput): CreateFlow201Step["identifier"] | undefined {
   if (!input.capturedEmail) return undefined;
@@ -114,9 +115,8 @@ function collectedIdentifier(input: StepFixtureInput): CreateFlow201Step["identi
  *
  * `register` is real: the default flow declares it as a navigate action whose
  * transition re-purposes to register (alongside the engine's `user_not_found`
- * fallback). `recover` remains the one mock-only affordance on this step — the
- * default defines no recovery step yet, and the screen is kept reachable for
- * Storybook and tests. `default-conformance.spec.ts` enforces that split.
+ * fallback). "Forgot password?" lives on {@link passwordStep}, as in the
+ * default. `default-conformance.spec.ts` keeps the actions equal to it.
  */
 export function identifierStep(input: StepFixtureInput): CreateFlow201 {
   return wrap(input, {
@@ -134,7 +134,6 @@ export function identifierStep(input: StepFixtureInput): CreateFlow201 {
     actions: [
       { name: "submit", kind: "submit", text_key: "identifier.action.continue", primary: true },
       { name: "register", kind: "navigate", text_key: "identifier.action.register.link" },
-      { name: "recover", kind: "navigate", text_key: "action.forgot_password" },
     ],
     gates: {},
   });
@@ -302,6 +301,8 @@ export function passwordStep(input: StepFixtureInput): CreateFlow201 {
     identifier: collectedIdentifier(input),
     actions: [
       { name: "submit", kind: "submit", text_key: "password.action.signin", primary: true },
+      // Rendered as the "Forgot password?" link on the password field.
+      { name: "recover", kind: "navigate", text_key: "action.forgot_password" },
       { name: "back", kind: "back", text_key: "action.back" },
     ],
     gates: {},
@@ -309,19 +310,115 @@ export function passwordStep(input: StepFixtureInput): CreateFlow201 {
 }
 
 /**
- * Password recovery step — shown when the user clicks "Forgot password?" on
- * the identifier screen. Tells the user to check their email and offers a
- * "Back to sign in" action (simulating the recovery pivot return).
+ * What the engine puts beside a code it mailed (`codeOptions` in
+ * `internal/service/flow_auth_attempt.go`): six digits, valid ten minutes, a
+ * new one after thirty seconds.
  */
-export function recoverStep(input: StepFixtureInput): CreateFlow201 {
+const EMAIL_CODE_OPTIONS = { digits: 6, expires_in: 600, resend_after: 30 };
+
+/**
+ * Sign-up's email verification, the step after `register-password` in the
+ * default flow. The user exists already, so the engine mails the code as the
+ * flow enters the step and the step carries its challenge from the start.
+ * Creating the user cleared the back stack, so no `back` here.
+ */
+export function verifyStep(input: StepFixtureInput): CreateFlow201 {
   return wrap(input, {
-    name: "recover",
-    texts: {
-      title_key: "recover.title",
-      description_key: "recover.description",
-    },
+    name: "verify",
+    texts: { title_key: "verify.title", description_key: "verify.description" },
     fields: [],
-    actions: [{ name: "submit", kind: "navigate", text_key: "recover.action.back", primary: true }],
+    actions: [
+      { name: "verify", kind: "email_code", text_key: "verify.action.verify", primary: true },
+    ],
+    challenge: {
+      method: "email_code",
+      challenge_id: "ch_mock_verify",
+      options: EMAIL_CODE_OPTIONS,
+    },
+    gates: {},
+  });
+}
+
+/**
+ * The recovery flow's first step, reached from "Forgot password?" on
+ * {@link passwordStep}. It collects the address; once `send` names one the
+ * step comes back carrying the code challenge (`codeSent`), the same whether
+ * or not the address has an account.
+ */
+export function forgotStep(input: StepFixtureInput, codeSent = false): CreateFlow201 {
+  return wrap(input, {
+    name: "forgot",
+    texts: { title_key: "forgot.title", description_key: "forgot.description" },
+    fields: [
+      {
+        name: "email",
+        type: "email",
+        text_key: "forgot.field.email",
+        autocomplete: "username",
+        required: true,
+        ...(codeSent && input.capturedEmail ? { value: input.capturedEmail } : {}),
+      },
+    ],
+    actions: [
+      { name: "send", kind: "email_code", text_key: "forgot.action.send", primary: true },
+      { name: "sign_in", kind: "navigate", text_key: "forgot.action.sign_in.link" },
+      { name: "back", kind: "back", text_key: "action.back" },
+    ],
+    ...(codeSent
+      ? {
+          challenge: {
+            method: "email_code",
+            challenge_id: "ch_mock_forgot",
+            options: EMAIL_CODE_OPTIONS,
+          },
+        }
+      : {}),
+    gates: {},
+  });
+}
+
+/**
+ * A recovering user with an authenticator app proves it too before choosing
+ * a new password: the engine's implicit `totp_required` outcome after the
+ * mailed code.
+ */
+export function totpStep(input: StepFixtureInput): CreateFlow201 {
+  return wrap(input, {
+    name: "totp",
+    texts: { title_key: "totp.title", description_key: "totp.description" },
+    fields: [],
+    actions: [
+      { name: "check", kind: "totp", text_key: "totp.action.check", primary: true },
+      { name: "back", kind: "back", text_key: "action.back" },
+    ],
+    challenge: { method: "totp", challenge_id: "ch_mock_totp", options: { digits: 6 } },
+    gates: {},
+  });
+}
+
+/**
+ * The recovery flow's last step: the new password, whose submit sets it
+ * (`on_success: set_password`) and signs the user in.
+ */
+export function newPasswordStep(input: StepFixtureInput): CreateFlow201 {
+  return wrap(input, {
+    name: "new_password",
+    texts: { title_key: "new_password.title", description_key: "new_password.description" },
+    fields: [
+      {
+        name: PASSWORD_FIELD,
+        type: "password",
+        text_key: "new_password.field.password",
+        autocomplete: "new-password",
+        required: true,
+        validation: { max_length: 64 },
+      },
+    ],
+    identifier: collectedIdentifier(input),
+    actions: [
+      { name: "submit", kind: "submit", text_key: "new_password.action.submit", primary: true },
+      { name: "back", kind: "back", text_key: "action.back" },
+    ],
     gates: {},
   });
 }

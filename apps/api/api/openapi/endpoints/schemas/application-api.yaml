@@ -1,0 +1,98 @@
+title: ApplicationAPI
+description: |
+  An API or MCP server the application serves, which Zitadel issues access
+  tokens for (ADR 082 §5, §10). A client names it with the `resource`
+  parameter (RFC 8707), and the token's `aud` is its `identifier`. Its
+  `scopes` are the only ones a token for it carries, and its `actions` are
+  the calls Zitadel decides at use.
+type: object
+required:
+  - slug
+  - identifier
+  - kind
+  - name
+  - scopes
+additionalProperties: false
+properties:
+  slug:
+    type: string
+    pattern: ^[a-z0-9][a-z0-9_-]*$
+    x-zitadel-pattern-message: "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -"
+    maxLength: 64
+    description: Stable identifier of the API, unique among the application's APIs.
+    examples:
+      - support
+  identifier:
+    type: string
+    minLength: 1
+    maxLength: 2048
+    description: |
+      The API's resource indicator (RFC 8707): the value a client sends as
+      `resource` and the `aud` of every token issued for the API. An `https`
+      URL, or an `http` URL on a loopback host for local development, with no
+      query or fragment, in its canonical form. Unique in the project. For an
+      MCP server it is the server's URL.
+    examples:
+      - https://shop.example/mcp
+  kind:
+    type: string
+    enum:
+      - mcp
+      - http
+    description: '`mcp` for an MCP server, `http` for any other HTTP API.'
+  name:
+    type: string
+    minLength: 1
+    maxLength: 256
+    description: The API's name, shown to the user on the consent screen.
+    examples:
+      - Shop support
+  third_party:
+    type: boolean
+    default: false
+    description: |
+      Whether a third-party client, such as an MCP client that presents a
+      client ID metadata document, may ask for a token for the API. A
+      project with such an API admits client ID metadata documents. A
+      first-party client of the application may always ask.
+  access_token_lifetime:
+    type: string
+    pattern: ^[1-9][0-9]*(s|m|h)$
+    x-zitadel-pattern-message: "must be a whole number of seconds, minutes or hours, such as 300s, 5m or 1h"
+    default: 5m
+    description: |
+      How long an access token for the API lives, at most `1h`. A token never
+      outlives the session it was issued in, unless a refresh grant carries it.
+    examples:
+      - 5m
+  clients:
+    type: array
+    uniqueItems: true
+    maxItems: 20
+    items:
+      type: string
+      pattern: ^[a-z0-9][a-z0-9_-]*$
+      x-zitadel-pattern-message: "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -"
+      maxLength: 64
+    description: |
+      Slugs of this application's clients that serve the API: they verify
+      its tokens and ask Zitadel for decisions, authenticating with their
+      own secret.
+    examples:
+      - - mcp
+  scopes:
+    type: array
+    maxItems: 50
+    items:
+      $ref: application-api-scope.yaml
+    description: |
+      The scopes the API defines. A token for the API carries only these; a
+      request for any other is refused with `invalid_scope`.
+  actions:
+    type: array
+    maxItems: 50
+    items:
+      $ref: application-api-action.yaml
+    description: |
+      The calls of the API that Zitadel decides at use, each with its rules
+      (`requestDecision`).

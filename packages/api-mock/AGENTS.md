@@ -30,8 +30,7 @@ which the server embeds (`configdefaults.DefaultLoginFlowDefinition()`).
   `sso-conflict`) follow
   [`default-login.scaffold.json`](../../docs/design/idp/schemas/default-login.scaffold.json),
   which the CLI's `applySsoToFlow` test keeps in step with the generator.
-- The documented exceptions: `identifier` keeps a `recover` navigate (the
-  default flow has no recovery step yet); `passkey-upsell`/`passkey-setup`
+- The documented exceptions: `passkey-upsell`/`passkey-setup`
   stay for direct actor injection; `register-sso` serves
   `given_name`/`family_name` and a `sign_in` navigate where the scaffold
   collects `email` with one `submit`.

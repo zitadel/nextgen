@@ -284,9 +284,14 @@ func userIdentityLinksResponse(links []*domain.IDPIdentityLink, nextPage string)
 	}
 	for i, link := range links {
 		res.IdentityLinks[i] = api.UserIdentityLink{
-			ID:           link.ID,
-			ConnectionID: link.ConnectionID,
-			CreatedAt:    link.CreatedAt,
+			ID:        link.ID,
+			CreatedAt: link.CreatedAt,
+		}
+		if link.ConnectionID != "" {
+			res.IdentityLinks[i].ConnectionID = api.NewOptString(link.ConnectionID)
+		}
+		if link.Source != "" {
+			res.IdentityLinks[i].Source = api.NewOptString(link.Source)
 		}
 	}
 	return res
@@ -599,6 +604,9 @@ func domainUserToApiUser(user *domain.User) (*api.User, error) {
 		Attributes: *attributes,
 		Metadata:   userMetadataToAPI(user),
 	}
+	if user.ProjectID != "" {
+		out.ProjectID = api.NewOptString(user.ProjectID)
+	}
 
 	// The derived identity of ADR 058 §3a: identifier and identifier_property
 	// travel together, display independently; empty means absent on the wire
@@ -657,6 +665,8 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrUserInvalid().Code,
 		domain.ErrUserPasswordEmpty().Code,
 		domain.ErrUserPasswordTooLong().Code,
+		domain.ErrUserPasswordHashUnsupported().Code,
+		domain.ErrUserPasswordHashInvalid().Code,
 		domain.ErrUserPasswordPolicyViolation(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrUserAttributesInvalid(nil).Code:

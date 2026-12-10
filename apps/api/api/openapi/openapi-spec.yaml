@@ -102,48 +102,56 @@ tags:
       A policy holds the settings an operation is checked against, such as a
       password policy's minimum length. A project publishes them per guarded
       operation, and every publish is an immutable revision.
-  - name: Releases
+  - name: Login Config
     description: |
-      A release is a snapshot of a project's configuration: one revision of
-      each resource, plus who made it, when, and from which commit. It points
-      at those revisions and never copies their content, which stays with
-      each resource's own endpoints.
-
-      Create a release from the files in your `.zitadel/` directory, or from
-      revision ids you already have. Creating a release doesn't deploy it,
-      and you can deploy the same release to any number of origins.
-
-      Every release carries a digest of its content, so you can check
-      whether the files you have are already released.
-
-      A release's content never changes. If it must never be served again,
-      revoke it. A release can't be revoked while any origin still serves
-      it.
-  - name: Deployments
-    description: |
-      A deployment makes one release live on one or more targets — the
-      project's primary origins, or preview URLs — and freezes the variable
-      values those targets use.
-
-      Deployments form an append-only history of what ran where, and when. A
-      rollback is another deployment: it re-deploys an earlier one with the
-      variable values it froze, and the deployments in between stay in the
-      history.
-  - name: Previews
-    description: |
-      Previews are the preview URLs that are live. A deployment to a URL
-      matching one of the project's preview patterns creates or renews its
-      preview. These operations list previews and remove one before it expires.
+      A project's login config: its user schemas, flows, branding, identity
+      providers, applications, policies and OAuth settings, as one document
+      that is live the moment it is applied. Read it, apply a change, undo
+      the last change. There is no release to build and no deployment to
+      make.
   - name: Grants
     description: |
       Grants give a user or a team the project.viewer, project.editor or
       project.admin role on a project. These operations create, get, query and
       revoke grants. There is no operation to change a grant's role yet.
+  - name: Delegations
+    description: |
+      A delegation is one client's authority to act for one user: a consent,
+      or a token exchange by a client of the same application. These
+      operations list, get and revoke a project's delegations.
   - name: Invitations
     description: |
       Invitations are 72-hour links that grant a project role (or, later, a team
       role) to whoever redeems them. These operations create, list, read and
       cancel invitations, and look up, accept or decline one by its token.
+  - name: Decisions
+    description: |
+      Decisions answer an API that asks whether its caller may run a risky
+      action: allow, deny, or ask a person first. The API declares its
+      actions and their rules in the application document; these operations
+      ask, read a decision, and report how the action ended.
+  - name: Relations
+    description: |
+      A project's own authorization model: the types of its objects and the
+      relations users, teams and clients hold on them. The model is part of
+      the login config; these operations write and read relations, and
+      answer whether someone holds one.
+  - name: Approvals
+    description: |
+      Approvals are how people let an action through that a rule asks about.
+      The approval page on Zitadel signs an approver in through the project's
+      issuer and calls these operations; an approver reads exactly what is
+      asked, then approves or declines it once.
+  - name: Destinations
+    description: |
+      Destinations send a project's events to your own systems, as signed
+      webhooks or over OTLP/HTTP. These operations create, list, read and
+      delete them; reading one says where its delivery stands.
+  - name: Dev Inbox
+    description: |
+      The dev inbox keeps the mail a project would have sent while it is
+      unclaimed or names no email provider, for 24 hours, so an agent can
+      read a code while it tests a flow.
   - name: Events
     description: |
       Events are the project's audit trail: identity, session, admin and entity
@@ -175,6 +183,8 @@ paths:
     $ref: endpoints/readyz/methods.yaml
   /users:
     $ref: endpoints/users/methods.yaml
+  /users/import:
+    $ref: endpoints/users/import/methods.yaml
   /users/query:
     $ref: endpoints/users/query/methods.yaml
   /users/{user_id}:
@@ -223,6 +233,8 @@ paths:
     $ref: endpoints/flows/session/methods.yaml
   /flows/{flow_id}/submit:
     $ref: endpoints/flows/submit/methods.yaml
+  /flows/{flow_id}/vouch:
+    $ref: endpoints/flows/vouch/methods.yaml
   /auth_attempts:
     $ref: endpoints/auth_attempts/methods.yaml
   /auth_attempts/{attempt_id}:
@@ -253,10 +265,6 @@ paths:
     $ref: endpoints/projects/by_id/origins/methods.yaml
   /projects/{project_id}/origins/remove:
     $ref: endpoints/projects/by_id/origins/remove/methods.yaml
-  /projects/{project_id}/previews:
-    $ref: endpoints/projects/by_id/previews/methods.yaml
-  /projects/{project_id}/previews/remove:
-    $ref: endpoints/projects/by_id/previews/remove/methods.yaml
   /sessions:
     $ref: endpoints/sessions/methods.yaml
   /sessions/query:
@@ -283,6 +291,10 @@ paths:
     $ref: endpoints/teams/query/methods.yaml
   /teams/{team_id}:
     $ref: endpoints/teams/by_id/methods.yaml
+  /teams/{team_id}/connection:
+    $ref: endpoints/teams/by_id/connection/methods.yaml
+  /teams/{team_id}/trusted_issuer:
+    $ref: endpoints/teams/by_id/trusted_issuer/methods.yaml
   /teams/{team_id}/memberships:
     $ref: endpoints/teams/by_id/memberships/methods.yaml
   /teams/{team_id}/memberships/{user_id}:
@@ -295,8 +307,6 @@ paths:
     $ref: endpoints/branding/by_id/methods.yaml
   /oauth_settings/{oauth_settings_id}:
     $ref: endpoints/oauth_settings/by_id/methods.yaml
-  /idps:
-    $ref: endpoints/idps/methods.yaml
   /idps/query:
     $ref: endpoints/idps/query/methods.yaml
   /idps/{idp_id}:
@@ -305,8 +315,6 @@ paths:
     $ref: endpoints/idps/by_id/revisions/methods.yaml
   /idps/revisions/{revision_id}:
     $ref: endpoints/idps/revisions/by_id/methods.yaml
-  /applications:
-    $ref: endpoints/applications/methods.yaml
   /applications/query:
     $ref: endpoints/applications/query/methods.yaml
   /applications/{application_id}:
@@ -325,20 +333,44 @@ paths:
     $ref: endpoints/policies/by_id/revisions/methods.yaml
   /policies/revisions/{revision_id}:
     $ref: endpoints/policies/revisions/by_id/methods.yaml
-  /releases:
-    $ref: endpoints/releases/methods.yaml
-  /releases/build:
-    $ref: endpoints/releases/build/methods.yaml
-  /releases/{release_id}:
-    $ref: endpoints/releases/by_id/methods.yaml
-  /releases/{release_id}/revoke:
-    $ref: endpoints/releases/by_id/revoke/methods.yaml
+  /login_config:
+    $ref: endpoints/login_config/methods.yaml
+  /login_config/undo:
+    $ref: endpoints/login_config/undo/methods.yaml
   /grants:
     $ref: endpoints/grants/methods.yaml
   /grants/query:
     $ref: endpoints/grants/query/methods.yaml
   /grants/{grant_id}:
     $ref: endpoints/grants/by_id/methods.yaml
+  /approvals/{approval_id}:
+    $ref: endpoints/approvals/by_id/methods.yaml
+  /approvals/{approval_id}/approve:
+    $ref: endpoints/approvals/by_id/approve/methods.yaml
+  /approvals/{approval_id}/decline:
+    $ref: endpoints/approvals/by_id/decline/methods.yaml
+  /approvals/{approval_id}/sign_in:
+    $ref: endpoints/approvals/by_id/sign_in/methods.yaml
+  /decisions:
+    $ref: endpoints/decisions/methods.yaml
+  /relations:
+    $ref: endpoints/relations/methods.yaml
+  /relations/query:
+    $ref: endpoints/relations/query/methods.yaml
+  /relations/check:
+    $ref: endpoints/relations/check/methods.yaml
+  /authorization_model:
+    $ref: endpoints/authorization/methods.yaml
+  /decisions/{decision_id}:
+    $ref: endpoints/decisions/by_id/methods.yaml
+  /decisions/{decision_id}/outcome:
+    $ref: endpoints/decisions/by_id/outcome/methods.yaml
+  /destinations:
+    $ref: endpoints/destinations/methods.yaml
+  /dev_inbox/messages:
+    $ref: endpoints/dev_inbox/methods.yaml
+  /destinations/{destination_id}:
+    $ref: endpoints/destinations/by_id/methods.yaml
   /invitations:
     $ref: endpoints/invitations/methods.yaml
   /invitations/lookup:
@@ -349,6 +381,12 @@ paths:
     $ref: endpoints/invitations/reject/methods.yaml
   /invitations/{invitation_id}:
     $ref: endpoints/invitations/by_id/methods.yaml
+  /delegations/query:
+    $ref: endpoints/delegations/query/methods.yaml
+  /delegations/{delegation_id}:
+    $ref: endpoints/delegations/by_id/methods.yaml
+  /delegations/{delegation_id}/revoke:
+    $ref: endpoints/delegations/by_id/revoke/methods.yaml
   /events:
     $ref: endpoints/events/methods.yaml
   /events/{event_id}:
@@ -357,14 +395,6 @@ paths:
     $ref: endpoints/variables/methods.yaml
   /variables/{variable_name}:
     $ref: endpoints/variables/by_name/methods.yaml
-  /deployments:
-    $ref: endpoints/deployments/methods.yaml
-  /deployments/{deployment_id}:
-    $ref: endpoints/deployments/by_id/methods.yaml
-  /deployments/{deployment_id}/rollback:
-    $ref: endpoints/deployments/by_id/rollback/methods.yaml
-  /deployments/{deployment_id}/variables:
-    $ref: endpoints/deployments/by_id/variables/methods.yaml
 
 # One per domain event type, keyed by its event_type. gen_event_schemas writes
 # the files and fails until this list names exactly the domain's event types.
@@ -409,8 +439,32 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-token-issued.yaml
   auth.token.revoked:
     $ref: endpoints/events/webhooks/auth-token-revoked.yaml
+  authz.approval.answered:
+    $ref: endpoints/events/webhooks/authz-approval-answered.yaml
+  authz.approval.closed:
+    $ref: endpoints/events/webhooks/authz-approval-closed.yaml
+  authz.decision.allowed:
+    $ref: endpoints/events/webhooks/authz-decision-allowed.yaml
+  authz.decision.asked:
+    $ref: endpoints/events/webhooks/authz-decision-asked.yaml
+  authz.decision.denied:
+    $ref: endpoints/events/webhooks/authz-decision-denied.yaml
+  authz.delegation.created:
+    $ref: endpoints/events/webhooks/authz-delegation-created.yaml
+  authz.delegation.revoked:
+    $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
   authz.granted:
     $ref: endpoints/events/webhooks/authz-granted.yaml
+  authz.model.updated:
+    $ref: endpoints/events/webhooks/authz-model-updated.yaml
+  authz.outcome.reported:
+    $ref: endpoints/events/webhooks/authz-outcome-reported.yaml
+  authz.outcome.unknown:
+    $ref: endpoints/events/webhooks/authz-outcome-unknown.yaml
+  authz.relation.deleted:
+    $ref: endpoints/events/webhooks/authz-relation-deleted.yaml
+  authz.relation.written:
+    $ref: endpoints/events/webhooks/authz-relation-written.yaml
   authz.revoked:
     $ref: endpoints/events/webhooks/authz-revoked.yaml
   branding.created:
@@ -421,6 +475,10 @@ webhooks:
     $ref: endpoints/events/webhooks/claim-completed.yaml
   deployment.created:
     $ref: endpoints/events/webhooks/deployment-created.yaml
+  destination.created:
+    $ref: endpoints/events/webhooks/destination-created.yaml
+  destination.deleted:
+    $ref: endpoints/events/webhooks/destination-deleted.yaml
   flowdef.created:
     $ref: endpoints/events/webhooks/flowdef-created.yaml
   flowdef.deleted:
@@ -443,6 +501,12 @@ webhooks:
     $ref: endpoints/events/webhooks/invitation-rejected.yaml
   oauth_settings.created:
     $ref: endpoints/events/webhooks/oauth_settings-created.yaml
+  email_settings.created:
+    $ref: endpoints/events/webhooks/email_settings-created.yaml
+  email.sent:
+    $ref: endpoints/events/webhooks/email-sent.yaml
+  email.failed:
+    $ref: endpoints/events/webhooks/email-failed.yaml
   origin.added:
     $ref: endpoints/events/webhooks/origin-added.yaml
   origin.removed:
@@ -477,6 +541,10 @@ webhooks:
     $ref: endpoints/events/webhooks/session-established.yaml
   session.expired:
     $ref: endpoints/events/webhooks/session-expired.yaml
+  team.connection.updated:
+    $ref: endpoints/events/webhooks/team-connection-updated.yaml
+  team.trusted_issuer.updated:
+    $ref: endpoints/events/webhooks/team-trusted_issuer-updated.yaml
   team.created:
     $ref: endpoints/events/webhooks/team-created.yaml
   team.deactivated:
@@ -506,3 +574,7 @@ components:
       $ref: security/oauth2.yaml
     sessionCookie:
       $ref: security/session-cookie.yaml
+    clientBasic:
+      $ref: security/client-basic.yaml
+    projectBearer:
+      $ref: security/project-bearer.yaml

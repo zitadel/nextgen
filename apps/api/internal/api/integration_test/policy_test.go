@@ -26,14 +26,24 @@ import (
 
 const passwordPolicyName = "password"
 
-func publishPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig) api.PublishPolicyRes {
+func publishPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig) any {
 	t.Helper()
-	resp, err := client.PublishPolicy(t.Context(), api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-		Policy: api.PasswordPolicyNamePassword,
-		Config: config,
-	}), api.PublishPolicyParams{ProjectID: api.ProjectID(projectID)})
+	resp, err := client.ApplyLoginConfig(t.Context(), &api.ApplyLoginConfigRequest{
+		Set: api.NewOptConfigurationBundle(api.ConfigurationBundle{
+			Policies: []api.PublishPolicyRequest{passwordPolicyRequest(config)},
+		}),
+	}, api.ApplyLoginConfigParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
-	return resp
+	applied, ok := resp.(*api.LoginConfig)
+	if !ok {
+		return resp
+	}
+	revision := helpers.LiveRevision(t, applied, api.ReleasePointerKindPolicy, string(api.PasswordPolicyNamePassword))
+	read, err := client.GetPolicyRevision(t.Context(), api.GetPolicyRevisionParams{
+		ProjectID: api.ProjectID(projectID), RevisionID: api.PolicyRevisionID(revision),
+	})
+	require.NoError(t, err)
+	return read
 }
 
 // passwordSetPolicy unwraps a password policy from a policy response.
@@ -45,13 +55,14 @@ func passwordSetPolicy(t *testing.T, resp any) api.PasswordSetPolicy {
 	return policy
 }
 
-// publishRawPolicy posts a body the typed client cannot build and returns
-// the status and the error code.
+// publishRawPolicy sets a policy body the typed client cannot build in the
+// login config and returns the status and the error code: the policy's own
+// when the set is refused resource by resource.
 func publishRawPolicy(t *testing.T, token, projectID, body string) (int, api.ErrorCode) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/policies?project_id="+url.QueryEscape(projectID),
-		strings.NewReader(body),
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut,
+		harness.APIBaseURL(t)+"/login_config?project_id="+url.QueryEscape(projectID),
+		strings.NewReader(`{"set":{"policies":[`+body+`]}}`),
 	)
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
@@ -61,7 +72,19 @@ func publishRawPolicy(t *testing.T, token, projectID, body string) (int, api.Err
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
-	return resp.StatusCode, helpers.MustUnmarshal[api.ErrorDetails](t, raw).Code
+	var got struct {
+		Code    api.ErrorCode `json:"code"`
+		Details struct {
+			Resources []struct {
+				Code api.ErrorCode `json:"code"`
+			} `json:"resources"`
+		} `json:"details"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &got), string(raw))
+	if len(got.Details.Resources) == 1 {
+		return resp.StatusCode, got.Details.Resources[0].Code
+	}
+	return resp.StatusCode, got.Code
 }
 
 // TestPolicies covers publishing a policy and reading it back: by id, in the
@@ -127,11 +150,11 @@ func TestPolicies(t *testing.T) {
 
 	t.Run("contradicting settings fail the template", func(t *testing.T) {
 		resp := publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(20), MaxLength: api.NewOptInt(10)})
-		require.IsType(t, &api.PublishPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.PublishPolicyErrorResponseStatusCode)
-		assert.Equal(t, http.StatusBadRequest, denied.StatusCode)
-		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
-		details, ok := denied.Response.PolInvalid.Details.Get()
+		require.IsType(t, &api.LoginConfigBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		resources := resp.(*api.LoginConfigBadRequest).Details.Value.Resources
+		require.Len(t, resources, 1, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("pol.invalid"), resources[0].Code)
+		details, ok := resources[0].Details.Get()
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.JSONEq(t, `{"violations": [
 			{"config_rule": "min_length_not_above_max_length", "settings": ["max_length", "min_length"]}
@@ -229,11 +252,7 @@ func TestPolicies(t *testing.T) {
 		// land. To B, project A does not exist, so the write is refused the way
 		// schemas, flows, users and branding refuse it.
 		resp := publishPolicy(t, otherClient, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(1)})
-		require.IsType(t, &api.PublishPolicyErrorResponseStatusCode{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.PublishPolicyErrorResponseStatusCode)
-		assert.Equal(t, http.StatusBadRequest, denied.StatusCode, helpers.MustMarshal(t, resp))
-		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
-		assert.Contains(t, denied.Response.PolInvalid.Message, "project does not exist")
+		assertAuthzError(t, resp, "rel.project_not_found")
 
 		policies, err := harness.EnsurePolicyService(t).List(service.WithAuthzListUnrestricted(t.Context()), service.ListPoliciesInput{ProjectID: project.ID, Limit: 1})
 		require.NoError(t, err)
@@ -308,9 +327,15 @@ func TestPolicies(t *testing.T) {
 		assert.Empty(t, list.(*api.ListPoliciesResponse).Policies)
 	})
 
-	// The earlier subtests count this project's policies, so these publish
-	// last.
-	t.Run("the authentication and factor enrollment policies publish and read back", func(t *testing.T) {
+	t.Run("the authentication and factor enrollment policies apply and read back", func(t *testing.T) {
+		// A project of its own: this project's login flow offers no passkey,
+		// which mfa_enabled needs, and the earlier subtests count its policies.
+		project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, client, project)
+
 		readBack := func(t *testing.T, id api.PolicyID) *api.Policy {
 			t.Helper()
 			resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(project.ID), PolicyID: id})
@@ -318,36 +343,33 @@ func TestPolicies(t *testing.T) {
 			require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
 			return resp.(*api.Policy)
 		}
-		params := api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)}
 
-		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
-		resp, err := client.PublishPolicy(t.Context(), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
-			Policy: api.AuthenticationPolicyNameAuthentication,
-			Config: authenticationConfig,
-		}), params)
-		require.NoError(t, err)
-		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
-		authentication, ok := resp.(*api.Policy).GetAuthenticationPolicy()
-		require.True(t, ok, helpers.MustMarshal(t, resp))
-		readAuthentication, ok := readBack(t, authentication.ID).GetAuthenticationPolicy()
-		require.True(t, ok)
-		assert.Equal(t, authenticationConfig, readAuthentication.Config)
-
+		// factor_enrollment goes live first: mfa_enabled needs its
+		// first_enrollment.
 		enrollmentConfig := api.FactorEnrollmentConfig{
 			FirstEnrollment:             api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
 			FactorEnrollmentLinkSeconds: api.NewOptInt(86400),
 		}
-		resp, err = client.PublishPolicy(t.Context(), api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+		applied := helpers.ApplyPolicy(t, client, api.ProjectID(project.ID), api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
 			Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
 			Config: enrollmentConfig,
-		}), params)
-		require.NoError(t, err)
-		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
-		enrollment, ok := resp.(*api.Policy).GetFactorEnrollmentPolicy()
-		require.True(t, ok, helpers.MustMarshal(t, resp))
+		}))
+		enrollment, ok := applied.GetFactorEnrollmentPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, applied))
 		readEnrollment, ok := readBack(t, enrollment.ID).GetFactorEnrollmentPolicy()
 		require.True(t, ok)
 		assert.Equal(t, enrollmentConfig, readEnrollment.Config)
+
+		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
+		applied = helpers.ApplyPolicy(t, client, api.ProjectID(project.ID), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+			Policy: api.AuthenticationPolicyNameAuthentication,
+			Config: authenticationConfig,
+		}))
+		authentication, ok := applied.GetAuthenticationPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, applied))
+		readAuthentication, ok := readBack(t, authentication.ID).GetAuthenticationPolicy()
+		require.True(t, ok)
+		assert.Equal(t, authenticationConfig, readAuthentication.Config)
 	})
 }
 
@@ -365,9 +387,6 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
-	// Publishing does not change the password gate. A primary deployment has
-	// to pin the revision before setUserPassword or registration serves it.
-	deployPrimary(t, project.ID)
 
 	t.Run("admin API", func(t *testing.T) {
 		user, err := harness.EnsureUserService(t).CreateUser(t.Context(), service.CreateUserInput{
@@ -392,12 +411,7 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 
 	t.Run("registration", func(t *testing.T) {
 		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
-		defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(project.ID),
-			FlowDefinition: passwordRegisterFlowDefinition(schemaURL),
-		})
-		require.NoError(t, err)
-		require.IsType(t, &api.FlowDefinitionResponse{}, defResp)
+		helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), passwordRegisterFlowDefinition(schemaURL))
 
 		deployPrimary(t, project.ID)
 		createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
@@ -482,23 +496,15 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 	deploy(t, minimum(12))
 	assert.Equal(t, 12, shownMinimum(t), "the deployed release's policy applies")
 
-	// Building without deploying, or publishing on the side, changes the
-	// newest revision but not what the deployed release serves.
-	_, err = client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-		Bundle: api.ConfigurationBundle{
-			FlowDefinitions: []api.FlowDefinition{passwordRegisterFlowDefinition("human-user")},
-			Policies:        []api.PublishPolicyRequest{minimum(16)},
-		},
-	}, api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
-	passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(20)}))
-	assert.Equal(t, 12, shownMinimum(t), "a release that was only built does not apply")
+	// A change is live when the apply returns.
+	deploy(t, minimum(20))
+	assert.Equal(t, 20, shownMinimum(t), "the applied policy applies at once")
 
 	deploy(t)
-	assert.Equal(t, 0, shownMinimum(t), "a release without the policy means no policy, not the newest")
+	assert.Equal(t, 0, shownMinimum(t), "a config without the policy means no policy, not the newest")
 
 	deploy(t, minimum(12))
-	assert.Equal(t, 12, shownMinimum(t), "deploying it again brings it back")
+	assert.Equal(t, 12, shownMinimum(t), "applying it again brings it back")
 }
 
 // TestPasswordPolicyFollowsTheNewestPrimaryDeployment deploys a release with
@@ -552,8 +558,8 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
+	strict := deployPolicies(t, client, project.ID, passwordPolicyRequest(api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 	deployPolicies(t, client, project.ID)
-	strict := buildPolicies(t, client, project.ID, passwordPolicyRequest(api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 	_, err = service.NewDeploymentService(harness.EnsureServiceDB(t), harness.EnsureVariableService(t)).Create(t.Context(), service.CreateDeploymentInput{
 		ProjectID:  project.ID,
 		ReleaseID:  string(strict),
@@ -614,43 +620,32 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, unlisted.(*api.SetUserPasswordErrorResponseStatusCode).StatusCode)
 }
 
-// deployPolicies builds a release of the register flow and policies and deploys
-// it to the primary origins.
-func deployPolicies(t *testing.T, client *helpers.ApiClient, projectID string, policies ...api.PublishPolicyRequest) {
+// deployPolicies sets the register flow and policies in the login config,
+// removes the password policy when none is given, and answers the version
+// that is live.
+func deployPolicies(t *testing.T, client *helpers.ApiClient, projectID string, policies ...api.PublishPolicyRequest) api.ReleaseID {
 	t.Helper()
-	releaseID := buildPolicies(t, client, projectID, policies...)
-	resp, err := client.CreateDeployment(t.Context(), &api.CreateDeploymentRequest{
-		ReleaseID: api.NewOptReleaseID(releaseID),
-		Targets:   primaryTargets(),
-	}, api.CreateDeploymentParams{ProjectID: api.ProjectID(projectID)})
-	require.NoError(t, err)
-	switch resp.(type) {
-	case *api.CreateDeploymentCreated, *api.CreateDeploymentOK:
-	default:
-		require.Fail(t, "deploy refused", helpers.MustMarshal(t, resp))
-	}
-}
-
-// buildPolicies builds a release of the register flow and policies.
-func buildPolicies(t *testing.T, client *helpers.ApiClient, projectID string, policies ...api.PublishPolicyRequest) api.ReleaseID {
-	t.Helper()
-	built, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-		Bundle: api.ConfigurationBundle{
+	req := &api.ApplyLoginConfigRequest{
+		Set: api.NewOptConfigurationBundle(api.ConfigurationBundle{
 			FlowDefinitions: []api.FlowDefinition{passwordRegisterFlowDefinition("human-user")},
 			Policies:        policies,
-		},
-	}, api.BuildReleaseParams{ProjectID: api.ProjectID(projectID)})
-	require.NoError(t, err)
-	var releaseID api.ReleaseID
-	switch r := built.(type) {
-	case *api.BuildReleaseCreated:
-		releaseID = r.ID
-	case *api.BuildReleaseOK:
-		releaseID = r.ID
-	default:
-		require.Fail(t, "build refused", helpers.MustMarshal(t, built))
+		}),
 	}
-	return releaseID
+	if len(policies) == 0 {
+		live, err := client.GetLoginConfig(t.Context(), api.GetLoginConfigParams{ProjectID: api.ProjectID(projectID)})
+		require.NoError(t, err)
+		if config, ok := live.(*api.LoginConfig); ok {
+			for _, resource := range config.Resources {
+				if resource.Kind == api.ReleasePointerKindPolicy {
+					req.Remove = append(req.Remove, api.ApplyLoginConfigRequestRemoveItem{Kind: resource.Kind, Handle: resource.Handle})
+				}
+			}
+		}
+	}
+	resp, err := client.ApplyLoginConfig(t.Context(), req, api.ApplyLoginConfigParams{ProjectID: api.ProjectID(projectID)})
+	require.NoError(t, err)
+	require.IsType(t, &api.LoginConfig{}, resp, "apply refused: %s", helpers.MustMarshal(t, resp))
+	return resp.(*api.LoginConfig).Version
 }
 
 func evaluatePasswordPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig, password string, facts api.OptPasswordSetEvaluateFacts) api.EvaluatePolicyRes {

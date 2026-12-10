@@ -2,7 +2,7 @@ name: revision_id
 in: path
 required: true
 description: |
-  The revision ID: the `revision_id` that `publishIdp` (`POST /idps`) returns, or that
+  The revision ID: the `revision_id` that `getLoginConfig` (`GET /login_config`) returns, or that
   `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists.
 schema:
   type: string

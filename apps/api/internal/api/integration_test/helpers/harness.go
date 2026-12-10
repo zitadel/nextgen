@@ -60,6 +60,7 @@ type Harness struct {
 	NoOperatorsNamed bool
 
 	clientDocumentHost dependency[*ClientDocumentHost]
+	assertionIssuer    dependency[*AssertionIssuer]
 	clientDirectory    dependency[*service.ClientDirectory]
 	// clientDocumentProjects are the projects a test opted in to client
 	// documents (AdmitClientDocuments).
@@ -77,7 +78,9 @@ type Harness struct {
 	oauthSettingsService  dependency[*service.OAuthSettingsService]
 	releaseService        dependency[service.ReleaseService]
 	deploymentService     dependency[*service.DeploymentService]
+	liveConfigService     dependency[*service.LiveConfigService]
 	idpConnectionService  dependency[service.IDPConnectionService]
+	teamConnections       dependency[*service.TeamConnectionService]
 	applicationService    dependency[service.ApplicationService]
 	eventService          dependency[*service.EventService]
 	keyService            dependency[service.KeyService]
@@ -85,6 +88,7 @@ type Harness struct {
 	tokenService          dependency[service.TokenService]
 	grantService          dependency[*service.GrantService]
 	invitationService     dependency[*service.InvitationService]
+	mailer                dependency[*service.Mailer]
 
 	schemaStore     dependency[domain.JSONSchemaStore]
 	schemaResolver  dependency[*domain.JSONSchemaResolver]

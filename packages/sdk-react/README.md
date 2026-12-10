@@ -156,16 +156,14 @@ The edge checks run against React 19. A server render of a widget with React 18.
 ## Proxying to the backend (deployment)
 
 The widgets call `${proxyPath}/…` same-origin (default `/__nextgen`). In
-production the same-origin path must come from your hosting platform — until
-the CLI can scaffold those configs, **production SPA deployment is not yet
-supported**; see
+production the same-origin path must come from your hosting platform, so
+**production SPA deployment is not yet supported**; see
 [ADR 036](https://github.com/zitadel/nextgen/blob/main/docs/adrs/036-api-credential-planes.md)
-and [zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560). The
-CLI dev proxy covers local development.
+and [zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560). In development, a dev-server proxy can forward it.
 
 For local development you can also skip the proxy and point `proxyPath`
 straight at the backend (cross-origin), e.g. `proxyPath: "http://localhost:8080"`
-(the `zitadel start` local runtime default port).
+(the port of the self-hosted server).
 
 ## Testing
 

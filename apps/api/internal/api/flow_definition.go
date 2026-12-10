@@ -3,32 +3,12 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"maps"
-	"net/url"
 	"slices"
 
-	"github.com/zitadel/nextgen/api/openapi/endpoints/flow_definitions"
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
-
-func (h Handler) PublishFlowDefinition(ctx context.Context, req *api.CreateFlowDefinitionRequest) (api.PublishFlowDefinitionRes, error) {
-	if err := h.requireProjectAccess(ctx, string(req.GetProjectID()), flowDefinitionAccess, opWrite); err != nil {
-		return nil, err
-	}
-	svcReq, err := mapCreateRequestToService(req)
-	if err != nil {
-		return nil, err
-	}
-
-	flowDefinition, err := h.flowDefinitionService.Create(ctx, svcReq)
-	if err != nil {
-		return nil, err
-	}
-
-	return flowDefinitionResponse(flowDefinition), nil
-}
 
 func (h Handler) GetFlowDefinition(ctx context.Context, params api.GetFlowDefinitionParams) (api.GetFlowDefinitionRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, params.FlowDefinitionID, flowDefinitionAccess, opRead)
@@ -138,34 +118,6 @@ func (h Handler) expandUserSchemas(ctx context.Context, projectID string, defini
 /* ---------------- CONVERTERS ---------------- */
 
 /* API request to service/domain converters */
-func mapCreateRequestToService(req *api.CreateFlowDefinitionRequest) (service.FlowDefinitionRequest, error) {
-	definition := req.GetFlowDefinition()
-	svcReq := service.FlowDefinitionRequest{
-		ProjectID:     string(req.GetProjectID()),
-		Name:          definition.GetName(),
-		UserSchema:    definition.GetUserSchema(),
-		SchemaVersion: "1.0.0", // todo (grvijayan): find a way to set this based on the schema URI or the request (currently not set in the request)
-	}
-
-	purposes := make(map[string]string, len(definition.GetPurposes()))
-	maps.Copy(purposes, definition.GetPurposes())
-	svcReq.Purposes = purposes
-
-	reqFlowSchemaURI, ok := req.GetSchemaURI().Get()
-	if ok {
-		u := (url.URL)(reqFlowSchemaURI)
-		svcReq.FlowSchemaURI = u.String()
-	}
-
-	svcReq.Audience = flow_definitions.AudienceFromAPI(definition.GetAudience())
-
-	steps, err := flow_definitions.StepsFromAPI(definition.GetSteps())
-	if err != nil {
-		return svcReq, err
-	}
-	svcReq.Steps = steps
-	return svcReq, nil
-}
 
 func mapListRequestToService(params api.ListFlowDefinitionsParams) service.ListFlowDefinitionsRequest {
 	req := service.ListFlowDefinitionsRequest{
@@ -249,6 +201,10 @@ func mapDomainStepsToAPI(domainSteps []domain.FlowDefinitionStep) []api.FlowDefi
 				Set:   gates != nil,
 			},
 			SSOProviders: nilIfEmpty(step.SSOProviders),
+			TeamConnections: api.OptBool{
+				Value: step.TeamConnections,
+				Set:   step.TeamConnections,
+			},
 			Transitions: api.OptFlowDefinitionStepTransitions{
 				Value: transitions,
 				Set:   transitions != nil,

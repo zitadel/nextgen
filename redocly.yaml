@@ -49,7 +49,7 @@ rules:
       notPattern: /[a-z][A-Z]/
     severity: error
 
-  # An operationId is public: `zitadel api <operationId>`, the Go and TS client
+  # An operationId is public: the MCP tool names, the Go and TS client
   # method names. camelCase, opening with a verb from this list (the ones the
   # spec uses; add one only with an operation that needs it), and no `By…`
   # suffix, since the path carries the ID. Only operations under `paths`:
@@ -64,7 +64,7 @@ rules:
         assertions:
           defined: true
     assertions:
-      pattern: /^(accept|add|build|cancel|complete|create|deactivate|delete|evaluate|exchange|get|list|lookup|publish|query|reject|remove|revoke|rollback|rotate|search|set|submit|update|verify)([A-Z][a-z0-9]*)*$/
+      pattern: /^(accept|add|apply|approve|cancel|check|complete|create|deactivate|decline|delete|evaluate|exchange|get|import|list|lookup|query|reject|remove|report|request|revoke|rotate|search|set|submit|undo|update|verify|vouch|write)([A-Z][a-z0-9]*)*$/
       notPattern: /By[A-Z][A-Za-z0-9]*$/
     severity: error
 

@@ -5,7 +5,6 @@ import { createOpenAPIPage, type OpenAPIPageProps_Spec } from "fumadocs-openapi/
 import PlaygroundClient from "fumadocs-openapi/ui/playground/client";
 import { useMemo } from "react";
 
-import { cliCommand, cliSample } from "@/lib/cli-sample";
 import { codeOptions } from "@/lib/code-theme";
 import { authentication, sdkSample } from "@/lib/sdk-sample";
 
@@ -43,8 +42,7 @@ export function OpenAPIPage(props: OpenAPIPageProps_Spec) {
 
 // The request and response samples in the console's colours, like the pages'
 // code blocks. An operation's samples are its call through @zitadel/api, the
-// client the SDK pages document (lib/sdk-sample.ts), its `zitadel` command
-// where the CLI can run it (lib/cli-sample.ts), then cURL: an empty registry
+// client the SDK pages document (lib/sdk-sample.ts), then cURL: an empty registry
 // leaves out Fumadocs' plain HTTP in the languages Zitadel ships no SDK for.
 const OperationPage = createOpenAPIPage({
   shikiOptions: codeOptions,
@@ -62,17 +60,6 @@ const OperationPage = createOpenAPIPage({
       source: (request) =>
         sdkSample(operation, path, pathItem, request, authentication(operation, request)),
     },
-    ...(cliCommand(operation, pathItem)
-      ? [
-          {
-            id: "cli",
-            lang: "bash",
-            label: "CLI",
-            source: (request: Parameters<typeof cliSample>[3]) =>
-              cliSample(operation, path, pathItem, request) ?? "",
-          },
-        ]
-      : []),
     { id: "curl", lang: curl.lang, label: curl.label, source: curl.generate },
   ],
 });

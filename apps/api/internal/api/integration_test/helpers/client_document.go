@@ -104,13 +104,14 @@ func (h *Harness) AdmitClientDocuments(t testing.TB, projectID string) {
 // test opted in.
 type admittedClientDocuments struct {
 	projects *sync.Map
+	server   service.IssuerClientDocuments
 }
 
 func (a admittedClientDocuments) AdmitsClientDocuments(ctx context.Context, projectID string) (bool, error) {
 	if _, ok := a.projects.Load(projectID); ok {
 		return true, nil
 	}
-	return service.PlatformClientDocuments{Admitted: true}.AdmitsClientDocuments(ctx, projectID)
+	return a.server.AdmitsClientDocuments(ctx, projectID)
 }
 
 // EnsureClientDirectory builds the directory of OAuth clients the way
@@ -135,7 +136,9 @@ func (h *Harness) EnsureClientDirectory(t testing.TB) *service.ClientDirectory {
 		admission, err := service.NewClientAdmissionPolicy(engine, policies, resolver)
 		require.NoError(t, err)
 		h.clientDirectory.value = service.NewClientDirectory(h.EnsureApplicationService(t), documents,
-			admittedClientDocuments{projects: &h.clientDocumentProjects}, admission, ConsoleOrigin)
+			admittedClientDocuments{projects: &h.clientDocumentProjects, server: service.IssuerClientDocuments{Admitted: true, APIs: h.EnsureApplicationService(t)}}, admission, ConsoleOrigin)
+		// Every project's issuer serves the approval page's client.
+		h.clientDirectory.value.ServeApprovalClient(ApprovalPageClientID(), ApprovalPageCallback())
 	}
 	return h.clientDirectory.value
 }

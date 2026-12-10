@@ -58,6 +58,7 @@ const EXPECTED_TAGS = [
   "zl-button",
   "zl-card",
   "zl-checkbox",
+  "zl-code",
   "zl-consent",
   "zl-field",
   "zl-icon",

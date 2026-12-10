@@ -9,7 +9,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 
@@ -20,6 +22,7 @@ import (
 	generated "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/service"
 	"go.opentelemetry.io/otel"
 )
@@ -56,7 +59,7 @@ func (h *Harness) EnsureTestServer(t testing.TB) *httptest.Server {
 			h.EnsureKeyService(t),
 			h.EnsureVariableService(t),
 			h.EnsureHttpClient(t),
-		)))
+		).WithTeamConnections(h.EnsureTeamConnectionService(t))))
 		// The same paths as the production mux (buildHTTPMux), not its
 		// middleware chain: the callback on both its spellings, then the API's
 		// mounts (prefix, OpenAPI document, probes and root alias). Only the
@@ -215,7 +218,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			h.EnsureEventService(t),
 			h.EnsureTokenService(t),
 			h.EnsureKeyService(t),
-			service.NewClaimService(db, ConsoleOrigin+"/ui/console", platformID),
+			service.NewClaimService(db, h.EnsureKeyService(t), ConsoleOrigin+"/ui/console", platformID),
 			h.EnsureGrantService(t),
 			service.NewVariableService(db, h.EnsureKeyService(t)),
 			db,
@@ -226,10 +229,72 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPolicyService(h.EnsurePolicyService(t)).
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
+			WithDestinationService(service.NewDestinationService(db, h.EnsureKeyService(t))).
+			WithTeamConnections(h.EnsureTeamConnectionService(t)).
 			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
-			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t))
+			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).
+			WithLiveConfig(h.EnsureLiveConfigService(t)).
+			WithDevInboxService(service.NewDevInboxService(db)).
+			WithDecisionService(h.decisionService(t), ApprovalBase()).
+			WithAuthorizationService(h.EnsureAuthorizationService(t)).
+			WithApprovalService(h.approvalService(t), ApprovalPageClientID(), AccessTokenIssuer)
 	}
 	return h.handler.value
+}
+
+// ApprovalBase is where the server under test serves the approval page, as
+// the production server does: in the console, mounted at /console on the
+// public base.
+func ApprovalBase() *url.URL {
+	return &url.URL{Scheme: "https", Host: strings.TrimPrefix(ConsoleOrigin, "https://"), Path: "/console"}
+}
+
+// ApprovalPageClientID is the client whose tokens may answer an approval on
+// the server under test.
+func ApprovalPageClientID() string {
+	return ApprovalBase().JoinPath("approvals", "client.json").String()
+}
+
+// ApprovalPageCallback is where the approval page's sign-in comes back to.
+func ApprovalPageCallback() string {
+	return ApprovalBase().JoinPath("approvals", "callback").String()
+}
+
+// decisionService is the production server's: the API and its clients read
+// from the project's live login config, the caller's token from its issuers.
+func (h *Harness) decisionService(t testing.TB) *service.DecisionService {
+	t.Helper()
+	db := h.EnsureServiceDB(t)
+	directory := service.NewDecisionDirectory(db, h.EnsureClientDirectory(t))
+	base, err := url.Parse(ConsoleOrigin)
+	require.NoError(t, err)
+	return service.NewDecisionService(db, directory, directory, service.NewProjectDecisionTokens(h.EnsureKeyService(t), db),
+		service.NewDecisionReceipts(h.EnsureKeyService(t), func(projectID string) string {
+			return oauth.BackChannelIssuer(base, projectID)
+		}),
+		h.EnsureAuthorizationService(t))
+}
+
+// EnsureAuthorizationService is the production server's service for a
+// project's own authorization model, over the harness's live config.
+func (h *Harness) EnsureAuthorizationService(t testing.TB) *service.AuthorizationService {
+	t.Helper()
+	db := h.EnsureServiceDB(t)
+	directory := service.NewDecisionDirectory(db, h.EnsureClientDirectory(t))
+	return service.NewAuthorizationService(db, h.EnsureLiveConfigService(t).Live, directory,
+		service.NewProjectDecisionTokens(h.EnsureKeyService(t), db), directory)
+}
+
+// approvalService is the production server's, with the approval page's
+// client as the only one whose tokens answer.
+func (h *Harness) approvalService(t testing.TB) *service.ApprovalService {
+	t.Helper()
+	db := h.EnsureServiceDB(t)
+	platformID := h.platformProjectID(t)
+	return service.NewApprovalService(db, platformID,
+		service.NewProjectApprovers(h.EnsureKeyService(t), db, func(string) []string { return []string{ApprovalPageClientID()} }),
+		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return db.Statements() }, platformID),
+		h.EnsureClientDirectory(t), service.StatementsUserRefResolver{Pool: db})
 }
 
 func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
@@ -243,7 +308,10 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 			h.EnsureTokenService(t),
 		).WithPlatformProject(platformID).WithAccessTokens(
 			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platformID, AccessTokenIssuer),
-			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t))
+			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t)).
+			WithOwnDecisions(h.decisionService(t), func(approvalID string) string {
+				return ApprovalBase().JoinPath("approvals", approvalID).String()
+			})
 	}
 	return h.securityHandler.value
 }

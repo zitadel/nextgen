@@ -4,7 +4,7 @@ description: |
   - `created_at`: RFC3339 timestamp
   - `user_id`: user principal id (`user_<opaque>`)
   - `team_id`: team principal id (`team_<opaque>`)
-  - `relation`: `viewer`, `editor`, or `admin`
+  - `relation`: `viewer`, `editor`, `admin`, or `approver`
   - `expires_at`: RFC3339 timestamp (null when the grant does not expire)
 enum:
   - created_at

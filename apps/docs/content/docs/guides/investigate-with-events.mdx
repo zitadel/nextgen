@@ -3,42 +3,28 @@ title: Find out what happened with events
 description: Use the project's events to find out why a user could not sign in, follow one sign-in from start to end, and list the API requests that failed.
 ---
 
-Zitadel records what happens in a project as events: each sign-in check, session, token, configuration change and API request. An event names what happened, when, the user it concerns, and who acted. This guide reads them with `zitadel event list` to answer three questions: why a user could not sign in, what one sign-in did, and which requests failed.
-
-The console's **Events** screen lists the same events. [Events](/docs/reference/api/events) is the API behind both.
+Zitadel records what happens in a project as events: each sign-in check, session, token, configuration change and API request. An event names what happened, when, the user it concerns, and who acted. This guide reads them with `listEvents` (`GET /events`) to answer three questions: why a user could not sign in, what one sign-in did, and which requests failed. Ask your agent the question in plain words; it calls the MCP server's `listEvents`, or `aggregateEvents` to count them. The calls below are the tool's arguments, so you can check its work or send the same filters as query parameters.
 
 ## Before you start
 
-- **A project from `zitadel setup`** ([Quickstart](/docs/get-started/quickstart)). Run the commands in your app's directory: they use the server, project and credentials setup wrote, like `deploy` does.
-- **The user's ID.** Find it by the user's identifier, such as their email:
-
-```sh
-npx @zitadel/cli@latest user list --filter identifier=starts_with:dana@example.com
-```
-
-```text
-  id                                identifier         status   created_at
- ────────────────────────────────────────────────────────────────────────────────────
-  user_01M8Q08C80EYZTK4ESXXHQZT8A   dana@example.com   active   2026-11-30T19:52:36Z
-```
-
-The console shows the same ID on the user's page under **Users**.
+- **A project** and a credential that reads its events: you signed in to the MCP server, or the project secret ([Quickstart](/docs/get-started/quickstart)).
+- **The user's ID.** `queryUsers` finds it by the user's identifier, such as their email: `user_01M8Q08C80EYZTK4ESXXHQZT8A` for `dana@example.com`.
 
 ## Read the output
 
-`event list` prints the newest events first, 20 to a page. These flags shape it:
+`listEvents` answers the newest events first, a page at a time. These arguments shape it:
 
-- `--filter <field>=<value>` narrows the list. Repeat it to combine fields. Repeating `category`, `event_type`, `operation_id` or `status_class` widens that field instead: it matches any of the values.
-- `--fields` picks the columns, as comma-separated paths into the event, such as `payload.check_type`.
-- `--all` fetches every page. A filtered page can hold fewer events than `--limit`, or none, while more remain: pass `--all` before you conclude that nothing matched.
-- `--json` returns the events whole, under `data.items`, for a script or an agent.
+- A filter, such as `user_id` or `category`, narrows the list. Several filters combine. `category`, `event_type`, `operation_id` and `status_class` take a list, which matches any of its values.
+- `fields` cuts each event to the paths you name, such as `payload.check_type`, which keeps a large answer small.
+- `next_page_token` is set while more events remain. A filtered page can hold fewer events than `limit`, or none, while more remain: follow the token before you conclude that nothing matched.
+- `order: "asc"` lists the oldest first.
 
-[`event list`](/docs/reference/cli/event/list) lists every filter. Each event carries a few IDs that link it to others:
+The tool's input schema lists every filter. Each event carries a few IDs that link it to others:
 
 | Field | What it links |
 | --- | --- |
 | `user_id` | The user the event concerns, whoever acted: the user a session, token, sign-in check or credential belongs to, or the user a change was made to. |
-| `actor_id` | Who acted: the signed-in user who sent the request. A change made with the project secret, such as a `deploy`, has no `actor_id` and `actor_type` `service`. |
+| `actor_id` | Who acted: the signed-in user who sent the request. A change made with the project secret has no `actor_id` and `actor_type` `service`. |
 | `correlation_id` | One piece of work across its requests: a sign-in from its first step to the session and token it ends with, an invitation and its answer, or a project claim. |
 | `request_id` | One HTTP request and everything it wrote. |
 
@@ -48,8 +34,8 @@ Events never hold passwords, passkey challenges or token values.
 
 List the user's sign-in events with the type of each check:
 
-```sh
-npx @zitadel/cli@latest event list --filter user_id=<user-id> --filter category=auth --fields occurred_at,event_type,payload.check_type
+```json
+{"user_id": "<user-id>", "category": ["auth"], "fields": ["occurred_at", "event_type", "payload.check_type"]}
 ```
 
 For Dana, who signed up with a password and later mistyped it twice:
@@ -69,7 +55,6 @@ For Dana, who signed up with a password and later mistyped it twice:
   2026-11-30T19:52:36.38Z    auth.check.succeeded       User
   2026-11-30T19:52:36.38Z    auth.factor.password.set
 
-Found 11 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
 ```
 
 Read it from the bottom up:
@@ -81,22 +66,22 @@ Read it from the bottom up:
 
 Common patterns, and the fix for each:
 
-- **Failed `Password` checks, and no `auth.factor.password.set` at all.** The user signed up another way, such as with a passkey (`auth.factor.passkey.enrolled`), and never set a password. Ask them to sign in with their passkey, or [set a password for them](/docs/guides/sign-in-methods#set-a-new-password-for-a-user).
-- **Failed `Password` checks after a password was set.** The user forgot it. [Set a new password for them](/docs/guides/sign-in-methods#set-a-new-password-for-a-user).
-- **No events at all.** The login never found the account: the user typed another identifier, or signed up in another project. Search for them with `user list` as in [Before you start](#before-you-start).
+- **Failed `Password` checks, and no `auth.factor.password.set` at all.** The user signed up another way, such as with a passkey (`auth.factor.passkey.enrolled`), and never set a password. Ask them to sign in with their passkey, or set a password for them with `setUserPassword`.
+- **Failed `Password` checks after a password was set.** The user forgot it. Set a new password for them with `setUserPassword`.
+- **No events at all.** The login never found the account: the user typed another identifier, or signed up in another project. Search for them with `queryUsers` as in [Before you start](#before-you-start).
 
-Without `--filter category=auth`, the list also holds the user's sessions and the changes made to the account, whoever made them. To see what the user did instead, filter on who acted:
+Without the `category` filter, the list also holds the user's sessions and the changes made to the account, whoever made them. To see what the user did instead, filter on who acted:
 
-```sh
-npx @zitadel/cli@latest event list --filter actor_id=<user-id> --fields occurred_at,event_type,category
+```json
+{"actor_id": "<user-id>", "fields": ["occurred_at", "event_type", "category"]}
 ```
 
 ## Follow one sign-in by its correlation ID
 
 Every event of one sign-in shares a `correlation_id`, from the first step of the login flow to the session and token it ends with. Take it from any of the sign-in's events:
 
-```sh
-npx @zitadel/cli@latest event list --filter user_id=<user-id> --filter event_type=auth.check.failed --limit 1 --json
+```json
+{"user_id": "<user-id>", "event_type": ["auth.check.failed"], "limit": 1}
 ```
 
 ```json
@@ -118,10 +103,10 @@ npx @zitadel/cli@latest event list --filter user_id=<user-id> --filter event_typ
 }
 ```
 
-The output above is one item of `data.items`, cut to the fields this guide uses. List everything that sign-in wrote, oldest first:
+The output above is one event of the answer's `events`, cut to the fields this guide uses. List everything that sign-in wrote, oldest first:
 
-```sh
-npx @zitadel/cli@latest event list --filter correlation_id=<correlation-id> --sort occurred_at:asc --fields occurred_at,event_type,payload.check_type,payload.operation_id,payload.status
+```json
+{"correlation_id": "<correlation-id>", "order": "asc", "fields": ["occurred_at", "event_type", "payload.check_type", "payload.operation_id", "payload.status"]}
 ```
 
 ```text
@@ -142,23 +127,22 @@ npx @zitadel/cli@latest event list --filter correlation_id=<correlation-id> --so
   2026-11-30T19:53:02.398Z   request.api                            submitFlowStep    200
   2026-11-30T19:53:02.441Z   request.api                            exchangeHandoff   200
 
-Found 14 events · project proj_01M8Q06XGXCBGQDKYVPYBMVTP7 on localhost:8080
 ```
 
 Each `request.api` event is one API request of the sign-in, with its operation and HTTP status. Its `occurred_at` is when the request arrived, and it is stored when the request ends, so it can sit a row away from the events it caused. Each step of the login flow is one `submitFlowStep` request. The two that answered `400` are the wrong passwords.
 
 An event whose request was the whole of its work, such as a configuration change, has no `correlation_id`. Filter on its `request_id` instead:
 
-```sh
-npx @zitadel/cli@latest event list --filter request_id=<request-id>
+```json
+{"request_id": "<request-id>"}
 ```
 
 ## List the requests that failed
 
 Every API request is a `request.api` event with its HTTP status. List the ones that failed, with the client errors and the server errors together:
 
-```sh
-npx @zitadel/cli@latest event list --filter status_class=4xx --filter status_class=5xx --fields occurred_at,payload.operation_id,payload.status,correlation_id
+```json
+{"status_class": ["4xx", "5xx"], "fields": ["occurred_at", "payload.operation_id", "payload.status", "correlation_id"]}
 ```
 
 ```text
@@ -168,24 +152,24 @@ npx @zitadel/cli@latest event list --filter status_class=4xx --filter status_cla
   2026-11-30T19:52:54.203Z   submitFlowStep   400      corr_b9fd10b899ba2ccd3f0fa8e837f9594d
 ```
 
-- Add `--filter operation_id=<operation>`, such as `createUser`, for one operation. The [API reference](/docs/reference/api) names each operation's ID.
-- Add `--filter created_at=greater_than_or_equal:<RFC 3339 time>`, such as `2026-11-30T08:00:00Z`, for the failures since then.
+- Add `operation_id`, such as `["createUser"]`, for one operation. The [API reference](/docs/reference/api) names each operation's ID.
+- Add `created_after`, an RFC 3339 time such as `2026-11-30T08:00:00Z`, for the failures since then.
 - Follow a failure's `correlation_id` as in [Follow one sign-in](#follow-one-sign-in-by-its-correlation-id) to see the whole sign-in it belonged to.
 
-A `request.api` event also carries `metadata.client`: the caller's IP address, user agent and origin. Read it with `--json`. A request an AI agent made through the server's MCP endpoint (`/api/v1/mcp`) carries `metadata.invoked_by: "mcp"`, so an agent's calls can be told from the same credential's direct calls. It also carries `metadata.mcp`: the client's name and version as the client gives them (clients on MCP 2026-07-28 or later send them with every call), the MCP revision it speaks, and `confirmed: true` when the client sent the call again with your yes. The client reports that yes and the server cannot check that it asked you, so treat it as the client's word, like its name. Only an admin of the project sees the client's name and version:
+A `request.api` event also carries `metadata.client`: the caller's IP address, user agent and origin. Name it in `fields` to read it. A request an AI agent made through the server's MCP endpoint (`/api/v1/mcp`) carries `metadata.invoked_by: "mcp"`, so an agent's calls can be told from the same credential's direct calls. It also carries `metadata.mcp`: the client's name and version as the client gives them (clients on MCP 2026-07-28 or later send them with every call), the MCP revision it speaks, and `confirmed: true` when the client sent the call again with your yes. The client reports that yes and the server cannot check that it asked you, so treat it as the client's word, like its name. Only an admin of the project sees the client's name and version:
 
-```sh
-npx @zitadel/cli@latest event list --filter event_type=request.api --fields occurred_at,payload.operation_id,payload.status,metadata.invoked_by,metadata.mcp
+```json
+{"event_type": ["request.api"], "fields": ["occurred_at", "payload.operation_id", "payload.status", "metadata.invoked_by", "metadata.mcp"]}
 ```
 
-On the local runtime, the server's log says why a request failed: run `npx @zitadel/cli@latest logs --follow` while you repeat it ([Run Zitadel locally](/docs/guides/local-runtime#read-the-runtimes-log)).
+On a server you run yourself, its log says why a request failed: keep it open while you repeat the request.
 
 ## Find what a policy refused
 
 When a project's password policy refuses a password, or its sign-up policy refuses a sign-up, the server writes a `policy.evaluate.denied` event. List them with the operation and the rule each one broke:
 
-```sh
-npx @zitadel/cli@latest event list --filter event_type=policy.evaluate.denied --fields occurred_at,payload.operation,payload.violations,user_id,request_id
+```json
+{"event_type": ["policy.evaluate.denied"], "fields": ["occurred_at", "payload.operation", "payload.violations", "user_id", "request_id"]}
 ```
 
 ```text
@@ -194,40 +178,34 @@ npx @zitadel/cli@latest event list --filter event_type=policy.evaluate.denied --
   2026-12-01T17:17:48.904Z   auth.factor.password.set   {"min_length":15}   user_01M8S9SCJ90DC66ZHHKFX0EE73   req_01M8S9SNF7AKQBXYFTQYTND6N3
 ```
 
-- The list holds the refusals of both policies. `payload.operation` says which one refused: `auth.factor.password.set` is a password the [password policy](/docs/guides/password-policy) turned down, `user.create` a sign-up. The policy that admits OAuth clients by their metadata document (`auth.client.admit`) records no decisions.
+- The list holds the refusals of both policies. `payload.operation` says which one refused: `auth.factor.password.set` is a password the [password policy](/docs/concepts/policies) turned down, `user.create` a sign-up. The policy that admits OAuth clients by their metadata document (`auth.client.admit`) records no decisions.
 - `payload.violations` holds each rule that failed with the policy's setting for it, never the password or its length. `payload.revision_id` names the policy revision that decided.
 - `user_id` is set when the user exists. A sign-up names none, since its user is not created yet: follow its `correlation_id` as in [Follow one sign-in](#follow-one-sign-in-by-its-correlation-id).
-- For one policy alone, such as the password policy, take its ID from `npx @zitadel/cli@latest policy list --fields id,policy` and add `--filter entity_id=<policy-id>` to the command.
-- Add `--filter user_id=<user-id>` for one user's refusals.
+- For one policy alone, such as the password policy, take its ID from `listPolicies` and add `entity_id`.
+- Add `user_id` for one user's refusals.
 - A password the login form turns away for its length never reaches the password policy, so it writes no event.
 
 The event records what the policy decided, and is written separately from the request: one can be missing when the database did not answer. On a server you run yourself, the setting `events.policy.decisions` (`NEXTGEN_EVENTS_POLICY_DECISIONS`) chooses what is recorded: `deny`, the default, records refusals; `all` also records each operation a policy admits, as `policy.evaluate.allowed`; `none` records neither.
 
 ## Find out who changed the configuration
 
-A deploy writes an event for each resource it changes, such as `policy.updated` for a policy, then `release.created` and `deployment.created`. For the password policy:
+Each `applyLoginConfig` writes an event for each resource it changes, such as `policy.updated` for a policy, then `release.created` and `deployment.created` for the login config version it made live. For the password policy:
 
-```sh
-npx @zitadel/cli@latest event list --filter event_type=policy.updated --fields occurred_at,payload.policy,payload.config,request_id
+```json
+{"event_type": ["policy.updated"], "fields": ["occurred_at", "actor_id", "payload.policy", "payload.config", "request_id"]}
 ```
 
 ```text
-  occurred_at                policy     config              request_id
- ──────────────────────────────────────────────────────────────────────────────────────────
-  2026-11-30T19:54:20.093Z   password   {"min_length":16}   req_01M8Q0BHHWZ04Y7AFMHN1E2C7G
+  occurred_at                actor_id                          policy     config              request_id
+ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  2026-11-30T19:54:20.093Z   user_01M8Q08C80EYZTK4ESXXHQZT8A   password   {"min_length":16}   req_01M8Q0BHHWZ04Y7AFMHN1E2C7G
 ```
 
-A `deploy` authenticates with the project secret, so its events name no person: their `actor_type` is `service`. The release names the change instead: its message and the commit it was built from. List the deployments with why each happened:
-
-```sh
-npx @zitadel/cli@latest deployment list --fields metadata.reason,metadata.message,deployed_at
-```
-
-Then read the release a deployment made live with `release get <release-id>`: `metadata.git_sha` is the commit, and `git log` names its author. [Deploy](/docs/guides/deploy#read-the-deployment-history) shows the history and how to roll a change back.
+A change an agent made while signed in as a person names that person in `actor_id`, and its `request.api` event carries `metadata.invoked_by: "mcp"`. A change made with the project secret names no person: its `actor_type` is `service`. `getLoginConfig` lists the live version, and its `message` says why it was made. `undoLoginConfig` goes back one change.
 
 ## Check it works
 
-Sign in to your app with a wrong password, then run the command from [Find out why a user could not sign in](#find-out-why-a-user-could-not-sign-in) with your own user ID. The newest rows are an `auth.check.failed` with `Password`, and its `occurred_at` is the time you tried.
+Sign in to your app with a wrong password, then make the call from [Find out why a user could not sign in](#find-out-why-a-user-could-not-sign-in) with your own user ID. The newest rows are an `auth.check.failed` with `Password`, and its `occurred_at` is the time you tried.
 
 ## Send events to your own tools
 

@@ -63,25 +63,35 @@ func (f idpFixture) enableSSO(t *testing.T) {
 
 func (f idpFixture) projectID() api.ProjectID { return api.ProjectID(f.project.ID) }
 
-func (f idpFixture) put(t *testing.T, idp api.IdpConnection) api.PublishIdpRes {
+// put sets the connection in the project's login config.
+func (f idpFixture) put(t *testing.T, idp api.IdpConnection) api.ApplyLoginConfigRes {
 	t.Helper()
-	resp, err := f.client.PublishIdp(t.Context(), &api.CreateIdpRequest{Idp: idp}, api.PublishIdpParams{ProjectID: f.projectID()})
+	resp, err := f.client.ApplyLoginConfig(t.Context(), &api.ApplyLoginConfigRequest{
+		Set: api.NewOptConfigurationBundle(api.ConfigurationBundle{Idps: []api.IdpConnection{idp}}),
+	}, api.ApplyLoginConfigParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	return resp
 }
 
+// refusedIdp asserts the change was refused for the connection, and answers
+// its refusal.
+func refusedIdp(t *testing.T, resp api.ApplyLoginConfigRes) api.BundleResourceError {
+	t.Helper()
+	require.IsType(t, &api.LoginConfigBadRequest{}, resp, helpers.MustMarshal(t, resp))
+	resources := resp.(*api.LoginConfigBadRequest).Details.Value.Resources
+	require.Len(t, resources, 1, helpers.MustMarshal(t, resp))
+	assert.Equal(t, api.ReleasePointerKindIdp, resources[0].Kind)
+	return resources[0]
+}
+
 func (f idpFixture) create(t *testing.T, idp api.IdpConnection) api.IdpResponse {
 	t.Helper()
-	resp := f.put(t, idp)
-	require.IsType(t, &api.PublishIdpCreated{}, resp, helpers.MustMarshal(t, resp))
-	return api.IdpResponse(*resp.(*api.PublishIdpCreated))
+	return *helpers.ApplyIdp(t, f.client, f.projectID(), idp)
 }
 
 func (f idpFixture) revise(t *testing.T, idp api.IdpConnection) api.IdpResponse {
 	t.Helper()
-	resp := f.put(t, idp)
-	require.IsType(t, &api.PublishIdpOK{}, resp, helpers.MustMarshal(t, resp))
-	return api.IdpResponse(*resp.(*api.PublishIdpOK))
+	return *helpers.ApplyIdp(t, f.client, f.projectID(), idp)
 }
 
 func (f idpFixture) get(t *testing.T, id string) api.GetIdpRes {
@@ -120,13 +130,13 @@ func (f idpFixture) queryOK(t *testing.T, req *api.QueryIdpsRequest) *api.QueryI
 	return resp.(*api.QueryIdpsResponse)
 }
 
-// postRaw sends a hand-written body to POST /idps. The generated client
+// postRaw sends a hand-written body to PUT /login_config. The generated client
 // validates the request itself and would never send the invalid documents
 // these tests are about.
 func (f idpFixture) postRaw(t *testing.T, body string) (int, api.ErrorDetails) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/idps?project_id="+url.QueryEscape(f.project.ID),
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut,
+		harness.APIBaseURL(t)+"/login_config?project_id="+url.QueryEscape(f.project.ID),
 		strings.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
@@ -201,9 +211,7 @@ func TestCreateIdp(t *testing.T) {
 		changed.Oidc = api.NewOptIdpConnectionOidc(oidc)
 		changed.SubjectClaim = api.NewOptString("oid")
 
-		resp := f.put(t, changed)
-		require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		body := resp.(*api.PublishIdpBadRequest)
+		body := refusedIdp(t, f.put(t, changed))
 		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionFieldImmutable(nil).Code), body.Code)
 		assert.JSONEq(t, `{"fields":["subject_claim","oidc.issuer"]}`, string(body.Details.Value["details"]))
 
@@ -213,7 +221,7 @@ func TestCreateIdp(t *testing.T) {
 	})
 }
 
-// TestCreateIdpRejectsInvalidDocuments sends documents the idp-connection.json
+// TestCreateIdpRejectsInvalidDocuments sets connections the idp-connection.json
 // schema forbids. None of them may be stored.
 func TestCreateIdpRejectsInvalidDocuments(t *testing.T) {
 	t.Parallel()
@@ -225,40 +233,50 @@ func TestCreateIdpRejectsInvalidDocuments(t *testing.T) {
 		body string
 		// property is the part of the document the error details name, if any.
 		property string
+		inSet    bool
 	}{
 		{
 			name:     "a literal client secret",
-			body:     `{"idp":{"slug":"literal","protocol":"oidc","display_name":"X","oidc":{` + oidcBlock + `,"client_secret":"hunter2"}}}`,
-			property: "idp.oidc.client_secret",
+			body:     `{"set":{"idps":[{"slug":"literal","protocol":"oidc","display_name":"X","oidc":{` + oidcBlock + `,"client_secret":"hunter2"}}]}}`,
+			property: "oidc.client_secret",
 		},
 		{
 			name:     "a cleartext endpoint",
-			body:     `{"idp":{"slug":"cleartext","protocol":"oidc","display_name":"X","oidc":{"issuer":"http://accounts.example.com","client_id":"id","scopes":["openid"],"client_secret":"${{ S }}"}}}`,
-			property: "idp.oidc.issuer",
+			body:     `{"set":{"idps":[{"slug":"cleartext","protocol":"oidc","display_name":"X","oidc":{"issuer":"http://accounts.example.com","client_id":"id","scopes":["openid"],"client_secret":"${{ S }}"}}]}}`,
+			property: "oidc.issuer",
 		},
 		{
 			name:     "a protocol without its block",
-			body:     `{"idp":{"slug":"blockless","protocol":"oidc","display_name":"X"}}`,
+			body:     `{"set":{"idps":[{"slug":"blockless","protocol":"oidc","display_name":"X"}]}}`,
 			property: "oidc",
+			inSet:    true,
 		},
 		{
 			name: "an oauth2 connection",
-			body: `{"idp":{"slug":"github","protocol":"oauth2","display_name":"GitHub","subject_claim":"id","oauth2":{` +
+			body: `{"set":{"idps":[{"slug":"github","protocol":"oauth2","display_name":"GitHub","subject_claim":"id","oauth2":{` +
 				`"authorization_endpoint":"https://github.com/login/oauth/authorize","token_endpoint":"https://github.com/login/oauth/access_token",` +
-				`"userinfo_endpoint":"https://api.github.com/user","client_id":"id","client_secret":"${{ S }}"}}}`,
+				`"userinfo_endpoint":"https://api.github.com/user","client_id":"id","client_secret":"${{ S }}"}}]}}`,
 			// The request decoder refuses the unknown oauth2 block before the
 			// schema runs, and an unknown field names no path.
 		},
 		{
 			name:     "a strategy pointer",
-			body:     `{"idp":{"slug":"pointer","protocol":"oidc","display_name":"X","verified_claims":{"email":"$supplementary_fetch"},"oidc":{` + oidcBlock + `,"client_secret":"${{ S }}"}}}`,
+			body:     `{"set":{"idps":[{"slug":"pointer","protocol":"oidc","display_name":"X","verified_claims":{"email":"$supplementary_fetch"},"oidc":{` + oidcBlock + `,"client_secret":"${{ S }}"}}]}}`,
 			property: "verified_claims",
+			inSet:    true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			status, details := f.postRaw(t, tt.body)
 			assert.Equal(t, http.StatusBadRequest, status)
+			if tt.inSet {
+				// The body decodes; the connection's own schema refuses it,
+				// as one refused resource of the set.
+				assert.Equal(t, api.ErrorCode(domain.ErrReleaseInvalid(nil, nil).Code), details.Code)
+				assert.Contains(t, string(details.Details.Value["resources"]), tt.property)
+				return
+			}
 			assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), details.Code)
 			if tt.property != "" {
 				assert.Contains(t, string(details.Details.Value["details"]), tt.property)
@@ -272,7 +290,7 @@ func TestCreateIdpRejectsInvalidDocuments(t *testing.T) {
 
 // TestCreateIdpRefusesPartialEndpoints sends OIDC blocks that set an endpoint
 // without the others (#1404). The schema accepts them, the engine could
-// never start a sign-in with them, so create and revise refuse them with the
+// never start a sign-in with them, so the login config refuses them with the
 // engine's code and the missing endpoints, and store nothing.
 func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 	t.Parallel()
@@ -290,9 +308,7 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 
 	for name, slug := range map[string]string{"create": "fresh", "revise": existing.Slug} {
 		t.Run(name, func(t *testing.T) {
-			resp := f.put(t, partial(slug))
-			require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			body := resp.(*api.PublishIdpBadRequest)
+			body := refusedIdp(t, f.put(t, partial(slug)))
 			assert.Equal(t, api.ErrorCode(domain.ErrIDPEndpointsPartial(nil).Code), body.Code)
 			assert.JSONEq(t, `{"missing":["jwks_uri","userinfo_endpoint"]}`, string(body.Details.Value["details"]))
 		})
@@ -449,7 +465,7 @@ func TestIdpAccess(t *testing.T) {
 		outsider.project = owner.project
 
 		notFound := domain.ErrIDPConnectionNotFound().Code
-		assertAuthzError(t, outsider.put(t, helpers.OIDCConnection("intruder")), notFound)
+		assertAuthzError(t, outsider.put(t, helpers.OIDCConnection("intruder")), domain.ErrReleaseProjectNotFound().Code)
 		assertAuthzError(t, outsider.get(t, connection.ID), notFound)
 		assertAuthzError(t, outsider.getRevision(t, connection.RevisionID), notFound)
 		assertAuthzError(t, outsider.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}), notFound)
@@ -476,8 +492,7 @@ func TestIdpAccess(t *testing.T) {
 		require.IsType(t, &api.IdpResponse{}, resp, helpers.MustMarshal(t, resp))
 
 		denied := viewer.put(t, helpers.OIDCConnection("another"))
-		require.IsType(t, &api.PublishIdpForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), denied.(*api.PublishIdpForbidden).Code)
+		assertAuthzStatus(t, denied, 403, domain.ErrReleasePermissionDenied().Code)
 	})
 
 	t.Run("unauthenticated calls are rejected", func(t *testing.T) {

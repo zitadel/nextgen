@@ -37,10 +37,6 @@ export const SERVER_PLATFORM_PACKAGES = [
 
 export const PUBLIC_RELEASE_PACKAGES = [
   {
-    name: "@zitadel/cli",
-    dir: "apps/cli",
-  },
-  {
     name: "@zitadel/server",
     dir: "apps/server",
   },
@@ -120,13 +116,3 @@ export const PUBLIC_RELEASE_PACKAGES = [
 
 export const PUBLIC_PACKAGE_DIRS = PUBLIC_RELEASE_PACKAGES.map((pkg) => pkg.dir);
 export const PUBLIC_PACKAGE_NAMES = PUBLIC_RELEASE_PACKAGES.map((pkg) => pkg.name);
-
-// What `setup` installs into a generated app: the SDKs and the packages they
-// depend on, not the CLI, the server or the test kit (which depends on the
-// CLI). The contributor CLI wrapper (scripts/run-cli.mjs) publishes only
-// these, from their cached dev builds, to its local registry.
-export const APP_RELEASE_PACKAGES = PUBLIC_RELEASE_PACKAGES.filter(
-  (pkg) =>
-    !["@zitadel/cli", "@zitadel/testing"].includes(pkg.name) &&
-    !pkg.name.startsWith("@zitadel/server"),
-);

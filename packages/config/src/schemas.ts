@@ -1,13 +1,6 @@
 import {
-  BuildReleaseBody,
-  PublishApplicationBody,
-  PublishBrandingBody,
-  PublishFlowDefinitionBody,
-  PublishIdpBody,
-  PublishSchemaBody,
+  ApplyLoginConfigBody,
   EvaluatePolicyBody,
-  PublishPolicyBody,
-  publishApplicationBodyApplicationClientsMax,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { distance } from "fastest-levenshtein";
 import { z } from "zod";
@@ -18,7 +11,17 @@ import defaultUserCreatePolicy from "../defaults/default-user-create-policy.json
 };
 import { isBrandingColor, isBrandingFontFamily, MAX_BRANDING_URL_BYTES } from "./branding-css.js";
 
-const [userSchemaBody, schemaUrlBody] = PublishSchemaBody.options;
+// Each kind of resource a login config sets, as `applyLoginConfig` takes it.
+const loginConfigSet = ApplyLoginConfigBody.shape.set.unwrap();
+const schemaBody = loginConfigSet.shape.schemas.unwrap().element;
+const flowDefinitionBody = loginConfigSet.shape.flow_definitions.unwrap().element;
+const idpBody = loginConfigSet.shape.idps.unwrap().element;
+const applicationBody = loginConfigSet.shape.applications.unwrap().element;
+const policyBody = loginConfigSet.shape.policies.unwrap().element;
+const brandingBody = loginConfigSet.shape.branding.unwrap();
+const oauthBody = loginConfigSet.shape.oauth.unwrap();
+
+const [userSchemaBody, schemaUrlBody] = schemaBody.options;
 const authMethodsBody = userSchemaBody.shape["x-auth-methods"];
 const AUTH_METHODS = Object.keys(authMethodsBody.shape);
 
@@ -81,10 +84,7 @@ export const schemaConfigSchema = z.discriminatedUnion("kind", [
  */
 export const flowConfigSchema = z.strictObject({
   $schema: z.string().optional(),
-  ...PublishFlowDefinitionBody.shape.flow_definition.shape,
-});
-export const createFlowDefinitionRequestSchema = PublishFlowDefinitionBody.extend({
-  flow_definition: flowConfigSchema,
+  ...flowDefinitionBody.shape,
 });
 
 /**
@@ -93,27 +93,56 @@ export const createFlowDefinitionRequestSchema = PublishFlowDefinitionBody.exten
  * states, including that `client_secret` is a `${{ NAME }}` reference and
  * never a literal.
  */
-export const idpConnectionConfigSchema = PublishIdpBody.shape.idp;
-
-const applicationBody = PublishApplicationBody.shape.application;
-const applicationClientBody = applicationBody.shape.clients.element;
+export const idpConnectionConfigSchema = idpBody;
 
 /**
- * One `.zitadel/applications/<slug>.json` body: the application document
- * `POST /applications` carries under `application`. Strict at both levels, as
- * the meta-schema and the server are: the generated Zod drops an unknown key,
- * so a misspelt `redirect_uri` would pass `deploy --dry-run` and fail the
- * deploy. What a release refuses beyond the shape is
+ * The schema with every object in it, however deeply nested, made strict.
+ * The generated Zod strips an unknown key, while the server refuses it, so
+ * without this a misspelt key would pass validation and fail the apply, or
+ * be dropped. Arrays, optionals, defaults and nullables keep their own
+ * checks; only their contents change.
+ */
+function strictDeep<T extends z.ZodType>(schema: T): T {
+  const def = schema.def as z.core.$ZodTypeDef & Record<string, unknown>;
+  switch (def.type) {
+    case "object": {
+      const shape = Object.fromEntries(
+        Object.entries((schema as unknown as z.ZodObject).shape).map(([key, value]) => [
+          key,
+          strictDeep(value as z.ZodType),
+        ]),
+      );
+      return schema.clone({ ...def, shape, catchall: z.never() } as typeof def) as T;
+    }
+    case "array":
+      return schema.clone({
+        ...def,
+        element: strictDeep(def.element as z.ZodType),
+      } as typeof def) as T;
+    case "optional":
+    case "default":
+    case "nullable":
+      return schema.clone({
+        ...def,
+        innerType: strictDeep(def.innerType as z.ZodType),
+      } as typeof def) as T;
+    default:
+      return schema;
+  }
+}
+
+/**
+ * One application as `applyLoginConfig` sets it. Strict at every level, as
+ * the meta-schema and the server are, down to its clients, APIs, scopes,
+ * actions and rules. What a change refuses beyond the shape is
  * {@link declaredApplicationIssues}.
  */
-export const applicationConfigSchema = z.strictObject({
-  $schema: z.string().optional(),
-  ...applicationBody.shape,
-  clients: z
-    .array(z.strictObject(applicationClientBody.shape))
-    .min(1)
-    .max(publishApplicationBodyApplicationClientsMax),
-});
+export const applicationConfigSchema = strictDeep(
+  z.object({
+    $schema: z.string().optional(),
+    ...applicationBody.shape,
+  }),
+);
 
 /** One thing a release refuses of an application, at its dot-joined path. */
 export type DeclaredApplicationIssue = { path: string; message: string };
@@ -161,7 +190,7 @@ const [
   factorEnrollmentPolicyBody,
   passwordSetPolicyBody,
   userCreatePolicyBody,
-] = PublishPolicyBody.options;
+] = policyBody.options;
 
 /** A `.zitadel/policies/authentication.json` file, the authentication policy. */
 export const authenticationPolicyFileSchema = z.strictObject({
@@ -213,7 +242,7 @@ export const userCreatePolicyFileSchema = z.strictObject({
  * levels, unlike the generated body: a typo in a setting must fail
  * `deploy --dry-run`, as the editor's meta-schema (`policy.json`) already
  * flags it. A policy the spec adds is a branch here too, or this stops
- * matching `PublishPolicyBody` and the policy tests fail.
+ * matching the policies of `ApplyLoginConfigBody` and the policy tests fail.
  */
 export const policyConfigSchema = z.discriminatedUnion("policy", [
   authenticationPolicyFileSchema,
@@ -307,7 +336,7 @@ export const policyTestFileSchema = z.discriminatedUnion("policy", [
 ]);
 
 /** The wire shape of a branding revision (`POST /branding` request body). */
-export const brandingWireSchema = PublishBrandingBody;
+export const brandingWireSchema = brandingBody;
 
 /**
  * `{ "$file": "<path>" }`, which a `.zitadel/` file may hold in place of a
@@ -316,7 +345,7 @@ export const brandingWireSchema = PublishBrandingBody;
  */
 export const localFileReferenceSchema = z.strictObject({ $file: z.string().min(1) });
 
-const BRANDING_THEME = PublishBrandingBody.shape.theme.unwrap();
+const BRANDING_THEME = brandingBody.shape.theme.unwrap();
 const BRANDING_PALETTE = BRANDING_THEME.shape.light.unwrap().shape.palette;
 
 /**
@@ -433,20 +462,20 @@ export const brandingConfigSchema = z.strictObject({
   // must fail plan, not silently pass and get ignored by the server. The
   // editor meta-schema already rejects unknown keys; the CLI gate has to
   // agree.
-  ...PublishBrandingBody.shape,
-  logo_url: withinUrlBytes(PublishBrandingBody.shape.logo_url),
-  hero_url: withinUrlBytes(PublishBrandingBody.shape.hero_url),
+  ...brandingBody.shape,
+  logo_url: withinUrlBytes(brandingBody.shape.logo_url),
+  hero_url: withinUrlBytes(brandingBody.shape.hero_url),
   theme: BRANDING_THEME.extend({
     light: brandingThemeSide(BRANDING_THEME.shape.light),
     dark: brandingThemeSide(BRANDING_THEME.shape.dark),
   }).optional(),
-  typography: PublishBrandingBody.shape.typography
+  typography: brandingBody.shape.typography
     .unwrap()
     .safeExtend({
       // The spec's pattern allows a comma inside a quoted name, but the server
       // splits the stack on every comma (ValidateBrandingFontFamily), so
       // `"Acme, Inc", sans-serif` reaches it and comes back refused.
-      font_family: PublishBrandingBody.shape.typography
+      font_family: brandingBody.shape.typography
         .unwrap()
         .shape.font_family.unwrap()
         .refine(isBrandingFontFamily, {
@@ -455,12 +484,12 @@ export const brandingConfigSchema = z.strictObject({
           when: whenNothingElseIsWrong,
         })
         .optional(),
-      font_url: withinUrlBytes(PublishBrandingBody.shape.typography.unwrap().shape.font_url),
+      font_url: withinUrlBytes(brandingBody.shape.typography.unwrap().shape.font_url),
     })
     .optional(),
   $schema: z.string().optional(),
   liquid_template: z
-    .union([PublishBrandingBody.shape.liquid_template.unwrap(), localFileReferenceSchema])
+    .union([brandingBody.shape.liquid_template.unwrap(), localFileReferenceSchema])
     .optional(),
 });
 
@@ -471,5 +500,5 @@ export const brandingConfigSchema = z.strictObject({
  */
 export const oauthConfigSchema = z.strictObject({
   $schema: z.string().optional(),
-  ...BuildReleaseBody.shape.bundle.shape.oauth.unwrap().shape,
+  ...oauthBody.shape,
 });

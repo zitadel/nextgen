@@ -1,6 +1,5 @@
 post:
   operationId: addProjectOrigin
-  x-zitadel-cli: origin add
   summary: Add an origin pattern
   description: |
     Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
@@ -11,9 +10,15 @@ post:
 
     While the project has no patterns, it admits no origin except a loopback
     origin, so the first pattern you add opens it to the origins that
-    pattern matches. Admitting an origin is not serving it: a new `primary`
-    origin answers `rel.not_deployed` until the next deploy to primary
-    (`zitadel deploy`).
+    pattern matches. A new `primary` origin serves the project's login config
+    as soon as the call returns; a `preview` origin serves nothing until
+    something is deployed to it.
+
+    A project nobody claimed yet takes loopback patterns only. Any other
+    pattern, sent with the project secret, answers `403` with
+    `claim.required`, whose details carry the `claim_url` a person opens to
+    claim the project, its `challenge_id` and `expires_at`. Hand the link to
+    the person, and send the same request again once they claimed it.
 
     Adding a pattern that already exists with the same kind is idempotent and
     answers `201` with the stored origin. If the pattern exists with the other

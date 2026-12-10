@@ -172,4 +172,12 @@ func (c *Credentials) SessionCookie(context.Context, api.OperationName) (api.Ses
 	return api.SessionCookie{}, ogenerrors.ErrSkipClientSecurity
 }
 
+func (*Credentials) ClientBasic(context.Context, api.OperationName) (api.ClientBasic, error) {
+	return api.ClientBasic{}, ogenerrors.ErrSkipClientSecurity
+}
+
+func (*Credentials) ProjectBearer(context.Context, api.OperationName) (api.ProjectBearer, error) {
+	return api.ProjectBearer{}, ogenerrors.ErrSkipClientSecurity
+}
+
 var _ api.SecuritySource = (*Credentials)(nil)

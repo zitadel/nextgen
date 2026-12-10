@@ -1,0 +1,78 @@
+---
+title: Agent authority
+description: How an AI agent acts in your product for a person, within limits, and how Zitadel records who allowed each act.
+---
+
+An AI agent, such as a support agent or Claude, acts in your product for a person. For every such act Zitadel answers three questions. Who are the person and the agent (authentication)? May the agent do this now (authorization)? What happened, and who allowed it (audit)? Your product's API asks Zitadel and keeps no copy of these rules itself.
+
+The example below is a support agent refunding an order for a customer's employee. The refund is over the agent's limit, so a manager approves it first.
+
+```mermaid
+sequenceDiagram
+  actor Person as Employee
+  participant Agent as Support agent
+  participant Zitadel
+  participant API as Shop API
+  actor Approver as Manager
+  participant SIEM as Company's SIEM
+  Person->>Agent: Refund order 1042, 600 USD
+  Agent->>Zitadel: Token for the Shop API, acting for the employee
+  Zitadel-->>Agent: Access token under a delegation
+  Agent->>API: refund.create
+  API->>Zitadel: Decision for refund.create, amount 600
+  Zitadel-->>API: ask: one approval
+  API-->>Agent: Approval pending, with its link
+  Approver->>Zitadel: Approve on the approval page, with a passkey
+  Agent->>API: refund.create again
+  API->>Zitadel: Read the decision
+  Zitadel-->>API: allow
+  API->>Zitadel: Outcome: succeeded
+  Zitadel-)SIEM: Signed events: delegation, decision, approval, outcome
+```
+
+## Authentication: who the person and the agent are
+
+A person signs in to your product as they always do: with a password, a passkey, or their company's identity provider through their [team](/docs/concepts/project-team-user)'s [connection](/docs/guides/team-sso).
+
+An agent is a client of your application, with its own identity.
+
+- Acting on its own, it uses client credentials.
+- Acting for a signed-in person, it exchanges that person's token for one that names both. The person is the subject, and the agent is named in `act`.
+- Claude can act for a company's people without a sign-in screen. The company's Claude organization issues an identity assertion (ID-JAG). A team's trusted issuer tells Zitadel to accept it, and Zitadel finds the person by email among the team's members.
+
+Each of these grants is a delegation. It has an ID (`dlg_…`), shows who granted what to which agent, and can be listed and revoked. [Let agents act for your users](/docs/guides/agents-acting-for-users) shows each way step by step.
+
+## Authorization: what the agent may do, decided when it acts
+
+Your API declares the actions it wants decided, such as `refund.create`, each with rules. When the agent acts, the API asks Zitadel for a decision, sending the action and its context, such as the amount. `@zitadel/sdk-resource` makes this one call, `decided`, after it [verifies the agent's token](/docs/guides/protect-an-api). The [decisions guide](/docs/guides/decisions-and-approvals) walks through the rules, the approvers and the approval page.
+
+- Who acts for whom, and who may approve, are relations: the delegation, and the `approver` grant on the API.
+- Limits are rules written in CEL. The first rule that matches decides.
+- The answer is allow, ask or deny. On ask, a person who holds `approver` on the API approves on Zitadel's approval page. It is never the person the agent acts for. They sign in again for it, with a passkey or their company's identity provider.
+- Once approved, the agent asks again and the same decision allows it.
+- After an allowed act, the API reports the outcome: succeeded or failed.
+
+Zitadel's own operations that let someone in or lock someone out, such as making someone a project admin, go through the same decisions. An agent can ask for them; a person approves.
+
+## Audit: what happened and who allowed it
+
+Every grant, decision, approval and revocation is an [event](/docs/guides/investigate-with-events) in the project.
+
+- A [destination](/docs/guides/destinations-and-undo) sends the events to your own systems as they happen, as signed webhooks or OpenTelemetry logs.
+- From any event, the chain leads back to the person. It names the agent, the delegation, the person it acted for, the decision with its rule, and who approved.
+- Revoking the delegation ends the agent's access at once.
+- Undoing a [login config](/docs/guides/login-config) change ends what that change let in: the sessions, tokens and delegations issued under it.
+
+In Claude, [views](/docs/guides/views-in-claude) show this next to a tool's result: a user card, the user's recent events, who allowed an agent's act, and an approval that waits for a person.
+
+## Related pages
+
+- [Connect an AI agent](/docs/guides/connect-an-agent) to Zitadel's own MCP server, to set all of this up by asking.
+- [Access and memberships](/docs/concepts/access-and-memberships): who may manage a project.
+- [Protect your API or MCP server](/docs/guides/protect-an-api): declare the API, verify the agent's token with `@zitadel/sdk-resource`, and serve an MCP server behind Zitadel.
+- [Let agents act for your users](/docs/guides/agents-acting-for-users): tokens in the agent's own name or for a signed-in person, revoking them, and Claude acting for a company's people.
+- [Decide risky actions and ask for approval](/docs/guides/decisions-and-approvals): declare an API's actions with rules, wrap each call in `decided`, and choose who approves.
+- [Connect a customer's identity provider](/docs/guides/team-sso): a team's connection to the company's identity provider, and the approval it asks for.
+- [Send events to your systems and undo a change](/docs/guides/destinations-and-undo): destinations, the 2 a.m. trace from an act to the person who allowed it, and what undo ends.
+- [See users, events and approvals in Claude](/docs/guides/views-in-claude): MCP Apps views on Zitadel's MCP server, and the approval view `@zitadel/sdk-resource` adds to yours.
+- [Personal access tokens](/docs/guides/personal-access-tokens), for an agent that works while nobody is at the keyboard.

@@ -48,6 +48,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	startReq := service.StartFlowRequest{}
 	if hint, ok := req.Hint.Get(); ok {
 		startReq.LoginHint = hint.LoginName.Or("")
+		startReq.TeamHint = hint.TeamID.Or("")
 	}
 	if id, ok := req.AuthRequestID.Get(); ok {
 		// The request is answered only from the browser that started it, on
@@ -587,6 +588,9 @@ func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
 	if c.Resource != "" {
 		out.Resource = api.NewOptString(c.Resource)
 	}
+	if c.ResourceName != "" {
+		out.ResourceName = api.NewOptString(c.ResourceName)
+	}
 	for _, scope := range c.Scopes {
 		item := api.FlowStepConsentScopesItem{
 			Name:     scope.Name,
@@ -596,6 +600,9 @@ func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
 		}
 		if scope.Group != "" {
 			item.Group = api.NewOptString(scope.Group)
+		}
+		if scope.Description != "" {
+			item.Description = api.NewOptString(scope.Description)
 		}
 		out.Scopes = append(out.Scopes, item)
 	}
@@ -611,6 +618,10 @@ func toFlowStepChallenge(c flowengine.StepChallenge) api.FlowStepChallenge {
 		switch c.Method {
 		case flowengine.ChallengeMethodPasskeyRegister:
 			out.Method = api.NewOptFlowStepChallengeMethod(api.FlowStepChallengeMethodPasskeyRegister)
+		case flowengine.ChallengeMethodEmailCode:
+			out.Method = api.NewOptFlowStepChallengeMethod(api.FlowStepChallengeMethodEmailCode)
+		case flowengine.ChallengeMethodTOTP:
+			out.Method = api.NewOptFlowStepChallengeMethod(api.FlowStepChallengeMethodTotp)
 		default:
 			out.Method = api.NewOptFlowStepChallengeMethod(api.FlowStepChallengeMethodPasskey)
 		}

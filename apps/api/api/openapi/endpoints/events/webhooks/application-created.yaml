@@ -3,8 +3,8 @@ post:
   operationId: applicationCreated
   summary: application.created
   description: |
-    An application was created, through the API or by the release build that
-    first declared it.
+    An application was created by the login config change that first
+    declared it.
 
     The body is the event as `GET /events` returns it.
   tags:

@@ -1,0 +1,107 @@
+title: Delegation
+description: |
+  One client's authority to act for one user: a consent the user gave the
+  client, a token exchange in which a client of the same application
+  exchanged the user's token for one of its own, or an identity assertion
+  of an issuer the project trusts that the client traded for a token. Every token issued under it
+  carries its `id` as `delegation_id`, and stops working when it is revoked.
+type: object
+required:
+  - id
+  - project_id
+  - type
+  - user_id
+  - client_id
+  - grantor
+  - scopes
+  - created_at
+  - expires_at
+  - active
+properties:
+  id:
+    $ref: ../../components/schemas/delegation-id.yaml
+  project_id:
+    type: string
+    description: The project the delegation belongs to.
+  type:
+    $ref: delegation-type.yaml
+  user_id:
+    type: string
+    description: The user the client acts for.
+  client_id:
+    type: string
+    description: |
+      Who acts: the client that was consented to, or the client that
+      exchanged the token.
+  grantor:
+    type: string
+    description: |
+      The user who allowed it: the user who consented, for an exchange the
+      user of the subject token, and for an identity assertion the user it
+      names.
+  parent_id:
+    description: |
+      The delegation of an exchange's subject token. Revoking the parent
+      revokes this delegation too. Null for a consent, and for an exchange
+      of a token that was issued under none.
+    oneOf:
+      - $ref: ../../components/schemas/delegation-id.yaml
+      - type: 'null'
+  resource:
+    description: |
+      The API the delegation is for, by its identifier, as the token's
+      audience names it. Null for a consent to a request that named none.
+    oneOf:
+      - type: string
+      - type: 'null'
+  scopes:
+    type: array
+    description: The scopes the client holds under it.
+    items:
+      type: string
+  session_id:
+    description: |
+      The session the delegation was given in: the one the consent was last
+      answered in, or the exchange's subject token's. Null when there was
+      none.
+    oneOf:
+      - type: string
+      - type: 'null'
+  issuer:
+    description: |
+      For an `id_jag` delegation, the issuer of the identity assertion it
+      was given on: a team connection's provider or a team's trusted
+      issuer. Turning that issuer off revokes the delegation. Null for the
+      other types.
+    oneOf:
+      - type: string
+      - type: 'null'
+  created_at:
+    type: string
+    format: date-time
+    description: When the delegation was given.
+  expires_at:
+    type: string
+    format: date-time
+    description: |
+      When the delegation ends on its own. An exchange's ends no later than
+      the subject token's session and its parent.
+  revoked_at:
+    description: When it was revoked. Null while it is not.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+  revoked_reason:
+    description: |
+      Why it was revoked, as `authz.delegation.revoked` records it: for
+      example `admin_revoked` by `revokeDelegation`, `parent_revoked` when a
+      delegation its chain leads to was. Null while it is not revoked.
+    oneOf:
+      - type: string
+      - type: 'null'
+  active:
+    type: boolean
+    description: |
+      Whether the delegation stands at the time of the answer: not revoked
+      and not expired.

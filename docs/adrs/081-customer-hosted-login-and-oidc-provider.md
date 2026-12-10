@@ -706,3 +706,22 @@ definition is resolved, and a client of no application hints none. Not yet:
   to resolve.
 - The widget's template context and `zitadel-flow-step`: a change to the
   SDKs' event contract, made on its own.
+
+## Amendment (2026-12-10): §6, the client's endpoints under the issuer
+
+A customer project's metadata names token, revocation and userinfo under
+the issuer, beside authorization and end session, so they reach the server
+through the app's proxy. Clients such as Claude refuse an authorization
+server whose token endpoint is on another domain than its issuer
+(`token_endpoint_cross_domain`). A token request through the proxy derives
+the issuer from the forwarded headers as authorization does, so a code or
+refresh token from another issuer still fails, and a token issued there
+names that issuer.
+
+Only `jwks_uri` stays on the server's public origin: no client calls it
+during a grant, and a resource server's SDK reads the back-channel issuer
+off it. The server still answers token, revocation and userinfo there for a
+back end that calls it directly, and a token issued there names the
+back-channel issuer. The platform's issuer is unchanged. Open question 9 is
+answered for these three endpoints; the risk that the metadata names the
+server's host remains for `jwks_uri` only.

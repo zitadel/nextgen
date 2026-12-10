@@ -115,7 +115,7 @@ project that the console signs into, with customer projects selected after
 sign-in; nothing enforces a one-project ceiling. **What ships today is the
 transitional fallback from §2's cutover rule:** the server never creates the
 sign-in project, and the first project created — by the customer's
-`zitadel setup` (`POST /projects`) — becomes the one the console signs into
+agent (`POST /projects`) — becomes the one the console signs into
 and manages. `platform.project_id` no longer picks another project: it names
 only the reserved platform project. The fallback stays until a human-usable
 seed transport ships the reserved platform project end to end.
@@ -123,26 +123,22 @@ seed transport ships the reserved platform project end to end.
 A deployment can opt out of the fallback today by setting
 `platform.bootstrap_project` (`NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT`), which
 provisions the reserved platform project itself at startup (keys, default
-schema, default login flow) and is what makes `zitadel claim` and
+schema, default login flow) and is what makes claiming a project and
 self-registration work. It still lacks §2's server-discovered seed transport
-for membership and owner assignment, but it is no longer only a manual
-opt-in: `zitadel start` sets the flag and hands the server an initial
-operator, `admin@zitadel.localhost`, through `--user-file`. So on a
-CLI-started server that keeps the default bootstrap the console signs into
-`proj_platform`, and `zitadel console` prints a one-time link that signs that
-operator in. Setting `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false` or pinning
-another project turns both the platform project and the local admin off.
+for membership and owner assignment. With it on, the console signs into
+`proj_platform`. Setting `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false` or pinning
+another project turns the platform project off.
 
-The "run `zitadel setup`" hint on the login screen therefore only shows where
-the platform project is off and no project exists yet; refresh after setup and
-the console picks the new project up. Only `standalone` mode exists today;
+The "No project yet" hint on the login screen therefore only shows where
+the platform project is off and no project exists yet; refresh after the agent
+creates one and the console picks the new project up. Only `standalone` mode exists today;
 `platform` (cloud portal) mode is future work.
 
 **A server the console cannot reach is an error, not a mode** (ADR 0004 §3).
 An unreachable endpoint, a non-2xx answer, or a body that is not a runtime
 document renders a retryable "Server unavailable" screen instead of the app —
-deliberately distinct from the setup hint, because "no project yet" would send
-an operator to `zitadel setup` for a problem setup cannot fix. Running the
+deliberately distinct from the "No project yet" hint, because that would send
+an operator to create a project for a problem a project cannot fix. Running the
 console against something that serves no runtime document (a backend-less
 `vite preview`) is the one legitimate case for the
 old behavior, and it says so explicitly: set `VITE_CONSOLE_RUNTIME_FALLBACK=1`

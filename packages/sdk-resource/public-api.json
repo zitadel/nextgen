@@ -1,0 +1,39 @@
+{
+  "entries": {
+    ".": {
+      "source": "src/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelActor",
+        "ZitadelApprovalDetails",
+        "ZitadelApprovalPending",
+        "ZitadelCaller",
+        "ZitadelDecideOptions",
+        "ZitadelDecisionContext",
+        "ZitadelDecisionState",
+        "ZitadelDenied",
+        "ZitadelEvent",
+        "ZitadelInvalidReceipt",
+        "ZitadelInvalidSignature",
+        "ZitadelReceipt",
+        "ZitadelResource",
+        "ZitadelResourceOptions",
+        "ZitadelUnauthorized",
+        "ZitadelUnauthorizedOptions",
+        "ZitadelVerifyEventsOptions",
+        "ZitadelVerifyReceiptOptions",
+        "createZitadelResource"
+      ]
+    },
+    "./mcp": {
+      "source": "src/mcp.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelMcp",
+        "ZitadelMcpServerFactory",
+        "ZitadelToolOptions",
+        "zitadelMcp"
+      ]
+    }
+  }
+}

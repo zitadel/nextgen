@@ -1,0 +1,29 @@
+title: AuthzApprovalAnsweredPayload
+type: object
+description: |
+  Payload for `authz.approval.answered`: one person's answer to an approval.
+  The approval ID is the event's `entity_id`, the decision ID its
+  `correlation_id`.
+required:
+  - decision_id
+  - answer
+  - approver_id
+  - method
+properties:
+  decision_id:
+    type: string
+    description: The decision that waits for this approval.
+  answer:
+    type: string
+    enum:
+      - approve
+      - decline
+  approver_id:
+    type: string
+    description: The user who answered.
+  method:
+    type: string
+    enum:
+      - passkey
+      - sso
+    description: How the person confirmed it was them right before answering.

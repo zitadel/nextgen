@@ -65,8 +65,12 @@ type RefreshGrant struct {
 	// SessionID is the session the grant was given in, kept for audit and
 	// events. The grant outlives it (ADR 082, amendment of 2026-12-03).
 	SessionID string
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	// LoginConfigVersion is the login config version (release) the grant
+	// was given under; undoing that version ends the grant. Empty when no
+	// login config issued it.
+	LoginConfigVersion string
+	CreatedAt          time.Time
+	ExpiresAt          time.Time
 }
 
 // RefreshUse is what a grant makes of a token presented to it.

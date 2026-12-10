@@ -1,0 +1,80 @@
+type: object
+description: |
+  A decision Zitadel gave about one action, and where it stands.
+required:
+  - decision_id
+  - decision
+  - reason
+  - status
+  - expires_at
+  - caller
+properties:
+  decision_id:
+    $ref: ../../components/schemas/decision-id.yaml
+  decision:
+    type: string
+    enum:
+      - allow
+      - deny
+      - ask
+    description: |
+      `allow`: the API may run the action once, before `expires_at`, and then
+      reports its outcome with `reportOutcome`. `deny`: final. `ask`: a person
+      must approve first; read the decision again with `getDecision` until its
+      `status` is `allowed`.
+  rule:
+    type: string
+    description: The rule that matched; absent when none did.
+    example: medium
+  reason:
+    type: string
+    enum:
+      - rule
+      - scope
+      - delegation
+      - no_rule
+    description: |
+      `rule`: a rule matched. `scope`: the token lacks the action's scope.
+      `delegation`: the delegation the caller acts under is revoked or
+      expired. `no_rule`: no rule matched, which denies.
+  status:
+    type: string
+    enum:
+      - pending
+      - allowed
+      - denied
+      - declined
+      - expired
+      - succeeded
+      - failed
+      - unknown
+    description: |
+      `pending`: an approval is open. `allowed`: act once, then report.
+      `denied`, `declined`, `expired`: do not act. `succeeded`, `failed`: the
+      outcome the API reported. `unknown`: allowed, and no outcome came before
+      it expired.
+  expires_at:
+    type: string
+    format: date-time
+    description: |
+      For `allowed`, when the API may no longer act (5 minutes). For
+      `pending`, when the approval ends (24 hours).
+  caller:
+    $ref: decision-caller.yaml
+  approval:
+    $ref: decision-approval.yaml
+  receipt:
+    type: string
+    description: |
+      The decision's receipt, once it is answered (`allow` or `deny`, and
+      every status after): a compact JWS, header `typ`
+      `decision-receipt+jwt`, signed with a key in the project's JWKS. Store
+      it with what the API did, or hand it to anyone who checks it with
+      those keys, without calling Zitadel. Its claims are `iss`, `aud` (the
+      API), `jti` (the decision ID), `action`, `decision`, `rule`, `reason`,
+      `caller`, `resource`, `context_sha256` (SHA-256, base64url, of the
+      context as RFC 8785 canonical JSON), `approvals`, `iat` (when the
+      decision was answered) and, for an allow, `valid_until`. It is a
+      record, not a credential: no API takes it as a token. An open ask has
+      none.
+    example: eyJhbGciOiJFUzI1NiIsImtpZCI6ImtleV8xIiwidHlwIjoiZGVjaXNpb24tcmVjZWlwdCtqd3QifQ.eyJqdGkiOiJkZWNfMDEifQ.c2lnbmF0dXJl

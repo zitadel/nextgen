@@ -6,11 +6,13 @@ content:
       oneOf:
         - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../components/schemas/errors/unavailable.yaml'
+        - $ref: '../../../components/schemas/errors/var-in_use.yaml'
         - $ref: '../../../components/schemas/errors/var-not_found.yaml'
         - $ref: '../../../components/schemas/errors/var-permission_denied.yaml'
       discriminator:
@@ -18,11 +20,13 @@ content:
         mapping:
           auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
+          claim.project_stopped: '../../../components/schemas/errors/claim-project_stopped.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
           unavailable: '../../../components/schemas/errors/unavailable.yaml'
+          var.in_use: '../../../components/schemas/errors/var-in_use.yaml'
           var.not_found: '../../../components/schemas/errors/var-not_found.yaml'
           var.permission_denied: '../../../components/schemas/errors/var-permission_denied.yaml'
     examples:
@@ -30,6 +34,8 @@ content:
         $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../../components/examples/errors/auth-unauthorized.yaml'
+      claim.project_stopped:
+        $ref: '../../../components/examples/errors/claim-project_stopped.yaml'
       evt.invalid:
         $ref: '../../../components/examples/errors/evt-invalid.yaml'
       internal:
@@ -40,6 +46,8 @@ content:
         $ref: '../../../components/examples/errors/req-invalid.yaml'
       unavailable:
         $ref: '../../../components/examples/errors/unavailable.yaml'
+      var.in_use:
+        $ref: '../../../components/examples/errors/var-in_use.yaml'
       var.not_found:
         $ref: '../../../components/examples/errors/var-not_found.yaml'
       var.permission_denied:

@@ -1,13 +1,17 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/emailsettings"
 	"github.com/zitadel/nextgen/internal/storage/flowdefinition"
 )
 
@@ -28,7 +32,8 @@ func (s *DeploymentService) Variables(ctx context.Context, projectID, deployment
 	return set, nil
 }
 
-// resolveDeploymentVariableSet is the set create would attach. A rollback
+// resolveDeploymentVariableSet is the set create would attach: the plain
+// values only, since secrets are read live. A rollback
 // reuses the restored deployment's set and does not scan: that release and
 // set already passed the check. Anything else builds the set from the live
 // rows of the deployment's kind, including the empty set, and refuses the
@@ -89,7 +94,9 @@ func resolveDeploymentVariableSet(ctx context.Context, variables VariableService
 	if len(plain) > 0 {
 		return nil, domain.ErrDeploymentVariablesNotSecret(entity.OriginKind, plain)
 	}
-	return set, nil
+	// Checked above with its secrets, frozen without them: a secret is read
+	// live where a request uses it.
+	return set.WithoutSecrets()
 }
 
 // deploymentSetHash is the set current runs with. No deployment, or one that
@@ -142,6 +149,16 @@ func releaseVariableNames(ctx context.Context, stmts AllStatements, projectID st
 					add(name)
 					secrets[name] = true
 				}
+			}
+			continue
+		case domain.ReleasePointerKindEmail:
+			settings, err := emailsettings.ToDomain(projectID, pointer.RevisionID, time.Time{}, raw)
+			if err != nil {
+				return nil, nil, domain.ErrInternal(err).WithMessage("failed to read a release document")
+			}
+			for _, name := range settings.SecretVariables() {
+				add(name)
+				secrets[name] = true
 			}
 			continue
 		case domain.ReleasePointerKindIDP:
@@ -224,6 +241,18 @@ func releasePointerDocument(ctx context.Context, stmts AllStatements, projectID 
 		return raw, nil
 	case domain.ReleasePointerKindOauth:
 		return nil, nil // an OAuth settings revision holds no variables
+	case domain.ReleasePointerKindEmail:
+		settings, err := stmts.GetEmailSettings(ctx, projectID, pointer.RevisionID)
+		if err != nil {
+			return nil, revisionReadError(err)
+		}
+		raw, err := emailsettings.MarshalDefinition(settings)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read email settings")
+		}
+		return raw, nil
+	case domain.ReleasePointerKindAuthorization:
+		return nil, nil // an authorization model holds no variables
 	default:
 		return nil, domain.ErrInternal(nil).WithMessage(fmt.Sprintf("unknown release pointer kind %d", pointer.Kind))
 	}
@@ -234,4 +263,101 @@ func revisionReadError(err error) error {
 		return domain.ErrInternal(err).WithMessage("pinned revision is missing")
 	}
 	return domain.ErrInternal(err).WithMessage("failed to read a pinned revision")
+}
+
+// refuseRemovingLiveSecrets refuses a write that removes, empties or makes
+// plain one of names in the primary kind while the live login config names
+// it as a client secret: the config reads a secret on every use (see
+// [secretVariable]), so its clients would stop signing in at once. A project
+// with no primary deployment serves no config, and the deploy that first
+// serves one checks the secrets it names.
+//
+// TODO: an apply racing the write can name the secret after this read; the
+// next use then fails like any missing secret.
+func refuseRemovingLiveSecrets(ctx context.Context, stmts AllStatements, projectID string, names []string) error {
+	if len(names) == 0 {
+		return nil
+	}
+	deployment, err := newestPrimary(ctx, stmts, projectID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the live login config")
+	}
+	if deployment == nil {
+		return nil
+	}
+	release, err := stmts.GetReleaseByID(ctx, projectID, deployment.ReleaseID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the live login config")
+	}
+	uses, err := releaseSecretUses(ctx, stmts, projectID, release)
+	if err != nil {
+		return err
+	}
+	var inUse []string
+	var clients []domain.VariableSecretUse
+	for _, name := range names {
+		named := false
+		for _, use := range uses {
+			if use.Variable == name {
+				clients = append(clients, use)
+				named = true
+			}
+		}
+		if named && !slices.Contains(inUse, name) {
+			inUse = append(inUse, name)
+		}
+	}
+	if len(inUse) == 0 {
+		return nil
+	}
+	return domain.ErrVariableInUse().WithDetails(map[string]any{"names": inUse, "clients": clients})
+}
+
+// releaseSecretUses is every client of the release that takes its secret
+// from a variable: application clients and identity provider connections.
+func releaseSecretUses(ctx context.Context, stmts AllStatements, projectID string, release *domain.Release) ([]domain.VariableSecretUse, error) {
+	var uses []domain.VariableSecretUse
+	for _, pointer := range release.Pointers {
+		if pointer.Kind != domain.ReleasePointerKindApplication && pointer.Kind != domain.ReleasePointerKindIDP {
+			continue
+		}
+		raw, err := releasePointerDocument(ctx, stmts, projectID, pointer)
+		if err != nil {
+			return nil, err
+		}
+		if len(raw) == 0 {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindApplication {
+			doc, err := domain.ParseApplicationDocument(raw)
+			if err != nil {
+				return nil, domain.ErrInternal(err).WithMessage("failed to read a release document")
+			}
+			for _, client := range doc.Clients {
+				if name, ok := client.SecretVariable(); ok {
+					uses = append(uses, domain.VariableSecretUse{Variable: name, Application: pointer.Handle, ClientID: cmp.Or(deref(client.ClientID), client.Slug)})
+				}
+			}
+			continue
+		}
+		var connection struct {
+			OIDC struct {
+				ClientSecret string `json:"client_secret"`
+			} `json:"oidc"`
+		}
+		if err := json.Unmarshal(raw, &connection); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read a release document")
+		}
+		if name, ok := domain.VariableReferenceName(connection.OIDC.ClientSecret); ok {
+			uses = append(uses, domain.VariableSecretUse{Variable: name, IdentityProvider: pointer.Handle})
+		}
+	}
+	return uses, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

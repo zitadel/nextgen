@@ -1,0 +1,17 @@
+title: AuthzModelUpdatedPayload
+type: object
+description: |
+  Payload for `authz.model.updated` events: the login config version that
+  made the model live, and the model's revision.
+required:
+  - login_config_version
+properties:
+  login_config_version:
+    type: string
+    description: The login config version now live.
+  model_id:
+    type: string
+    description: |
+      The authorization model revision that version pins. Absent when the
+      version carries no model, after a change removed it or an undo went
+      back to before it.

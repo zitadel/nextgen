@@ -216,26 +216,38 @@ func TestClientDirectory_ClientOfAnApplication(t *testing.T) {
 	assert.NotEqual(t, digest, again.Digest)
 }
 
-// Client documents are admitted on the platform project's issuer and on no
-// other (ADR 082 §9), and nowhere on a server whose operator turned them
-// off.
-func TestPlatformClientDocuments(t *testing.T) {
+type thirdPartyAPIs map[string]bool
+
+func (a thirdPartyAPIs) HasThirdPartyAPI(_ context.Context, projectID string) (bool, error) {
+	return a[projectID], nil
+}
+
+// Client documents are admitted on the platform project's issuer, and on a
+// customer project's while it serves an API open to third parties (ADR 082
+// §9, agent-authority.md §1), and nowhere on a server whose operator turned
+// them off.
+func TestIssuerClientDocuments(t *testing.T) {
 	t.Parallel()
+	apis := thirdPartyAPIs{"proj_open": true}
 	for _, tt := range []struct {
 		admitted  bool
 		projectID string
 		want      bool
 	}{
 		{admitted: true, projectID: domain.PlatformProjectID, want: true},
+		{admitted: true, projectID: "proj_open", want: true},
 		{admitted: true, projectID: "proj_1"},
 		{admitted: true, projectID: ""},
 		{admitted: false, projectID: domain.PlatformProjectID},
-		{admitted: false, projectID: "proj_1"},
+		{admitted: false, projectID: "proj_open"},
 	} {
-		got, err := service.PlatformClientDocuments{Admitted: tt.admitted}.AdmitsClientDocuments(t.Context(), tt.projectID)
+		got, err := service.IssuerClientDocuments{Admitted: tt.admitted, APIs: apis}.AdmitsClientDocuments(t.Context(), tt.projectID)
 		require.NoError(t, err)
 		assert.Equal(t, tt.want, got, "admitted %v, project %q", tt.admitted, tt.projectID)
 	}
+	got, err := service.IssuerClientDocuments{Admitted: true}.AdmitsClientDocuments(t.Context(), "proj_open")
+	require.NoError(t, err)
+	assert.False(t, got, "no API reader admits no customer project")
 }
 
 // The CLI signs in to the platform issuer as the client whose document that
@@ -409,4 +421,63 @@ func TestClientDirectory_PlatformFirstPartyClients(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, requestClient.FirstParty)
 	})
+}
+
+// The approval page signs approvers in to any project's issuer as one
+// client the server answers from memory: public, first-party, without a
+// refresh token, returning only to the page. Nothing is fetched or asked of
+// the project's applications, and no secret authenticates it.
+func TestClientDirectory_TheApprovalPage(t *testing.T) {
+	t.Parallel()
+	const (
+		approvalClientID = "https://zitadel.example.test/console/approvals/client.json"
+		callback         = "https://zitadel.example.test/console/approvals/callback"
+	)
+	boom := domain.ErrInternal(errors.New("boom"))
+	applications := servicemocks.NewMockApplicationService(gomock.NewController(t))
+	refusesEverything := clientPolicy(func(string, string, string) error { return boom })
+	directory := service.NewClientDirectory(applications, clientDocuments{approvalClientID: boom},
+		admitsClientDocuments(false), refusesEverything, "https://zitadel.example.test")
+	directory.ServeApprovalClient(approvalClientID, callback)
+
+	for _, projectID := range []string{"proj_1", domain.PlatformProjectID} {
+		for _, deploymentID := range []string{"dep_1", ""} {
+			got, err := directory.Client(t.Context(), projectID, deploymentID, approvalClientID)
+			require.NoError(t, err)
+			assert.Equal(t, approvalClientID, *got.ClientID)
+			assert.Equal(t, domain.ApprovalClientName, got.Name)
+			assert.True(t, got.IsPublic(), "it holds no secret")
+			assert.True(t, got.IsFirstParty, "the person signs in to answer and is asked no consent")
+			assert.Equal(t, []string{"authorization_code"}, got.GrantTypes, "no refresh: every approval is a sign-in of its own")
+			assert.Equal(t, []string{callback}, got.RedirectURIs)
+		}
+	}
+
+	// A caller that changes what it was given changes no later answer.
+	got, err := directory.Client(t.Context(), "proj_1", "", approvalClientID)
+	require.NoError(t, err)
+	got.RedirectURIs[0], *got.ClientID = "https://attacker.example.test/callback", "changed"
+	again, err := directory.Client(t.Context(), "proj_1", "", approvalClientID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{callback}, again.RedirectURIs)
+	assert.Equal(t, approvalClientID, *again.ClientID)
+
+	shown, err := directory.RequestClient(t.Context(), "proj_1", "dep_1", approvalClientID)
+	require.NoError(t, err)
+	assert.Len(t, shown.Digest, 64)
+	shown.Digest = ""
+	assert.Equal(t, &service.RequestClient{Name: domain.ApprovalClientName, FirstParty: true, Public: true}, shown)
+
+	application, err := directory.ApplicationOf(t.Context(), "proj_1", "dep_1", approvalClientID)
+	require.NoError(t, err)
+	assert.Empty(t, application, "it belongs to no application of the project")
+
+	_, err = directory.AuthenticateClient(t.Context(), "proj_1", "dep_1", approvalClientID, "a-secret")
+	assert.ErrorIs(t, err, domain.ErrApplicationClientSecretInvalid())
+
+	// Without ServeApprovalClient the URL is one more on the server's own
+	// origin, which names no client.
+	plain := service.NewClientDirectory(applications, clientDocuments{}, admitsClientDocuments(true), clientPolicy(admitsEveryClient), "https://zitadel.example.test")
+	_, err = plain.Client(t.Context(), "proj_1", "dep_1", approvalClientID)
+	require.ErrorIs(t, err, domain.ErrClientDocumentInvalid(""))
 }

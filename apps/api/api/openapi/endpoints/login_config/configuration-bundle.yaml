@@ -1,0 +1,147 @@
+title: ConfigurationBundle
+type: object
+description: |
+  The resources of a project's login config, grouped by kind.
+
+  Resources reference each other by handle. A flow definition's
+  `user_schema` names a schema by its `objectType`. A flow step's
+  `sso_providers`, like a schema's `x-auth-methods.sso.providers`, name
+  identity provider (IdP) connections by `slug`. A reference resolves to the
+  resource with that handle in this set. Failing that, it resolves to the
+  live login config's resource of that kind and handle, which the new version
+  then pins as well. A handle that neither holds refuses the change, naming
+  the pointer and the handle.
+
+  A handle names one resource of its kind in a set. The server refuses the
+  change with `rel.invalid`, with an entry for each such resource, when the
+  set holds:
+  - two schemas with the same `objectType`;
+  - two flow definitions with the same `name`;
+  - two IdP connections with the same `slug`;
+  - two applications with the same `slug`;
+  - two policies with the same `policy`;
+  - a schema without an `objectType`.
+
+  Each kind is optional, and the arrays may be empty. `branding`, `oauth`,
+  `email` and `authorization` are single objects, because a project has one of each. The login config
+  pins at most 50 resources, which counts the resources the set carries plus
+  those resolved from the live login config. The server refuses anything outside that with `rel.invalid`.
+  Unknown keys are refused.
+additionalProperties: false
+properties:
+  schemas:
+    type: array
+    maxItems: 50
+    description: |
+      User schemas, each an inline `user-schema` or a `schema-url`.
+
+      An inline `user-schema` must not declare `$id`: a schema's `$id` is
+      its revision's identity, so a changed schema under the same `$id`
+      could never become a new revision. Such a schema gets a `rel.invalid`
+      entry.
+
+      A `schema-url` entry's handle is the `objectType` of the document the
+      URL serves. Its revision is identified by the URL, so the change
+      reuses the project's revision for a URL the project already holds and
+      fetches the document only for a URL it does not.
+    items:
+      oneOf:
+        - $ref: ../schemas/user-schema.yaml
+        - $ref: ../schemas/schema-url.yaml
+      discriminator:
+        propertyName: kind
+        mapping:
+          user-schema: ../schemas/user-schema.yaml
+          schema-url: ../schemas/schema-url.yaml
+  flow_definitions:
+    type: array
+    maxItems: 50
+    description: Flow definitions, each named by its `name`.
+    items:
+      $ref: ../../components/flows/flow-definition.yaml
+  idps:
+    type: array
+    maxItems: 50
+    description: |
+      IdP connections, each named by its `slug`. Secrets appear only as
+      `${{ NAME }}` references to secret variables (`setVariables`), never as
+      values, so a login config carries no credentials.
+    items:
+      $ref: ../idps/idp-connection.yaml
+  applications:
+    type: array
+    maxItems: 50
+    description: |
+      Declared applications. The handle is `slug`. The login config is the
+      only writer of an application: a slug an application registered
+      earlier holds is refused with an `app.registered` entry.
+
+      Each of these is refused with an `app.invalid` entry naming the
+      setting:
+      - a client without its `client_id`, which is known before the change
+        applies;
+      - a confidential client that does not name its secret as a
+        `${{ NAME }}` reference to a secret variable in `secret`, or two
+        clients in the set that name the same variable;
+      - two clients in the set that share a `client_id`.
+      Every client on either side of such a clash is refused.
+
+      A `client_id` another client of the project holds, or once held, gets
+      an `app.client_id_taken` entry, and a variable another client of the
+      project names, or once named, an `app.invalid` entry: a variable stays
+      the client's that first named it, so no other client is handed its
+      secret. A revision may not change a client's `client_id`
+      (`app.field_immutable`), even for a client an earlier version dropped.
+      A revision may drop a client: it is no longer served once the change
+      applies. A change is refused while a variable a client names has no
+      value (`dep.variables_missing`), or holds a plain value instead of a
+      secret (`dep.variables_not_secret`).
+
+      A declared application's clients are first-party unless their
+      `first_party` says otherwise.
+    items:
+      $ref: ../schemas/application.yaml
+  policies:
+    type: array
+    maxItems: 50
+    description: |
+      Operation policies. The handle is `policy`: a project
+      has one policy per policy name. An unknown setting or a value outside a
+      setting's bounds is refused while the request is decoded, with
+      `req.invalid` and no `details.resources`. A config the policy template
+      refuses beyond that, such as settings that contradict each
+      other, gets a `rel.invalid` entry.
+
+      A request reads the policy revision the live login config pins for the
+      operation, as it reads the user schema, branding and identity
+      providers. That holds once the login config pins a flow. A login config
+      that pins a flow and no policy for an operation means no policy for it.
+    items:
+      $ref: ../policies/publish-policy-request.yaml
+  branding:
+    $ref: ../../components/flows/branding.yaml
+    description: |
+      The branding of the login, with its template inline. A project has one
+      branding, so this is a single object.
+  oauth:
+    $ref: ../../components/oauth/oauth-settings.yaml
+    description: |
+      The project's OAuth settings. A project has one set of them, so this is
+      a single object, and the login config is its only writer. Omit it to leave the project's OAuth
+      authorization server off.
+  email:
+    $ref: ../../components/email/email-settings.yaml
+    description: |
+      How the project sends mail. A project has one set of email settings,
+      so this is a single object, and the login config is its only writer.
+      Omit it to keep every message in the project's dev inbox.
+  authorization:
+    $ref: ../authorization/authorization-model.yaml
+    description: |
+      The project's own authorization model: the types of its objects, and
+      the relations users, teams and clients hold on them. A project has one
+      model, so this is a single object. Removing a type or relation that
+      stored relations still use is refused with `409 azm.in_use`; delete
+      those relations with `writeRelations` first. Setting it needs
+      `authorization.write`. The skill `zitadel-authorization` shows how to
+      write one.

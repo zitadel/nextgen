@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/api/client"
-	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -29,16 +28,9 @@ func TestFlowOperationsAnswerAtTheirOldPath(t *testing.T) {
 	const flowsDocs = "<" + client.DocsOrigin + `/docs/reference/api/flows>; rel="deprecation"; type="text/html"`
 	const baseURLDocs = "<" + client.DocsOrigin + `/docs/reference/api#base-url>; rel="deprecation"; type="text/html"`
 	server := harness.EnsureTestServer(t).URL
-	unauth, err := helpers.NewApiClient(server)
-	require.NoError(t, err)
-	created, err := unauth.CreateProject(t.Context(), &api.CreateProjectRequest{
-		Name:    helpers.ProjectName(),
-		Origins: []api.ProjectOrigin{{Pattern: appOrigin, Kind: api.ProjectOriginKindPrimary}},
-	})
-	require.NoError(t, err)
-	project, ok := created.(*api.CreateProjectResponse)
-	require.True(t, ok, helpers.MustMarshal(t, created))
-	harness.CleanupProject(t, project.ID)
+	// A project with a public origin, as a claimed one has: created
+	// without an account it would take loopback origins only.
+	project := projectWithPrimaryOrigin(t, appOrigin)
 	deployPrimary(t, string(project.ID))
 
 	start, err := json.Marshal(map[string]string{"project_id": string(project.ID), "purpose": "login"})

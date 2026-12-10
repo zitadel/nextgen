@@ -37,6 +37,10 @@ const (
 	// external provider returned, with the values the step collected, and
 	// links the identity to it.
 	FlowOnSuccessCreateUserWithSso
+	// FlowOnSuccessSetPassword sets the password the step collects as the
+	// new password of the user a recovery flow identified, once the flow
+	// took the recovery checks ADR 097 §4.4 asks for.
+	FlowOnSuccessSetPassword
 )
 
 // FlowStepComplete classifies a terminal step. The frontend uses this
@@ -105,6 +109,13 @@ const (
 	// history is non-empty and the current step is non-terminal; rejected by
 	// the validator on inbound flow definitions — flow authors never declare it.
 	FlowActionKindBack
+	// FlowActionKindEmailCode mails a code to the flow's user and resolves
+	// the matching transition once the code is entered: it verifies the
+	// user's email, or is a recovery check in a recovery flow.
+	FlowActionKindEmailCode
+	// FlowActionKindTotp asks for the code of the user's authenticator app
+	// and resolves the matching transition once it verifies.
+	FlowActionKindTotp
 )
 
 // FlowActionSSO is the action the client submits with
@@ -204,6 +215,7 @@ func flowDefinitionStepEqual(a, b FlowDefinitionStep) bool {
 		slices.Equal(a.Actions, b.Actions) &&
 		nilEmptyMapsEqual(a.Gates, b.Gates) &&
 		slices.Equal(a.SSOProviders, b.SSOProviders) &&
+		a.TeamConnections == b.TeamConnections &&
 		reflect.DeepEqual(a.OnSuccess, b.OnSuccess) &&
 		reflect.DeepEqual(a.Complete, b.Complete) &&
 		nilEmptyMapsEqual(a.Transitions, b.Transitions)
@@ -344,6 +356,11 @@ type FlowDefinitionStep struct {
 	// name and template; rendering resolves each slug into a
 	// [FlowSSOProvider] for the client.
 	SSOProviders []string
+	// TeamConnections offers, beside SSOProviders, the enabled connection of
+	// the team the flow is for: the team the page hinted, else the team whose
+	// connection answers for the domain of the email the flow knows. Teams'
+	// connections are written at runtime, so no slug names them.
+	TeamConnections bool
 	// OnSuccess names the server-side mutation to run after field
 	// validation passes, before the transition fires. Nil means advance
 	// directly with no side effect.

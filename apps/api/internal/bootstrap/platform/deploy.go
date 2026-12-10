@@ -178,7 +178,7 @@ func platformBundle(builtinBase string, oauth OAuth) (service.BuildReleaseInput,
 	if err != nil {
 		return service.BuildReleaseInput{}, fmt.Errorf("platform user schema: %w", err)
 	}
-	flows, err := flow_definitions.DefaultLoginFlowDefinitions(builtinBase, domain.PlatformProjectID)
+	flows, err := flow_definitions.PlatformLoginFlowDefinitions(builtinBase, domain.PlatformProjectID)
 	if err != nil {
 		return service.BuildReleaseInput{}, fmt.Errorf("platform login flows: %w", err)
 	}

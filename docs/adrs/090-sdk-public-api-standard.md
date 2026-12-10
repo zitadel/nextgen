@@ -30,6 +30,16 @@ There are two families.
    `sdk-next` declares `zitadelMiddleware` and `createProxy` on a separate
    `./middleware` entry (kind `other`) and keeps its auth reader on `./server`.
 
+`sdk-resource` belongs to neither family: it is for an API or MCP server that Zitadel protects,
+not for an app that signs people in, so it renders nothing and runs no proxy. Its two entries are
+of kind `other`: `.` with `createZitadelResource`, its types and errors, and `./mcp` with
+`zitadelMcp`, the glue for the TypeScript MCP SDK, apart so that `.` never loads that SDK.
+`createZitadelResource` is a factory, called once at module scope, so it starts with `create`;
+`zitadelMcp` takes the resource and returns no handler itself, so it does not.
+`zitadelMcp` also serves the approval view (`ui://zitadel/approval`, an MCP Apps view) and the
+status tool only that view may call; a tool opts in with `_meta: mcp.approvalView`, and the view
+reads the decision through `readDecision`, which `.` exports with `ZitadelDecisionState`.
+
 ## The names
 
 | Kind | Required exports |
