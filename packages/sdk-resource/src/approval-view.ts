@@ -149,6 +149,7 @@ var words = {
   declined: ["declined", "bad"],
   expired: ["expired", "bad"],
   denied: ["denied", "bad"],
+  declined: ["declined", "bad"],
   failed: ["approved, then failed", "bad"],
   unknown: ["approved", "ok"]
 };
