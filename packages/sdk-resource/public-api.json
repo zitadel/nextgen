@@ -1,0 +1,31 @@
+{
+  "entries": {
+    ".": {
+      "source": "src/index.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelActor",
+        "ZitadelApprovalPending",
+        "ZitadelCaller",
+        "ZitadelDecideOptions",
+        "ZitadelDecisionContext",
+        "ZitadelDenied",
+        "ZitadelResource",
+        "ZitadelResourceOptions",
+        "ZitadelUnauthorized",
+        "ZitadelUnauthorizedOptions",
+        "createZitadelResource"
+      ]
+    },
+    "./mcp": {
+      "source": "src/mcp.ts",
+      "kind": "other",
+      "extras": [
+        "ZitadelMcp",
+        "ZitadelMcpServerFactory",
+        "ZitadelToolOptions",
+        "zitadelMcp"
+      ]
+    }
+  }
+}
