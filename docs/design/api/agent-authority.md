@@ -269,7 +269,11 @@ above, with these differences:
 - Every operation that lets someone in or locks someone out still answers
   with a decision (section 4), approved on the approval page with a fresh
   passkey or company sign-in on the platform issuer. An assertion alone
-  makes no admin, no personal access token and no project secret.
+  makes no admin, no personal access token and no project secret. Until
+  those operations answer with decisions, Zitadel's API refuses them to a
+  token without a session with `403` `auth.approval_required`; so it does
+  `applyLoginConfig`, `undoLoginConfig` and the origin operations on the
+  platform project, checked where the project is known.
 - It lands after the Shop's run with Claude passes, as one pull request of
   the Delegation lane.
 
@@ -429,10 +433,13 @@ Approval inside the customer's product, through components, comes later.
 
 **Zitadel's own operations use the same machinery.** An operation that lets
 someone in or locks someone out (granting or revoking project admin,
-changing a sign-in method or identity provider of the platform project,
-revoking a delegation, creating a personal access token or project secret,
-setting or turning off a team's connection (section 10), making someone an
-approver of an API (section 3), deleting a project) answers an agent's MCP call with a decision. Out of the
+changing a sign-in method, identity provider or origin of the platform
+project, revoking a delegation, creating a personal access token, project
+secret or client secret, setting a password or registering a passkey for
+another user, adding someone to a team that has a connection or trusted
+issuer, setting or turning off a team's connection or trusted issuer
+(section 10), making someone an approver of an API (section 3), deleting a
+project) answers an agent's MCP call with a decision. Out of the
 box that decision is `ask` with one approval by a project admin, and the
 person the agent acts for may give it: that is their passkey on their own
 agent's act. The exclusion above (neither the user acted for nor the actor
