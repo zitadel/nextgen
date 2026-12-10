@@ -8,14 +8,28 @@ import type { AddressInfo } from "node:net";
 import type { EventHandler, H3Event, H3EventContext } from "h3";
 
 import { createApp, toWebHandler } from "h3";
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from "vitest";
 
 import type { ZitadelAuthResult } from "@zitadel/sdk-core/middleware";
 import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contract/middleware";
 
 import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middleware";
 
-import { createZitadelMiddleware, getAuth } from "../../runtime/server/middleware";
+import {
+  createZitadelMiddleware,
+  getAuth,
+  setVouchForEvent,
+} from "../../runtime/server/middleware";
 import type { ZitadelVouchAnswer } from "../../runtime/server/middleware";
 import { hookNitro, setRuntimeConfig } from "../stubs/nuxt-imports";
 
@@ -407,6 +421,13 @@ describe("a login redirect", () => {
 });
 
 describe("the zitadel:vouch hook", () => {
+  // The module's handler wires the hook in when it loads.
+  beforeAll(async () => {
+    await import("../../runtime/server/handler");
+  });
+  afterAll(() => {
+    setVouchForEvent(undefined);
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
   });

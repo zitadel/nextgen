@@ -10,7 +10,7 @@ import type {
 import { joinURL } from "ufo";
 import type { EventHandler, H3Event } from "h3";
 
-import { useNitroApp, useRuntimeConfig } from "#imports";
+import { useRuntimeConfig } from "#imports";
 import {
   HOP_BY_HOP,
   INTERNAL_HEADERS,
@@ -80,20 +80,25 @@ export interface ZitadelVouchAnswer {
 }
 
 /**
- * Asks the app's `zitadel:vouch` Nitro hooks who is signed in to the app.
+ * Builds, for one request, the callback that asks the app who is signed in to it.
  *
- * The module's middleware takes its options from the runtime config, which holds no function, so
- * a Nuxt app answers through this hook instead of the `vouch` option.
- *
- * @param event - The current H3 event, which the hooks read the app's session from.
- * @returns The callback that the proxy calls.
+ * The module's handler sets it to the `zitadel:vouch` Nitro hook, because the runtime config the
+ * module's middleware takes its options from holds no function. The hook is called from the
+ * handler, not from this file, because the client bundle reaches this file through the
+ * package's root entry and cannot import a Nitro-only function.
  */
-function vouchHook(event: H3Event): ZitadelVouch {
-  return async () => {
-    const answer: ZitadelVouchAnswer = { user: null };
-    await useNitroApp().hooks.callHook("zitadel:vouch", event, answer);
-    return answer.user;
-  };
+let vouchForEvent: ((event: H3Event) => ZitadelVouch) | undefined;
+
+/**
+ * Sets how the middleware asks the app who is signed in when the `vouch` option is unset.
+ *
+ * Called once by the module's handler, with the `zitadel:vouch` Nitro hook.
+ *
+ * @param vouch - Builds the callback for one request from its H3 event, or `undefined` to ask
+ *   no one.
+ */
+export function setVouchForEvent(vouch: ((event: H3Event) => ZitadelVouch) | undefined): void {
+  vouchForEvent = vouch;
 }
 
 declare module "h3" {
@@ -416,7 +421,7 @@ async function proxyRequest(
       timeoutMs: proxyTimeoutMs,
     },
     {
-      vouch: options.vouch ?? vouchHook(event),
+      vouch: options.vouch ?? vouchForEvent?.(event),
       ...resolveVouchClient(useRuntimeConfig().zitadel, options),
     },
   );
