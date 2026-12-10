@@ -1,0 +1,93 @@
+---
+title: Start a project without an account
+description: Let an agent create and build a project before anyone signs up, then claim it when it goes live; a project nobody claims stops after 14 days and is deleted 7 days later.
+---
+
+An agent can create a Zitadel project with no account at all: one request, no sign-up, no browser. It builds sign-in for the app on `localhost` with the project's secret, and reads the project's events to debug it. When the app goes live, a person claims the project, and it becomes their team's. A project nobody claims doesn't run forever: it stops 14 days after it was created and is deleted 7 days after that.
+
+The examples follow the Shop: Claude builds the Shop's sign-in on the developer's machine, and the developer claims the project when the Shop goes to `https://shop.example.com`.
+
+## How a project without an account lives
+
+```mermaid
+flowchart LR
+  A[Claude creates the Shop's project<br/>no account, localhost only] --> U[Unclaimed<br/>Claude builds on localhost<br/>and reads its events]
+  U -->|addProjectOrigin https://shop.example.com<br/>403 claim.required with claim_url| P[The Shop's developer<br/>opens claim_url and signs in]
+  P --> C[Claimed by their team<br/>Claude sends the same call again<br/>and the Shop is live]
+  U -->|day 14, nobody claimed it| S[Stopped<br/>claim.project_stopped]
+  S -->|day 21| D[Deleted<br/>project.deleted, reason claim_window_lapsed]
+```
+
+## Create the project
+
+Send `createProject` with no credential. The origins it takes are loopback origins only, such as `http://localhost:3000` or `http://*.localhost:5173`:
+
+```sh
+curl -s https://preview.zitadel.com/api/v1/projects \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "Shop", "origins": [{"pattern": "http://localhost:3000", "kind": "primary"}]}'
+```
+
+The answer holds the project's `id` and its `project_secret`, once. Write them into the app's git-ignored `.env.local` as `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and nowhere else. Any other origin is refused with `400 claim.origin_needs_claim`: a project nobody owns doesn't serve sign-in on the public web.
+
+Use your server's address in place of `https://preview.zitadel.com` for a server you run yourself.
+
+## Connect the agent with the project's secret
+
+The project secret is the agent's credential until someone claims the project. In Claude Code:
+
+```sh
+claude mcp add --transport http zitadel https://preview.zitadel.com/api/v1/mcp \
+  --header "Authorization: Bearer ${ZITADEL_PROJECT_SECRET}"
+```
+
+The agent now changes the project's [login config](/docs/guides/login-config), adds more loopback origins with `addProjectOrigin`, and reads the project's events with `listEvents`, `getEvent` and `aggregateEvents` to find out why a sign-in failed ([Find out what happened with events](/docs/guides/investigate-with-events)).
+
+`getProject` says how long the project has:
+
+```json
+"claim": {
+  "status": "unclaimed",
+  "window_ends_at": "2026-12-24T07:00:00Z",
+  "deletes_at": "2026-12-31T07:00:00Z"
+}
+```
+
+## Go live: a person claims the project
+
+When the agent adds the Shop's public origin, the project answers `403 claim.required`:
+
+```json
+{
+  "code": "claim.required",
+  "message": "A person must claim this project first.",
+  "details": {
+    "details": {
+      "claim_url": "https://preview.zitadel.com/claim?challenge_id=<challenge-id>&project_id=<project-id>",
+      "challenge_id": "<challenge-id>",
+      "expires_at": "2026-12-24T07:00:00Z"
+    }
+  }
+}
+```
+
+1. The agent hands `claim_url` to the person. It is the project's one claim link: it stays the same, every time it is asked for, until the window ends at `expires_at`. `createProjectClaim` answers the same link before the agent needs it.
+2. The person opens it, signs up or signs in, and claims the project. It is their personal team's from then on, and their team's members administer it.
+3. The agent sends the same `addProjectOrigin` call again, and it goes through. `getProjectClaimStatus` with the `challenge_id` says when the claim is complete, for an agent that waits on it.
+
+Once claimed, `getProject` answers `"claim": {"status": "claimed"}`, and the project lives like any other.
+
+## When nobody claims it
+
+- **Day 14:** the claim window ends and the project stops. Every request with its secret, through the API, the MCP server or a sign-in on its origins, answers `403 claim.project_stopped`, whose details name `window_ended_at` and `deletes_at`. `getProject` still answers, with `"status": "stopped"`. The claim link no longer works, and the project can't be claimed.
+- **Day 21:** the project is deleted with everything in it. Its last event, `project.deleted`, says `"reason": "claim_window_lapsed"`.
+
+To keep building after that, the agent creates a new project.
+
+## Errors
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `claim.origin_needs_claim` | 400 | `createProject` without a credential named an origin that isn't loopback. |
+| `claim.required` | 403 | A project nobody claimed was asked to admit a public origin. Hand `claim_url` to a person, then send the same call again. |
+| `claim.project_stopped` | 403 | The claim window ended and nobody claimed the project. It is deleted at `deletes_at`. |
