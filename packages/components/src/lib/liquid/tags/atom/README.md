@@ -89,7 +89,7 @@ Without `bind`, the keys of the `from:` value are copied as described above
 (`footer_text` is read as `footer-text`).
 
 A binder can also return `children`, markup placed inside the element. It must
-escape what it puts there (`escapeText`, `escapeAttribute`).
+escape what it puts there (`escapeText` and `escapeAttribute` in `markup.ts`).
 
 ## What a binder can read
 
