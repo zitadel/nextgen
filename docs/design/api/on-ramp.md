@@ -153,7 +153,7 @@ vouching on is part of `applyLoginConfig`, as a client secret is.
 "vouch": {
   "clients": ["web"],           // this application's confidential clients that may vouch
   "create": "auto",             // "auto": create an unknown user; "link_only": only existing links
-  "schema": "default"           // the user schema a created user follows
+  "schema": "customer"          // optional: the user schema a created user follows; default the flow's user schema
 }
 ```
 
@@ -197,7 +197,15 @@ The server:
    holds as a unique attribute answers `409` `vouch.email_taken` and creates
    nothing: vouching never merges accounts.
 3. Records a `vouch` check on the flow's attempt and lets the flow finish as
-   a signed-in user. The session's `amr` holds `vouch`.
+   a signed-in user. The session's factor method is `vouch` (there is no
+   `amr` claim today).
+
+Other answers: `401` `vouch.client_unauthorized` for a wrong client secret
+(no Basic header at all is the server's `401` `auth.unauthorized`); `403`
+`vouch.not_allowed` for a client not in `vouch.clients` or a public one;
+`403` `vouch.user_inactive` when the linked user is deactivated; `400`
+`vouch.invalid` for a malformed `user.id`. A client unknown to the flow's
+project is `404` `flow.not_found`, as above.
 
 It answers `200` with the flow response `submitFlowStep` gives (the terminal
 step with handoff and redirect, or the consent step for a third-party client
@@ -209,7 +217,7 @@ and sets the flow cookie.
 shows it with `source` instead of `connection_id`. An access token for an API of
 that application, issued for a user who has such a link, carries
 `app_sub`: the app's id for that user. The SDK's `caller` exposes it as
-`appUserId`, so the MCP server finds its own user without a lookup.
+`appUserId` (`appUserId?: string`), so the MCP server finds its own user without a lookup.
 `ZitadelCaller.userId` stays Zitadel's user id, which decisions and
 `readDecision`'s match compare; `appUserId` is added beside it, optional, and
 `verify()` and `decided()` keep their shapes (agent-authority.md section 8
@@ -243,8 +251,8 @@ browser the vouched answer. `null`, `404` `vouch.user_unknown` or `409`
 `vouch.email_taken` hand back the original `createFlow` answer, so the person
 signs in as usual.
 
-**Events.** `auth.check.succeeded` with `method: "vouch"` and the vouching
-client; `user.created` with `source: "vouch"` when one was created;
+**Events.** `auth.check.succeeded` with `check_type: "Vouch"` and the
+vouching `client_id`, as the other check types are recorded; `user.created` with `source: "vouch"` when one was created;
 `idp.identity_link.created` with `source: "app:<slug>"`.
 
 ## 3. Import users
