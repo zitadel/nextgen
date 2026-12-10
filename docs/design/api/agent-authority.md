@@ -492,13 +492,18 @@ on an assertion, with a bare `403` `auth.approval_required`.
   slot every error's details use. The decision is recorded in the project
   the call targets (the path's `project_id`, else the `project_id` query
   parameter, else the platform), so its `authz` events are in that
-  project's stream and reach its destinations. Its `api` is Zitadel's own
-  API identifier, its `action` the `operationId`, and its `context`
+  project's stream and reach its destinations. Its `api` is the audience
+  the agent's token was issued for (Zitadel's API identifier, or the MCP
+  endpoint's for a call through MCP), its `action` the `operationId`, and
+  its `context`
   `{project_id, method, path, request_sha256}`, the hash over the
   RFC 8785 canonical JSON of `{method, path, query, body}`.
 - **Who approves.** Out of the box the decision is `ask` with one approval
   by an admin of the target project, and the person the agent acts for
-  may give it: that is their passkey on their own agent's act. The
+  may give it: that is their passkey on their own agent's act. A call that
+  names no project (the person's own account, such as
+  `createMyPersonalAccessToken`) is recorded in the platform, and only
+  the person acted for may approve it. The
   exclusion above (neither the user acted for nor the actor approves)
   holds for an API's decisions only. A rule can ask for more, such as two
   admins other than the actor. Approvers sign in on the platform issuer,
