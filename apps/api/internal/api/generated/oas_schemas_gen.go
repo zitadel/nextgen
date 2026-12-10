@@ -23934,6 +23934,622 @@ func (s *CreateAuthAttemptRequest) SetSessionToken(val OptSessionProofToken) {
 	s.SessionToken = val
 }
 
+// CreateDestinationErrorResponse represents sum type.
+type CreateDestinationErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  CreateDestinationErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	EncKeyDecryptFailed   EncKeyDecryptFailed
+	DstAlreadyExists      DstAlreadyExists
+	DstInvalid            DstInvalid
+	DstLimit              DstLimit
+	DstNotFound           DstNotFound
+	DstPermissionDenied   DstPermissionDenied
+	EncKeyEncryptFailed   EncKeyEncryptFailed
+	EncKeyNotFound        EncKeyNotFound
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	TknInvalid            TknInvalid
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	EncKeyUnknownAlg      EncKeyUnknownAlg
+	Unavailable           Unavailable
+}
+
+// CreateDestinationErrorResponseType is oneOf type of CreateDestinationErrorResponse.
+type CreateDestinationErrorResponseType string
+
+// Possible values for CreateDestinationErrorResponseType.
+const (
+	AuthCsrfInvalidCreateDestinationErrorResponse       CreateDestinationErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientCreateDestinationErrorResponse CreateDestinationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedCreateDestinationErrorResponse      CreateDestinationErrorResponseType = "auth.unauthorized"
+	EncKeyDecryptFailedCreateDestinationErrorResponse   CreateDestinationErrorResponseType = "enc_key.decrypt_failed"
+	DstAlreadyExistsCreateDestinationErrorResponse      CreateDestinationErrorResponseType = "dst.already_exists"
+	DstInvalidCreateDestinationErrorResponse            CreateDestinationErrorResponseType = "dst.invalid"
+	DstLimitCreateDestinationErrorResponse              CreateDestinationErrorResponseType = "dst.limit"
+	DstNotFoundCreateDestinationErrorResponse           CreateDestinationErrorResponseType = "dst.not_found"
+	DstPermissionDeniedCreateDestinationErrorResponse   CreateDestinationErrorResponseType = "dst.permission_denied"
+	EncKeyEncryptFailedCreateDestinationErrorResponse   CreateDestinationErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundCreateDestinationErrorResponse        CreateDestinationErrorResponseType = "enc_key.not_found"
+	EvtInvalidCreateDestinationErrorResponse            CreateDestinationErrorResponseType = "evt.invalid"
+	InternalCreateDestinationErrorResponse              CreateDestinationErrorResponseType = "internal"
+	TknInvalidCreateDestinationErrorResponse            CreateDestinationErrorResponseType = "tkn.invalid"
+	NotImplementedCreateDestinationErrorResponse        CreateDestinationErrorResponseType = "not_implemented"
+	ReqInvalidCreateDestinationErrorResponse            CreateDestinationErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgCreateDestinationErrorResponse      CreateDestinationErrorResponseType = "enc_key.unknown_alg"
+	UnavailableCreateDestinationErrorResponse           CreateDestinationErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether CreateDestinationErrorResponse is AuthCsrfInvalid.
+func (s CreateDestinationErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateDestinationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether CreateDestinationErrorResponse is AuthScopeInsufficient.
+func (s CreateDestinationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateDestinationErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CreateDestinationErrorResponse is AuthUnauthorized.
+func (s CreateDestinationErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCreateDestinationErrorResponse
+}
+
+// IsEncKeyDecryptFailed reports whether CreateDestinationErrorResponse is EncKeyDecryptFailed.
+func (s CreateDestinationErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedCreateDestinationErrorResponse
+}
+
+// IsDstAlreadyExists reports whether CreateDestinationErrorResponse is DstAlreadyExists.
+func (s CreateDestinationErrorResponse) IsDstAlreadyExists() bool {
+	return s.Type == DstAlreadyExistsCreateDestinationErrorResponse
+}
+
+// IsDstInvalid reports whether CreateDestinationErrorResponse is DstInvalid.
+func (s CreateDestinationErrorResponse) IsDstInvalid() bool {
+	return s.Type == DstInvalidCreateDestinationErrorResponse
+}
+
+// IsDstLimit reports whether CreateDestinationErrorResponse is DstLimit.
+func (s CreateDestinationErrorResponse) IsDstLimit() bool {
+	return s.Type == DstLimitCreateDestinationErrorResponse
+}
+
+// IsDstNotFound reports whether CreateDestinationErrorResponse is DstNotFound.
+func (s CreateDestinationErrorResponse) IsDstNotFound() bool {
+	return s.Type == DstNotFoundCreateDestinationErrorResponse
+}
+
+// IsDstPermissionDenied reports whether CreateDestinationErrorResponse is DstPermissionDenied.
+func (s CreateDestinationErrorResponse) IsDstPermissionDenied() bool {
+	return s.Type == DstPermissionDeniedCreateDestinationErrorResponse
+}
+
+// IsEncKeyEncryptFailed reports whether CreateDestinationErrorResponse is EncKeyEncryptFailed.
+func (s CreateDestinationErrorResponse) IsEncKeyEncryptFailed() bool {
+	return s.Type == EncKeyEncryptFailedCreateDestinationErrorResponse
+}
+
+// IsEncKeyNotFound reports whether CreateDestinationErrorResponse is EncKeyNotFound.
+func (s CreateDestinationErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundCreateDestinationErrorResponse
+}
+
+// IsEvtInvalid reports whether CreateDestinationErrorResponse is EvtInvalid.
+func (s CreateDestinationErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateDestinationErrorResponse
+}
+
+// IsInternal reports whether CreateDestinationErrorResponse is Internal.
+func (s CreateDestinationErrorResponse) IsInternal() bool {
+	return s.Type == InternalCreateDestinationErrorResponse
+}
+
+// IsTknInvalid reports whether CreateDestinationErrorResponse is TknInvalid.
+func (s CreateDestinationErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidCreateDestinationErrorResponse
+}
+
+// IsNotImplemented reports whether CreateDestinationErrorResponse is NotImplemented.
+func (s CreateDestinationErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedCreateDestinationErrorResponse
+}
+
+// IsReqInvalid reports whether CreateDestinationErrorResponse is ReqInvalid.
+func (s CreateDestinationErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateDestinationErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether CreateDestinationErrorResponse is EncKeyUnknownAlg.
+func (s CreateDestinationErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgCreateDestinationErrorResponse
+}
+
+// IsUnavailable reports whether CreateDestinationErrorResponse is Unavailable.
+func (s CreateDestinationErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableCreateDestinationErrorResponse
+}
+
+// SetAuthCsrfInvalid sets CreateDestinationErrorResponse to AuthCsrfInvalid.
+func (s *CreateDestinationErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateDestinationErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateDestinationErrorResponse is AuthCsrfInvalid.
+func (s CreateDestinationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateDestinationErrorResponse(v AuthCsrfInvalid) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateDestinationErrorResponse to AuthScopeInsufficient.
+func (s *CreateDestinationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateDestinationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateDestinationErrorResponse is AuthScopeInsufficient.
+func (s CreateDestinationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateDestinationErrorResponse(v AuthScopeInsufficient) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CreateDestinationErrorResponse to AuthUnauthorized.
+func (s *CreateDestinationErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCreateDestinationErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateDestinationErrorResponse is AuthUnauthorized.
+func (s CreateDestinationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCreateDestinationErrorResponse(v AuthUnauthorized) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEncKeyDecryptFailed sets CreateDestinationErrorResponse to EncKeyDecryptFailed.
+func (s *CreateDestinationErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedCreateDestinationErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CreateDestinationErrorResponse is EncKeyDecryptFailed.
+func (s CreateDestinationErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedCreateDestinationErrorResponse(v EncKeyDecryptFailed) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
+// SetDstAlreadyExists sets CreateDestinationErrorResponse to DstAlreadyExists.
+func (s *CreateDestinationErrorResponse) SetDstAlreadyExists(v DstAlreadyExists) {
+	s.Type = DstAlreadyExistsCreateDestinationErrorResponse
+	s.DstAlreadyExists = v
+}
+
+// GetDstAlreadyExists returns DstAlreadyExists and true boolean if CreateDestinationErrorResponse is DstAlreadyExists.
+func (s CreateDestinationErrorResponse) GetDstAlreadyExists() (v DstAlreadyExists, ok bool) {
+	if !s.IsDstAlreadyExists() {
+		return v, false
+	}
+	return s.DstAlreadyExists, true
+}
+
+// NewDstAlreadyExistsCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from DstAlreadyExists.
+func NewDstAlreadyExistsCreateDestinationErrorResponse(v DstAlreadyExists) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetDstAlreadyExists(v)
+	return s
+}
+
+// SetDstInvalid sets CreateDestinationErrorResponse to DstInvalid.
+func (s *CreateDestinationErrorResponse) SetDstInvalid(v DstInvalid) {
+	s.Type = DstInvalidCreateDestinationErrorResponse
+	s.DstInvalid = v
+}
+
+// GetDstInvalid returns DstInvalid and true boolean if CreateDestinationErrorResponse is DstInvalid.
+func (s CreateDestinationErrorResponse) GetDstInvalid() (v DstInvalid, ok bool) {
+	if !s.IsDstInvalid() {
+		return v, false
+	}
+	return s.DstInvalid, true
+}
+
+// NewDstInvalidCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from DstInvalid.
+func NewDstInvalidCreateDestinationErrorResponse(v DstInvalid) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetDstInvalid(v)
+	return s
+}
+
+// SetDstLimit sets CreateDestinationErrorResponse to DstLimit.
+func (s *CreateDestinationErrorResponse) SetDstLimit(v DstLimit) {
+	s.Type = DstLimitCreateDestinationErrorResponse
+	s.DstLimit = v
+}
+
+// GetDstLimit returns DstLimit and true boolean if CreateDestinationErrorResponse is DstLimit.
+func (s CreateDestinationErrorResponse) GetDstLimit() (v DstLimit, ok bool) {
+	if !s.IsDstLimit() {
+		return v, false
+	}
+	return s.DstLimit, true
+}
+
+// NewDstLimitCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from DstLimit.
+func NewDstLimitCreateDestinationErrorResponse(v DstLimit) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetDstLimit(v)
+	return s
+}
+
+// SetDstNotFound sets CreateDestinationErrorResponse to DstNotFound.
+func (s *CreateDestinationErrorResponse) SetDstNotFound(v DstNotFound) {
+	s.Type = DstNotFoundCreateDestinationErrorResponse
+	s.DstNotFound = v
+}
+
+// GetDstNotFound returns DstNotFound and true boolean if CreateDestinationErrorResponse is DstNotFound.
+func (s CreateDestinationErrorResponse) GetDstNotFound() (v DstNotFound, ok bool) {
+	if !s.IsDstNotFound() {
+		return v, false
+	}
+	return s.DstNotFound, true
+}
+
+// NewDstNotFoundCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from DstNotFound.
+func NewDstNotFoundCreateDestinationErrorResponse(v DstNotFound) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetDstNotFound(v)
+	return s
+}
+
+// SetDstPermissionDenied sets CreateDestinationErrorResponse to DstPermissionDenied.
+func (s *CreateDestinationErrorResponse) SetDstPermissionDenied(v DstPermissionDenied) {
+	s.Type = DstPermissionDeniedCreateDestinationErrorResponse
+	s.DstPermissionDenied = v
+}
+
+// GetDstPermissionDenied returns DstPermissionDenied and true boolean if CreateDestinationErrorResponse is DstPermissionDenied.
+func (s CreateDestinationErrorResponse) GetDstPermissionDenied() (v DstPermissionDenied, ok bool) {
+	if !s.IsDstPermissionDenied() {
+		return v, false
+	}
+	return s.DstPermissionDenied, true
+}
+
+// NewDstPermissionDeniedCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from DstPermissionDenied.
+func NewDstPermissionDeniedCreateDestinationErrorResponse(v DstPermissionDenied) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetDstPermissionDenied(v)
+	return s
+}
+
+// SetEncKeyEncryptFailed sets CreateDestinationErrorResponse to EncKeyEncryptFailed.
+func (s *CreateDestinationErrorResponse) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
+	s.Type = EncKeyEncryptFailedCreateDestinationErrorResponse
+	s.EncKeyEncryptFailed = v
+}
+
+// GetEncKeyEncryptFailed returns EncKeyEncryptFailed and true boolean if CreateDestinationErrorResponse is EncKeyEncryptFailed.
+func (s CreateDestinationErrorResponse) GetEncKeyEncryptFailed() (v EncKeyEncryptFailed, ok bool) {
+	if !s.IsEncKeyEncryptFailed() {
+		return v, false
+	}
+	return s.EncKeyEncryptFailed, true
+}
+
+// NewEncKeyEncryptFailedCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from EncKeyEncryptFailed.
+func NewEncKeyEncryptFailedCreateDestinationErrorResponse(v EncKeyEncryptFailed) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetEncKeyEncryptFailed(v)
+	return s
+}
+
+// SetEncKeyNotFound sets CreateDestinationErrorResponse to EncKeyNotFound.
+func (s *CreateDestinationErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundCreateDestinationErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if CreateDestinationErrorResponse is EncKeyNotFound.
+func (s CreateDestinationErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundCreateDestinationErrorResponse(v EncKeyNotFound) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetEncKeyNotFound(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateDestinationErrorResponse to EvtInvalid.
+func (s *CreateDestinationErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateDestinationErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateDestinationErrorResponse is EvtInvalid.
+func (s CreateDestinationErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from EvtInvalid.
+func NewEvtInvalidCreateDestinationErrorResponse(v EvtInvalid) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets CreateDestinationErrorResponse to Internal.
+func (s *CreateDestinationErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalCreateDestinationErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateDestinationErrorResponse is Internal.
+func (s CreateDestinationErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from Internal.
+func NewInternalCreateDestinationErrorResponse(v Internal) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets CreateDestinationErrorResponse to TknInvalid.
+func (s *CreateDestinationErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidCreateDestinationErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if CreateDestinationErrorResponse is TknInvalid.
+func (s CreateDestinationErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from TknInvalid.
+func NewTknInvalidCreateDestinationErrorResponse(v TknInvalid) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetTknInvalid(v)
+	return s
+}
+
+// SetNotImplemented sets CreateDestinationErrorResponse to NotImplemented.
+func (s *CreateDestinationErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedCreateDestinationErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if CreateDestinationErrorResponse is NotImplemented.
+func (s CreateDestinationErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from NotImplemented.
+func NewNotImplementedCreateDestinationErrorResponse(v NotImplemented) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets CreateDestinationErrorResponse to ReqInvalid.
+func (s *CreateDestinationErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateDestinationErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateDestinationErrorResponse is ReqInvalid.
+func (s CreateDestinationErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from ReqInvalid.
+func NewReqInvalidCreateDestinationErrorResponse(v ReqInvalid) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets CreateDestinationErrorResponse to EncKeyUnknownAlg.
+func (s *CreateDestinationErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgCreateDestinationErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if CreateDestinationErrorResponse is EncKeyUnknownAlg.
+func (s CreateDestinationErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgCreateDestinationErrorResponse(v EncKeyUnknownAlg) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetEncKeyUnknownAlg(v)
+	return s
+}
+
+// SetUnavailable sets CreateDestinationErrorResponse to Unavailable.
+func (s *CreateDestinationErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCreateDestinationErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CreateDestinationErrorResponse is Unavailable.
+func (s CreateDestinationErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCreateDestinationErrorResponse returns new CreateDestinationErrorResponse from Unavailable.
+func NewUnavailableCreateDestinationErrorResponse(v Unavailable) CreateDestinationErrorResponse {
+	var s CreateDestinationErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// CreateDestinationErrorResponseStatusCode wraps CreateDestinationErrorResponse with StatusCode.
+type CreateDestinationErrorResponseStatusCode struct {
+	StatusCode int
+	Response   CreateDestinationErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *CreateDestinationErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *CreateDestinationErrorResponseStatusCode) GetResponse() CreateDestinationErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *CreateDestinationErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreateDestinationErrorResponseStatusCode) SetResponse(val CreateDestinationErrorResponse) {
+	s.Response = val
+}
+
+func (*CreateDestinationErrorResponseStatusCode) createDestinationRes() {}
+
+// Ref: #
+type CreateDestinationRequest struct {
+	// A name for the destination, unique in the project.
+	Name string          `json:"name"`
+	Type DestinationType `json:"type"`
+	// Where events are sent: an `https` URL, or `http` on `localhost` for local development. For `otlp`,
+	// the full logs path, such as `https://collector.example.com/v1/logs`.
+	URL string `json:"url"`
+}
+
+// GetName returns the value of Name.
+func (s *CreateDestinationRequest) GetName() string {
+	return s.Name
+}
+
+// GetType returns the value of Type.
+func (s *CreateDestinationRequest) GetType() DestinationType {
+	return s.Type
+}
+
+// GetURL returns the value of URL.
+func (s *CreateDestinationRequest) GetURL() string {
+	return s.URL
+}
+
+// SetName sets the value of Name.
+func (s *CreateDestinationRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetType sets the value of Type.
+func (s *CreateDestinationRequest) SetType(val DestinationType) {
+	s.Type = val
+}
+
+// SetURL sets the value of URL.
+func (s *CreateDestinationRequest) SetURL(val string) {
+	s.URL = val
+}
+
+// Ref: #
+type CreateDestinationResponse struct {
+	Destination Destination `json:"destination"`
+	// The secret a webhook destination's deliveries are signed with, shown only in this response. Verify
+	// each delivery's `Zitadel-Signature` header, `t=<unix>,v1=<hex>`, as the hex HMAC-SHA256 of
+	// `<t>.<body>` with this secret, and refuse a `t` more than 5 minutes old. Absent for `otlp`.
+	SigningSecret OptString `json:"signing_secret"`
+}
+
+// GetDestination returns the value of Destination.
+func (s *CreateDestinationResponse) GetDestination() Destination {
+	return s.Destination
+}
+
+// GetSigningSecret returns the value of SigningSecret.
+func (s *CreateDestinationResponse) GetSigningSecret() OptString {
+	return s.SigningSecret
+}
+
+// SetDestination sets the value of Destination.
+func (s *CreateDestinationResponse) SetDestination(val Destination) {
+	s.Destination = val
+}
+
+// SetSigningSecret sets the value of SigningSecret.
+func (s *CreateDestinationResponse) SetSigningSecret(val OptString) {
+	s.SigningSecret = val
+}
+
+func (*CreateDestinationResponse) createDestinationRes() {}
+
 type CreateFlowBadRequest ErrorDetails
 
 func (*CreateFlowBadRequest) createFlowRes() {}
@@ -32356,6 +32972,360 @@ type DeactivateTeamUnauthorized ErrorDetails
 
 func (*DeactivateTeamUnauthorized) deactivateTeamRes() {}
 
+// DeleteDestinationErrorResponse represents sum type.
+type DeleteDestinationErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  DeleteDestinationErrorResponseType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DstAlreadyExists      DstAlreadyExists
+	DstNotFound           DstNotFound
+	DstPermissionDenied   DstPermissionDenied
+	EvtInvalid            EvtInvalid
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// DeleteDestinationErrorResponseType is oneOf type of DeleteDestinationErrorResponse.
+type DeleteDestinationErrorResponseType string
+
+// Possible values for DeleteDestinationErrorResponseType.
+const (
+	AuthCsrfInvalidDeleteDestinationErrorResponse       DeleteDestinationErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientDeleteDestinationErrorResponse DeleteDestinationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedDeleteDestinationErrorResponse      DeleteDestinationErrorResponseType = "auth.unauthorized"
+	DstAlreadyExistsDeleteDestinationErrorResponse      DeleteDestinationErrorResponseType = "dst.already_exists"
+	DstNotFoundDeleteDestinationErrorResponse           DeleteDestinationErrorResponseType = "dst.not_found"
+	DstPermissionDeniedDeleteDestinationErrorResponse   DeleteDestinationErrorResponseType = "dst.permission_denied"
+	EvtInvalidDeleteDestinationErrorResponse            DeleteDestinationErrorResponseType = "evt.invalid"
+	InternalDeleteDestinationErrorResponse              DeleteDestinationErrorResponseType = "internal"
+	NotImplementedDeleteDestinationErrorResponse        DeleteDestinationErrorResponseType = "not_implemented"
+	ReqInvalidDeleteDestinationErrorResponse            DeleteDestinationErrorResponseType = "req.invalid"
+	UnavailableDeleteDestinationErrorResponse           DeleteDestinationErrorResponseType = "unavailable"
+)
+
+// IsAuthCsrfInvalid reports whether DeleteDestinationErrorResponse is AuthCsrfInvalid.
+func (s DeleteDestinationErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteDestinationErrorResponse
+}
+
+// IsAuthScopeInsufficient reports whether DeleteDestinationErrorResponse is AuthScopeInsufficient.
+func (s DeleteDestinationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeleteDestinationErrorResponse
+}
+
+// IsAuthUnauthorized reports whether DeleteDestinationErrorResponse is AuthUnauthorized.
+func (s DeleteDestinationErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedDeleteDestinationErrorResponse
+}
+
+// IsDstAlreadyExists reports whether DeleteDestinationErrorResponse is DstAlreadyExists.
+func (s DeleteDestinationErrorResponse) IsDstAlreadyExists() bool {
+	return s.Type == DstAlreadyExistsDeleteDestinationErrorResponse
+}
+
+// IsDstNotFound reports whether DeleteDestinationErrorResponse is DstNotFound.
+func (s DeleteDestinationErrorResponse) IsDstNotFound() bool {
+	return s.Type == DstNotFoundDeleteDestinationErrorResponse
+}
+
+// IsDstPermissionDenied reports whether DeleteDestinationErrorResponse is DstPermissionDenied.
+func (s DeleteDestinationErrorResponse) IsDstPermissionDenied() bool {
+	return s.Type == DstPermissionDeniedDeleteDestinationErrorResponse
+}
+
+// IsEvtInvalid reports whether DeleteDestinationErrorResponse is EvtInvalid.
+func (s DeleteDestinationErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteDestinationErrorResponse
+}
+
+// IsInternal reports whether DeleteDestinationErrorResponse is Internal.
+func (s DeleteDestinationErrorResponse) IsInternal() bool {
+	return s.Type == InternalDeleteDestinationErrorResponse
+}
+
+// IsNotImplemented reports whether DeleteDestinationErrorResponse is NotImplemented.
+func (s DeleteDestinationErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedDeleteDestinationErrorResponse
+}
+
+// IsReqInvalid reports whether DeleteDestinationErrorResponse is ReqInvalid.
+func (s DeleteDestinationErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteDestinationErrorResponse
+}
+
+// IsUnavailable reports whether DeleteDestinationErrorResponse is Unavailable.
+func (s DeleteDestinationErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableDeleteDestinationErrorResponse
+}
+
+// SetAuthCsrfInvalid sets DeleteDestinationErrorResponse to AuthCsrfInvalid.
+func (s *DeleteDestinationErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteDestinationErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteDestinationErrorResponse is AuthCsrfInvalid.
+func (s DeleteDestinationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteDestinationErrorResponse(v AuthCsrfInvalid) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets DeleteDestinationErrorResponse to AuthScopeInsufficient.
+func (s *DeleteDestinationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeleteDestinationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteDestinationErrorResponse is AuthScopeInsufficient.
+func (s DeleteDestinationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeleteDestinationErrorResponse(v AuthScopeInsufficient) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets DeleteDestinationErrorResponse to AuthUnauthorized.
+func (s *DeleteDestinationErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedDeleteDestinationErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteDestinationErrorResponse is AuthUnauthorized.
+func (s DeleteDestinationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedDeleteDestinationErrorResponse(v AuthUnauthorized) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDstAlreadyExists sets DeleteDestinationErrorResponse to DstAlreadyExists.
+func (s *DeleteDestinationErrorResponse) SetDstAlreadyExists(v DstAlreadyExists) {
+	s.Type = DstAlreadyExistsDeleteDestinationErrorResponse
+	s.DstAlreadyExists = v
+}
+
+// GetDstAlreadyExists returns DstAlreadyExists and true boolean if DeleteDestinationErrorResponse is DstAlreadyExists.
+func (s DeleteDestinationErrorResponse) GetDstAlreadyExists() (v DstAlreadyExists, ok bool) {
+	if !s.IsDstAlreadyExists() {
+		return v, false
+	}
+	return s.DstAlreadyExists, true
+}
+
+// NewDstAlreadyExistsDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from DstAlreadyExists.
+func NewDstAlreadyExistsDeleteDestinationErrorResponse(v DstAlreadyExists) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetDstAlreadyExists(v)
+	return s
+}
+
+// SetDstNotFound sets DeleteDestinationErrorResponse to DstNotFound.
+func (s *DeleteDestinationErrorResponse) SetDstNotFound(v DstNotFound) {
+	s.Type = DstNotFoundDeleteDestinationErrorResponse
+	s.DstNotFound = v
+}
+
+// GetDstNotFound returns DstNotFound and true boolean if DeleteDestinationErrorResponse is DstNotFound.
+func (s DeleteDestinationErrorResponse) GetDstNotFound() (v DstNotFound, ok bool) {
+	if !s.IsDstNotFound() {
+		return v, false
+	}
+	return s.DstNotFound, true
+}
+
+// NewDstNotFoundDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from DstNotFound.
+func NewDstNotFoundDeleteDestinationErrorResponse(v DstNotFound) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetDstNotFound(v)
+	return s
+}
+
+// SetDstPermissionDenied sets DeleteDestinationErrorResponse to DstPermissionDenied.
+func (s *DeleteDestinationErrorResponse) SetDstPermissionDenied(v DstPermissionDenied) {
+	s.Type = DstPermissionDeniedDeleteDestinationErrorResponse
+	s.DstPermissionDenied = v
+}
+
+// GetDstPermissionDenied returns DstPermissionDenied and true boolean if DeleteDestinationErrorResponse is DstPermissionDenied.
+func (s DeleteDestinationErrorResponse) GetDstPermissionDenied() (v DstPermissionDenied, ok bool) {
+	if !s.IsDstPermissionDenied() {
+		return v, false
+	}
+	return s.DstPermissionDenied, true
+}
+
+// NewDstPermissionDeniedDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from DstPermissionDenied.
+func NewDstPermissionDeniedDeleteDestinationErrorResponse(v DstPermissionDenied) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetDstPermissionDenied(v)
+	return s
+}
+
+// SetEvtInvalid sets DeleteDestinationErrorResponse to EvtInvalid.
+func (s *DeleteDestinationErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteDestinationErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteDestinationErrorResponse is EvtInvalid.
+func (s DeleteDestinationErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from EvtInvalid.
+func NewEvtInvalidDeleteDestinationErrorResponse(v EvtInvalid) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets DeleteDestinationErrorResponse to Internal.
+func (s *DeleteDestinationErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalDeleteDestinationErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if DeleteDestinationErrorResponse is Internal.
+func (s DeleteDestinationErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from Internal.
+func NewInternalDeleteDestinationErrorResponse(v Internal) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets DeleteDestinationErrorResponse to NotImplemented.
+func (s *DeleteDestinationErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedDeleteDestinationErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if DeleteDestinationErrorResponse is NotImplemented.
+func (s DeleteDestinationErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from NotImplemented.
+func NewNotImplementedDeleteDestinationErrorResponse(v NotImplemented) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteDestinationErrorResponse to ReqInvalid.
+func (s *DeleteDestinationErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteDestinationErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteDestinationErrorResponse is ReqInvalid.
+func (s DeleteDestinationErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from ReqInvalid.
+func NewReqInvalidDeleteDestinationErrorResponse(v ReqInvalid) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets DeleteDestinationErrorResponse to Unavailable.
+func (s *DeleteDestinationErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableDeleteDestinationErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if DeleteDestinationErrorResponse is Unavailable.
+func (s DeleteDestinationErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableDeleteDestinationErrorResponse returns new DeleteDestinationErrorResponse from Unavailable.
+func NewUnavailableDeleteDestinationErrorResponse(v Unavailable) DeleteDestinationErrorResponse {
+	var s DeleteDestinationErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// DeleteDestinationErrorResponseStatusCode wraps DeleteDestinationErrorResponse with StatusCode.
+type DeleteDestinationErrorResponseStatusCode struct {
+	StatusCode int
+	Response   DeleteDestinationErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *DeleteDestinationErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *DeleteDestinationErrorResponseStatusCode) GetResponse() DeleteDestinationErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *DeleteDestinationErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *DeleteDestinationErrorResponseStatusCode) SetResponse(val DeleteDestinationErrorResponse) {
+	s.Response = val
+}
+
+func (*DeleteDestinationErrorResponseStatusCode) deleteDestinationRes() {}
+
+// DeleteDestinationNoContent is response for DeleteDestination operation.
+type DeleteDestinationNoContent struct{}
+
+func (*DeleteDestinationNoContent) deleteDestinationRes() {}
+
 // DeleteGrantErrorResponse represents sum type.
 type DeleteGrantErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -34576,6 +35546,1612 @@ func (s *DeploymentCreatedPayload) SetRollbackTo(val OptString) {
 	s.RollbackTo = val
 }
 
+// A destination sends every event of its project to the customer's own system, from the time it was
+// created on.
+// Ref: #
+type Destination struct {
+	ID DestinationID `json:"id"`
+	// The destination's name, unique in the project.
+	Name string          `json:"name"`
+	Type DestinationType `json:"type"`
+	// Where events are sent.
+	URL string `json:"url"`
+	// When the destination was created; it is sent the events from then on.
+	CreatedAt time.Time           `json:"created_at"`
+	Delivery  DestinationDelivery `json:"delivery"`
+}
+
+// GetID returns the value of ID.
+func (s *Destination) GetID() DestinationID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *Destination) GetName() string {
+	return s.Name
+}
+
+// GetType returns the value of Type.
+func (s *Destination) GetType() DestinationType {
+	return s.Type
+}
+
+// GetURL returns the value of URL.
+func (s *Destination) GetURL() string {
+	return s.URL
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Destination) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetDelivery returns the value of Delivery.
+func (s *Destination) GetDelivery() DestinationDelivery {
+	return s.Delivery
+}
+
+// SetID sets the value of ID.
+func (s *Destination) SetID(val DestinationID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *Destination) SetName(val string) {
+	s.Name = val
+}
+
+// SetType sets the value of Type.
+func (s *Destination) SetType(val DestinationType) {
+	s.Type = val
+}
+
+// SetURL sets the value of URL.
+func (s *Destination) SetURL(val string) {
+	s.URL = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Destination) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetDelivery sets the value of Delivery.
+func (s *Destination) SetDelivery(val DestinationDelivery) {
+	s.Delivery = val
+}
+
+func (*Destination) getDestinationRes() {}
+
+// Merged schema.
+// Ref: #
+type DestinationCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category DestinationCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilDestinationCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptDestinationCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                `json:"delegation_id"`
+	Grantor        OptString                                `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString       `json:"correlation_id"`
+	Metadata      OptEventMetadata   `json:"metadata"`
+	Payload       DestinationPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *DestinationCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *DestinationCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *DestinationCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *DestinationCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *DestinationCreatedEvent) GetCategory() DestinationCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *DestinationCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *DestinationCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *DestinationCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *DestinationCreatedEvent) GetActorType() OptNilDestinationCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *DestinationCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *DestinationCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *DestinationCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *DestinationCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *DestinationCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *DestinationCreatedEvent) GetDelegationType() OptDestinationCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *DestinationCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *DestinationCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *DestinationCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *DestinationCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *DestinationCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *DestinationCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *DestinationCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *DestinationCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *DestinationCreatedEvent) GetPayload() DestinationPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *DestinationCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *DestinationCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *DestinationCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *DestinationCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *DestinationCreatedEvent) SetCategory(val DestinationCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *DestinationCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *DestinationCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *DestinationCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *DestinationCreatedEvent) SetActorType(val OptNilDestinationCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *DestinationCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *DestinationCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *DestinationCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *DestinationCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *DestinationCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *DestinationCreatedEvent) SetDelegationType(val OptDestinationCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *DestinationCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *DestinationCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *DestinationCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *DestinationCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *DestinationCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *DestinationCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *DestinationCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *DestinationCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *DestinationCreatedEvent) SetPayload(val DestinationPayload) {
+	s.Payload = val
+}
+
+type DestinationCreatedEventActorType string
+
+const (
+	DestinationCreatedEventActorTypeHuman   DestinationCreatedEventActorType = "human"
+	DestinationCreatedEventActorTypeService DestinationCreatedEventActorType = "service"
+	DestinationCreatedEventActorTypeSystem  DestinationCreatedEventActorType = "system"
+	DestinationCreatedEventActorTypeAgent   DestinationCreatedEventActorType = "agent"
+)
+
+// AllValues returns all DestinationCreatedEventActorType values.
+func (DestinationCreatedEventActorType) AllValues() []DestinationCreatedEventActorType {
+	return []DestinationCreatedEventActorType{
+		DestinationCreatedEventActorTypeHuman,
+		DestinationCreatedEventActorTypeService,
+		DestinationCreatedEventActorTypeSystem,
+		DestinationCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case DestinationCreatedEventActorTypeService:
+		return []byte(s), nil
+	case DestinationCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case DestinationCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch DestinationCreatedEventActorType(data) {
+	case DestinationCreatedEventActorTypeHuman:
+		*s = DestinationCreatedEventActorTypeHuman
+		return nil
+	case DestinationCreatedEventActorTypeService:
+		*s = DestinationCreatedEventActorTypeService
+		return nil
+	case DestinationCreatedEventActorTypeSystem:
+		*s = DestinationCreatedEventActorTypeSystem
+		return nil
+	case DestinationCreatedEventActorTypeAgent:
+		*s = DestinationCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type DestinationCreatedEventCategory string
+
+const (
+	DestinationCreatedEventCategoryRequest DestinationCreatedEventCategory = "request"
+	DestinationCreatedEventCategoryAuth    DestinationCreatedEventCategory = "auth"
+	DestinationCreatedEventCategorySession DestinationCreatedEventCategory = "session"
+	DestinationCreatedEventCategoryAdmin   DestinationCreatedEventCategory = "admin"
+	DestinationCreatedEventCategoryEntity  DestinationCreatedEventCategory = "entity"
+	DestinationCreatedEventCategorySignal  DestinationCreatedEventCategory = "signal"
+	DestinationCreatedEventCategoryPolicy  DestinationCreatedEventCategory = "policy"
+	DestinationCreatedEventCategoryAuthz   DestinationCreatedEventCategory = "authz"
+)
+
+// AllValues returns all DestinationCreatedEventCategory values.
+func (DestinationCreatedEventCategory) AllValues() []DestinationCreatedEventCategory {
+	return []DestinationCreatedEventCategory{
+		DestinationCreatedEventCategoryRequest,
+		DestinationCreatedEventCategoryAuth,
+		DestinationCreatedEventCategorySession,
+		DestinationCreatedEventCategoryAdmin,
+		DestinationCreatedEventCategoryEntity,
+		DestinationCreatedEventCategorySignal,
+		DestinationCreatedEventCategoryPolicy,
+		DestinationCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case DestinationCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case DestinationCreatedEventCategorySession:
+		return []byte(s), nil
+	case DestinationCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case DestinationCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case DestinationCreatedEventCategorySignal:
+		return []byte(s), nil
+	case DestinationCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case DestinationCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch DestinationCreatedEventCategory(data) {
+	case DestinationCreatedEventCategoryRequest:
+		*s = DestinationCreatedEventCategoryRequest
+		return nil
+	case DestinationCreatedEventCategoryAuth:
+		*s = DestinationCreatedEventCategoryAuth
+		return nil
+	case DestinationCreatedEventCategorySession:
+		*s = DestinationCreatedEventCategorySession
+		return nil
+	case DestinationCreatedEventCategoryAdmin:
+		*s = DestinationCreatedEventCategoryAdmin
+		return nil
+	case DestinationCreatedEventCategoryEntity:
+		*s = DestinationCreatedEventCategoryEntity
+		return nil
+	case DestinationCreatedEventCategorySignal:
+		*s = DestinationCreatedEventCategorySignal
+		return nil
+	case DestinationCreatedEventCategoryPolicy:
+		*s = DestinationCreatedEventCategoryPolicy
+		return nil
+	case DestinationCreatedEventCategoryAuthz:
+		*s = DestinationCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type DestinationCreatedEventDelegationType string
+
+const (
+	DestinationCreatedEventDelegationTypeDirect    DestinationCreatedEventDelegationType = "direct"
+	DestinationCreatedEventDelegationTypeDelegated DestinationCreatedEventDelegationType = "delegated"
+	DestinationCreatedEventDelegationTypePatShared DestinationCreatedEventDelegationType = "pat_shared"
+	DestinationCreatedEventDelegationTypeExchanged DestinationCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all DestinationCreatedEventDelegationType values.
+func (DestinationCreatedEventDelegationType) AllValues() []DestinationCreatedEventDelegationType {
+	return []DestinationCreatedEventDelegationType{
+		DestinationCreatedEventDelegationTypeDirect,
+		DestinationCreatedEventDelegationTypeDelegated,
+		DestinationCreatedEventDelegationTypePatShared,
+		DestinationCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case DestinationCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case DestinationCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case DestinationCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch DestinationCreatedEventDelegationType(data) {
+	case DestinationCreatedEventDelegationTypeDirect:
+		*s = DestinationCreatedEventDelegationTypeDirect
+		return nil
+	case DestinationCreatedEventDelegationTypeDelegated:
+		*s = DestinationCreatedEventDelegationTypeDelegated
+		return nil
+	case DestinationCreatedEventDelegationTypePatShared:
+		*s = DestinationCreatedEventDelegationTypePatShared
+		return nil
+	case DestinationCreatedEventDelegationTypeExchanged:
+		*s = DestinationCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type DestinationDeletedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category DestinationDeletedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilDestinationDeletedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptDestinationDeletedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                `json:"delegation_id"`
+	Grantor        OptString                                `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString       `json:"correlation_id"`
+	Metadata      OptEventMetadata   `json:"metadata"`
+	Payload       DestinationPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *DestinationDeletedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *DestinationDeletedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *DestinationDeletedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *DestinationDeletedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *DestinationDeletedEvent) GetCategory() DestinationDeletedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *DestinationDeletedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *DestinationDeletedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *DestinationDeletedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *DestinationDeletedEvent) GetActorType() OptNilDestinationDeletedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *DestinationDeletedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *DestinationDeletedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *DestinationDeletedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *DestinationDeletedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *DestinationDeletedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *DestinationDeletedEvent) GetDelegationType() OptDestinationDeletedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *DestinationDeletedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *DestinationDeletedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *DestinationDeletedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *DestinationDeletedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *DestinationDeletedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *DestinationDeletedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *DestinationDeletedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *DestinationDeletedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *DestinationDeletedEvent) GetPayload() DestinationPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *DestinationDeletedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *DestinationDeletedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *DestinationDeletedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *DestinationDeletedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *DestinationDeletedEvent) SetCategory(val DestinationDeletedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *DestinationDeletedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *DestinationDeletedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *DestinationDeletedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *DestinationDeletedEvent) SetActorType(val OptNilDestinationDeletedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *DestinationDeletedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *DestinationDeletedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *DestinationDeletedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *DestinationDeletedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *DestinationDeletedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *DestinationDeletedEvent) SetDelegationType(val OptDestinationDeletedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *DestinationDeletedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *DestinationDeletedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *DestinationDeletedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *DestinationDeletedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *DestinationDeletedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *DestinationDeletedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *DestinationDeletedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *DestinationDeletedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *DestinationDeletedEvent) SetPayload(val DestinationPayload) {
+	s.Payload = val
+}
+
+type DestinationDeletedEventActorType string
+
+const (
+	DestinationDeletedEventActorTypeHuman   DestinationDeletedEventActorType = "human"
+	DestinationDeletedEventActorTypeService DestinationDeletedEventActorType = "service"
+	DestinationDeletedEventActorTypeSystem  DestinationDeletedEventActorType = "system"
+	DestinationDeletedEventActorTypeAgent   DestinationDeletedEventActorType = "agent"
+)
+
+// AllValues returns all DestinationDeletedEventActorType values.
+func (DestinationDeletedEventActorType) AllValues() []DestinationDeletedEventActorType {
+	return []DestinationDeletedEventActorType{
+		DestinationDeletedEventActorTypeHuman,
+		DestinationDeletedEventActorTypeService,
+		DestinationDeletedEventActorTypeSystem,
+		DestinationDeletedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationDeletedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationDeletedEventActorTypeHuman:
+		return []byte(s), nil
+	case DestinationDeletedEventActorTypeService:
+		return []byte(s), nil
+	case DestinationDeletedEventActorTypeSystem:
+		return []byte(s), nil
+	case DestinationDeletedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationDeletedEventActorType) UnmarshalText(data []byte) error {
+	switch DestinationDeletedEventActorType(data) {
+	case DestinationDeletedEventActorTypeHuman:
+		*s = DestinationDeletedEventActorTypeHuman
+		return nil
+	case DestinationDeletedEventActorTypeService:
+		*s = DestinationDeletedEventActorTypeService
+		return nil
+	case DestinationDeletedEventActorTypeSystem:
+		*s = DestinationDeletedEventActorTypeSystem
+		return nil
+	case DestinationDeletedEventActorTypeAgent:
+		*s = DestinationDeletedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type DestinationDeletedEventCategory string
+
+const (
+	DestinationDeletedEventCategoryRequest DestinationDeletedEventCategory = "request"
+	DestinationDeletedEventCategoryAuth    DestinationDeletedEventCategory = "auth"
+	DestinationDeletedEventCategorySession DestinationDeletedEventCategory = "session"
+	DestinationDeletedEventCategoryAdmin   DestinationDeletedEventCategory = "admin"
+	DestinationDeletedEventCategoryEntity  DestinationDeletedEventCategory = "entity"
+	DestinationDeletedEventCategorySignal  DestinationDeletedEventCategory = "signal"
+	DestinationDeletedEventCategoryPolicy  DestinationDeletedEventCategory = "policy"
+	DestinationDeletedEventCategoryAuthz   DestinationDeletedEventCategory = "authz"
+)
+
+// AllValues returns all DestinationDeletedEventCategory values.
+func (DestinationDeletedEventCategory) AllValues() []DestinationDeletedEventCategory {
+	return []DestinationDeletedEventCategory{
+		DestinationDeletedEventCategoryRequest,
+		DestinationDeletedEventCategoryAuth,
+		DestinationDeletedEventCategorySession,
+		DestinationDeletedEventCategoryAdmin,
+		DestinationDeletedEventCategoryEntity,
+		DestinationDeletedEventCategorySignal,
+		DestinationDeletedEventCategoryPolicy,
+		DestinationDeletedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationDeletedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationDeletedEventCategoryRequest:
+		return []byte(s), nil
+	case DestinationDeletedEventCategoryAuth:
+		return []byte(s), nil
+	case DestinationDeletedEventCategorySession:
+		return []byte(s), nil
+	case DestinationDeletedEventCategoryAdmin:
+		return []byte(s), nil
+	case DestinationDeletedEventCategoryEntity:
+		return []byte(s), nil
+	case DestinationDeletedEventCategorySignal:
+		return []byte(s), nil
+	case DestinationDeletedEventCategoryPolicy:
+		return []byte(s), nil
+	case DestinationDeletedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationDeletedEventCategory) UnmarshalText(data []byte) error {
+	switch DestinationDeletedEventCategory(data) {
+	case DestinationDeletedEventCategoryRequest:
+		*s = DestinationDeletedEventCategoryRequest
+		return nil
+	case DestinationDeletedEventCategoryAuth:
+		*s = DestinationDeletedEventCategoryAuth
+		return nil
+	case DestinationDeletedEventCategorySession:
+		*s = DestinationDeletedEventCategorySession
+		return nil
+	case DestinationDeletedEventCategoryAdmin:
+		*s = DestinationDeletedEventCategoryAdmin
+		return nil
+	case DestinationDeletedEventCategoryEntity:
+		*s = DestinationDeletedEventCategoryEntity
+		return nil
+	case DestinationDeletedEventCategorySignal:
+		*s = DestinationDeletedEventCategorySignal
+		return nil
+	case DestinationDeletedEventCategoryPolicy:
+		*s = DestinationDeletedEventCategoryPolicy
+		return nil
+	case DestinationDeletedEventCategoryAuthz:
+		*s = DestinationDeletedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type DestinationDeletedEventDelegationType string
+
+const (
+	DestinationDeletedEventDelegationTypeDirect    DestinationDeletedEventDelegationType = "direct"
+	DestinationDeletedEventDelegationTypeDelegated DestinationDeletedEventDelegationType = "delegated"
+	DestinationDeletedEventDelegationTypePatShared DestinationDeletedEventDelegationType = "pat_shared"
+	DestinationDeletedEventDelegationTypeExchanged DestinationDeletedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all DestinationDeletedEventDelegationType values.
+func (DestinationDeletedEventDelegationType) AllValues() []DestinationDeletedEventDelegationType {
+	return []DestinationDeletedEventDelegationType{
+		DestinationDeletedEventDelegationTypeDirect,
+		DestinationDeletedEventDelegationTypeDelegated,
+		DestinationDeletedEventDelegationTypePatShared,
+		DestinationDeletedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationDeletedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationDeletedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case DestinationDeletedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case DestinationDeletedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case DestinationDeletedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationDeletedEventDelegationType) UnmarshalText(data []byte) error {
+	switch DestinationDeletedEventDelegationType(data) {
+	case DestinationDeletedEventDelegationTypeDirect:
+		*s = DestinationDeletedEventDelegationTypeDirect
+		return nil
+	case DestinationDeletedEventDelegationTypeDelegated:
+		*s = DestinationDeletedEventDelegationTypeDelegated
+		return nil
+	case DestinationDeletedEventDelegationTypePatShared:
+		*s = DestinationDeletedEventDelegationTypePatShared
+		return nil
+	case DestinationDeletedEventDelegationTypeExchanged:
+		*s = DestinationDeletedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where delivery stands. Events go out in order, at least once: a failed attempt is retried from the
+// same event, backing off from 5 seconds to 10 minutes, and a destination that has failed for 24 hours
+// is `paused` and sent nothing more. Delete a paused destination and create it again to start over
+// from the time of creation.
+// Ref: #
+type DestinationDelivery struct {
+	// `delivering` while the last attempt succeeded (or none was needed), `failing` while attempts fail
+	// and are retried, `paused` after 24 hours of failures.
+	Status DestinationDeliveryStatus `json:"status"`
+	// The last event delivered, as `getEvent` (`GET /events/{event_id}`) reads it. Absent until the first
+	// event is delivered.
+	LastEventID OptString `json:"last_event_id"`
+	// When events were last delivered.
+	LastDeliveredAt OptDateTime `json:"last_delivered_at"`
+	// The last attempt's error, such as `502 Bad Gateway`. Kept after delivery recovers, with
+	// `last_error_at`.
+	LastError OptString `json:"last_error"`
+	// When the last attempt failed.
+	LastErrorAt OptDateTime `json:"last_error_at"`
+	// When the attempts started failing. Absent while delivering.
+	FailingSince OptDateTime `json:"failing_since"`
+	// When the next attempt runs, while failing.
+	NextAttemptAt OptDateTime `json:"next_attempt_at"`
+	// When the destination was paused.
+	PausedAt OptDateTime `json:"paused_at"`
+}
+
+// GetStatus returns the value of Status.
+func (s *DestinationDelivery) GetStatus() DestinationDeliveryStatus {
+	return s.Status
+}
+
+// GetLastEventID returns the value of LastEventID.
+func (s *DestinationDelivery) GetLastEventID() OptString {
+	return s.LastEventID
+}
+
+// GetLastDeliveredAt returns the value of LastDeliveredAt.
+func (s *DestinationDelivery) GetLastDeliveredAt() OptDateTime {
+	return s.LastDeliveredAt
+}
+
+// GetLastError returns the value of LastError.
+func (s *DestinationDelivery) GetLastError() OptString {
+	return s.LastError
+}
+
+// GetLastErrorAt returns the value of LastErrorAt.
+func (s *DestinationDelivery) GetLastErrorAt() OptDateTime {
+	return s.LastErrorAt
+}
+
+// GetFailingSince returns the value of FailingSince.
+func (s *DestinationDelivery) GetFailingSince() OptDateTime {
+	return s.FailingSince
+}
+
+// GetNextAttemptAt returns the value of NextAttemptAt.
+func (s *DestinationDelivery) GetNextAttemptAt() OptDateTime {
+	return s.NextAttemptAt
+}
+
+// GetPausedAt returns the value of PausedAt.
+func (s *DestinationDelivery) GetPausedAt() OptDateTime {
+	return s.PausedAt
+}
+
+// SetStatus sets the value of Status.
+func (s *DestinationDelivery) SetStatus(val DestinationDeliveryStatus) {
+	s.Status = val
+}
+
+// SetLastEventID sets the value of LastEventID.
+func (s *DestinationDelivery) SetLastEventID(val OptString) {
+	s.LastEventID = val
+}
+
+// SetLastDeliveredAt sets the value of LastDeliveredAt.
+func (s *DestinationDelivery) SetLastDeliveredAt(val OptDateTime) {
+	s.LastDeliveredAt = val
+}
+
+// SetLastError sets the value of LastError.
+func (s *DestinationDelivery) SetLastError(val OptString) {
+	s.LastError = val
+}
+
+// SetLastErrorAt sets the value of LastErrorAt.
+func (s *DestinationDelivery) SetLastErrorAt(val OptDateTime) {
+	s.LastErrorAt = val
+}
+
+// SetFailingSince sets the value of FailingSince.
+func (s *DestinationDelivery) SetFailingSince(val OptDateTime) {
+	s.FailingSince = val
+}
+
+// SetNextAttemptAt sets the value of NextAttemptAt.
+func (s *DestinationDelivery) SetNextAttemptAt(val OptDateTime) {
+	s.NextAttemptAt = val
+}
+
+// SetPausedAt sets the value of PausedAt.
+func (s *DestinationDelivery) SetPausedAt(val OptDateTime) {
+	s.PausedAt = val
+}
+
+// `delivering` while the last attempt succeeded (or none was needed), `failing` while attempts fail
+// and are retried, `paused` after 24 hours of failures.
+type DestinationDeliveryStatus string
+
+const (
+	DestinationDeliveryStatusDelivering DestinationDeliveryStatus = "delivering"
+	DestinationDeliveryStatusFailing    DestinationDeliveryStatus = "failing"
+	DestinationDeliveryStatusPaused     DestinationDeliveryStatus = "paused"
+)
+
+// AllValues returns all DestinationDeliveryStatus values.
+func (DestinationDeliveryStatus) AllValues() []DestinationDeliveryStatus {
+	return []DestinationDeliveryStatus{
+		DestinationDeliveryStatusDelivering,
+		DestinationDeliveryStatusFailing,
+		DestinationDeliveryStatusPaused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationDeliveryStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationDeliveryStatusDelivering:
+		return []byte(s), nil
+	case DestinationDeliveryStatusFailing:
+		return []byte(s), nil
+	case DestinationDeliveryStatusPaused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationDeliveryStatus) UnmarshalText(data []byte) error {
+	switch DestinationDeliveryStatus(data) {
+	case DestinationDeliveryStatusDelivering:
+		*s = DestinationDeliveryStatusDelivering
+		return nil
+	case DestinationDeliveryStatusFailing:
+		*s = DestinationDeliveryStatusFailing
+		return nil
+	case DestinationDeliveryStatusPaused:
+		*s = DestinationDeliveryStatusPaused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type DestinationID string
+
+// Payload for `destination.created` and `destination.deleted`. The signing secret never appears.
+// Ref: #
+type DestinationPayload struct {
+	Name string                 `json:"name"`
+	Type DestinationPayloadType `json:"type"`
+	URL  string                 `json:"url"`
+}
+
+// GetName returns the value of Name.
+func (s *DestinationPayload) GetName() string {
+	return s.Name
+}
+
+// GetType returns the value of Type.
+func (s *DestinationPayload) GetType() DestinationPayloadType {
+	return s.Type
+}
+
+// GetURL returns the value of URL.
+func (s *DestinationPayload) GetURL() string {
+	return s.URL
+}
+
+// SetName sets the value of Name.
+func (s *DestinationPayload) SetName(val string) {
+	s.Name = val
+}
+
+// SetType sets the value of Type.
+func (s *DestinationPayload) SetType(val DestinationPayloadType) {
+	s.Type = val
+}
+
+// SetURL sets the value of URL.
+func (s *DestinationPayload) SetURL(val string) {
+	s.URL = val
+}
+
+type DestinationPayloadType string
+
+const (
+	DestinationPayloadTypeWebhook DestinationPayloadType = "webhook"
+	DestinationPayloadTypeOtlp    DestinationPayloadType = "otlp"
+)
+
+// AllValues returns all DestinationPayloadType values.
+func (DestinationPayloadType) AllValues() []DestinationPayloadType {
+	return []DestinationPayloadType{
+		DestinationPayloadTypeWebhook,
+		DestinationPayloadTypeOtlp,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationPayloadType) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationPayloadTypeWebhook:
+		return []byte(s), nil
+	case DestinationPayloadTypeOtlp:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationPayloadType) UnmarshalText(data []byte) error {
+	switch DestinationPayloadType(data) {
+	case DestinationPayloadTypeWebhook:
+		*s = DestinationPayloadTypeWebhook
+		return nil
+	case DestinationPayloadTypeOtlp:
+		*s = DestinationPayloadTypeOtlp
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How the destination receives events. `webhook` is a signed `POST` of `{ "events": [ ... ] }`; `otlp`
+// is one OTLP/HTTP log record per event, sent as JSON.
+// Ref: #
+type DestinationType string
+
+const (
+	DestinationTypeWebhook DestinationType = "webhook"
+	DestinationTypeOtlp    DestinationType = "otlp"
+)
+
+// AllValues returns all DestinationType values.
+func (DestinationType) AllValues() []DestinationType {
+	return []DestinationType{
+		DestinationTypeWebhook,
+		DestinationTypeOtlp,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DestinationType) MarshalText() ([]byte, error) {
+	switch s {
+	case DestinationTypeWebhook:
+		return []byte(s), nil
+	case DestinationTypeOtlp:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DestinationType) UnmarshalText(data []byte) error {
+	switch DestinationType(data) {
+	case DestinationTypeWebhook:
+		*s = DestinationTypeWebhook
+		return nil
+	case DestinationTypeOtlp:
+		*s = DestinationTypeOtlp
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type DstAlreadyExists struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDstAlreadyExistsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DstAlreadyExists) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DstAlreadyExists) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DstAlreadyExists) GetDetails() OptDstAlreadyExistsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DstAlreadyExists) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DstAlreadyExists) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DstAlreadyExists) SetDetails(val OptDstAlreadyExistsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DstAlreadyExistsDetails map[string]jx.Raw
+
+func (s *DstAlreadyExistsDetails) init() DstAlreadyExistsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DstInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDstInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DstInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DstInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DstInvalid) GetDetails() OptDstInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DstInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DstInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DstInvalid) SetDetails(val OptDstInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DstInvalidDetails map[string]jx.Raw
+
+func (s *DstInvalidDetails) init() DstInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DstLimit struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDstLimitDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DstLimit) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DstLimit) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DstLimit) GetDetails() OptDstLimitDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DstLimit) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DstLimit) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DstLimit) SetDetails(val OptDstLimitDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DstLimitDetails map[string]jx.Raw
+
+func (s *DstLimitDetails) init() DstLimitDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DstNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDstNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DstNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DstNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DstNotFound) GetDetails() OptDstNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DstNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DstNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DstNotFound) SetDetails(val OptDstNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DstNotFoundDetails map[string]jx.Raw
+
+func (s *DstNotFoundDetails) init() DstNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type DstPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDstPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DstPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DstPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DstPermissionDenied) GetDetails() OptDstPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DstPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DstPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DstPermissionDenied) SetDetails(val OptDstPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DstPermissionDeniedDetails map[string]jx.Raw
+
+func (s *DstPermissionDeniedDetails) init() DstPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Empty payload for event types with no typed fields, for example `project.deleted`, `user.deleted`
 // and `session.expired`.
 // Ref: #
@@ -35411,6 +37987,8 @@ type Event struct {
 	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
 	ClaimCompletedEvent                 ClaimCompletedEvent
 	DeploymentCreatedEvent              DeploymentCreatedEvent
+	DestinationCreatedEvent             DestinationCreatedEvent
+	DestinationDeletedEvent             DestinationDeletedEvent
 	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
 	FlowSignupChallengeIssuedEvent      FlowSignupChallengeIssuedEvent
 	FlowdefCreatedEvent                 FlowdefCreatedEvent
@@ -35486,6 +38064,8 @@ const (
 	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
 	ClaimCompletedEventEvent                 EventType = "claim.completed"
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
+	DestinationCreatedEventEvent             EventType = "destination.created"
+	DestinationDeletedEventEvent             EventType = "destination.deleted"
 	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
 	FlowSignupChallengeIssuedEventEvent      EventType = "flow.signup_challenge.issued"
 	FlowdefCreatedEventEvent                 EventType = "flowdef.created"
@@ -35621,6 +38201,12 @@ func (s Event) IsClaimCompletedEvent() bool { return s.Type == ClaimCompletedEve
 
 // IsDeploymentCreatedEvent reports whether Event is DeploymentCreatedEvent.
 func (s Event) IsDeploymentCreatedEvent() bool { return s.Type == DeploymentCreatedEventEvent }
+
+// IsDestinationCreatedEvent reports whether Event is DestinationCreatedEvent.
+func (s Event) IsDestinationCreatedEvent() bool { return s.Type == DestinationCreatedEventEvent }
+
+// IsDestinationDeletedEvent reports whether Event is DestinationDeletedEvent.
+func (s Event) IsDestinationDeletedEvent() bool { return s.Type == DestinationDeletedEventEvent }
 
 // IsFlowSignupChallengeConsumedEvent reports whether Event is FlowSignupChallengeConsumedEvent.
 func (s Event) IsFlowSignupChallengeConsumedEvent() bool {
@@ -36297,6 +38883,48 @@ func (s Event) GetDeploymentCreatedEvent() (v DeploymentCreatedEvent, ok bool) {
 func NewDeploymentCreatedEventEvent(v DeploymentCreatedEvent) Event {
 	var s Event
 	s.SetDeploymentCreatedEvent(v)
+	return s
+}
+
+// SetDestinationCreatedEvent sets Event to DestinationCreatedEvent.
+func (s *Event) SetDestinationCreatedEvent(v DestinationCreatedEvent) {
+	s.Type = DestinationCreatedEventEvent
+	s.DestinationCreatedEvent = v
+}
+
+// GetDestinationCreatedEvent returns DestinationCreatedEvent and true boolean if Event is DestinationCreatedEvent.
+func (s Event) GetDestinationCreatedEvent() (v DestinationCreatedEvent, ok bool) {
+	if !s.IsDestinationCreatedEvent() {
+		return v, false
+	}
+	return s.DestinationCreatedEvent, true
+}
+
+// NewDestinationCreatedEventEvent returns new Event from DestinationCreatedEvent.
+func NewDestinationCreatedEventEvent(v DestinationCreatedEvent) Event {
+	var s Event
+	s.SetDestinationCreatedEvent(v)
+	return s
+}
+
+// SetDestinationDeletedEvent sets Event to DestinationDeletedEvent.
+func (s *Event) SetDestinationDeletedEvent(v DestinationDeletedEvent) {
+	s.Type = DestinationDeletedEventEvent
+	s.DestinationDeletedEvent = v
+}
+
+// GetDestinationDeletedEvent returns DestinationDeletedEvent and true boolean if Event is DestinationDeletedEvent.
+func (s Event) GetDestinationDeletedEvent() (v DestinationDeletedEvent, ok bool) {
+	if !s.IsDestinationDeletedEvent() {
+		return v, false
+	}
+	return s.DestinationDeletedEvent, true
+}
+
+// NewDestinationDeletedEventEvent returns new Event from DestinationDeletedEvent.
+func NewDestinationDeletedEventEvent(v DestinationDeletedEvent) Event {
+	var s Event
+	s.SetDestinationDeletedEvent(v)
 	return s
 }
 
@@ -46031,6 +48659,299 @@ func (s *GetBrandingErrorResponseStatusCode) SetResponse(val GetBrandingErrorRes
 }
 
 func (*GetBrandingErrorResponseStatusCode) getBrandingRes() {}
+
+// GetDestinationErrorResponse represents sum type.
+type GetDestinationErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetDestinationErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DstAlreadyExists      DstAlreadyExists
+	DstNotFound           DstNotFound
+	DstPermissionDenied   DstPermissionDenied
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// GetDestinationErrorResponseType is oneOf type of GetDestinationErrorResponse.
+type GetDestinationErrorResponseType string
+
+// Possible values for GetDestinationErrorResponseType.
+const (
+	AuthScopeInsufficientGetDestinationErrorResponse GetDestinationErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedGetDestinationErrorResponse      GetDestinationErrorResponseType = "auth.unauthorized"
+	DstAlreadyExistsGetDestinationErrorResponse      GetDestinationErrorResponseType = "dst.already_exists"
+	DstNotFoundGetDestinationErrorResponse           GetDestinationErrorResponseType = "dst.not_found"
+	DstPermissionDeniedGetDestinationErrorResponse   GetDestinationErrorResponseType = "dst.permission_denied"
+	InternalGetDestinationErrorResponse              GetDestinationErrorResponseType = "internal"
+	NotImplementedGetDestinationErrorResponse        GetDestinationErrorResponseType = "not_implemented"
+	ReqInvalidGetDestinationErrorResponse            GetDestinationErrorResponseType = "req.invalid"
+	UnavailableGetDestinationErrorResponse           GetDestinationErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether GetDestinationErrorResponse is AuthScopeInsufficient.
+func (s GetDestinationErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetDestinationErrorResponse
+}
+
+// IsAuthUnauthorized reports whether GetDestinationErrorResponse is AuthUnauthorized.
+func (s GetDestinationErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedGetDestinationErrorResponse
+}
+
+// IsDstAlreadyExists reports whether GetDestinationErrorResponse is DstAlreadyExists.
+func (s GetDestinationErrorResponse) IsDstAlreadyExists() bool {
+	return s.Type == DstAlreadyExistsGetDestinationErrorResponse
+}
+
+// IsDstNotFound reports whether GetDestinationErrorResponse is DstNotFound.
+func (s GetDestinationErrorResponse) IsDstNotFound() bool {
+	return s.Type == DstNotFoundGetDestinationErrorResponse
+}
+
+// IsDstPermissionDenied reports whether GetDestinationErrorResponse is DstPermissionDenied.
+func (s GetDestinationErrorResponse) IsDstPermissionDenied() bool {
+	return s.Type == DstPermissionDeniedGetDestinationErrorResponse
+}
+
+// IsInternal reports whether GetDestinationErrorResponse is Internal.
+func (s GetDestinationErrorResponse) IsInternal() bool {
+	return s.Type == InternalGetDestinationErrorResponse
+}
+
+// IsNotImplemented reports whether GetDestinationErrorResponse is NotImplemented.
+func (s GetDestinationErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedGetDestinationErrorResponse
+}
+
+// IsReqInvalid reports whether GetDestinationErrorResponse is ReqInvalid.
+func (s GetDestinationErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidGetDestinationErrorResponse
+}
+
+// IsUnavailable reports whether GetDestinationErrorResponse is Unavailable.
+func (s GetDestinationErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableGetDestinationErrorResponse
+}
+
+// SetAuthScopeInsufficient sets GetDestinationErrorResponse to AuthScopeInsufficient.
+func (s *GetDestinationErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetDestinationErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetDestinationErrorResponse is AuthScopeInsufficient.
+func (s GetDestinationErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetDestinationErrorResponse returns new GetDestinationErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetDestinationErrorResponse(v AuthScopeInsufficient) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets GetDestinationErrorResponse to AuthUnauthorized.
+func (s *GetDestinationErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedGetDestinationErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if GetDestinationErrorResponse is AuthUnauthorized.
+func (s GetDestinationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedGetDestinationErrorResponse returns new GetDestinationErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedGetDestinationErrorResponse(v AuthUnauthorized) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDstAlreadyExists sets GetDestinationErrorResponse to DstAlreadyExists.
+func (s *GetDestinationErrorResponse) SetDstAlreadyExists(v DstAlreadyExists) {
+	s.Type = DstAlreadyExistsGetDestinationErrorResponse
+	s.DstAlreadyExists = v
+}
+
+// GetDstAlreadyExists returns DstAlreadyExists and true boolean if GetDestinationErrorResponse is DstAlreadyExists.
+func (s GetDestinationErrorResponse) GetDstAlreadyExists() (v DstAlreadyExists, ok bool) {
+	if !s.IsDstAlreadyExists() {
+		return v, false
+	}
+	return s.DstAlreadyExists, true
+}
+
+// NewDstAlreadyExistsGetDestinationErrorResponse returns new GetDestinationErrorResponse from DstAlreadyExists.
+func NewDstAlreadyExistsGetDestinationErrorResponse(v DstAlreadyExists) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetDstAlreadyExists(v)
+	return s
+}
+
+// SetDstNotFound sets GetDestinationErrorResponse to DstNotFound.
+func (s *GetDestinationErrorResponse) SetDstNotFound(v DstNotFound) {
+	s.Type = DstNotFoundGetDestinationErrorResponse
+	s.DstNotFound = v
+}
+
+// GetDstNotFound returns DstNotFound and true boolean if GetDestinationErrorResponse is DstNotFound.
+func (s GetDestinationErrorResponse) GetDstNotFound() (v DstNotFound, ok bool) {
+	if !s.IsDstNotFound() {
+		return v, false
+	}
+	return s.DstNotFound, true
+}
+
+// NewDstNotFoundGetDestinationErrorResponse returns new GetDestinationErrorResponse from DstNotFound.
+func NewDstNotFoundGetDestinationErrorResponse(v DstNotFound) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetDstNotFound(v)
+	return s
+}
+
+// SetDstPermissionDenied sets GetDestinationErrorResponse to DstPermissionDenied.
+func (s *GetDestinationErrorResponse) SetDstPermissionDenied(v DstPermissionDenied) {
+	s.Type = DstPermissionDeniedGetDestinationErrorResponse
+	s.DstPermissionDenied = v
+}
+
+// GetDstPermissionDenied returns DstPermissionDenied and true boolean if GetDestinationErrorResponse is DstPermissionDenied.
+func (s GetDestinationErrorResponse) GetDstPermissionDenied() (v DstPermissionDenied, ok bool) {
+	if !s.IsDstPermissionDenied() {
+		return v, false
+	}
+	return s.DstPermissionDenied, true
+}
+
+// NewDstPermissionDeniedGetDestinationErrorResponse returns new GetDestinationErrorResponse from DstPermissionDenied.
+func NewDstPermissionDeniedGetDestinationErrorResponse(v DstPermissionDenied) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetDstPermissionDenied(v)
+	return s
+}
+
+// SetInternal sets GetDestinationErrorResponse to Internal.
+func (s *GetDestinationErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalGetDestinationErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if GetDestinationErrorResponse is Internal.
+func (s GetDestinationErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalGetDestinationErrorResponse returns new GetDestinationErrorResponse from Internal.
+func NewInternalGetDestinationErrorResponse(v Internal) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets GetDestinationErrorResponse to NotImplemented.
+func (s *GetDestinationErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedGetDestinationErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if GetDestinationErrorResponse is NotImplemented.
+func (s GetDestinationErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedGetDestinationErrorResponse returns new GetDestinationErrorResponse from NotImplemented.
+func NewNotImplementedGetDestinationErrorResponse(v NotImplemented) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets GetDestinationErrorResponse to ReqInvalid.
+func (s *GetDestinationErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetDestinationErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetDestinationErrorResponse is ReqInvalid.
+func (s GetDestinationErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetDestinationErrorResponse returns new GetDestinationErrorResponse from ReqInvalid.
+func NewReqInvalidGetDestinationErrorResponse(v ReqInvalid) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets GetDestinationErrorResponse to Unavailable.
+func (s *GetDestinationErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableGetDestinationErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if GetDestinationErrorResponse is Unavailable.
+func (s GetDestinationErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableGetDestinationErrorResponse returns new GetDestinationErrorResponse from Unavailable.
+func NewUnavailableGetDestinationErrorResponse(v Unavailable) GetDestinationErrorResponse {
+	var s GetDestinationErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// GetDestinationErrorResponseStatusCode wraps GetDestinationErrorResponse with StatusCode.
+type GetDestinationErrorResponseStatusCode struct {
+	StatusCode int
+	Response   GetDestinationErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *GetDestinationErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *GetDestinationErrorResponseStatusCode) GetResponse() GetDestinationErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *GetDestinationErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetDestinationErrorResponseStatusCode) SetResponse(val GetDestinationErrorResponse) {
+	s.Response = val
+}
+
+func (*GetDestinationErrorResponseStatusCode) getDestinationRes() {}
 
 // GetEventErrorResponse represents sum type.
 type GetEventErrorResponse struct {
@@ -63488,6 +66409,330 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*ListBrandingResponse) listBrandingRes() {}
 
+// ListDestinationsErrorResponse represents sum type.
+type ListDestinationsErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  ListDestinationsErrorResponseType
+	AuthScopeInsufficient AuthScopeInsufficient
+	AuthUnauthorized      AuthUnauthorized
+	DstAlreadyExists      DstAlreadyExists
+	DstNotFound           DstNotFound
+	DstPermissionDenied   DstPermissionDenied
+	Internal              Internal
+	NotImplemented        NotImplemented
+	ReqInvalid            ReqInvalid
+	Unavailable           Unavailable
+}
+
+// ListDestinationsErrorResponseType is oneOf type of ListDestinationsErrorResponse.
+type ListDestinationsErrorResponseType string
+
+// Possible values for ListDestinationsErrorResponseType.
+const (
+	AuthScopeInsufficientListDestinationsErrorResponse ListDestinationsErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedListDestinationsErrorResponse      ListDestinationsErrorResponseType = "auth.unauthorized"
+	DstAlreadyExistsListDestinationsErrorResponse      ListDestinationsErrorResponseType = "dst.already_exists"
+	DstNotFoundListDestinationsErrorResponse           ListDestinationsErrorResponseType = "dst.not_found"
+	DstPermissionDeniedListDestinationsErrorResponse   ListDestinationsErrorResponseType = "dst.permission_denied"
+	InternalListDestinationsErrorResponse              ListDestinationsErrorResponseType = "internal"
+	NotImplementedListDestinationsErrorResponse        ListDestinationsErrorResponseType = "not_implemented"
+	ReqInvalidListDestinationsErrorResponse            ListDestinationsErrorResponseType = "req.invalid"
+	UnavailableListDestinationsErrorResponse           ListDestinationsErrorResponseType = "unavailable"
+)
+
+// IsAuthScopeInsufficient reports whether ListDestinationsErrorResponse is AuthScopeInsufficient.
+func (s ListDestinationsErrorResponse) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListDestinationsErrorResponse
+}
+
+// IsAuthUnauthorized reports whether ListDestinationsErrorResponse is AuthUnauthorized.
+func (s ListDestinationsErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedListDestinationsErrorResponse
+}
+
+// IsDstAlreadyExists reports whether ListDestinationsErrorResponse is DstAlreadyExists.
+func (s ListDestinationsErrorResponse) IsDstAlreadyExists() bool {
+	return s.Type == DstAlreadyExistsListDestinationsErrorResponse
+}
+
+// IsDstNotFound reports whether ListDestinationsErrorResponse is DstNotFound.
+func (s ListDestinationsErrorResponse) IsDstNotFound() bool {
+	return s.Type == DstNotFoundListDestinationsErrorResponse
+}
+
+// IsDstPermissionDenied reports whether ListDestinationsErrorResponse is DstPermissionDenied.
+func (s ListDestinationsErrorResponse) IsDstPermissionDenied() bool {
+	return s.Type == DstPermissionDeniedListDestinationsErrorResponse
+}
+
+// IsInternal reports whether ListDestinationsErrorResponse is Internal.
+func (s ListDestinationsErrorResponse) IsInternal() bool {
+	return s.Type == InternalListDestinationsErrorResponse
+}
+
+// IsNotImplemented reports whether ListDestinationsErrorResponse is NotImplemented.
+func (s ListDestinationsErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedListDestinationsErrorResponse
+}
+
+// IsReqInvalid reports whether ListDestinationsErrorResponse is ReqInvalid.
+func (s ListDestinationsErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidListDestinationsErrorResponse
+}
+
+// IsUnavailable reports whether ListDestinationsErrorResponse is Unavailable.
+func (s ListDestinationsErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableListDestinationsErrorResponse
+}
+
+// SetAuthScopeInsufficient sets ListDestinationsErrorResponse to AuthScopeInsufficient.
+func (s *ListDestinationsErrorResponse) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListDestinationsErrorResponse
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListDestinationsErrorResponse is AuthScopeInsufficient.
+func (s ListDestinationsErrorResponse) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListDestinationsErrorResponse returns new ListDestinationsErrorResponse from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListDestinationsErrorResponse(v AuthScopeInsufficient) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetAuthUnauthorized sets ListDestinationsErrorResponse to AuthUnauthorized.
+func (s *ListDestinationsErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedListDestinationsErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if ListDestinationsErrorResponse is AuthUnauthorized.
+func (s ListDestinationsErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedListDestinationsErrorResponse returns new ListDestinationsErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedListDestinationsErrorResponse(v AuthUnauthorized) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetDstAlreadyExists sets ListDestinationsErrorResponse to DstAlreadyExists.
+func (s *ListDestinationsErrorResponse) SetDstAlreadyExists(v DstAlreadyExists) {
+	s.Type = DstAlreadyExistsListDestinationsErrorResponse
+	s.DstAlreadyExists = v
+}
+
+// GetDstAlreadyExists returns DstAlreadyExists and true boolean if ListDestinationsErrorResponse is DstAlreadyExists.
+func (s ListDestinationsErrorResponse) GetDstAlreadyExists() (v DstAlreadyExists, ok bool) {
+	if !s.IsDstAlreadyExists() {
+		return v, false
+	}
+	return s.DstAlreadyExists, true
+}
+
+// NewDstAlreadyExistsListDestinationsErrorResponse returns new ListDestinationsErrorResponse from DstAlreadyExists.
+func NewDstAlreadyExistsListDestinationsErrorResponse(v DstAlreadyExists) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetDstAlreadyExists(v)
+	return s
+}
+
+// SetDstNotFound sets ListDestinationsErrorResponse to DstNotFound.
+func (s *ListDestinationsErrorResponse) SetDstNotFound(v DstNotFound) {
+	s.Type = DstNotFoundListDestinationsErrorResponse
+	s.DstNotFound = v
+}
+
+// GetDstNotFound returns DstNotFound and true boolean if ListDestinationsErrorResponse is DstNotFound.
+func (s ListDestinationsErrorResponse) GetDstNotFound() (v DstNotFound, ok bool) {
+	if !s.IsDstNotFound() {
+		return v, false
+	}
+	return s.DstNotFound, true
+}
+
+// NewDstNotFoundListDestinationsErrorResponse returns new ListDestinationsErrorResponse from DstNotFound.
+func NewDstNotFoundListDestinationsErrorResponse(v DstNotFound) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetDstNotFound(v)
+	return s
+}
+
+// SetDstPermissionDenied sets ListDestinationsErrorResponse to DstPermissionDenied.
+func (s *ListDestinationsErrorResponse) SetDstPermissionDenied(v DstPermissionDenied) {
+	s.Type = DstPermissionDeniedListDestinationsErrorResponse
+	s.DstPermissionDenied = v
+}
+
+// GetDstPermissionDenied returns DstPermissionDenied and true boolean if ListDestinationsErrorResponse is DstPermissionDenied.
+func (s ListDestinationsErrorResponse) GetDstPermissionDenied() (v DstPermissionDenied, ok bool) {
+	if !s.IsDstPermissionDenied() {
+		return v, false
+	}
+	return s.DstPermissionDenied, true
+}
+
+// NewDstPermissionDeniedListDestinationsErrorResponse returns new ListDestinationsErrorResponse from DstPermissionDenied.
+func NewDstPermissionDeniedListDestinationsErrorResponse(v DstPermissionDenied) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetDstPermissionDenied(v)
+	return s
+}
+
+// SetInternal sets ListDestinationsErrorResponse to Internal.
+func (s *ListDestinationsErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalListDestinationsErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if ListDestinationsErrorResponse is Internal.
+func (s ListDestinationsErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalListDestinationsErrorResponse returns new ListDestinationsErrorResponse from Internal.
+func NewInternalListDestinationsErrorResponse(v Internal) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets ListDestinationsErrorResponse to NotImplemented.
+func (s *ListDestinationsErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedListDestinationsErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if ListDestinationsErrorResponse is NotImplemented.
+func (s ListDestinationsErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedListDestinationsErrorResponse returns new ListDestinationsErrorResponse from NotImplemented.
+func NewNotImplementedListDestinationsErrorResponse(v NotImplemented) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets ListDestinationsErrorResponse to ReqInvalid.
+func (s *ListDestinationsErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidListDestinationsErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if ListDestinationsErrorResponse is ReqInvalid.
+func (s ListDestinationsErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidListDestinationsErrorResponse returns new ListDestinationsErrorResponse from ReqInvalid.
+func NewReqInvalidListDestinationsErrorResponse(v ReqInvalid) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetUnavailable sets ListDestinationsErrorResponse to Unavailable.
+func (s *ListDestinationsErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableListDestinationsErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if ListDestinationsErrorResponse is Unavailable.
+func (s ListDestinationsErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableListDestinationsErrorResponse returns new ListDestinationsErrorResponse from Unavailable.
+func NewUnavailableListDestinationsErrorResponse(v Unavailable) ListDestinationsErrorResponse {
+	var s ListDestinationsErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// ListDestinationsErrorResponseStatusCode wraps ListDestinationsErrorResponse with StatusCode.
+type ListDestinationsErrorResponseStatusCode struct {
+	StatusCode int
+	Response   ListDestinationsErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ListDestinationsErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ListDestinationsErrorResponseStatusCode) GetResponse() ListDestinationsErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ListDestinationsErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ListDestinationsErrorResponseStatusCode) SetResponse(val ListDestinationsErrorResponse) {
+	s.Response = val
+}
+
+func (*ListDestinationsErrorResponseStatusCode) listDestinationsRes() {}
+
+// A page of a project's destinations, oldest first.
+// Ref: #
+type ListDestinationsResponse struct {
+	Destinations []Destination `json:"destinations"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetDestinations returns the value of Destinations.
+func (s *ListDestinationsResponse) GetDestinations() []Destination {
+	return s.Destinations
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *ListDestinationsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetDestinations sets the value of Destinations.
+func (s *ListDestinationsResponse) SetDestinations(val []Destination) {
+	s.Destinations = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *ListDestinationsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*ListDestinationsResponse) listDestinationsRes() {}
+
 type ListEventsBadRequest ErrorDetails
 
 func (*ListEventsBadRequest) listEventsRes() {}
@@ -75170,6 +78415,328 @@ func (o OptDeploymentCreatedEventDelegationType) Or(d DeploymentCreatedEventDele
 	return d
 }
 
+// NewOptDestinationCreatedEventDelegationType returns new OptDestinationCreatedEventDelegationType with value set to v.
+func NewOptDestinationCreatedEventDelegationType(v DestinationCreatedEventDelegationType) OptDestinationCreatedEventDelegationType {
+	return OptDestinationCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDestinationCreatedEventDelegationType is optional DestinationCreatedEventDelegationType.
+type OptDestinationCreatedEventDelegationType struct {
+	Value DestinationCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptDestinationCreatedEventDelegationType was set.
+func (o OptDestinationCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDestinationCreatedEventDelegationType) Reset() {
+	var v DestinationCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDestinationCreatedEventDelegationType) SetTo(v DestinationCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDestinationCreatedEventDelegationType) Get() (v DestinationCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDestinationCreatedEventDelegationType) Or(d DestinationCreatedEventDelegationType) DestinationCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDestinationDeletedEventDelegationType returns new OptDestinationDeletedEventDelegationType with value set to v.
+func NewOptDestinationDeletedEventDelegationType(v DestinationDeletedEventDelegationType) OptDestinationDeletedEventDelegationType {
+	return OptDestinationDeletedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDestinationDeletedEventDelegationType is optional DestinationDeletedEventDelegationType.
+type OptDestinationDeletedEventDelegationType struct {
+	Value DestinationDeletedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptDestinationDeletedEventDelegationType was set.
+func (o OptDestinationDeletedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDestinationDeletedEventDelegationType) Reset() {
+	var v DestinationDeletedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDestinationDeletedEventDelegationType) SetTo(v DestinationDeletedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDestinationDeletedEventDelegationType) Get() (v DestinationDeletedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDestinationDeletedEventDelegationType) Or(d DestinationDeletedEventDelegationType) DestinationDeletedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDstAlreadyExistsDetails returns new OptDstAlreadyExistsDetails with value set to v.
+func NewOptDstAlreadyExistsDetails(v DstAlreadyExistsDetails) OptDstAlreadyExistsDetails {
+	return OptDstAlreadyExistsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDstAlreadyExistsDetails is optional DstAlreadyExistsDetails.
+type OptDstAlreadyExistsDetails struct {
+	Value DstAlreadyExistsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDstAlreadyExistsDetails was set.
+func (o OptDstAlreadyExistsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDstAlreadyExistsDetails) Reset() {
+	var v DstAlreadyExistsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDstAlreadyExistsDetails) SetTo(v DstAlreadyExistsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDstAlreadyExistsDetails) Get() (v DstAlreadyExistsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDstAlreadyExistsDetails) Or(d DstAlreadyExistsDetails) DstAlreadyExistsDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDstInvalidDetails returns new OptDstInvalidDetails with value set to v.
+func NewOptDstInvalidDetails(v DstInvalidDetails) OptDstInvalidDetails {
+	return OptDstInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDstInvalidDetails is optional DstInvalidDetails.
+type OptDstInvalidDetails struct {
+	Value DstInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDstInvalidDetails was set.
+func (o OptDstInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDstInvalidDetails) Reset() {
+	var v DstInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDstInvalidDetails) SetTo(v DstInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDstInvalidDetails) Get() (v DstInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDstInvalidDetails) Or(d DstInvalidDetails) DstInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDstLimitDetails returns new OptDstLimitDetails with value set to v.
+func NewOptDstLimitDetails(v DstLimitDetails) OptDstLimitDetails {
+	return OptDstLimitDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDstLimitDetails is optional DstLimitDetails.
+type OptDstLimitDetails struct {
+	Value DstLimitDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDstLimitDetails was set.
+func (o OptDstLimitDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDstLimitDetails) Reset() {
+	var v DstLimitDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDstLimitDetails) SetTo(v DstLimitDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDstLimitDetails) Get() (v DstLimitDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDstLimitDetails) Or(d DstLimitDetails) DstLimitDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDstNotFoundDetails returns new OptDstNotFoundDetails with value set to v.
+func NewOptDstNotFoundDetails(v DstNotFoundDetails) OptDstNotFoundDetails {
+	return OptDstNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDstNotFoundDetails is optional DstNotFoundDetails.
+type OptDstNotFoundDetails struct {
+	Value DstNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDstNotFoundDetails was set.
+func (o OptDstNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDstNotFoundDetails) Reset() {
+	var v DstNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDstNotFoundDetails) SetTo(v DstNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDstNotFoundDetails) Get() (v DstNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDstNotFoundDetails) Or(d DstNotFoundDetails) DstNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDstPermissionDeniedDetails returns new OptDstPermissionDeniedDetails with value set to v.
+func NewOptDstPermissionDeniedDetails(v DstPermissionDeniedDetails) OptDstPermissionDeniedDetails {
+	return OptDstPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDstPermissionDeniedDetails is optional DstPermissionDeniedDetails.
+type OptDstPermissionDeniedDetails struct {
+	Value DstPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDstPermissionDeniedDetails was set.
+func (o OptDstPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDstPermissionDeniedDetails) Reset() {
+	var v DstPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDstPermissionDeniedDetails) SetTo(v DstPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDstPermissionDeniedDetails) Get() (v DstPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDstPermissionDeniedDetails) Or(d DstPermissionDeniedDetails) DstPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDuration returns new OptDuration with value set to v.
 func NewOptDuration(v ogenx.ISODuration) OptDuration {
 	return OptDuration{
@@ -82702,6 +86269,142 @@ func (o OptNilDeploymentCreatedEventActorType) Get() (v DeploymentCreatedEventAc
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilDeploymentCreatedEventActorType) Or(d DeploymentCreatedEventActorType) DeploymentCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilDestinationCreatedEventActorType returns new OptNilDestinationCreatedEventActorType with value set to v.
+func NewOptNilDestinationCreatedEventActorType(v DestinationCreatedEventActorType) OptNilDestinationCreatedEventActorType {
+	return OptNilDestinationCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilDestinationCreatedEventActorType is optional nullable DestinationCreatedEventActorType.
+type OptNilDestinationCreatedEventActorType struct {
+	Value DestinationCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilDestinationCreatedEventActorType was set.
+func (o OptNilDestinationCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilDestinationCreatedEventActorType) Reset() {
+	var v DestinationCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilDestinationCreatedEventActorType) SetTo(v DestinationCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilDestinationCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilDestinationCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v DestinationCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilDestinationCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilDestinationCreatedEventActorType) Get() (v DestinationCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilDestinationCreatedEventActorType) Or(d DestinationCreatedEventActorType) DestinationCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilDestinationDeletedEventActorType returns new OptNilDestinationDeletedEventActorType with value set to v.
+func NewOptNilDestinationDeletedEventActorType(v DestinationDeletedEventActorType) OptNilDestinationDeletedEventActorType {
+	return OptNilDestinationDeletedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilDestinationDeletedEventActorType is optional nullable DestinationDeletedEventActorType.
+type OptNilDestinationDeletedEventActorType struct {
+	Value DestinationDeletedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilDestinationDeletedEventActorType was set.
+func (o OptNilDestinationDeletedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilDestinationDeletedEventActorType) Reset() {
+	var v DestinationDeletedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilDestinationDeletedEventActorType) SetTo(v DestinationDeletedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilDestinationDeletedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilDestinationDeletedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v DestinationDeletedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilDestinationDeletedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilDestinationDeletedEventActorType) Get() (v DestinationDeletedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilDestinationDeletedEventActorType) Or(d DestinationDeletedEventActorType) DestinationDeletedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -134857,6 +138560,8 @@ func (*WebhookDelivered) brandingCreatedRes()                {}
 func (*WebhookDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookDelivered) claimCompletedRes()                 {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
+func (*WebhookDelivered) destinationCreatedRes()             {}
+func (*WebhookDelivered) destinationDeletedRes()             {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookDelivered) flowdefCreatedRes()                 {}
@@ -134941,6 +138646,8 @@ func (*WebhookNotDelivered) brandingCreatedRes()                {}
 func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookNotDelivered) claimCompletedRes()                 {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}
+func (*WebhookNotDelivered) destinationCreatedRes()             {}
+func (*WebhookNotDelivered) destinationDeletedRes()             {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookNotDelivered) flowdefCreatedRes()                 {}
