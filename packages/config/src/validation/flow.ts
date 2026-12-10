@@ -937,6 +937,22 @@ function validateAgainstSchema(def: FlowDef, schema: object): FlowValidationIssu
     }
   }
 
+  // SSO enablement (validateSSOProvidersEnabled): sso_providers is
+  // step-shaped, so the per-field check never sees it either.
+  if (!authMethodEnabled(raw, "sso")) {
+    for (const step of def.steps) {
+      if (step.ssoProviderCount > 0) {
+        issues.push(
+          error(
+            "sso/flow-enables-sso",
+            `step ${q(step.name)}: offers sso_providers but "sso" is not an enabled authentication method`,
+            step.name,
+          ),
+        );
+      }
+    }
+  }
+
   if (resolutionFailed) {
     return issues;
   }

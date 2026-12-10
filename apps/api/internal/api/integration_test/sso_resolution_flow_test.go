@@ -42,6 +42,7 @@ func newSSOResolutionFixture(t *testing.T, connection api.IdpConnection) *ssoRes
 	t.Helper()
 	f := newIdpFixture(t)
 	created := f.create(t, connection)
+	f.enableSSO(t)
 	helpers.ApplyFlowDefinition(t, f.client, f.projectID(), ssoLoginFlowDefinition(defaultSchemaURL()))
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 		ProjectID: f.project.ID,
@@ -139,7 +140,7 @@ func (f *ssoResolutionFixture) publishRevisionedSchema(t *testing.T, n int) stri
 		"objectType":     ssoRevisionedObjectType,
 		"type":           "object",
 		"x-identifier":   "email",
-		"x-auth-methods": map[string]any{"password": map[string]any{"enabled": true}},
+		"x-auth-methods": map[string]any{"password": map[string]any{"enabled": true}, "sso": map[string]any{"enabled": true, "providers": []string{"google"}}},
 		"properties":     properties,
 	})
 	require.NoError(t, err)
@@ -583,7 +584,7 @@ func TestSSOResolutionAutoCreateCreatesUserAndLinkAtomically(t *testing.T) {
 
 	user, err := f.userByEmail(t, email)
 	require.NoError(t, err)
-	assert.Equal(t, defaultSchemaURL(), user.SchemaURL)
+	assert.Equal(t, ssoHumanUserSchemaURL, user.SchemaURL)
 	link, err := f.linkFor(t, "sub-new")
 	require.NoError(t, err)
 	assert.Equal(t, user.ID, link.UserID)
