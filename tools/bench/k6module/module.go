@@ -113,10 +113,10 @@ func (m *ModuleInstance) fail(op string, err error) error {
 	tm.SetTag("status_class", oe.StatusClass())
 	tm.SetTag("code", oe.Code)
 	metrics.PushIfNotDone(m.vu.Context(), st.Samples, metrics.Sample{
-		TimeSeries: metrics.TimeSeries{Metric: m.root.errors, Tags: tm.Tags},
-		Time:       time.Now(),
-		Metadata:   tm.Metadata,
-		Value:      1,
+		Metric: m.root.errors, Tags: tm.Tags,
+		Time:     time.Now(),
+		Metadata: tm.Metadata,
+		Value:    1,
 	})
 	return oe
 }

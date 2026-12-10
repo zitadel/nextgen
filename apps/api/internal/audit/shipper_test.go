@@ -250,7 +250,7 @@ func TestShipper_DrainsMultiplePagesInOneTick(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	events := make([]*domain.Event, 0, 150)
-	for i := 0; i < 150; i++ {
+	for i := range 150 {
 		events = append(events, &domain.Event{
 			ProjectID: "proj_a",
 			ID:        fmt.Sprintf("evt_%03d", i),

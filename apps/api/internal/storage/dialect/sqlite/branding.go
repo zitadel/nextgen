@@ -19,7 +19,7 @@ const (
 type brandingStatements struct{ statement }
 
 func newBrandingStatements(client queryExecutor) brandingStatements {
-	return brandingStatements{statement: statement{client: client}}
+	return brandingStatements{client: client}
 }
 
 // CreateBranding implements [service.BrandingStatements].

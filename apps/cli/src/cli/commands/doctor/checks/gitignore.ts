@@ -1,9 +1,8 @@
-import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
 import { errorMessage } from "@/lib/errors";
-import { isErrno } from "@/lib/errno";
+import { File, Folder } from "@/lib/folder";
 
 import type { CheckContext, CheckOutcome, SanityCheck } from "./types";
 import { Project, type GitignoreRule } from "@/lib/project";
@@ -41,8 +40,7 @@ export class GitignoreCheck implements SanityCheck {
    * and holds no value, so a repair never puts a secret within git's reach.
    */
   async fix(ctx: CheckContext): Promise<void> {
-    const path = join(ctx.cwd, this.path);
-    const existing = (await readText(path)) ?? "";
+    const existing = (await File.of(join(ctx.cwd, this.path)).readIfExists()) ?? "";
     const safe = await holdsNamesOnly(ctx.cwd, Project.gitignore().rules);
     const missing = Project.gitignore(
       Project.gitignore().rules.filter((rule) => {
@@ -53,12 +51,12 @@ export class GitignoreCheck implements SanityCheck {
       return;
     }
     const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
-    await writeFile(path, `${existing}${prefix}${missing.join("\n")}\n`);
+    await Folder.of(ctx.cwd).writeText(this.path, `${existing}${prefix}${missing.join("\n")}\n`);
   }
 
   private async evaluate(ctx: CheckContext): Promise<CheckOutcome> {
     const base = { name: this.name, path: this.path };
-    const text = await readText(join(ctx.cwd, this.path));
+    const text = await File.of(join(ctx.cwd, this.path)).readIfExists();
     if (text === undefined) {
       return {
         ...base,
@@ -121,7 +119,7 @@ async function holdsNamesOnly(cwd: string, rules: ReadonlyArray<GitignoreRule>):
         return !rule.ignored;
       })
       .map((rule) => {
-        return readText(join(cwd, rule.path));
+        return File.of(join(cwd, rule.path)).readIfExists();
       }),
   );
   return kept.every((text) => {
@@ -131,14 +129,5 @@ async function holdsNamesOnly(cwd: string, rules: ReadonlyArray<GitignoreRule>):
         return value === "";
       })
     );
-  });
-}
-
-async function readText(path: string): Promise<string | undefined> {
-  return readFile(path, "utf8").catch((error: unknown) => {
-    if (isErrno(error, "ENOENT")) {
-      return undefined;
-    }
-    throw error;
   });
 }

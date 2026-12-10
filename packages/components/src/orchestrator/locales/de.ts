@@ -192,6 +192,20 @@ export const de: Locale = {
   "passkey-first.action.passkey": "Weiter mit Passkey",
   "passkey-first.action.email_fallback": "Auf andere Weise anmelden",
 
+  // --- Step: passkey (nach dem Passwort im Preset password-passkey) ---
+  "passkey.title": "Weiter mit Passkey",
+  "passkey.description": "Verwende deinen Passkey oder erstelle einen für dieses Konto",
+  "passkey.action.passkey": "Passkey verwenden",
+  "passkey.action.passkey_register": "Passkey erstellen",
+  "passkey.action.skip": "Jetzt überspringen",
+
+  // --- Step: register-passkey (nach dem Passwort bei der Registrierung) ---
+  "register-passkey.title": "Passkey einrichten",
+  "register-passkey.description":
+    "Melde dich nächstes Mal schneller mit einem Passkey auf diesem Gerät an",
+  "register-passkey.action.passkey_register": "Passkey erstellen",
+  "register-passkey.action.skip": "Jetzt überspringen",
+
   // --- Passwort-Wiederherstellung ---
   "recover.title": "E-Mail prüfen",
   "recover.description":
