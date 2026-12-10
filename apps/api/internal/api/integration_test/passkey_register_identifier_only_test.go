@@ -58,12 +58,7 @@ func TestPasskeyRegisterAfterIdentifierOnlyIsRefused(t *testing.T) {
 
 	// The definition validates today: passkey is enabled on the default
 	// schema, and nothing restricts where passkey_register may appear.
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: identifierThenPasskeyRegisterFlowDefinition(schemaURL),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), identifierThenPasskeyRegisterFlowDefinition(schemaURL))
 
 	deployPrimary(t, project.ID)
 	createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{

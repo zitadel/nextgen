@@ -191,8 +191,9 @@ func TestHandlerAuthzGatePropagatesResourceAccessErrors(t *testing.T) {
 			"domain.ErrBrandingNotFound",
 			"domain.ErrBrandingPermissionDenied",
 		},
-		"Handler.PublishBranding": {
-			"domain.ErrBrandingPermissionDenied",
+		"Handler.ApplyLoginConfig": {
+			"domain.ErrReleasePermissionDenied",
+			"domain.ErrReleaseProjectNotFound",
 		},
 		"Handler.QueryUsers": {
 			"domain.ErrUserNotFound",

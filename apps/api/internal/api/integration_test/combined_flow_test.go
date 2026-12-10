@@ -34,12 +34,7 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: combinedPasswordFlowDefinition(schemaURL),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), combinedPasswordFlowDefinition(schemaURL))
 
 	deployPrimary(t, project.ID)
 	createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
@@ -205,12 +200,7 @@ func TestPurposeNavRotatesAuthAttempt(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: purposeNavFlowDefinition(schemaURL),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), purposeNavFlowDefinition(schemaURL))
 
 	const (
 		email    = "purpose-nav@example.com"
@@ -329,12 +319,7 @@ func TestBackToIdentifierRotatesAuthAttempt(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
-		FlowDefinition: purposeNavFlowDefinition(schemaURL),
-	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), purposeNavFlowDefinition(schemaURL))
 
 	const (
 		email    = "back-to-identifier@example.com"

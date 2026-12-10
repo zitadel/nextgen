@@ -1,12 +1,9 @@
 # Flow Definition Examples
 
-Working examples of flow definitions accepted by `POST /flow_definitions`. Each
-example exercises a different slice of the engine's currently supported
-capabilities, ordered from minimal to combined.
-
-Examples are templates: `${PROJECT_ID}` is substituted at the point of use (see
-`embed.go` for the in-tree substitution helper). Each names its user schema by
-`objectType`, `human-user`.
+Working examples of flow definitions, each one entry of `flow_definitions` in
+a login config set with `applyLoginConfig`. Each example exercises a different
+slice of the engine's currently supported capabilities, ordered from minimal to
+combined. Each names its user schema by `objectType`, `human-user`.
 
 For the engine's capability surface, see
 [`docs/design/flowengine/capabilities.md`](../../../../../../../docs/design/flowengine/capabilities.md).
@@ -25,15 +22,8 @@ For the shape and validation rules, see
 | [06](./06-combined-password-passkey/) | `login` + `register` | password, passkey | Both methods on both purposes plus post-signup passkey upsell. |
 
 The server's embedded default project flow is
-`packages/config/defaults/default-login.json` (via `embed.go`) — that file is
-the authority for the default flow's shape. The
-`default-login-flow-definition.json` at the root of this folder is a separate
-copy that `POST /flow_definitions` still publishes as its `defaultLoginFlow`
-OpenAPI example (`externalValue` in `../methods.yaml`); it mirrors example 06
-but uses terminal `show`, differs from the embedded default, and — unlike the
-numbered examples — is not covered by `TestExampleFlowDefinitions`, so treat
-it as illustrative only. Repointing the OpenAPI example at the authoritative
-default (or bringing this copy under the test) is a tracked follow-up.
+`packages/config/defaults/default-login.json` (via `embed.go`); that file is
+the authority for the default flow's shape.
 
 ## Reading a definition
 

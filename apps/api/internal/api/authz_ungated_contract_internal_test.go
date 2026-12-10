@@ -135,8 +135,7 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"GetDecision":     {classAPIClient, "the API's client authenticates in the decision's project; another API's client reads not found (TestDecisionService_GetDecisionForStrangers)"},
 	"ReportOutcome":   {classAPIClient, "as GetDecision"},
 
-	"PublishApplication": {classNotImplemented, "answers 501"},
-	"GetApplication":     {classNotImplemented, "answers 501"},
+	"GetApplication": {classNotImplemented, "answers 501"},
 }
 
 // ungatedClasses maps each ungated operation to the classes it is listed in.

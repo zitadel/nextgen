@@ -228,7 +228,8 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithInvitationService(h.EnsureInvitationService(t)).
 			WithTeamConnections(h.EnsureTeamConnectionService(t)).
 			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
-			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t))
+			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).
+			WithLiveConfig(h.EnsureLiveConfigService(t))
 	}
 	return h.handler.value
 }

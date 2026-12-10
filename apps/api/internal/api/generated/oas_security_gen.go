@@ -96,9 +96,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"release.write",
 		"deployment.write",
 	},
-	BuildReleaseOperation: []string{
-		"release.write",
-	},
 	CancelInvitationOperation: []string{
 		"grant.delete",
 	},
@@ -114,9 +111,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateAuthAttemptHandoffOperation: []string{
 		"auth_attempt.write",
 	},
-	CreateDeploymentOperation: []string{
-		"deployment.write",
-	},
 	CreateGrantOperation: []string{
 		"grant.create",
 	},
@@ -131,9 +125,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	CreateProjectClaimOperation: []string{
 		"project.write",
-	},
-	CreateReleaseOperation: []string{
-		"release.write",
 	},
 	CreateSessionOperation: []string{
 		"session.write",
@@ -183,9 +174,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetBrandingOperation: []string{
 		"branding.read",
 	},
-	GetDeploymentOperation: []string{
-		"deployment.read",
-	},
 	GetEventOperation: []string{
 		"events.read",
 	},
@@ -231,9 +219,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetProjectClaimStatusOperation: []string{
 		"project.write",
 	},
-	GetReleaseOperation: []string{
-		"release.read",
-	},
 	GetSchemaOperation: []string{
 		"schema.read",
 	},
@@ -257,13 +242,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListBrandingOperation: []string{
 		"branding.read",
-	},
-	ListDeploymentVariablesOperation: []string{
-		"deployment.read",
-		"variable.read",
-	},
-	ListDeploymentsOperation: []string{
-		"deployment.read",
 	},
 	ListEventsOperation: []string{
 		"events.read",
@@ -307,12 +285,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListProjectMembersOperation: []string{
 		"project.write",
 	},
-	ListProjectPreviewsOperation: []string{
-		"deployment.read",
-	},
-	ListReleasesOperation: []string{
-		"release.read",
-	},
 	ListSchemasOperation: []string{
 		"schema.read",
 	},
@@ -331,24 +303,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	LookupInvitationOperation: []string{
 		"grant.read",
-	},
-	PublishApplicationOperation: []string{
-		"application.write",
-	},
-	PublishBrandingOperation: []string{
-		"branding.write",
-	},
-	PublishFlowDefinitionOperation: []string{
-		"flow_definition.write",
-	},
-	PublishIdpOperation: []string{
-		"idp.write",
-	},
-	PublishPolicyOperation: []string{
-		"policy.write",
-	},
-	PublishSchemaOperation: []string{
-		"schema.write",
 	},
 	QueryApplicationsOperation: []string{
 		"application.read",
@@ -377,23 +331,14 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RemoveProjectOriginOperation: []string{
 		"origin.delete",
 	},
-	RemoveProjectPreviewOperation: []string{
-		"deployment.write",
-	},
 	RevokeMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.delete",
-	},
-	RevokeReleaseOperation: []string{
-		"release.write",
 	},
 	RevokeSessionOperation: []string{
 		"session.delete",
 	},
 	RevokeUserConsentsOperation: []string{
 		"user.write",
-	},
-	RollbackDeploymentOperation: []string{
-		"deployment.write",
 	},
 	RotateApplicationClientSecretOperation: []string{
 		"application.write",
@@ -459,7 +404,6 @@ var operationRolesSessionCookie = map[string][]string{
 	AddProjectOriginOperation:            []string{},
 	CancelInvitationOperation:            []string{},
 	CompleteProjectClaimOperation:        []string{},
-	CreateDeploymentOperation:            []string{},
 	CreateGrantOperation:                 []string{},
 	CreateInvitationOperation:            []string{},
 	CreateMyPersonalAccessTokenOperation: []string{},
@@ -473,7 +417,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetApplicationOperation:              []string{},
 	GetApplicationRevisionOperation:      []string{},
 	GetBrandingOperation:                 []string{},
-	GetDeploymentOperation:               []string{},
 	GetEventOperation:                    []string{},
 	GetFlowDefinitionOperation:           []string{},
 	GetGrantOperation:                    []string{},
@@ -490,7 +433,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPolicyOperation:                   []string{},
 	GetPolicyRevisionOperation:           []string{},
 	GetProjectOperation:                  []string{},
-	GetReleaseOperation:                  []string{},
 	GetSchemaOperation:                   []string{},
 	GetTeamOperation:                     []string{},
 	GetTeamConnectionOperation:           []string{},
@@ -498,7 +440,6 @@ var operationRolesSessionCookie = map[string][]string{
 	GetUserPasswordStateOperation:        []string{},
 	GetVariableOperation:                 []string{},
 	ListBrandingOperation:                []string{},
-	ListDeploymentsOperation:             []string{},
 	ListEventsOperation:                  []string{},
 	ListFlowDefinitionsOperation:         []string{},
 	ListInvitationsOperation:             []string{},
@@ -512,7 +453,6 @@ var operationRolesSessionCookie = map[string][]string{
 	ListPoliciesOperation:                []string{},
 	ListPolicyRevisionsOperation:         []string{},
 	ListProjectMembersOperation:          []string{},
-	ListReleasesOperation:                []string{},
 	ListSchemasOperation:                 []string{},
 	ListUserIdentityLinksOperation:       []string{},
 	ListUserPasskeysOperation:            []string{},
@@ -530,8 +470,6 @@ var operationRolesSessionCookie = map[string][]string{
 	RevokeMyConsentsOperation:            []string{},
 	RevokeMyPersonalAccessTokenOperation: []string{},
 	RevokeMySessionOperation:             []string{},
-	RevokeReleaseOperation:               []string{},
-	RollbackDeploymentOperation:          []string{},
 	SearchOperation:                      []string{},
 	SetTeamConnectionOperation:           []string{},
 	UpdateMyUserOperation:                []string{},

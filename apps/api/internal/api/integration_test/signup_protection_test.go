@@ -38,9 +38,7 @@ func TestSignupProofRequiredAndCompletedCookieRejected(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: combinedPasswordFlowDefinition(defaultSchemaURL())})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, def)
+	helpers.ApplyFlowDefinition(t, client, api.ProjectID(project.ID), combinedPasswordFlowDefinition(defaultSchemaURL()))
 	deployPrimary(t, project.ID)
 	// Start at sign-in: the submits that switch to signup must announce the gate.
 	started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{ProjectID: api.ProjectID(project.ID), Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{})

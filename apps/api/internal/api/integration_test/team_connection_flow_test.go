@@ -139,12 +139,9 @@ func newTeamSSOFixture(t *testing.T) *teamSSOFixture {
 func newTeamSSOFixtureWithSchema(t *testing.T, schema func(idpFixture) string) *teamSSOFixture {
 	t.Helper()
 	f := newIdpFixture(t)
-	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
-		FlowDefinition: teamSSOLoginFlowDefinition(schema(f)),
+	helpers.ApplyLoginConfig(t, f.client, f.projectID(), api.ConfigurationBundle{
+		FlowDefinitions: []api.FlowDefinition{teamSSOLoginFlowDefinition(schema(f))},
 	})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 		ProjectID: f.project.ID,
 		Name:      "Acme " + helpers.RandString(6),

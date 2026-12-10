@@ -1,4 +1,4 @@
-import type { PublishApplicationBodyApplication } from "@zitadel/api/generated/model";
+import type { ApplyLoginConfigBodySetApplicationsItem } from "@zitadel/api/generated/model";
 
 /** The application presets, by name. */
 export const APPLICATION_PRESETS = ["web"] as const;
@@ -8,8 +8,7 @@ export const APPLICATION_PRESETS = ["web"] as const;
  * with the authorization code grant. The preset is only a starting point for
  * the caller to edit: it is not stored, and nothing remembers which preset made
  * a document. It leaves out `client_id` and the client secret because whoever
- * writes the document supplies them: through `POST /applications` the server
- * generates the id of a new client and issues its first secret. It also leaves
+ * writes the document supplies them: a login config sets both. It also leaves
  * out `refresh_token`, `first_party` and a client `name`, which the developer
  * adds when wanted. It drops duplicate redirect URIs. The schema and the server
  * validate the inputs.
@@ -22,7 +21,7 @@ export function webApplication({
   slug: string;
   name: string;
   redirectUris: [string, ...string[]];
-}): PublishApplicationBodyApplication {
+}): ApplyLoginConfigBodySetApplicationsItem {
   return {
     slug,
     name,

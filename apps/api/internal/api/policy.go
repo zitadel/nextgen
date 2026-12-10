@@ -20,28 +20,6 @@ func (h *Handler) WithPolicyService(s *service.PolicyService) *Handler {
 	return h
 }
 
-func (h *Handler) PublishPolicy(ctx context.Context, req api.PublishPolicyRequest, params api.PublishPolicyParams) (api.PublishPolicyRes, error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), policyAccess, opWrite); err != nil {
-		return nil, err
-	}
-	if h.policyService == nil {
-		return nil, domain.ErrInternal(errors.New("policy service not configured"))
-	}
-	name, config, err := fromAPIPublishPolicy(req)
-	if err != nil {
-		return nil, err
-	}
-	entity, err := h.policyService.Publish(ctx, service.PublishPolicyInput{
-		ProjectID: string(params.ProjectID),
-		Name:      name,
-		Config:    config,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return toAPIPolicy(entity)
-}
-
 // EvaluatePolicy is a dry run: it reads and writes nothing of the project,
 // but still needs read access to it, as the policy reads do.
 func (h *Handler) EvaluatePolicy(ctx context.Context, req api.EvaluatePolicyRequest, params api.EvaluatePolicyParams) (api.EvaluatePolicyRes, error) {
@@ -154,24 +132,6 @@ func (h *Handler) ListPolicyRevisions(ctx context.Context, params api.ListPolicy
 		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(result.NextPageToken))
 	}
 	return resp, nil
-}
-
-// fromAPIPublishPolicy reads the policy name and its settings from the typed
-// request. A setting left out stays out of the map: it is off, not zero.
-func fromAPIPublishPolicy(req api.PublishPolicyRequest) (string, map[string]any, error) {
-	switch req.Type {
-	case api.ClientAdmitPolicyInputPublishPolicyRequest:
-		in := req.ClientAdmitPolicyInput
-		return string(in.Policy), fromAPIClientAdmitConfig(in.Config), nil
-	case api.PasswordSetPolicyInputPublishPolicyRequest:
-		in := req.PasswordSetPolicyInput
-		return string(in.Policy), fromAPIPasswordSetConfig(in.Config), nil
-	case api.UserCreatePolicyInputPublishPolicyRequest:
-		in := req.UserCreatePolicyInput
-		return string(in.Policy), fromAPIUserCreateConfig(in.Config), nil
-	default:
-		return "", nil, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: unknown policy")
-	}
 }
 
 func fromAPIEvaluatePolicy(req api.EvaluatePolicyRequest) (service.EvaluatePolicyInput, error) {

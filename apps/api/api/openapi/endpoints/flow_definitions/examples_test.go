@@ -3,10 +3,8 @@ package flow_definitions
 import (
 	"embed"
 	"encoding/json"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/ianlancetaylor/jsonschema"
@@ -14,6 +12,7 @@ import (
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/domain"
+	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
 )
 
 //go:embed examples/*/flow-definition.json
@@ -76,30 +75,24 @@ func TestExampleFlowDefinitions(t *testing.T) {
 			raw, err := exampleFlowDefinitions.ReadFile(ex.path)
 			require.NoError(t, err)
 
-			content := string(raw)
-			content = strings.ReplaceAll(content, "${PROJECT_ID}", projectID)
+			definition := api.FlowDefinition{}
+			require.NoError(t, definition.UnmarshalJSON(raw), "decode")
+			require.NoError(t, definition.Validate(), "api validate")
 
-			req := &api.CreateFlowDefinitionRequest{}
-			require.NoError(t, req.UnmarshalJSON([]byte(content)), "decode")
-			require.NoError(t, req.Validate(), "api validate")
-
-			purposes, err := domain.FlowDefinitionPurposesFromStrings(req.FlowDefinition.GetPurposes())
+			purposes, err := domain.FlowDefinitionPurposesFromStrings(definition.GetPurposes())
 			require.NoError(t, err)
 
-			steps, err := StepsFromAPI(req.FlowDefinition.GetSteps())
+			steps, err := StepsFromAPI(definition.GetSteps())
 			require.NoError(t, err)
-
-			schemaURI := url.URL(req.GetSchemaURI().Value)
-			userSchemaRef := req.FlowDefinition.GetUserSchema()
 
 			flowDef, err := domain.NewFlowDefinition(
 				"",
 				projectID,
-				req.FlowDefinition.GetName(),
-				schemaURI.String(),
-				userSchemaRef,
+				definition.GetName(),
+				configdefaults.DefaultFlowSchemaURI,
+				definition.GetUserSchema(),
 				purposes,
-				AudienceFromAPI(req.FlowDefinition.GetAudience()),
+				AudienceFromAPI(definition.GetAudience()),
 				steps,
 			)
 			require.NoError(t, err, "domain NewFlowDefinition")

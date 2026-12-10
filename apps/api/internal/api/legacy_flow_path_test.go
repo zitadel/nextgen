@@ -316,3 +316,19 @@ func TestLegacyFlowPathDeprecationHeaders(t *testing.T) {
 	assert.Equal(t, `<https://preview.zitadel.com/docs/reference/api/flows>; rel="deprecation"; type="text/html"`, legacyFlowPathLink)
 	assert.True(t, rootPathDeprecatedSince.Before(legacyFlowPathDeprecatedSince), "the root alias's date is the earlier one a response at the root keeps")
 }
+
+// admitAll lets every request through its security requirement, so a test
+// reaches the operation's handler.
+type admitAll struct{}
+
+func (admitAll) HandleOAuth2(ctx context.Context, _ api.OperationName, _ api.OAuth2) (context.Context, error) {
+	return ctx, nil
+}
+
+func (admitAll) HandleSessionCookie(ctx context.Context, _ api.OperationName, _ api.SessionCookie) (context.Context, error) {
+	return ctx, nil
+}
+
+func (admitAll) HandleClientBasic(ctx context.Context, _ api.OperationName, _ api.ClientBasic) (context.Context, error) {
+	return ctx, nil
+}

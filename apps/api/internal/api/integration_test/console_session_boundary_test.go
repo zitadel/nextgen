@@ -68,13 +68,10 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 	require.NotEmpty(t, flows.FlowDefinitions)
 	flowID := flows.FlowDefinitions[0].ID
 
-	created, err := otherSecret.PublishBranding(t.Context(), &api.Branding{
-		Layout: api.NewOptBrandingLayout(api.BrandingLayoutSplit),
-	}, api.PublishBrandingParams{ProjectID: api.ProjectID(other.ID)})
-	require.NoError(t, err)
-	revision, ok := created.(*api.BrandingRevisionResponse)
-	require.True(t, ok, helpers.MustMarshal(t, created))
-	brandingID := revision.ID
+	applied := helpers.ApplyLoginConfig(t, otherSecret, api.ProjectID(other.ID), api.ConfigurationBundle{
+		Branding: api.NewOptBranding(api.Branding{Layout: api.NewOptBrandingLayout(api.BrandingLayoutSplit)}),
+	})
+	brandingID := helpers.LiveRevision(t, applied, api.ReleasePointerKindBranding, "default")
 
 	proj, noProj := other.ID, unknownLike(other.ID)
 	grantBody := `{"principal_type":"user","principal_id":"` + strangerID + `","relation":"viewer"}`
