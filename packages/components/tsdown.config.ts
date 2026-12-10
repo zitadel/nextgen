@@ -157,7 +157,8 @@ export default defineConfig([
   },
 
   standalone("standalone", "src/index.ts"),
-  // `<zl-passkey>` alone, for a page that renders its own form: the Go login
-  // SDK embeds this file (packages/go/login).
+  // `<zl-passkey>` alone, for a page that renders its own form. Not an npm
+  // entry point: the Go login SDK's generator reads this file from dist/, and
+  // nothing imports it through the package.
   standalone("passkey-standalone", "src/passkey-standalone.ts"),
 ]);

@@ -62,7 +62,6 @@
       "import": "./dist/avatar.mjs"
     },
     "./avatar.css": "./dist/avatar.css",
-    "./passkey-standalone": "./dist/passkey-standalone.mjs",
     "./events": {
       "types": "./dist/events.d.mts",
       "import": "./dist/events.mjs"
@@ -88,7 +87,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown && attw --pack . --profile=esm-only --no-emoji --no-summary --exclude-entrypoints ./avatar.css ./passkey-standalone",
+    "build": "tsdown && attw --pack . --profile=esm-only --no-emoji --no-summary --exclude-entrypoints=./avatar.css",
     "cem": "cem analyze",
     "test": "playwright install chromium && node ../../scripts/task-guard.mjs --retries 3 -- vitest run --coverage",
     "test:browser": "vitest run --project browser",
