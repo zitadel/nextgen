@@ -334,7 +334,7 @@ describe("verifyJwt with a JWKS outside the issuer", () => {
     ).not.toBeNull();
     expect(await verifyJwt(sign(freshIssuer(), "k1", "RS256", rsa.privateKey), options)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${backChannel}/jwks`);
+    expect((fetchMock.mock.calls[0] as unknown[] | undefined)?.[0]).toBe(`${backChannel}/jwks`);
   });
 
   it("accepts only the issuer URL without additional issuers", async () => {
