@@ -232374,6 +232374,22 @@ func (s VouchFlowErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ClaimProjectStoppedVouchFlowErrorResponse:
+		e.FieldStart("code")
+		e.Str("claim.project_stopped")
+		{
+			s := s.ClaimProjectStopped
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ClientdocInvalidVouchFlowErrorResponse:
 		e.FieldStart("code")
 		e.Str("clientdoc.invalid")
@@ -233099,6 +233115,9 @@ func (s *VouchFlowErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedVouchFlowErrorResponse
 					found = true
+				case "claim.project_stopped":
+					s.Type = ClaimProjectStoppedVouchFlowErrorResponse
+					found = true
 				case "clientdoc.invalid":
 					s.Type = ClientdocInvalidVouchFlowErrorResponse
 					found = true
@@ -233273,6 +233292,10 @@ func (s *VouchFlowErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedVouchFlowErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case ClaimProjectStoppedVouchFlowErrorResponse:
+		if err := s.ClaimProjectStopped.Decode(d); err != nil {
 			return err
 		}
 	case ClientdocInvalidVouchFlowErrorResponse:

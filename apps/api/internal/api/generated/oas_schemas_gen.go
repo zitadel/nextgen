@@ -160308,6 +160308,7 @@ type VouchFlowErrorResponse struct {
 	AttNotFound              AttNotFound
 	AuthreqCodeNotIssued     AuthreqCodeNotIssued
 	AuthUnauthorized         AuthUnauthorized
+	ClaimProjectStopped      ClaimProjectStopped
 	ClientdocInvalid         ClientdocInvalid
 	ClientdocNotAdmitted     ClientdocNotAdmitted
 	ClientdocUnavailable     ClientdocUnavailable
@@ -160366,6 +160367,7 @@ const (
 	AttNotFoundVouchFlowErrorResponse              VouchFlowErrorResponseType = "att.not_found"
 	AuthreqCodeNotIssuedVouchFlowErrorResponse     VouchFlowErrorResponseType = "authreq.code_not_issued"
 	AuthUnauthorizedVouchFlowErrorResponse         VouchFlowErrorResponseType = "auth.unauthorized"
+	ClaimProjectStoppedVouchFlowErrorResponse      VouchFlowErrorResponseType = "claim.project_stopped"
 	ClientdocInvalidVouchFlowErrorResponse         VouchFlowErrorResponseType = "clientdoc.invalid"
 	ClientdocNotAdmittedVouchFlowErrorResponse     VouchFlowErrorResponseType = "clientdoc.not_admitted"
 	ClientdocUnavailableVouchFlowErrorResponse     VouchFlowErrorResponseType = "clientdoc.unavailable"
@@ -160453,6 +160455,11 @@ func (s VouchFlowErrorResponse) IsAuthreqCodeNotIssued() bool {
 // IsAuthUnauthorized reports whether VouchFlowErrorResponse is AuthUnauthorized.
 func (s VouchFlowErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedVouchFlowErrorResponse
+}
+
+// IsClaimProjectStopped reports whether VouchFlowErrorResponse is ClaimProjectStopped.
+func (s VouchFlowErrorResponse) IsClaimProjectStopped() bool {
+	return s.Type == ClaimProjectStoppedVouchFlowErrorResponse
 }
 
 // IsClientdocInvalid reports whether VouchFlowErrorResponse is ClientdocInvalid.
@@ -160849,6 +160856,27 @@ func (s VouchFlowErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bo
 func NewAuthUnauthorizedVouchFlowErrorResponse(v AuthUnauthorized) VouchFlowErrorResponse {
 	var s VouchFlowErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetClaimProjectStopped sets VouchFlowErrorResponse to ClaimProjectStopped.
+func (s *VouchFlowErrorResponse) SetClaimProjectStopped(v ClaimProjectStopped) {
+	s.Type = ClaimProjectStoppedVouchFlowErrorResponse
+	s.ClaimProjectStopped = v
+}
+
+// GetClaimProjectStopped returns ClaimProjectStopped and true boolean if VouchFlowErrorResponse is ClaimProjectStopped.
+func (s VouchFlowErrorResponse) GetClaimProjectStopped() (v ClaimProjectStopped, ok bool) {
+	if !s.IsClaimProjectStopped() {
+		return v, false
+	}
+	return s.ClaimProjectStopped, true
+}
+
+// NewClaimProjectStoppedVouchFlowErrorResponse returns new VouchFlowErrorResponse from ClaimProjectStopped.
+func NewClaimProjectStoppedVouchFlowErrorResponse(v ClaimProjectStopped) VouchFlowErrorResponse {
+	var s VouchFlowErrorResponse
+	s.SetClaimProjectStopped(v)
 	return s
 }
 
