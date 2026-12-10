@@ -389,6 +389,8 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `.env.local` and the other secret `.env*` files are written owner-only
   (`0600`). A project file that is a named pipe or a device is refused as
   `E_VALIDATION` with `details.original.code` `ENOTFILE`.
+  A command does not replace a read-only project file: it fails as `E_AUTH`. `setup` can
+  hit this after it created the project, so make the file writable before you run it.
 - **Streams.** Capture stdout and stderr separately when scripting, into files
   outside the app directory: `setup` scaffolds a new app only into an empty
   directory. The machine contract is one parseable JSON object on stdout;
@@ -837,10 +839,12 @@ like. Read the current sets from `setup --help`, but know the traps:
 - **Preset = how they sign in (the login flow + auth methods).**
   `password-first` shows email and password first **but still leaves passkeys
   enabled** (not shown at sign-in); `passkey-first` shows a passkey first, with
-  email and password as the alternative. Neither one gives you
-  password-only. If the developer does not want passkeys, turn them off
-  yourself: set `x-auth-methods.passkey.enabled` to `false` in
-  `.zitadel/schemas/*.json`, then `deploy`.
+  email and password as the alternative; `password-passkey` asks for email and
+  password, then offers to use, create or skip a passkey, so users enroll one
+  before the project requires MFA (remove the skip actions first). None of
+  them gives you password-only. If the developer does not want passkeys, run
+  `zitadel auth-method passkey disable`, then `deploy`. On `passkey-first` and
+  `password-passkey` the command first lists the flow steps to edit.
 - **No password reset yet.** The login offers no "Forgot password?" path and
   no preset adds one; tell the developer rather than promising one.
 
@@ -1354,6 +1358,33 @@ and is refused with `clientdoc.not_admitted`, or `clientdoc.invalid` for a
 client ID that is no such URL. No project's own issuer admits such clients
 yet, so the file changes nothing when deployed; a self-hosted server sets it
 for its own API with `oauth.client_document_hosts`.
+Two more policies are ones `setup` does not write: `authentication`
+(`mfa_enabled`: `true` or `false`) and `factor_enrollment`
+(`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
+2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
+carries both and the release pins them, but the server does not evaluate
+either yet, so deploying them changes no sign-in and no enrollment.
+`policy test` takes no test file for either.
+With `mfa_enabled: true` the server refuses the release with `rel.invalid`
+when `factor_enrollment.json` does not set `first_enrollment` (the message
+starts with `policy factor_enrollment`), or when a user schema enables
+`password` or `sso` but not `passkey` (the message starts with `schema` and
+the schema's object type). Set the setting or enable `passkey` in the
+schema's `x-auth-methods`, then deploy again.
+The server also refuses a flow of such a schema whose `login` purpose reaches
+no step with a `kind: passkey` action, or whose `register` purpose reaches no
+step with a `kind: passkey_register` action (the message starts with
+`flow_definition` and the flow's name; the details list the steps that
+count). A flow without a `login` or `register` purpose is checked the same
+way from the step that `user_already_exists` (sign-in) or `user_not_found`
+or `sso_user_not_found` (sign-up) routes to. A purpose that reaches only
+steps with `complete` is not checked. The default login flow has no passkey action and is refused. To
+recover, edit the flow file in `.zitadel/flows/`: add a `passkey` action to
+one of the listed login steps and a `passkey_register` action to a register
+step, each with a transition of the same name ("Offer a password or a
+passkey" in `.zitadel/flows/README.md`), then deploy again. Do not run
+`setup --preset passkey-first` for this: `setup` skips an app that is
+already set up.
 
 An SPA's dev proxy (`vite.config.*`, Angular's `proxy.conf.cjs`) is a plain
 rewrite of `/__nextgen` to the server at `ZITADEL_URL`. It adds no header and no

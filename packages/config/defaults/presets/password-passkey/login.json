@@ -1,0 +1,189 @@
+{
+  "$schema": "../meta/flow-definition.json",
+  "name": "default-login",
+  "user_schema": "human-user",
+  "purposes": {
+    "login": "identifier",
+    "register": "register"
+  },
+  "steps": [
+    {
+      "name": "identifier",
+      "fields": [
+        "email"
+      ],
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "identifier.action.continue"
+        },
+        {
+          "name": "passkey",
+          "kind": "passkey",
+          "primary": false,
+          "text_key": "identifier.action.passkey"
+        },
+        {
+          "name": "register",
+          "kind": "navigate",
+          "primary": false,
+          "text_key": "identifier.action.register.link"
+        }
+      ],
+      "transitions": {
+        "submit": {
+          "target": "password"
+        },
+        "user_not_found": {
+          "target": "register"
+        },
+        "register": {
+          "purpose": "register"
+        },
+        "passkey": {
+          "target": "done"
+        }
+      }
+    },
+    {
+      "name": "password",
+      "fields": [
+        "x-auth-methods#password"
+      ],
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "password.action.signin"
+        }
+      ],
+      "transitions": {
+        "submit": {
+          "target": "passkey"
+        }
+      }
+    },
+    {
+      "name": "register",
+      "fields": [
+        "email"
+      ],
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "register.action.password"
+        },
+        {
+          "name": "sign_in",
+          "kind": "navigate",
+          "primary": false,
+          "text_key": "register.action.sign_in.link"
+        }
+      ],
+      "transitions": {
+        "submit": {
+          "target": "register-password"
+        },
+        "user_already_exists": {
+          "target": "password"
+        },
+        "sign_in": {
+          "purpose": "login"
+        }
+      }
+    },
+    {
+      "name": "register-password",
+      "fields": [
+        "x-auth-methods#password"
+      ],
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "register-password.action.submit"
+        }
+      ],
+      "on_success": "create_user",
+      "transitions": {
+        "submit": {
+          "target": "register-passkey"
+        },
+        "user_already_exists": {
+          "target": "password"
+        }
+      }
+    },
+    {
+      "name": "passkey",
+      "fields": [],
+      "actions": [
+        {
+          "name": "passkey",
+          "kind": "passkey",
+          "primary": true,
+          "text_key": "passkey.action.passkey"
+        },
+        {
+          "name": "passkey_register",
+          "kind": "passkey_register",
+          "primary": false,
+          "text_key": "passkey.action.passkey_register"
+        },
+        {
+          "name": "skip",
+          "kind": "navigate",
+          "primary": false,
+          "text_key": "passkey.action.skip"
+        }
+      ],
+      "transitions": {
+        "passkey": {
+          "target": "done"
+        },
+        "passkey_register": {
+          "target": "done"
+        },
+        "skip": {
+          "target": "done"
+        }
+      }
+    },
+    {
+      "name": "register-passkey",
+      "fields": [],
+      "actions": [
+        {
+          "name": "passkey_register",
+          "kind": "passkey_register",
+          "primary": true,
+          "text_key": "register-passkey.action.passkey_register"
+        },
+        {
+          "name": "skip",
+          "kind": "navigate",
+          "primary": false,
+          "text_key": "register-passkey.action.skip"
+        }
+      ],
+      "transitions": {
+        "passkey_register": {
+          "target": "done"
+        },
+        "skip": {
+          "target": "done"
+        }
+      }
+    },
+    {
+      "name": "done",
+      "complete": "show"
+    }
+  ]
+}

@@ -33,7 +33,7 @@ describe("VueScaffolder", () => {
     });
     mockSpawn.mockReturnValue(spawnOk());
 
-    await new VueScaffolder(SUPPORTED_NODE).scaffold(cwd, "vue");
+    await new VueScaffolder(SUPPORTED_NODE).scaffold(Folder.of(cwd), "vue");
 
     const [command, args, opts] = scaffoldingCalls()[0] ?? [];
     expect(command).toBe("npm");

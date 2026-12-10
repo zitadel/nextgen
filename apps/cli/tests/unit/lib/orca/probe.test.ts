@@ -3,12 +3,13 @@ import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
+import { Folder } from "@/lib/folder";
 import { probe } from "@/lib/orca/probe";
 import { it } from "@tests/fixtures";
 
 describe("probe", () => {
   it("answers undefined for nothing there", async ({ dir }) => {
-    expect(await probe(dir, "missing/file.ts")).toBeUndefined();
+    expect(await probe(Folder.of(dir), "missing/file.ts")).toBeUndefined();
   });
 
   it.skipIf(process.platform === "win32")(
@@ -18,7 +19,9 @@ describe("probe", () => {
       await mkdir(join(dir, "project"));
       await symlink(join(dir, "shared"), join(dir, "project", "src"));
 
-      expect(await probe(join(dir, "project"), "src/app")).toMatchObject({ isDirectory: true });
+      expect(await probe(Folder.of(join(dir, "project")), "src/app")).toMatchObject({
+        isDirectory: true,
+      });
     },
   );
 
@@ -26,7 +29,7 @@ describe("probe", () => {
     await symlink(join(dir, "b"), join(dir, "a"));
     await symlink(join(dir, "a"), join(dir, "b"));
 
-    expect(await probe(dir, "a/file.ts")).toBeUndefined();
+    expect(await probe(Folder.of(dir), "a/file.ts")).toBeUndefined();
   });
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
@@ -36,7 +39,7 @@ describe("probe", () => {
       await writeFile(join(dir, "locked", "middleware.ts"), "");
       await chmod(join(dir, "locked"), 0o000);
 
-      const entry = await probe(dir, "locked/middleware.ts");
+      const entry = await probe(Folder.of(dir), "locked/middleware.ts");
       await chmod(join(dir, "locked"), 0o755);
 
       expect(entry).toBeUndefined();

@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import { META_SCHEMA_DIR, metaSchemaFiles } from "@zitadel/config/meta-schemas";
 import { Spelling } from "@/lib/suggestion";
 
@@ -61,27 +62,27 @@ export class MetaSchemas {
   /**
    * How a project's copy of one meta-schema compares with this CLI's.
    *
-   * @param cwd - The project root.
+   * @param folder - The project folder.
    * @param file - The meta-schema as this CLI writes it.
    * @returns How the project's copy compares.
    * @throws Any read error other than a missing file (a directory in its
    *   place, no permission).
    */
-  static state(cwd: string, file: ProjectMetaSchema): Promise<MetaSchemaState> {
-    return SchemaState.at(cwd).of(file);
+  static state(folder: Folder, file: ProjectMetaSchema): Promise<MetaSchemaState> {
+    return SchemaState.at(folder).of(file);
   }
 
   /**
    * The first segment of a project-relative path, the last one included, that
    * is a symlink.
    *
-   * @param cwd - The project root.
+   * @param folder - The project folder.
    * @param path - The project-relative path.
    * @returns The linked segment, or `undefined` when none is a link.
    * @throws Any `lstat` error other than a missing segment.
    */
-  static linkOnPath(cwd: string, path: string): Promise<string | undefined> {
-    return SchemaState.at(cwd).linkOnPath(path);
+  static linkOnPath(folder: Folder, path: string): Promise<string | undefined> {
+    return SchemaState.at(folder).linkOnPath(path);
   }
 
   /**
@@ -100,12 +101,12 @@ export class MetaSchemas {
    * cannot be read is reported rather than replaced, and when the project pins
    * a `@zitadel/*` package newer than the CLI, nothing is written.
    *
-   * @param cwd - The project root.
+   * @param folder - The project folder.
    * @param options - `dryRun` reports what would be written and writes nothing.
    * @returns What was written, what was current, and what was left alone and why.
    * @throws When a directory cannot be created or a file cannot be written.
    */
-  write(cwd: string, options: { readonly dryRun: boolean }): Promise<MetaSchemaWrites> {
-    return SchemaWriter.at(cwd).write(this.files, options);
+  write(folder: Folder, options: { readonly dryRun: boolean }): Promise<MetaSchemaWrites> {
+    return SchemaWriter.at(folder).write(this.files, options);
   }
 }

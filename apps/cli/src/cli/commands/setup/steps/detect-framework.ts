@@ -26,7 +26,7 @@ type Needs = Fact<"flags">;
  */
 type Deps = Pick<
   SetupServices,
-  "ask" | "cwd" | "env" | "force" | "nonInteractive" | "serverFlag" | "ui"
+  "ask" | "cwd" | "folder" | "env" | "force" | "nonInteractive" | "serverFlag" | "ui"
 >;
 
 /**
@@ -99,7 +99,7 @@ export class DetectFramework extends WizardStep<
       )}`,
     );
     const found = await orca
-      .detect(this.deps.cwd, flags.framework)
+      .detect(this.deps.folder, flags.framework)
       .then((facts) => {
         detecting.done(
           `Detected ${orca.displayName(facts.id)}${facts.devPort ? ` (dev port ${facts.devPort})` : ""}`,
@@ -118,7 +118,7 @@ export class DetectFramework extends WizardStep<
           detecting.fail();
           throw error;
         }
-        const target = await orca.inspectScaffoldTarget(this.deps.cwd);
+        const target = await orca.inspectScaffoldTarget(this.deps.folder);
         if (!target.scaffoldable && !this.deps.force) {
           detecting.fail();
           throw new ZitadelError(
@@ -165,7 +165,7 @@ export class DetectFramework extends WizardStep<
         }
         return {
           app: await orca.planScaffold(
-            this.deps.cwd,
+            this.deps.folder,
             flags.framework ||
               (await this.deps.ask.select({
                 name: "framework",

@@ -24,7 +24,7 @@ type Needs = Readonly<{
 /**
  * What the step is given by the command.
  */
-type Deps = Pick<EnableServices, "cwd" | "env">;
+type Deps = Pick<EnableServices, "folder" | "env">;
 
 /**
  * Reads the origin the app serves from, which every callback URI is built on.
@@ -58,7 +58,7 @@ export class ReadIssuer extends WizardStep<"issuer", Fact<"issuer">, Needs> {
   async run(needs: Needs): Promise<Fact<"issuer">> {
     const environment = await Environment.resolve({
       servers: ZitadelRuntime,
-      cwd: this.deps.cwd,
+      folder: this.deps.folder,
       env: this.deps.env,
       serverFlag: needs.flags.server,
       envName: needs.flags.env,

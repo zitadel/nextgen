@@ -84,7 +84,7 @@
       }
     },
     "preset": {
-      "enum": ["password-first", "passkey-first"],
+      "enum": ["password-first", "passkey-first", "password-passkey"],
       "description": "The sign-in preset `zitadel setup` scaffolded. Guidance only: the schema and flow files decide behavior."
     },
     "useCase": {

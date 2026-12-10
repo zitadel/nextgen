@@ -134,6 +134,10 @@ describe("ChooseSignIn", () => {
           value: "passkey-first",
           label: "Passkey, with email and password shown as the alternative",
         },
+        {
+          value: "password-passkey",
+          label: "Email and password, then a passkey to use, create or skip",
+        },
       ],
     });
   });

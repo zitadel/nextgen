@@ -64,9 +64,11 @@ type Handler interface {
 	// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-	// `details.resources` lists each resource that failed. Fix each listed resource and build again. A
-	// handle that resolves neither in the bundle nor in the project answers `rel.unresolved_reference`,
-	// naming the pointer and the handle. Add the missing resource to the bundle.
+	// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
+	// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+	// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
+	// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
+	// Add the missing resource to the bundle.
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
@@ -445,6 +447,15 @@ type Handler interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
+	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
+	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
+	//    Each flow of such a schema must also reach a step with a `passkey` action under its `login`
+	//    purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
+	//    flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
+	//    fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
+	//    that count in `details`.
 	//
 	// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 	// `200` with the existing release. A new release answers `201`.
@@ -533,6 +544,12 @@ type Handler interface {
 	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
 	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
 	// it.
+	//
+	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
+	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
+	// the rule above applies. In the deployment's platform project only an operator creates a user a team
+	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// `operators_only`.
 	//
 	// POST /users
 	CreateUser(ctx context.Context, req *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
@@ -664,8 +681,8 @@ type Handler interface {
 	// EvaluatePolicy implements evaluatePolicy operation.
 	//
 	// Evaluates a policy config against one request, without side effects, and answers the decision the
-	// operation would reach. A policy holds a project's rules for one operation, such as setting a
-	// password.
+	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+	// setting a password.
 	//
 	// Nothing is read from or written to the project. The config is the one in the body, checked exactly
 	// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -953,8 +970,8 @@ type Handler interface {
 	//
 	// Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-	// `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
 	//
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
@@ -1340,9 +1357,9 @@ type Handler interface {
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-	// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
-	// project that never published one gets an empty list.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// The list is ordered by `created_at` (first publish) and then `id`. Filter by `policy` to read the
+	// policy of one name; a project that never published one gets an empty list.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -1591,8 +1608,8 @@ type Handler interface {
 	// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
 	// so a stricter password policy applies the next time a password is set.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. The first publish
-	// records a `policy.created` event and every later one a `policy.updated` event.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// The first publish records a `policy.created` event and every later one a `policy.updated` event.
 	//
 	// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
 	// outside its bounds, answers `req.invalid` like any malformed request.

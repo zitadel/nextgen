@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { File, Folder } from "@/lib/folder";
+import { File, type Folder } from "@/lib/folder";
 
 import { AbstractCLIScaffolder } from "./cli";
 import { CREATE_VITE_NODE_ENGINES, CREATE_VITE_VERSION } from "./node-engines";
@@ -28,15 +28,15 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
   readonly nodeEngines = CREATE_VITE_NODE_ENGINES;
   override readonly pinnedPackages: ReadonlyArray<string> = [CREATE_VITE_NODE_ENGINES.spec];
 
-  protected async create(cwd: string, _framework: string): Promise<void> {
+  protected async create(folder: Folder, _framework: string): Promise<void> {
     this.runCommand(
       "npm",
       ["create", `vite@${CREATE_VITE_VERSION}`, ".", "--", "--template", "qwik-ts"],
-      cwd,
+      folder.rootDir,
     );
-    await Folder.of(cwd).remove("src/app.tsx", { force: true });
-    await Folder.of(cwd).remove("src/app.css", { force: true });
-    await this.migrateToQwik2(cwd);
+    await folder.remove("src/app.tsx", { force: true });
+    await folder.remove("src/app.css", { force: true });
+    await this.migrateToQwik2(folder);
   }
 
   /**
@@ -48,8 +48,7 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
    * via `npm pkg`, which cannot address keys containing dots (`@builder.io/qwik`,
    * `@qwik.dev/core`). No-ops cleanly if a future template already ships Qwik 2.
    */
-  private async migrateToQwik2(cwd: string): Promise<void> {
-    const folder = Folder.of(cwd);
+  private async migrateToQwik2(folder: Folder): Promise<void> {
     const pkgText = await folder.readIfExists("package.json");
     if (pkgText === undefined) {
       throw new Error("package.json is missing from the generated Qwik app");
@@ -64,7 +63,7 @@ export class QwikScaffolder extends AbstractCLIScaffolder {
     pkg.dependencies = { ...pkg.dependencies, "@qwik.dev/core": QWIK2_VERSION };
     await folder.writeText("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
     for (const file of ["vite.config.ts", "src/main.tsx", "tsconfig.app.json"]) {
-      await this.repointQwikRefs(join(cwd, file));
+      await this.repointQwikRefs(join(folder.rootDir, file));
     }
   }
 
