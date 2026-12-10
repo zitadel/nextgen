@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -52,6 +54,35 @@ func TestUndoEndsWhatTheUndoneVersionLetIn(t *testing.T) {
 			{Name: "SHOP_AGENT_SECRET", Value: "agent-secret", IsSecret: true},
 		}))
 
+	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: projectID, Name: helpers.TeamName()})
+	require.NoError(t, err)
+	userID := "user_" + helpers.RandString(10)
+	email, err := domain.NewCreateAttribute("email", helpers.RandString(10)+"@example.com", domain.AttributeUniquenessProject)
+	require.NoError(t, err)
+	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+		ProjectID: projectID, SchemaURL: apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+		ID: userID, InitialMembershipTeamID: &team.ID, Attributes: domain.CreateAttributes{*email},
+	}))
+	delegated := func(version, parentID string) string {
+		t.Helper()
+		delegation := &domain.Delegation{
+			ProjectID: projectID, Type: domain.DelegationTypeConsent, UserID: userID, ClientID: "shop-web",
+			Grantor: userID, ParentID: parentID, Scopes: []string{"orders.read"},
+			ExpiresAt: time.Now().Add(time.Hour), LoginConfigVersion: version,
+		}
+		if parentID != "" {
+			delegation.Type = domain.DelegationTypeExchange
+		}
+		require.NoError(t, stmts.CreateDelegation(t.Context(), delegation))
+		return delegation.ID
+	}
+	revokedFor := func(delegationID string) string {
+		t.Helper()
+		delegation, err := stmts.GetDelegation(t.Context(), projectID, delegationID)
+		require.NoError(t, err)
+		return delegation.RevokedReason
+	}
+
 	signedIn := func(version string) string {
 		t.Helper()
 		session := &domain.Session{ProjectID: projectID, LoginConfigVersion: version}
@@ -82,6 +113,7 @@ func TestUndoEndsWhatTheUndoneVersionLetIn(t *testing.T) {
 
 	original := liveNow(t, live, projectID).Release.ID
 	before := signedIn(original)
+	consentBefore := delegated(original, "")
 
 	// A version that only tightens a policy lets nobody new in: its undo
 	// ends nothing.
@@ -94,7 +126,12 @@ func TestUndoEndsWhatTheUndoneVersionLetIn(t *testing.T) {
 	// A version that adds an application, and with it a client, does.
 	withShop := apply(undoShopApplication("web"))
 	underShop, underShopToo := signedIn(withShop), signedIn(withShop)
+	consentUnderShop := delegated(withShop, "")
+	exchangedBelow := delegated("", consentUnderShop)
 	undo()
+	assert.Equal(t, domain.DelegationRevokedReasonConfigUndone, revokedFor(consentUnderShop))
+	assert.Equal(t, domain.DelegationRevokedReasonParent, revokedFor(exchangedBelow), "the chain below an undone delegation ends with it")
+	assert.Empty(t, revokedFor(consentBefore), "a delegation of another version stays")
 	assert.False(t, alive(underShop))
 	assert.False(t, alive(underShopToo))
 	assert.True(t, alive(before), "a session of another version stays")

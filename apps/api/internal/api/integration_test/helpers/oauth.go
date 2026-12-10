@@ -46,6 +46,7 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			Settings:        oauth.NewReleaseSettings(h.EnsureRuntimeResolver(t), h.EnsureOAuthSettingsService(t)),
 			Clients:         h.EnsureClientDirectory(t),
 			ClientDocuments: h.EnsureClientDirectory(t),
+			APIs:            h.EnsureClientDirectory(t),
 			AuthRequests:    service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			RefreshTokens:   service.NewRefreshService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			SigningKeys:     h.EnsureKeyService(t),

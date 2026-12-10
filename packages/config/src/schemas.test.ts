@@ -432,6 +432,36 @@ describe("applicationConfigSchema", () => {
     ]);
   });
 
+  it("refuses a key an API, scope, action or rule does not have", () => {
+    const api = {
+      slug: "support",
+      identifier: "https://shop.example.com/mcp",
+      kind: "mcp",
+      name: "Shop support",
+      thirdparty: true,
+      scopes: [{ name: "orders.read", description: "Read orders", label: "x" }],
+      actions: [
+        {
+          name: "refund",
+          scope: "orders.read",
+          rules: [{ name: "all", decide: "allow", when_: "x" }],
+        },
+      ],
+    };
+    const result = applicationConfigSchema.safeParse({ ...application(), apis: [api] });
+    expect(
+      result.error?.issues.map((issue) => [
+        issue.code,
+        issue.path.join("."),
+        (issue as { keys?: string[] }).keys,
+      ]),
+    ).toEqual([
+      ["unrecognized_keys", "apis.0.scopes.0", ["label"]],
+      ["unrecognized_keys", "apis.0.actions.0.rules.0", ["when_"]],
+      ["unrecognized_keys", "apis.0", ["thirdparty"]],
+    ]);
+  });
+
   it("leaves a release's own rules to declaredApplicationIssues", () => {
     const declared = application({ client_id: undefined, secret: undefined });
     expect(applicationConfigSchema.safeParse(declared).success).toBe(true);

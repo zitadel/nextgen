@@ -11,8 +11,8 @@ export const CONSENT_SCOPES_FIELD = "scopes";
  * line is its `text_key` through the locale, and its group's name
  * `consent.group.<group>`. The words come from the app that asks for
  * consent, through `locales`: each API defines its own scopes, so the
- * component ships none. A scope with no line shows itself, as the token
- * will carry it; a group with no name shows itself with spaces for
+ * component ships none. A scope with no line shows the API's own
+ * `description` of it, or else itself, as the token will carry it; a group with no name shows itself with spaces for
  * underscores.
  */
 export function consentChoices(scopes: unknown, locale: Locale): ConsentChoice[] {
@@ -24,7 +24,10 @@ export function consentChoices(scopes: unknown, locale: Locale): ConsentChoice[]
     return [
       {
         name: scope.name,
-        label: (scope.text_key && locale[scope.text_key]) || scope.name,
+        label:
+          (scope.text_key && locale[scope.text_key]) ||
+          (typeof scope.description === "string" && scope.description) ||
+          scope.name,
         group,
         group_label: locale[`consent.group.${group}`] ?? group.replaceAll("_", " "),
         access: scope.access ?? "change",

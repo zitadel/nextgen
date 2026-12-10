@@ -11508,7 +11508,8 @@
                   "admin",
                   "entity",
                   "signal",
-                  "policy"
+                  "policy",
+                  "authz"
                 ]
               }
             }
@@ -13452,6 +13453,64 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/auth-token-revoked-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.delegation.created": {
+      "post": {
+        "operationId": "authzDelegationCreated",
+        "summary": "authz.delegation.created",
+        "description": "A client may now act for a user: the user consented to it, or it\nexchanged a token of theirs (`type`). `user_id` names the user,\n`client_id` who acts, `delegation_id` the delegation every token issued\nunder it names, and `grantor` who allowed it.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-delegation-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.delegation.revoked": {
+      "post": {
+        "operationId": "authzDelegationRevoked",
+        "summary": "authz.delegation.revoked",
+        "description": "A delegation ended before it expired, and every delegation whose parent\nchain leads to it ended too, with the tokens and refresh tokens issued\nunder them. The payload says why and how many delegations below it\nended.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-delegation-revoked-event"
               }
             }
           }
@@ -17606,6 +17665,26 @@
           }
         }
       },
+      "app-api_not_found": {
+        "description": "Application: no API of the project has this identifier\n\nError code: app.api_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.api_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "app-client_not_found": {
         "description": "Application: no client serving the request holds this client_id\n\nError code: app.client_not_found\n",
         "allOf": [
@@ -18480,6 +18559,11 @@
                 "description": "The API the client asks a token for, by its identifier (RFC 8707).\nAbsent when the request names none: the token is then for the\nclient itself.\n",
                 "example": "https://zitadel.example/api/v1"
               },
+              "resource_name": {
+                "type": "string",
+                "description": "The name the API gives itself in its application's `apis`, to show\nbeside or in place of `resource`. Absent for the server's own API\nand when the request names no API.\n",
+                "example": "Shop support"
+              },
               "scopes": {
                 "type": "array",
                 "description": "The scopes the client asks for, in the request's order.",
@@ -18520,8 +18604,13 @@
                     },
                     "text_key": {
                       "type": "string",
-                      "description": "Localization key for the scope's line, resolved client-side\nfrom a locale dictionary: `consent.scope.<name>`. A client\nwith no text for the key shows `name`.\n",
+                      "description": "Localization key for the scope's line, resolved client-side\nfrom a locale dictionary: `consent.scope.<name>`. A client\nwith no text for the key shows `description` when there is\none, and `name` otherwise.\n",
                       "example": "consent.scope.user.read"
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "What the scope lets the client do, as the API that defines\nit describes it in its application's `apis`. The API's own\ntext, in its own language: show it as text, never as markup,\nin place of a dictionary text the client has none for.\nAbsent for the server's own scopes and `offline_access`.\n",
+                      "example": "See your orders"
                     }
                   }
                 }
@@ -23922,10 +24011,13 @@
               "type": "string",
               "enum": [
                 "authorization_code",
-                "refresh_token"
+                "refresh_token",
+                "client_credentials",
+                "urn:ietf:params:oauth:grant-type:token-exchange",
+                "urn:ietf:params:oauth:grant-type:jwt-bearer"
               ]
             },
-            "description": "The grant types the client may use, named as in RFC 7591.\n`authorization_code` signs a user in and needs `redirect_uris`.\n`refresh_token` lets the client renew its access tokens without a new\nsign-in; a refresh token is issued on sign-in, so it is only valid\ntogether with `authorization_code`.\n"
+            "description": "The grant types the client may use, named as in RFC 7591.\n`authorization_code` signs a user in and needs `redirect_uris`.\n`refresh_token` lets the client renew its access tokens without a new\nsign-in; a refresh token is issued on sign-in, so it is only valid\ntogether with `authorization_code`.\n`client_credentials` gets the client a token for an API in its own\nname. `urn:ietf:params:oauth:grant-type:token-exchange` (RFC 8693)\ntrades a user's access token from a client of the same application for\none that acts for the user, such as an agent's.\n`urn:ietf:params:oauth:grant-type:jwt-bearer` takes an identity\nassertion (ID-JAG) from a trusted identity provider. These three need\na `confidential` client and no `redirect_uris`.\n"
           },
           "redirect_uris": {
             "type": "array",
@@ -24003,6 +24095,7 @@
           "name": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "x-zitadel-pattern-message": "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -",
             "maxLength": 64,
             "description": "The rule's name, unique in the action, recorded with every decision it makes.",
             "examples": [
@@ -24126,6 +24219,7 @@
           "slug": {
             "type": "string",
             "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "x-zitadel-pattern-message": "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -",
             "maxLength": 64,
             "description": "Stable identifier of the API, unique among the application's APIs.",
             "examples": [
@@ -24180,6 +24274,7 @@
             "items": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9_-]*$",
+              "x-zitadel-pattern-message": "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -",
               "maxLength": 64
             },
             "description": "Slugs of this application's clients that serve the API: they verify\nits tokens and ask Zitadel for decisions, authenticating with their\nown secret.\n",
@@ -27364,7 +27459,8 @@
               "admin",
               "entity",
               "signal",
-              "policy"
+              "policy",
+              "authz"
             ],
             "example": "entity"
           },
@@ -28174,6 +28270,125 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/auth-token-revoked-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-delegation-created-payload": {
+        "title": "AuthzDelegationCreatedPayload",
+        "type": "object",
+        "description": "Payload for `authz.delegation.created` events. The event's `user_id` names\nthe user acted for, `client_id` who acts, `delegation_id` the delegation and\n`grantor` the user who allowed it.\n",
+        "required": [
+          "type",
+          "scopes",
+          "expires_at"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "consent",
+              "exchange"
+            ],
+            "description": "`consent` when the user consented to the client, `exchange` when the\nclient exchanged a token of the user's (RFC 8693).\n"
+          },
+          "resource": {
+            "type": "string",
+            "description": "The API the delegation is for, by its identifier. Absent when it names none."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the client may use for the user."
+          },
+          "parent_id": {
+            "type": "string",
+            "description": "The delegation of the token the client exchanged. Absent when that token\nwas issued under none.\n"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the delegation ends unless it is revoked first."
+          }
+        }
+      },
+      "authz-delegation-created-event": {
+        "title": "AuthzDelegationCreatedEvent",
+        "description": "An event of type authz.delegation.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.delegation.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-delegation-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-delegation-revoked-payload": {
+        "title": "AuthzDelegationRevokedPayload",
+        "type": "object",
+        "description": "Payload for `authz.delegation.revoked` events: why the delegation ended,\nand how many delegations below it ended with it.\n",
+        "required": [
+          "reason",
+          "revoked_children"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "admin_revoked",
+              "parent_revoked",
+              "consent_revoked",
+              "apps_disconnected",
+              "password_set",
+              "user_deleted",
+              "config_undone"
+            ],
+            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`, or\nevery consent of the user), `parent_revoked` when a delegation its\nchain leads to was revoked, `consent_revoked` when the user revoked the\nconsent it is. `apps_disconnected`, `password_set` and `user_deleted`\nwhen every grant of the user ended: they disconnected all apps, set a\nnew password, or were deleted. `config_undone` when the login config\nversion it was given under was undone (`undoLoginConfig`).\n"
+          },
+          "revoked_children": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many delegations below this one were revoked with it."
+          }
+        }
+      },
+      "authz-delegation-revoked-event": {
+        "title": "AuthzDelegationRevokedEvent",
+        "description": "An event of type authz.delegation.revoked, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.delegation.revoked"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-delegation-revoked-payload"
               }
             }
           }
@@ -30288,6 +30503,12 @@
             "$ref": "#/components/schemas/auth-token-revoked-event"
           },
           {
+            "$ref": "#/components/schemas/authz-delegation-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-delegation-revoked-event"
+          },
+          {
             "$ref": "#/components/schemas/authz-granted-event"
           },
           {
@@ -30453,6 +30674,8 @@
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
             "auth.token.issued": "#/components/schemas/auth-token-issued-event",
             "auth.token.revoked": "#/components/schemas/auth-token-revoked-event",
+            "authz.delegation.created": "#/components/schemas/authz-delegation-created-event",
+            "authz.delegation.revoked": "#/components/schemas/authz-delegation-revoked-event",
             "authz.granted": "#/components/schemas/authz-granted-event",
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
@@ -31594,6 +31817,13 @@
         "value": {
           "code": "proj.missing_id",
           "message": "project: missing id"
+        }
+      },
+      "app-api_not_found": {
+        "summary": "app.api_not_found",
+        "value": {
+          "code": "app.api_not_found",
+          "message": "application: no API of the project has this identifier"
         }
       },
       "app-client_not_found": {
@@ -35162,6 +35392,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/app-client_not_found"
                 },
                 {
@@ -35258,6 +35491,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
                   "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
@@ -35293,6 +35527,9 @@
               }
             },
             "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
               "app.client_not_found": {
                 "$ref": "#/components/examples/app-client_not_found"
               },
@@ -35396,6 +35633,9 @@
           "application/json": {
             "schema": {
               "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
                 {
                   "$ref": "#/components/schemas/app-client_not_found"
                 },
@@ -35550,6 +35790,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
                   "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
@@ -35604,6 +35845,9 @@
               }
             },
             "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
               "app.client_not_found": {
                 "$ref": "#/components/examples/app-client_not_found"
               },
@@ -35764,6 +36008,9 @@
           "application/json": {
             "schema": {
               "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
                 {
                   "$ref": "#/components/schemas/app-client_not_found"
                 },
@@ -35927,6 +36174,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
                   "app.client_not_found": "#/components/schemas/app-client_not_found",
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
                   "att.invalid_request": "#/components/schemas/att-invalid_request",
@@ -35984,6 +36232,9 @@
               }
             },
             "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
               "app.client_not_found": {
                 "$ref": "#/components/examples/app-client_not_found"
               },

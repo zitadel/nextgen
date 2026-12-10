@@ -200,10 +200,13 @@ an ID-JAG. It reuses the assertion checks of draft PR 3657.
   section 10 creates one (owned by the team, email in its `domains`, never
   linked to an existing account by email).
 - The user, from a trusted issuer: its `sub` is opaque and differs per
-  issuer, so the user is the member of that team whose verified email
-  equals the assertion's `email` (whole address, case ignored). Never
-  created (team domains are not proven). When the assertion has
-  `aud_tenant`, it must equal that team's `team_id`.
+  issuer, so the user is the one active user with an active membership in
+  that team whose `email` attribute equals the assertion's `email` (whole
+  address, case ignored) and is held as a unique claim (`x-unique` team or
+  project), so no second account can hold it. The server stores no
+  verified-email state; membership is the team's vouching. Never created
+  (team domains are not proven). When the assertion has `aud_tenant`, it
+  must equal that team's `team_id`.
 - Errors: a bad `resource` parameter answers `invalid_target`; a failed
   check of the assertion, including a `resource` claim this project does
   not declare, answers `invalid_grant`; a client document that is refused
