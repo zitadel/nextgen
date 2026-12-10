@@ -46,3 +46,29 @@ properties:
   required:
     type: integer
     description: On `authz.decision.asked`, how many people must approve.
+  relations:
+    type: array
+    description: |
+      The relations the rules checked with `allowed(relation, object)`, each
+      once, in the order they were asked, with the answer. Absent when no
+      rule checked one.
+    items:
+      type: object
+      required:
+        - relation
+        - object
+        - subject
+        - allowed
+      properties:
+        relation:
+          type: string
+          description: The relation checked.
+        object:
+          type: string
+          description: The object, `type:id`.
+        subject:
+          type: string
+          description: Who was checked, `user:<id>`, or `client:<id>` for an agent acting as itself.
+        allowed:
+          type: boolean
+          description: Whether the subject held the relation.

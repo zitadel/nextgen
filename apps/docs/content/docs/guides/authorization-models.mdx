@@ -96,4 +96,28 @@ curl -X POST "$ZITADEL_URL/api/v1/relations/check" \
 
 Instead of `subject`, send the caller's access `token`: Zitadel checks the token and asks about its user, or its client when an agent acts as itself. A client can hold relations too, so an agent can be allowed on its own.
 
-A check records nothing, as your app may check often. A check that should be on record, such as a refund, belongs in a [decision](/docs/guides/decisions-and-approvals).
+A check records nothing, as your app may check often. A check that should be on record, such as a refund, belongs in a decision.
+
+## Check in a decision
+
+An action's rules can ask the model with `allowed(relation, object)`: true when the caller holds `relation` on `object`. The caller is the user the token acts for, or the client when an agent acts as itself. Build the object from the call's `resource` or `context`:
+
+```json
+"rules": [
+  { "name": "blocked", "when": "allowed(\"blocked\", resource)", "decide": "deny" },
+  { "name": "manager", "when": "allowed(\"can_refund\", \"order:\" + context.order_id) && context.amount <= 500", "decide": "allow" },
+  { "name": "manager_large", "when": "allowed(\"can_refund\", \"order:\" + context.order_id)", "decide": "ask" },
+  { "name": "default", "decide": "deny" }
+]
+```
+
+Your API makes the one [decision](/docs/guides/decisions-and-approvals) call it already makes. The decision's event lists every relation the rules checked, with the subject and the answer, so "why was this allowed" names the relation too:
+
+```json
+"relations": [
+  { "relation": "blocked", "object": "order:o1", "subject": "user:user_01H...", "allowed": false },
+  { "relation": "can_refund", "object": "order:o1", "subject": "user:user_01H...", "allowed": true }
+]
+```
+
+A check `allowed()` cannot answer never counts as false: without a model, for a relation or type the model does not declare, for a malformed object, or past 8 different checks in one decision, the call answers `400 dec.invalid` and records nothing. So a rule such as `!allowed("blocked", resource)` never matches by mistake. A rule that reads `resource` refuses a call that sends none.
