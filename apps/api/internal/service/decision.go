@@ -80,11 +80,34 @@ type DecisionService struct {
 	tokens   DecisionTokenVerifier
 	now      func() time.Time
 	compiled decisionRuleCache
+	// receipts signs an answered decision's receipt; nil signs none.
+	receipts *DecisionReceipts
 }
 
 // NewDecisionService builds the service.
-func NewDecisionService(db StatementPool, apis DecisionAPIResolver, clients DecisionClientAuthenticator, tokens DecisionTokenVerifier) *DecisionService {
-	return &DecisionService{db: db, apis: apis, clients: clients, tokens: tokens, now: time.Now}
+func NewDecisionService(db StatementPool, apis DecisionAPIResolver, clients DecisionClientAuthenticator, tokens DecisionTokenVerifier, receipts *DecisionReceipts) *DecisionService {
+	return &DecisionService{db: db, apis: apis, clients: clients, tokens: tokens, receipts: receipts, now: time.Now}
+}
+
+// withReceipt sets d's receipt, once d is answered.
+func (s *DecisionService) withReceipt(ctx context.Context, d *domain.Decision) (*domain.Decision, error) {
+	if s.receipts == nil {
+		return d, nil
+	}
+	var answers []*domain.ApprovalAnswer
+	if d.ApprovalID != "" && d.ApprovalStatus != domain.ApprovalStatusPending {
+		var err error
+		answers, err = s.db.Statements().ListApprovalAnswers(ctx, d.ProjectID, d.ApprovalID)
+		if err != nil {
+			return nil, mapStorageError(err)
+		}
+	}
+	receipt, err := s.receipts.Sign(ctx, d, answers)
+	if err != nil {
+		return nil, err
+	}
+	d.Receipt = receipt
+	return d, nil
 }
 
 // RequestDecision authenticates the API's client, verifies the caller's
@@ -205,7 +228,7 @@ func (s *DecisionService) RequestDecision(ctx context.Context, in DecisionReques
 	if err != nil {
 		return nil, mapStorageError(err)
 	}
-	return decision, nil
+	return s.withReceipt(ctx, decision)
 }
 
 // GetDecision reads a decision for one of its API's clients. A decision
@@ -218,7 +241,7 @@ func (s *DecisionService) GetDecision(ctx context.Context, clientID, secret, dec
 		return nil, err
 	}
 	lapse(decision, s.now())
-	return decision, nil
+	return s.withReceipt(ctx, decision)
 }
 
 // ReportOutcome records how an allowed action ended, once, before the
@@ -271,7 +294,7 @@ func (s *DecisionService) ReportOutcome(ctx context.Context, clientID, secret, d
 	if err != nil {
 		return nil, mapStorageError(err)
 	}
-	return decision, nil
+	return s.withReceipt(ctx, decision)
 }
 
 // clientDecision reads a decision for a client that authenticates in the

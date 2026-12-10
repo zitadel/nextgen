@@ -193,8 +193,11 @@ type Decision struct {
 	ApprovalsGiven    int
 	// Outcome is succeeded or failed once reported, with its detail.
 	OutcomeDetail json.RawMessage
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// Receipt is the decision's signed receipt once it is answered, signed
+	// when read and never stored.
+	Receipt   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	// ExpiresAt is when an allowed decision may no longer be acted on, or
 	// when a pending approval ends.
 	ExpiresAt time.Time

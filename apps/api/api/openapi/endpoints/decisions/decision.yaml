@@ -63,3 +63,18 @@ properties:
     $ref: decision-caller.yaml
   approval:
     $ref: decision-approval.yaml
+  receipt:
+    type: string
+    description: |
+      The decision's receipt, once it is answered (`allow` or `deny`, and
+      every status after): a compact JWS, header `typ`
+      `decision-receipt+jwt`, signed with a key in the project's JWKS. Store
+      it with what the API did, or hand it to anyone who checks it with
+      those keys, without calling Zitadel. Its claims are `iss`, `aud` (the
+      API), `jti` (the decision ID), `action`, `decision`, `rule`, `reason`,
+      `caller`, `resource`, `context_sha256` (SHA-256, base64url, of the
+      context as RFC 8785 canonical JSON), `approvals`, `iat` (when the
+      decision was answered) and, for an allow, `valid_until`. It is a
+      record, not a credential: no API takes it as a token. An open ask has
+      none.
+    example: eyJhbGciOiJFUzI1NiIsImtpZCI6ImtleV8xIiwidHlwIjoiZGVjaXNpb24tcmVjZWlwdCtqd3QifQ.eyJqdGkiOiJkZWNfMDEifQ.c2lnbmF0dXJl

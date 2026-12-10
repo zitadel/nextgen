@@ -22,6 +22,7 @@ import (
 	generated "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/service"
 	"go.opentelemetry.io/otel"
 )
@@ -257,7 +258,12 @@ func (h *Harness) decisionService(t testing.TB) *service.DecisionService {
 	t.Helper()
 	db := h.EnsureServiceDB(t)
 	directory := service.NewDecisionDirectory(db, h.EnsureClientDirectory(t))
-	return service.NewDecisionService(db, directory, directory, service.NewProjectDecisionTokens(h.EnsureKeyService(t), db))
+	base, err := url.Parse(ConsoleOrigin)
+	require.NoError(t, err)
+	return service.NewDecisionService(db, directory, directory, service.NewProjectDecisionTokens(h.EnsureKeyService(t), db),
+		service.NewDecisionReceipts(h.EnsureKeyService(t), func(projectID string) string {
+			return oauth.BackChannelIssuer(base, projectID)
+		}))
 }
 
 // approvalService is the production server's, with the approval page's

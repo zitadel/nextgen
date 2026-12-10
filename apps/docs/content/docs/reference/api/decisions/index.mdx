@@ -16,4 +16,11 @@ is recorded as `unknown`. An `ask` waits for approvers; the backend reads the
 decision with `GET /decisions/{decision_id}` until it is allowed, declined or
 expired. Every decision and outcome is an event in the `authz` category.
 
+An answered decision carries a `receipt`: a compact JWS signed with a key in
+the project's JWKS (header `typ` `decision-receipt+jwt`). It records what was
+decided, by which rule, for whom, with whose approvals, and a SHA-256 of the
+context as RFC 8785 canonical JSON. Store it with what the API did, or hand
+it to an auditor, who checks it with the project's keys without calling
+Zitadel. A receipt is a record, not a credential: no API takes it as a token.
+
 <Operations />

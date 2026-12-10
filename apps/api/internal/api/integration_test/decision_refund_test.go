@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -45,7 +46,8 @@ func deployRefundShop(t *testing.T, projectID string) {
 			},
 			map[string]any{
 				"slug": "agent", "client_id": refundAgent, "type": "confidential", "first_party": true,
-				"grant_types": []string{"client_credentials"}, "secret": "${{ REFUND_AGENT_SECRET }}",
+				"grant_types": []string{"client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange"},
+				"secret":      "${{ REFUND_AGENT_SECRET }}",
 			},
 		},
 		"apis": []any{map[string]any{
@@ -122,6 +124,34 @@ func refundCall(t *testing.T, method, path, user, secret string, body any) (int,
 	return resp.StatusCode, out
 }
 
+// openRefundReceipt checks a decision's receipt as an auditor would, with
+// the project's published keys and no call to the decision API, and returns
+// its claims.
+func openRefundReceipt(t *testing.T, projectID string, decision map[string]any) map[string]any {
+	t.Helper()
+	receipt, ok := decision["receipt"].(string)
+	require.True(t, ok, "an answered decision carries its receipt: %v", decision)
+	//egress:allow integration-test harness talking to the server under test
+	resp, err := http.Get(harness.EnsureTestServer(t).URL + "/oauth/" + projectID + "/jwks")
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	var keys jose.JSONWebKeySet
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&keys))
+	parsed, err := jose.ParseSigned(receipt, []jose.SignatureAlgorithm{jose.EdDSA, jose.ES256, jose.RS256})
+	require.NoError(t, err)
+	header := parsed.Signatures[0].Header
+	assert.Equal(t, service.DecisionReceiptType, header.ExtraHeaders[jose.HeaderType])
+	found := keys.Key(header.KeyID)
+	require.Len(t, found, 1, "the receipt's key is in the project's JWKS")
+	payload, err := parsed.Verify(found[0])
+	require.NoError(t, err)
+	var claims map[string]any
+	require.NoError(t, json.Unmarshal(payload, &claims))
+	assert.Equal(t, decision["decision_id"], claims["jti"])
+	assert.Equal(t, refundAPI, claims["aud"])
+	return claims
+}
+
 // refundAgentToken is the agent's own token for the refund API, from the
 // project's token endpoint.
 func refundAgentToken(t *testing.T, f signInFixture) string {
@@ -139,6 +169,28 @@ func refundAgentToken(t *testing.T, f signInFixture) string {
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
 	require.Equal(t, http.StatusOK, resp.StatusCode, body)
 	return body["access_token"].(string)
+}
+
+// refundExchange asks the agent's token exchange with subject.
+func refundExchange(t *testing.T, f signInFixture, subject string) (*http.Response, map[string]any) {
+	t.Helper()
+	form := url.Values{
+		"grant_type":         {"urn:ietf:params:oauth:grant-type:token-exchange"},
+		"subject_token":      {subject},
+		"subject_token_type": {"urn:ietf:params:oauth:token-type:access_token"},
+		"resource":           {refundAPI},
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, harness.EnsureTestServer(t).URL+"/oauth/"+f.project.ID+"/token", strings.NewReader(form.Encode()))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetBasicAuth(url.QueryEscape(refundAgent), url.QueryEscape(refundAgentSecret))
+	//egress:allow integration-test harness talking to the server under test
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	var body map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&body))
+	return resp, body
 }
 
 // TestDecisionRefund is story step 3's limit (agent-authority.md §3, §4),
@@ -190,10 +242,25 @@ func TestDecisionRefund(t *testing.T) {
 		assert.Equal(t, "allow", decision["decision"])
 		assert.Equal(t, "small", decision["rule"])
 		id := decision["decision_id"].(string)
+		claims := openRefundReceipt(t, f.project.ID, decision)
+		assert.Equal(t, "allow", claims["decision"])
+		assert.Contains(t, claims, "valid_until")
+
+		// A receipt is a record, never a credential: the token exchange
+		// takes it as no subject, and the decision call as no caller.
+		resp, body := refundExchange(t, f, decision["receipt"].(string))
+		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, body)
+		assert.Equal(t, "invalid_grant", body["error"], body)
+		status, asked := refundCall(t, http.MethodPost, "/decisions", refundBackend, refundBackendKey, map[string]any{
+			"token": decision["receipt"], "api": refundAPI, "action": "refund.create",
+			"context": map[string]any{"amount": 10, "order_id": "ord_1"},
+		})
+		assert.NotEqual(t, http.StatusOK, status, asked)
 
 		status, reported := outcome(t, id, "succeeded")
 		require.Equal(t, http.StatusOK, status, reported)
 		assert.Equal(t, "succeeded", reported["status"])
+		assert.Equal(t, claims, openRefundReceipt(t, f.project.ID, reported), "every read signs the same claims")
 		status, again := outcome(t, id, "failed")
 		assert.Equal(t, http.StatusConflict, status, again)
 
@@ -207,6 +274,9 @@ func TestDecisionRefund(t *testing.T) {
 		assert.Equal(t, "deny", decision["decision"])
 		assert.Equal(t, "large", decision["rule"])
 		assert.Nil(t, decision["approval"])
+		claims := openRefundReceipt(t, f.project.ID, decision)
+		assert.Equal(t, "deny", claims["decision"])
+		assert.NotContains(t, claims, "valid_until")
 		assert.Equal(t, []domain.EventType{domain.EventTypeAuthzDecisionDenied}, eventsOf(t, decision["decision_id"].(string)))
 	})
 
@@ -218,6 +288,7 @@ func TestDecisionRefund(t *testing.T) {
 		require.Equal(t, http.StatusOK, status, decision)
 		assert.Equal(t, "ask", decision["decision"])
 		assert.Equal(t, "pending", decision["status"])
+		assert.NotContains(t, decision, "receipt", "an open ask has none")
 		approval := decision["approval"].(map[string]any)
 		approvalID := approval["approval_id"].(string)
 		assert.Equal(t, helpers.ApprovalBase().JoinPath("approvals", approvalID).String(), approval["url"])
@@ -250,6 +321,10 @@ func TestDecisionRefund(t *testing.T) {
 		status, read = refundCall(t, http.MethodGet, "/decisions/"+id, refundBackend, refundBackendKey, nil)
 		require.Equal(t, http.StatusOK, status, read)
 		assert.Equal(t, "allowed", read["status"])
+		claims := openRefundReceipt(t, f.project.ID, read)
+		assert.Equal(t, "allow", claims["decision"], "the ask came to an allow")
+		require.Len(t, claims["approvals"], 1)
+		assert.Equal(t, f.userID, claims["approvals"].([]any)[0].(map[string]any)["approver_id"])
 
 		status, reported := outcome(t, id, "failed")
 		require.Equal(t, http.StatusOK, status, reported)
