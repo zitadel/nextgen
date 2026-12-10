@@ -193,7 +193,7 @@ whose flow it vouches. Runtime surface.
   "user": {
     "id": "u_8812",                 // the app's own user id; required, at most 255 bytes
     "email": "ana@example.com",     // optional
-    "email_verified": true,         // optional; accepted and dropped until users carry verified-email state (Email lane)
+    "email_verified": true,         // optional; recorded as the user's verified email when it equals the user's email attribute
     "name": "Ana Lima"              // optional
   }
 }
@@ -378,9 +378,9 @@ while it tests a flow.
   creates the invitation.
 
 **Verified email.** A user's verified address is kept in its own store
-(`user_verified_emails`); `email_code` writes it. Once it exists, the
-`email_verified` that `vouchFlow` and `importUsers` accept is stored there
-too.
+(`user_verified_emails`); `email_code` writes it, and so does a vouch or an
+import whose `email_verified` is true, for the address that is the user's
+email attribute only. An address the user does not hold is never recorded.
 
 Events: `email_settings.created` when a login config sets how the project
 sends mail (provider and variable references, never a secret), and
