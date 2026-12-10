@@ -124,7 +124,7 @@ func Step(step api.FlowStep, t Texts, action string) templ.Component {
 			}
 		}
 		if raw, ok := step.Error.Get(); ok {
-			for _, msg := range t.Errors(raw) {
+			for _, msg := range t.Errors(step.Name, raw) {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "<p class=\"error\" role=\"alert\">")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

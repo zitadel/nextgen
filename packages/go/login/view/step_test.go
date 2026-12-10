@@ -13,15 +13,16 @@ import (
 )
 
 // upper stands in for a locale: every key renders upper-cased, so a test can
-// tell a resolved key from a literal; an error payload is one key per "; ".
+// tell a resolved key from a literal; an error payload is one key per "; ",
+// each naming the step it was resolved for.
 type upper struct{}
 
 func (upper) Text(key string) string { return strings.ToUpper(key) }
 
-func (u upper) Errors(raw string) []string {
+func (u upper) Errors(step, raw string) []string {
 	var out []string
 	for key := range strings.SplitSeq(raw, "; ") {
-		out = append(out, u.Text(key))
+		out = append(out, step+":"+u.Text(key))
 	}
 	return out
 }
@@ -106,7 +107,7 @@ func TestStep(t *testing.T) {
 	assert.Contains(t, html, "<h1>PASSWORD.TITLE</h1>")
 	assert.Contains(t, html, `<p class="description">PASSWORD.DESCRIPTION</p>`)
 	assert.Contains(t, html, `<p class="notice" role="status">NOTICE.USER_ALREADY_EXISTS</p>`)
-	assert.Contains(t, html, `<p class="error" role="alert">ERROR.EMAIL_REQUIRED</p><p class="error" role="alert">ERROR.PASSWORD_REQUIRED</p>`, "one alert per key")
+	assert.Contains(t, html, `<p class="error" role="alert">password:ERROR.EMAIL_REQUIRED</p><p class="error" role="alert">password:ERROR.PASSWORD_REQUIRED</p>`, "one alert per key, resolved for the step it belongs to")
 	assert.Contains(t, html, `<input id="zl-paired-identifier" class="identifier" type="text" value="a@example.com" autocomplete="username" readonly`)
 	assert.Contains(t, html, `<button type="submit" name="action" value="submit" class="action primary" data-testid="zitadel-button-submit">PASSWORD.ACTION.SIGNIN</button>`)
 	assert.Contains(t, html, `<button type="submit" name="action" value="back" class="action back" data-testid="zitadel-button-back">BACK</button>`)

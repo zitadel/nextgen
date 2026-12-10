@@ -27,7 +27,7 @@ templ Step(step api.FlowStep, t Texts, action string) {
 			<p class="notice" role="status">{ t.Text(t.NoticeKey(key, step.Fields)) }</p>
 		}
 		if raw, ok := step.Error.Get(); ok {
-			for _, msg := range t.Errors(raw) {
+			for _, msg := range t.Errors(step.Name, raw) {
 				<p class="error" role="alert">{ msg }</p>
 			}
 		}
