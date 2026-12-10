@@ -11,7 +11,7 @@ import {
 } from "../../src/flows";
 
 interface Op {
-  op: "click" | "fill" | "waitFor" | "selectOption" | "setChecked";
+  op: "click" | "fill" | "waitFor" | "selectOption" | "setChecked" | "press";
   target: string;
   value?: string | boolean;
 }
@@ -62,6 +62,9 @@ class FakeLocator {
   }
   async setChecked(value: boolean): Promise<void> {
     this.harness.ops.push({ op: "setChecked", target: this.desc, value });
+  }
+  async press(key: string): Promise<void> {
+    this.harness.ops.push({ op: "press", target: this.desc, value: key });
   }
   async isVisible(): Promise<boolean> {
     return this.harness.visible(this.desc);
@@ -224,6 +227,29 @@ describe("registration ceremonies", () => {
       { op: "click", target: action("submit") },
       { op: "fill", target: PASSWORD, value: "pw" },
       { op: "click", target: action("submit") },
+    ]);
+  });
+
+  it("registerWithPassword answers the default flow's email verification", async () => {
+    const fake = fakePage(
+      (target) => defaultFlowVisibility(target) || target === "testid:zitadel-code-code",
+    );
+    const asked: string[] = [];
+    await registerWithPassword(fake.page, {
+      email: "new@example.test",
+      password: "pw",
+      verificationCode: async () => {
+        asked.push("code");
+        return "123456";
+      },
+    });
+
+    expect(asked).toEqual(["code"]);
+    expect(fake.ops.slice(-4)).toEqual([
+      { op: "click", target: action("submit") },
+      { op: "waitFor", target: "testid:zitadel-code-code" },
+      { op: "fill", target: "testid:zitadel-code-code", value: "123456" },
+      { op: "press", target: "testid:zitadel-code-code", value: "Enter" },
     ]);
   });
 

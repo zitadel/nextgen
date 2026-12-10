@@ -260,25 +260,16 @@ describe("every step that offers providers acts on the press", () => {
 });
 
 describe("the edges outside the provider round trip", () => {
-  it.each<[string, FlowStepName]>([
-    ["recover", "recover"],
-    ["passkey", "passkey-login"],
-  ])("routes the %s action from the identifier step", (action, expected) => {
-    const actor = startFlowActor();
-    actor.send({ type: "START", purpose: "login" });
-    actor.send({ type: "SUBMIT", action, fields: {} });
+  it.each<[string, FlowStepName]>([["passkey", "passkey-login"]])(
+    "routes the %s action from the identifier step",
+    (action, expected) => {
+      const actor = startFlowActor();
+      actor.send({ type: "START", purpose: "login" });
+      actor.send({ type: "SUBMIT", action, fields: {} });
 
-    expect(actor.getSnapshot().value).toBe(expected);
-  });
-
-  it("returns from recover to the identifier step", () => {
-    const actor = startFlowActor();
-    actor.send({ type: "START", purpose: "login" });
-    actor.send({ type: "SUBMIT", action: "recover", fields: {} });
-    actor.send({ type: "SUBMIT", action: "submit", fields: {} });
-
-    expect(actor.getSnapshot().value).toBe("identifier");
-  });
+      expect(actor.getSnapshot().value).toBe(expected);
+    },
+  );
 
   it("cancels a passkey sign-in back to the identifier step", () => {
     const actor = startFlowActor();
@@ -320,5 +311,81 @@ describe("the edges outside the provider round trip", () => {
     actor.send({ type: "SUBMIT", action: "submit", fields: {} });
 
     expect(actor.getSnapshot().value).toBe("done");
+  });
+});
+
+describe("sign-up verification and password recovery", () => {
+  function atPassword() {
+    const actor = startFlowActor();
+    actor.send({ type: "START", purpose: "login" });
+    actor.send({ type: "SUBMIT", action: "submit", fields: { email: "ada@example.test" } });
+    return actor;
+  }
+
+  it("verifies the address after the sign-up's password", () => {
+    const actor = startFlowActor();
+    actor.send({ type: "START", purpose: "register" });
+    actor.send({ type: "SUBMIT", action: "submit", fields: { email: "ada@example.test" } });
+    actor.send({ type: "SUBMIT", action: "submit", fields: {} });
+    expect(actor.getSnapshot().value).toBe("verify");
+
+    // A resend stays; the code ends the flow.
+    actor.send({ type: "SUBMIT", action: "verify", fields: {} });
+    expect(actor.getSnapshot().value).toBe("verify");
+    actor.send({ type: "SUBMIT", action: "verify", fields: {}, attested: true });
+    expect(actor.getSnapshot().value).toBe("done");
+  });
+
+  it("resets a password from the password step's link", () => {
+    const actor = atPassword();
+    actor.send({ type: "SUBMIT", action: "recover", fields: {} });
+    expect(actor.getSnapshot().value).toBe("forgot");
+    expect(actor.getSnapshot().context.purpose).toBe("recovery");
+    expect(actor.getSnapshot().context.codeSent).toBe(false);
+
+    actor.send({ type: "SUBMIT", action: "send", fields: { email: "ada@example.test" } });
+    expect(actor.getSnapshot().value).toBe("forgot");
+    expect(actor.getSnapshot().context.codeSent).toBe(true);
+
+    actor.send({ type: "SUBMIT", action: "send", fields: {}, attested: true });
+    expect(actor.getSnapshot().value).toBe("new_password");
+    actor.send({ type: "SUBMIT", action: "submit", fields: {} });
+    expect(actor.getSnapshot().value).toBe("done");
+  });
+
+  it("asks a user with an authenticator app for its code too", () => {
+    const actor = atPassword();
+    actor.send({ type: "SUBMIT", action: "recover", fields: {} });
+    actor.send({ type: "SUBMIT", action: "send", fields: { email: "ada@example.test" } });
+    actor.send({
+      type: "SUBMIT",
+      action: "send",
+      fields: {},
+      attested: true,
+      outcome: "totp_required",
+    });
+    expect(actor.getSnapshot().value).toBe("totp");
+    actor.send({ type: "SUBMIT", action: "check", fields: {}, attested: true });
+    expect(actor.getSnapshot().value).toBe("new_password");
+  });
+
+  it("does not take a code before one was mailed", () => {
+    const actor = startFlowActor();
+    actor.send({ type: "START", purpose: "recovery" });
+    expect(actor.getSnapshot().value).toBe("forgot");
+    actor.send({ type: "SUBMIT", action: "send", fields: {}, attested: true });
+    expect(actor.getSnapshot().value).toBe("forgot");
+    expect(actor.getSnapshot().context.codeSent).toBe(true);
+  });
+
+  it.each<[string, FlowStepName, string]>([
+    ["sign_in", "identifier", "login"],
+    ["back", "password", "login"],
+  ])("leaves recovery with %s", (action, expected, purpose) => {
+    const actor = atPassword();
+    actor.send({ type: "SUBMIT", action: "recover", fields: {} });
+    actor.send({ type: "SUBMIT", action, fields: {} });
+    expect(actor.getSnapshot().value).toBe(expected);
+    expect(actor.getSnapshot().context.purpose).toBe(purpose);
   });
 });

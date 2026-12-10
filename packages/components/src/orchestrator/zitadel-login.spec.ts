@@ -3019,13 +3019,20 @@ describe("<zitadel-login> against the typed Flow API", () => {
         const element = attachLogin(host);
         element.postSignInUrl = "/admin";
         await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
-        await navigateToRegisterPassword(element);
+        // identifier → password, a step with a back action, so the
+        // sentinel is armed. (The sign-up path no longer fits: its
+        // register-password step leads to verify, which has none.)
+        type(element, "email", "alice@acme.com");
+        submit(element);
+        await waitFor(() =>
+          element.shadowRoot?.querySelector(`zl-field[name="${PASSWORD_FIELD}"]`),
+        );
         await settleHistory();
         expect((history.state as { zl?: boolean } | null)?.zl).toBe(true);
         window.addEventListener("popstate", onPopstate);
         const backCallsBefore = back.mock.calls.length;
 
-        // register-password → done, which navigates via post-sign-in-url.
+        // password → done, which navigates via post-sign-in-url.
         type(element, PASSWORD_FIELD, "hunter2secure");
         submit(element);
         await waitFor(() => (assign.mock.calls.length > 0 ? assign : null));

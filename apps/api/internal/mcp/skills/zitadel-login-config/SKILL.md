@@ -161,8 +161,14 @@ schema, and give the flow's login step a `passkey` action with `"passkey":
 `passkey_register` action the same way.
 
 No sign-up: drop `register` from the flow's `purposes`, the `register`
-action and transition from the login step, and the register steps. The
-project's users are then only those you create with `createUser`.
+action and transition from the login step, and the register steps
+(`register`, `register-password`, `verify`). The project's users are then
+only those you create with `createUser`.
+
+A new project's flow already verifies the email after sign-up (`verify`)
+and resets a forgotten password (`recover` on the password step, then
+`forgot`, `totp`, `new_password`). The codes land in the dev inbox until the
+project has `email`: read them with `listDevMessages` when you test sign-up.
 
 Google or a company IdP: `references/sso.md`.
 

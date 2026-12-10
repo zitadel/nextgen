@@ -67,7 +67,7 @@ export const en: Record<string, string> = {
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Step: register-password (password entry — registration path)
-  // Default login flow: register → register-password → passkey-upsell → done
+  // Default login flow: register → register-password → verify → done
   // ═══════════════════════════════════════════════════════════════════════════
   "register-password.title": "Create your password",
   "register-password.description": "Choose a secure password for your account",
@@ -270,18 +270,21 @@ export const en: Record<string, string> = {
   "error.passkey_failed": "Something went wrong. Please try again.",
   "error.passkey_invalid": "This passkey could not be verified. Please try again.",
 
-  // --- Steps of the email flows the login config skill teaches ---
+  // --- Email verification and password recovery (default login flow) ---
   "verify.title": "Verify your email",
   "verify.description": "We sent a code to your email address.",
   "verify.action.verify": "Verify",
   "forgot.title": "Reset your password",
   "forgot.description": "Enter your email. If it belongs to an account, we send you a code.",
+  "forgot.field.email": "Email",
   "forgot.action.send": "Send code",
+  "forgot.action.sign_in.link": "Back to sign in",
   "totp.title": "Enter your authenticator code",
   "totp.description": "Open your authenticator app and enter the code it shows.",
   "totp.action.check": "Verify",
   "new_password.title": "Choose a new password",
   "new_password.description": "Once it is saved, you are signed in.",
+  "new_password.field.password": "New password",
   "new_password.action.submit": "Save password",
 
   // --- One-time codes (email_code, totp) ---

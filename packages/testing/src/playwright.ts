@@ -137,6 +137,7 @@ export { applyAppEnvTemplate, nextAppEnv, viteAppEnv } from "./app-env";
 export type { AppEnvTemplate } from "./app-env";
 export {
   clickFlowAction,
+  enterCode,
   fillFlowField,
   flowAction,
   flowField,

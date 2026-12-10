@@ -4,7 +4,8 @@
   "user_schema": "human-user",
   "purposes": {
     "login": "identifier",
-    "register": "register"
+    "register": "register",
+    "recovery": "forgot"
   },
   "steps": [
     {
@@ -61,6 +62,12 @@
           "kind": "submit",
           "primary": true,
           "text_key": "password.action.signin"
+        },
+        {
+          "name": "recover",
+          "kind": "navigate",
+          "primary": false,
+          "text_key": "action.forgot_password"
         }
       ],
       "sso_providers": [
@@ -78,6 +85,9 @@
         },
         "sso_user_not_found": {
           "target": "register-sso"
+        },
+        "recover": {
+          "purpose": "recovery"
         }
       }
     },
@@ -137,7 +147,7 @@
       "on_success": "create_user",
       "transitions": {
         "submit": {
-          "target": "done"
+          "target": "verify"
         },
         "user_already_exists": {
           "target": "sso-conflict"
@@ -214,6 +224,89 @@
         },
         "sso_user_not_found": {
           "target": "register-sso"
+        }
+      }
+    },
+    {
+      "name": "verify",
+      "actions": [
+        {
+          "name": "verify",
+          "kind": "email_code",
+          "primary": true,
+          "text_key": "verify.action.verify"
+        }
+      ],
+      "transitions": {
+        "verify": {
+          "target": "done"
+        }
+      }
+    },
+    {
+      "name": "forgot",
+      "fields": [
+        "email"
+      ],
+      "actions": [
+        {
+          "name": "send",
+          "kind": "email_code",
+          "primary": true,
+          "text_key": "forgot.action.send"
+        },
+        {
+          "name": "sign_in",
+          "kind": "navigate",
+          "primary": false,
+          "text_key": "forgot.action.sign_in.link"
+        }
+      ],
+      "transitions": {
+        "send": {
+          "target": "new_password"
+        },
+        "totp_required": {
+          "target": "totp"
+        },
+        "sign_in": {
+          "purpose": "login"
+        }
+      }
+    },
+    {
+      "name": "totp",
+      "actions": [
+        {
+          "name": "check",
+          "kind": "totp",
+          "primary": true,
+          "text_key": "totp.action.check"
+        }
+      ],
+      "transitions": {
+        "check": {
+          "target": "new_password"
+        }
+      }
+    },
+    {
+      "name": "new_password",
+      "fields": [
+        "x-auth-methods#password"
+      ],
+      "on_success": "set_password",
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "new_password.action.submit"
+        }
+      ],
+      "transitions": {
+        "submit": {
+          "target": "done"
         }
       }
     },

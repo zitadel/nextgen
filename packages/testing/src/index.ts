@@ -2,6 +2,7 @@ import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 
 import { applyAppEnvTemplate, nextAppEnv } from "./app-env";
 import { bootstrapProject, type BootstrapProjectOptions } from "./bootstrap";
+import { devInboxCode } from "./dev-inbox";
 import { bootLocalServer, type BootServerOptions } from "./lifecycle";
 import { identity, seedUser, seedUsers } from "./seed";
 import { mintSession } from "./session";
@@ -39,6 +40,7 @@ export function connectZitadel(handle: InstanceHandle): ConnectedZitadel {
         origin: origin ?? handle.appOrigin,
       });
     },
+    devInboxCode: (to, options) => devInboxCode(api, handle.projectId, to, options),
   };
   return connected;
 }
@@ -101,6 +103,7 @@ export { identity } from "./seed";
 export { browserSessionCookieName, SESSION_COOKIE_NAME, sessionCookieName } from "./session";
 export type {
   ConnectedZitadel,
+  DevInboxCodeOptions,
   Identity,
   InstanceHandle,
   LocalZitadel,

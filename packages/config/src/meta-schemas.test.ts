@@ -520,6 +520,7 @@ describe("meta-schemas", () => {
     const presetDirs = readdirSync(join(defaultsDir, "presets"));
     const flowFiles = [
       "default-login.json",
+      "platform-login.json",
       ...presetDirs.map((p) => join("presets", p, "login.json")),
     ];
     const userSchemaFiles = [

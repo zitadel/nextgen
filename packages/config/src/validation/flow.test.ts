@@ -45,9 +45,27 @@ type TestFlow = {
   steps: Array<Partial<TestStep> & { name: string }>;
 };
 
-/** Deep-cloned default login flow; mutate freely per test. */
-function flow(): TestFlow {
+/** Deep-cloned default login flow, including verification and recovery. */
+function fullFlow(): TestFlow {
   return structuredClone(getDefaultLoginFlow()) as unknown as TestFlow;
+}
+
+/**
+ * The default login flow without its email verification and recovery legs:
+ * sign-in and sign-up only, the register password step going straight to
+ * `done`. Most rules below are about that core shape; trimming a purpose
+ * from it must not also have to unpick the recovery wiring.
+ */
+function flow(): TestFlow {
+  const def = fullFlow();
+  delete def.purposes.recovery;
+  const password = step(def, "password");
+  password.actions = password.actions.filter((a) => a.name !== "recover");
+  delete password.transitions.recover;
+  step(def, "register-password").transitions.submit = { target: "done" };
+  const dropped = new Set(["verify", "forgot", "totp", "new_password"]);
+  def.steps = def.steps.filter((s) => !dropped.has(s.name));
+  return def;
 }
 
 /**
@@ -95,11 +113,23 @@ function messages(issues: FlowValidationIssue[]): string[] {
 
 describe("validateFlowDefinition — valid flows", () => {
   it("accepts the default login flow against the default schema", () => {
-    expect(validateFlowDefinition(flow(), schema)).toEqual([]);
+    expect(validateFlowDefinition(fullFlow(), schema)).toEqual([]);
   });
 
   it("accepts the default flow without a schema (flow-local rules only)", () => {
-    expect(validateFlowDefinition(flow())).toEqual([]);
+    expect(validateFlowDefinition(fullFlow())).toEqual([]);
+  });
+
+  it("accepts the default flow without its verification and recovery legs", () => {
+    expect(validateFlowDefinition(flow(), schema)).toEqual([]);
+  });
+
+  it("ships sign-up verification and password recovery in the default flow", () => {
+    const def = fullFlow();
+    expect(def.purposes.recovery).toBe("forgot");
+    expect(step(def, "register-password").transitions.submit).toEqual({ target: "verify" });
+    expect(step(def, "password").transitions.recover).toEqual({ purpose: "recovery" });
+    expect(step(def, "new_password").on_success).toBe("set_password");
   });
 
   it("does not treat an undesignated unique field as an identifier", () => {

@@ -89,7 +89,7 @@ describe("the page the sign-up page opens next", () => {
 it("knows the step that creates the user by the name the platform flow gives it", () => {
   const flow = JSON.parse(
     readFileSync(
-      new URL("../../../packages/config/defaults/default-login.json", import.meta.url),
+      new URL("../../../packages/config/defaults/platform-login.json", import.meta.url),
       "utf8",
     ),
   ) as { steps: { name: string; on_success?: string }[] };

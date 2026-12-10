@@ -350,13 +350,14 @@ describe("setupMockHandlers", () => {
   test("an account the mock signs up is found by the next flow until reset", async () => {
     routeByAccount(["known@example.com"]);
     const { id, next: password } = await submitEmail("register", "new@example.com");
-    const done = await submitFlowStep(client, id, {
+    const verify = await submitFlowStep(client, id, {
       session_token: password.session_token,
       action: "submit",
       gate_proofs: { signup_pow: signupProof(password.session_token) },
       fields: { [PASSWORD_FIELD]: "correct-horse-battery-staple" },
     });
-    expect(done.step.name).toBe("done");
+    // The password submit creates the account; verifying comes after.
+    expect(verify.step.name).toBe("verify");
 
     const signIn = await submitEmail("login", "NEW@example.com");
     expect(signIn.next.step).toMatchObject({ name: "password", purpose: "login" });
@@ -481,15 +482,75 @@ describe("setupMockHandlers", () => {
       (await getFlowStep(client, passwordStep.id)).step.gates.signup_pow?.challenge,
     ).toBeDefined();
 
-    const done = await submitFlowStep(client, passwordStep.id, {
+    const verify = await submitFlowStep(client, passwordStep.id, {
       session_token: passwordStep.session_token,
       action: "submit",
       gate_proofs: { signup_pow: signupProof(passwordStep.session_token) },
       fields: { [PASSWORD_FIELD]: "hunter2" },
     });
+    // As the default flow: the address is verified before the flow ends.
+    expect(verify.step.name).toBe("verify");
+    expect(verify.step.challenge).toMatchObject({ method: "email_code" });
+    expect(verify.step.actions.map((a) => a.name)).toEqual(["verify"]);
+
+    const done = await submitFlowStep(client, verify.id, {
+      session_token: verify.session_token,
+      action: "verify",
+      challenge_response: {
+        challenge_id: verify.step.challenge?.challenge_id ?? "",
+        method: "email_code",
+        proof: { code: "123456" },
+      },
+      fields: {},
+    });
     expect(done.step.name).toBe("done");
     expect(done.step.complete).toBe("show");
     expect(done.handoff_token).toBeTruthy();
+  });
+
+  test("resets a password from the password step's link", async () => {
+    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    const password = await submitFlowStep(client, start.id, {
+      session_token: start.session_token,
+      action: "submit",
+      fields: { email: "ada@example.test" },
+    });
+    expect(password.step.actions.map((a) => a.name)).toContain("recover");
+
+    const forgot = await submitFlowStep(client, start.id, {
+      session_token: password.session_token,
+      action: "recover",
+      fields: {},
+    });
+    expect(forgot.step).toMatchObject({ name: "forgot", purpose: "recovery" });
+    expect(forgot.step.challenge).toBeUndefined();
+
+    const sent = await submitFlowStep(client, start.id, {
+      session_token: forgot.session_token,
+      action: "send",
+      fields: { email: "ada@example.test" },
+    });
+    expect(sent.step.name).toBe("forgot");
+    expect(sent.step.challenge).toMatchObject({ method: "email_code" });
+
+    const newPassword = await submitFlowStep(client, start.id, {
+      session_token: sent.session_token,
+      action: "send",
+      challenge_response: {
+        challenge_id: sent.step.challenge?.challenge_id ?? "",
+        method: "email_code",
+        proof: { code: "123456" },
+      },
+      fields: {},
+    });
+    expect(newPassword.step.name).toBe("new_password");
+
+    const done = await submitFlowStep(client, start.id, {
+      session_token: newPassword.session_token,
+      action: "submit",
+      fields: { [PASSWORD_FIELD]: "a-brand-new-password" },
+    });
+    expect(done.step.name).toBe("done");
   });
 
   test("redirects to SSO on the reserved action", async () => {

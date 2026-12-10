@@ -67,7 +67,7 @@ function daysUntil(at: Date): number {
  * link their agent made has, in the normal case, no account on this
  * deployment yet, so the sign-in step is a dead end they have to notice a
  * link to escape. The default flow's `register` purpose enters at the
- * `register` step (`packages/config/defaults/default-login.json`), whose
+ * `register` step (`packages/config/defaults/platform-login.json`), whose
  * `sign_in` action navigates back to `identifier` for the returning
  * developer — so the rarer case costs one click and the common case costs
  * none. A claim-specific flow would attach here via the widget's flow key
