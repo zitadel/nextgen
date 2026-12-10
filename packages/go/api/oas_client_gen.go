@@ -671,8 +671,8 @@ type Invoker interface {
 	// EvaluatePolicy invokes evaluatePolicy operation.
 	//
 	// Evaluates a policy config against one request, without side effects, and answers the decision the
-	// operation would reach. A policy holds a project's rules for one operation, such as setting a
-	// password.
+	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+	// setting a password.
 	//
 	// Nothing is read from or written to the project. The config is the one in the body, checked exactly
 	// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -1015,8 +1015,8 @@ type Invoker interface {
 	//
 	// Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-	// `listPolicies` (`GET /policies`) returns.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// Pass the `id` that `listPolicies` (`GET /policies`) returns.
 	//
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
@@ -7175,8 +7175,8 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 // EvaluatePolicy invokes evaluatePolicy operation.
 //
 // Evaluates a policy config against one request, without side effects, and answers the decision the
-// operation would reach. A policy holds a project's rules for one operation, such as setting a
-// password.
+// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+// setting a password.
 //
 // Nothing is read from or written to the project. The config is the one in the body, checked exactly
 // as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -11295,8 +11295,8 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 //
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
-// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-// `listPolicies` (`GET /policies`) returns.
+// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+// Pass the `id` that `listPolicies` (`GET /policies`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.

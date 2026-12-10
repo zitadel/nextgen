@@ -64,8 +64,12 @@ func ApplyPolicy(t testing.TB, client *ApiClient, projectID api.ProjectID, polic
 	t.Helper()
 	var name string
 	switch policy.Type {
+	case api.AuthenticationPolicyInputPublishPolicyRequest:
+		name = string(policy.AuthenticationPolicyInput.Policy)
 	case api.ClientAdmitPolicyInputPublishPolicyRequest:
 		name = string(policy.ClientAdmitPolicyInput.Policy)
+	case api.FactorEnrollmentPolicyInputPublishPolicyRequest:
+		name = string(policy.FactorEnrollmentPolicyInput.Policy)
 	case api.PasswordSetPolicyInputPublishPolicyRequest:
 		name = string(policy.PasswordSetPolicyInput.Policy)
 	case api.UserCreatePolicyInputPublishPolicyRequest:
