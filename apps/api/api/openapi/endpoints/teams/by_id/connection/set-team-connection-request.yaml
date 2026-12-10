@@ -30,7 +30,10 @@ properties:
       The provider's issuer, whose discovery document names its endpoints,
       such as `https://acme.okta.com`. Fixed for the life of the connection:
       a change is refused with `idp.field_immutable`, since it would point
-      the people already linked at another provider's accounts.
+      the people already linked at another provider's accounts. One team's
+      connection of a project has an issuer: another team's answers
+      `409 team.connection_issuer_taken`, since assertions of the issuer
+      (identity assertion grants) find the team by it.
     example: https://acme.okta.com
   client_id:
     type: string
