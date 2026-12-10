@@ -184,7 +184,20 @@ export function declaredApplicationIssues(document: unknown): DeclaredApplicatio
 }
 
 // The generated publish body's branches, in the spec's order.
-const [clientAdmitPolicyBody, passwordSetPolicyBody, userCreatePolicyBody] = policyBody.options;
+const [
+  authenticationPolicyBody,
+  clientAdmitPolicyBody,
+  factorEnrollmentPolicyBody,
+  passwordSetPolicyBody,
+  userCreatePolicyBody,
+] = policyBody.options;
+
+/** A `.zitadel/policies/authentication.json` file, the authentication policy. */
+export const authenticationPolicyFileSchema = z.strictObject({
+  $schema: z.string().optional(),
+  policy: authenticationPolicyBody.shape.policy,
+  config: z.strictObject(authenticationPolicyBody.shape.config.shape),
+});
 
 /**
  * A `.zitadel/policies/client_admission.json` file, the client admission
@@ -200,6 +213,13 @@ export const clientAdmitPolicyFileSchema = z.strictObject({
       (config) => new Set(config.document_hosts).size === (config.document_hosts?.length ?? 0),
       { path: ["document_hosts"], message: "must not list a host twice" },
     ),
+});
+
+/** A `.zitadel/policies/factor_enrollment.json` file, the factor enrollment policy. */
+export const factorEnrollmentPolicyFileSchema = z.strictObject({
+  $schema: z.string().optional(),
+  policy: factorEnrollmentPolicyBody.shape.policy,
+  config: z.strictObject(factorEnrollmentPolicyBody.shape.config.shape),
 });
 
 /** A `.zitadel/policies/password.json` file, the password policy. */
@@ -225,7 +245,9 @@ export const userCreatePolicyFileSchema = z.strictObject({
  * matching the policies of `ApplyLoginConfigBody` and the policy tests fail.
  */
 export const policyConfigSchema = z.discriminatedUnion("policy", [
+  authenticationPolicyFileSchema,
   clientAdmitPolicyFileSchema,
+  factorEnrollmentPolicyFileSchema,
   passwordSetPolicyFileSchema,
   userCreatePolicyFileSchema,
 ]);

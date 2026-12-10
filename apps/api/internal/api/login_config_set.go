@@ -268,9 +268,15 @@ func deploymentErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 // request. A setting left out stays out of the map: it is off, not zero.
 func fromAPIPolicyInput(req api.PublishPolicyRequest) (string, map[string]any, error) {
 	switch req.Type {
+	case api.AuthenticationPolicyInputPublishPolicyRequest:
+		in := req.AuthenticationPolicyInput
+		return string(in.Policy), fromAPIAuthenticationConfig(in.Config), nil
 	case api.ClientAdmitPolicyInputPublishPolicyRequest:
 		in := req.ClientAdmitPolicyInput
 		return string(in.Policy), fromAPIClientAdmitConfig(in.Config), nil
+	case api.FactorEnrollmentPolicyInputPublishPolicyRequest:
+		in := req.FactorEnrollmentPolicyInput
+		return string(in.Policy), fromAPIFactorEnrollmentConfig(in.Config), nil
 	case api.PasswordSetPolicyInputPublishPolicyRequest:
 		in := req.PasswordSetPolicyInput
 		return string(in.Policy), fromAPIPasswordSetConfig(in.Config), nil
