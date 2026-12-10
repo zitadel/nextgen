@@ -249,6 +249,10 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			return err
 		}
 		var tokenID string
+		appSub, err := appSubject(ctx, stmts, request.ProjectID, request.ReleaseID, request.Resource, request.UserID)
+		if err != nil {
+			return err
+		}
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
 			Issuer:       request.Issuer,
 			UserID:       request.UserID,
@@ -259,6 +263,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			Scopes:       scopes,
 			Lifetime:     lifetime,
 			DelegationID: delegationIDOf(delegation),
+			AppSubject:   appSub,
 		}, session, now)
 		if err != nil {
 			return err

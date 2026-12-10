@@ -2156,6 +2156,36 @@ type Invoker interface {
 	//
 	// POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (VerifyAuthAttemptChallengeRes, error)
+	// VouchFlow invokes vouchFlow operation.
+	//
+	// Signs a flow in as the user the application's own server says is signed in to it, so the person is
+	// not asked to sign in again.
+	//
+	// The server SDK's sign-in proxy calls it on the application's sign-in page, right after the widget's
+	// `createFlow` (`POST /flows`), when the app's own session names a user. It authenticates with HTTP
+	// Basic as one of the application's confidential clients that its `vouch.clients` in the login config
+	// names, and it sends the browser's flow cookie, `_zflow_{flow_id}`, which binds the call to that
+	// browser's flow: a flow id alone gets nothing. The flow must be an open sign-in or sign-up, belong to
+	// the client's project and have been started on an origin the project admits.
+	//
+	// Zitadel finds the user linked to `app:<application slug>` with subject `user.id`. With none,
+	// `vouch.create` `auto` creates a user from `email` and `name` and links it; `link_only` answers `404`
+	// `vouch.user_unknown`. An email another user of the project holds answers `409` `vouch.email_taken`
+	// and creates nothing: vouching never merges accounts. The proxy then lets the flow run as usual.
+	//
+	// It records a `vouch` check on the flow's attempt and answers as `submitFlowStep`
+	// (`POST /flows/{flow_id}/submit`) does with the step that follows: the completed flow with its
+	// handoff token, or, for a third-party client such as an AI agent, the consent step. A vouch stands
+	// for one credential: when the flow asks for a second one, as a flow that requires a passkey after the
+	// password does, the answer is the step that asks for it. It is not a passkey or a second factor: an
+	// approval still asks for a fresh passkey or company sign-in.
+	//
+	// Emits `auth.check.succeeded` (`check_type` `Vouch`, with the vouching `client_id`), and when a user
+	// was created `user.created` with `source` `vouch` and `idp.identity_link.created` with `source`
+	// `app:<slug>`.
+	//
+	// POST /flows/{flow_id}/vouch
+	VouchFlow(ctx context.Context, request *VouchFlowRequest, params VouchFlowParams) (VouchFlowRes, error)
 }
 
 // Client implements OAS client.
@@ -23669,6 +23699,174 @@ func (c *Client) sendVerifyAuthAttemptChallenge(ctx context.Context, request *Ve
 
 	stage = "DecodeResponse"
 	result, err := decodeVerifyAuthAttemptChallengeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// VouchFlow invokes vouchFlow operation.
+//
+// Signs a flow in as the user the application's own server says is signed in to it, so the person is
+// not asked to sign in again.
+//
+// The server SDK's sign-in proxy calls it on the application's sign-in page, right after the widget's
+// `createFlow` (`POST /flows`), when the app's own session names a user. It authenticates with HTTP
+// Basic as one of the application's confidential clients that its `vouch.clients` in the login config
+// names, and it sends the browser's flow cookie, `_zflow_{flow_id}`, which binds the call to that
+// browser's flow: a flow id alone gets nothing. The flow must be an open sign-in or sign-up, belong to
+// the client's project and have been started on an origin the project admits.
+//
+// Zitadel finds the user linked to `app:<application slug>` with subject `user.id`. With none,
+// `vouch.create` `auto` creates a user from `email` and `name` and links it; `link_only` answers `404`
+// `vouch.user_unknown`. An email another user of the project holds answers `409` `vouch.email_taken`
+// and creates nothing: vouching never merges accounts. The proxy then lets the flow run as usual.
+//
+// It records a `vouch` check on the flow's attempt and answers as `submitFlowStep`
+// (`POST /flows/{flow_id}/submit`) does with the step that follows: the completed flow with its
+// handoff token, or, for a third-party client such as an AI agent, the consent step. A vouch stands
+// for one credential: when the flow asks for a second one, as a flow that requires a passkey after the
+// password does, the answer is the step that asks for it. It is not a passkey or a second factor: an
+// approval still asks for a fresh passkey or company sign-in.
+//
+// Emits `auth.check.succeeded` (`check_type` `Vouch`, with the vouching `client_id`), and when a user
+// was created `user.created` with `source` `vouch` and `idp.identity_link.created` with `source`
+// `app:<slug>`.
+//
+// POST /flows/{flow_id}/vouch
+func (c *Client) VouchFlow(ctx context.Context, request *VouchFlowRequest, params VouchFlowParams) (VouchFlowRes, error) {
+	res, err := c.sendVouchFlow(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendVouchFlow(ctx context.Context, request *VouchFlowRequest, params VouchFlowParams) (res VouchFlowRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("vouchFlow"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/flows/{flow_id}/vouch"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, VouchFlowOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/flows/"
+	{
+		// Encode "flow_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "flow_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.FlowID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/vouch"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeVouchFlowRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ClientBasic"
+			switch err := c.securityClientBasic(ctx, VouchFlowOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ClientBasic\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeVouchFlowResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

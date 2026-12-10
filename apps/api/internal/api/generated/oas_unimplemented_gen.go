@@ -2514,3 +2514,36 @@ func (UnimplementedHandler) UpdateUser(ctx context.Context, req *PatchUserReques
 func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (r VerifyAuthAttemptChallengeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
+
+// VouchFlow implements vouchFlow operation.
+//
+// Signs a flow in as the user the application's own server says is signed in to it, so the person is
+// not asked to sign in again.
+//
+// The server SDK's sign-in proxy calls it on the application's sign-in page, right after the widget's
+// `createFlow` (`POST /flows`), when the app's own session names a user. It authenticates with HTTP
+// Basic as one of the application's confidential clients that its `vouch.clients` in the login config
+// names, and it sends the browser's flow cookie, `_zflow_{flow_id}`, which binds the call to that
+// browser's flow: a flow id alone gets nothing. The flow must be an open sign-in or sign-up, belong to
+// the client's project and have been started on an origin the project admits.
+//
+// Zitadel finds the user linked to `app:<application slug>` with subject `user.id`. With none,
+// `vouch.create` `auto` creates a user from `email` and `name` and links it; `link_only` answers `404`
+// `vouch.user_unknown`. An email another user of the project holds answers `409` `vouch.email_taken`
+// and creates nothing: vouching never merges accounts. The proxy then lets the flow run as usual.
+//
+// It records a `vouch` check on the flow's attempt and answers as `submitFlowStep`
+// (`POST /flows/{flow_id}/submit`) does with the step that follows: the completed flow with its
+// handoff token, or, for a third-party client such as an AI agent, the consent step. A vouch stands
+// for one credential: when the flow asks for a second one, as a flow that requires a passkey after the
+// password does, the answer is the step that asks for it. It is not a passkey or a second factor: an
+// approval still asks for a fresh passkey or company sign-in.
+//
+// Emits `auth.check.succeeded` (`check_type` `Vouch`, with the vouching `client_id`), and when a user
+// was created `user.created` with `source` `vouch` and `idp.identity_link.created` with `source`
+// `app:<slug>`.
+//
+// POST /flows/{flow_id}/vouch
+func (UnimplementedHandler) VouchFlow(ctx context.Context, req *VouchFlowRequest, params VouchFlowParams) (r VouchFlowRes, _ error) {
+	return r, ht.ErrNotImplemented
+}

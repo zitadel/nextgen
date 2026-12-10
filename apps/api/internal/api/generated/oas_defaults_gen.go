@@ -15,6 +15,14 @@ func (s *ApplicationAPI) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *ApplicationVouch) setDefaults() {
+	{
+		val := ApplicationVouchCreate("auto")
+		s.Create.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *Branding) setDefaults() {
 	{
 		val := BrandingLayout("centered")

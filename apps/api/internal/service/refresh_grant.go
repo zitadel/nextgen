@@ -273,6 +273,10 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		if err != nil {
 			return IssuedTokens{}, nil, err
 		}
+		appSub, err := appSubject(ctx, stmts, token.ProjectID, "", token.Resource, token.UserID)
+		if err != nil {
+			return IssuedTokens{}, nil, err
+		}
 		accessToken, tokenID, expiresIn, err := signAccessToken(stmts, signer, accessTokenGrant{
 			Issuer:       token.Issuer,
 			UserID:       token.UserID,
@@ -283,6 +287,7 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			Scopes:       domain.APIScopes(answered),
 			Lifetime:     input.Lifetime,
 			DelegationID: delegationIDOf(delegation),
+			AppSubject:   appSub,
 		}, nil, now)
 		if err != nil {
 			return IssuedTokens{}, nil, err
@@ -400,6 +405,9 @@ type accessTokenGrant struct {
 	// client gets for the person who signed in.
 	DelegationID string
 	Actor        *domain.Actor
+	// AppSubject is the application's own id of the user, set on a token for
+	// an API of an application that links the user ([appSubject]).
+	AppSubject string
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
@@ -446,6 +454,9 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	}
 	if grant.DelegationID != "" {
 		private[AccessTokenDelegationClaim] = grant.DelegationID
+	}
+	if grant.AppSubject != "" && grant.UserID != "" {
+		private[AccessTokenAppSubjectClaim] = grant.AppSubject
 	}
 	scopes := grant.Scopes
 	if scopes == nil {

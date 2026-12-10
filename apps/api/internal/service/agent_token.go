@@ -200,6 +200,10 @@ func (s *agentTokenService) Exchange(ctx context.Context, input TokenExchangeInp
 		if err := emitDelegationCreated(ctx, stmts, delegation); err != nil {
 			return err
 		}
+		appSub, err := appSubject(ctx, stmts, input.ProjectID, "", input.Resource, claims.Subject)
+		if err != nil {
+			return err
+		}
 		var tokenID string
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
 			Issuer:       claims.Issuer,
@@ -212,6 +216,7 @@ func (s *agentTokenService) Exchange(ctx context.Context, input TokenExchangeInp
 			NotAfter:     delegation.ExpiresAt,
 			DelegationID: delegation.ID,
 			Actor:        domain.ActingFor(input.ClientID, claims.Actor),
+			AppSubject:   appSub,
 		}, session, now)
 		if err != nil {
 			return err

@@ -35,6 +35,17 @@ describe("verify", () => {
     expect(caller.delegationId).toBe("dlg_1");
   });
 
+  it("reads the application's own id of the user", async () => {
+    const project = fakeProject();
+    const zitadel = createZitadelResource({ issuer: project.issuer, resource: project.resource });
+
+    const caller = await zitadel.verify(
+      withToken(project.resource, project.token({ app_sub: "cus_42" })),
+    );
+
+    expect(caller.appUserId).toBe("cus_42");
+  });
+
   it("accepts the back-channel issuer that client credentials tokens carry, read off the metadata", async () => {
     const project = fakeProject();
     const zitadel = createZitadelResource({

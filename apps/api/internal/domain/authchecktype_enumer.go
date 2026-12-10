@@ -7,11 +7,11 @@ import (
 	"strings"
 )
 
-const _AuthCheckTypeName = "UnspecifiedUserPasswordPasskeyPasskeyRegistrationSSOCallbackSSO"
+const _AuthCheckTypeName = "UnspecifiedUserPasswordPasskeyPasskeyRegistrationSSOCallbackSSOVouch"
 
-var _AuthCheckTypeIndex = [...]uint8{0, 11, 15, 23, 30, 49, 60, 63}
+var _AuthCheckTypeIndex = [...]uint8{0, 11, 15, 23, 30, 49, 60, 63, 68}
 
-const _AuthCheckTypeLowerName = "unspecifieduserpasswordpasskeypasskeyregistrationssocallbacksso"
+const _AuthCheckTypeLowerName = "unspecifieduserpasswordpasskeypasskeyregistrationssocallbackssovouch"
 
 func (i AuthCheckType) String() string {
 	if i >= AuthCheckType(len(_AuthCheckTypeIndex)-1) {
@@ -31,9 +31,10 @@ func _AuthCheckTypeNoOp() {
 	_ = x[AuthCheckTypePasskeyRegistration-(4)]
 	_ = x[AuthCheckTypeSSOCallback-(5)]
 	_ = x[AuthCheckTypeSSO-(6)]
+	_ = x[AuthCheckTypeVouch-(7)]
 }
 
-var _AuthCheckTypeValues = []AuthCheckType{AuthCheckTypeUnspecified, AuthCheckTypeUser, AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypePasskeyRegistration, AuthCheckTypeSSOCallback, AuthCheckTypeSSO}
+var _AuthCheckTypeValues = []AuthCheckType{AuthCheckTypeUnspecified, AuthCheckTypeUser, AuthCheckTypePassword, AuthCheckTypePasskey, AuthCheckTypePasskeyRegistration, AuthCheckTypeSSOCallback, AuthCheckTypeSSO, AuthCheckTypeVouch}
 
 var _AuthCheckTypeNameToValueMap = map[string]AuthCheckType{
 	_AuthCheckTypeName[0:11]:       AuthCheckTypeUnspecified,
@@ -50,6 +51,8 @@ var _AuthCheckTypeNameToValueMap = map[string]AuthCheckType{
 	_AuthCheckTypeLowerName[49:60]: AuthCheckTypeSSOCallback,
 	_AuthCheckTypeName[60:63]:      AuthCheckTypeSSO,
 	_AuthCheckTypeLowerName[60:63]: AuthCheckTypeSSO,
+	_AuthCheckTypeName[63:68]:      AuthCheckTypeVouch,
+	_AuthCheckTypeLowerName[63:68]: AuthCheckTypeVouch,
 }
 
 var _AuthCheckTypeNames = []string{
@@ -60,6 +63,7 @@ var _AuthCheckTypeNames = []string{
 	_AuthCheckTypeName[30:49],
 	_AuthCheckTypeName[49:60],
 	_AuthCheckTypeName[60:63],
+	_AuthCheckTypeName[63:68],
 }
 
 // AuthCheckTypeString retrieves an enum value from the enum constants string name.

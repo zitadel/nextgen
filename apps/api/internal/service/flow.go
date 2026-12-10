@@ -42,6 +42,9 @@ type FlowService interface {
 	Submit(ctx context.Context, req SubmitFlowRequest) (flowengine.StepResult, error)
 	// GetStep re-emits the current step without advancing.
 	GetStep(ctx context.Context, req GetFlowStepRequest) (flowengine.StepResult, error)
+	// Vouch signs in the user an application's server confirms, when the
+	// client that asks may vouch for its application, and ends the flow.
+	Vouch(ctx context.Context, req VouchFlowRequest) (flowengine.StepResult, flowengine.VouchOutcome, error)
 }
 
 // AdmittedAuthRequest is an authorization request a flow may answer, and the
@@ -317,6 +320,7 @@ func (s *flowService) Start(ctx context.Context, req StartFlowRequest) (res flow
 		}
 	}
 	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil {
+		in.Origin = resolution.Origin
 		if resolution.Deployment != nil {
 			in.DeploymentID = resolution.Deployment.ID
 		}

@@ -20,6 +20,7 @@ import type {
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
   ZitadelMiddlewareOptions,
+  ZitadelVouching,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 import type { NextRequest } from "next/server";
@@ -36,6 +37,7 @@ import {
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
   resolveSession,
+  vouchCreatedFlow,
 } from "@zitadel/sdk-core/middleware";
 import { NextResponse } from "next/server";
 
@@ -198,7 +200,11 @@ export async function zitadelMiddleware(
     return refusedProxyResponse();
   }
   if (route) {
-    return proxyRequest(req, url, route, projectId, proxyTimeoutMs, options.projectSecret);
+    return proxyRequest(req, url, route, projectId, proxyTimeoutMs, options.projectSecret, {
+      vouch: options.vouch,
+      clientId: options.clientId || process.env.ZITADEL_CLIENT_ID,
+      clientSecret: options.clientSecret || process.env.ZITADEL_CLIENT_SECRET,
+    });
   }
 
   return handleAuth(req, {
@@ -244,6 +250,8 @@ export async function zitadelMiddleware(
  * @param proxyTimeoutMs - The time in milliseconds to wait for the backend.
  * @param projectSecretOption - The `projectSecret` option, which wins over the
  *   `ZITADEL_PROJECT_SECRET` environment variable, or `undefined` when none is set.
+ * @param vouching - The app's vouch callback and client credentials, which vouch for the app's
+ *   signed-in user on a sign-in the widget starts ({@link vouchCreatedFlow}).
  * @returns The proxied upstream response.
  */
 async function proxyRequest(
@@ -253,6 +261,7 @@ async function proxyRequest(
   projectId: string | undefined,
   proxyTimeoutMs: number,
   projectSecretOption: string | undefined,
+  vouching: ZitadelVouching,
 ): Promise<Response> {
   const url = new URL(req.url);
   const suffix = route.path;
@@ -330,13 +339,25 @@ async function proxyRequest(
   const buffered = hasBody ? await req.arrayBuffer() : undefined;
   const bodyBuffer = buffered && buffered.byteLength > 0 ? buffered : undefined;
 
-  const upstream = await fetch(target, {
-    method: req.method,
-    headers: upstreamHeaders,
-    body: bodyBuffer,
-    redirect: "manual",
-    signal: AbortSignal.timeout(proxyTimeoutMs),
-  });
+  const upstream = await vouchCreatedFlow(
+    await fetch(target, {
+      method: req.method,
+      headers: upstreamHeaders,
+      body: bodyBuffer,
+      redirect: "manual",
+      signal: AbortSignal.timeout(proxyTimeoutMs),
+    }),
+    {
+      method: req.method,
+      path: suffix,
+      requestUrl: url,
+      requestHeaders: req.headers,
+      upstreamHeaders,
+      target,
+      timeoutMs: proxyTimeoutMs,
+    },
+    vouching,
+  );
 
   // The app's own request URL: the origin a proxied redirect may name, and
   // the base a relative one resolves against.

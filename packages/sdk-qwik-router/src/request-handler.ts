@@ -4,6 +4,7 @@ import type {
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
   ZitadelServerConnection,
+  ZitadelVouching,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 
@@ -19,6 +20,7 @@ import {
   SESSION_COOKIE_CACHE_CONTROL,
   requiresProjectSecret,
   resolveSession,
+  vouchCreatedFlow,
 } from "@zitadel/sdk-core/middleware";
 
 /**
@@ -327,6 +329,8 @@ function buildUpstreamHeaders(ev: ZitadelQwikRequestEvent): Headers {
  *   configured.
  * @param projectSecret - The project secret, or `undefined` when none is configured.
  * @param proxyTimeoutMs - The time in milliseconds after which the upstream call is aborted.
+ * @param vouching - The app's vouch callback and client credentials, which vouch for the app's
+ *   signed-in user on a sign-in the widget starts ({@link vouchCreatedFlow}).
  * @returns The response to send to the browser.
  * @throws The `TimeoutError` of `AbortSignal.timeout` when the backend does not answer within
  *   `proxyTimeoutMs`, and the network error of `fetch` when it is unreachable.
@@ -338,6 +342,7 @@ async function proxyResponse(
   projectId: string | undefined,
   projectSecret: string | undefined,
   proxyTimeoutMs: number,
+  vouching: ZitadelVouching,
 ): Promise<Response> {
   const suffix = route.path;
   const target = `${joinURL(authUrl, suffix)}${ev.url.search}`;
@@ -381,13 +386,25 @@ async function proxyResponse(
     upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
   }
 
-  const upstream = await fetch(target, {
-    method,
-    headers: upstreamHeaders,
-    body,
-    redirect: "manual",
-    signal: AbortSignal.timeout(proxyTimeoutMs),
-  });
+  const upstream = await vouchCreatedFlow(
+    await fetch(target, {
+      method,
+      headers: upstreamHeaders,
+      body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(proxyTimeoutMs),
+    }),
+    {
+      method,
+      path: suffix,
+      requestUrl: ev.url,
+      requestHeaders: ev.request.headers,
+      upstreamHeaders,
+      target,
+      timeoutMs: proxyTimeoutMs,
+    },
+    vouching,
+  );
 
   // The app's own request URL: the origin a proxied redirect may name, and the
   // base a relative one resolves against (the IdP callback's 303 needs it).
@@ -652,7 +669,18 @@ export function createZitadelOnRequest(
       return;
     }
     if (route) {
-      ev.send(await proxyResponse(ev, url, route, projectId, projectSecret, proxyTimeoutMs));
+      const vouching: ZitadelVouching = {
+        vouch: options.vouch,
+        clientId:
+          options.clientId || ev.env?.get("ZITADEL_CLIENT_ID") || PROCESS_ENV.ZITADEL_CLIENT_ID,
+        clientSecret:
+          options.clientSecret ||
+          ev.env?.get("ZITADEL_CLIENT_SECRET") ||
+          PROCESS_ENV.ZITADEL_CLIENT_SECRET,
+      };
+      ev.send(
+        await proxyResponse(ev, url, route, projectId, projectSecret, proxyTimeoutMs, vouching),
+      );
       return;
     }
 
