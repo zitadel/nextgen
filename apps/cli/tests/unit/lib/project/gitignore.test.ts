@@ -200,6 +200,15 @@ describe("entriesToAppend", () => {
     },
   );
 
+  it("makes git ignore the temporary copy a crash leaves beside the secret", async ({ dir }) => {
+    await git(dir, "init", "--quiet");
+    const temporary = ".zitadel/secret.tmp-abc";
+
+    const entries = Project.gitignore().entriesToAppend("");
+
+    expect(await ignoredWith(dir, appended("", entries), [temporary])).toEqual([temporary]);
+  });
+
   it("asks for nothing when the file already holds every rule", () => {
     const entries = Project.gitignore().entriesToAppend(ALREADY_SET_UP);
 
