@@ -4,6 +4,7 @@ import type { ConsoleAddon } from "@zitadel/console/addon";
 import { track } from "./analytics";
 import { startBotCheck } from "./bot-check";
 import { CloudRoot } from "./cloud-root";
+import { startSentry } from "./sentry";
 import { billingScreen } from "./screens/billing";
 import { emailScreen } from "./screens/email";
 import { signUpScreen } from "./screens/sign-up";
@@ -27,10 +28,21 @@ const unreleased = import.meta.env.CLOUD_STAGE !== "production";
 // while the functions' check answers human outside Vercel anyway.
 if (import.meta.env.CLOUD_STAGE === "preview") startBotCheck();
 
+// Sentry on the cloud's deployments, production and previews, each its own
+// `environment`; a local build (`pnpm run cloud`) reports nothing.
+const stage = import.meta.env.CLOUD_STAGE;
+if (stage === "production" || stage === "preview") {
+  startSentry({
+    dsn: import.meta.env.CONSOLE_SENTRY_DSN,
+    env: stage,
+    version: import.meta.env.CONSOLE_VERSION,
+  });
+}
+
 /**
  * The hosted cloud's add-on to the console (Console ADR 0006): what only the
  * cloud's console build carries, through the slots of the console's contract.
- * Vercel's insights and the account provisioning on every page; Billing,
+ * Vercel's insights, Sentry's route names and the account provisioning on every page; Billing,
  * Support and Email in Settings; the sign-up page; and the sign-in widget's
  * calls through the functions' bot check. All backed by `apps/cloud-functions`.
  */

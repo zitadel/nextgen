@@ -9,6 +9,7 @@ import type { AddonPage } from "@zitadel/console/addon";
 import { track } from "./analytics";
 import { isClaimPage, landing, signupSourceOf, watchSignUps } from "./attribution";
 import { cloudSend } from "./cloud-api";
+import { trackRoute } from "./sentry";
 import { VercelInsights } from "./vercel-insights";
 
 /** Asked once per page load: the functions remember the answer, not the browser. */
@@ -21,7 +22,8 @@ let ensured: Promise<unknown> | undefined;
 const SEND_MS = 300;
 
 /**
- * The cloud's root on every page: Vercel's insights; `signup_completed` when
+ * The cloud's root on every page: Vercel's insights; the route Sentry names
+ * page loads and navigations by; `signup_completed` when
  * the sign-in widget makes an account, with where its page says the person
  * came from; and, once the person is signed in, the request that provisions
  * their account in Stripe and HubSpot with that source (root ADR 084 §3). The
@@ -41,6 +43,9 @@ export function CloudRoot(page: AddonPage) {
       ensured = undefined;
     });
   }, [page.signedIn, claim]);
+
+  // Sentry names the page by its route (src/sentry.ts).
+  useEffect(() => trackRoute(page.route, page.path), [page.route, page.path]);
 
   useEffect(
     () =>

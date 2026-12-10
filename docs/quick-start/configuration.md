@@ -330,6 +330,22 @@ instrumentation:
       stack_trace: true
 ```
 
+### Error reporting to Sentry
+
+| Key                                  | Env                                          | Default | Description                                      |
+| ------------------------------------ | -------------------------------------------- | ------- | ------------------------------------------------ |
+| `instrumentation.sentry.dsn`         | `NEXTGEN_INSTRUMENTATION_SENTRY_DSN`         | unset   | Sentry project that every `error` line goes to   |
+| `instrumentation.sentry.environment` | `NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT` | unset   | Environment the events name (`production`, ...)  |
+
+With a DSN, each `error` log line (a server fault or a panic) also becomes a
+Sentry event, which Sentry groups into issues. The event carries what the line
+carries: the error's code and message down its cause chain, the stack it was
+raised with (turn on `errors.stack_trace`, or Sentry groups by message only),
+the line's other attributes after `log.mask`, and the trace and span the line
+was written in. Its release is `instrumentation.service_version`. Spans and
+logs are not sent this way; export them over OTLP, which Sentry also accepts
+for traces and logs.
+
 ## Tracing
 
 | YAML key                                        | Environment                                             | Default | Description                                    |

@@ -62,6 +62,9 @@ Mixpanel's EU API, `api-eu.mixpanel.com`
 (`apps/cloud-functions/src/telemetry.ts`). The CLI's usage analytics and
 the server's service ping send to Mixpanel through it once Mixpanel is no
 longer paused: keep it, ahead of the website's catch-all.
+`/telemetry/sentry` goes there too: the console's Sentry tunnel, which
+forwards only envelopes for the project `CONSOLE_SENTRY_DSN` names, without
+the visitor's address (`apps/cloud-functions/src/sentry-relay.ts`).
 
 The docs' live examples mock the flow API in the browser with a service
 worker scoped to `/docs/`, so the mock never answers for the console on the
@@ -289,6 +292,9 @@ Environment variables (add secrets with
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of the telemetry backend, without a signal path (for example Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Set, the launcher turns on the server's trace, metric and log export to it; unset, the server exports nothing (**Traces and metrics** under [Operating](#operating)) |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (for example Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
 | `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | Any; optional | `delta` for a backend that takes only delta metrics; unset, metrics are cumulative, OpenTelemetry's default |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | Any; optional | a signal's own endpoint, for a backend that takes some signals only. Sentry takes traces and logs, no OTLP metrics: `https://o919045.ingest.us.sentry.io/api/4512578674622464/integration/otlp/v1/traces` and `…/v1/logs` (project `nextgen-server`), with `OTEL_EXPORTER_OTLP_HEADERS` `x-sentry-auth=sentry%20sentry_key%3D<public key>` and no generic endpoint, so metrics stay off |
+| `SENTRY_DSN` | Any; optional | the server's Sentry project (`nextgen-server`, Client Keys in its settings): every `ERROR` line, a server fault or a panic, also becomes a Sentry issue (**Errors** under [Operating](#operating)) |
+| `CONSOLE_SENTRY_DSN` | Any; optional | the console's Sentry project (`nextgen-console`): its errors, page load traces and masked session replays, through `/telemetry/sentry`. The console's build and the functions' relay both read it; a DSN's key is public by design |
 | `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
@@ -782,6 +788,15 @@ the root admin.
   error. The JSON line's `level` field, which a log backend reads, keeps each
   record's level, and its `version` field the commit the deployment was
   built from, as the server's spans carry it.
+
+  With `SENTRY_DSN` set, each `ERROR` line is also a Sentry event
+  ([`zsentry`](../../apps/api/internal/instrumentation/zsentry/zsentry.go)):
+  its error's cause chain, the stack it was raised with, the line's
+  attributes and the trace it was written in, which links the issue to the
+  server's spans when they go to Sentry too. Its environment is
+  `VERCEL_ENV` and its release the version the spans carry. Nothing else
+  goes to Sentry from the server's SDK: no spans, no logs, no request, no
+  user. The server flushes it with the telemetry (idle flush, SIGTERM).
 
 - **Memory:** a Vercel function's VM has no cgroup memory limit the server
   could read, so the launcher sets the Go memory limit (and `GOMEMLIMIT`) to 90% of the VM's memory,

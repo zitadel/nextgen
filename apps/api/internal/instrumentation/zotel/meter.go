@@ -262,7 +262,7 @@ func metricGrpcOption(ctx context.Context, cfg ExporterConfig) (sdkmetric.Option
 }
 
 func metricHttpOption(ctx context.Context, cfg ExporterConfig) (sdkmetric.Option, error) {
-	var httpOpts []otlpmetrichttp.Option
+	httpOpts := []otlpmetrichttp.Option{otlpmetrichttp.WithHTTPClient(exportClient("METRICS"))}
 	if cfg.Endpoint != "" {
 		httpOpts = append(httpOpts, otlpmetrichttp.WithEndpoint(cfg.Endpoint))
 	}

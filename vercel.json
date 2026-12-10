@@ -211,6 +211,12 @@
       }
     },
     {
+      "source": "/telemetry/sentry",
+      "destination": {
+        "service": "cloud-functions"
+      }
+    },
+    {
       "source": "/docs",
       "destination": {
         "service": "docs"

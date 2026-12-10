@@ -92,6 +92,8 @@ catalog:
   "@types/react": ^19.3.0
   "@types/react-dom": ^19.3.0
   "@types/sanitize-html": ^2.16.2
+  "@sentry/browser": ^11.26.0
+  "@sentry/replay": ^11.26.0
   "@types/semver": ^7.7.1
   "@vercel/analytics": ^2.0.1
   "@vercel/speed-insights": ^2.1.0
@@ -298,3 +300,10 @@ skills:
 # platform, pnpm 12's check reinstalls them all over an install made with
 # --os=current --cpu=current, which breaks the Vercel services' shared node_modules.
 verifyDepsBeforeRun: false
+minimumReleaseAgeExclude:
+  - "@sentry/browser-utils@11.26.0"
+  - "@sentry/browser@11.26.0"
+  - "@sentry/core@11.26.0"
+  - "@sentry/feedback@11.26.0"
+  - "@sentry/replay-canvas@11.26.0"
+  - "@sentry/replay@11.26.0"
