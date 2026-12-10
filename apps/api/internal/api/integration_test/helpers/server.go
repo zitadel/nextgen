@@ -218,7 +218,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			h.EnsureEventService(t),
 			h.EnsureTokenService(t),
 			h.EnsureKeyService(t),
-			service.NewClaimService(db, ConsoleOrigin+"/ui/console", platformID),
+			service.NewClaimService(db, h.EnsureKeyService(t), ConsoleOrigin+"/ui/console", platformID),
 			h.EnsureGrantService(t),
 			service.NewVariableService(db, h.EnsureKeyService(t)),
 			db,
@@ -234,7 +234,9 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t)).
 			WithLiveConfig(h.EnsureLiveConfigService(t)).
+			WithDevInboxService(service.NewDevInboxService(db)).
 			WithDecisionService(h.decisionService(t), ApprovalBase()).
+			WithAuthorizationService(h.EnsureAuthorizationService(t)).
 			WithApprovalService(h.approvalService(t), ApprovalPageClientID(), AccessTokenIssuer)
 	}
 	return h.handler.value
@@ -269,7 +271,18 @@ func (h *Harness) decisionService(t testing.TB) *service.DecisionService {
 	return service.NewDecisionService(db, directory, directory, service.NewProjectDecisionTokens(h.EnsureKeyService(t), db),
 		service.NewDecisionReceipts(h.EnsureKeyService(t), func(projectID string) string {
 			return oauth.BackChannelIssuer(base, projectID)
-		}))
+		}),
+		h.EnsureAuthorizationService(t))
+}
+
+// EnsureAuthorizationService is the production server's service for a
+// project's own authorization model, over the harness's live config.
+func (h *Harness) EnsureAuthorizationService(t testing.TB) *service.AuthorizationService {
+	t.Helper()
+	db := h.EnsureServiceDB(t)
+	directory := service.NewDecisionDirectory(db, h.EnsureClientDirectory(t))
+	return service.NewAuthorizationService(db, h.EnsureLiveConfigService(t).Live, directory,
+		service.NewProjectDecisionTokens(h.EnsureKeyService(t), db), directory)
 }
 
 // approvalService is the production server's, with the approval page's

@@ -16,3 +16,8 @@ properties:
       The password hashing algorithm the project switched to. The empty string
       means it was handed back to the server default. Absent when the update
       did not touch hashing.
+  owning_team_id:
+    type: string
+    description: |
+      The team that now owns the project. Set on the `project.updated` a
+      completed claim writes.

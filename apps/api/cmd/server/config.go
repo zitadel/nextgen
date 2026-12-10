@@ -46,11 +46,20 @@ type Config struct {
 	HTTPClient httputil.ClientConfig `mapstructure:"httpclient"`
 	// Origins configures write validation for project origin patterns.
 	Origins OriginsConfig `mapstructure:"origins"`
+	// Email configures how projects' mail reaches their providers
+	// (on-ramp.md §4). Connections follow HTTPClient's egress policy.
+	Email EmailConfig `mapstructure:"email"`
 	// ServicePing reports the deployment's version and dialect to Vercel
 	// Web Analytics, and to Mixpanel given a token (off by default).
 	ServicePing serviceping.Config `mapstructure:"service_ping"`
 	// Console configures the console the server embeds.
 	Console ConsoleConfig `mapstructure:"console"`
+}
+
+// EmailConfig is the operator's part of sending a project's mail.
+type EmailConfig struct {
+	// ResendBaseURL is Resend's API; a test points it at a server of its own.
+	ResendBaseURL string `mapstructure:"resend_base_url"`
 }
 
 // ConsoleConfig configures the embedded console.

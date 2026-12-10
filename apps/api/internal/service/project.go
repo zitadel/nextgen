@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/ianlancetaylor/jsonschema"
 
@@ -27,6 +28,11 @@ type ProjectService interface {
 	// created with the project for non-CLI creation paths.
 	// Returns the stored project including timestamps.
 	Create(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
+	// CreateUnclaimed is Create for a request that carried no credential:
+	// nobody owns the project until a person claims it, so it takes only
+	// loopback origins (claim.origin_needs_claim otherwise) and its claim
+	// window starts (docs/design/api/on-ramp.md §1).
+	CreateUnclaimed(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error)
 
 	// AddOrigin stores one origin pattern on the project (idempotent for the
 	// same pattern+kind; rejects kind conflicts).
@@ -142,6 +148,29 @@ func (s *projectService) Create(ctx context.Context, name string, origins []doma
 	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
 		return nil, err
 	}
+	return s.create(ctx, project, seedDefaults, nil)
+}
+
+func (s *projectService) CreateUnclaimed(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (_ *domain.Project, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.CreateUnclaimed")
+	defer end(&err)
+
+	project, err := domain.NewProject(name, origins)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.originValidator.ValidateAll(project.Origins); err != nil {
+		return nil, err
+	}
+	// Nobody owns it until a person claims it, so it serves only loopback
+	// origins, and it stops when its claim window ends (on-ramp.md §1).
+	for _, origin := range project.Origins {
+		if !domain.IsLoopbackOrigin(origin.Pattern) {
+			return nil, domain.ErrClaimOriginNeedsClaim(origin.Pattern)
+		}
+	}
+	windowEnd := time.Now().UTC().Add(domain.ClaimWindow)
+	project.ClaimWindowEndsAt = &windowEnd
 	return s.create(ctx, project, seedDefaults, nil)
 }
 

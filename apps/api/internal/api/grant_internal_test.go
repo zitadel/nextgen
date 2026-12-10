@@ -279,7 +279,7 @@ func queryGrantsHandler(t *testing.T, allowed map[string]bool, foothold, expectL
 	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
-	stmts := servicemocks.NewMockAllStatements(ctrl)
+	stmts := mockStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil).AnyTimes()
 	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(

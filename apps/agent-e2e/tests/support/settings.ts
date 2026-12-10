@@ -20,6 +20,8 @@ export const settings = Object.freeze({
   zitadelUrlInContainer: env.ZITADEL_URL_IN_CONTAINER ?? "http://host.docker.internal:8080",
   /** Where the harness runs Shop on the host for the scripted journeys. */
   shopUrl: env.SHOP_URL ?? "http://localhost:3003",
+  /** A Chromium to drive Shop with, when Playwright's own download is not installed. */
+  chromiumPath: env.CHROMIUM_PATH || undefined,
   envFile: env.ENV_FILE ?? (existsSync(secretFile) ? secretFile : ""),
   simModel: env.SIM_MODEL ?? "claude-haiku-5-5",
   maxTurns: env.MAX_TURNS ?? "40",

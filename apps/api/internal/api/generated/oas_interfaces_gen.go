@@ -121,12 +121,24 @@ type AuthzGrantedRes interface {
 	authzGrantedRes()
 }
 
+type AuthzModelUpdatedRes interface {
+	authzModelUpdatedRes()
+}
+
 type AuthzOutcomeReportedRes interface {
 	authzOutcomeReportedRes()
 }
 
 type AuthzOutcomeUnknownRes interface {
 	authzOutcomeUnknownRes()
+}
+
+type AuthzRelationDeletedRes interface {
+	authzRelationDeletedRes()
+}
+
+type AuthzRelationWrittenRes interface {
+	authzRelationWrittenRes()
 }
 
 type AuthzRevokedRes interface {
@@ -139,6 +151,10 @@ type BrandingCreatedRes interface {
 
 type CancelInvitationRes interface {
 	cancelInvitationRes()
+}
+
+type CheckRelationRes interface {
+	checkRelationRes()
 }
 
 type ClaimChallengeCreatedRes interface {
@@ -257,6 +273,18 @@ type DestinationDeletedRes interface {
 	destinationDeletedRes()
 }
 
+type EmailFailedRes interface {
+	emailFailedRes()
+}
+
+type EmailSentRes interface {
+	emailSentRes()
+}
+
+type EmailSettingsCreatedRes interface {
+	emailSettingsCreatedRes()
+}
+
 type EvaluatePolicyRes interface {
 	evaluatePolicyRes()
 }
@@ -303,6 +331,10 @@ type GetApprovalSignInRes interface {
 
 type GetAuthAttemptRes interface {
 	getAuthAttemptRes()
+}
+
+type GetAuthorizationModelRes interface {
+	getAuthorizationModelRes()
 }
 
 type GetBrandingRes interface {
@@ -449,6 +481,10 @@ type IdpUpdatedRes interface {
 	idpUpdatedRes()
 }
 
+type ImportUsersRes interface {
+	importUsersRes()
+}
+
 type InvitationAcceptedRes interface {
 	invitationAcceptedRes()
 }
@@ -475,6 +511,10 @@ type ListDelegationsRes interface {
 
 type ListDestinationsRes interface {
 	listDestinationsRes()
+}
+
+type ListDevMessagesRes interface {
+	listDevMessagesRes()
 }
 
 type ListEventsRes interface {
@@ -615,6 +655,10 @@ type QueryIdpsRes interface {
 
 type QueryProjectsRes interface {
 	queryProjectsRes()
+}
+
+type QueryRelationsRes interface {
+	queryRelationsRes()
 }
 
 type QuerySessionsRes interface {
@@ -803,4 +847,12 @@ type VariableSetRes interface {
 
 type VerifyAuthAttemptChallengeRes interface {
 	verifyAuthAttemptChallengeRes()
+}
+
+type VouchFlowRes interface {
+	vouchFlowRes()
+}
+
+type WriteRelationsRes interface {
+	writeRelationsRes()
 }

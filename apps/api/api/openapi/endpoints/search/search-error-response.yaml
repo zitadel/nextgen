@@ -7,6 +7,7 @@ content:
         - $ref: '../../components/schemas/errors/auth-csrf_invalid.yaml'
         - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../components/schemas/errors/flowdef-invalid.yaml'
         - $ref: '../../components/schemas/errors/internal.yaml'
         - $ref: '../../components/schemas/errors/flowdef-missing_project_id.yaml'
@@ -24,6 +25,7 @@ content:
           auth.csrf_invalid: '../../components/schemas/errors/auth-csrf_invalid.yaml'
           auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
+          claim.project_stopped: '../../components/schemas/errors/claim-project_stopped.yaml'
           flowdef.invalid: '../../components/schemas/errors/flowdef-invalid.yaml'
           internal: '../../components/schemas/errors/internal.yaml'
           flowdef.missing_project_id: '../../components/schemas/errors/flowdef-missing_project_id.yaml'
@@ -42,6 +44,8 @@ content:
         $ref: '../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
+      claim.project_stopped:
+        $ref: '../../components/examples/errors/claim-project_stopped.yaml'
       flowdef.invalid:
         $ref: '../../components/examples/errors/flowdef-invalid.yaml'
       internal:

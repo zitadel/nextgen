@@ -1,0 +1,23 @@
+title: FactorEnrollmentPolicyConfig
+type: object
+additionalProperties: false
+description: |
+  The settings of a `factor_enrollment` policy: how a user enrolls an
+  authentication method. Every setting is optional; a setting left out
+  switches its rule off, and `{}` switches every rule off. There are no
+  defaults.
+properties:
+  first_enrollment:
+    type: string
+    enum:
+      - none
+    description: |
+      Whether a user needs an administrator to enroll the first method of a
+      factor type. `none`: the user needs no administrator.
+  factor_enrollment_link_seconds:
+    type: integer
+    minimum: 1
+    maximum: 2147483647
+    description: |
+      How many seconds an enrollment link is valid after an administrator
+      issues it.

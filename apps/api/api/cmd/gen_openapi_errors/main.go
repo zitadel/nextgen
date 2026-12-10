@@ -1011,6 +1011,7 @@ var approvedOperations = map[string]bool{
 	"createUserPasskeyRegistration": true,
 	"deleteDestination":             true,
 	"deleteGrant":                   true,
+	"importUsers":                   true,
 	"removeProjectOrigin":           true,
 	"revokeDelegation":              true,
 	"rotateApplicationClientSecret": true,

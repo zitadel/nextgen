@@ -11,6 +11,9 @@ content:
         - $ref: '../../components/schemas/errors/auth-approval_required.yaml'
         - $ref: '../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../components/schemas/errors/auth-unauthorized.yaml'
+        - $ref: '../../components/schemas/errors/azm-in_use.yaml'
+        - $ref: '../../components/schemas/errors/azm-invalid.yaml'
+        - $ref: '../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../components/schemas/errors/dep-conflict.yaml'
         - $ref: '../../components/schemas/errors/dep-invalid.yaml'
         - $ref: '../../components/schemas/errors/dep-not_found.yaml'
@@ -56,6 +59,9 @@ content:
           auth.approval_required: '../../components/schemas/errors/auth-approval_required.yaml'
           auth.scope_insufficient: '../../components/schemas/errors/auth-scope_insufficient.yaml'
           auth.unauthorized: '../../components/schemas/errors/auth-unauthorized.yaml'
+          azm.in_use: '../../components/schemas/errors/azm-in_use.yaml'
+          azm.invalid: '../../components/schemas/errors/azm-invalid.yaml'
+          claim.project_stopped: '../../components/schemas/errors/claim-project_stopped.yaml'
           dep.conflict: '../../components/schemas/errors/dep-conflict.yaml'
           dep.invalid: '../../components/schemas/errors/dep-invalid.yaml'
           dep.not_found: '../../components/schemas/errors/dep-not_found.yaml'
@@ -106,6 +112,12 @@ content:
         $ref: '../../components/examples/errors/auth-scope_insufficient.yaml'
       auth.unauthorized:
         $ref: '../../components/examples/errors/auth-unauthorized.yaml'
+      azm.in_use:
+        $ref: '../../components/examples/errors/azm-in_use.yaml'
+      azm.invalid:
+        $ref: '../../components/examples/errors/azm-invalid.yaml'
+      claim.project_stopped:
+        $ref: '../../components/examples/errors/claim-project_stopped.yaml'
       dep.conflict:
         $ref: '../../components/examples/errors/dep-conflict.yaml'
       dep.invalid:

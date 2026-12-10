@@ -45,10 +45,12 @@ var platformConfigurationAccess = map[string]resourceAccess{
 var platformOwnAccess = map[string]resourceAccess{
 	"delegationAccess":  delegationAccess,
 	"destinationAccess": destinationAccess,
+	"devInboxAccess":    devInboxAccess,
 	"eventsAccess":      eventsAccess,
 	"grantAccess":       grantAccess,
 	"invitationAccess":  invitationAccess,
 	"projectAccess":     projectAccess,
+	"relationAccess":    relationAccess,
 	"sessionAccess":     sessionAccess,
 	"teamAccess":        teamAccess,
 	"userAccess":        userAccess,

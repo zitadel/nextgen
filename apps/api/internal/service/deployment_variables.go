@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/emailsettings"
 	"github.com/zitadel/nextgen/internal/storage/flowdefinition"
 )
 
@@ -149,6 +151,16 @@ func releaseVariableNames(ctx context.Context, stmts AllStatements, projectID st
 				}
 			}
 			continue
+		case domain.ReleasePointerKindEmail:
+			settings, err := emailsettings.ToDomain(projectID, pointer.RevisionID, time.Time{}, raw)
+			if err != nil {
+				return nil, nil, domain.ErrInternal(err).WithMessage("failed to read a release document")
+			}
+			for _, name := range settings.SecretVariables() {
+				add(name)
+				secrets[name] = true
+			}
+			continue
 		case domain.ReleasePointerKindIDP:
 			var connection struct {
 				OIDC struct {
@@ -229,6 +241,18 @@ func releasePointerDocument(ctx context.Context, stmts AllStatements, projectID 
 		return raw, nil
 	case domain.ReleasePointerKindOauth:
 		return nil, nil // an OAuth settings revision holds no variables
+	case domain.ReleasePointerKindEmail:
+		settings, err := stmts.GetEmailSettings(ctx, projectID, pointer.RevisionID)
+		if err != nil {
+			return nil, revisionReadError(err)
+		}
+		raw, err := emailsettings.MarshalDefinition(settings)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read email settings")
+		}
+		return raw, nil
+	case domain.ReleasePointerKindAuthorization:
+		return nil, nil // an authorization model holds no variables
 	default:
 		return nil, domain.ErrInternal(nil).WithMessage(fmt.Sprintf("unknown release pointer kind %d", pointer.Kind))
 	}

@@ -23,6 +23,14 @@ admits such clients yet, so the file changes nothing in your project. On a
 server you run yourself, its setting `oauth.client_document_hosts` writes this
 policy for the server's own API and MCP endpoint.
 
+Two more policies are ones a new project does not start with either.
+`authentication` sets what a session has to prove, with the setting
+`mfa_enabled`. `factor_enrollment` sets how a user enrolls an authentication
+method, with the settings `first_enrollment` and
+`factor_enrollment_link_seconds`. The login config accepts both, but Zitadel
+does not evaluate them yet. They do not change a sign-in or an enrollment in
+your project.
+
 ## Defaults
 
 Every setting of a policy is optional, and a setting left out is off. What

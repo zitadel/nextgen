@@ -36,7 +36,7 @@ var payloadByEventType = map[string]string{
 
 	"project.created": "project-payload.yaml",
 	"project.updated": "project-payload.yaml",
-	"project.deleted": "empty-event-payload.yaml",
+	"project.deleted": "project-deleted-payload.yaml",
 
 	"user.created":       "user-created-payload.yaml",
 	"user.create.failed": "user-create-failed-payload.yaml",
@@ -82,6 +82,9 @@ var payloadByEventType = map[string]string{
 	"branding.created": "branding-created-payload.yaml",
 
 	"oauth_settings.created": "oauth-settings-created-payload.yaml",
+	"email_settings.created": "email-settings-created-payload.yaml",
+	"email.sent":             "email-payload.yaml",
+	"email.failed":           "email-payload.yaml",
 
 	"policy.created": "policy-payload.yaml",
 	"policy.updated": "policy-payload.yaml",
@@ -119,6 +122,10 @@ var payloadByEventType = map[string]string{
 
 	"authz.delegation.created": "authz-delegation-created-payload.yaml",
 	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
+
+	"authz.relation.written": "authz-relation-payload.yaml",
+	"authz.relation.deleted": "authz-relation-payload.yaml",
+	"authz.model.updated":    "authz-model-updated-payload.yaml",
 
 	"invitation.created":   "invitation-created-payload.yaml",
 	"invitation.accepted":  "invitation-accepted-payload.yaml",
@@ -172,7 +179,7 @@ var webhookByEventType = map[string]webhookDoc{
 	"project.created": {description: "A project was created."},
 	"project.updated": {description: "A project was updated. The payload holds the fields that changed, " +
 		"with their new values."},
-	"project.deleted": {description: "A project was deleted."},
+	"project.deleted": {description: "A project was deleted, by someone or, when nobody claimed it in time, by the server."},
 
 	"user.created": {description: "A user was created. The payload lists the attribute keys written, " +
 		"with values only for schema fields marked `x-audit`."},
@@ -251,6 +258,12 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"branding.created": {description: "A branding revision was created."},
 
+	"email_settings.created": {description: "A project set how it sends mail in its login config: a new revision of its " +
+		"email settings. Secrets never appear."},
+	"email.sent": {description: "A message went out through the project's email provider, or into its dev inbox " +
+		"(`provider: dev_inbox`). The recipient is `user_id`; the address and any code never appear."},
+	"email.failed": {description: "The project's email provider did not take a message; `reason` and `status` say why. " +
+		"The address and any code never appear."},
 	"oauth_settings.created": {description: "A project published a new revision of its OAuth settings, " +
 		"which say whether its OAuth authorization server answers. A release build publishes one when the " +
 		"bundle's `oauth` resource differs from every earlier revision."},
@@ -351,6 +364,13 @@ var webhookByEventType = map[string]webhookDoc{
 	"authz.delegation.revoked": {description: "A delegation ended before it expired, and every delegation whose " +
 		"parent chain leads to it ended too, with the tokens and refresh tokens issued under them. The payload says " +
 		"why and how many delegations below it ended."},
+	"authz.relation.written": {description: "A relation of the project's own authorization model was written: " +
+		"`subject` now holds `relation` on `object`. Writing one that existed writes no event."},
+	"authz.relation.deleted": {description: "A relation of the project's own authorization model was deleted. " +
+		"Deleting one that did not exist writes no event."},
+	"authz.model.updated": {description: "The live login config now carries another authorization model, or " +
+		"none: a change set or removed it, or an undo went back. The payload names the login config version and " +
+		"the model's revision."},
 }
 
 func main() {

@@ -46,10 +46,11 @@ Other skills of this server:
 - **Letting someone in or locking someone out waits for a person.** Signed
   in through a client (an OAuth token), creating a grant, invitation, team
   membership, personal access token, destination or client secret, deleting
-  a grant or destination, setting a password or passkey, revoking a
-  delegation, setting a team's connection or trusted issuer, and changing the
-  platform project's origins answer `403 auth.approval_required` with an
-  `approval_url`. Give the user that link (a client that opens links shows
+  a grant or destination, setting a password or passkey, importing users,
+  revoking a delegation, setting a team's connection or trusted issuer, and
+  changing the platform project's origins answer `403
+  auth.approval_required` with an `approval_url`. Give the user that link (a
+  client that opens links shows
   it to them itself); they, signed in afresh, or an admin of the project
   approve it. Then send the **same call with the same arguments** again: it
   goes through once, and a changed argument asks anew. The approval lasts
@@ -121,7 +122,48 @@ Other skills of this server:
    `http://localhost:5173`, is `addProjectOrigin` with `{"body": {"pattern":
    "…", "kind": "primary"}}`.
    The login config is live there as soon as the call returns. A sign-in
-   from an address the project does not list is refused.
+   from an address the project does not list is refused. A project nobody
+   has claimed yet takes loopback addresses only; see the next section.
+
+## Start without an account, and claim the project to go live
+
+Connected with a project's secret and no person signed in, you may be
+working on a project nobody owns yet: created by `createProject` with no
+credential, over plain HTTP (`POST /api/v1/projects`), before anyone signed
+up. Its secret is in the app's git-ignored `.env.local` as
+`ZITADEL_PROJECT_SECRET`, and this connection sends it as its bearer
+(`claude mcp add --transport http zitadel <server>/api/v1/mcp --header
+"Authorization: Bearer ${ZITADEL_PROJECT_SECRET}"`).
+
+```mermaid
+flowchart LR
+  A[Claude creates the Shop's project<br/>no account, localhost only] --> U[Unclaimed<br/>Claude builds on localhost<br/>and reads its events]
+  U -->|addProjectOrigin https://shop.example.com<br/>403 claim.required with claim_url| P[The Shop's developer<br/>opens claim_url and signs in]
+  P --> C[Claimed by their team<br/>Claude sends the same call again<br/>and the Shop is live]
+  U -->|day 14, nobody claimed it| S[Stopped<br/>claim.project_stopped]
+  S -->|day 21| D[Deleted<br/>project.deleted, reason claim_window_lapsed]
+```
+
+1. `getProject` says where it stands: `claim.status` is `unclaimed`,
+   `claimed` or `stopped`, with `window_ends_at` and `deletes_at` while it
+   is not claimed. Tell the person, once, that the project is theirs to
+   claim and when it stops if nobody does.
+2. Build on loopback addresses (`http://localhost:3000`,
+   `http://*.localhost:5173`): the login config, origins and events all
+   work. `listEvents`, `getEvent` and `aggregateEvents` read the project's
+   events with its secret, to debug a sign-in.
+3. Going live is a person's step. `addProjectOrigin` with a public address
+   answers `403 claim.required`; its `details.details` hold `claim_url`,
+   `challenge_id` and `expires_at`. Give the person `claim_url`: they open
+   it, sign up or sign in, and the project is their team's. Then send the
+   **same call with the same arguments** again, and it goes through.
+   `getProjectClaimStatus` with the `challenge_id` says when they are done;
+   `createProjectClaim` answers the same link before you need it. There is
+   one link per project, the same every time, until the window ends.
+4. Nobody claims it within 14 days of its creation: every call answers
+   `403 claim.project_stopped`, except `getProject`, and 7 days later the
+   project is deleted. It can no longer be claimed; tell the person, and
+   create a new project to go on.
 
 ## Change how users sign in
 

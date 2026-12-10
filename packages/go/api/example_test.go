@@ -41,7 +41,8 @@ func ExampleNew() {
 	deployment := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"id":"proj_123","name":"Example project","origins":[],`+
-			`"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","owning_team_id":"team_1"}`)
+			`"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","owning_team_id":"team_1",`+
+			`"claim":{"status":"claimed"}}`)
 	}))
 	defer deployment.Close()
 

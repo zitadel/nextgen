@@ -57,6 +57,11 @@ type Invoker interface {
 	// project's login config as soon as the call returns; a `preview` origin serves nothing until
 	// something is deployed to it.
 	//
+	// A project nobody claimed yet takes loopback patterns only. Any other pattern, sent with the project
+	// secret, answers `403` with `claim.required`, whose details carry the `claim_url` a person opens to
+	// claim the project, its `challenge_id` and `expires_at`. Hand the link to the person, and send the
+	// same request again once they claimed it.
+	//
 	// Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 	// stored origin. If the pattern exists with the other kind, the request is refused with
 	// `origin.kind_conflict`: remove it with `removeProjectOrigin`
@@ -85,7 +90,8 @@ type Invoker interface {
 	//
 	// Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
 	// scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
-	// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+	// `branding.write`, `idp.write`, `application.write`, `policy.write`, `oauth_settings.write` and
+	// `email.write`.
 	//
 	// PUT /login_config
 	ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error)
@@ -113,6 +119,22 @@ type Invoker interface {
 	//
 	// DELETE /invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
+	// CheckRelation invokes checkRelation operation.
+	//
+	// Answers whether a user or client holds a relation on an object, by the project's own authorization
+	// model and the relations stored.
+	//
+	// The app's backend calls it with HTTP Basic authentication as a client of the project. It records
+	// nothing and writes no event, as an app may check often; a check that should be on record goes
+	// through a decision, whose rules call `allowed(relation, object)`.
+	//
+	// Without a model the call answers `409 rln.no_model`; a relation or type the model does not declare
+	// answers `400 rln.invalid`, and a check that would read more than 256 times answers
+	// `400 rln.too_complex`. A token Zitadel did not issue, or whose session or delegation ended, answers
+	// `400 dec.token_invalid`.
+	//
+	// POST /relations/check
+	CheckRelation(ctx context.Context, request *CheckRelationRequest) (CheckRelationRes, error)
 	// CompleteProjectClaim invokes completeProjectClaim operation.
 	//
 	// Completes a claim by attaching the project to the signed-in developer's personal team.
@@ -386,7 +408,11 @@ type Invoker interface {
 	//
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-	// credential here: a secret names no person whose team could own the project.
+	// credential here: a secret names no person whose team could own the project. Such a project takes
+	// loopback origins only (`http://localhost:3000`, `http://*.localhost:5173`); any other origin is
+	// refused with `claim.origin_needs_claim`, and goes live once a person claimed the project. Its
+	// `claim` in `getProject` says when it stops: 14 days after creation, unless claimed, it answers
+	// `claim.project_stopped`, and 7 days after that it is deleted.
 	//
 	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 	// project starts with a default user schema and flow. Set it to `false` to start empty and set the
@@ -400,9 +426,10 @@ type Invoker interface {
 	// `claim_url` to open in a browser.
 	//
 	// A claim [attaches a project to a team] so that the team's members administer it. This operation
-	// mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
-	// signs in and completes the claim in the browser; see `completeProjectClaim`
-	// (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
+	// returns the project's open challenge, minting it on the first call: one challenge per project, valid
+	// until the claim window ends, so every call answers the same `claim_url` until a person completes it.
+	// The developer opens `claim_url`, signs in and completes the claim in the browser; see
+	// `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
 	// (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id` until it completes. The
 	// response's `expires_at` carries the exact expiry.
 	//
@@ -655,8 +682,8 @@ type Invoker interface {
 	// EvaluatePolicy invokes evaluatePolicy operation.
 	//
 	// Evaluates a policy config against one request, without side effects, and answers the decision the
-	// operation would reach. A policy holds a project's rules for one operation, such as setting a
-	// password.
+	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+	// setting a password.
 	//
 	// Nothing is read from or written to the project. The config is the one in the body, checked exactly
 	// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -768,6 +795,13 @@ type Invoker interface {
 	//
 	// GET /auth_attempts/{attempt_id}
 	GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (GetAuthAttemptRes, error)
+	// GetAuthorizationModel invokes getAuthorizationModel operation.
+	//
+	// Returns the project's live authorization model, the `authorization` resource of its login config.
+	// Without one it answers `404 azm.not_found`; set one with `applyLoginConfig`.
+	//
+	// GET /authorization_model
+	GetAuthorizationModel(ctx context.Context, params GetAuthorizationModelParams) (GetAuthorizationModelRes, error)
 	// GetBranding invokes getBranding operation.
 	//
 	// Returns one branding revision, including its stored configuration. Pass the `id` that `listBranding`
@@ -992,8 +1026,8 @@ type Invoker interface {
 	//
 	// Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-	// `listPolicies` (`GET /policies`) returns.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// Pass the `id` that `listPolicies` (`GET /policies`) returns.
 	//
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
@@ -1150,6 +1184,46 @@ type Invoker interface {
 	//
 	// GET /variables/{variable_name}
 	GetVariable(ctx context.Context, params GetVariableParams) (GetVariableRes, error)
+	// ImportUsers invokes importUsers operation.
+	//
+	// Imports up to 500 users from another system, with their password hashes, so they sign in with the
+	// password they already have.
+	//
+	// `source` is the slug of an application of the project, the one whose users these are. Each user is
+	// linked to it by `id`, the source's own id for the user, as an identity link with `source`
+	// `app:<slug>`. The import is idempotent by that link: a user already linked with the same `id` is
+	// updated, its attributes replaced by the ones sent, and answers `updated`, or `unchanged` when
+	// nothing differs.
+	//
+	// Each user is written in a transaction of its own, so one user's failure leaves the others in place.
+	// The call answers `200` even when some users failed; each entry of `users`, in the order sent, says
+	// what happened, and a failed one carries the error's `code` and `message`. Fix the failed users and
+	// send them again.
+	//
+	// `password.encoded_hash` takes a hash in any format the server verifies: argon2, bcrypt, scrypt,
+	// pbkdf2, sha2 crypt, the md5 forms, phpass, drupal7 and Firebase's scrypt (`$firebase-scrypt$...`;
+	// the `zitadel-bring-users` skill says how to write one). A format the server does not verify fails
+	// the user with `user.password_hash_unsupported`, and a hash it cannot read, or whose cost is outside
+	// the deployment's limits, with `user.password_hash_invalid`. A hash is not held to the password
+	// policy; the policy applies when the user next sets a password. On the user's first sign-in with it,
+	// the password is hashed again with the project's own method ([ADR 038]). An update sets a password
+	// only for a user who has none: it never replaces one.
+	//
+	// `identity_links` link the user to the project's identity providers, so the user signs in through one
+	// at once; `idp_id` is an `id` that `queryIdps` (`POST /idps/query`) lists.
+	//
+	// Every change is recorded as `createUser`, `updateUser` and `setUserPassword` record theirs, with
+	// `source` `import` (`user.created`, `user.updated`, `auth.factor.password.set`), and each new link
+	// with `idp.identity_link.created`. No event holds a hash.
+	//
+	// Who may call it: a project secret, or an admin of the project. Updating a user who already exists
+	// also passes the check `setUserPassword` makes for another user's sign-in, and fails that user with
+	// `user.permission_denied` when it does not pass.
+	//
+	// [ADR 038]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/038-user-credential-migration-and-recovery.md
+	//
+	// POST /users/import
+	ImportUsers(ctx context.Context, request *ImportUsersRequest, params ImportUsersParams) (ImportUsersRes, error)
 	// ListBranding invokes listBranding operation.
 	//
 	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
@@ -1183,6 +1257,20 @@ type Invoker interface {
 	//
 	// GET /destinations
 	ListDestinations(ctx context.Context, params ListDestinationsParams) (ListDestinationsRes, error)
+	// ListDevMessages invokes listDevMessages operation.
+	//
+	// Lists the messages the project kept instead of sending them, newest first, from the last 24 hours,
+	// paginated with `limit` and `page_token`.
+	//
+	// An unclaimed project sends no mail, and a claimed one whose login config names no `email` neither:
+	// verification codes, password reset codes and invitations land here, so an agent can read a code
+	// while it tests a flow. Each message holds its `code` or `link` beside the text.
+	//
+	// It needs the project secret or the project `admin` role: a message holds a code that signs a user
+	// in.
+	//
+	// GET /dev_inbox/messages
+	ListDevMessages(ctx context.Context, params ListDevMessagesParams) (ListDevMessagesRes, error)
 	// ListEvents invokes listEvents operation.
 	//
 	// Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
@@ -1527,6 +1615,17 @@ type Invoker interface {
 	//
 	// POST /projects/query
 	QueryProjects(ctx context.Context, request *QueryProjectsRequest) (QueryProjectsRes, error)
+	// QueryRelations invokes queryRelations operation.
+	//
+	// Lists the project's stored relations, filtered by `object`, `relation` and `subject` in any
+	// combination, in key order. It reads what is stored, including relations a type or relation the model
+	// no longer declares still holds.
+	//
+	// Pass the response's `next_page_token` as `page_token` to read the next page. `project_id` names the
+	// project; without it, the credential's own project is read.
+	//
+	// POST /relations/query
+	QueryRelations(ctx context.Context, request *QueryRelationsRequest, params QueryRelationsParams) (QueryRelationsRes, error)
 	// QuerySessions invokes querySessions operation.
 	//
 	// Returns a page of a project's sessions.
@@ -2011,7 +2110,7 @@ type Invoker interface {
 	//
 	// An undo may change any kind the config holds, so besides `login_config.write` it needs the write
 	// scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
-	// `application.write`, `policy.write` and `oauth_settings.write`.
+	// `application.write`, `policy.write`, `oauth_settings.write` and `email.write`.
 	//
 	// POST /login_config/undo
 	UndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error)
@@ -2101,6 +2200,51 @@ type Invoker interface {
 	//
 	// POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (VerifyAuthAttemptChallengeRes, error)
+	// VouchFlow invokes vouchFlow operation.
+	//
+	// Signs a flow in as the user the application's own server says is signed in to it, so the person is
+	// not asked to sign in again.
+	//
+	// The server SDK's sign-in proxy calls it on the application's sign-in page, right after the widget's
+	// `createFlow` (`POST /flows`), when the app's own session names a user. It authenticates with HTTP
+	// Basic as one of the application's confidential clients that its `vouch.clients` in the login config
+	// names, and it sends the browser's flow cookie, `_zflow_{flow_id}`, which binds the call to that
+	// browser's flow: a flow id alone gets nothing. The flow must be an open sign-in or sign-up, belong to
+	// the client's project and have been started on an origin the project admits.
+	//
+	// Zitadel finds the user linked to `app:<application slug>` with subject `user.id`. With none,
+	// `vouch.create` `auto` creates a user from `email` and `name` and links it; `link_only` answers `404`
+	// `vouch.user_unknown`. An email another user of the project holds answers `409` `vouch.email_taken`
+	// and creates nothing: vouching never merges accounts. The proxy then lets the flow run as usual.
+	//
+	// It records a `vouch` check on the flow's attempt and answers as `submitFlowStep`
+	// (`POST /flows/{flow_id}/submit`) does with the step that follows: the completed flow with its
+	// handoff token, or, for a third-party client such as an AI agent, the consent step. A vouch stands
+	// for one credential: when the flow asks for a second one, as a flow that requires a passkey after the
+	// password does, the answer is the step that asks for it. It is not a passkey or a second factor: an
+	// approval still asks for a fresh passkey or company sign-in.
+	//
+	// Emits `auth.check.succeeded` (`check_type` `Vouch`, with the vouching `client_id`), and when a user
+	// was created `user.created` with `source` `vouch` and `idp.identity_link.created` with `source`
+	// `app:<slug>`.
+	//
+	// POST /flows/{flow_id}/vouch
+	VouchFlow(ctx context.Context, request *VouchFlowRequest, params VouchFlowParams) (VouchFlowRes, error)
+	// WriteRelations invokes writeRelations operation.
+	//
+	// Writes and deletes relations of the project's own authorization model, at most 100 in all, in one
+	// transaction: all of them happen, or none.
+	//
+	// The model is the `authorization` resource of the login config; without one the call answers
+	// `409 rln.no_model`. A write the model does not allow, or a malformed object or subject, answers
+	// `400 rln.invalid` with `details.index`, counted over `writes` then `deletes`. Writing a relation
+	// that exists, or deleting one that does not, succeeds and changes nothing.
+	//
+	// Each relation written or deleted writes an `authz.relation.written` or `authz.relation.deleted`
+	// event.
+	//
+	// POST /relations
+	WriteRelations(ctx context.Context, request *WriteRelationsRequest, params WriteRelationsParams) (WriteRelationsRes, error)
 }
 
 // Client implements OAS client.
@@ -2303,6 +2447,11 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 // project's login config as soon as the call returns; a `preview` origin serves nothing until
 // something is deployed to it.
 //
+// A project nobody claimed yet takes loopback patterns only. Any other pattern, sent with the project
+// secret, answers `403` with `claim.required`, whose details carry the `claim_url` a person opens to
+// claim the project, its `challenge_id` and `expires_at`. Hand the link to the person, and send the
+// same request again once they claimed it.
+//
 // Adding a pattern that already exists with the same kind is idempotent and answers `201` with the
 // stored origin. If the pattern exists with the other kind, the request is refused with
 // `origin.kind_conflict`: remove it with `removeProjectOrigin`
@@ -2484,7 +2633,8 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 //
 // Applying writes revisions and makes them live, so besides `login_config.write` it needs the write
 // scope of every kind `set` carries or `remove` names: `schema.write`, `flow_definition.write`,
-// `branding.write`, `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`.
+// `branding.write`, `idp.write`, `application.write`, `policy.write`, `oauth_settings.write` and
+// `email.write`.
 //
 // PUT /login_config
 func (c *Client) ApplyLoginConfig(ctx context.Context, request *ApplyLoginConfigRequest, params ApplyLoginConfigParams) (ApplyLoginConfigRes, error) {
@@ -2935,6 +3085,141 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 
 	stage = "DecodeResponse"
 	result, err := decodeCancelInvitationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CheckRelation invokes checkRelation operation.
+//
+// Answers whether a user or client holds a relation on an object, by the project's own authorization
+// model and the relations stored.
+//
+// The app's backend calls it with HTTP Basic authentication as a client of the project. It records
+// nothing and writes no event, as an app may check often; a check that should be on record goes
+// through a decision, whose rules call `allowed(relation, object)`.
+//
+// Without a model the call answers `409 rln.no_model`; a relation or type the model does not declare
+// answers `400 rln.invalid`, and a check that would read more than 256 times answers
+// `400 rln.too_complex`. A token Zitadel did not issue, or whose session or delegation ended, answers
+// `400 dec.token_invalid`.
+//
+// POST /relations/check
+func (c *Client) CheckRelation(ctx context.Context, request *CheckRelationRequest) (CheckRelationRes, error) {
+	res, err := c.sendCheckRelation(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCheckRelation(ctx context.Context, request *CheckRelationRequest) (res CheckRelationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("checkRelation"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/relations/check"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CheckRelationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/relations/check"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCheckRelationRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ClientBasic"
+			switch err := c.securityClientBasic(ctx, CheckRelationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ClientBasic\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCheckRelationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -4602,7 +4887,11 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 //
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-// credential here: a secret names no person whose team could own the project.
+// credential here: a secret names no person whose team could own the project. Such a project takes
+// loopback origins only (`http://localhost:3000`, `http://*.localhost:5173`); any other origin is
+// refused with `claim.origin_needs_claim`, and goes live once a person claimed the project. Its
+// `claim` in `getProject` says when it stops: 14 days after creation, unless claimed, it answers
+// `claim.project_stopped`, and 7 days after that it is deleted.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. Set it to `false` to start empty and set the
@@ -4736,9 +5025,10 @@ func (c *Client) sendCreateProject(ctx context.Context, request *CreateProjectRe
 // `claim_url` to open in a browser.
 //
 // A claim [attaches a project to a team] so that the team's members administer it. This operation
-// mints a single-use, short-lived challenge for an unclaimed project. The developer opens `claim_url`,
-// signs in and completes the claim in the browser; see `completeProjectClaim`
-// (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
+// returns the project's open challenge, minting it on the first call: one challenge per project, valid
+// until the claim window ends, so every call answers the same `claim_url` until a person completes it.
+// The developer opens `claim_url`, signs in and completes the claim in the browser; see
+// `completeProjectClaim` (`POST /projects/{project_id}/claim/complete`). Poll `getProjectClaimStatus`
 // (`GET /projects/{project_id}/claim/status`) with the returned `challenge_id` until it completes. The
 // response's `expires_at` carries the exact expiry.
 //
@@ -6921,8 +7211,8 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 // EvaluatePolicy invokes evaluatePolicy operation.
 //
 // Evaluates a policy config against one request, without side effects, and answers the decision the
-// operation would reach. A policy holds a project's rules for one operation, such as setting a
-// password.
+// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+// setting a password.
 //
 // Nothing is read from or written to the project. The config is the one in the body, checked exactly
 // as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -7998,6 +8288,153 @@ func (c *Client) sendGetAuthAttempt(ctx context.Context, params GetAuthAttemptPa
 
 	stage = "DecodeResponse"
 	result, err := decodeGetAuthAttemptResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetAuthorizationModel invokes getAuthorizationModel operation.
+//
+// Returns the project's live authorization model, the `authorization` resource of its login config.
+// Without one it answers `404 azm.not_found`; set one with `applyLoginConfig`.
+//
+// GET /authorization_model
+func (c *Client) GetAuthorizationModel(ctx context.Context, params GetAuthorizationModelParams) (GetAuthorizationModelRes, error) {
+	res, err := c.sendGetAuthorizationModel(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetAuthorizationModel(ctx context.Context, params GetAuthorizationModelParams) (res GetAuthorizationModelRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getAuthorizationModel"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/authorization_model"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetAuthorizationModelOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/authorization_model"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetAuthorizationModelOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetAuthorizationModelOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetAuthorizationModelResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -10894,8 +11331,8 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 //
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
-// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-// `listPolicies` (`GET /policies`) returns.
+// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+// Pass the `id` that `listPolicies` (`GET /policies`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
@@ -13069,6 +13506,186 @@ func (c *Client) sendGetVariable(ctx context.Context, params GetVariableParams) 
 	return result, nil
 }
 
+// ImportUsers invokes importUsers operation.
+//
+// Imports up to 500 users from another system, with their password hashes, so they sign in with the
+// password they already have.
+//
+// `source` is the slug of an application of the project, the one whose users these are. Each user is
+// linked to it by `id`, the source's own id for the user, as an identity link with `source`
+// `app:<slug>`. The import is idempotent by that link: a user already linked with the same `id` is
+// updated, its attributes replaced by the ones sent, and answers `updated`, or `unchanged` when
+// nothing differs.
+//
+// Each user is written in a transaction of its own, so one user's failure leaves the others in place.
+// The call answers `200` even when some users failed; each entry of `users`, in the order sent, says
+// what happened, and a failed one carries the error's `code` and `message`. Fix the failed users and
+// send them again.
+//
+// `password.encoded_hash` takes a hash in any format the server verifies: argon2, bcrypt, scrypt,
+// pbkdf2, sha2 crypt, the md5 forms, phpass, drupal7 and Firebase's scrypt (`$firebase-scrypt$...`;
+// the `zitadel-bring-users` skill says how to write one). A format the server does not verify fails
+// the user with `user.password_hash_unsupported`, and a hash it cannot read, or whose cost is outside
+// the deployment's limits, with `user.password_hash_invalid`. A hash is not held to the password
+// policy; the policy applies when the user next sets a password. On the user's first sign-in with it,
+// the password is hashed again with the project's own method ([ADR 038]). An update sets a password
+// only for a user who has none: it never replaces one.
+//
+// `identity_links` link the user to the project's identity providers, so the user signs in through one
+// at once; `idp_id` is an `id` that `queryIdps` (`POST /idps/query`) lists.
+//
+// Every change is recorded as `createUser`, `updateUser` and `setUserPassword` record theirs, with
+// `source` `import` (`user.created`, `user.updated`, `auth.factor.password.set`), and each new link
+// with `idp.identity_link.created`. No event holds a hash.
+//
+// Who may call it: a project secret, or an admin of the project. Updating a user who already exists
+// also passes the check `setUserPassword` makes for another user's sign-in, and fails that user with
+// `user.permission_denied` when it does not pass.
+//
+// POST /users/import
+//
+// [ADR 038]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/038-user-credential-migration-and-recovery.md
+func (c *Client) ImportUsers(ctx context.Context, request *ImportUsersRequest, params ImportUsersParams) (ImportUsersRes, error) {
+	res, err := c.sendImportUsers(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendImportUsers(ctx context.Context, request *ImportUsersRequest, params ImportUsersParams) (res ImportUsersRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("importUsers"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/users/import"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ImportUsersOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/import"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeImportUsersRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ImportUsersOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeImportUsersResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListBranding invokes listBranding operation.
 //
 // Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
@@ -13595,6 +14212,200 @@ func (c *Client) sendListDestinations(ctx context.Context, params ListDestinatio
 
 	stage = "DecodeResponse"
 	result, err := decodeListDestinationsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListDevMessages invokes listDevMessages operation.
+//
+// Lists the messages the project kept instead of sending them, newest first, from the last 24 hours,
+// paginated with `limit` and `page_token`.
+//
+// An unclaimed project sends no mail, and a claimed one whose login config names no `email` neither:
+// verification codes, password reset codes and invitations land here, so an agent can read a code
+// while it tests a flow. Each message holds its `code` or `link` beside the text.
+//
+// It needs the project secret or the project `admin` role: a message holds a code that signs a user
+// in.
+//
+// GET /dev_inbox/messages
+func (c *Client) ListDevMessages(ctx context.Context, params ListDevMessagesParams) (ListDevMessagesRes, error) {
+	res, err := c.sendListDevMessages(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListDevMessages(ctx context.Context, params ListDevMessagesParams) (res ListDevMessagesRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listDevMessages"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/dev_inbox/messages"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListDevMessagesOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/dev_inbox/messages"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListDevMessagesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListDevMessagesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListDevMessagesResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -18749,6 +19560,172 @@ func (c *Client) sendQueryProjects(ctx context.Context, request *QueryProjectsRe
 	return result, nil
 }
 
+// QueryRelations invokes queryRelations operation.
+//
+// Lists the project's stored relations, filtered by `object`, `relation` and `subject` in any
+// combination, in key order. It reads what is stored, including relations a type or relation the model
+// no longer declares still holds.
+//
+// Pass the response's `next_page_token` as `page_token` to read the next page. `project_id` names the
+// project; without it, the credential's own project is read.
+//
+// POST /relations/query
+func (c *Client) QueryRelations(ctx context.Context, request *QueryRelationsRequest, params QueryRelationsParams) (QueryRelationsRes, error) {
+	res, err := c.sendQueryRelations(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendQueryRelations(ctx context.Context, request *QueryRelationsRequest, params QueryRelationsParams) (res QueryRelationsRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("queryRelations"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/relations/query"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, QueryRelationsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/relations/query"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeQueryRelationsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, QueryRelationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, QueryRelationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeQueryRelationsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // QuerySessions invokes querySessions operation.
 //
 // Returns a page of a project's sessions.
@@ -22227,7 +23204,7 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 //
 // An undo may change any kind the config holds, so besides `login_config.write` it needs the write
 // scope of every kind: `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`,
-// `application.write`, `policy.write` and `oauth_settings.write`.
+// `application.write`, `policy.write`, `oauth_settings.write` and `email.write`.
 //
 // POST /login_config/undo
 func (c *Client) UndoLoginConfig(ctx context.Context, request OptUndoLoginConfigReq, params UndoLoginConfigParams) (UndoLoginConfigRes, error) {
@@ -23239,6 +24216,341 @@ func (c *Client) sendVerifyAuthAttemptChallenge(ctx context.Context, request *Ve
 
 	stage = "DecodeResponse"
 	result, err := decodeVerifyAuthAttemptChallengeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// VouchFlow invokes vouchFlow operation.
+//
+// Signs a flow in as the user the application's own server says is signed in to it, so the person is
+// not asked to sign in again.
+//
+// The server SDK's sign-in proxy calls it on the application's sign-in page, right after the widget's
+// `createFlow` (`POST /flows`), when the app's own session names a user. It authenticates with HTTP
+// Basic as one of the application's confidential clients that its `vouch.clients` in the login config
+// names, and it sends the browser's flow cookie, `_zflow_{flow_id}`, which binds the call to that
+// browser's flow: a flow id alone gets nothing. The flow must be an open sign-in or sign-up, belong to
+// the client's project and have been started on an origin the project admits.
+//
+// Zitadel finds the user linked to `app:<application slug>` with subject `user.id`. With none,
+// `vouch.create` `auto` creates a user from `email` and `name` and links it; `link_only` answers `404`
+// `vouch.user_unknown`. An email another user of the project holds answers `409` `vouch.email_taken`
+// and creates nothing: vouching never merges accounts. The proxy then lets the flow run as usual.
+//
+// It records a `vouch` check on the flow's attempt and answers as `submitFlowStep`
+// (`POST /flows/{flow_id}/submit`) does with the step that follows: the completed flow with its
+// handoff token, or, for a third-party client such as an AI agent, the consent step. A vouch stands
+// for one credential: when the flow asks for a second one, as a flow that requires a passkey after the
+// password does, the answer is the step that asks for it. It is not a passkey or a second factor: an
+// approval still asks for a fresh passkey or company sign-in.
+//
+// Emits `auth.check.succeeded` (`check_type` `Vouch`, with the vouching `client_id`), and when a user
+// was created `user.created` with `source` `vouch` and `idp.identity_link.created` with `source`
+// `app:<slug>`.
+//
+// POST /flows/{flow_id}/vouch
+func (c *Client) VouchFlow(ctx context.Context, request *VouchFlowRequest, params VouchFlowParams) (VouchFlowRes, error) {
+	res, err := c.sendVouchFlow(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendVouchFlow(ctx context.Context, request *VouchFlowRequest, params VouchFlowParams) (res VouchFlowRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("vouchFlow"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/flows/{flow_id}/vouch"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, VouchFlowOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/flows/"
+	{
+		// Encode "flow_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "flow_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.FlowID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/vouch"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeVouchFlowRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:ClientBasic"
+			switch err := c.securityClientBasic(ctx, VouchFlowOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"ClientBasic\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeVouchFlowResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// WriteRelations invokes writeRelations operation.
+//
+// Writes and deletes relations of the project's own authorization model, at most 100 in all, in one
+// transaction: all of them happen, or none.
+//
+// The model is the `authorization` resource of the login config; without one the call answers
+// `409 rln.no_model`. A write the model does not allow, or a malformed object or subject, answers
+// `400 rln.invalid` with `details.index`, counted over `writes` then `deletes`. Writing a relation
+// that exists, or deleting one that does not, succeeds and changes nothing.
+//
+// Each relation written or deleted writes an `authz.relation.written` or `authz.relation.deleted`
+// event.
+//
+// POST /relations
+func (c *Client) WriteRelations(ctx context.Context, request *WriteRelationsRequest, params WriteRelationsParams) (WriteRelationsRes, error) {
+	res, err := c.sendWriteRelations(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendWriteRelations(ctx context.Context, request *WriteRelationsRequest, params WriteRelationsParams) (res WriteRelationsRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("writeRelations"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/relations"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, WriteRelationsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/relations"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeWriteRelationsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, WriteRelationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, WriteRelationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeWriteRelationsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

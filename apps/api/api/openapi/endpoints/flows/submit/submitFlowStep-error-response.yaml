@@ -14,6 +14,7 @@ content:
         - $ref: '../../../components/schemas/errors/att-proof_rejected.yaml'
         - $ref: '../../../components/schemas/errors/att-stale_challenge.yaml'
         - $ref: '../../../components/schemas/errors/authreq-code_not_issued.yaml'
+        - $ref: '../../../components/schemas/errors/claim-project_stopped.yaml'
         - $ref: '../../../components/schemas/errors/clientdoc-invalid.yaml'
         - $ref: '../../../components/schemas/errors/clientdoc-not_admitted.yaml'
         - $ref: '../../../components/schemas/errors/clientdoc-unavailable.yaml'
@@ -55,6 +56,8 @@ content:
         - $ref: '../../../components/schemas/errors/user-invalid.yaml'
         - $ref: '../../../components/schemas/errors/user-not_found.yaml'
         - $ref: '../../../components/schemas/errors/user-password_empty.yaml'
+        - $ref: '../../../components/schemas/errors/user-password_hash_invalid.yaml'
+        - $ref: '../../../components/schemas/errors/user-password_hash_unsupported.yaml'
         - $ref: '../../../components/schemas/errors/user-password_hashing_busy.yaml'
         - $ref: '../../../components/schemas/errors/user-password_policy_violation.yaml'
         - $ref: '../../../components/schemas/errors/user-password_too_long.yaml'
@@ -71,6 +74,7 @@ content:
           att.proof_rejected: '../../../components/schemas/errors/att-proof_rejected.yaml'
           att.stale_challenge: '../../../components/schemas/errors/att-stale_challenge.yaml'
           authreq.code_not_issued: '../../../components/schemas/errors/authreq-code_not_issued.yaml'
+          claim.project_stopped: '../../../components/schemas/errors/claim-project_stopped.yaml'
           clientdoc.invalid: '../../../components/schemas/errors/clientdoc-invalid.yaml'
           clientdoc.not_admitted: '../../../components/schemas/errors/clientdoc-not_admitted.yaml'
           clientdoc.unavailable: '../../../components/schemas/errors/clientdoc-unavailable.yaml'
@@ -112,6 +116,8 @@ content:
           user.invalid: '../../../components/schemas/errors/user-invalid.yaml'
           user.not_found: '../../../components/schemas/errors/user-not_found.yaml'
           user.password_empty: '../../../components/schemas/errors/user-password_empty.yaml'
+          user.password_hash_invalid: '../../../components/schemas/errors/user-password_hash_invalid.yaml'
+          user.password_hash_unsupported: '../../../components/schemas/errors/user-password_hash_unsupported.yaml'
           user.password_hashing_busy: '../../../components/schemas/errors/user-password_hashing_busy.yaml'
           user.password_policy_violation: '../../../components/schemas/errors/user-password_policy_violation.yaml'
           user.password_too_long: '../../../components/schemas/errors/user-password_too_long.yaml'
@@ -136,6 +142,8 @@ content:
         $ref: '../../../components/examples/errors/att-stale_challenge.yaml'
       authreq.code_not_issued:
         $ref: '../../../components/examples/errors/authreq-code_not_issued.yaml'
+      claim.project_stopped:
+        $ref: '../../../components/examples/errors/claim-project_stopped.yaml'
       clientdoc.invalid:
         $ref: '../../../components/examples/errors/clientdoc-invalid.yaml'
       clientdoc.not_admitted:
@@ -218,6 +226,10 @@ content:
         $ref: '../../../components/examples/errors/user-not_found.yaml'
       user.password_empty:
         $ref: '../../../components/examples/errors/user-password_empty.yaml'
+      user.password_hash_invalid:
+        $ref: '../../../components/examples/errors/user-password_hash_invalid.yaml'
+      user.password_hash_unsupported:
+        $ref: '../../../components/examples/errors/user-password_hash_unsupported.yaml'
       user.password_hashing_busy:
         $ref: '../../../components/examples/errors/user-password_hashing_busy.yaml'
       user.password_policy_violation:

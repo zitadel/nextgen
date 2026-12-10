@@ -1,0 +1,10 @@
+title: ImportUsersResponse
+type: object
+required:
+  - users
+properties:
+  users:
+    type: array
+    description: One entry per user sent, in the same order.
+    items:
+      $ref: import-user-result.yaml

@@ -1,0 +1,30 @@
+title: ProjectClaim
+type: object
+description: |
+  Where the project is in its claim lifecycle. A project created without an
+  account is `unclaimed` until a person claims it; it serves only loopback
+  origins until then. When its claim window ends unclaimed it is `stopped`:
+  every request but `getProject` answers `403` `claim.project_stopped`, and
+  it is deleted at `deletes_at`. A project created for a person, or claimed,
+  is `claimed` and has neither time.
+required:
+  - status
+properties:
+  status:
+    type: string
+    enum:
+      - unclaimed
+      - claimed
+      - stopped
+  window_ends_at:
+    type: string
+    format: date-time
+    description: |
+      When the claim window ends. Present while the project is unclaimed or
+      stopped.
+  deletes_at:
+    type: string
+    format: date-time
+    description: |
+      When the project is deleted if nobody claims it. Present while the
+      project is unclaimed or stopped.

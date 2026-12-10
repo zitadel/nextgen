@@ -215,6 +215,18 @@ func DecodeAuthChecks(
 			}
 			checks = append(checks, ssoFactor)
 		}
+	case domain.AuthCheckTypeVouch:
+		// Factor only: an application vouches once, never challenged.
+		if !verifiedAt.IsZero() {
+			vouchFactor := &domain.AuthFactorVouch{}
+			vouchFactor.SetLastVerifiedAt(verifiedAt)
+			if len(factor) > 0 {
+				if err := json.Unmarshal(factor, vouchFactor); err != nil {
+					return nil, fmt.Errorf("failed to unmarshal vouch auth check factor payload: %w", err)
+				}
+			}
+			checks = append(checks, vouchFactor)
+		}
 	case domain.AuthCheckTypeSSOCallback:
 		// Never a factor: the record carries its result in factor_payload but
 		// last_verified_at stays NULL, so nothing promotes or completes on it.

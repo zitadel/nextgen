@@ -130,6 +130,12 @@ tags:
       action: allow, deny, or ask a person first. The API declares its
       actions and their rules in the application document; these operations
       ask, read a decision, and report how the action ended.
+  - name: Relations
+    description: |
+      A project's own authorization model: the types of its objects and the
+      relations users, teams and clients hold on them. The model is part of
+      the login config; these operations write and read relations, and
+      answer whether someone holds one.
   - name: Approvals
     description: |
       Approvals are how people let an action through that a rule asks about.
@@ -141,6 +147,11 @@ tags:
       Destinations send a project's events to your own systems, as signed
       webhooks or over OTLP/HTTP. These operations create, list, read and
       delete them; reading one says where its delivery stands.
+  - name: Dev Inbox
+    description: |
+      The dev inbox keeps the mail a project would have sent while it is
+      unclaimed or names no email provider, for 24 hours, so an agent can
+      read a code while it tests a flow.
   - name: Events
     description: |
       Events are the project's audit trail: identity, session, admin and entity
@@ -172,6 +183,8 @@ paths:
     $ref: endpoints/readyz/methods.yaml
   /users:
     $ref: endpoints/users/methods.yaml
+  /users/import:
+    $ref: endpoints/users/import/methods.yaml
   /users/query:
     $ref: endpoints/users/query/methods.yaml
   /users/{user_id}:
@@ -220,6 +233,8 @@ paths:
     $ref: endpoints/flows/session/methods.yaml
   /flows/{flow_id}/submit:
     $ref: endpoints/flows/submit/methods.yaml
+  /flows/{flow_id}/vouch:
+    $ref: endpoints/flows/vouch/methods.yaml
   /auth_attempts:
     $ref: endpoints/auth_attempts/methods.yaml
   /auth_attempts/{attempt_id}:
@@ -338,12 +353,22 @@ paths:
     $ref: endpoints/approvals/by_id/sign_in/methods.yaml
   /decisions:
     $ref: endpoints/decisions/methods.yaml
+  /relations:
+    $ref: endpoints/relations/methods.yaml
+  /relations/query:
+    $ref: endpoints/relations/query/methods.yaml
+  /relations/check:
+    $ref: endpoints/relations/check/methods.yaml
+  /authorization_model:
+    $ref: endpoints/authorization/methods.yaml
   /decisions/{decision_id}:
     $ref: endpoints/decisions/by_id/methods.yaml
   /decisions/{decision_id}/outcome:
     $ref: endpoints/decisions/by_id/outcome/methods.yaml
   /destinations:
     $ref: endpoints/destinations/methods.yaml
+  /dev_inbox/messages:
+    $ref: endpoints/dev_inbox/methods.yaml
   /destinations/{destination_id}:
     $ref: endpoints/destinations/by_id/methods.yaml
   /invitations:
@@ -430,10 +455,16 @@ webhooks:
     $ref: endpoints/events/webhooks/authz-delegation-revoked.yaml
   authz.granted:
     $ref: endpoints/events/webhooks/authz-granted.yaml
+  authz.model.updated:
+    $ref: endpoints/events/webhooks/authz-model-updated.yaml
   authz.outcome.reported:
     $ref: endpoints/events/webhooks/authz-outcome-reported.yaml
   authz.outcome.unknown:
     $ref: endpoints/events/webhooks/authz-outcome-unknown.yaml
+  authz.relation.deleted:
+    $ref: endpoints/events/webhooks/authz-relation-deleted.yaml
+  authz.relation.written:
+    $ref: endpoints/events/webhooks/authz-relation-written.yaml
   authz.revoked:
     $ref: endpoints/events/webhooks/authz-revoked.yaml
   branding.created:
@@ -470,6 +501,12 @@ webhooks:
     $ref: endpoints/events/webhooks/invitation-rejected.yaml
   oauth_settings.created:
     $ref: endpoints/events/webhooks/oauth_settings-created.yaml
+  email_settings.created:
+    $ref: endpoints/events/webhooks/email_settings-created.yaml
+  email.sent:
+    $ref: endpoints/events/webhooks/email-sent.yaml
+  email.failed:
+    $ref: endpoints/events/webhooks/email-failed.yaml
   origin.added:
     $ref: endpoints/events/webhooks/origin-added.yaml
   origin.removed:

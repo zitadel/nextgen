@@ -120,6 +120,11 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the project")
 	}
+	// A stopped project serves nothing, on any origin or none
+	// (docs/design/api/on-ramp.md §1).
+	if err := project.CheckRunning(r.now()); err != nil {
+		return nil, err
+	}
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
 		return r.resolutionForDefault(ctx, project, "")
@@ -245,6 +250,10 @@ func (r *RuntimeResolver) isOwnOrigin(origin string) bool {
 // lists it if any. A preview pattern admits nothing else by itself: the
 // preview row for the exact URL does.
 func (r *RuntimeResolver) Gate(ctx context.Context, project *domain.Project, origin string) (*matchedOrigin, error) {
+	// A project whose claim window ended unclaimed signs nobody in.
+	if err := project.CheckRunning(r.now()); err != nil {
+		return nil, err
+	}
 	origin = strings.TrimSpace(origin)
 	if origin == "" {
 		return nil, nil

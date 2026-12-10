@@ -207,3 +207,89 @@ Confirm with the user before revoking. `skill://zitadel-who-allowed/SKILL.md`
 traces an action back to its delegation. For Claude signing a company's
 people in without a sign-in page (Enterprise Managed Auth), read
 `skill://zitadel-team-sso/SKILL.md`.
+
+## 6. Sign in users your app already has
+
+When the app has its own users (its own login, or another provider), the
+person should not sign in twice. The app's server vouches for whoever is
+signed in to the app: while the sign-in flow runs on the app's sign-in page,
+it tells Zitadel the app's own user id, and Zitadel signs in the user linked
+to it, or creates and links one. A third-party client such as Claude still
+gets the consent screen.
+
+```mermaid
+sequenceDiagram
+  participant C as Claude
+  participant M as Shop MCP server
+  participant Z as Zitadel (Shop's issuer)
+  participant P as Shop sign-in page
+  participant S as Shop server (SDK)
+  C->>M: tools/call, no token
+  M-->>C: 401 with resource_metadata
+  C->>Z: authorize with resource and scope
+  Z->>P: browser to Shop's sign-in page
+  P->>S: POST /flows (widget, through the SDK proxy)
+  S->>Z: createFlow
+  Z-->>S: flow and its cookie
+  S->>S: who is signed in to Shop? (Shop's own session)
+  S->>Z: vouchFlow with the flow cookie, HTTP Basic as client web
+  Z->>Z: find app:shop link for the id, or create and link a user
+  Z-->>S: consent step, vouch {user_id, created}
+  S-->>P: consent step
+  P->>Z: accept
+  Z-->>C: authorization code, then a token with app_sub
+  C->>M: tools/call with the token
+  M->>M: caller.appUserId is Shop's id of the user
+```
+
+1. In the login config, give the application `vouch`: `clients` (slugs of
+   its `confidential` clients that may vouch), `create` (`auto` creates a
+   user the app vouches for with no link yet; `link_only` signs in only
+   users already linked, and answers `404 vouch.user_unknown` otherwise),
+   optionally `schema` (the `objectType` of a user schema of the project
+   that a created user follows; the flow's by default; one the project does
+   not have is refused with `400 release.unresolved_reference`). Only an
+   application of the login config vouches.
+2. In the app's server, give the SDK's sign-in proxy a `vouch` callback
+   that returns the app's signed-in user, `{ id, email?, name? }`, or
+   `null`, and the vouching client's credentials, `clientId` and
+   `clientSecret` (defaults `ZITADEL_CLIENT_ID` and
+   `ZITADEL_CLIENT_SECRET`; keep the secret in the server's environment):
+
+   ```ts
+   // the options of the SDK's proxy: zitadelMiddleware, createZitadelHandle, …
+   {
+     vouch: async (request) => {
+       const me = await getSessionUser(request); // the app's own session
+       return me ? { id: me.id, email: me.email, name: me.name } : null;
+     },
+   }
+   ```
+
+   The proxy then vouches on the widget's own `POST /flows` from the app's
+   pages; for `null`, an unknown user under `link_only`, a taken email or
+   any failure the person signs in as usual. With the Nuxt module, answer
+   the `zitadel:vouch` Nitro hook in a server plugin instead
+   (`answer.user = …`) and set `NUXT_ZITADEL_CLIENT_ID` and
+   `NUXT_ZITADEL_CLIENT_SECRET`. `id` is required (at most 255 bytes);
+   `email` and `name` fill the schema's `email` and `name` when a user is
+   created, and are ignored otherwise. Without a server SDK, call
+   `POST /api/v1/flows/{flow_id}/vouch` yourself with HTTP Basic as the
+   client, the browser's `_zflow_{flow_id}` cookie and
+   `{"user": {"id": "…"}}`, and hand the browser the answer and its
+   `Set-Cookie`.
+3. In the MCP server, `caller.appUserId` is the app's id of the user (the
+   token's `app_sub`) on tokens for this application's APIs; `caller.userId`
+   stays Zitadel's, which decisions compare.
+
+Answers to expect: `409 vouch.email_taken` when another user holds the email
+(vouching never merges accounts: let the person sign in as usual), `404
+flow.not_found` for a flow that is finished, is not a sign-in or sign-up,
+started off the project's origins, or was called without its cookie, `403
+vouch.not_allowed` for a client `vouch.clients` does not name, `401
+vouch.client_unauthorized` for a wrong secret (the SDK logs these two on
+the app's server log). A vouch signs in and nothing more: an approval still
+needs a fresh passkey or SSO sign-in, and a vouch stands for one credential
+only: a login config that asks for a second one answers with the step that
+asks for it. The user's identity links (`listUserIdentityLinks`) show the link with `source`
+`app:<application slug>`.

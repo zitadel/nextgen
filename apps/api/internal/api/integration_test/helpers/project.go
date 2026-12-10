@@ -68,6 +68,18 @@ func (s cleanupProjectService) Create(ctx context.Context, name string, origins 
 	return project, nil
 }
 
+// CreateUnclaimed persists an unclaimed project and schedules its removal, as
+// Create does.
+func (s cleanupProjectService) CreateUnclaimed(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
+	project, err := s.ProjectService.CreateUnclaimed(ctx, name, origins, seedDefaults)
+	if err != nil {
+		return project, err
+	}
+
+	cleanupProject(s.t, s.stmts, project.ID)
+	return project, nil
+}
+
 // CleanupProject deletes projectID when t ends. Use it for a project the test
 // created through the API rather than through [Harness.EnsureProjectService]:
 // the handler holds the unwrapped service, so that project is the test's to

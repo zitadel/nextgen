@@ -265,6 +265,13 @@ type GetAuthAttemptParams struct {
 	AttemptID AttemptID
 }
 
+// GetAuthorizationModelParams is parameters of getAuthorizationModel operation.
+type GetAuthorizationModelParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // GetBrandingParams is parameters of getBranding operation.
 type GetBrandingParams struct {
 	// The branding revision ID: the `id` that `listBranding` (`GET /branding`) lists or `getLoginConfig`
@@ -575,6 +582,13 @@ type GetVariableParams struct {
 	Kind OptVariableKind `json:",omitempty,omitzero"`
 }
 
+// ImportUsersParams is parameters of importUsers operation.
+type ImportUsersParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // ListBrandingParams is parameters of listBranding operation.
 type ListBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
@@ -597,6 +611,19 @@ type ListDelegationsParams struct {
 
 // ListDestinationsParams is parameters of listDestinations operation.
 type ListDestinationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListDevMessagesParams is parameters of listDevMessages operation.
+type ListDevMessagesParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
@@ -1026,6 +1053,13 @@ type QueryIdpsParams struct {
 	ProjectID ProjectID
 }
 
+// QueryRelationsParams is parameters of queryRelations operation.
+type QueryRelationsParams struct {
+	// The project the request addresses, by the `id` that `createProject` (`POST /projects`) returns. Omit
+	// it to address the credential's own project.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
 // QuerySessionsParams is parameters of querySessions operation.
 type QuerySessionsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
@@ -1257,4 +1291,20 @@ type VerifyAuthAttemptChallengeParams struct {
 	// window return the cached payload without creating a new resource. See details in the endpoint
 	// description.
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
+}
+
+// VouchFlowParams is parameters of vouchFlow operation.
+type VouchFlowParams struct {
+	// Flow ID returned by POST /flows or the latest POST /flows/{flow_id}/submit. Names the flow's
+	// encrypted cookie, `_zflow_{flow_id}`, which holds its state; each flow in a browser has its own. May
+	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
+	// response.
+	FlowID string
+}
+
+// WriteRelationsParams is parameters of writeRelations operation.
+type WriteRelationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
 }

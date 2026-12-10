@@ -48,6 +48,7 @@ import (
 	"github.com/zitadel/nextgen/internal/cache"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/email"
 	"github.com/zitadel/nextgen/internal/errorpage"
 	"github.com/zitadel/nextgen/internal/errreport"
 	"github.com/zitadel/nextgen/internal/httputil"
@@ -367,9 +368,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
-	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
+	claimService := service.NewClaimService(serviceDBPool, keyService, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
-	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingService := service.NewBrandingService(serviceDBPool)
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
 	variableService := service.NewVariableService(serviceDBPool, keyService)
@@ -637,11 +637,18 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	decisionTokens := service.NewProjectDecisionTokens(keyService, serviceDBPool)
+	liveConfig := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
+	// A project's own authorization model (on-ramp.md §5): relations are
+	// checked by the project's clients, as decisions are asked, and by the
+	// rules of its decisions with allowed().
+	authorizationService := service.NewAuthorizationService(serviceDBPool, liveConfig.Live, decisionDirectory, decisionTokens, decisionDirectory)
 	decisionService := service.NewDecisionService(serviceDBPool, decisionDirectory, decisionDirectory,
-		service.NewProjectDecisionTokens(keyService, serviceDBPool),
+		decisionTokens,
 		service.NewDecisionReceipts(keyService, func(projectID string) string {
 			return oauth.BackChannelIssuer(receiptBase, projectID)
-		}))
+		}),
+		authorizationService)
 	approvalService := service.NewApprovalService(serviceDBPool, cfg.Platform.ResolvedProjectID(),
 		service.NewProjectApprovers(keyService, serviceDBPool, approvalPage.clients()),
 		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() },
@@ -670,6 +677,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
 		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
 	}
+	// A project's mail goes out through its own provider, over the hardened
+	// egress path (ADR 061), or into its dev inbox (on-ramp.md §4).
+	mailer, err := service.NewMailer(serviceDBPool, liveConfig, variableService, service.MailerConfig{
+		Egress:            cfg.HTTPClient,
+		ResendBaseURL:     cfg.Email.ResendBaseURL,
+		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
+	})
+	if err != nil {
+		return err
+	}
+	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID(), mailer)
 	apiServers, err := api.NewServers(
 		api.NewHandler(
 			flowService,
@@ -708,7 +726,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithDecisionService(decisionService, approvalPage.base).
 			WithApprovalService(approvalService, approvalPage.clientID, platformIssuer).
-			WithLiveConfig(service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))).
+			WithLiveConfig(liveConfig).
+			WithDevInboxService(service.NewDevInboxService(serviceDBPool)).
+			WithAuthorizationService(authorizationService).
 			WithReadinessCheck(pool),
 		securityHandler,
 		apiServerOptions(telemetry.TracerProvider(), telemetry.MeterProvider(), consoleLink(cfg.Server.ConsolePath),
@@ -936,6 +956,24 @@ func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config,
 	if err := setLapse(ctx); err != nil {
 		slog.Warn("jobs: could not SetPeriodic decisions.lapse; retrying in background", slogctx.Err(err))
 		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setLapse)
+	}
+	// claims.lapse deletes a project nobody claimed once it has been stopped
+	// for the grace period (docs/design/api/on-ramp.md §1); it always runs.
+	claimsLapse := service.NewClaimsLapse(pool)
+	if err := engine.RegisterWorker("claims-lapse", service.JobNameClaimsLapse, func(ctx context.Context, _ jobs.Work) error {
+		return claimsLapse.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setClaimsLapse := func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameClaimsLapse, service.ClaimsLapsePeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setClaimsLapse(ctx); err != nil {
+		slog.Warn("jobs: could not SetPeriodic claims.lapse; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setClaimsLapse)
 	}
 	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
 	if jobsCfg.TriggerSecret != "" {
@@ -1182,14 +1220,16 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 		crypto.HashNameMd5Salted,
 		crypto.HashNamePHPass,
 		crypto.HashNameDrupal7,
+		crypto.HashNameFirebaseScrypt,
 	})
 	// The limits bound what a stored hash may cost: too cheap and it is not
 	// protecting anything, too dear and reading one back is a denial of service.
-	// They apply to hashes arriving from an import and to a hashing method a
-	// project picks for itself (ADR 029 §Hashing) -- the deployment says what is
-	// acceptable, a project chooses inside it. An algorithm left at zero here
-	// accepts nothing, which is why every algorithm with a verifier a project
-	// may hash with carries a range. Each spans passwap's recommended
+	// Both bounds apply to a hashing method a project picks for itself (ADR 029
+	// §Hashing) -- the deployment says what is acceptable, a project chooses
+	// inside it. A stored or imported hash is held to the maximum only: the
+	// source already held a cheaper one, and its first sign-in rehashes it.
+	// An algorithm left at zero here accepts nothing, which is why every
+	// algorithm with a verifier a project may hash with carries a range. Each spans passwap's recommended
 	// parameters: bcrypt 12, argon2id t=3/m=64MiB/p=4, scrypt ln=15,
 	// pbkdf2 290k rounds, sha2 5k rounds.
 	v.SetDefault("password_hasher.limits", crypto.HashLimitsConfig{
@@ -1237,6 +1277,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("httpclient.allow_https_downgrade", false)
 	v.SetDefault("httpclient.deny_list", httputil.DefaultDenyList)
 	v.SetDefault("httpclient.allow_list", []string{})
+	v.SetDefault("email.resend_base_url", email.ResendBaseURL)
 	// origins.shared_hosts is not SetDefault'd: viper merges map defaults with
 	// overrides, which would break replace-defaults. Nil after unmarshal means
 	// "use DefaultSharedHosts"; an explicit empty map disables the checks.

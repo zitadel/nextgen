@@ -19,7 +19,12 @@ post:
     Without a credential, the project has no owning team until someone claims
     it; see `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A
     project secret counts as no credential here: a secret names no person
-    whose team could own the project.
+    whose team could own the project. Such a project takes loopback origins
+    only (`http://localhost:3000`, `http://*.localhost:5173`); any other
+    origin is refused with `claim.origin_needs_claim`, and goes live once a
+    person claimed the project. Its `claim` in `getProject` says when it
+    stops: 14 days after creation, unless claimed, it answers
+    `claim.project_stopped`, and 7 days after that it is deleted.
 
     The request is rate-limited. On `429`, wait and retry.
     Unless `seed_defaults` is `false`, the project starts with a default user schema

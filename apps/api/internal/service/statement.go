@@ -47,6 +47,8 @@ type AllStatements interface {
 	TokenStatements
 	SessionStatements
 	DestinationStatements
+	EmailStatements
+	AuthorizationStatements
 	AuthAttemptStatements
 	AuthRequestStatements
 	RefreshGrantStatements
@@ -118,6 +120,17 @@ type ProjectStatements interface {
 	// read. Returns
 	// [database.NoRowFoundError] when no project carries the id.
 	LockProject(ctx context.Context, id string) error
+	// SetProjectClaimWindowEnd sets or, with nil, clears the end of the
+	// project's claim window (domain.Project.ClaimWindowEndsAt). Returns
+	// [database.NoRowFoundError] when no project carries the id.
+	SetProjectClaimWindowEnd(ctx context.Context, id string, end *time.Time) error
+	// GetProjectClaimWindowEnd reads only the end of the project's claim
+	// window: the stop check every project-secret request makes. Returns
+	// [database.NoRowFoundError] when no project carries the id.
+	GetProjectClaimWindowEnd(ctx context.Context, id string) (*time.Time, error)
+	// ListLapsedProjectIDs lists up to limit projects whose claim window
+	// ended before endedBefore, oldest first.
+	ListLapsedProjectIDs(ctx context.Context, endedBefore time.Time, limit int) ([]string, error)
 }
 
 // OriginStatements persists project origin patterns under the natural key
@@ -1162,6 +1175,9 @@ type ClaimStatements interface {
 	// SHA-256 hash of the challenge token, minted by the caller.
 	CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error
 	GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error)
+	// GetOpenChallenge returns the project's pending challenge, of which there
+	// is at most one, or NoRowFoundError.
+	GetOpenChallenge(ctx context.Context, projectID string) (*domain.ClaimChallenge, error)
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
@@ -1458,6 +1474,68 @@ type EventStatements interface {
 	// settled, because the dialect stamps events in commit order. Call it
 	// outside a transaction, or at READ COMMITTED, before the list it bounds.
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
+}
+
+// EmailStatements store a project's email settings revisions and its dev
+// inbox (on-ramp.md §4).
+type EmailStatements interface {
+	// CreateEmailSettings stores a revision, minting its ID when empty.
+	CreateEmailSettings(ctx context.Context, s *domain.EmailSettings) error
+	// GetEmailSettings returns a revision, or a not-found error.
+	GetEmailSettings(ctx context.Context, projectID, id string) (*domain.EmailSettings, error)
+	// ListEmailSettings returns up to limit of the project's revisions,
+	// newest first.
+	ListEmailSettings(ctx context.Context, projectID string, limit int) ([]*domain.EmailSettings, error)
+	// CreateDevMessage stores m in the project's dev inbox, minting its ID,
+	// and deletes the project's messages created before expiredBefore.
+	CreateDevMessage(ctx context.Context, m *domain.DevMessage, expiredBefore time.Time) error
+	// ListDevMessages returns up to limit of the project's messages created
+	// at or after since, newest first.
+	ListDevMessages(ctx context.Context, projectID string, since time.Time, limit int) ([]*domain.DevMessage, error)
+	// SetUserVerifiedEmail records email as the address the user proved, in
+	// place of any earlier one.
+	SetUserVerifiedEmail(ctx context.Context, projectID, userID, email string) error
+	// GetUserVerifiedEmail returns the address the user proved, empty when
+	// none.
+	GetUserVerifiedEmail(ctx context.Context, projectID, userID string) (string, error)
+}
+
+// AuthorizationStatements store a project's authorization model revisions
+// and the relations it writes about its own objects
+// (docs/design/api/on-ramp.md §5).
+type AuthorizationStatements interface {
+	// CreateAuthorizationModel stores a revision, minting its ID when empty,
+	// and sets CreatedAt.
+	CreateAuthorizationModel(ctx context.Context, m *domain.AuthorizationModel) error
+	// GetAuthorizationModel returns a revision, or a not-found error.
+	GetAuthorizationModel(ctx context.Context, projectID, id string) (*domain.AuthorizationModel, error)
+	// FindAuthorizationModel returns the newest revision whose model is
+	// exactly model, or a not-found error.
+	FindAuthorizationModel(ctx context.Context, projectID, model string) (*domain.AuthorizationModel, error)
+	// WriteRelation stores t and reports whether it was new; writing a
+	// stored relation changes nothing.
+	WriteRelation(ctx context.Context, t *domain.RelationTuple) (bool, error)
+	// DeleteRelation deletes t and reports whether it was stored.
+	DeleteRelation(ctx context.Context, t domain.RelationTuple) (bool, error)
+	// QueryRelations returns the project's relations that match f, in key
+	// order, at most f.Limit.
+	QueryRelations(ctx context.Context, projectID string, f domain.RelationFilter) ([]*domain.RelationTuple, error)
+	// CountRelationsUsingType counts the relations whose object or subject
+	// has the type.
+	CountRelationsUsingType(ctx context.Context, projectID, objectType string) (int, error)
+	// CountRelationsUsingRelation counts the relations of objectType#relation.
+	CountRelationsUsingRelation(ctx context.Context, projectID, objectType, relation string) (int, error)
+	// HasRelation reports whether exactly t is stored.
+	HasRelation(ctx context.Context, t domain.RelationTuple) (bool, error)
+	// HasTeamRelation reports whether object#relation@team:T#member is
+	// stored for a team T the user is an active member of.
+	HasTeamRelation(ctx context.Context, projectID, objectType, objectID, relation, userID string) (bool, error)
+	// RelatedObjects lists the ids of the objects of targetType that
+	// object#relation names, at most limit, in id order.
+	RelatedObjects(ctx context.Context, projectID, objectType, objectID, relation, targetType string, limit int) ([]string, error)
+	// IsActiveTeamMember reports whether the user is an active member of
+	// the team.
+	IsActiveTeamMember(ctx context.Context, projectID, teamID, userID string) (bool, error)
 }
 
 // DestinationStatements store a project's event destinations

@@ -15,6 +15,14 @@ func (s *ApplicationAPI) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *ApplicationVouch) setDefaults() {
+	{
+		val := ApplicationVouchCreate("auto")
+		s.Create.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *Branding) setDefaults() {
 	{
 		val := BrandingLayout("centered")
@@ -140,6 +148,14 @@ func (s *IdpConnectionProvisioning) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *ImportUser) setDefaults() {
+	{
+		val := bool(false)
+		s.EmailVerified.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *PasswordSetEvaluateFacts) setDefaults() {
 	{
 		val := bool(true)
@@ -185,6 +201,14 @@ func (s *QueryIdpsRequest) setDefaults() {
 
 // setDefaults set default value of fields.
 func (s *QueryProjectsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *QueryRelationsRequest) setDefaults() {
 	{
 		val := int(20)
 		s.Limit.SetTo(Limit(val))

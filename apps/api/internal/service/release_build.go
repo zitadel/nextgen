@@ -58,6 +58,8 @@ type BuildReleaseInput struct {
 	Policies        []BuildPolicy
 	Branding        *CreateBrandingInput
 	OAuth           *CreateOAuthSettingsInput
+	Email           *domain.EmailSettings
+	Authorization   *CreateAuthorizationModelInput
 	Message         *string
 	GitSHA          *string
 	GitDirty        bool
@@ -134,6 +136,22 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		preparedOAuth, err = domain.NewOAuthSettings(input.OAuth.ProjectID, input.OAuth.Enabled)
 		if err != nil {
 			failures.add(domain.ReleasePointerKindOauth, 0, domain.ReleaseOAuthHandle, err)
+		}
+	}
+	var preparedEmail *domain.EmailSettings
+	if input.Email != nil {
+		preparedEmail = input.Email
+		preparedEmail.ProjectID = input.ProjectID
+		if err := domain.ValidateEmailSettings(preparedEmail); err != nil {
+			failures.add(domain.ReleasePointerKindEmail, 0, domain.ReleaseEmailHandle, err)
+		}
+	}
+	if input.Authorization != nil {
+		if err := prepareAuthorizationModel(*input.Authorization); err != nil {
+			if domain.IsServerFault(err) {
+				return nil, err
+			}
+			failures.add(domain.ReleasePointerKindAuthorization, 0, domain.ReleaseAuthorizationHandle, err)
 		}
 	}
 	// In-tx checks (flows, schema-URL resolve, IDP immutables, application
@@ -246,6 +264,20 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			}
 			content.OAuth = settings
 		}
+		if preparedEmail != nil {
+			settings, err := resolveOrCreateEmailSettings(ctx, stmts, input.ProjectID, preparedEmail)
+			if err != nil {
+				return err
+			}
+			content.Email = settings
+		}
+		if input.Authorization != nil {
+			model, err := resolveOrCreateAuthorizationModel(ctx, stmts, input.ProjectID, input.Authorization.Model)
+			if err != nil {
+				return err
+			}
+			content.Authorization = model
+		}
 
 		if err := s.mergeBase(ctx, stmts, input, &content); err != nil {
 			return err
@@ -318,13 +350,15 @@ func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {
 		policies[i] = domain.BundleShapePolicy{Index: policy.Index, Name: policy.Name}
 	}
 	return domain.BundleShapeInput{
-		Schemas:      schemas,
-		Flows:        flows,
-		IDPs:         idps,
-		Applications: applications,
-		Policies:     policies,
-		HasBranding:  input.Branding != nil,
-		HasOAuth:     input.OAuth != nil,
+		Schemas:          schemas,
+		Flows:            flows,
+		IDPs:             idps,
+		Applications:     applications,
+		Policies:         policies,
+		HasBranding:      input.Branding != nil,
+		HasOAuth:         input.OAuth != nil,
+		HasAuthorization: input.Authorization != nil,
+		HasEmail:         input.Email != nil,
 	}
 }
 
@@ -718,6 +752,12 @@ func (s *releaseService) mergeBase(ctx context.Context, stmts AllStatements, inp
 		if pointer.Kind == domain.ReleasePointerKindOauth && content.OAuth != nil {
 			continue
 		}
+		if pointer.Kind == domain.ReleasePointerKindEmail && content.Email != nil {
+			continue
+		}
+		if pointer.Kind == domain.ReleasePointerKindAuthorization && content.Authorization != nil {
+			continue
+		}
 		missing = append(missing, CreateReleasePointer{Kind: pointer.Kind, RevisionID: pointer.RevisionID})
 	}
 	base, err := s.loadContentOn(ctx, stmts, input.ProjectID, missing)
@@ -734,6 +774,12 @@ func (s *releaseService) mergeBase(ctx context.Context, stmts AllStatements, inp
 	}
 	if base.OAuth != nil {
 		content.OAuth = base.OAuth
+	}
+	if base.Email != nil {
+		content.Email = base.Email
+	}
+	if base.Authorization != nil {
+		content.Authorization = base.Authorization
 	}
 	return nil
 }
@@ -765,6 +811,17 @@ func (s *releaseService) autoPinReferences(
 	for _, flow := range content.FlowDefinitions {
 		if !included[key{domain.ReleasePointerKindSchema, flow.UserSchema}] {
 			needSchema[flow.UserSchema] = struct{}{}
+		}
+	}
+	// An application's vouch.schema is the schema a vouched user is created
+	// with, so the release pins it as it pins a flow's.
+	for _, application := range content.Applications {
+		doc, err := domain.ParseApplicationDocument(application.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse application")
+		}
+		if doc.Vouch != nil && doc.Vouch.Schema != "" && !included[key{domain.ReleasePointerKindSchema, doc.Vouch.Schema}] {
+			needSchema[doc.Vouch.Schema] = struct{}{}
 		}
 	}
 

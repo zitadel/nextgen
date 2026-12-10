@@ -40,12 +40,16 @@ type Handler struct {
 	grantService       *service.GrantService
 	invitationService  *service.InvitationService
 	destinationService *service.DestinationService
+	devInboxService    *service.DevInboxService
 	consentService     service.ConsentService
 	delegationService  service.DelegationService
 	trustedIssuers     *service.TrustedIssuerService
 	// decisionService serves the decision operations (see
 	// WithDecisionService); nil answers them not implemented.
 	decisionService *service.DecisionService
+	// authorizationService serves the relation operations (see
+	// WithAuthorizationService); nil answers them not implemented.
+	authorizationService *service.AuthorizationService
 	// approvalBase is the server's public base, where approval pages are.
 	approvalBase *url.URL
 	// approvalService serves the approval operations.

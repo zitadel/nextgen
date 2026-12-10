@@ -11,9 +11,9 @@ import type { ZitadelCaller } from "@zitadel/sdk-resource";
 import type { ZitadelMcp } from "@zitadel/sdk-resource/mcp";
 import { z } from "zod";
 
-import { type Decides, READ_SCOPE, REFUND_SCOPE, refundOrder } from "./refunds";
+import { type Decides, READ_SCOPE, REFUND_SCOPE, refundOrder, refundStoreOrder } from "./refunds";
 import { shopperId } from "./shopper";
-import { listOrders, RefundError } from "./store";
+import { listOrders, listStoreOrders, RefundError, STORES } from "./store";
 
 type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
 
@@ -53,6 +53,44 @@ export function shopMcp(mcp: ZitadelMcp, decisions: Decides, caller: ZitadelCall
     mcp.tool({ scope: REFUND_SCOPE }, async ({ order_id, decision_id }) => {
       try {
         const refund = await refundOrder(
+          decisions,
+          caller,
+          order_id,
+          decision_id ? { decisionId: decision_id } : {},
+        );
+        return text({ status: "refunded", refund });
+      } catch (error) {
+        if (error instanceof RefundError) {
+          return text(error.message, true);
+        }
+        throw error;
+      }
+    }),
+  );
+  server.registerTool(
+    "list_store_orders",
+    {
+      title: "List a store's orders",
+      description: `The orders a store of Shop took, from all its customers. Stores: ${STORES.map((store) => `${store.id} (${store.name})`).join(", ")}.`,
+      inputSchema: z.object({ store_id: z.string() }),
+    },
+    mcp.tool({ scope: READ_SCOPE }, async ({ store_id }) =>
+      text({ orders: listStoreOrders(store_id) }),
+    ),
+  );
+  server.registerTool(
+    "refund_store_order",
+    {
+      title: "Refund an order of your store",
+      description:
+        "Refund, in full, an order a customer placed at a store the user runs. Zitadel decides whether the " +
+        "user manages the order's store; anyone else is denied.",
+      inputSchema: z.object({ order_id: z.string(), decision_id: z.string().optional() }),
+      _meta: mcp.approvalView,
+    },
+    mcp.tool({ scope: REFUND_SCOPE }, async ({ order_id, decision_id }) => {
+      try {
+        const refund = await refundStoreOrder(
           decisions,
           caller,
           order_id,

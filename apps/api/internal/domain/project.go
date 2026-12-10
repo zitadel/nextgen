@@ -108,6 +108,10 @@ type Project struct {
 	// OwningTeamID is the team that owns the project (ADR 054 §2), empty
 	// while none does. Read only when a project read asks for it.
 	OwningTeamID string
+	// ClaimWindowEndsAt is when the claim window of a project created without
+	// a credential ends; nil when the project has no window (created for a
+	// person, claimed, or the platform project). See [Project.Claim].
+	ClaimWindowEndsAt *time.Time
 }
 
 func NewProject(name string, origins []Origin) (*Project, error) {

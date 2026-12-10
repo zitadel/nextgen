@@ -64,9 +64,11 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 
 // operationRolesClientBasic is a private map storing roles per operation.
 var operationRolesClientBasic = map[string][]string{
+	CheckRelationOperation:   []string{},
 	GetDecisionOperation:     []string{},
 	ReportOutcomeOperation:   []string{},
 	RequestDecisionOperation: []string{},
+	VouchFlowOperation:       []string{},
 }
 
 // GetRolesForClientBasic returns the required roles for the given operation.
@@ -182,6 +184,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetAuthAttemptOperation: []string{
 		"auth_attempt.read",
 	},
+	GetAuthorizationModelOperation: []string{
+		"authorization.read",
+	},
 	GetBrandingOperation: []string{
 		"branding.read",
 	},
@@ -260,6 +265,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetVariableOperation: []string{
 		"variable.read",
 	},
+	ImportUsersOperation: []string{
+		"user.write",
+	},
 	ListBrandingOperation: []string{
 		"branding.read",
 	},
@@ -268,6 +276,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListDestinationsOperation: []string{
 		"destination.read",
+	},
+	ListDevMessagesOperation: []string{
+		"dev_inbox.read",
 	},
 	ListEventsOperation: []string{
 		"events.read",
@@ -342,6 +353,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	QueryProjectsOperation: []string{
 		"project.write",
 	},
+	QueryRelationsOperation: []string{
+		"authorization.read",
+	},
 	QuerySessionsOperation: []string{
 		"session.read",
 	},
@@ -404,6 +418,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	VerifyAuthAttemptChallengeOperation: []string{
 		"auth_attempt.write",
+	},
+	WriteRelationsOperation: []string{
+		"authorization.write",
 	},
 }
 
@@ -477,6 +494,7 @@ var operationRolesSessionCookie = map[string][]string{
 	EvaluatePolicyOperation:              []string{},
 	GetApplicationOperation:              []string{},
 	GetApplicationRevisionOperation:      []string{},
+	GetAuthorizationModelOperation:       []string{},
 	GetBrandingOperation:                 []string{},
 	GetDestinationOperation:              []string{},
 	GetEventOperation:                    []string{},
@@ -504,6 +522,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetVariableOperation:                 []string{},
 	ListBrandingOperation:                []string{},
 	ListDestinationsOperation:            []string{},
+	ListDevMessagesOperation:             []string{},
 	ListEventsOperation:                  []string{},
 	ListFlowDefinitionsOperation:         []string{},
 	ListInvitationsOperation:             []string{},
@@ -526,6 +545,7 @@ var operationRolesSessionCookie = map[string][]string{
 	QueryApplicationsOperation:           []string{},
 	QueryGrantsOperation:                 []string{},
 	QueryIdpsOperation:                   []string{},
+	QueryRelationsOperation:              []string{},
 	QueryTeamsOperation:                  []string{},
 	QueryUsersOperation:                  []string{},
 	RejectInvitationOperation:            []string{},
@@ -541,6 +561,7 @@ var operationRolesSessionCookie = map[string][]string{
 	UpdateProjectOperation:               []string{},
 	UpdateTeamOperation:                  []string{},
 	UpdateUserOperation:                  []string{},
+	WriteRelationsOperation:              []string{},
 }
 
 // GetRolesForSessionCookie returns the required roles for the given operation.

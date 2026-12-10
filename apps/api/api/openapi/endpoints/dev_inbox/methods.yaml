@@ -1,0 +1,35 @@
+get:
+  operationId: listDevMessages
+  summary: List dev inbox messages
+  description: |
+    Lists the messages the project kept instead of sending them, newest
+    first, from the last 24 hours, paginated with `limit` and `page_token`.
+
+    An unclaimed project sends no mail, and a claimed one whose login config
+    names no `email` neither: verification codes, password reset codes and
+    invitations land here, so an agent can read a code while it tests a
+    flow. Each message holds its `code` or `link` beside the text.
+
+    It needs the project secret or the project `admin` role: a message holds
+    a code that signs a user in.
+  x-zitadel-agent-note: |
+    Read the newest message's code to finish a sign-up or reset you are testing; a project with `email` in its login config and a claim sends real mail instead, and this list stays empty.
+  tags:
+    - Dev Inbox
+  security:
+    - oauth2:
+        - dev_inbox.read
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/limit.yaml
+    - $ref: ../../components/parameters/page-token.yaml
+  responses:
+    '200':
+      description: A page of the project's dev inbox.
+      content:
+        application/json:
+          schema:
+            $ref: list-dev-messages-response.yaml
+    default:
+      $ref: listDevMessages-error-response.yaml

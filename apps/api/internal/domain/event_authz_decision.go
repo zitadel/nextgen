@@ -7,6 +7,11 @@ package domain
 const (
 	EventEntityDecision = "decision"
 	EventEntityApproval = "approval"
+	// EventEntityRelation is an object of a project's own model; the
+	// entity id is the object, `type:id`.
+	EventEntityRelation = "relation"
+	// EventEntityAuthorizationModel is an authorization model revision.
+	EventEntityAuthorizationModel = "authorization_model"
 )
 
 // AuthzDecisionPayload is the payload of authz.decision.allowed, .denied
@@ -22,6 +27,16 @@ type AuthzDecisionPayload struct {
 	Reason                string         `json:"reason,omitempty"`
 	ApprovalID            string         `json:"approval_id,omitempty"`
 	Required              int            `json:"required,omitempty"`
+	// Relations are the relations the rules checked with allowed().
+	Relations []AuthzRelationCheck `json:"relations,omitempty"`
+}
+
+// AuthzRelationCheck is one relation a decision's rules checked.
+type AuthzRelationCheck struct {
+	Relation string `json:"relation"`
+	Object   string `json:"object"`
+	Subject  string `json:"subject"`
+	Allowed  bool   `json:"allowed"`
 }
 
 // AuthzApprovalAnsweredPayload is the payload of authz.approval.answered.

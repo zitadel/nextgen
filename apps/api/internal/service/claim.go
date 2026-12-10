@@ -16,10 +16,15 @@ import (
 // init/poll/complete dance that attaches an unclaimed project to the claiming
 // user's personal team. Handler wiring is Claim E2 (#612).
 type ClaimService interface {
-	// Init mints a single-use challenge for an unclaimed project. secretHash
-	// is the hex SHA-256 of the presented project-secret bearer, computed by
-	// the handler; it is stored so Status can verify proof of possession.
+	// Init opens a single-use challenge for an unclaimed project, or hands out
+	// the one already open: a project has at most one, and it lives until the
+	// claim window ends (on-ramp.md §1). secretHash is the hex SHA-256 of the
+	// presented project-secret bearer, computed by the handler; a new
+	// challenge stores it so Status can verify proof of possession.
 	Init(ctx context.Context, projectID, secretHash string) (*ClaimInitResult, error)
+	// Required is claim.required for an unclaimed project: Init's link in
+	// the error's details, for an operation that needs a claimed project.
+	Required(ctx context.Context, projectID, secretHash string) error
 	// Status reports the challenge state. challengeID is the plaintext token
 	// from Init; secretHash must match the initiating secret's hash.
 	Status(ctx context.Context, projectID, challengeID, secretHash string) (*ClaimStatusResult, error)
@@ -67,6 +72,10 @@ type ClaimWindowResult struct {
 
 type claimService struct {
 	v2Pool *DB
+	// keys encrypts an open challenge's token, so its link can be handed out
+	// again, with the project's secret key.
+	keys KeyService
+	now  func() time.Time
 	// consoleBaseURL is origin plus console path without a trailing slash,
 	// e.g. "https://host/ui/console"; claim and dashboard URLs hang off it.
 	consoleBaseURL    string
@@ -92,7 +101,9 @@ type claimStatements interface {
 	claimedProjectStatements
 	CreateChallenge(ctx context.Context, entity *domain.ClaimChallenge) error
 	GetChallengeByID(ctx context.Context, projectID, id string) (*domain.ClaimChallenge, error)
+	GetOpenChallenge(ctx context.Context, projectID string) (*domain.ClaimChallenge, error)
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
+	SetProjectClaimWindowEnd(ctx context.Context, id string, end *time.Time) error
 	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
 	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
 	CreateAuthzAssignment(ctx context.Context, assignment *domain.AuthzAssignment) error
@@ -145,9 +156,11 @@ func personalTeamRefusal(ctx context.Context, stmts interface {
 
 // NewClaimService builds the claim service. platformProjectID is the project
 // hosting the claiming humans' accounts and personal teams (ADR 046 §2).
-func NewClaimService(v2Pool *DB, consoleBaseURL, platformProjectID string) ClaimService {
+func NewClaimService(v2Pool *DB, keys KeyService, consoleBaseURL, platformProjectID string) ClaimService {
 	return &claimService{
 		v2Pool:            v2Pool,
+		keys:              keys,
+		now:               time.Now,
 		consoleBaseURL:    consoleBaseURL,
 		platformProjectID: platformProjectID,
 	}
@@ -165,17 +178,66 @@ func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (
 	if grant != nil {
 		return nil, s.alreadyClaimedErr(projectID, grant.PrincipalID)
 	}
-	if err := checkClaimWindow(project); err != nil {
+	if err := s.checkClaimWindow(project); err != nil {
 		return nil, err
 	}
+	// Hand out the open challenge when there is one; open one otherwise. Two
+	// inits racing both miss, and the second insert loses to the unique index
+	// on open challenges: it reads the winner's.
+	for attempt := 0; ; attempt++ {
+		open, err := s.openChallenge(ctx, stmts, projectID)
+		if err != nil {
+			return nil, err
+		}
+		if open != nil {
+			return open, nil
+		}
+		created, err := s.createChallenge(ctx, project, secretHash)
+		if _, lost := errors.AsType[*database.UniqueError](err); lost && attempt == 0 {
+			continue
+		}
+		return created, err
+	}
+}
 
+// openChallenge is the project's open challenge as Init answers it, nil when
+// none is open or the open one holds no token to hand out again.
+func (s *claimService) openChallenge(ctx context.Context, stmts claimStatements, projectID string) (*ClaimInitResult, error) {
+	challenge, err := stmts.GetOpenChallenge(ctx, projectID)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil, nil
+		}
+		return nil, domain.ErrInternal(mapStorageError(err)).WithMessage("failed to load the open claim challenge")
+	}
+	if challenge.TokenEncrypted == "" {
+		return nil, domain.ErrInternal(nil).WithMessage("open claim challenge without a token")
+	}
+	plain, err := decrypterOfWritingKey(ctx, s.keys).Decrypt(challenge.TokenEncrypted)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to decrypt the claim challenge")
+	}
+	audit.JoinCorrelation(ctx, challenge.CorrelationID)
+	return s.initResult(projectID, plain, challenge.ExpiresAt), nil
+}
+
+// createChallenge opens the project's challenge, which expires when the claim
+// window ends.
+func (s *claimService) createChallenge(ctx context.Context, project *domain.Project, secretHash string) (*ClaimInitResult, error) {
 	plain, id, err := domain.NewClaimChallengeToken()
 	if err != nil {
 		return nil, err
 	}
-	challenge, err := domain.NewClaimChallenge(id, projectID, secretHash, time.Now().UTC().Add(domain.ClaimChallengeTTL))
+	challenge, err := domain.NewClaimChallenge(id, project.ID, secretHash, claimWindowEnd(project))
 	if err != nil {
 		return nil, err
+	}
+	crypter, err := s.keys.GetProjectCrypter(ctx, project.ID, domain.EncryptionKeyPurposeSecret)
+	if err != nil {
+		return nil, err
+	}
+	if challenge.TokenEncrypted, err = crypter.Encrypt(plain); err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to encrypt the claim challenge")
 	}
 	// The challenge is a carrier: the polls for its status and the completion
 	// in the browser reach the claim's chain through it.
@@ -191,7 +253,7 @@ func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (
 		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeClaimChallengeCreated,
 			Category:   domain.EventCategoryAdmin,
-			ProjectID:  projectID,
+			ProjectID:  project.ID,
 			EntityType: "claim_challenge",
 			EntityID:   challenge.ID,
 			Payload:    domain.ClaimChallengeCreatedPayload{ExpiresAt: challenge.ExpiresAt},
@@ -199,18 +261,40 @@ func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (
 	})
 	if err != nil {
 		err = mapStorageError(err)
+		if ue, ok := errors.AsType[*database.UniqueError](err); ok {
+			return nil, ue
+		}
 		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to create claim challenge")
 	}
+	return s.initResult(project.ID, plain, challenge.ExpiresAt), nil
+}
+
+func (s *claimService) initResult(projectID, plain string, expiresAt time.Time) *ClaimInitResult {
 	return &ClaimInitResult{
 		ClaimURL: s.consoleBaseURL +
 			"/claim?" +
 			url.Values{"challenge_id": {plain}, "project_id": {projectID}}.Encode(),
 		ChallengeID: plain,
-		ExpiresAt:   challenge.ExpiresAt,
-	}, nil
+		ExpiresAt:   expiresAt,
+	}
+}
+
+func (s *claimService) Required(ctx context.Context, projectID, secretHash string) (err error) {
+	ctx, end := startSpan(ctx, "ClaimService.Required")
+	defer end(&err)
+
+	res, err := s.Init(ctx, projectID, secretHash)
+	if err != nil {
+		return err
+	}
+	return domain.ErrClaimRequired(domain.ClaimRequiredDetails{
+		ClaimURL:    res.ClaimURL,
+		ChallengeID: res.ChallengeID,
+		ExpiresAt:   res.ExpiresAt,
+	})
 }
 
 func (s *claimService) Status(ctx context.Context, projectID, challengeID, secretHash string) (_ *ClaimStatusResult, err error) {
@@ -260,10 +344,10 @@ func (s *claimService) Status(ctx context.Context, projectID, challengeID, secre
 	// CLI must learn the final refusal, not the retryable one. Reachable when
 	// the window closes between init and poll, since Init refuses to mint
 	// once it is already closed.
-	if err := checkClaimWindow(project); err != nil {
+	if err := s.checkClaimWindow(project); err != nil {
 		return nil, err
 	}
-	if time.Now().After(challenge.ExpiresAt) {
+	if s.now().After(challenge.ExpiresAt) {
 		return nil, domain.ErrProjectClaimExpired()
 	}
 	return &ClaimStatusResult{Status: domain.ClaimChallengeStatusPending}, nil
@@ -306,10 +390,10 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		// The closed window outranks challenge expiry, matching Status: both
 		// answer 410, but a fresh claim init recovers only from an expired
 		// challenge, so a both-expired complete must report the final refusal.
-		if err := checkClaimWindow(project); err != nil {
+		if err := s.checkClaimWindow(project); err != nil {
 			return err
 		}
-		if challenge.Status == domain.ClaimChallengeStatusPending && time.Now().After(challenge.ExpiresAt) {
+		if challenge.Status == domain.ClaimChallengeStatusPending && s.now().After(challenge.ExpiresAt) {
 			return domain.ErrProjectClaimExpired()
 		}
 		team, err := stmts.GetPersonalTeamForUser(ctx, s.platformProjectID, userID)
@@ -329,6 +413,10 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		}
 		asgn := domain.NewClaimTeamAssignment(projectID, team.ID)
 		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
+			return err
+		}
+		// A claimed project has no window: it never stops.
+		if err := stmts.SetProjectClaimWindowEnd(ctx, projectID, nil); err != nil {
 			return err
 		}
 		// claimed_by_user_id provenance (ADR 046 §1) lives on the audit event:
@@ -363,6 +451,19 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 			ActorID:    &userID,
 			ActorType:  &actorType,
 			Payload:    domain.ClaimCompletedPayload{TeamID: teamID},
+		}); err != nil {
+			return err
+		}
+		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+			Type:       domain.EventTypeProjectUpdated,
+			Category:   domain.EventCategoryEntity,
+			ProjectID:  projectID,
+			EntityType: "project",
+			EntityID:   projectID,
+			TeamID:     &teamID,
+			ActorID:    &userID,
+			ActorType:  &actorType,
+			Payload:    domain.ProjectUpdatedPayload{OwningTeamID: teamID},
 		}); err != nil {
 			return err
 		}
@@ -422,8 +523,8 @@ func (s *claimService) Window(ctx context.Context, projectID, challengeID string
 		}
 		return nil, domain.ErrInternal(mapStorageError(err)).WithMessage("failed to load project for claim window")
 	}
-	expiresAt := project.CreatedAt.Add(domain.ClaimWindow)
-	return &ClaimWindowResult{ExpiresAt: expiresAt, Expired: time.Now().After(expiresAt)}, nil
+	expiresAt := claimWindowEnd(project)
+	return &ClaimWindowResult{ExpiresAt: expiresAt, Expired: !s.now().Before(expiresAt)}, nil
 }
 
 // claimedProjectState resolves the claim state every leg branches on: a
@@ -453,15 +554,25 @@ func claimedProjectState(ctx context.Context, stmts claimedProjectStatements, pr
 	return project, grant, nil
 }
 
-// checkClaimWindow enforces the claim window at claim time: a project older
-// than domain.ClaimWindow can no longer be claimed (nothing is deleted when
-// the window closes, ADR 046 §Non-goals). Callers order it after the
-// already-claimed check so a claimed project keeps answering 409, not 410.
-func checkClaimWindow(project *domain.Project) error {
-	if time.Now().After(project.CreatedAt.Add(domain.ClaimWindow)) {
+// checkClaimWindow enforces the claim window at claim time: once it ended the
+// project can no longer be claimed; it is stopped, and the claims.lapse job
+// deletes it (on-ramp.md §1). Callers order it after the already-claimed
+// check so a claimed project keeps answering 409, not 410.
+func (s *claimService) checkClaimWindow(project *domain.Project) error {
+	if !s.now().Before(claimWindowEnd(project)) {
 		return domain.ErrProjectClaimWindowExpired()
 	}
 	return nil
+}
+
+// claimWindowEnd is when an unclaimed project's claim window ends: its own
+// record, or for a project created before the record, 14 days after
+// creation.
+func claimWindowEnd(project *domain.Project) time.Time {
+	if project.ClaimWindowEndsAt != nil {
+		return *project.ClaimWindowEndsAt
+	}
+	return project.CreatedAt.Add(domain.ClaimWindow)
 }
 
 func (s *claimService) alreadyClaimedErr(projectID, teamID string) error {

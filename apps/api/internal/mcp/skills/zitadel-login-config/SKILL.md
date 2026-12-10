@@ -36,7 +36,8 @@ to run.
    `expected_version`, set to the `version` you read, and `set`, holding
    each changed resource whole under its kind:
    `schemas`, `flow_definitions`, `policies`, `idps`, `applications`,
-   `branding`, `oauth`. A resource you leave out stays as it is live.
+   `branding`, `oauth`, `authorization`. A resource you leave out stays as
+   it is live.
    `remove: [{"kind": "policy", "handle": "sign_up"}]` drops one.
 4. A refusal (`rel.invalid`) lists each resource and field that failed, and
    changes nothing that serves. Fix them and apply again. A `409`
@@ -79,6 +80,10 @@ optional and `{}` switching every rule off:
   by default). Zitadel's own sign-up protection applies either way.
 - `client_admission`: `document_hosts`, the hosts whose client metadata
   documents may sign in through OAuth unregistered.
+- `authentication`: `mfa_enabled`, a session proves two factor types.
+- `factor_enrollment`: `first_enrollment` (`none`) and
+  `factor_enrollment_link_seconds`, how long an enrollment link holds.
+  Zitadel takes both policies but does not evaluate them yet.
 
 **Identity provider** (`idps`): `slug`, `protocol: "oidc"`,
 `display_name`, `template` (a logo hint such as `google`), `oidc` with
@@ -97,6 +102,9 @@ none. Its `apis` are the APIs and MCP servers it serves, each with `slug`,
 `third_party: true` to let MCP clients and other outside clients ask for it,
 `access_token_lifetime` (at most `1h`, default `5m`), `clients` (slugs of the
 application's clients that serve it) and `actions` (calls Zitadel decides).
+`vouch` lets the app's server sign in users the app already has
+(`{"clients": ["web"], "create": "auto"}`: confidential client slugs, and
+`auto` or `link_only`; see `skill://zitadel-mcp-server/SKILL.md` §6).
 
 An agent of the app is a `confidential` client with no `redirect_uris` and
 `grant_types` `client_credentials` (a token in its own name, `sub` = its
@@ -112,6 +120,11 @@ the user's session or when the delegation is revoked, which also ends every
 token exchanged from it.
 
 **OAuth** (`oauth`): `{"enabled": true}` turns on the OAuth server.
+
+**Authorization model** (`authorization`): `{"model": "<OpenFGA DSL 1.1>"}`,
+the app's own types and relations. Read skill://zitadel-authorization/SKILL.md
+before you write one: it lists what the server takes and how relations are
+written and checked.
 
 ## Worked changes
 

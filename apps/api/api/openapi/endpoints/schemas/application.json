@@ -50,6 +50,9 @@
         "$ref": "#/$defs/ApplicationApi"
       },
       "description": "The APIs and MCP servers the application serves, which Zitadel issues\naccess tokens for. Each slug is unique within the application, and each\nidentifier within the project.\n"
+    },
+    "vouch": {
+      "$ref": "#/$defs/ApplicationVouch"
     }
   },
   "$defs": {
@@ -393,6 +396,53 @@
           "minimum": 1,
           "maximum": 10,
           "description": "How many people must approve, only with `decide` `ask`. Defaults to 1."
+        }
+      }
+    },
+    "ApplicationVouch": {
+      "title": "ApplicationVouch",
+      "description": "Lets the application's server confirm who is signed in to it while a\nsign-in flow it serves is open, instead of asking the person to sign in\nagain. The server SDK's sign-in proxy calls `vouchFlow`\n(`POST /flows/{flow_id}/vouch`) as one of `clients`; Zitadel signs in the\nuser linked to the application's own user id (identity link source\n`app:<application slug>`), or creates one. Leave it out and the\napplication cannot vouch.\n",
+      "type": "object",
+      "required": [
+        "clients"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "clients": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "x-zitadel-pattern-message": "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -",
+            "maxLength": 64
+          },
+          "description": "Slugs of the application's confidential clients that may vouch. A\npublic client cannot: it keeps no secret.\n",
+          "examples": [
+            [
+              "web"
+            ]
+          ]
+        },
+        "create": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "link_only"
+          ],
+          "default": "auto",
+          "description": "`auto` creates a user for an application id no link names yet, from\nthe email and name the application sends. `link_only` signs in only\nusers already linked, as `importUsers` links them, and answers others\nwith `404` `vouch.user_unknown`. Neither ever links an existing account\nby email: an email another user holds answers `409`\n`vouch.email_taken`.\n"
+        },
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "The user schema, by its `objectType`, that a created user follows.\nLeave it out for the schema the sign-in flow runs on. The login config\nmust pin it: a schema of the project the change does not carry is\npinned at its newest revision, and one the project does not have makes\n`applyLoginConfig` answer `400` `release.unresolved_reference`.\n",
+          "examples": [
+            "human-user"
+          ]
         }
       }
     }

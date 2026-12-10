@@ -88,6 +88,10 @@ func (f *fakeFlowSvc) GetStep(_ context.Context, req service.GetFlowStepRequest)
 	return f.getResult, f.getErr
 }
 
+func (f *fakeFlowSvc) Vouch(context.Context, service.VouchFlowRequest) (flowengine.StepResult, flowengine.VouchOutcome, error) {
+	return flowengine.StepResult{}, flowengine.VouchOutcome{}, domain.ErrFlowNotFound()
+}
+
 var _ service.FlowService = (*fakeFlowSvc)(nil)
 
 // stubAuthAttempt only exists to satisfy the handler dependency; flow

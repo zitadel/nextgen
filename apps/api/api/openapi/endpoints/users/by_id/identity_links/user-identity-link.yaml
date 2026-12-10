@@ -1,9 +1,10 @@
 title: UserIdentityLink
 type: object
-description: One provider account linked to the user.
+description: |
+  One account linked to the user: a provider account, with `connection_id`, or
+  the user's id in an application of the project, with `source`.
 required:
   - id
-  - connection_id
   - created_at
 properties:
   id:
@@ -14,8 +15,16 @@ properties:
     type: string
     description: |
       The ID of the identity provider connection the account signs in through,
-      not a revision ID. `getIdp` (`GET /idps/{idp_id}`) resolves it.
+      not a revision ID. `getIdp` (`GET /idps/{idp_id}`) resolves it. Absent
+      for an application's link.
     example: idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB
+  source:
+    type: string
+    description: |
+      `app:<application slug>` for a link by the application's own user id,
+      which `importUsers` and an application's vouching write. Absent for a
+      provider account.
+    example: app:shop
   created_at:
     type: string
     format: date-time

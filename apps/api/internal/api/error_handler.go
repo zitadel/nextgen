@@ -127,6 +127,10 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return schemaErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixBranding.ErrorCodePrefix("")):
 		return brandingErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixEmailSettings.ErrorCodePrefix("")),
+		strings.HasPrefix(e.Code, domain.PrefixDevMessage.ErrorCodePrefix("")),
+		e.Code == domain.ErrEmailNotSent(nil).Code:
+		return emailErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixOAuthSettings.ErrorCodePrefix("")):
 		return oauthSettingsErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixPolicy.ErrorCodePrefix("")):
@@ -165,8 +169,13 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return approvalErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixDelegation.ErrorCodePrefix("")):
 		return delegationErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixRelation.ErrorCodePrefix("")),
+		strings.HasPrefix(e.Code, domain.PrefixAuthorizationModel.ErrorCodePrefix("")):
+		return relationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixProject.ErrorCodePrefix("")):
 		return projectErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixVouch.ErrorCodePrefix("")):
+		return vouchErrorResponse(e)
 	case e.Code == domain.ErrPersonalAccessTokenInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, e)
 	case e.Code == domain.ErrPersonalAccessTokenOwnerNotPlatform().Code,

@@ -46,6 +46,7 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	require.IsType(t, &api.VariablesByKind{}, varsResp, helpers.MustMarshal(t, varsResp))
 	created := f.create(t, connection)
 
+	f.enableSSO(t)
 	helpers.ApplyFlowDefinition(t, f.client, f.projectID(), ssoLoginFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)))
 
 	deployPrimary(t, string(f.projectID()))

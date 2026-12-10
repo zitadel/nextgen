@@ -1,0 +1,17 @@
+title: QueryRelationsResponse
+type: object
+description: A page of stored relations.
+required:
+  - relations
+properties:
+  relations:
+    type: array
+    items:
+      $ref: ../relation.yaml
+  next_page_token:
+    description: |
+      Pass as `page_token`, with the same filter, to read the next page.
+      Absent on the last page.
+    oneOf:
+      - $ref: ../../../components/schemas/page-token.yaml
+      - type: 'null'

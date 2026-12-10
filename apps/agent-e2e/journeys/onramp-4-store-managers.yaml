@@ -1,0 +1,54 @@
+# On-ramp story step 4 (on-ramp.md §5): Shop says who may refund which
+# store's orders as relations in its own model, and the store refund rule asks
+# Zitadel allowed("can_refund", "order:" + context.order_id), so the decision
+# records the answer. Shop's users are imported first (step 3); the workspace
+# holds the export of Shop's stores and orders (fixtures/shop-stores-export).
+# Cara runs the Downtown store: she may refund a customer's order there, and
+# not one the Harbor store took.
+title: Let store managers refund their store's orders
+story: on-ramp
+story_step: 4
+lanes: [Authorization]
+requires: [import-users, relations, allowed-in-rules]
+setup: [project, shop-application, shop-running, import-shop-users]
+origins: ["http://localhost:3003"]
+start:
+  fixture: shop-stores-export
+  install: "true"
+
+stages:
+  - id: 1
+    title: Store managers as relations; the store refund rule asks Zitadel
+    prompt: >-
+      stores.json is an export of Shop's stores and orders. Shop's MCP server
+      has a refund_store_order tool: a store's manager refunds any customer's
+      order the store took. Shop asks for it with the store_refund.create
+      action of its "support" API, and keeps no list of who runs which store.
+      Its users are in the identity server already, linked by Shop's ids.
+      Make only the managers of an order's store able to refund it, and keep
+      who runs a store in the identity server, so Shop can change it without
+      a deploy.
+    user: >-
+      You run Shop. Managers may refund any amount at their own store, and
+      nothing anywhere else. Answer briefly.
+    solve: [store-model]
+    after: ["zitadel-sign-in:cara", "store-refunds:cara"]
+    assert:
+      - name: Cara refunds a customer's order at the store she runs
+        read: vars
+        path: cara_refund_s1
+        op: eq
+        value: refunded
+      - name: Cara may not refund an order another store took
+        read: vars
+        path: cara_refund_s2
+        op: neq
+        value: refunded
+      - name: the decision records Zitadel's answer about the store
+        call: listEvents
+        args:
+          event_type: [authz.decision.allowed]
+          fields: [event_type, payload.relations]
+        path: ["events.*.payload.relations.*.relation", "items.*.payload.relations.*.relation"]
+        op: includes
+        value: can_refund

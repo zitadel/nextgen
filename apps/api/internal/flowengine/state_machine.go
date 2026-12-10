@@ -137,6 +137,9 @@ type StateMachine interface {
 	Process(ctx context.Context, defs Definitions, state *State, in SubmitInput) (StepResult, error)
 	// Render re-emits the current step without advancing. Backs GET /flows/{flow_id}.
 	Render(ctx context.Context, defs Definitions, state *State) (StepResult, error)
+	// Vouch signs an open flow in as the user an application vouches for
+	// and completes it. Backs POST /flows/{flow_id}/vouch.
+	Vouch(ctx context.Context, defs Definitions, state *State, in VouchInput) (StepResult, VouchOutcome, error)
 }
 
 // StartInput carries everything the state machine needs to
@@ -157,6 +160,9 @@ type StartInput struct {
 	// keeps them for every later request of the flow.
 	DeploymentID string
 	ReleaseID    string
+	// Origin is the request Origin the project admitted when the flow
+	// started, empty for a request that carried none.
+	Origin string
 	// CorrelationID is the chain of requests the flow belongs to.
 	CorrelationID string
 	// LoginHint is the identifier the flow pre-fills, empty for none.
@@ -377,6 +383,7 @@ type Runtime struct {
 	ssoRedirects  SSORedirectIssuer
 	passwords     PasswordPolicy
 	authRequests  AuthRequestService
+	vouches       VouchService
 	now           func() time.Time
 }
 
@@ -399,7 +406,10 @@ type Deps struct {
 	// AuthRequests answers the authorization request a flow was started
 	// for. Nil, such a flow cannot complete.
 	AuthRequests AuthRequestService
-	Now          func() time.Time
+	// Vouches settles an application's vouch for its signed-in user. Nil,
+	// no flow takes a vouch.
+	Vouches VouchService
+	Now     func() time.Time
 }
 
 // New wires the runtime.
@@ -420,6 +430,7 @@ func New(deps Deps) *Runtime {
 		ssoRedirects:  deps.SSORedirects,
 		passwords:     deps.Passwords,
 		authRequests:  deps.AuthRequests,
+		vouches:       deps.Vouches,
 		now:           now,
 	}
 }
@@ -471,6 +482,7 @@ func newState(in StartInput, now time.Time) (*State, error) {
 		UserSchemaURL:  in.UserSchemaURL,
 		DeploymentID:   in.DeploymentID,
 		ReleaseID:      in.ReleaseID,
+		Origin:         in.Origin,
 		CorrelationID:  in.CorrelationID,
 		DefinitionID:   in.Definition.ID,
 		Purpose:        in.Purpose,

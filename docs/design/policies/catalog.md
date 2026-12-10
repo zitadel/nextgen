@@ -77,3 +77,42 @@ fetch, tokens that end with the session.
 | Values tied to | The entry pattern in the spec (`client-admit-config.yaml`) and in the config rule (`TestPolicySpec_ClientAdmitHostsMatchTheTemplate`) |
 | Domain guards, not policy | Whether the issuer admits client documents at all (`service.PlatformClientDocuments`, the server's `oauth.client_documents`); a document on the server's own origin; everything read from the document (`domain.ParseClientDocument`) |
 | Call site | `service.ClientDirectory`, before the document is fetched (`document`, and `Client` for a caller that names no deployment), so a host the policy does not name is never contacted. Every lookup of such a client goes through it: the authorization endpoint, the token endpoint for a code (with the project's newest primary deployment: the deployment a code names is its sender's word until the code is redeemed, and must not choose the policy) and for each refresh (with the newest deployment to the token's issuer, so a client the policy stops naming is refused at its next refresh; the grant is not deleted, and is answered again if the host returns to the list before the session ends), and the consent step. Not gated: clients of the project's applications |
+
+## `authentication`
+
+Listed for `auth.attempt.hand_off`, `token.refresh` and `session.read`. No
+operation evaluates it yet.
+
+What every session in the project has to prove
+([ADR 097 §2](../../adrs/097-authentication-requirements.md#2-policy-configuration)).
+A project can publish the policy, and a release pins it.
+
+| | |
+|---|---|
+| Template | [`authentication.json`](../../../apps/api/internal/policy/templates/authentication.json) |
+| Settings | `mfa_enabled` (boolean): the proof must hold at least two different factor types; optional, omitted means off |
+| Config rules | none |
+| Rules | `mfa`, which reads `mfa_enabled`. A placeholder that holds for every value; #3749 replaces its expression |
+| Context | none |
+| Context builder and gate | none; sign-in evaluates the policy with #3478 |
+| Denial | none |
+| Call site | none. `POST /policies/evaluate` has no branch for the policy and refuses it with `req.invalid`, and `zitadel policy test` takes no test file for it; both come with #3749 |
+
+## `factor_enrollment`
+
+Listed for `auth.factor.enroll`. No operation evaluates it yet.
+
+How a user enrolls an authentication method
+([ADR 097 §4.3](../../adrs/097-authentication-requirements.md#43-first-enrollment)).
+A project can publish the policy, and a release pins it.
+
+| | |
+|---|---|
+| Template | [`factor_enrollment.json`](../../../apps/api/internal/policy/templates/factor_enrollment.json) |
+| Settings | `first_enrollment` (one of `none`): a user needs no administrator to enroll the first method of a factor type; `factor_enrollment_link_seconds` (1 to 2147483647): how many seconds an enrollment link is valid after an administrator issues it. Both optional, omitted means off |
+| Config rules | none |
+| Rules | `first_enrollment` and `factor_enrollment_link_seconds`, each named after the setting it reads. Placeholders that hold for every value the settings accept |
+| Context | none |
+| Context builder and gate | none; enrollment evaluates the policy with #3523, and #3485 issues the enrollment link |
+| Denial | none |
+| Call site | none. `POST /policies/evaluate` has no branch for the policy and refuses it with `req.invalid`, and `zitadel policy test` takes no test file for it |

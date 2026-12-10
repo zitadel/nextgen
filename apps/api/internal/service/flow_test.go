@@ -372,6 +372,10 @@ func (f *fakeStateMachine) Process(ctx context.Context, defs flowengine.Definiti
 	return namesDefinition(f.processResult, state.DefinitionID), f.processErr
 }
 
+func (f *fakeStateMachine) Vouch(context.Context, flowengine.Definitions, *flowengine.State, flowengine.VouchInput) (flowengine.StepResult, flowengine.VouchOutcome, error) {
+	return flowengine.StepResult{}, flowengine.VouchOutcome{}, domain.ErrFlowNotFound()
+}
+
 func (f *fakeStateMachine) Render(ctx context.Context, defs flowengine.Definitions, state *flowengine.State) (flowengine.StepResult, error) {
 	if _, err := flowengine.ActiveDefinition(ctx, defs, state); err != nil {
 		return flowengine.StepResult{}, err

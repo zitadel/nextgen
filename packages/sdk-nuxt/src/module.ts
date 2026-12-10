@@ -12,7 +12,7 @@ import { resolve as resolvePath } from "node:path";
 
 import type { NuxtModule } from "@nuxt/schema";
 import type { ZitadelMiddlewareOptions } from "./runtime/types";
-import { refuseLegacyConfig } from "./runtime/lib/legacy";
+import { refuseLegacyConfig } from "./runtime/lib/legacy.ts";
 
 const DEFAULT_PROXY_PATH = "/__nextgen";
 
@@ -73,6 +73,21 @@ export {};
 `;
 
 /**
+ * The type of the `zitadel:vouch` Nitro runtime hook, written into the app's own types.
+ */
+const VOUCH_HOOK_TYPES = `import type { H3Event } from "h3";
+import type { ZitadelVouchAnswer } from "@zitadel/sdk-nuxt/server";
+
+declare module "nitropack/types" {
+  interface NitroRuntimeHooks {
+    "zitadel:vouch": (event: H3Event, answer: ZitadelVouchAnswer) => void | Promise<void>;
+  }
+}
+
+export {};
+`;
+
+/**
  * Creates a lookup for the app's Zitadel settings that reads the process environment first and
  * `.env.local` second.
  *
@@ -92,14 +107,17 @@ function settingsLookup(rootDir: string): (name: string) => string | undefined {
 
 /**
  * The options of the Nuxt module: every {@link ZitadelMiddlewareOptions} option except
- * `projectSecret`.
+ * `projectSecret`, `clientSecret` and `vouch`.
  *
  * Whatever `nuxt.config.ts` holds is written into the build output, so a secret set there would
- * leak. The module has no `projectSecret` option: the running server reads the secret from
- * `NUXT_ZITADEL_PROJECT_SECRET` or `ZITADEL_PROJECT_SECRET`. An app that registers the middleware
- * by hand can still pass `projectSecret` to `createZitadelMiddleware`.
+ * leak. The module has no `projectSecret` or `clientSecret` option: the running server reads them
+ * from `NUXT_ZITADEL_PROJECT_SECRET` or `ZITADEL_PROJECT_SECRET`, and from
+ * `NUXT_ZITADEL_CLIENT_SECRET` or `ZITADEL_CLIENT_SECRET`. The runtime config holds no function
+ * either, so an app vouches for its signed-in user through the `zitadel:vouch` Nitro hook instead
+ * of `vouch`. An app that registers the middleware by hand can still pass all three to
+ * `createZitadelMiddleware`.
  */
-type ModuleOptions = Omit<ZitadelMiddlewareOptions, "projectSecret">;
+type ModuleOptions = Omit<ZitadelMiddlewareOptions, "projectSecret" | "clientSecret" | "vouch">;
 
 /**
  * The Nuxt module that wires Zitadel sign-in into an app.
@@ -201,7 +219,7 @@ const zitadelModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>
       // one to the widgets, so the browser calls the path the server serves.
       proxyPath,
       loginPath: options.loginPath ?? "/login",
-      protectedRoutes: options.protectedRoutes ?? [],
+      protectedRoutes: [...(options.protectedRoutes ?? [])],
       // Left unset, these take the middleware's defaults; the handler reads
       // the "" Nitro stores for them as unset.
       ignoredRoutes: options.ignoredRoutes,
@@ -219,6 +237,13 @@ const zitadelModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>
       // `nuxt dev`, which writes no build output, fills it from `.env.local`
       // that the dev server would not otherwise see.
       projectSecret: (nuxt.options.dev ? setting("ZITADEL_PROJECT_SECRET") : undefined) ?? "",
+      // The client the proxy vouches with. The keys exist (empty) so
+      // `NUXT_ZITADEL_CLIENT_ID` and `NUXT_ZITADEL_CLIENT_SECRET` can set them
+      // at runtime; the secret, like the project secret, is never filled from
+      // the build environment.
+      clientId:
+        options.clientId || (nuxt.options.dev ? setting("ZITADEL_CLIENT_ID") : undefined) || "",
+      clientSecret: (nuxt.options.dev ? setting("ZITADEL_CLIENT_SECRET") : undefined) ?? "",
     };
 
     // Expose SDK-initializer values to the client-side plugin so it can
@@ -257,6 +282,14 @@ const zitadelModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>
       filename: "types/zitadel-business-locales.d.ts",
       getContents: () => BUSINESS_LOCALES_TYPES,
     });
+    // Types the `zitadel:vouch` hook for the app's server plugins.
+    addTypeTemplate(
+      {
+        filename: "types/zitadel-vouch-hook.d.ts",
+        getContents: () => VOUCH_HOOK_TYPES,
+      },
+      { nitro: true, nuxt: true },
+    );
     addServerHandler({
       middleware: true,
       handler: resolve("./runtime/server/handler"),

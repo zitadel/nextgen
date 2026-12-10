@@ -173,6 +173,8 @@ event's payload equals its `correlation_id`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
+- A message to a user: `email.sent`, `email.failed` (empty for an invitee,
+  who is no user yet).
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
   `policy.evaluate.denied`, `policy.evaluate.allowed`.
@@ -231,12 +233,13 @@ tracked below.
 | `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]` |
 | `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default) |
 | `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
+| The claims-lapse job: deletes a project whose claim window ended unclaimed, 7 days after it stopped ([on-ramp.md §1](on-ramp.md#1-unclaimed-projects-and-claim)) | `project.deleted` | `entity` | `project` | `reason: claim_window_lapsed`; actor type `system` |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
 | `RemovePreview` (when a row was deleted) | `preview.removed` | `entity` | `preview` | _(empty)_ |
-| `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only), `lifecycle_owner_team_id` (a team-owned user only) |
+| `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only), `lifecycle_owner_team_id` (a team-owned user only), `source` (`import` when made by `importUsers`, `vouch` when made by `vouchFlow`) |
 | Unique violation on create | `user.create.failed` | `entity` | `user` | `key_name` |
-| `PatchUser` (attribute patch) | `user.updated` | `entity` | `user` | `schema_id` (only when the patch moved the user to another schema), `attribute_keys[]`, `attributes` (`x-audit` values only) |
+| `PatchUser` (attribute patch) | `user.updated` | `entity` | `user` | `schema_id` (only when the patch moved the user to another schema), `attribute_keys[]`, `attributes` (`x-audit` values only), `source: "import"` (made by `importUsers`) |
 | `DeleteUserByID` | `user.deleted` | `entity` | `user` | _(empty)_ |
 | `DeactivateTeam` deactivated a user whose lifecycle the team owns (one event per user it deactivated) | `user.deactivated` | `entity` | `user` | `reason` (`team_deactivated`) |
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
@@ -282,12 +285,17 @@ tracked below.
 | SSO exchange failed (token exchange, `id_token` or userinfo validation, configuration, or a server-side failure after a code arrived, including a callback refused before the exchange because its path names another connection than the state pins or its `iss` is not the connection's issuer) | `auth.sso.exchange.failed` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
 | SSO exchange succeeded (`SetSSOCallbackResult`; not a sign-in: the identity may still match no account) | `auth.sso.exchange.succeeded` | `auth` | `check` | `check_id`, `check_type` (`SSOCallback`), `auth_attempt_id` |
 | Direct factor recorded (no challenge/proof cycle: sign-up establishing user+password/user factors, discoverable assertion pinning the resolved user, SSO bind recording the user and SSO factors) | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type`, `auth_attempt_id` |
+| `vouchFlow` (an application's server vouches for its user: the user factor, when the attempt has none yet, and the vouch factor; on-ramp.md §2) | `auth.check.succeeded` | `auth` | `check` | `check_id`, `check_type` (`User`, then `Vouch`), `auth_attempt_id`; `client_id` (the vouching client) on the `Vouch` check |
 | Flow definition create | `flowdef.created` | `admin` | `flow_definition` | `name`, `user_schema`, `purposes`, `audience` |
 | JSON schema create, and each schema a create by URL fetches with it (one event per schema stored, the referenced ones included) | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
 | `claim/init` (`CreateChallenge`) | `claim.challenge_created` | `admin` | `claim_challenge` | `expires_at`; `entity_id` is the challenge's stored hash, never the token |
 | `claim/complete` (marks the challenge completed and writes the owning-team grant; also emits `authz.granted`) | `claim.completed` | `admin` | `claim_challenge` | `team_id`; `entity_id` is the challenge's stored hash, never the token |
+| `claim/complete` (ends the project's claim window) | `project.updated` | `entity` | `project` | `owning_team_id` |
 | Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url` |
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
+| ReleaseService build (new email settings revision) | `email_settings.created` | `admin` | `email_settings` | `provider`, `from`, `smtp_host`, `smtp_port`; never a secret or its reference's value |
+| Mailer: a message went to the project's provider, or to its dev inbox (unclaimed, or no `email` in the login config) | `email.sent` | `auth` | `email` (`entity_id` is the template) | `provider` (`resend`, `smtp` or `dev_inbox`), `template`; never the address, the code or the link |
+| Mailer: the provider refused the message or could not be reached | `email.failed` | `auth` | `email` (`entity_id` is the template) | `provider`, `template`, `reason` (`provider_refused`, `egress_denied`, `secret_missing`, `timeout`, `connection_failed`), `status` (the provider's reply code, when it gave one); never the address, the code or the link |
 | PolicyService publish (first revision of a policy) | `policy.created` | `admin` | `policy` | `policy`, `revision_id`, `config` |
 | PolicyService publish (later revision) | `policy.updated` | `admin` | `policy` | `policy`, `revision_id`, `config` |
 | A policy gate refuses its operation (best-effort, outside any transaction, so a decision can leave no event; ADR 093) | `policy.evaluate.denied` | `policy` | `policy` | `operation`, `revision_id`, `violations` |
@@ -299,7 +307,8 @@ tracked below.
 | ApplicationService create (new slug; a release build for a declared one) | `application.created` | `admin` | `application` | `slug`, `name`, `client_ids[]`, `revision_id` |
 | ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
 | ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated), and `rotateApplicationClientSecret` (one client) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest), `previous_secrets_end_at` |
-| `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
+| `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX; or `importUsers` links an imported user) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id` for an identity provider, or `source` (`app:<slug>`) for an application's own user ID; `user_id` (secondary; never the subject or claims) |
+| `vouchFlow` creating a user (`create: auto`): `CreateUser` and `CreateIDPIdentityLink` with the application's source, same TX as the vouch factor | `user.created`, `idp.identity_link.created` | `entity` | `user`, `idp_identity_link` | `user.created` as `CreateUser` plus `source` (`vouch`); the link's `source` (`app:<slug>`) and `user_id`, never the application's id of the user |
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |
@@ -315,7 +324,7 @@ tracked below.
 | InvitationService cancel of a pending invitation, and the original a replace deletes | `invitation.cancelled` | `admin` | `invitation` | `journey_id`, `reason` (`cancelled` or `replaced`), `replaced_by_invitation_id` |
 | InvitationService accept, sharing its `request_id` with the grant service's `authz.granted` and `authz.revoked` when it writes any (none when the user already holds an identical active grant) | `invitation.accepted` | `admin` | `invitation` | `type` and its object, `journey_id`, `user_id` (secondary) |
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
-| Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
+| Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id`, `source: "import"` (a hash `importUsers` brought in; never the hash) |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 | DecisionService `requestDecision` (`POST /decisions`), in the transaction of the decision row; `correlation_id` = decision id, `delegation_id` and `grantor` from the token | `authz.decision.allowed`, `authz.decision.denied`, `authz.decision.asked` | `authz` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id`; `reason` on denied (`rule`, `no_rule`, `scope`, `delegation`); `approval_id`, `required` on asked |
 | ApprovalService approve or decline (`entity_id` = approval id) | `authz.approval.answered` | `authz` | `approval` | `decision_id`, `answer`, `approver_id`, `method` |
@@ -324,6 +333,8 @@ tracked below.
 | The decision lapse job, for an allowed decision that expired with no outcome (actor type `system`) | `authz.outcome.unknown` | `authz` | `decision` | `expired_at` |
 | A consent the login flow stores that names no live delegation yet, in the transaction of its `auth.consent.granted`; a token exchange (RFC 8693) at the token endpoint, with its `auth.token.issued` ([agent-authority contracts](agent-authority.md) §2). The envelope fills `user_id`, `client_id` (who acts), `delegation_id` and `grantor` | `authz.delegation.created` | `authz` | `delegation` | `type` (`consent`, `exchange`), `resource`, `scopes`, `parent_id`, `expires_at` |
 | `revokeDelegation` (one event per delegation it revoked: the one named, `admin_revoked`, and each below it, `parent_revoked`); a person revoking a consent, `consent_revoked` | `authz.delegation.revoked` | `authz` | `delegation` | `reason`, `revoked_children` (on the one named; 0 below it) |
+| AuthorizationService `writeRelations` (`POST /relations`), one event per relation that changed, in its transaction (`entity_id` = the object, `type:id`; on-ramp.md §5) | `authz.relation.written`, `authz.relation.deleted` | `authz` | `relation` | `object`, `relation`, `subject` |
+| LiveConfigService apply or undo, when the version now live pins another authorization model or none (`entity_id` = the model revision, the one removed when none is live) | `authz.model.updated` | `authz` | `authorization_model` | `login_config_version`, `model_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019

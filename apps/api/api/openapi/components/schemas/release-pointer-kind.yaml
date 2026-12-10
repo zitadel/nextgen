@@ -9,6 +9,9 @@ description: |
 
   `flow_definition` rather than `flow`: a release pins the definitions served
   at `/flow_definitions`, not the runtime flows at `/flows`.
+
+  `authorization` is the project's own authorization model; its handle is
+  `default`, as a project has one.
 enum:
   - schema
   - flow_definition
@@ -17,4 +20,6 @@ enum:
   - policy
   - oauth
   - application
+  - email
+  - authorization
 example: schema

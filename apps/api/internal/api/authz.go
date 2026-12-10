@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/authz/resolver"
@@ -654,6 +655,9 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 	if err := credentialCeiling(scope, projectID); err != nil {
 		return resolver.DecisionUnspecified, err
 	}
+	if err := projectSecretRunning(ctx, stmts, scope, projectID); err != nil {
+		return resolver.DecisionUnspecified, err
+	}
 	req := projectCheckRequest(scope, projectID, op, rsi)
 	if res.object != nil && rsi != nil {
 		relation, err := res.object.relation(op)
@@ -670,6 +674,52 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 		markPlatformOperator(ctx, scope)
 	}
 	return dec, nil
+}
+
+// projectSecretRunning refuses a project secret's request to its project once
+// the claim window ended unclaimed: the project is stopped, and answers
+// claim.project_stopped to everything but getProject and
+// getProjectClaimWindow (on-ramp.md §1). A person reaches an unclaimed
+// project only as a platform operator, who may still look at it.
+func projectSecretRunning(ctx context.Context, stmts service.AuthzResolverStatements, scope ScopeContext, projectID string) error {
+	if scope.PrincipalType != domain.AuthzPrincipalTypeSKProj || stopExempt(ctx) {
+		return nil
+	}
+	// Every pool's statements read projects; a resolver fake in a unit test
+	// that does not has no project to stop.
+	windows, ok := stmts.(claimWindowReader)
+	if !ok {
+		return nil
+	}
+	end, err := windows.GetProjectClaimWindowEnd(ctx, projectID)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			// The Check answers a missing project its own way.
+			return nil
+		}
+		return domain.ErrInternal(err).WithMessage("failed to read the project's claim window")
+	}
+	project := domain.Project{ClaimWindowEndsAt: end}
+	return project.CheckRunning(time.Now())
+}
+
+// claimWindowReader is the project read projectSecretRunning makes
+// (service.ProjectStatements).
+type claimWindowReader interface {
+	GetProjectClaimWindowEnd(ctx context.Context, id string) (*time.Time, error)
+}
+
+type stopExemptKey struct{}
+
+// withStopExempt marks a request a stopped project still answers: getProject,
+// so an agent can read why its project stopped and when it is deleted.
+func withStopExempt(ctx context.Context) context.Context {
+	return context.WithValue(ctx, stopExemptKey{}, true)
+}
+
+func stopExempt(ctx context.Context) bool {
+	exempt, _ := ctx.Value(stopExemptKey{}).(bool)
+	return exempt
 }
 
 // markPlatformOperator records on the request's events that the platform

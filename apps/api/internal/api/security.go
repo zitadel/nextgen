@@ -587,32 +587,35 @@ var sessionCookieOperations = map[api.OperationName]bool{
 // session-only operation nothing else can satisfy, so the skip becomes the 401
 // the contract declares.
 var userBoundSessionOperations = map[api.OperationName]bool{
-	api.CreateGrantOperation:         true,
-	api.GetGrantOperation:            true,
-	api.DeleteGrantOperation:         true,
-	api.QueryGrantsOperation:         true,
-	api.QueryUsersOperation:          true,
-	api.QueryTeamsOperation:          true,
-	api.SearchOperation:              true,
-	api.GetTeamOperation:             true,
-	api.GetMyUserOperation:           true,
-	api.UpdateMyUserOperation:        true,
-	api.ListMyProjectsOperation:      true,
-	api.GetMyUserSchemaOperation:     true,
-	api.ListMyTeamsOperation:         true,
-	api.ListMyPasskeysOperation:      true,
-	api.ListMyIdentityLinksOperation: true,
-	api.GetMyPasswordStateOperation:  true,
-	api.ListMySessionsOperation:      true,
-	api.ListMyConsentsOperation:      true,
-	api.RevokeMyConsentOperation:     true,
-	api.RevokeMyConsentsOperation:    true,
-	api.GetProjectOperation:          true,
-	api.UpdateProjectOperation:       true,
-	api.ListProjectMembersOperation:  true,
-	api.LookupInvitationOperation:    true,
-	api.AcceptInvitationOperation:    true,
-	api.RejectInvitationOperation:    true,
+	api.CreateGrantOperation:           true,
+	api.WriteRelationsOperation:        true,
+	api.QueryRelationsOperation:        true,
+	api.GetAuthorizationModelOperation: true,
+	api.GetGrantOperation:              true,
+	api.DeleteGrantOperation:           true,
+	api.QueryGrantsOperation:           true,
+	api.QueryUsersOperation:            true,
+	api.QueryTeamsOperation:            true,
+	api.SearchOperation:                true,
+	api.GetTeamOperation:               true,
+	api.GetMyUserOperation:             true,
+	api.UpdateMyUserOperation:          true,
+	api.ListMyProjectsOperation:        true,
+	api.GetMyUserSchemaOperation:       true,
+	api.ListMyTeamsOperation:           true,
+	api.ListMyPasskeysOperation:        true,
+	api.ListMyIdentityLinksOperation:   true,
+	api.GetMyPasswordStateOperation:    true,
+	api.ListMySessionsOperation:        true,
+	api.ListMyConsentsOperation:        true,
+	api.RevokeMyConsentOperation:       true,
+	api.RevokeMyConsentsOperation:      true,
+	api.GetProjectOperation:            true,
+	api.UpdateProjectOperation:         true,
+	api.ListProjectMembersOperation:    true,
+	api.LookupInvitationOperation:      true,
+	api.AcceptInvitationOperation:      true,
+	api.RejectInvitationOperation:      true,
 	// Console management screens (#1300 §1). Their writes need the CSRF token
 	// (ADR 053 §5, csrf.go).
 	api.CreateUserOperation:            true,
@@ -715,6 +718,13 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListDestinationsOperation:  true,
 	api.GetDestinationOperation:    true,
 	api.DeleteDestinationOperation: true,
+	// The dev inbox (on-ramp.md §4): an agent testing a flow reads the code
+	// a message carries, at the admin gate its handler asks.
+	api.ListDevMessagesOperation: true,
+	// An agent brings an app's users into the project with their password
+	// hashes (on-ramp.md), at the admin gate and the cover check for a user
+	// it changes. Agent tokens need a person's approval for it.
+	api.ImportUsersOperation: true,
 }
 
 // sessionUnauthorizedMessage mirrors the 401 descriptions of the
@@ -723,11 +733,13 @@ const sessionUnauthorizedMessage = "Missing or invalid session token."
 
 // secretHashOperations lists the operations whose handlers read
 // ScopeContext.SecretHash: claim init stores it, claim status compares it
-// (ADR 046 §3). An operation missing here gets an empty hash and the claim
+// (ADR 046 §3), and addProjectOrigin opens one when it answers claim.required
+// (on-ramp.md §1). An operation missing here gets an empty hash and the claim
 // service answers 403, so a new claim leg must be added to this map.
 var secretHashOperations = map[api.OperationName]bool{
 	api.CreateProjectClaimOperation:    true,
 	api.GetProjectClaimStatusOperation: true,
+	api.AddProjectOriginOperation:      true,
 }
 
 type sessionTokenKey struct{}
@@ -964,8 +976,11 @@ type clientBasic struct {
 // operations. It only keeps the credentials: the decision service checks
 // them against the project of the token or decision the call names
 // (docs/design/api/agent-authority.md §3).
-func (s SecurityHandler) HandleClientBasic(ctx context.Context, _ api.OperationName, t api.ClientBasic) (context.Context, error) {
+func (s SecurityHandler) HandleClientBasic(ctx context.Context, operation api.OperationName, t api.ClientBasic) (context.Context, error) {
 	if t.Username == "" || t.Password == "" {
+		if operation == api.VouchFlowOperation {
+			return nil, domain.ErrVouchClientUnauthorized()
+		}
 		return nil, domain.ErrDecisionClientUnauthorized()
 	}
 	return context.WithValue(ctx, clientBasicKey{}, clientBasic{clientID: t.Username, secret: t.Password}), nil

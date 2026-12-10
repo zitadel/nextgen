@@ -199,6 +199,7 @@ var serverFaultCodes = map[string]bool{
 	ErrIDPUserinfoFailed(nil).Code:           true,
 	ErrIDPIDTokenInvalid(nil).Code:           true,
 	ErrIDPSubjectInvalid(nil).Code:           true,
+	ErrEmailNotSent(nil).Code:                true,
 }
 
 // IsServerFault reports whether err means the server failed rather than the

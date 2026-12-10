@@ -186,6 +186,9 @@ type Decision struct {
 	Context  map[string]any
 	Resource string
 	Caller   DecisionCallerChain
+	// Relations are the relations the rules checked with allowed(); they
+	// are recorded in the decision's event, not stored with it.
+	Relations []AuthzRelationCheck
 	// ApprovalID is set when the rule asked.
 	ApprovalID        string
 	ApprovalStatus    ApprovalStatus

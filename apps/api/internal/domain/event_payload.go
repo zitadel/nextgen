@@ -48,6 +48,9 @@ type ProjectPayload struct {
 	// stay out of the audit trail -- the algorithm is what a reader is checking,
 	// and the full method is readable from the project.
 	PasswordHashAlgorithm *string `json:"password_hash_algorithm,omitempty"`
+	// OwningTeamID is the team that now owns the project, when a person
+	// claimed it (on-ramp.md §1).
+	OwningTeamID string `json:"owning_team_id,omitempty"`
 }
 
 // OriginPayload is the allowlisted body for origin.added and origin.removed.
@@ -62,7 +65,16 @@ type ProjectCreatedPayload = ProjectPayload
 // ProjectUpdatedPayload is an alias kept for call-site clarity.
 type ProjectUpdatedPayload = ProjectPayload
 
-type ProjectDeletedPayload struct{}
+// ProjectDeletedPayload says why a project was deleted: empty when someone
+// deleted it, claim_window_lapsed when the claims.lapse job deleted it after
+// its claim window ended unclaimed (on-ramp.md §1).
+type ProjectDeletedPayload struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// ProjectDeletedReasonClaimWindowLapsed is the reason the claims.lapse job
+// records.
+const ProjectDeletedReasonClaimWindowLapsed = "claim_window_lapsed"
 
 // UserCreatedPayload omits user_id (envelope entity_id). Attribute values
 // appear only for schema fields marked x-audit.
@@ -73,7 +85,12 @@ type UserCreatedPayload struct {
 	// LifecycleOwnerTeamID is the team the user was created under the
 	// lifecycle of (ADR 024), absent for a self-owned user.
 	LifecycleOwnerTeamID string `json:"lifecycle_owner_team_id,omitempty"`
+	// Source is EventSourceImport when importUsers created the user.
+	Source string `json:"source,omitempty"`
 }
+
+// EventSourceImport marks the events importUsers writes.
+const EventSourceImport = "import"
 
 // UserUpdatedPayload lists keys touched; values only for x-audit fields.
 // SchemaID is set only when the update moved the user to another schema.
@@ -81,6 +98,8 @@ type UserUpdatedPayload struct {
 	SchemaID      string         `json:"schema_id,omitempty"`
 	AttributeKeys []string       `json:"attribute_keys,omitempty"`
 	Attributes    map[string]any `json:"attributes,omitempty"`
+	// Source is EventSourceImport when importUsers updated the user.
+	Source string `json:"source,omitempty"`
 }
 
 type UserCreateFailedPayload struct {
@@ -235,6 +254,8 @@ type AuthCheckPayload struct {
 	CheckID       string `json:"check_id"`
 	CheckType     string `json:"check_type,omitempty"`
 	AuthAttemptID string `json:"auth_attempt_id,omitempty"`
+	// ClientID is the client that vouched, on a Vouch check alone.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 // ClaimChallengeCreatedPayload is the claim.challenge_created payload. The
@@ -346,6 +367,29 @@ type BrandingCreatedPayload = BrandingPayload
 // is the whole of the settings, a configuration value and never user data.
 type OAuthSettingsPayload struct {
 	Enabled bool `json:"enabled"`
+}
+
+// EmailSettingsPayload records a published email settings revision for
+// email_settings.created: the provider, the sender and the SMTP server.
+// Secrets are references to variables and never appear.
+type EmailSettingsPayload struct {
+	Provider string `json:"provider"`
+	From     string `json:"from"`
+	SMTPHost string `json:"smtp_host,omitempty"`
+	SMTPPort int    `json:"smtp_port,omitempty"`
+}
+
+// EmailPayload is the email.sent and email.failed payload: which provider
+// sent which kind of message. The recipient is the event's user_id; the
+// address and any code or link never appear. Status and Reason say why a
+// message failed: the provider's status or reply code, and what refused it.
+type EmailPayload struct {
+	// Provider is resend, smtp, or dev_inbox for a message kept in the
+	// project's dev inbox.
+	Provider string `json:"provider"`
+	Template string `json:"template"`
+	Status   int    `json:"status,omitempty"`
+	Reason   string `json:"reason,omitempty"`
 }
 
 // PolicyPayload records a published policy revision for policy.created (the
@@ -544,6 +588,9 @@ type InvitationCancelledPayload struct {
 type AuthFactorPayload struct {
 	UserID   string `json:"user_id"`
 	FactorID string `json:"factor_id,omitempty"`
+	// Source is EventSourceImport when importUsers set the password from an
+	// encoded hash; the hash is never part of an event.
+	Source string `json:"source,omitempty"`
 }
 
 // IDPConnectionPayload is shared by idp.created (snapshot) and idp.updated
@@ -566,8 +613,11 @@ type IDPConnectionPayload struct {
 // connection and user ids are secondary ids. The provider's subject is never
 // included: it identifies the person at the provider.
 type IDPIdentityLinkCreatedPayload struct {
-	ConnectionID string `json:"connection_id"`
-	UserID       string `json:"user_id"`
+	ConnectionID string `json:"connection_id,omitempty"`
+	// Source is the link's source, "app:<application slug>", for an
+	// application's link; empty for a provider's.
+	Source string `json:"source,omitempty"`
+	UserID string `json:"user_id"`
 }
 
 // IDPConnectionPayloadSnapshot is the allowlisted create snapshot for idp.created.
@@ -679,4 +729,20 @@ type AuthzDelegationCreatedPayload struct {
 type AuthzDelegationRevokedPayload struct {
 	Reason          string `json:"reason"`
 	RevokedChildren int    `json:"revoked_children"`
+}
+
+// AuthzRelationPayload is the authz.relation.written and
+// authz.relation.deleted payload: the relation, as writeRelations takes it.
+type AuthzRelationPayload struct {
+	Object   string `json:"object"`
+	Relation string `json:"relation"`
+	Subject  string `json:"subject"`
+}
+
+// AuthzModelUpdatedPayload is the authz.model.updated payload: the login
+// config version that made the model live, and the model's revision; empty
+// when that version carries no model.
+type AuthzModelUpdatedPayload struct {
+	LoginConfigVersion string `json:"login_config_version"`
+	ModelID            string `json:"model_id,omitempty"`
 }

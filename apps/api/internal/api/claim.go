@@ -196,6 +196,14 @@ func claimErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		// the project: no active personal team to attach it to. Reachable until
 		// #527 auto-creates the personal team at registration.
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
+	case domain.ErrClaimRequired(domain.ClaimRequiredDetails{}).Code,
+		domain.ErrClaimProjectStopped(time.Time{}, time.Time{}).Code:
+		// The caller is allowed, the project is not: unclaimed, an operation
+		// needs a claim (the details hold the link), or stopped after its
+		// claim window ended (on-ramp.md §1).
+		return errorResponseWithStatusCode(http.StatusForbidden, err)
+	case domain.ErrClaimOriginNeedsClaim("").Code:
+		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrPersonalTeamNotActive("").Code:
 		// Same refusal, different cause: the membership exists but is not
 		// active, so #527's auto-creation will not clear it. A distinct code so

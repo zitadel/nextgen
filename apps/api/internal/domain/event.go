@@ -162,6 +162,12 @@ const (
 
 	EventTypeOAuthSettingsCreated EventType = "oauth_settings.created"
 
+	// How a project sends mail, and each message it sent or could not send
+	// (on-ramp.md §4).
+	EventTypeEmailSettingsCreated EventType = "email_settings.created"
+	EventTypeEmailSent            EventType = "email.sent"
+	EventTypeEmailFailed          EventType = "email.failed"
+
 	EventTypePolicyCreated EventType = "policy.created"
 	EventTypePolicyUpdated EventType = "policy.updated"
 
@@ -211,6 +217,11 @@ const (
 	// A delegation ended before it expired, with every delegation its chain
 	// leads to.
 	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
+
+	// A project's own relations and authorization model (on-ramp.md §5).
+	EventTypeAuthzRelationWritten EventType = "authz.relation.written"
+	EventTypeAuthzRelationDeleted EventType = "authz.relation.deleted"
+	EventTypeAuthzModelUpdated    EventType = "authz.model.updated"
 
 	EventTypeInvitationCreated   EventType = "invitation.created"
 	EventTypeInvitationAccepted  EventType = "invitation.accepted"

@@ -135,7 +135,7 @@ func TestWithSealedRuntime_PropagatesDeploymentLookupError(t *testing.T) {
 	}, nil)
 
 	pool := servicemocks.NewMockPool(ctrl)
-	stmts := servicemocks.NewMockAllStatements(ctrl)
+	stmts := mockStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	lookupErr := errors.New("deployment lookup failed")
 	stmts.EXPECT().GetDeploymentByID(gomock.Any(), "proj_1", "dep_1").Return(nil, lookupErr)
@@ -159,7 +159,7 @@ func TestWithSealedRuntime_AttachesDeployment(t *testing.T) {
 	}, nil)
 
 	pool := servicemocks.NewMockPool(ctrl)
-	stmts := servicemocks.NewMockAllStatements(ctrl)
+	stmts := mockStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
 	dep := &domain.Deployment{ProjectID: "proj_1", ID: "dep_1", ReleaseID: "rel_1"}
 	stmts.EXPECT().GetDeploymentByID(gomock.Any(), "proj_1", "dep_1").Return(dep, nil)

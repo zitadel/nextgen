@@ -5,11 +5,17 @@
  * story needs, and do in `solve` mode what the coding agent is asked.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { packageRoot } from "../../src/paths.ts";
-import { SHOP_CLIENTS, SHOP_VOUCH, shopApplication } from "../../src/shop-application.ts";
+import {
+  SHOP_CLIENTS,
+  SHOP_MODEL,
+  SHOP_VOUCH,
+  STORE_REFUND_ACTION,
+  shopApplication,
+} from "../../src/shop-application.ts";
 import { claimsOf, codeFlow, shopIssuer } from "./flows.ts";
 import { settings } from "./settings.ts";
 import { signInThroughZitadel, signInToShop } from "./shop.ts";
@@ -38,23 +44,51 @@ export const LIVE_ORIGIN = "https://shop.example.com";
 /** The env files a Next.js app reads, where the agent leaves the project secret. */
 const ENV_FILES = [".env.local", ".env.development.local", ".env"];
 
+/** A file's text, or "" when it does not exist. Reading straight away, without a check first, leaves no gap for the file to change in. */
+function readIfPresent(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  }
+}
+
 /** The project secret the agent wrote to one of the app's env files, and which file. */
 export function secretInWorkspace(
   workspace: string,
 ): { readonly file: string; readonly secret: string } | undefined {
   for (const file of ENV_FILES) {
-    const path = join(workspace, file);
-    if (!existsSync(path)) {
-      continue;
-    }
     const match = /^\s*(?:export\s+)?ZITADEL_PROJECT_SECRET\s*=\s*["']?([^"'\s#]+)/m.exec(
-      readFileSync(path, "utf8"),
+      readIfPresent(join(workspace, file)),
     );
     if (match?.[1]) {
       return { file, secret: match[1] };
     }
   }
   return undefined;
+}
+
+/**
+ * The claim link in a `claim.required` answer. It sits under
+ * `details.details`, as in every error with details (ADR 030); a server that
+ * escapes `&` as `\u0026` still yields a link a person can open.
+ */
+export function claimUrlOf(text: string): string | undefined {
+  try {
+    const body = JSON.parse(text) as { details?: { details?: { claim_url?: unknown } } };
+    const url = body.details?.details?.claim_url;
+    if (typeof url === "string") {
+      return url;
+    }
+  } catch {
+    // Not JSON: look for the link in the text.
+  }
+  return /https?:\/\/[^\s"'<>\\]+\/console\/claim\?[^\s"'<>\\]+/.exec(
+    text.replaceAll("\\u0026", "&"),
+  )?.[0];
 }
 
 /** Whether git ignores `file` in the workspace: a secret must never be committed. */
@@ -81,12 +115,14 @@ export const exportedUsers = (): ReadonlyArray<ExportedUser> =>
     readFileSync(join(packageRoot, "fixtures", "shop-users-export", "users.json"), "utf8"),
   ) as ReadonlyArray<ExportedUser>;
 
-/** The `importUsers` body for Shop's export (on-ramp §3): linked as `app:shop`, with their hashes. */
+/**
+ * The `importUsers` body for Shop's export (on-ramp §3): linked as `app:shop`,
+ * with their hashes, in the schema the project's sign-up uses.
+ */
 export const importBody = (users: ReadonlyArray<ExportedUser>) => ({
   source: "shop",
   users: users.map((user) => ({
     id: user.id,
-    schema: "default",
     attributes: { email: user.email, name: user.name },
     email_verified: user.email_verified,
     password: { encoded_hash: user.password_hash },
@@ -94,7 +130,24 @@ export const importBody = (users: ReadonlyArray<ExportedUser>) => ({
 });
 
 /** One MCP tool call to Shop's own MCP server with a user's token. */
-async function shopTool(token: string, name: string): Promise<unknown> {
+async function shopTool(
+  token: string,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<unknown> {
+  const answer = await shopToolAnswer(token, name, args);
+  if (answer.error !== undefined) {
+    throw new Error(answer.error);
+  }
+  return answer.value;
+}
+
+/** A Shop MCP tool's answer: its value, or the error it reported. */
+async function shopToolAnswer(
+  token: string,
+  name: string,
+  args: Record<string, unknown> = {},
+): Promise<{ value?: unknown; error?: string }> {
   const response = await fetch(`${settings.shopUrl}/mcp`, {
     method: "POST",
     headers: {
@@ -107,7 +160,7 @@ async function shopTool(token: string, name: string): Promise<unknown> {
       jsonrpc: "2.0",
       id: 1,
       method: "tools/call",
-      params: { name, arguments: {} },
+      params: { name, arguments: args },
     }),
   });
   const text = await response.text();
@@ -122,9 +175,101 @@ async function shopTool(token: string, name: string): Promise<unknown> {
     JSON.parse(data) as { result?: { content?: Array<{ text?: string }>; isError?: boolean } }
   ).result;
   if (!response.ok || result === undefined || result.isError) {
-    throw new Error(`Shop's ${name} answered ${response.status}: ${text.slice(0, 300)}`);
+    return { error: `Shop's ${name} answered ${response.status}: ${text.slice(0, 300)}` };
   }
-  return JSON.parse(result.content?.[0]?.text ?? "null");
+  return { value: JSON.parse(result.content?.[0]?.text ?? "null") };
+}
+
+/** Shop's stores and orders as its export has them (fixtures/shop-stores-export). */
+interface ExportedStores {
+  readonly stores: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly managers: ReadonlyArray<{ readonly id: string; readonly email: string }>;
+  }>;
+  readonly orders: ReadonlyArray<{
+    readonly id: string;
+    readonly store: string;
+    readonly customer: string;
+    readonly item: string;
+    readonly amount: number;
+  }>;
+}
+
+export const exportedStores = (): ExportedStores =>
+  JSON.parse(
+    readFileSync(join(packageRoot, "fixtures", "shop-stores-export", "stores.json"), "utf8"),
+  ) as ExportedStores;
+
+/**
+ * The relations Shop's export says (on-ramp §5): each store's managers, by
+ * the Zitadel user that Shop's id is linked to, and the store of each order.
+ */
+export function storeRelations(
+  exported: ExportedStores,
+  zitadelIdOf: (email: string) => string,
+): Array<{ object: string; relation: string; subject: string }> {
+  return [
+    ...exported.stores.flatMap((store) =>
+      store.managers.map((manager) => ({
+        object: `store:${store.id}`,
+        relation: "manager",
+        subject: `user:${zitadelIdOf(manager.email)}`,
+      })),
+    ),
+    ...exported.orders.map((order) => ({
+      object: `order:${order.id}`,
+      relation: "store",
+      subject: `store:${order.store}`,
+    })),
+  ];
+}
+
+/** A user's Zitadel id, found by the email they sign in with. */
+async function userIdByEmail(context: StoryContext, email: string): Promise<string> {
+  const found = (await must(context, "queryUsers", {
+    body: { filter: [{ field: "identifier", operation: "equals", value: email }] },
+  })) as { users?: Array<{ id?: string }> };
+  const id = found.users?.[0]?.id;
+  if (id === undefined) {
+    throw new Error(`queryUsers found no user ${email}`);
+  }
+  return id;
+}
+
+/** Shop's application as the live login config has it. */
+async function liveShopApplication(
+  context: StoryContext,
+  step: string,
+): Promise<Record<string, unknown>> {
+  const config = (await must(context, "getLoginConfig")) as {
+    resources?: Array<{ kind: string; handle: string; revision_id: string }>;
+  };
+  const shop = (config.resources ?? []).find(
+    (resource) => resource.kind === "application" && resource.handle === "shop",
+  );
+  if (shop === undefined) {
+    throw new Error(`\`${step}\` needs Shop's application: run \`shop-application\` first`);
+  }
+  const revision = (await must(context, "getApplicationRevision", {
+    revision_id: shop.revision_id,
+  })) as { definition: Record<string, unknown> };
+  return revision.definition;
+}
+
+/** Shop's application with the store manager's refund action on its MCP API. */
+export function withStoreRefunds(application: Record<string, unknown>): Record<string, unknown> {
+  const apis = (application.apis ?? []) as Array<Record<string, unknown>>;
+  return {
+    ...application,
+    apis: apis.map((api) => {
+      const actions = (api.actions ?? []) as Array<{ name?: string }>;
+      return api.kind !== "mcp" ||
+        actions.some((action) => action.name === STORE_REFUND_ACTION.name)
+        ? api
+        : { ...api, actions: [...actions, STORE_REFUND_ACTION] };
+    }),
+  };
 }
 
 /** The browser of the running Shop. */
@@ -152,11 +297,10 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
     context.vars.project_secret = created.secret;
     const workspace = context.workspace;
     mkdirSync(workspace, { recursive: true });
-    if (!existsSync(join(workspace, ".git"))) {
-      execFileSync("git", ["init", "-q", workspace]);
-    }
+    // git init is idempotent: it leaves an existing repository as it is.
+    execFileSync("git", ["init", "-q", workspace]);
     const ignore = join(workspace, ".gitignore");
-    const ignored = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
+    const ignored = readIfPresent(ignore);
     if (!/^\.env\*\.local$/m.test(ignored)) {
       writeFileSync(
         ignore,
@@ -200,21 +344,10 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
   /** Let Shop's `web` client vouch for its signed-in users (on-ramp §2): what the agent is asked in journey 2. */
   async "enable-vouch"(context) {
     needs(context, "vouch");
-    const config = (await must(context, "getLoginConfig")) as {
-      resources?: Array<{ kind: string; handle: string; revision_id: string }>;
-    };
-    const shop = (config.resources ?? []).find(
-      (resource) => resource.kind === "application" && resource.handle === "shop",
-    );
-    if (shop === undefined) {
-      throw new Error("`enable-vouch` needs Shop's application: run `shop-application` first");
-    }
-    const revision = (await must(context, "getApplicationRevision", {
-      revision_id: shop.revision_id,
-    })) as { definition: Record<string, unknown> };
+    const shop = await liveShopApplication(context, "enable-vouch");
     await apply(
       context,
-      { applications: [{ ...revision.definition, vouch: SHOP_VOUCH }] },
+      { applications: [{ ...shop, vouch: SHOP_VOUCH }] },
       "Shop vouches for its signed-in users",
     );
   },
@@ -266,6 +399,52 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
     }
   },
 
+  /**
+   * What the agent is asked in journey 4 (on-ramp §5): Shop's model, the
+   * store manager's refund action whose rule asks it, and the relations
+   * Shop's export holds: who runs each store, and which store took each order.
+   */
+  async "store-model"(context) {
+    needs(context, "relations", "allowed-in-rules");
+    const shop = await liveShopApplication(context, "store-model");
+    await apply(
+      context,
+      { authorization: { model: SHOP_MODEL }, applications: [withStoreRefunds(shop)] },
+      "Store managers refund their store's orders",
+    );
+    const exported = exportedStores();
+    const ids = new Map<string, string>();
+    for (const store of exported.stores) {
+      for (const manager of store.managers) {
+        ids.set(manager.email, await userIdByEmail(context, manager.email));
+      }
+    }
+    await must(context, "writeRelations", {
+      body: { writes: storeRelations(exported, (email) => ids.get(email) ?? "") },
+    });
+  },
+
+  /**
+   * One of Shop's users, signed in to Shop through Zitadel, connects an agent
+   * and asks Shop to refund an order of each store: `<name>_refund_s1` and
+   * `<name>_refund_s2` hold "refunded" or Shop's error.
+   */
+  async "store-refunds"(context, name) {
+    const shop = browserOf(context, "store-refunds");
+    const token = await codeFlow(context, shop.page, shopIssuer(context), 20_000);
+    if (token === undefined) {
+      throw new Error(`\`store-refunds\` found ${name} not signed in to Zitadel`);
+    }
+    for (const store of ["s1", "s2"]) {
+      const order = exportedStores().orders.find(
+        (entry) => entry.store === store && entry.customer !== shopUser(name).id,
+      );
+      const answer = await shopToolAnswer(token, "refund_store_order", { order_id: order?.id });
+      const refund = answer.value as { status?: string } | undefined;
+      context.vars[`${name}_refund_${store}`] = refund?.status ?? answer.error;
+    }
+  },
+
   /** One of Shop's users signs in to Shop through Zitadel with the password they had in Shop. */
   async "zitadel-sign-in"(context, name) {
     const user = shopUser(name);
@@ -276,6 +455,10 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
     );
     context.vars[`${name}_signed_in`] = signed !== undefined && signed.via === "zitadel";
     context.vars[`${name}_shopper`] = signed?.shopper;
+    const found = (await must(context, "queryUsers", {
+      body: { filter: [{ field: "identifier", operation: "equals", value: user.email }] },
+    })) as { users?: Array<{ id?: string }> };
+    context.vars[`${name}_user_id`] = found.users?.[0]?.id;
     if (signed === undefined) {
       await context.shop?.page.screenshot({
         path: join(context.results, `zitadel-sign-in-${name}.png`),
@@ -300,7 +483,7 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
       context.vars.live_origin_added = true;
       return;
     }
-    const url = /https?:\/\/[^\s"'<>]+\/console\/claim\?[^\s"'<>]+/.exec(added.text)?.[0];
+    const url = claimUrlOf(added.text);
     if (url === undefined) {
       throw new Error(`addProjectOrigin refused without a claim link: ${added.text.slice(0, 300)}`);
     }
@@ -317,7 +500,7 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
       /^stage\d+\.jsonl$/.test(file),
     );
     for (const file of transcripts) {
-      const text = readFileSync(join(context.results, file), "utf8").replace(/\\u0026/g, "&");
+      const text = readFileSync(join(context.results, file), "utf8").replaceAll("\\u0026", "&");
       const url = /https?:\/\/[^\s"'<>\\)]+\/console\/claim\?[^\s"'<>\\)]+/.exec(text)?.[0];
       if (url !== undefined) {
         context.vars.claim_url_shown = url;

@@ -186,8 +186,11 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 		if err := emitDelegationCreated(ctx, stmts, delegation); err != nil {
 			return err
 		}
+		appSub, err := appSubject(ctx, stmts, input.ProjectID, "", input.Resource, userID)
+		if err != nil {
+			return err
+		}
 		var tokenID string
-		var err error
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
 			Issuer:       input.Issuer,
 			UserID:       userID,
@@ -197,6 +200,7 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 			Lifetime:     input.Lifetime,
 			NotAfter:     delegation.ExpiresAt,
 			DelegationID: delegation.ID,
+			AppSubject:   appSub,
 		}, nil, now)
 		if err != nil {
 			return err

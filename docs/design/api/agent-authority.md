@@ -302,9 +302,24 @@ An API declares the actions it wants decided, with their rules, in its
 ```
 
 - `when` is CEL over `context`, `caller` (`user_id`, `client_id`,
-  `delegated`, `scopes`) and `action`, compiled with the limits of the
-  policy engine ([`internal/policy`](../../apps/api/internal/policy)). A
-  rule without `when` always matches.
+  `delegated`, `scopes`), `action` and `resource` (the call's), compiled
+  with the limits of the policy engine
+  ([`internal/policy`](../../apps/api/internal/policy)). A rule without
+  `when` always matches. A call that leaves out a context key or the
+  `resource` a rule reads is refused with `400 dec.invalid` and records
+  nothing.
+- `allowed(relation, object)` in `when` asks the project's authorization
+  model ([on-ramp.md](on-ramp.md) §5) whether the caller holds `relation`
+  on `object` (`type:id`), for example
+  `allowed("can_refund", "order:" + context.order_id)` or
+  `allowed("can_refund", resource)`. The subject is `user:<id>` for the
+  user acted for, or `client:<id>` when no user is. It reads the model that
+  is live when the call comes. It never answers `false` in place of an
+  error: no model in the login config, a question the model does not fit, a
+  malformed object, or more than 8 distinct checks in one decision refuse
+  the call with `400 dec.invalid` (with a `reason` in its details), and a
+  storage failure is a server error. Each distinct question is asked once
+  per decision and recorded in the decision event's `relations` (section 5).
 - `decide` is `allow`, `deny` or `ask`. `ask` needs `approvals` people
   (default 1) who hold the `approver` relation on the API (below).
 - Context types are `string`, `number`, `boolean`. A call that sends an
@@ -337,7 +352,7 @@ runtime surface (`x-zitadel-surface: runtime`).
   "api": "https://shop.example/mcp",          // must equal the token's aud
   "action": "refund.create",
   "context": { "amount": 600, "currency": "USD", "order_id": "ord_42" },
-  "resource": "order:ord_42"                  // optional, opaque, recorded
+  "resource": "order:ord_42"                  // optional; recorded, and `resource` in rules
 }
 ```
 
@@ -475,8 +490,9 @@ decision. The operations are `createGrant` and `deleteGrant` (project
 admin, approver of an API, section 3), `createInvitation`,
 `revokeDelegation`, `createMyPersonalAccessToken`, `setTeamConnection`,
 `setTeamTrustedIssuer` and `createTeamMembership` (section 10),
-`setUserPassword`, `createUserPasskeyRegistration`,
-`rotateApplicationClientSecret`, `createDestination` and
+`setUserPassword`, `createUserPasskeyRegistration`, `importUsers`
+(imported users sign in at once with their password hashes or identity
+links), `rotateApplicationClientSecret`, `createDestination` and
 `deleteDestination` (silencing a project's destinations is how a hijacked
 agent would hide what it does), and `addProjectOrigin` and
 `removeProjectOrigin` on the platform project, or on any project for a
@@ -537,7 +553,7 @@ there is one.
 | --- | --- | --- |
 | `authz.delegation.created` | `delegation` | `type`, `resource`, `scopes`, `parent_id`, `expires_at` |
 | `authz.delegation.revoked` | `delegation` | `reason`, `revoked_children` (count) |
-| `authz.decision.allowed` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id` |
+| `authz.decision.allowed` | `decision` | `api`, `action`, `rule`, `resource`, `context`, `application_revision_id`, `relations` |
 | `authz.decision.denied` | `decision` | as allowed, plus `reason` |
 | `authz.decision.asked` | `decision` | as allowed, plus `approval_id`, `required` |
 | `authz.approval.answered` | `approval` | `decision_id`, `answer` (`approve`, `decline`), `approver_id`, `method` (`passkey`, `sso`) |
@@ -545,8 +561,10 @@ there is one.
 | `authz.outcome.reported` | `decision` | `outcome` (`succeeded`, `failed`), `detail` |
 | `authz.outcome.unknown` | `decision` | `expired_at` |
 
-`context` holds only the keys the action declares. A consent keeps its
-`auth.consent.granted` event and gains `delegation_id`.
+`context` holds only the keys the action declares. `relations` lists each
+`allowed(relation, object)` the rules asked, once and in order, as
+`{relation, object, subject, allowed}`; it is absent when no rule asked one.
+A consent keeps its `auth.consent.granted` event and gains `delegation_id`.
 
 ## 6. Destinations
 
@@ -617,7 +635,13 @@ const refund = await zitadel.decided(caller, "refund.create", { amount, currency
 - `verify` checks the token against the issuer's JWKS, `aud`, `exp`, `typ`
   and `iss`: the configured issuer, or the project's back-channel issuer
   that client-credentials tokens carry (section 2), which it reads off the
-  issuer's metadata as `jwks_uri` without `/jwks`. It returns `{ userId, clientId, act, delegationId, scopes, token }`.
+  issuer's metadata as `jwks_uri` without `/jwks`. It returns `{ userId, clientId, act, delegationId, appUserId, scopes, token }`.
+  `appUserId` is the application's own id of the user, from the token's
+  `app_sub` (on-ramp.md §2). It is there only on a token for an API whose
+  declaring application vouched for or imported the user, that is when the
+  user has that application's `app:<slug>` identity link; a token with no
+  user, or for a platform API, never has it. `userId` stays the Zitadel
+  user either way.
 - `decided(caller, action, context, run)` asks for a decision. On `allow` it
   runs `run`, reports `succeeded` with nothing, or `failed` when `run`
   throws, and returns `run`'s result. On `deny` it throws `ZitadelDenied`.
