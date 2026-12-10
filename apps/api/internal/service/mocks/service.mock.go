@@ -19999,50 +19999,6 @@ func (c *MockVariableServiceDeleteVariableCall) DoAndReturn(f func(context.Conte
 	return c
 }
 
-// GetDecryptedVariables mocks base method.
-func (m *MockVariableService) GetDecryptedVariables(ctx context.Context, owner domain.VariableOwner, kind *domain.DeploymentOriginKind, names ...string) ([]*domain.Variable, error) {
-	m.ctrl.T.Helper()
-	varargs := []any{ctx, owner, kind}
-	for _, a := range names {
-		varargs = append(varargs, a)
-	}
-	ret := m.ctrl.Call(m, "GetDecryptedVariables", varargs...)
-	ret0, _ := ret[0].([]*domain.Variable)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetDecryptedVariables indicates an expected call of GetDecryptedVariables.
-func (mr *MockVariableServiceMockRecorder) GetDecryptedVariables(ctx, owner, kind any, names ...any) *MockVariableServiceGetDecryptedVariablesCall {
-	mr.mock.ctrl.T.Helper()
-	varargs := append([]any{ctx, owner, kind}, names...)
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetDecryptedVariables", reflect.TypeOf((*MockVariableService)(nil).GetDecryptedVariables), varargs...)
-	return &MockVariableServiceGetDecryptedVariablesCall{Call: call}
-}
-
-// MockVariableServiceGetDecryptedVariablesCall wrap *gomock.Call
-type MockVariableServiceGetDecryptedVariablesCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockVariableServiceGetDecryptedVariablesCall) Return(arg0 []*domain.Variable, arg1 error) *MockVariableServiceGetDecryptedVariablesCall {
-	c.Call = c.Call.Return(arg0, arg1)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockVariableServiceGetDecryptedVariablesCall) Do(f func(context.Context, domain.VariableOwner, *domain.DeploymentOriginKind, ...string) ([]*domain.Variable, error)) *MockVariableServiceGetDecryptedVariablesCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockVariableServiceGetDecryptedVariablesCall) DoAndReturn(f func(context.Context, domain.VariableOwner, *domain.DeploymentOriginKind, ...string) ([]*domain.Variable, error)) *MockVariableServiceGetDecryptedVariablesCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
 // GetDeploymentVariables mocks base method.
 func (m *MockVariableService) GetDeploymentVariables(ctx context.Context, projectID, deploymentID string) (*domain.VariableSet, error) {
 	m.ctrl.T.Helper()
@@ -20200,44 +20156,6 @@ func (c *MockVariableServiceReadDeploymentVariableSetCall) Do(f func(context.Con
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockVariableServiceReadDeploymentVariableSetCall) DoAndReturn(f func(context.Context, service.VariableSetStatements, string, string) (*domain.VariableSet, error)) *MockVariableServiceReadDeploymentVariableSetCall {
-	c.Call = c.Call.DoAndReturn(f)
-	return c
-}
-
-// ReplaceVariablesInPlace mocks base method.
-func (m *MockVariableService) ReplaceVariablesInPlace(ctx context.Context, owner domain.VariableOwner, doc map[string]any) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ReplaceVariablesInPlace", ctx, owner, doc)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// ReplaceVariablesInPlace indicates an expected call of ReplaceVariablesInPlace.
-func (mr *MockVariableServiceMockRecorder) ReplaceVariablesInPlace(ctx, owner, doc any) *MockVariableServiceReplaceVariablesInPlaceCall {
-	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplaceVariablesInPlace", reflect.TypeOf((*MockVariableService)(nil).ReplaceVariablesInPlace), ctx, owner, doc)
-	return &MockVariableServiceReplaceVariablesInPlaceCall{Call: call}
-}
-
-// MockVariableServiceReplaceVariablesInPlaceCall wrap *gomock.Call
-type MockVariableServiceReplaceVariablesInPlaceCall struct {
-	*gomock.Call
-}
-
-// Return rewrite *gomock.Call.Return
-func (c *MockVariableServiceReplaceVariablesInPlaceCall) Return(arg0 error) *MockVariableServiceReplaceVariablesInPlaceCall {
-	c.Call = c.Call.Return(arg0)
-	return c
-}
-
-// Do rewrite *gomock.Call.Do
-func (c *MockVariableServiceReplaceVariablesInPlaceCall) Do(f func(context.Context, domain.VariableOwner, map[string]any) error) *MockVariableServiceReplaceVariablesInPlaceCall {
-	c.Call = c.Call.Do(f)
-	return c
-}
-
-// DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockVariableServiceReplaceVariablesInPlaceCall) DoAndReturn(f func(context.Context, domain.VariableOwner, map[string]any) error) *MockVariableServiceReplaceVariablesInPlaceCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
