@@ -1,7 +1,7 @@
 import { mcpRoute } from "@/lib/mcp";
-import { decisions, mcp } from "@/lib/zitadel";
+import { mcp, zitadel } from "@/lib/zitadel";
 
-const serve = mcpRoute(mcp, decisions);
+const serve = mcpRoute(mcp, zitadel);
 
 export const GET = serve;
 export const POST = serve;
