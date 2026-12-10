@@ -114,7 +114,7 @@ func newDecisionService(t *testing.T, tokens fakeDecisionTokens) (*service.Decis
 		func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 			return fn(ctx, statementer)
 		}).AnyTimes()
-	return service.NewDecisionService(service.NewPool(pool), fakeDecisionAPIs{api: refundAPI()}, fakeDecisionClients{}, tokens), stmts
+	return service.NewDecisionService(service.NewPool(pool), fakeDecisionAPIs{api: refundAPI()}, fakeDecisionClients{}, tokens, nil), stmts
 }
 
 func refundRequest(t *testing.T, amount any) service.DecisionRequest {

@@ -38462,6 +38462,14 @@ type Decision struct {
 	ExpiresAt time.Time           `json:"expires_at"`
 	Caller    DecisionCaller      `json:"caller"`
 	Approval  OptDecisionApproval `json:"approval"`
+	// The decision's receipt, once it is answered (`allow` or `deny`, and every status after): a compact
+	// JWS, header `typ` `decision-receipt+jwt`, signed with a key in the project's JWKS. Store it with
+	// what the API did, or hand it to anyone who checks it with those keys, without calling Zitadel. Its
+	// claims are `iss`, `aud` (the API), `jti` (the decision ID), `action`, `decision`, `rule`, `reason`,
+	// `caller`, `resource`, `context_sha256` (SHA-256, base64url, of the context as RFC 8785 canonical
+	// JSON), `approvals`, `iat` (when the decision was answered) and, for an allow, `valid_until`. It is a
+	// record, not a credential: no API takes it as a token. An open ask has none.
+	Receipt OptString `json:"receipt"`
 }
 
 // GetDecisionID returns the value of DecisionID.
@@ -38504,6 +38512,11 @@ func (s *Decision) GetApproval() OptDecisionApproval {
 	return s.Approval
 }
 
+// GetReceipt returns the value of Receipt.
+func (s *Decision) GetReceipt() OptString {
+	return s.Receipt
+}
+
 // SetDecisionID sets the value of DecisionID.
 func (s *Decision) SetDecisionID(val DecisionID) {
 	s.DecisionID = val
@@ -38542,6 +38555,11 @@ func (s *Decision) SetCaller(val DecisionCaller) {
 // SetApproval sets the value of Approval.
 func (s *Decision) SetApproval(val OptDecisionApproval) {
 	s.Approval = val
+}
+
+// SetReceipt sets the value of Receipt.
+func (s *Decision) SetReceipt(val OptString) {
+	s.Receipt = val
 }
 
 func (*Decision) getDecisionRes()     {}
@@ -56232,13 +56250,18 @@ type GetDecisionErrorResponse struct {
 	AuthUnauthorized       AuthUnauthorized
 	DecClientUnauthorized  DecClientUnauthorized
 	DecNotFound            DecNotFound
+	EncKeyDecryptFailed    EncKeyDecryptFailed
 	DepNotFound            DepNotFound
+	EncKeyNotFound         EncKeyNotFound
 	VarDecryptionFailed    VarDecryptionFailed
 	Internal               Internal
+	TknInvalid             TknInvalid
 	NotImplemented         NotImplemented
 	RelNotDeployed         RelNotDeployed
 	RelRevoked             RelRevoked
 	ReqInvalid             ReqInvalid
+	SigKeyNotFound         SigKeyNotFound
+	EncKeyUnknownAlg       EncKeyUnknownAlg
 	Unavailable            Unavailable
 }
 
@@ -56254,13 +56277,18 @@ const (
 	AuthUnauthorizedGetDecisionErrorResponse       GetDecisionErrorResponseType = "auth.unauthorized"
 	DecClientUnauthorizedGetDecisionErrorResponse  GetDecisionErrorResponseType = "dec.client_unauthorized"
 	DecNotFoundGetDecisionErrorResponse            GetDecisionErrorResponseType = "dec.not_found"
+	EncKeyDecryptFailedGetDecisionErrorResponse    GetDecisionErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundGetDecisionErrorResponse            GetDecisionErrorResponseType = "dep.not_found"
+	EncKeyNotFoundGetDecisionErrorResponse         GetDecisionErrorResponseType = "enc_key.not_found"
 	VarDecryptionFailedGetDecisionErrorResponse    GetDecisionErrorResponseType = "var.decryption_failed"
 	InternalGetDecisionErrorResponse               GetDecisionErrorResponseType = "internal"
+	TknInvalidGetDecisionErrorResponse             GetDecisionErrorResponseType = "tkn.invalid"
 	NotImplementedGetDecisionErrorResponse         GetDecisionErrorResponseType = "not_implemented"
 	RelNotDeployedGetDecisionErrorResponse         GetDecisionErrorResponseType = "rel.not_deployed"
 	RelRevokedGetDecisionErrorResponse             GetDecisionErrorResponseType = "rel.revoked"
 	ReqInvalidGetDecisionErrorResponse             GetDecisionErrorResponseType = "req.invalid"
+	SigKeyNotFoundGetDecisionErrorResponse         GetDecisionErrorResponseType = "sig_key.not_found"
+	EncKeyUnknownAlgGetDecisionErrorResponse       GetDecisionErrorResponseType = "enc_key.unknown_alg"
 	UnavailableGetDecisionErrorResponse            GetDecisionErrorResponseType = "unavailable"
 )
 
@@ -56299,9 +56327,19 @@ func (s GetDecisionErrorResponse) IsDecNotFound() bool {
 	return s.Type == DecNotFoundGetDecisionErrorResponse
 }
 
+// IsEncKeyDecryptFailed reports whether GetDecisionErrorResponse is EncKeyDecryptFailed.
+func (s GetDecisionErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedGetDecisionErrorResponse
+}
+
 // IsDepNotFound reports whether GetDecisionErrorResponse is DepNotFound.
 func (s GetDecisionErrorResponse) IsDepNotFound() bool {
 	return s.Type == DepNotFoundGetDecisionErrorResponse
+}
+
+// IsEncKeyNotFound reports whether GetDecisionErrorResponse is EncKeyNotFound.
+func (s GetDecisionErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundGetDecisionErrorResponse
 }
 
 // IsVarDecryptionFailed reports whether GetDecisionErrorResponse is VarDecryptionFailed.
@@ -56312,6 +56350,11 @@ func (s GetDecisionErrorResponse) IsVarDecryptionFailed() bool {
 // IsInternal reports whether GetDecisionErrorResponse is Internal.
 func (s GetDecisionErrorResponse) IsInternal() bool {
 	return s.Type == InternalGetDecisionErrorResponse
+}
+
+// IsTknInvalid reports whether GetDecisionErrorResponse is TknInvalid.
+func (s GetDecisionErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidGetDecisionErrorResponse
 }
 
 // IsNotImplemented reports whether GetDecisionErrorResponse is NotImplemented.
@@ -56332,6 +56375,16 @@ func (s GetDecisionErrorResponse) IsRelRevoked() bool {
 // IsReqInvalid reports whether GetDecisionErrorResponse is ReqInvalid.
 func (s GetDecisionErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidGetDecisionErrorResponse
+}
+
+// IsSigKeyNotFound reports whether GetDecisionErrorResponse is SigKeyNotFound.
+func (s GetDecisionErrorResponse) IsSigKeyNotFound() bool {
+	return s.Type == SigKeyNotFoundGetDecisionErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether GetDecisionErrorResponse is EncKeyUnknownAlg.
+func (s GetDecisionErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgGetDecisionErrorResponse
 }
 
 // IsUnavailable reports whether GetDecisionErrorResponse is Unavailable.
@@ -56486,6 +56539,27 @@ func NewDecNotFoundGetDecisionErrorResponse(v DecNotFound) GetDecisionErrorRespo
 	return s
 }
 
+// SetEncKeyDecryptFailed sets GetDecisionErrorResponse to EncKeyDecryptFailed.
+func (s *GetDecisionErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedGetDecisionErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if GetDecisionErrorResponse is EncKeyDecryptFailed.
+func (s GetDecisionErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedGetDecisionErrorResponse returns new GetDecisionErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedGetDecisionErrorResponse(v EncKeyDecryptFailed) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
 // SetDepNotFound sets GetDecisionErrorResponse to DepNotFound.
 func (s *GetDecisionErrorResponse) SetDepNotFound(v DepNotFound) {
 	s.Type = DepNotFoundGetDecisionErrorResponse
@@ -56504,6 +56578,27 @@ func (s GetDecisionErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
 func NewDepNotFoundGetDecisionErrorResponse(v DepNotFound) GetDecisionErrorResponse {
 	var s GetDecisionErrorResponse
 	s.SetDepNotFound(v)
+	return s
+}
+
+// SetEncKeyNotFound sets GetDecisionErrorResponse to EncKeyNotFound.
+func (s *GetDecisionErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundGetDecisionErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if GetDecisionErrorResponse is EncKeyNotFound.
+func (s GetDecisionErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundGetDecisionErrorResponse returns new GetDecisionErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundGetDecisionErrorResponse(v EncKeyNotFound) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetEncKeyNotFound(v)
 	return s
 }
 
@@ -56546,6 +56641,27 @@ func (s GetDecisionErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalGetDecisionErrorResponse(v Internal) GetDecisionErrorResponse {
 	var s GetDecisionErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets GetDecisionErrorResponse to TknInvalid.
+func (s *GetDecisionErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidGetDecisionErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if GetDecisionErrorResponse is TknInvalid.
+func (s GetDecisionErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidGetDecisionErrorResponse returns new GetDecisionErrorResponse from TknInvalid.
+func NewTknInvalidGetDecisionErrorResponse(v TknInvalid) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetTknInvalid(v)
 	return s
 }
 
@@ -56630,6 +56746,48 @@ func (s GetDecisionErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidGetDecisionErrorResponse(v ReqInvalid) GetDecisionErrorResponse {
 	var s GetDecisionErrorResponse
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSigKeyNotFound sets GetDecisionErrorResponse to SigKeyNotFound.
+func (s *GetDecisionErrorResponse) SetSigKeyNotFound(v SigKeyNotFound) {
+	s.Type = SigKeyNotFoundGetDecisionErrorResponse
+	s.SigKeyNotFound = v
+}
+
+// GetSigKeyNotFound returns SigKeyNotFound and true boolean if GetDecisionErrorResponse is SigKeyNotFound.
+func (s GetDecisionErrorResponse) GetSigKeyNotFound() (v SigKeyNotFound, ok bool) {
+	if !s.IsSigKeyNotFound() {
+		return v, false
+	}
+	return s.SigKeyNotFound, true
+}
+
+// NewSigKeyNotFoundGetDecisionErrorResponse returns new GetDecisionErrorResponse from SigKeyNotFound.
+func NewSigKeyNotFoundGetDecisionErrorResponse(v SigKeyNotFound) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetSigKeyNotFound(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets GetDecisionErrorResponse to EncKeyUnknownAlg.
+func (s *GetDecisionErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgGetDecisionErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if GetDecisionErrorResponse is EncKeyUnknownAlg.
+func (s GetDecisionErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgGetDecisionErrorResponse returns new GetDecisionErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgGetDecisionErrorResponse(v EncKeyUnknownAlg) GetDecisionErrorResponse {
+	var s GetDecisionErrorResponse
+	s.SetEncKeyUnknownAlg(v)
 	return s
 }
 
@@ -105819,6 +105977,52 @@ func (o OptSetTeamConnectionRequestVerifiedClaims) Or(d SetTeamConnectionRequest
 	return d
 }
 
+// NewOptSigKeyNotFoundDetails returns new OptSigKeyNotFoundDetails with value set to v.
+func NewOptSigKeyNotFoundDetails(v SigKeyNotFoundDetails) OptSigKeyNotFoundDetails {
+	return OptSigKeyNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSigKeyNotFoundDetails is optional SigKeyNotFoundDetails.
+type OptSigKeyNotFoundDetails struct {
+	Value SigKeyNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSigKeyNotFoundDetails was set.
+func (o OptSigKeyNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSigKeyNotFoundDetails) Reset() {
+	var v SigKeyNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSigKeyNotFoundDetails) SetTo(v SigKeyNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSigKeyNotFoundDetails) Get() (v SigKeyNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSigKeyNotFoundDetails) Or(d SigKeyNotFoundDetails) SigKeyNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSortDirection returns new OptSortDirection with value set to v.
 func NewOptSortDirection(v SortDirection) OptSortDirection {
 	return OptSortDirection{
@@ -124120,14 +124324,19 @@ type ReportOutcomeErrorResponse struct {
 	DecConflict            DecConflict
 	DecInvalid             DecInvalid
 	DecNotFound            DecNotFound
+	EncKeyDecryptFailed    EncKeyDecryptFailed
 	DepNotFound            DepNotFound
+	EncKeyNotFound         EncKeyNotFound
 	EvtInvalid             EvtInvalid
 	VarDecryptionFailed    VarDecryptionFailed
 	Internal               Internal
+	TknInvalid             TknInvalid
 	NotImplemented         NotImplemented
 	RelNotDeployed         RelNotDeployed
 	RelRevoked             RelRevoked
 	ReqInvalid             ReqInvalid
+	SigKeyNotFound         SigKeyNotFound
+	EncKeyUnknownAlg       EncKeyUnknownAlg
 	Unavailable            Unavailable
 }
 
@@ -124145,14 +124354,19 @@ const (
 	DecConflictReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "dec.conflict"
 	DecInvalidReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "dec.invalid"
 	DecNotFoundReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "dec.not_found"
+	EncKeyDecryptFailedReportOutcomeErrorResponse    ReportOutcomeErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "dep.not_found"
+	EncKeyNotFoundReportOutcomeErrorResponse         ReportOutcomeErrorResponseType = "enc_key.not_found"
 	EvtInvalidReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "evt.invalid"
 	VarDecryptionFailedReportOutcomeErrorResponse    ReportOutcomeErrorResponseType = "var.decryption_failed"
 	InternalReportOutcomeErrorResponse               ReportOutcomeErrorResponseType = "internal"
+	TknInvalidReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "tkn.invalid"
 	NotImplementedReportOutcomeErrorResponse         ReportOutcomeErrorResponseType = "not_implemented"
 	RelNotDeployedReportOutcomeErrorResponse         ReportOutcomeErrorResponseType = "rel.not_deployed"
 	RelRevokedReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "rel.revoked"
 	ReqInvalidReportOutcomeErrorResponse             ReportOutcomeErrorResponseType = "req.invalid"
+	SigKeyNotFoundReportOutcomeErrorResponse         ReportOutcomeErrorResponseType = "sig_key.not_found"
+	EncKeyUnknownAlgReportOutcomeErrorResponse       ReportOutcomeErrorResponseType = "enc_key.unknown_alg"
 	UnavailableReportOutcomeErrorResponse            ReportOutcomeErrorResponseType = "unavailable"
 )
 
@@ -124201,9 +124415,19 @@ func (s ReportOutcomeErrorResponse) IsDecNotFound() bool {
 	return s.Type == DecNotFoundReportOutcomeErrorResponse
 }
 
+// IsEncKeyDecryptFailed reports whether ReportOutcomeErrorResponse is EncKeyDecryptFailed.
+func (s ReportOutcomeErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedReportOutcomeErrorResponse
+}
+
 // IsDepNotFound reports whether ReportOutcomeErrorResponse is DepNotFound.
 func (s ReportOutcomeErrorResponse) IsDepNotFound() bool {
 	return s.Type == DepNotFoundReportOutcomeErrorResponse
+}
+
+// IsEncKeyNotFound reports whether ReportOutcomeErrorResponse is EncKeyNotFound.
+func (s ReportOutcomeErrorResponse) IsEncKeyNotFound() bool {
+	return s.Type == EncKeyNotFoundReportOutcomeErrorResponse
 }
 
 // IsEvtInvalid reports whether ReportOutcomeErrorResponse is EvtInvalid.
@@ -124219,6 +124443,11 @@ func (s ReportOutcomeErrorResponse) IsVarDecryptionFailed() bool {
 // IsInternal reports whether ReportOutcomeErrorResponse is Internal.
 func (s ReportOutcomeErrorResponse) IsInternal() bool {
 	return s.Type == InternalReportOutcomeErrorResponse
+}
+
+// IsTknInvalid reports whether ReportOutcomeErrorResponse is TknInvalid.
+func (s ReportOutcomeErrorResponse) IsTknInvalid() bool {
+	return s.Type == TknInvalidReportOutcomeErrorResponse
 }
 
 // IsNotImplemented reports whether ReportOutcomeErrorResponse is NotImplemented.
@@ -124239,6 +124468,16 @@ func (s ReportOutcomeErrorResponse) IsRelRevoked() bool {
 // IsReqInvalid reports whether ReportOutcomeErrorResponse is ReqInvalid.
 func (s ReportOutcomeErrorResponse) IsReqInvalid() bool {
 	return s.Type == ReqInvalidReportOutcomeErrorResponse
+}
+
+// IsSigKeyNotFound reports whether ReportOutcomeErrorResponse is SigKeyNotFound.
+func (s ReportOutcomeErrorResponse) IsSigKeyNotFound() bool {
+	return s.Type == SigKeyNotFoundReportOutcomeErrorResponse
+}
+
+// IsEncKeyUnknownAlg reports whether ReportOutcomeErrorResponse is EncKeyUnknownAlg.
+func (s ReportOutcomeErrorResponse) IsEncKeyUnknownAlg() bool {
+	return s.Type == EncKeyUnknownAlgReportOutcomeErrorResponse
 }
 
 // IsUnavailable reports whether ReportOutcomeErrorResponse is Unavailable.
@@ -124435,6 +124674,27 @@ func NewDecNotFoundReportOutcomeErrorResponse(v DecNotFound) ReportOutcomeErrorR
 	return s
 }
 
+// SetEncKeyDecryptFailed sets ReportOutcomeErrorResponse to EncKeyDecryptFailed.
+func (s *ReportOutcomeErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedReportOutcomeErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if ReportOutcomeErrorResponse is EncKeyDecryptFailed.
+func (s ReportOutcomeErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedReportOutcomeErrorResponse(v EncKeyDecryptFailed) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetEncKeyDecryptFailed(v)
+	return s
+}
+
 // SetDepNotFound sets ReportOutcomeErrorResponse to DepNotFound.
 func (s *ReportOutcomeErrorResponse) SetDepNotFound(v DepNotFound) {
 	s.Type = DepNotFoundReportOutcomeErrorResponse
@@ -124453,6 +124713,27 @@ func (s ReportOutcomeErrorResponse) GetDepNotFound() (v DepNotFound, ok bool) {
 func NewDepNotFoundReportOutcomeErrorResponse(v DepNotFound) ReportOutcomeErrorResponse {
 	var s ReportOutcomeErrorResponse
 	s.SetDepNotFound(v)
+	return s
+}
+
+// SetEncKeyNotFound sets ReportOutcomeErrorResponse to EncKeyNotFound.
+func (s *ReportOutcomeErrorResponse) SetEncKeyNotFound(v EncKeyNotFound) {
+	s.Type = EncKeyNotFoundReportOutcomeErrorResponse
+	s.EncKeyNotFound = v
+}
+
+// GetEncKeyNotFound returns EncKeyNotFound and true boolean if ReportOutcomeErrorResponse is EncKeyNotFound.
+func (s ReportOutcomeErrorResponse) GetEncKeyNotFound() (v EncKeyNotFound, ok bool) {
+	if !s.IsEncKeyNotFound() {
+		return v, false
+	}
+	return s.EncKeyNotFound, true
+}
+
+// NewEncKeyNotFoundReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from EncKeyNotFound.
+func NewEncKeyNotFoundReportOutcomeErrorResponse(v EncKeyNotFound) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetEncKeyNotFound(v)
 	return s
 }
 
@@ -124516,6 +124797,27 @@ func (s ReportOutcomeErrorResponse) GetInternal() (v Internal, ok bool) {
 func NewInternalReportOutcomeErrorResponse(v Internal) ReportOutcomeErrorResponse {
 	var s ReportOutcomeErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetTknInvalid sets ReportOutcomeErrorResponse to TknInvalid.
+func (s *ReportOutcomeErrorResponse) SetTknInvalid(v TknInvalid) {
+	s.Type = TknInvalidReportOutcomeErrorResponse
+	s.TknInvalid = v
+}
+
+// GetTknInvalid returns TknInvalid and true boolean if ReportOutcomeErrorResponse is TknInvalid.
+func (s ReportOutcomeErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
+	if !s.IsTknInvalid() {
+		return v, false
+	}
+	return s.TknInvalid, true
+}
+
+// NewTknInvalidReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from TknInvalid.
+func NewTknInvalidReportOutcomeErrorResponse(v TknInvalid) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetTknInvalid(v)
 	return s
 }
 
@@ -124600,6 +124902,48 @@ func (s ReportOutcomeErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
 func NewReqInvalidReportOutcomeErrorResponse(v ReqInvalid) ReportOutcomeErrorResponse {
 	var s ReportOutcomeErrorResponse
 	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSigKeyNotFound sets ReportOutcomeErrorResponse to SigKeyNotFound.
+func (s *ReportOutcomeErrorResponse) SetSigKeyNotFound(v SigKeyNotFound) {
+	s.Type = SigKeyNotFoundReportOutcomeErrorResponse
+	s.SigKeyNotFound = v
+}
+
+// GetSigKeyNotFound returns SigKeyNotFound and true boolean if ReportOutcomeErrorResponse is SigKeyNotFound.
+func (s ReportOutcomeErrorResponse) GetSigKeyNotFound() (v SigKeyNotFound, ok bool) {
+	if !s.IsSigKeyNotFound() {
+		return v, false
+	}
+	return s.SigKeyNotFound, true
+}
+
+// NewSigKeyNotFoundReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from SigKeyNotFound.
+func NewSigKeyNotFoundReportOutcomeErrorResponse(v SigKeyNotFound) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetSigKeyNotFound(v)
+	return s
+}
+
+// SetEncKeyUnknownAlg sets ReportOutcomeErrorResponse to EncKeyUnknownAlg.
+func (s *ReportOutcomeErrorResponse) SetEncKeyUnknownAlg(v EncKeyUnknownAlg) {
+	s.Type = EncKeyUnknownAlgReportOutcomeErrorResponse
+	s.EncKeyUnknownAlg = v
+}
+
+// GetEncKeyUnknownAlg returns EncKeyUnknownAlg and true boolean if ReportOutcomeErrorResponse is EncKeyUnknownAlg.
+func (s ReportOutcomeErrorResponse) GetEncKeyUnknownAlg() (v EncKeyUnknownAlg, ok bool) {
+	if !s.IsEncKeyUnknownAlg() {
+		return v, false
+	}
+	return s.EncKeyUnknownAlg, true
+}
+
+// NewEncKeyUnknownAlgReportOutcomeErrorResponse returns new ReportOutcomeErrorResponse from EncKeyUnknownAlg.
+func NewEncKeyUnknownAlgReportOutcomeErrorResponse(v EncKeyUnknownAlg) ReportOutcomeErrorResponse {
+	var s ReportOutcomeErrorResponse
+	s.SetEncKeyUnknownAlg(v)
 	return s
 }
 
@@ -125441,6 +125785,7 @@ type RequestDecisionErrorResponse struct {
 	RelRevoked             RelRevoked
 	ReqInvalid             ReqInvalid
 	SessNotFound           SessNotFound
+	SigKeyNotFound         SigKeyNotFound
 	EncKeyUnknownAlg       EncKeyUnknownAlg
 	TknRevoked             TknRevoked
 	Unavailable            Unavailable
@@ -125471,6 +125816,7 @@ const (
 	RelRevokedRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "rel.revoked"
 	ReqInvalidRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "req.invalid"
 	SessNotFoundRequestDecisionErrorResponse           RequestDecisionErrorResponseType = "sess.not_found"
+	SigKeyNotFoundRequestDecisionErrorResponse         RequestDecisionErrorResponseType = "sig_key.not_found"
 	EncKeyUnknownAlgRequestDecisionErrorResponse       RequestDecisionErrorResponseType = "enc_key.unknown_alg"
 	TknRevokedRequestDecisionErrorResponse             RequestDecisionErrorResponseType = "tkn.revoked"
 	UnavailableRequestDecisionErrorResponse            RequestDecisionErrorResponseType = "unavailable"
@@ -125574,6 +125920,11 @@ func (s RequestDecisionErrorResponse) IsReqInvalid() bool {
 // IsSessNotFound reports whether RequestDecisionErrorResponse is SessNotFound.
 func (s RequestDecisionErrorResponse) IsSessNotFound() bool {
 	return s.Type == SessNotFoundRequestDecisionErrorResponse
+}
+
+// IsSigKeyNotFound reports whether RequestDecisionErrorResponse is SigKeyNotFound.
+func (s RequestDecisionErrorResponse) IsSigKeyNotFound() bool {
+	return s.Type == SigKeyNotFoundRequestDecisionErrorResponse
 }
 
 // IsEncKeyUnknownAlg reports whether RequestDecisionErrorResponse is EncKeyUnknownAlg.
@@ -126008,6 +126359,27 @@ func (s RequestDecisionErrorResponse) GetSessNotFound() (v SessNotFound, ok bool
 func NewSessNotFoundRequestDecisionErrorResponse(v SessNotFound) RequestDecisionErrorResponse {
 	var s RequestDecisionErrorResponse
 	s.SetSessNotFound(v)
+	return s
+}
+
+// SetSigKeyNotFound sets RequestDecisionErrorResponse to SigKeyNotFound.
+func (s *RequestDecisionErrorResponse) SetSigKeyNotFound(v SigKeyNotFound) {
+	s.Type = SigKeyNotFoundRequestDecisionErrorResponse
+	s.SigKeyNotFound = v
+}
+
+// GetSigKeyNotFound returns SigKeyNotFound and true boolean if RequestDecisionErrorResponse is SigKeyNotFound.
+func (s RequestDecisionErrorResponse) GetSigKeyNotFound() (v SigKeyNotFound, ok bool) {
+	if !s.IsSigKeyNotFound() {
+		return v, false
+	}
+	return s.SigKeyNotFound, true
+}
+
+// NewSigKeyNotFoundRequestDecisionErrorResponse returns new RequestDecisionErrorResponse from SigKeyNotFound.
+func NewSigKeyNotFoundRequestDecisionErrorResponse(v SigKeyNotFound) RequestDecisionErrorResponse {
+	var s RequestDecisionErrorResponse
+	s.SetSigKeyNotFound(v)
 	return s
 }
 
@@ -136350,6 +136722,59 @@ func (s *SetVariablesErrorResponseStatusCode) SetResponse(val SetVariablesErrorR
 }
 
 func (*SetVariablesErrorResponseStatusCode) setVariablesRes() {}
+
+// Merged schema.
+// Ref: #
+type SigKeyNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptSigKeyNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SigKeyNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SigKeyNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SigKeyNotFound) GetDetails() OptSigKeyNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SigKeyNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SigKeyNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SigKeyNotFound) SetDetails(val OptSigKeyNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type SigKeyNotFoundDetails map[string]jx.Raw
+
+func (s *SigKeyNotFoundDetails) init() SigKeyNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
 
 // The name of the sign-up policy.
 // Ref: #

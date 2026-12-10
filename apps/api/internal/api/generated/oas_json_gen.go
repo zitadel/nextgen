@@ -56513,9 +56513,15 @@ func (s *Decision) encodeFields(e *jx.Encoder) {
 			s.Approval.Encode(e)
 		}
 	}
+	{
+		if s.Receipt.Set {
+			e.FieldStart("receipt")
+			s.Receipt.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfDecision = [8]string{
+var jsonFieldsNameOfDecision = [9]string{
 	0: "decision_id",
 	1: "decision",
 	2: "rule",
@@ -56524,6 +56530,7 @@ var jsonFieldsNameOfDecision = [8]string{
 	5: "expires_at",
 	6: "caller",
 	7: "approval",
+	8: "receipt",
 }
 
 // Decode decodes Decision from json.
@@ -56531,7 +56538,7 @@ func (s *Decision) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Decision to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -56617,6 +56624,16 @@ func (s *Decision) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"approval\"")
 			}
+		case "receipt":
+			if err := func() error {
+				s.Receipt.Reset()
+				if err := s.Receipt.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"receipt\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -56626,8 +56643,9 @@ func (s *Decision) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b01111011,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -93649,11 +93667,43 @@ func (s GetDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyDecryptFailedGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DepNotFoundGetDecisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.not_found")
 		{
 			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyNotFoundGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.not_found")
+		{
+			s := s.EncKeyNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -93686,6 +93736,22 @@ func (s GetDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknInvalidGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.invalid")
+		{
+			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -93761,6 +93827,38 @@ func (s GetDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SigKeyNotFoundGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("sig_key.not_found")
+		{
+			s := s.SigKeyNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyUnknownAlgGetDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.unknown_alg")
+		{
+			s := s.EncKeyUnknownAlg
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UnavailableGetDecisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("unavailable")
@@ -93824,14 +93922,23 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 				case "dec.not_found":
 					s.Type = DecNotFoundGetDecisionErrorResponse
 					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedGetDecisionErrorResponse
+					found = true
 				case "dep.not_found":
 					s.Type = DepNotFoundGetDecisionErrorResponse
+					found = true
+				case "enc_key.not_found":
+					s.Type = EncKeyNotFoundGetDecisionErrorResponse
 					found = true
 				case "var.decryption_failed":
 					s.Type = VarDecryptionFailedGetDecisionErrorResponse
 					found = true
 				case "internal":
 					s.Type = InternalGetDecisionErrorResponse
+					found = true
+				case "tkn.invalid":
+					s.Type = TknInvalidGetDecisionErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedGetDecisionErrorResponse
@@ -93844,6 +93951,12 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidGetDecisionErrorResponse
+					found = true
+				case "sig_key.not_found":
+					s.Type = SigKeyNotFoundGetDecisionErrorResponse
+					found = true
+				case "enc_key.unknown_alg":
+					s.Type = EncKeyUnknownAlgGetDecisionErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableGetDecisionErrorResponse
@@ -93890,8 +94003,16 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DecNotFound.Decode(d); err != nil {
 			return err
 		}
+	case EncKeyDecryptFailedGetDecisionErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
 	case DepNotFoundGetDecisionErrorResponse:
 		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyNotFoundGetDecisionErrorResponse:
+		if err := s.EncKeyNotFound.Decode(d); err != nil {
 			return err
 		}
 	case VarDecryptionFailedGetDecisionErrorResponse:
@@ -93900,6 +94021,10 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InternalGetDecisionErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case TknInvalidGetDecisionErrorResponse:
+		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedGetDecisionErrorResponse:
@@ -93916,6 +94041,14 @@ func (s *GetDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ReqInvalidGetDecisionErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SigKeyNotFoundGetDecisionErrorResponse:
+		if err := s.SigKeyNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyUnknownAlgGetDecisionErrorResponse:
+		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableGetDecisionErrorResponse:
@@ -148729,6 +148862,40 @@ func (s *OptSetTeamConnectionRequestVerifiedClaims) UnmarshalJSON(data []byte) e
 	return s.Decode(d)
 }
 
+// Encode encodes SigKeyNotFoundDetails as json.
+func (o OptSigKeyNotFoundDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes SigKeyNotFoundDetails from json.
+func (o *OptSigKeyNotFoundDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSigKeyNotFoundDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(SigKeyNotFoundDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSigKeyNotFoundDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSigKeyNotFoundDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SortDirection as json.
 func (o OptSortDirection) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -178835,11 +179002,43 @@ func (s ReportOutcomeErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyDecryptFailedReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case DepNotFoundReportOutcomeErrorResponse:
 		e.FieldStart("code")
 		e.Str("dep.not_found")
 		{
 			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyNotFoundReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.not_found")
+		{
+			s := s.EncKeyNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -178888,6 +179087,22 @@ func (s ReportOutcomeErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("internal")
 		{
 			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case TknInvalidReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("tkn.invalid")
+		{
+			s := s.TknInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -178952,6 +179167,38 @@ func (s ReportOutcomeErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SigKeyNotFoundReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("sig_key.not_found")
+		{
+			s := s.SigKeyNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EncKeyUnknownAlgReportOutcomeErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.unknown_alg")
+		{
+			s := s.EncKeyUnknownAlg
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -179032,8 +179279,14 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 				case "dec.not_found":
 					s.Type = DecNotFoundReportOutcomeErrorResponse
 					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedReportOutcomeErrorResponse
+					found = true
 				case "dep.not_found":
 					s.Type = DepNotFoundReportOutcomeErrorResponse
+					found = true
+				case "enc_key.not_found":
+					s.Type = EncKeyNotFoundReportOutcomeErrorResponse
 					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidReportOutcomeErrorResponse
@@ -179043,6 +179296,9 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "internal":
 					s.Type = InternalReportOutcomeErrorResponse
+					found = true
+				case "tkn.invalid":
+					s.Type = TknInvalidReportOutcomeErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedReportOutcomeErrorResponse
@@ -179055,6 +179311,12 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidReportOutcomeErrorResponse
+					found = true
+				case "sig_key.not_found":
+					s.Type = SigKeyNotFoundReportOutcomeErrorResponse
+					found = true
+				case "enc_key.unknown_alg":
+					s.Type = EncKeyUnknownAlgReportOutcomeErrorResponse
 					found = true
 				case "unavailable":
 					s.Type = UnavailableReportOutcomeErrorResponse
@@ -179109,8 +179371,16 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DecNotFound.Decode(d); err != nil {
 			return err
 		}
+	case EncKeyDecryptFailedReportOutcomeErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
+			return err
+		}
 	case DepNotFoundReportOutcomeErrorResponse:
 		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyNotFoundReportOutcomeErrorResponse:
+		if err := s.EncKeyNotFound.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidReportOutcomeErrorResponse:
@@ -179123,6 +179393,10 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InternalReportOutcomeErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case TknInvalidReportOutcomeErrorResponse:
+		if err := s.TknInvalid.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedReportOutcomeErrorResponse:
@@ -179139,6 +179413,14 @@ func (s *ReportOutcomeErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case ReqInvalidReportOutcomeErrorResponse:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SigKeyNotFoundReportOutcomeErrorResponse:
+		if err := s.SigKeyNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyUnknownAlgReportOutcomeErrorResponse:
+		if err := s.EncKeyUnknownAlg.Decode(d); err != nil {
 			return err
 		}
 	case UnavailableReportOutcomeErrorResponse:
@@ -180725,6 +181007,22 @@ func (s RequestDecisionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case SigKeyNotFoundRequestDecisionErrorResponse:
+		e.FieldStart("code")
+		e.Str("sig_key.not_found")
+		{
+			s := s.SigKeyNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyUnknownAlgRequestDecisionErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.unknown_alg")
@@ -180859,6 +181157,9 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 				case "sess.not_found":
 					s.Type = SessNotFoundRequestDecisionErrorResponse
 					found = true
+				case "sig_key.not_found":
+					s.Type = SigKeyNotFoundRequestDecisionErrorResponse
+					found = true
 				case "enc_key.unknown_alg":
 					s.Type = EncKeyUnknownAlgRequestDecisionErrorResponse
 					found = true
@@ -180960,6 +181261,10 @@ func (s *RequestDecisionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case SessNotFoundRequestDecisionErrorResponse:
 		if err := s.SessNotFound.Decode(d); err != nil {
+			return err
+		}
+	case SigKeyNotFoundRequestDecisionErrorResponse:
+		if err := s.SigKeyNotFound.Decode(d); err != nil {
 			return err
 		}
 	case EncKeyUnknownAlgRequestDecisionErrorResponse:
@@ -196565,6 +196870,194 @@ func (s SetVariablesErrorResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SetVariablesErrorResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *SigKeyNotFound) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SigKeyNotFound) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("sig_key.not_found")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSigKeyNotFound = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes SigKeyNotFound from json.
+func (s *SigKeyNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SigKeyNotFound to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SigKeyNotFound")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSigKeyNotFound) {
+					name = jsonFieldsNameOfSigKeyNotFound[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SigKeyNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SigKeyNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s SigKeyNotFoundDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s SigKeyNotFoundDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes SigKeyNotFoundDetails from json.
+func (s *SigKeyNotFoundDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SigKeyNotFoundDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SigKeyNotFoundDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SigKeyNotFoundDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SigKeyNotFoundDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
