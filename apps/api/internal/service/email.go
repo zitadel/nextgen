@@ -165,8 +165,7 @@ func (m *Mailer) Send(ctx context.Context, mail Mail) (_ MailOutcome, err error)
 	}
 	if err != nil {
 		payload := domain.EmailPayload{Provider: string(settings.Provider), Template: string(mail.Template), Reason: failureReason(err)}
-		var refused *email.ProviderError
-		if errors.As(err, &refused) {
+		if refused, ok := errors.AsType[*email.ProviderError](err); ok {
 			payload.Status = refused.Status
 		}
 		if emitErr := m.emitEmailEvent(ctx, stmts, mail, domain.EventTypeEmailFailed, payload); emitErr != nil {

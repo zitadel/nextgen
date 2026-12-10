@@ -128,8 +128,7 @@ func smtpError(err error) error {
 	if err == nil {
 		return nil
 	}
-	var reply *textproto.Error
-	if errors.As(err, &reply) {
+	if reply, ok := errors.AsType[*textproto.Error](err); ok {
 		return &ProviderError{Provider: "smtp", Status: reply.Code, Detail: reply.Msg}
 	}
 	return fmt.Errorf("email: smtp: %w", err)
