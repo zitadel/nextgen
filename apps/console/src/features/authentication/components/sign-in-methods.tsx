@@ -49,11 +49,7 @@ export function IdentityLinks({
             {idp.definition.display_name}
           </span>
         ) : (
-          <IdText
-            id={label}
-            title={label}
-            className={`${MONO_VALUE} text-foreground`}
-          />
+          <IdText id={label} title={label} className={`${MONO_VALUE} text-foreground`} />
         );
         return (
           <li key={link.id} className={METHOD_ROW}>
