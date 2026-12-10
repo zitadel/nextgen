@@ -23725,6 +23725,7 @@
           "action",
           "context",
           "caller",
+          "asked_by",
           "required",
           "given",
           "answers",
@@ -23777,6 +23778,21 @@
           },
           "caller": {
             "$ref": "#/components/schemas/decision-caller"
+          },
+          "asked_by": {
+            "type": "object",
+            "description": "Who asks, named for the people who answer: the acting client's name\nand the user acted for. Names are read when the approval is: a name\nthat cannot be read is absent, and `caller` keeps the IDs.\n",
+            "properties": {
+              "client_name": {
+                "type": "string",
+                "description": "The name the acting client gives itself: its client metadata\ndocument's `client_name`, or its application's name.\n",
+                "example": "Claude"
+              },
+              "user": {
+                "$ref": "#/components/schemas/user-ref",
+                "description": "The user acted for; absent for a client acting as itself."
+              }
+            }
           },
           "required": {
             "type": "integer",

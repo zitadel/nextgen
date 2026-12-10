@@ -37,6 +37,7 @@ function approval(id: string, overrides: Record<string, unknown> = {}) {
       client_id: "shop-support-agent",
       act: { sub: "shop-support-agent" },
     },
+    asked_by: {},
     required: 1,
     given: 0,
     answers: [],

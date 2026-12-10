@@ -42,6 +42,24 @@ type ApproverChecker interface {
 type Approval struct {
 	Decision *domain.Decision
 	Answers  []*domain.ApprovalAnswer
+	// AskedBy names who asks, so an approver reads a name, not an ID.
+	AskedBy ApprovalAskedBy
+}
+
+// ApprovalAskedBy names the caller of an approval's decision for the people
+// who answer it. Names are best effort: one that cannot be read is left
+// empty, and the page falls back to the caller's IDs.
+type ApprovalAskedBy struct {
+	// ClientName is the name the acting client gives itself (its metadata
+	// document's client_name, or its application's name).
+	ClientName string
+	// User is the user acted for; nil for a client acting as itself.
+	User *domain.UserRef
+}
+
+// ApprovalClients reads a project's client by its ID, for its name.
+type ApprovalClients interface {
+	Client(ctx context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error)
 }
 
 // ApprovalService lets the people who hold approver on an API answer the
@@ -50,12 +68,43 @@ type ApprovalService struct {
 	db        StatementPool
 	approvers ApproverAuthenticator
 	checker   ApproverChecker
+	clients   ApprovalClients
+	users     UserRefResolver
 	now       func() time.Time
 }
 
-// NewApprovalService builds the service.
-func NewApprovalService(db StatementPool, approvers ApproverAuthenticator, checker ApproverChecker) *ApprovalService {
-	return &ApprovalService{db: db, approvers: approvers, checker: checker, now: time.Now}
+// NewApprovalService builds the service. clients and users name who asks;
+// either may be nil, and the approval then carries IDs only.
+func NewApprovalService(db StatementPool, approvers ApproverAuthenticator, checker ApproverChecker, clients ApprovalClients, users UserRefResolver) *ApprovalService {
+	return &ApprovalService{db: db, approvers: approvers, checker: checker, clients: clients, users: users, now: time.Now}
+}
+
+// approval is decision with its answers and who asks.
+func (s *ApprovalService) approval(ctx context.Context, decision *domain.Decision) (*Approval, error) {
+	answers, err := s.db.Statements().ListApprovalAnswers(ctx, decision.ProjectID, decision.ApprovalID)
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	return &Approval{Decision: decision, Answers: answers, AskedBy: s.askedBy(ctx, decision)}, nil
+}
+
+// askedBy names the decision's caller. A name it cannot read stays empty:
+// it is for the page, and the IDs are always there.
+func (s *ApprovalService) askedBy(ctx context.Context, decision *domain.Decision) ApprovalAskedBy {
+	var by ApprovalAskedBy
+	if s.clients != nil {
+		// No deployment: the client as the project serves it now.
+		if client, err := s.clients.Client(ctx, decision.ProjectID, "", decision.Caller.ClientID); err == nil {
+			by.ClientName = client.Name
+		}
+	}
+	if s.users != nil && decision.Caller.UserID != "" {
+		refs, err := s.users.ResolveUserRefs(ctx, decision.ProjectID, []string{decision.Caller.UserID})
+		if ref, ok := refs[decision.Caller.UserID]; err == nil && ok {
+			by.User = &ref
+		}
+	}
+	return by
 }
 
 // GetApproval reads an approval for a person who may answer it.
@@ -70,11 +119,7 @@ func (s *ApprovalService) GetApproval(ctx context.Context, token, approvalID str
 		return nil, err
 	}
 	lapse(decision, s.now())
-	answers, err := s.db.Statements().ListApprovalAnswers(ctx, decision.ProjectID, decision.ApprovalID)
-	if err != nil {
-		return nil, mapStorageError(err)
-	}
-	return &Approval{Decision: decision, Answers: answers}, nil
+	return s.approval(ctx, decision)
 }
 
 // ApprovalSignIn is where the approval page signs an approver in: the
@@ -194,11 +239,7 @@ func (s *ApprovalService) Answer(ctx context.Context, token, approvalID, answer 
 	if err != nil {
 		return nil, mapStorageError(err)
 	}
-	answers, err := s.db.Statements().ListApprovalAnswers(ctx, decision.ProjectID, decision.ApprovalID)
-	if err != nil {
-		return nil, mapStorageError(err)
-	}
-	return &Approval{Decision: decision, Answers: answers}, nil
+	return s.approval(ctx, decision)
 }
 
 // approverDecision reads the approval's decision and the person signed in

@@ -8795,6 +8795,10 @@ func (s *Approval) encodeFields(e *jx.Encoder) {
 		s.Caller.Encode(e)
 	}
 	{
+		e.FieldStart("asked_by")
+		s.AskedBy.Encode(e)
+	}
+	{
 		e.FieldStart("required")
 		e.Int(s.Required)
 	}
@@ -8816,7 +8820,7 @@ func (s *Approval) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfApproval = [13]string{
+var jsonFieldsNameOfApproval = [14]string{
 	0:  "approval_id",
 	1:  "decision_id",
 	2:  "status",
@@ -8826,10 +8830,11 @@ var jsonFieldsNameOfApproval = [13]string{
 	6:  "context",
 	7:  "resource",
 	8:  "caller",
-	9:  "required",
-	10: "given",
-	11: "answers",
-	12: "expires_at",
+	9:  "asked_by",
+	10: "required",
+	11: "given",
+	12: "answers",
+	13: "expires_at",
 }
 
 // Decode decodes Approval from json.
@@ -8939,8 +8944,18 @@ func (s *Approval) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"caller\"")
 			}
-		case "required":
+		case "asked_by":
 			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.AskedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"asked_by\"")
+			}
+		case "required":
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.Required = int(v)
@@ -8952,7 +8967,7 @@ func (s *Approval) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"required\"")
 			}
 		case "given":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.Given = int(v)
@@ -8964,7 +8979,7 @@ func (s *Approval) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"given\"")
 			}
 		case "answers":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				s.Answers = make([]ApprovalAnswer, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -8982,7 +8997,7 @@ func (s *Approval) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"answers\"")
 			}
 		case "expires_at":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ExpiresAt = v
@@ -9004,7 +9019,7 @@ func (s *Approval) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b01011111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -9269,6 +9284,86 @@ func (s ApprovalAnswerMethod) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ApprovalAnswerMethod) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ApprovalAskedBy) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ApprovalAskedBy) encodeFields(e *jx.Encoder) {
+	{
+		if s.ClientName.Set {
+			e.FieldStart("client_name")
+			s.ClientName.Encode(e)
+		}
+	}
+	{
+		if s.User.Set {
+			e.FieldStart("user")
+			s.User.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfApprovalAskedBy = [2]string{
+	0: "client_name",
+	1: "user",
+}
+
+// Decode decodes ApprovalAskedBy from json.
+func (s *ApprovalAskedBy) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApprovalAskedBy to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "client_name":
+			if err := func() error {
+				s.ClientName.Reset()
+				if err := s.ClientName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_name\"")
+			}
+		case "user":
+			if err := func() error {
+				s.User.Reset()
+				if err := s.User.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"user\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ApprovalAskedBy")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ApprovalAskedBy) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApprovalAskedBy) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
