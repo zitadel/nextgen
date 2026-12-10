@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/storage/database"
+	"github.com/zitadel/nextgen/internal/storage/flowdefinition"
 )
 
 // MaxImportUsers is the most users one importUsers call takes.
@@ -31,12 +34,16 @@ type ImportUsersInput struct {
 	// its refusal fails that user. The handler holds the cover check here
 	// (ADR 094 §4): the import may set a password, which lets someone in.
 	CheckExisting func(ctx context.Context, userID string) error
+	// LoginConfig is the project's live login config, nil for none. A user
+	// that names no schema gets the one the config signs users up with.
+	LoginConfig *domain.Release
 }
 
 // ImportUser is one user of an import.
 type ImportUser struct {
 	// ID is the source's id for the user; the import is idempotent by it.
-	ID            string
+	ID string
+	// SchemaURL is the user's schema; empty takes the one sign-up uses.
 	SchemaURL     string
 	Attributes    map[string]any
 	EmailVerified bool
@@ -82,10 +89,19 @@ func (s *userService) ImportUsers(ctx context.Context, input ImportUsersInput) (
 	if len(input.Users) == 0 || len(input.Users) > MaxImportUsers {
 		return nil, domain.ErrUserInvalid().WithMessage(fmt.Sprintf("An import takes 1 to %d users; send the rest in another call.", MaxImportUsers))
 	}
-	if err := s.requireImportSource(ctx, input.ProjectID, input.Source); err != nil {
+	application, err := s.requireImportSource(ctx, input.ProjectID, input.Source)
+	if err != nil {
 		return nil, err
 	}
 	source := domain.AppIdentityLinkSource(input.Source)
+	var signUpSchema string
+	var signUpErr error
+	if slices.ContainsFunc(input.Users, func(user ImportUser) bool { return user.SchemaURL == "" }) {
+		signUpSchema, signUpErr = s.signUpUserSchema(ctx, input.ProjectID, application.ID, input.LoginConfig)
+		if signUpErr != nil && domain.IsServerFault(signUpErr) {
+			return nil, signUpErr
+		}
+	}
 
 	results := make([]ImportUserResult, len(input.Users))
 	seen := make(map[string]bool, len(input.Users))
@@ -96,6 +112,14 @@ func (s *userService) ImportUsers(ctx context.Context, input ImportUsersInput) (
 			continue
 		}
 		seen[user.ID] = true
+		if user.SchemaURL == "" {
+			if signUpErr != nil {
+				de, _ := errors.AsType[domain.Error](signUpErr)
+				failImport(&results[i], de)
+				continue
+			}
+			user.SchemaURL = signUpSchema
+		}
 		userID, status, err := s.importUser(ctx, input, source, user)
 		if err != nil {
 			if de, ok := errors.AsType[domain.Error](err); ok && !domain.IsServerFault(de) {
@@ -121,19 +145,61 @@ func failImport(result *ImportUserResult, err domain.Error) {
 
 // requireImportSource holds the import to an application of the project, the
 // one whose ids its users are linked by.
-func (s *userService) requireImportSource(ctx context.Context, projectID, slug string) error {
-	_, err := s.v2Pool.Statements().GetApplication(ctx, database.And(
+func (s *userService) requireImportSource(ctx context.Context, projectID, slug string) (*domain.Application, error) {
+	application, err := s.v2Pool.Statements().GetApplication(ctx, database.And(
 		database.Equal(database.Col(domain.ApplicationFieldProjectID), projectID),
 		database.Equal(database.Col(domain.ApplicationFieldSlug), slug),
 	))
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return domain.ErrUserInvalid().WithMessage(
+		return nil, domain.ErrUserInvalid().WithMessage(
 			"source names no application of this project. Use the slug of the application whose users these are, as getLoginConfig lists it.")
 	}
 	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to look up the import's application")
+		return nil, domain.ErrInternal(err).WithMessage("failed to look up the import's application")
 	}
-	return nil
+	return application, nil
+}
+
+// signUpUserSchema returns the user schema revision the project's live login
+// config signs the application's users up with, the one a vouch without a
+// schema of its own creates users of too.
+func (s *userService) signUpUserSchema(ctx context.Context, projectID, applicationID string, release *domain.Release) (string, error) {
+	noSignUp := domain.ErrUserInvalid().WithMessage(
+		"schema is missing, and the project's login config has no sign-up to take it from. Name the schema, as listSchemas lists it.")
+	if release == nil {
+		return "", noSignUp
+	}
+	pinned := release.Pins(domain.ReleasePointerKindFlowDefinition)
+	if len(pinned) == 0 {
+		return "", noSignUp
+	}
+	revisionIDs := make([]string, 0, len(pinned))
+	for _, pin := range pinned {
+		revisionIDs = append(revisionIDs, pin.RevisionID)
+	}
+	stmts := s.v2Pool.Statements()
+	definitions, err := stmts.ListFlowDefinitions(WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.FlowDefinitionField]{
+		Filter: flowdefinition.ByIDs(projectID, revisionIDs),
+	}, FlowDefinitionQueryOptions{})
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to read the login config's flows")
+	}
+	signUp, err := flowengine.EntryByAudience(definitions.Items, flowengine.EntryCriteria{
+		Purpose: domain.FlowDefinitionPurposeRegister,
+		Hint:    flowengine.EntryHint{AppID: &applicationID},
+	})
+	if err != nil {
+		return "", noSignUp
+	}
+	handle, err := userSchemaHandle(ctx, stmts, s.builtinBases, projectID, signUp.UserSchema)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to resolve the sign-up's user schema")
+	}
+	pin, ok := release.Pins(domain.ReleasePointerKindSchema)[handle]
+	if !ok {
+		return "", domain.ErrInternal(nil).WithMessage(fmt.Sprintf("login config does not pin user schema %q", handle))
+	}
+	return pin.RevisionID, nil
 }
 
 func (s *userService) importUser(ctx context.Context, input ImportUsersInput, source string, user ImportUser) (string, ImportUserStatus, error) {

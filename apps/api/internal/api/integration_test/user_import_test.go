@@ -58,10 +58,10 @@ var importFixtures = []importFixture{
 	},
 }
 
+// importUser names no schema: the import takes the one sign-up uses.
 func importUser(id, email, hash string) api.ImportUser {
 	user := api.ImportUser{
 		ID:         id,
-		Schema:     defaultSchemaURL(),
 		Attributes: api.ImportUserAttributes{"email": []byte(`"` + email + `"`)},
 	}
 	if hash != "" {
@@ -79,6 +79,15 @@ func importUsers(t *testing.T, client *helpers.ApiClient, projectID string, user
 	require.True(t, ok, helpers.MustMarshal(t, resp))
 	require.Len(t, res.Users, len(users))
 	return res.Users
+}
+
+func getUserSchema(t *testing.T, client *helpers.ApiClient, userID string) string {
+	t.Helper()
+	resp, err := client.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(userID)})
+	require.NoError(t, err)
+	user, ok := resp.(*api.User)
+	require.True(t, ok, helpers.MustMarshal(t, resp))
+	return user.Schema
 }
 
 func storedHash(t *testing.T, projectID, userID string) string {
@@ -114,6 +123,8 @@ func TestImportUsers_EveryHashFormatSignsIn(t *testing.T) {
 	for _, fx := range importFixtures {
 		users = append(users, importUser("u_"+fx.recipe, fx.recipe+"@shop.example", fx.hash))
 	}
+	// One user names the schema sign-up uses; the rest leave it out.
+	users[0].Schema = api.NewOptString(defaultSchemaURL())
 	users = append(users, importUser("u_ldap", "ldap@shop.example", "{SSHA}W6ph5Mm5Pz8GgiULbPgzG37mj9g="))
 
 	results := importUsers(t, client, f.project.ID, users...)
@@ -124,6 +135,10 @@ func TestImportUsers_EveryHashFormatSignsIn(t *testing.T) {
 		assert.Equal(t, "u_"+fx.recipe, r.ID)
 		userIDs[fx.recipe] = r.UserID.Value
 	}
+	// A user that names no schema has the one sign-up uses, the one the
+	// first user named.
+	named := getUserSchema(t, client, userIDs[importFixtures[0].recipe])
+	assert.Equal(t, named, getUserSchema(t, client, userIDs[importFixtures[1].recipe]))
 	failed := results[len(importFixtures)]
 	assert.Equal(t, api.ImportUserResultStatusFailed, failed.Status)
 	assert.Equal(t, "user.password_hash_unsupported", failed.Code.Value)
