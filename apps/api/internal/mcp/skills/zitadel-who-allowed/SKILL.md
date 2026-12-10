@@ -14,6 +14,20 @@ the user's consent to a client, or a token exchange by a client of the same
 application. The delegation's ID travels into every event and decision made
 with that token, so any of them leads back to who allowed it.
 
+```mermaid
+sequenceDiagram
+  participant Agent as You
+  participant Z as Zitadel
+  Agent->>Z: getEvent(event_id)
+  Z-->>Agent: authz.decision.allowed, delegation_id, grantor
+  Agent->>Z: getDelegation(delegation_id)
+  Z-->>Agent: type exchange, parent_id
+  Agent->>Z: getDelegation(parent_id)
+  Z-->>Agent: type consent, grantor, created at sign-in with Okta
+  Agent->>Z: revokeDelegation(root id), after the person confirms
+  Z-->>Agent: chain revoked, every token under it refused
+```
+
 You need the project's admin role and the `events.read`, `delegation.read`
 and, to revoke, `delegation.delete` scopes.
 
