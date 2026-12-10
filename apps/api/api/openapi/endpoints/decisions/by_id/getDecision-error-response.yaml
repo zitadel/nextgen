@@ -11,13 +11,18 @@ content:
         - $ref: '../../../components/schemas/errors/auth-unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/dec-client_unauthorized.yaml'
         - $ref: '../../../components/schemas/errors/dec-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
         - $ref: '../../../components/schemas/errors/dep-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/enc_key-not_found.yaml'
         - $ref: '../../../components/schemas/errors/var-decryption_failed.yaml'
         - $ref: '../../../components/schemas/errors/internal.yaml'
+        - $ref: '../../../components/schemas/errors/tkn-invalid.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/rel-not_deployed.yaml'
         - $ref: '../../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/sig_key-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/enc_key-unknown_alg.yaml'
         - $ref: '../../../components/schemas/errors/unavailable.yaml'
       discriminator:
         propertyName: code
@@ -29,13 +34,18 @@ content:
           auth.unauthorized: '../../../components/schemas/errors/auth-unauthorized.yaml'
           dec.client_unauthorized: '../../../components/schemas/errors/dec-client_unauthorized.yaml'
           dec.not_found: '../../../components/schemas/errors/dec-not_found.yaml'
+          enc_key.decrypt_failed: '../../../components/schemas/errors/enc_key-decrypt_failed.yaml'
           dep.not_found: '../../../components/schemas/errors/dep-not_found.yaml'
+          enc_key.not_found: '../../../components/schemas/errors/enc_key-not_found.yaml'
           var.decryption_failed: '../../../components/schemas/errors/var-decryption_failed.yaml'
           internal: '../../../components/schemas/errors/internal.yaml'
+          tkn.invalid: '../../../components/schemas/errors/tkn-invalid.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           rel.not_deployed: '../../../components/schemas/errors/rel-not_deployed.yaml'
           rel.revoked: '../../../components/schemas/errors/rel-revoked.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
+          sig_key.not_found: '../../../components/schemas/errors/sig_key-not_found.yaml'
+          enc_key.unknown_alg: '../../../components/schemas/errors/enc_key-unknown_alg.yaml'
           unavailable: '../../../components/schemas/errors/unavailable.yaml'
     examples:
       app.api_not_found:
@@ -52,12 +62,18 @@ content:
         $ref: '../../../components/examples/errors/dec-client_unauthorized.yaml'
       dec.not_found:
         $ref: '../../../components/examples/errors/dec-not_found.yaml'
+      enc_key.decrypt_failed:
+        $ref: '../../../components/examples/errors/enc_key-decrypt_failed.yaml'
       dep.not_found:
         $ref: '../../../components/examples/errors/dep-not_found.yaml'
+      enc_key.not_found:
+        $ref: '../../../components/examples/errors/enc_key-not_found.yaml'
       var.decryption_failed:
         $ref: '../../../components/examples/errors/var-decryption_failed.yaml'
       internal:
         $ref: '../../../components/examples/errors/internal.yaml'
+      tkn.invalid:
+        $ref: '../../../components/examples/errors/tkn-invalid.yaml'
       not_implemented:
         $ref: '../../../components/examples/errors/not_implemented.yaml'
       rel.not_deployed:
@@ -66,5 +82,9 @@ content:
         $ref: '../../../components/examples/errors/rel-revoked.yaml'
       req.invalid:
         $ref: '../../../components/examples/errors/req-invalid.yaml'
+      sig_key.not_found:
+        $ref: '../../../components/examples/errors/sig_key-not_found.yaml'
+      enc_key.unknown_alg:
+        $ref: '../../../components/examples/errors/enc_key-unknown_alg.yaml'
       unavailable:
         $ref: '../../../components/examples/errors/unavailable.yaml'

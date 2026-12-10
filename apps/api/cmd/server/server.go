@@ -629,8 +629,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to parse server public base: %w", err)
 	}
 	decisionDirectory := service.NewDecisionDirectory(serviceDBPool, clientDirectory)
+	// A receipt names the project's back-channel issuer, as a client's own
+	// token does when no origin issued it.
+	receiptBase, err := browserPublicBase(cfg.Server.PublicBase)
+	if err != nil {
+		return err
+	}
 	decisionService := service.NewDecisionService(serviceDBPool, decisionDirectory, decisionDirectory,
-		service.NewProjectDecisionTokens(keyService, serviceDBPool))
+		service.NewProjectDecisionTokens(keyService, serviceDBPool),
+		service.NewDecisionReceipts(keyService, func(projectID string) string {
+			return oauth.BackChannelIssuer(receiptBase, projectID)
+		}))
 	approvalService := service.NewApprovalService(serviceDBPool,
 		service.NewProjectApprovers(keyService, serviceDBPool, approvalPageClients(approvalBase)),
 		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return serviceDBPool.Statements() }))
@@ -705,17 +714,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// mcpDiscovery is set when something signs tokens for the MCP endpoint.
 	var mcpDiscovery *mcp.Discovery
 	if cfg.OAuth.Enabled {
-		publicBase, err := url.Parse(cfg.Server.PublicBase)
-		if err != nil {
-			return fmt.Errorf("failed to parse server public base: %w", err)
-		}
 		// Endpoint URLs and the platform issuer keep the public base's path,
 		// but spell its origin as a browser does, without a default port.
-		origin, err := publicOrigin(cfg.Server.PublicBase)
+		publicBase, err := browserPublicBase(cfg.Server.PublicBase)
 		if err != nil {
 			return err
 		}
-		publicBase.Scheme, publicBase.Host, _ = strings.Cut(origin, "://")
 		// The CLI signs in to the platform issuer as the client whose
 		// document that issuer serves, and which it answers from memory
 		// (ADR 095 §5).
@@ -1001,6 +1005,22 @@ func consoleBaseURL(publicBase, consolePath string) (string, error) {
 // publicOrigin is the browser origin of the deployment's public base: where
 // its console runs. A browser never spells out the scheme's default port, so
 // neither does this.
+// browserPublicBase is the public base with its origin spelled as a
+// browser does, without a default port, and its path kept: the base of the
+// issuers' URLs.
+func browserPublicBase(publicBase string) (*url.URL, error) {
+	base, err := url.Parse(publicBase)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse server public base: %w", err)
+	}
+	origin, err := publicOrigin(publicBase)
+	if err != nil {
+		return nil, err
+	}
+	base.Scheme, base.Host, _ = strings.Cut(origin, "://")
+	return base, nil
+}
+
 func publicOrigin(publicBase string) (string, error) {
 	origin, err := browserOrigin(publicBase)
 	if err != nil {

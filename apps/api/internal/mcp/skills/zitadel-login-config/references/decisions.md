@@ -67,6 +67,10 @@ action, its context, and optionally the resource:
   `GET /decisions/{decision_id}` until it is `allowed`, `declined` or
   `expired`.
 
+An answered decision (`allow`, `deny`, and an `ask` once it closes) carries
+`receipt`, a JWS signed with the project's keys: store it with what the API
+did, as proof of who allowed it. It is never a token.
+
 These calls are not tools of this server: the API's backend makes them, not
 you. Every decision and outcome is an event in the `authz` category; read
 them with `listEvents`, and one decision's events with its `correlation_id`.
