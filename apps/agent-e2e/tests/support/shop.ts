@@ -225,6 +225,79 @@ export async function signInThroughZitadel(
   return landed ? signedIn(page) : undefined;
 }
 
+/**
+ * A user who forgot their password resets it in the browser: "Forgot
+ * password?" on Shop's sign-in page, their email, the mailed code in the code
+ * box, a new password. `codeOf` reads the code from wherever the mail went.
+ * Answers `done` when the reset finished (the widget then leaves `/forgot`),
+ * else where it stopped.
+ */
+export async function resetThroughZitadel(
+  shop: RunningShop,
+  email: string,
+  newPassword: string,
+  codeOf: () => Promise<string | undefined>,
+): Promise<string> {
+  const { page } = shop;
+  await page.context().clearCookies();
+  await page.goto(`${shop.url}/signin`);
+  await page.waitForURL(/\/login\?/);
+  await page.getByTestId("forgot-password").click();
+  await page.waitForURL(/\/forgot/);
+  await page
+    .getByLabel(/e-?mail/i)
+    .first()
+    .fill(email);
+  await page
+    .getByRole("button", { name: /send|continue|next|reset|submit/i })
+    .first()
+    .click();
+  const box = page.getByTestId("zitadel-code-code");
+  if (
+    !(await box.waitFor({ timeout: 15_000 }).then(
+      () => true,
+      () => false,
+    ))
+  ) {
+    return `no code step: ${await alertText(page)}`;
+  }
+  const code = await codeOf();
+  if (code === undefined) {
+    return "no mail";
+  }
+  await box.fill(code);
+  // The code goes back with the action that sent it, which the code box names.
+  const action = await page.getByTestId("zitadel-code").getAttribute("action");
+  await page.getByTestId(`zitadel-action-${action}`).click();
+  const password = page.getByLabel(/password/i).first();
+  if (
+    !(await password.waitFor({ timeout: 15_000 }).then(
+      () => true,
+      () => false,
+    ))
+  ) {
+    return `no password step: ${await alertText(page)}`;
+  }
+  await password.fill(newPassword);
+  await page
+    .getByRole("button", { name: /continue|next|save|set|submit|reset/i })
+    .first()
+    .click();
+  const left = await page
+    .waitForURL((url) => !url.pathname.startsWith("/forgot"), { timeout: 30_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  return left ? "done" : `stayed: ${await alertText(page)}`;
+}
+
+/** The text of the widget's error banner, if it shows one. */
+async function alertText(page: Page): Promise<string> {
+  const alert = page.getByRole("alert").first();
+  return (await alert.isVisible()) ? ((await alert.textContent()) ?? "").trim() : "no error shown";
+}
+
 /** Press "Ask support for a refund" on the user's nth order (from 1) and read what the support agent answered. */
 export async function askSupport(
   shop: RunningShop,

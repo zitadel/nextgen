@@ -2,8 +2,9 @@
 # their bcrypt hashes, linked by Shop's ids, and a user signs in to Shop
 # through Zitadel with the password they had in Shop. The workspace holds the
 # export of Shop's users table (fixtures/shop-users-export). In the second
-# stage a user who forgot the password resets it by email (on-ramp §4): the
-# project is unclaimed, so the code lands in its dev inbox.
+# stage a user who forgot the password resets it by email (on-ramp §4), in the
+# browser from "Forgot password?" on Shop's sign-in page: the project is
+# unclaimed, so the code lands in its dev inbox.
 title: Bring Shop's users over with their passwords
 story: on-ramp
 story_step: 3

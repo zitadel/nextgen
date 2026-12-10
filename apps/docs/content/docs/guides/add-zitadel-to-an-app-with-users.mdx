@@ -38,7 +38,7 @@ return zitadelMiddleware(req, {
 
 The agent calls `importUsers` with Shop's export: each user keeps Shop's id as the link, and the bcrypt hash travels as `encoded_hash`. Ben then signs in to Shop through Zitadel with the password he had. See [Bring your existing users](/docs/guides/existing-users).
 
-Cara forgot hers. The agent adds a flow with the `recovery` purpose whose first step mails a code (an `email_code` action) and whose last sets the new password (`on_success: set_password`). The code goes only to an address the user verified, and the import marked Shop's addresses verified with `email_verified`. An unclaimed project sends no mail: the message waits in the project's dev inbox, which `listDevMessages` reads while you test.
+Cara forgot hers. The agent adds a flow with the `recovery` purpose whose first step mails a code (an `email_code` action) and whose last sets the new password (`on_success: set_password`). The code goes only to an address the user verified, and the import marked Shop's addresses verified with `email_verified`. An unclaimed project sends no mail: the message waits in the project's dev inbox, which `listDevMessages` reads while you test. Shop's sign-in page links "Forgot password?" to a page whose `<ZitadelLogin purpose="recovery">` runs the flow; Cara types the code into the code box and sets a new password.
 
 ## 4. Let store managers refund their store's orders
 
