@@ -283,7 +283,7 @@ func TestValidateReleaseMFA(t *testing.T) {
 			schemas:  []*domain.JSONSchema{withPasskey, schema("service-user", `{"otp": {"enabled": true}}`)},
 		},
 		{
-			name:     "row 9: a schema with no sign-in method is not checked",
+			name:     "row 9: a schema with no sign-in method and a flow is not checked",
 			policies: mfa,
 			schemas:  []*domain.JSONSchema{withoutMethod},
 			flows:    []*domain.FlowDefinition{loginFlow()},
