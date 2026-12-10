@@ -116,6 +116,12 @@ func approvalResponse(a *service.Approval) *api.Approval {
 			res.Caller.Act = api.NewOptDecisionCallerAct(act)
 		}
 	}
+	if a.AskedBy.ClientName != "" {
+		res.AskedBy.ClientName = api.NewOptString(a.AskedBy.ClientName)
+	}
+	if a.AskedBy.User != nil {
+		res.AskedBy.User = api.NewOptUserRef(userRefToAPI(*a.AskedBy.User))
+	}
 	for _, answer := range a.Answers {
 		res.Answers = append(res.Answers, api.ApprovalAnswer{
 			ApproverID: answer.ApproverID,

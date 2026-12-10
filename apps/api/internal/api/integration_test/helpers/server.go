@@ -279,7 +279,8 @@ func (h *Harness) approvalService(t testing.TB) *service.ApprovalService {
 	db := h.EnsureServiceDB(t)
 	return service.NewApprovalService(db,
 		service.NewProjectApprovers(h.EnsureKeyService(t), db, func(string) []string { return []string{ApprovalPageClientID()} }),
-		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return db.Statements() }))
+		api.NewResolverApproverChecker(func() service.AuthzResolverStatements { return db.Statements() }),
+		h.EnsureClientDirectory(t), service.StatementsUserRefResolver{Pool: db})
 }
 
 func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {

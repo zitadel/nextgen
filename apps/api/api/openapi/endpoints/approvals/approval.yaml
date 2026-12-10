@@ -10,6 +10,7 @@ required:
   - action
   - context
   - caller
+  - asked_by
   - required
   - given
   - answers
@@ -54,6 +55,22 @@ properties:
     description: The resource the action is on, as the API named it.
   caller:
     $ref: ../decisions/decision-caller.yaml
+  asked_by:
+    type: object
+    description: |
+      Who asks, named for the people who answer: the acting client's name
+      and the user acted for. Names are read when the approval is: a name
+      that cannot be read is absent, and `caller` keeps the IDs.
+    properties:
+      client_name:
+        type: string
+        description: |
+          The name the acting client gives itself: its client metadata
+          document's `client_name`, or its application's name.
+        example: Claude
+      user:
+        $ref: ../../components/schemas/user-ref.yaml
+        description: The user acted for; absent for a client acting as itself.
   required:
     type: integer
     minimum: 1
