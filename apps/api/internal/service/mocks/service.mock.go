@@ -21324,6 +21324,45 @@ func (c *MockProjectServiceCreateOwnedCall) DoAndReturn(f func(context.Context, 
 	return c
 }
 
+// CreateUnclaimed mocks base method.
+func (m *MockProjectService) CreateUnclaimed(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateUnclaimed", ctx, name, origins, seedDefaults)
+	ret0, _ := ret[0].(*domain.Project)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateUnclaimed indicates an expected call of CreateUnclaimed.
+func (mr *MockProjectServiceMockRecorder) CreateUnclaimed(ctx, name, origins, seedDefaults any) *MockProjectServiceCreateUnclaimedCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateUnclaimed", reflect.TypeOf((*MockProjectService)(nil).CreateUnclaimed), ctx, name, origins, seedDefaults)
+	return &MockProjectServiceCreateUnclaimedCall{Call: call}
+}
+
+// MockProjectServiceCreateUnclaimedCall wrap *gomock.Call
+type MockProjectServiceCreateUnclaimedCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectServiceCreateUnclaimedCall) Return(arg0 *domain.Project, arg1 error) *MockProjectServiceCreateUnclaimedCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectServiceCreateUnclaimedCall) Do(f func(context.Context, string, []domain.Origin, bool) (*domain.Project, error)) *MockProjectServiceCreateUnclaimedCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectServiceCreateUnclaimedCall) DoAndReturn(f func(context.Context, string, []domain.Origin, bool) (*domain.Project, error)) *MockProjectServiceCreateUnclaimedCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CreateWithID mocks base method.
 func (m *MockProjectService) CreateWithID(ctx context.Context, id, name string, origins []domain.Origin, seedDefaults bool) (*domain.Project, error) {
 	m.ctrl.T.Helper()

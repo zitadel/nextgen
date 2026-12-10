@@ -27,7 +27,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 	if person, ok := projectCreator(ctx); ok {
 		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person)
 	} else {
-		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults)
+		project, err = h.projectService.CreateUnclaimed(ctx, req.Name, origins, seedDefaults)
 	}
 	if err != nil {
 		return nil, err

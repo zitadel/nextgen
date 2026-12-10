@@ -115,7 +115,7 @@ func TestClaimHappyPath(t *testing.T) {
 
 	initOK := mustInitClaim(t, client, project.ID)
 	assert.True(t, strings.HasPrefix(string(initOK.ChallengeID), "ch_"), string(initOK.ChallengeID))
-	assert.WithinDuration(t, time.Now().Add(domain.ClaimChallengeTTL), initOK.ExpiresAt, time.Minute)
+	assert.WithinDuration(t, time.Now().Add(domain.ClaimWindow), initOK.ExpiresAt, time.Minute)
 	assert.True(t, strings.HasSuffix(initOK.ClaimURL.Path, "/claim"), initOK.ClaimURL.String())
 	query := initOK.ClaimURL.Query()
 	assert.Equal(t, string(initOK.ChallengeID), query.Get("challenge_id"))

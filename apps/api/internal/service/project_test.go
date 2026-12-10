@@ -93,7 +93,7 @@ func expectKeySavesThroughStatements(keyService *servicemocks.MockKeyService) {
 		AnyTimes()
 }
 
-func TestProjectService_Create(t *testing.T) {
+func TestProjectService_CreateUnclaimed(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -228,7 +228,7 @@ func TestProjectService_Create(t *testing.T) {
 			svc, _, _, _, _, masterKey, _, _, _, statements := createMockedProjectService(t)
 			tc.setupMocks(masterKey, statements)
 
-			got, err := svc.Create(context.Background(), tc.projectName, tc.origins, tc.seedDefaults)
+			got, err := svc.CreateUnclaimed(context.Background(), tc.projectName, tc.origins, tc.seedDefaults)
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
