@@ -180,6 +180,8 @@ export class SessionController implements ReactiveController {
    * Revokes the session in the host's project with credentials; the server
    * clears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves
    * `true` on success; on failure sets `errorMessage` and resolves `false`.
+   * It also resolves `false` when the host was removed from the page before the
+   * revoke answered, so the caller does not navigate a page the host has left.
    * The revoke is sent whatever the identity read found, since the cookie may
    * have changed since: a session that is already gone, or one of another
    * project that the server refuses to revoke, leaves nobody signed in here, so
@@ -189,7 +191,8 @@ export class SessionController implements ReactiveController {
    *
    * @param onRevoked - Called once the session is revoked, before
    *   `zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu.
-   * @returns `true` once the session is revoked, `false` when sign-out failed.
+   * @returns `true` once the session is revoked, `false` when sign-out failed or the host was
+   *   removed first.
    */
   async signOut(onRevoked?: () => void): Promise<boolean> {
     this.loading = true;
@@ -212,6 +215,7 @@ export class SessionController implements ReactiveController {
     }
 
     this.stopRead();
+    const attached = this.host.isConnected;
     onRevoked?.();
     if (ended) {
       SessionBroadcast.shared()?.announce("signed-out");
@@ -219,7 +223,7 @@ export class SessionController implements ReactiveController {
     await emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
     this.loading = false;
     this.host.requestUpdate();
-    return true;
+    return attached;
   }
 
   /**

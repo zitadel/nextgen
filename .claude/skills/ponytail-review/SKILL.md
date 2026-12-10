@@ -6,12 +6,15 @@ description: >
   needed. Reads the connected code, not only the diff. Each finding is
   explained in plain English. Use for "review this", "code review", "review
   the last commit", "review my PR", "is this over-engineered", /ponytail-review.
+metadata:
+  internal: true
 ---
 
 <!--
-Vendored unchanged from skills/ponytail-review/SKILL.md of Ponytail v5.3.3,
+Vendored from skills/ponytail-review/SKILL.md of Ponytail v5.3.3,
 https://github.com/DietrichGebert/ponytail. REVIEW.md includes it as the
-Claude Code Review rubric. MIT, see LICENSING.md:
+Claude Code Review rubric. The one change is `metadata.internal` in the
+front matter, which keeps it out of `npx skills add`. MIT, see LICENSING.md:
 
 MIT License
 
