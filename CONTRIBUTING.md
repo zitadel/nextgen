@@ -385,18 +385,21 @@ relevant architecture decision records:
 
 ### Personal agent setup
 
-`AGENTS.md` is checked in and shared. Keep per-developer rules — which GitHub
-account to use, whether an agent may push, editor preferences — in your
-agent's user-level file, such as `~/.claude/CLAUDE.md`. Do not add a
-`CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` to the checkout or a
-folder above it: while one exists, Claude Code reads it instead of every
-`AGENTS.md`, unless your Claude Code **Project instructions** setting is
-`claude-md-and-agents-md`.
+`AGENTS.md` is checked in and shared, and so is the root `CLAUDE.md`, which
+only imports it for Claude Code and Claude Code Review. Keep per-developer
+rules — which GitHub account to use, whether an agent may push, editor
+preferences — in your agent's user-level file, such as `~/.claude/CLAUDE.md`.
+Do not add another `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` to
+the checkout or a folder above it. While a `CLAUDE.md` exists, Claude Code
+reads it instead of the scoped `AGENTS.md` files, so set your Claude Code
+**Project instructions** setting to `claude-md-and-agents-md` to load them too.
 
 Some contributors keep local skills in `.claude/skills/` (gitignored), such as
 a `console-design-system-ui` classify-before-build guardrail or a
 `zitadel-pr-template` helper. They layer on these docs; nothing in the repo
-depends on them, so do not assume they are present.
+depends on them, so do not assume they are present. The one exception is
+`.claude/skills/ponytail-review/`, which is committed because `REVIEW.md`
+includes it as the Claude Code Review rubric.
 
 ## Node.js and dependency versions
 
