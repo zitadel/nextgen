@@ -12,6 +12,7 @@
     "test-your-app",
     "---Users and access---",
     "manage-project-access",
-    "personal-access-tokens"
+    "personal-access-tokens",
+    "agents-acting-for-users"
   ]
 }
