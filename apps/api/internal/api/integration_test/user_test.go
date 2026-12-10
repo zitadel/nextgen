@@ -1761,9 +1761,9 @@ func TestListUserIdentityLinks(t *testing.T) {
 		links := resp.(*api.ListUserIdentityLinksResponse).IdentityLinks
 		require.Len(t, links, 2)
 		assert.Equal(t, first.ID, links[0].ID)
-		assert.Equal(t, google.ID, links[0].ConnectionID)
+		assert.Equal(t, api.NewOptString(google.ID), links[0].ConnectionID)
 		assert.Equal(t, second.ID, links[1].ID)
-		assert.Equal(t, github.ID, links[1].ConnectionID)
+		assert.Equal(t, api.NewOptString(github.ID), links[1].ConnectionID)
 		assert.False(t, links[0].CreatedAt.IsZero())
 		assert.NotContains(t, helpers.MustMarshal(t, resp), "google-subject")
 	})
