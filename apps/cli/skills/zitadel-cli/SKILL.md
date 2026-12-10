@@ -1367,8 +1367,8 @@ With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
 `password` or `sso` but not `passkey` (the message starts with `schema` and
-the schema's object type). A schema whose flow definition has a step with
-`sso_providers` is refused the same way. Set the setting or enable `passkey` in the
+the schema's object type). A schema that enables none of the three is checked
+only when one of its flow definitions has a step with `sso_providers`. Set the setting or enable `passkey` in the
 schema's `x-auth-methods`, then deploy again.
 The server also refuses a flow of such a schema whose `login` purpose reaches
 no step with a `kind: passkey` action, or whose `register` purpose reaches no

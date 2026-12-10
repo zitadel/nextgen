@@ -86,8 +86,10 @@ type Invoker interface {
 	// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 	// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 	// `details.resources` lists each resource that failed. Fix each listed resource and build again. A
-	// handle that resolves neither in the bundle nor in the project answers `rel.unresolved_reference`,
-	// naming the pointer and the handle. Add the missing resource to the bundle.
+	// check across resources, as `createRelease` (`POST /releases`) lists them, answers `rel.invalid` with
+	// one message and no `details.resources`. A handle that resolves neither in the bundle nor in the
+	// project answers `rel.unresolved_reference`, naming the pointer and the handle. Add the missing
+	// resource to the bundle.
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
@@ -466,6 +468,10 @@ type Invoker interface {
 	//  - Every flow is validated as on save, against the user schema revision in the release. A flow that
 	//    fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 	//    again.
+	//  - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+	//    `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+	//    `x-auth-methods`. A release that fails answers `rel.invalid` with the message
+	//    `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
 	//
 	// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 	// `200` with the existing release. A new release answers `201`.
@@ -2620,8 +2626,10 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
 // `details.resources` lists each resource that failed. Fix each listed resource and build again. A
-// handle that resolves neither in the bundle nor in the project answers `rel.unresolved_reference`,
-// naming the pointer and the handle. Add the missing resource to the bundle.
+// check across resources, as `createRelease` (`POST /releases`) lists them, answers `rel.invalid` with
+// one message and no `details.resources`. A handle that resolves neither in the bundle nor in the
+// project answers `rel.unresolved_reference`, naming the pointer and the handle. Add the missing
+// resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
@@ -4937,6 +4945,10 @@ func (c *Client) sendCreateProjectClaim(ctx context.Context, params CreateProjec
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
+//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
+//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.
