@@ -23,9 +23,10 @@ function handOver() {
 
 /**
  * Full Zitadel logo lockup — mark plus wordmark — in the extended sidebar
- * header, animated as on the website's nav (`apps/website/app/logo.tsx`, kept
- * in step with it): the mark turns once and the letters roll in on a hover of
- * the link around it. Unlike the website it never plays by itself: it sits in
+ * header and over the sign-in card, animated as on the website's nav
+ * (`apps/website/app/logo.tsx`, kept in step with it): the mark turns once and
+ * the letters roll in on a hover of the link around it, or of the logo where
+ * there is none. Unlike the website it never plays by itself: it sits in
  * chrome people look at all day. Drawn from the website's
  * Lottie as plain SVG, its motion in `styles.css` (`.logo`), so there is no
  * player library and nothing to load before it shows. Reduced motion keeps it
@@ -68,7 +69,7 @@ export function ZitadelLogo({ className }: { className?: string }) {
       ref={root}
       viewBox="0 0 495 122"
       fill="currentColor"
-      // The link around it names it ("Home").
+      // Named by what is around it: the "Home" link, or the sign-in screen's image.
       aria-hidden="true"
       className={`logo ${className ?? ""}`}
       data-playing={playing || undefined}
