@@ -22,6 +22,12 @@ import (
 // parameter of the spec can carry a cookie whose name is not known in advance.
 const flowCookiePrefix = "_zflow_"
 
+// GateProofField prefixes the form value carrying a gate's proof: the whole
+// name is GateProofField + the gate, as the step announced it. The puzzle is
+// solved in the browser, where its cost belongs — a login that solved it here
+// would let one cheap request spend this server's CPU instead.
+const GateProofField = "gate_proof."
+
 // FlowCookieName is the name of the cookie holding the sealed state of the
 // flow with flowID. The value is HttpOnly and rotated on every response; the
 // flow ID is only a key into it.
@@ -150,14 +156,28 @@ func (f *Flow) Submit(ctx context.Context, flowID, action string, fields map[str
 	// property) would be refused; the built-in login collects none. Upgrade
 	// by reading the step's field types before submitting.
 	values := make(api.FlowSubmitRequestFields, len(fields))
+	var proofs api.FlowSubmitRequestGateProofs
 	for name, value := range fields {
+		// A step that creates a user is gated by a puzzle the browser solves;
+		// its answer arrives as a form value naming the gate it answers.
+		if gate, ok := strings.CutPrefix(name, GateProofField); ok {
+			if proofs == nil {
+				proofs = api.FlowSubmitRequestGateProofs{}
+			}
+			proofs[gate] = value
+			continue
+		}
 		raw, _ := json.Marshal(value)
 		values[name] = jx.Raw(raw)
 	}
-	return f.submit(ctx, flowID, &api.FlowSubmitRequest{
+	req := &api.FlowSubmitRequest{
 		Action: action,
 		Fields: api.NewOptFlowSubmitRequestFields(values),
-	})
+	}
+	if proofs != nil {
+		req.GateProofs = api.NewOptFlowSubmitRequestGateProofs(proofs)
+	}
+	return f.submit(ctx, flowID, req)
 }
 
 // SubmitSSO starts a sign-in with providerID; the returned step's RedirectURL
@@ -173,19 +193,6 @@ func (f *Flow) SubmitSSO(ctx context.Context, flowID, providerID, returnTarget s
 }
 
 func (f *Flow) submit(ctx context.Context, flowID string, req *api.FlowSubmitRequest) (*api.FlowResponse, error) {
-	step, err := f.submitOnce(ctx, flowID, req)
-	if err == nil || !isProofInvalid(err) || req.GateProofs.IsSet() {
-		return step, err
-	}
-	// A step that creates a user is gated by a puzzle, and only a step read
-	// issues one: a submit cannot carry a proof it was never given. Rather
-	// than read the step before every submit, answer the refusal — which is
-	// also what a proof that expired or was already spent comes back as. The
-	// gate is checked before the user is created, so nothing happened yet.
-	return f.solveAndResubmit(ctx, flowID, req)
-}
-
-func (f *Flow) submitOnce(ctx context.Context, flowID string, req *api.FlowSubmitRequest) (*api.FlowResponse, error) {
 	res, err := f.client.SubmitFlowStep(f.forward(ctx), req, api.SubmitFlowStepParams{
 		FlowID: flowID,
 		Origin: f.origin(),
@@ -194,32 +201,6 @@ func (f *Flow) submitOnce(ctx context.Context, flowID string, req *api.FlowSubmi
 		return nil, fmt.Errorf("login: submit: %w", err)
 	}
 	return f.response("submit", res)
-}
-
-// solveAndResubmit reads the step for a fresh puzzle, solves it, and submits
-// the same body again. Once: a second refusal is the server's answer.
-func (f *Flow) solveAndResubmit(ctx context.Context, flowID string, req *api.FlowSubmitRequest) (*api.FlowResponse, error) {
-	step, err := f.Step(ctx, flowID)
-	if err != nil {
-		return nil, err
-	}
-	proofs, err := solveGates(step.Step.Gates)
-	if err != nil {
-		return nil, err
-	}
-	if proofs == nil {
-		return nil, &APIError{Op: "submit", Code: "flow.proof_invalid", Status: 403,
-			Message: "the step asks for a proof of work but issued no challenge"}
-	}
-	req.GateProofs = api.NewOptFlowSubmitRequestGateProofs(proofs)
-	return f.submitOnce(ctx, flowID, req)
-}
-
-// isProofInvalid reports the refusal a missing, expired or spent sign-up
-// proof comes back as.
-func isProofInvalid(err error) bool {
-	e, ok := errors.AsType[*APIError](err)
-	return ok && e.Code == "flow.proof_invalid"
 }
 
 // Exchange turns a completed flow's handoff token into the session token the

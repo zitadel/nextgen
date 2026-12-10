@@ -208,6 +208,27 @@ func TestFlowErrors(t *testing.T) {
 	assert.True(t, Restartable(err))
 }
 
+func TestSubmitCarriesGateProofs(t *testing.T) {
+	server := newFakeAPI(t)
+	flow, err := NewFlow(testConfig(server.URL))
+	require.NoError(t, err)
+	_, err = flow.Start(t.Context())
+	require.NoError(t, err)
+
+	_, err = flow.Submit(t.Context(), "flow_1", "submit", map[string]string{
+		"email":                       "a@example.com",
+		GateProofField + "signup_pow": `{"protocol":"zitadel_pow_poc_v1"}`,
+	})
+	require.NoError(t, err)
+
+	body := server.submits[len(server.submits)-1]
+	assert.Equal(t, map[string]any{"signup_pow": `{"protocol":"zitadel_pow_poc_v1"}`}, body["gate_proofs"],
+		"the gate's answer goes to gate_proofs, not in with the fields")
+	fields, _ := body["fields"].(map[string]any)
+	assert.NotContains(t, fields, GateProofField+"signup_pow", "and not twice")
+	assert.Contains(t, fields, "email")
+}
+
 func TestConfigValidate(t *testing.T) {
 	err := Config{Locale: "de"}.Validate()
 	assert.EqualError(t, err, "login: config is missing ServerURL, ProjectID, ProjectSecret, PublicOrigin")
