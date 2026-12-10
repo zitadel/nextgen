@@ -27,7 +27,9 @@ post:
     checked resource by resource, as each kind's create endpoint checks it,
     and every failure is reported at once. The request answers `400` with
     `rel.invalid`, and `details.resources` lists each resource that failed.
-    Fix each listed resource and build again. A handle that resolves neither
+    Fix each listed resource and build again. A check across resources, as
+    `createRelease` (`POST /releases`) lists them, answers `rel.invalid` with
+    one message and no `details.resources`. A handle that resolves neither
     in the bundle nor in the project answers `rel.unresolved_reference`,
     naming the pointer and the handle. Add the missing resource to the bundle.
 
