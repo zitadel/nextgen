@@ -1,6 +1,6 @@
 ---
 title: Model who may do what in your app
-description: Describe your app's objects and roles as an authorization model, write relations as your data changes, and ask Zitadel whether a user, a team's members or a client may act.
+description: Describe your app's objects and roles as a model, write relations as your data changes, and ask whether a user, a team's members or a client may act.
 ---
 
 Scopes say what an app may ask for. Your app's own permissions are finer: Ann manages store s1, order o1 belongs to s1, so Ann may refund o1. A project can hold these as an **authorization model**: the types of your app's objects and the relations users, teams and clients hold on them. Your app writes relations as its data changes, and asks Zitadel whether someone may act. Zitadel follows the model through teams and parent objects to answer.
