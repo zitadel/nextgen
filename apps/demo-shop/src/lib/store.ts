@@ -26,6 +26,8 @@ export interface Refund {
   /** The client that refunded, and who it acted for. */
   readonly by: string;
   readonly at: string;
+  /** Zitadel's signed record of the decision that allowed it; `verifyReceipt` checks it later. */
+  readonly receipt: string;
 }
 
 const SEED: ReadonlyArray<Pick<Order, "id" | "item" | "amount">> = [
@@ -66,7 +68,7 @@ export class RefundError extends Error {
 }
 
 /** Refund an order in full. Throws {@link RefundError} for an unknown or already refunded order. */
-export function refund(userId: string, orderId: string, by: string): Refund {
+export function refund(userId: string, orderId: string, by: string, receipt: string): Refund {
   const store = data();
   const orders = store.orders.get(userId) ?? [];
   const index = orders.findIndex((order) => order.id === orderId);
@@ -84,6 +86,7 @@ export function refund(userId: string, orderId: string, by: string): Refund {
     amount: order.amount,
     by,
     at: new Date().toISOString(),
+    receipt,
   };
   orders[index] = { ...order, status: "refunded", refundId: done.id };
   store.refunds.push(done);
