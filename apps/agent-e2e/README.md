@@ -84,7 +84,8 @@ prepares it and shows what the server saw:
 
 1. `ZITADEL_URL=<server> SHOP_URL=<public Shop> CLAUDE_ISSUER=<org issuer>
    CLAUDE_MEMBERS=<emails> node src/claude-issued.ts setup`. It creates a
-   project and prints a claim URL, which its owner opens; then it applies
+   project and prints a claim URL for its owner (only `watch` needs the
+   claim, so setup does not wait for it); then it applies
    Shop's application (the MCP API is `third_party: true`), makes a team of
    the members and trusts the issuer for it. With `VERCEL_PROJECT=demo-shop
    VERCEL_BRANCH=<branch>` it also sets Shop's variables with the Vercel CLI;
