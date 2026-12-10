@@ -141,3 +141,18 @@ server.registerTool(
   }),
 );
 ```
+
+### Receipts
+
+`decided` hands `run` the decision's receipt, a JWS the project signed that records the answer, the
+rule, the caller and the approvals; `ZitadelDenied.receipt` carries a denial's. Store it with what
+the action did. `zitadel.verifyReceipt(receipt, { context })` checks it later against the issuer's
+keys, for this API and that context, and throws `ZitadelInvalidReceipt` when it does not hold. A
+receipt has no expiry and `verify` never takes one for an access token.
+
+```ts
+await zitadel.decided(caller, "refund.create", context, (receipt) =>
+  payments.refund(order_id, { metadata: { zitadel_receipt: receipt } }));
+
+const receipt = await zitadel.verifyReceipt(stored.receipt, { context: stored.context });
+```

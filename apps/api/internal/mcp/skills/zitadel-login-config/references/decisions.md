@@ -100,8 +100,11 @@ did, as proof of who allowed it. It is never a token.
 In a TypeScript server, `@zitadel/sdk-resource` makes these calls:
 `createZitadelResource({ issuer, resource, clientId, clientSecret })`, then
 `zitadel.decided(caller, action, context, run, decision_id ? { decisionId } : {})`.
-It runs `run` once on allow and reports the outcome, throws `ZitadelDenied`
-on deny, and `ZitadelApprovalPending` (`url`, `decisionId`) on ask. In an MCP
+It runs `run(receipt)` once on allow and reports the outcome, throws
+`ZitadelDenied` (with `receipt`) on deny, and `ZitadelApprovalPending` (`url`,
+`decisionId`) on ask. Store the receipt with what the action did;
+`zitadel.verifyReceipt(receipt, { context })` checks it later without calling
+Zitadel. In an MCP
 server, wrap the tool in `mcp.tool({ scope }, ...)` and give it an optional
 `decision_id` input, so the agent can resume after the approval.
 
