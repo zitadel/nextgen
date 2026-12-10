@@ -28,7 +28,8 @@ func (s *DeploymentService) Variables(ctx context.Context, projectID, deployment
 	return set, nil
 }
 
-// resolveDeploymentVariableSet is the set create would attach. A rollback
+// resolveDeploymentVariableSet is the set create would attach: the plain
+// values only, since secrets are read live. A rollback
 // reuses the restored deployment's set and does not scan: that release and
 // set already passed the check. Anything else builds the set from the live
 // rows of the deployment's kind, including the empty set, and refuses the
@@ -89,7 +90,9 @@ func resolveDeploymentVariableSet(ctx context.Context, variables VariableService
 	if len(plain) > 0 {
 		return nil, domain.ErrDeploymentVariablesNotSecret(entity.OriginKind, plain)
 	}
-	return set, nil
+	// Checked above with its secrets, frozen without them: a secret is read
+	// live where a request uses it.
+	return set.WithoutSecrets()
 }
 
 // deploymentSetHash is the set current runs with. No deployment, or one that

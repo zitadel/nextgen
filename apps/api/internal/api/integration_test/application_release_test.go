@@ -204,6 +204,58 @@ func TestDeclaredApplication(t *testing.T) {
 	})
 }
 
+// TestDeclaredApplicationSecretIsReadLive: a client secret is the variable's
+// value now, not the one its login config version froze. setVariables
+// rotates it at once, and an undo never brings the replaced secret back.
+func TestDeclaredApplicationSecretIsReadLive(t *testing.T) {
+	t.Parallel()
+	f := newAppConfigFixture(t)
+	applications := harness.EnsureApplicationService(t)
+	setSecret := func(t *testing.T, value string) {
+		t.Helper()
+		f.setPrimaryVariables(t, api.UpdateVariablesRequest{
+			"SHOP_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
+				Value:  api.NewStringVariableScalar(value),
+				Secret: true,
+			}),
+		})
+	}
+	authenticates := func(t *testing.T, deploymentID, secret string) error {
+		t.Helper()
+		_, err := applications.AuthenticateClient(f.servedBy(t, deploymentID), f.project, "", "shop-web", secret)
+		return err
+	}
+
+	setSecret(t, "old-secret")
+	_, first := f.applied(t, f.apply(t, shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"))), "shop")
+	require.NoError(t, authenticates(t, first, "old-secret"))
+
+	setSecret(t, "new-secret")
+	t.Run("a rotation applies to the running version at once", func(t *testing.T) {
+		require.NoError(t, authenticates(t, first, "new-secret"))
+		assert.ErrorIs(t, authenticates(t, first, "old-secret"), domain.ErrApplicationClientSecretInvalid())
+	})
+
+	moved := shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"))
+	moved.Clients[0].RedirectUris = []string{"https://shop.example.com/auth/callback"}
+	f.applied(t, f.apply(t, moved), "shop")
+
+	t.Run("an undo keeps the current secret", func(t *testing.T) {
+		resp, err := f.client.UndoLoginConfig(t.Context(), api.OptUndoLoginConfigReq{}, api.UndoLoginConfigParams{ProjectID: api.ProjectID(f.project)})
+		require.NoError(t, err)
+		require.IsType(t, &api.LoginConfig{}, resp, helpers.MustMarshal(t, resp))
+		live, err := harness.EnsureLiveConfigService(t).Live(t.Context(), f.project)
+		require.NoError(t, err)
+		require.NotNil(t, live.Deployment)
+		served, err := applications.ServedClient(f.servedBy(t, live.Deployment.ID), f.project, "shop-web")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"https://web.example.com/callback"}, served.Document.RedirectURIs, "the undo went back to the first version")
+
+		require.NoError(t, authenticates(t, live.Deployment.ID, "new-secret"))
+		assert.ErrorIs(t, authenticates(t, live.Deployment.ID, "old-secret"), domain.ErrApplicationClientSecretInvalid())
+	})
+}
+
 // TestDeclaredApplicationDeployVariables covers which variables a declared
 // application needs to go live: only its clients' secrets, each stored as a
 // secret holding a non-empty string.
