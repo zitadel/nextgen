@@ -1,0 +1,40 @@
+---
+title: useMyIdentityLinks
+description: Read the identity provider accounts linked to the signed-in user from Svelte components.
+---
+
+`useMyIdentityLinks()` reads the identity provider accounts linked to the signed-in user, for your own account UI. It calls `GET /users/me/identity_links`. Components that call it with the same options share one read.
+
+## Usage
+
+```svelte
+<script lang="ts">
+  import { useMyIdentityLinks } from "@zitadel/sdk-svelte";
+
+  const links = useMyIdentityLinks();
+</script>
+
+{#if $links.status === "error"}
+  <p role="alert">Could not load your linked accounts.</p>
+{:else if $links.status === "ready"}
+  <ul>
+    {#each $links.data?.identity_links ?? [] as link (link.id)}
+      <li>{link.connection_id}</li>
+    {/each}
+  </ul>
+{/if}
+```
+
+It returns a readable Svelte store of the result, so you read it as `$links`. `refresh` is also on the store itself, as `links.refresh()`.
+
+## Options
+
+The hook takes optional `limit`, `page_token` and `project_id`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/svelte/hooks/use-session#setup) shows. Every hook reads the same configuration.
+
+## Result
+
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `identity_links`, each with `id`, the `connection_id` of the identity provider and `created_at`, and `next_page_token`.

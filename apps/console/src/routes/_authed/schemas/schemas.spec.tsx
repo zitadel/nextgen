@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { formatDate } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -152,6 +153,10 @@ describe("user schemas list", () => {
     expect(table.getByText(formatDate(CREATED_AT))).toBeInTheDocument();
     // The id lives on the detail header's identity line; the row does not repeat it.
     expect(table.queryByText("sch_business")).not.toBeInTheDocument();
+    expectPinnedMenu(
+      table.getByRole("columnheader", { name: "Actions" }),
+      table.getByRole("button", { name: "Actions for Business" }),
+    );
   });
 
   it("makes the whole row the click target, not just the name", async () => {
@@ -174,7 +179,7 @@ describe("user schemas list", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Actions for Business" }));
     const menu = within(await screen.findByRole("menu"));
-    expect(menu.getByRole("menuitem", { name: "View schema" })).toBeInTheDocument();
+    expect(menu.getByRole("menuitem", { name: "View user schema" })).toBeInTheDocument();
     expect(menu.queryByRole("menuitem", { name: /edit|delete/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Add/ })).not.toBeInTheDocument();
   });
@@ -603,11 +608,25 @@ describe("user schema detail", () => {
     await renderAt("/schemas/sch_business");
     await screen.findByRole("heading", { name: "Business" });
 
-    const code = () => screen.getByRole("tabpanel").querySelector("pre")?.textContent;
+    // The viewer's panel sits inside the page's Fields panel.
+    const code = () => screen.getAllByRole("tabpanel").at(-1)?.querySelector("pre")?.textContent;
     expect(code()).toContain('"objectType": "human-user"');
 
     await userEvent.click(screen.getByRole("tab", { name: "YAML" }));
     expect(code()).toContain("objectType: human-user");
+  });
+
+  it("makes the source its viewer's one tab stop", async () => {
+    serveBusiness();
+    await renderAt("/schemas/sch_business");
+    await screen.findByRole("heading", { name: "Business" });
+
+    // WebKit does not focus an overflow scroller on its own, so the source
+    // takes the tab stop explicitly and the panel around it takes none.
+    const panel = screen.getAllByRole("tabpanel").at(-1)!;
+    const source = panel.querySelector("pre")!;
+    expect(source).toHaveAttribute("tabindex", "0");
+    expect(panel).toHaveAttribute("tabindex", "-1");
   });
 
   it("names the CLI as the only way to change a schema (D0b)", async () => {

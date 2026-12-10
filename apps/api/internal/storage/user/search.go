@@ -56,8 +56,8 @@ func ListOptions(opts *database.ListOptions[domain.UserField], searching bool) (
 // there is no upper end, which only a prefix of the highest code point has.
 func SearchBounds(prefix string) (lower, upper string, bounded bool) {
 	runes := []rune(prefix)
-	for i := len(runes) - 1; i >= 0; i-- {
-		next := runes[i] + 1
+	for i, rune := range slices.Backward(runes) {
+		next := rune + 1
 		if next == surrogateMin {
 			// No string holds a surrogate, and no database accepts one.
 			next = surrogateMax + 1

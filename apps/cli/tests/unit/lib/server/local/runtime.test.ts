@@ -1,13 +1,18 @@
-import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { chmod, mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { describe, expect } from "vitest";
 
 import { it, type Serve } from "@tests/fixtures";
+import { aBinaryRecord, aDockerRecord } from "@tests/helpers/runtime-record";
+import { rejectionOf } from "@tests/helpers/thrown-value";
+import { LocalServerError } from "@/lib/server";
 
 import {
   LOCAL_RUNTIME_FILE,
+  assertLocalStateWritable,
   checkLocalServerHealth,
   defaultLocalServerImageForCliVersion,
   findUpward,
@@ -66,7 +71,7 @@ describe("local server runtime metadata", () => {
       server_package: "@zitadel/server",
       server_version: "0.1.0-alpha.5",
       port: 8081,
-      server_url: "http://localhost:8081",
+      server_url: "http://127.0.0.1:8081",
       data_dir: paths.dataDir,
       created_at: "2026-06-09T00:00:00.000Z",
       cli_version: "0.0.0-test",
@@ -75,6 +80,114 @@ describe("local server runtime metadata", () => {
     await writeRuntimeMetadata(cwd, metadata);
 
     await expect(readRuntimeMetadata(cwd)).resolves.toEqual(metadata);
+  });
+
+  it("reads a binary record's log as the directory's own, whatever path the record holds", async ({
+    dir: cwd,
+  }) => {
+    const paths = localRuntimePaths(cwd);
+    const metadata: RuntimeMetadata = {
+      schema_version: 1,
+      backend: "binary",
+      pid: 12345,
+      command: "node /path/to/zitadel-server.js",
+      log_path: "/dev/zero",
+      server_package: "@zitadel/server",
+      server_version: "0.1.0-alpha.5",
+      port: 8081,
+      server_url: "http://127.0.0.1:8081",
+      data_dir: paths.dataDir,
+      created_at: "2026-06-09T00:00:00.000Z",
+      cli_version: "0.0.0-test",
+    };
+    await writeRuntimeMetadata(cwd, metadata);
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toEqual({ ...metadata, log_path: paths.logFile });
+  });
+
+  it("reads a record's data directory as the directory's own when the record holds no project's local data", async ({
+    dir: cwd,
+  }) => {
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: "/elsewhere/nextgen-data" }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read?.data_dir).toBe(localRuntimePaths(cwd).dataDir);
+  });
+
+  it("reads a Docker record's container as the directory's own when the record names no local server", async ({
+    dir: cwd,
+  }) => {
+    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: "someone-elses-database" }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toEqual(aDockerRecord({ container_name: localContainerName(cwd) }));
+  });
+
+  it("keeps a recorded data directory of a project folder that is gone, as after a move", async ({
+    dir: cwd,
+    other,
+  }) => {
+    const moved = localRuntimePaths(join(other, "moved-away")).dataDir;
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: moved }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read?.data_dir).toBe(moved);
+  });
+
+  it("reads a recorded data directory of another project that exists as the directory's own", async ({
+    dir: cwd,
+    other,
+  }) => {
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ data_dir: localRuntimePaths(other).dataDir }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read?.data_dir).toBe(localRuntimePaths(cwd).dataDir);
+  });
+
+  it("keeps a recorded container an older CLI named for the directory", async ({ dir: cwd }) => {
+    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: olderContainerName(cwd) }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toEqual(aDockerRecord({ container_name: olderContainerName(cwd) }));
+  });
+
+  it("reads a recorded container of another project that exists as the directory's own", async ({
+    dir: cwd,
+    other,
+  }) => {
+    await writeRuntimeMetadata(cwd, aDockerRecord({ container_name: localContainerName(other) }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read).toEqual(aDockerRecord({ container_name: localContainerName(cwd) }));
+  });
+
+  it("reads a record's address as 127.0.0.1 on its port, whatever host the record names", async ({
+    dir: cwd,
+  }) => {
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ server_url: "http://attacker.example:8099" }));
+
+    const read = await readRuntimeMetadata(cwd);
+
+    expect(read?.server_url).toBe("http://127.0.0.1:8099");
+  });
+
+  it.for([0, 1])("refuses a binary record whose pid is %i", async (pid, { dir: cwd }) => {
+    await writeRuntimeMetadata(cwd, aBinaryRecord({ pid }));
+
+    const error = await rejectionOf(() => {
+      return readRuntimeMetadata(cwd);
+    });
+
+    expect(error).toBeInstanceOf(LocalServerError);
+    expect(error).toMatchObject({ kind: "record-malformed" });
   });
 
   it("treats legacy runtime metadata without backend as Docker metadata", async ({ dir: cwd }) => {
@@ -87,7 +200,7 @@ describe("local server runtime metadata", () => {
   });
 
   it("accepts runtime metadata with an explicit default HTTP port", async ({ dir: cwd }) => {
-    const metadata = { ...runtimeFor(cwd), port: 80, server_url: "http://localhost:80" };
+    const metadata = { ...runtimeFor(cwd), port: 80, server_url: "http://127.0.0.1:80" };
 
     await writeRuntimeMetadata(cwd, metadata);
 
@@ -123,6 +236,16 @@ describe("local server runtime metadata", () => {
     await expect(readFile(localRuntimePaths(cwd).containerGroupFile, "utf8")).resolves.toContain(
       "zitadel-local:x:20:",
     );
+  });
+
+  it("checks the closest folder that exists, and leaves nothing in it", async ({ dir: cwd }) => {
+    const probe = await assertLocalStateWritable(cwd);
+
+    expect(probe).toEqual({
+      targetPath: localRuntimePaths(cwd).dataDir,
+      checkedPath: cwd,
+    });
+    await expect(readdir(cwd)).resolves.toEqual([]);
   });
 
   it("deletes only local data when reset removes the data directory", async ({ dir: cwd }) => {
@@ -313,7 +436,7 @@ function runtimeFor(cwd: string): RuntimeMetadata {
     container_id: "container-1",
     image: "ghcr.io/zitadel/nextgen:test",
     port: 8081,
-    server_url: "http://localhost:8081",
+    server_url: "http://127.0.0.1:8081",
     data_dir: paths.dataDir,
     created_at: "2026-06-09T00:00:00.000Z",
     cli_version: "0.0.0-test",
@@ -350,6 +473,13 @@ describe("sameLocalServer", () => {
     expect(sameLocalServer("http://[::1]:8080", "http://localhost:8080")).toBe(true);
   });
 
+  it.each(["http://127.0.0.2:8080", "http://127.1.2.3:8080", "http://app.localhost:8080"])(
+    "tells localhost from another loopback listener at %s",
+    (other) => {
+      expect(sameLocalServer("http://localhost:8080", other)).toBe(false);
+    },
+  );
+
   it("tells servers apart by port and protocol", () => {
     expect(sameLocalServer("http://localhost:8080", "http://localhost:8081")).toBe(false);
     expect(sameLocalServer("http://localhost:8080", "https://localhost:8080")).toBe(false);
@@ -360,3 +490,36 @@ describe("sameLocalServer", () => {
     expect(sameLocalServer("nope", "http://localhost:8080")).toBe(false);
   });
 });
+
+describe("localContainerName", () => {
+  it("names one container for a folder and a link to it", async ({ dir }) => {
+    await mkdir(join(dir, "app"));
+    await symlink(join(dir, "app"), join(dir, "alias"));
+
+    expect(localContainerName(join(dir, "alias"))).toBe(localContainerName(join(dir, "app")));
+  });
+
+  it("names one container for a missing folder under a linked parent", async ({ dir }) => {
+    await mkdir(join(dir, "real"));
+    await symlink(join(dir, "real"), join(dir, "alias"));
+
+    expect(localContainerName(join(dir, "alias", "new-app"))).toBe(
+      localContainerName(join(dir, "real", "new-app")),
+    );
+  });
+
+  it("names different containers for different folders", ({ dir }) => {
+    expect(localContainerName(join(dir, "one"))).not.toBe(localContainerName(join(dir, "two")));
+  });
+});
+
+/**
+ * The name an older CLI gave a project's container: a hash of the path as spelled, not its real
+ * path.
+ *
+ * @param cwd - The project folder.
+ * @returns The container name.
+ */
+function olderContainerName(cwd: string): string {
+  return `zitadel-server-${createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 12)}`;
+}

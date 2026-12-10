@@ -1,4 +1,5 @@
 import { IdText } from "@/components/id-text";
+import { MONO_VALUE } from "@/components/typography";
 import { cn } from "@/lib/utils";
 
 import { eventSubject, type ProjectEvent } from "@/features/events/model";
@@ -48,7 +49,9 @@ export function EventSubject({ event }: { event: ProjectEvent }) {
     <span className="flex min-w-0 items-center gap-2 text-sm">
       {/* The API's own value, its underscores read as spaces. */}
       <span className="text-muted-foreground shrink-0">{subject.type.replace(/_/g, " ")}</span>
-      {subject.id && <IdText id={subject.id} title={subject.id} className="text-foreground" />}
+      {subject.id && (
+        <IdText id={subject.id} title={subject.id} className={`${MONO_VALUE} text-foreground`} />
+      )}
     </span>
   );
 }

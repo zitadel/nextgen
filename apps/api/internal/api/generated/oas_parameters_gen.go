@@ -1365,15 +1365,27 @@ type CreateUserParams struct {
 	ProjectID ProjectID
 	// Adds the new user to this team: creating the user also creates an active membership in it. Omit it
 	// to create a user with no memberships. Use the `id` that `createTeam` (`POST /teams`) returns or
-	// `queryTeams` (`POST /teams/query`) lists.
+	// `queryTeams` (`POST /teams/query`) lists. The team must be active, or the request answers `400`.
 	//
 	// This is team membership, not lifecycle ownership. It does not decide who may deprovision the user,
-	// and the created user stays self-owned either way. The owning team is reported on reads as
-	// `metadata.lifecycle_owner_team_id` and cannot be set through this API.
+	// and the created user stays self-owned unless `lifecycle_owner_team_id` names a team. The owning team
+	// is reported on reads as `metadata.lifecycle_owner_team_id`.
 	//
 	// The team also scopes team-unique attributes for this create: an attribute the schema marks unique
 	// per team is checked against this team's members.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
+	// Makes this team the owner of the new user's lifecycle, and the user an active member of it. Omit it
+	// to create a self-owned user. Use the `id` that `createTeam` (`POST /teams`) returns or `queryTeams`
+	// (`POST /teams/query`) lists.
+	//
+	// A team that owns a user's lifecycle decides when the account ends: deactivating the team deactivates
+	// the user and ends their memberships in every team. A self-owned user survives the teams they belong
+	// to.
+	//
+	// The team must be active. With `team_id` as well, both name the same team, or the request answers
+	// `400`: a user is created into one team. The owner is set here only and no operation changes it
+	// afterwards.
+	LifecycleOwnerTeamID OptTeamID `json:",omitempty,omitzero"`
 }
 
 func unpackCreateUserParams(packed middleware.Parameters) (params CreateUserParams) {
@@ -1391,6 +1403,15 @@ func unpackCreateUserParams(packed middleware.Parameters) (params CreateUserPara
 		}
 		if v, ok := packed[key]; ok {
 			params.TeamID = v.(OptTeamID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "lifecycle_owner_team_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.LifecycleOwnerTeamID = v.(OptTeamID)
 		}
 	}
 	return params
@@ -1508,6 +1529,69 @@ func decodeCreateUserParams(args [0]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "team_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: lifecycle_owner_team_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "lifecycle_owner_team_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLifecycleOwnerTeamIDVal TeamID
+				if err := func() error {
+					var paramsDotLifecycleOwnerTeamIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotLifecycleOwnerTeamIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotLifecycleOwnerTeamIDVal = TeamID(paramsDotLifecycleOwnerTeamIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.LifecycleOwnerTeamID.SetTo(paramsDotLifecycleOwnerTeamIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.LifecycleOwnerTeamID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "lifecycle_owner_team_id",
 			In:   "query",
 			Err:  err,
 		}
@@ -11248,8 +11332,8 @@ type ListPoliciesParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only the policy of this operation.
-	Operation OptPolicyOperation `json:",omitempty,omitzero"`
+	// Only the policy of this name.
+	Policy OptPolicyName `json:",omitempty,omitzero"`
 }
 
 func unpackListPoliciesParams(packed middleware.Parameters) (params ListPoliciesParams) {
@@ -11280,11 +11364,11 @@ func unpackListPoliciesParams(packed middleware.Parameters) (params ListPolicies
 	}
 	{
 		key := middleware.ParameterKey{
-			Name: "operation",
+			Name: "policy",
 			In:   "query",
 		}
 		if v, ok := packed[key]; ok {
-			params.Operation = v.(OptPolicyOperation)
+			params.Policy = v.(OptPolicyName)
 		}
 	}
 	return params
@@ -11459,17 +11543,17 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 			Err:  err,
 		}
 	}
-	// Decode query: operation.
+	// Decode query: policy.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "operation",
+			Name:    "policy",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.HasParam(cfg); err == nil {
 			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOperationVal PolicyOperation
+				var paramsDotPolicyVal PolicyName
 				if err := func() error {
 					val, err := d.DecodeValue()
 					if err != nil {
@@ -11481,18 +11565,18 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 						return err
 					}
 
-					paramsDotOperationVal = PolicyOperation(c)
+					paramsDotPolicyVal = PolicyName(c)
 					return nil
 				}(); err != nil {
 					return err
 				}
-				params.Operation.SetTo(paramsDotOperationVal)
+				params.Policy.SetTo(paramsDotPolicyVal)
 				return nil
 			}); err != nil {
 				return err
 			}
 			if err := func() error {
-				if value, ok := params.Operation.Get(); ok {
+				if value, ok := params.Policy.Get(); ok {
 					if err := func() error {
 						if err := value.Validate(); err != nil {
 							return err
@@ -11510,7 +11594,7 @@ func decodeListPoliciesParams(args [0]string, argsEscaped bool, r *http.Request)
 		return nil
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
-			Name: "operation",
+			Name: "policy",
 			In:   "query",
 			Err:  err,
 		}

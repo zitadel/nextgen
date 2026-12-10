@@ -16,6 +16,7 @@ import (
 
 	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
@@ -273,11 +274,23 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		_, reason := coverRefusal(t, http.StatusForbidden, string(helpers.MustMarshal(t, refused)))
 		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason)
 
+		// Nor does an admin create an account under such a team: for a request
+		// that names only the owner, this is the handler's one check on the
+		// team the user ends up in.
+		status, body := reservedCall(t, h, admin, http.MethodPost,
+			"/users?project_id="+platform.ID+"&lifecycle_owner_team_id="+lifecycleTeamID,
+			string(helpers.MustMarshal(t, map[string]any{
+				"schema":     test_data.UserSchemaURL,
+				"attributes": h.EnsureTestData(t).Generator.GenerateUser(t, "cover.lifecycleowner@example.com"),
+			})))
+		_, reason = coverRefusal(t, status, body)
+		assert.Equal(t, domain.AuthzRefusalOperatorsOnly, reason, "creating a user a team owns is an operator's on the platform project")
+
 		// Whoever deactivates it, the cascade may not end the project's last owner.
 		err = h.EnsureTeamService(t).Delete(t.Context(), platform.ID, lifecycleTeamID)
 		require.ErrorIs(t, err, domain.ErrProjectLastOwner([]string{owned.ID}))
 
-		status, body := reservedCall(t, h, admin, http.MethodPost, "/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
+		status, body = reservedCall(t, h, admin, http.MethodPost, "/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
 		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the owning team kept its member, so there is nothing to recover")
 	})

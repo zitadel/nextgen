@@ -22,7 +22,7 @@ func postgresAuthzEnv() authz.Env {
 type authzResolverStatements struct{ statement }
 
 func newAuthzResolverStatements(client queryExecutor) authzResolverStatements {
-	return authzResolverStatements{statement: statement{client: client}}
+	return authzResolverStatements{client: client}
 }
 
 // ActiveSystemCatalogID implements [service.AuthzResolverStatements].

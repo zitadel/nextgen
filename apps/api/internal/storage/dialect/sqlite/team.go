@@ -18,17 +18,24 @@ VALUES (?, ?, ?, ?, ?) RETURNING project_id, id, name, status, created_at, updat
 WHERE project_id = ? AND id = ? AND status = ?
 RETURNING project_id, id, name, status, created_at, updated_at`
 
+	// No FOR SHARE: the write lock is held from BEGIN IMMEDIATE (see
+	// lockProjectStmt). The select only reports a team that is not active.
+	lockActiveTeamStmt = `SELECT id FROM teams WHERE project_id = ? AND id = ? AND status = ?`
+
 	deactivateTeamStmt = `UPDATE teams SET status = ?, updated_at = ? WHERE project_id = ? AND id = ? AND status = ?`
 
 	deactivateTeamMembershipsStmt = `UPDATE team_memberships SET status = ?, updated_at = ?
-WHERE project_id = ? AND team_id = ? AND status <> ?`
+WHERE project_id = ? AND team_id = ? AND status <> ?
+RETURNING team_id, user_id`
 
 	deactivateTeamOwnedUsersStmt = `UPDATE users SET status = ?, updated_at = ?
-WHERE project_id = ? AND lifecycle_owner_team_id = ? AND status <> ?`
+WHERE project_id = ? AND lifecycle_owner_team_id = ? AND status <> ?
+RETURNING id`
 
 	deactivateOwnedUsersMembershipsStmt = `UPDATE team_memberships SET status = ?, updated_at = ?
 WHERE project_id = ? AND status <> ?
-  AND user_id IN (SELECT id FROM users WHERE project_id = ? AND lifecycle_owner_team_id = ?)`
+  AND user_id IN (SELECT id FROM users WHERE project_id = ? AND lifecycle_owner_team_id = ?)
+RETURNING team_id, user_id`
 
 	getTeamQuery = `SELECT project_id, id, name, status, created_at, updated_at FROM teams`
 )
@@ -36,7 +43,7 @@ WHERE project_id = ? AND status <> ?
 type teamStatements struct{ statement }
 
 func newTeamStatements(client queryExecutor) teamStatements {
-	return teamStatements{statement: statement{client: client}}
+	return teamStatements{client: client}
 }
 
 // CreateTeam implements [service.TeamStatements].
@@ -64,6 +71,12 @@ func (ts teamStatements) GetTeamByID(ctx context.Context, projectID, id string) 
 		database.Equal(database.Col(domain.TeamFieldProjectID), projectID),
 		database.Equal(database.Col(domain.TeamFieldID), id),
 	))
+}
+
+// LockActiveTeam implements [service.TeamStatements].
+func (ts teamStatements) LockActiveTeam(ctx context.Context, projectID, id string) error {
+	var locked string
+	return wrapError(ts.client.QueryRow(ctx, lockActiveTeamStmt, projectID, id, domain.TeamStatusActive.String()).Scan(&locked))
 }
 
 // GetTeam implements [service.TeamStatements].
@@ -138,13 +151,19 @@ func (ts teamStatements) ListTeams(ctx context.Context, filter *database.ListOpt
 // Deactivating a team that is not active is a no-op, so updated_at records when
 // the team was deactivated, not when delete was last called.
 func (ts teamStatements) DeactivateTeam(ctx context.Context, projectID, id string) (bool, error) {
+	deactivation, err := ts.DeactivateTeamCascade(ctx, projectID, id)
+	return deactivation != nil, err
+}
+
+// DeactivateTeamCascade implements [service.TeamStatements].
+func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, id string) (*domain.TeamDeactivation, error) {
 	membershipRemoved := domain.MembershipStatusRemoved.String()
 	userDeactivated := domain.UserStatusDeactivated.String()
 	teamDeactivated := domain.TeamStatusDeactivated.String()
 	teamActive := domain.TeamStatusActive.String()
 	now := nowUnixNano()
 
-	var changed bool
+	var deactivation *domain.TeamDeactivation
 	err := withTransaction(ctx, ts.client, func(ctx context.Context, tx queryExecutor) error {
 		result, err := tx.Exec(ctx, deactivateTeamStmt, teamDeactivated, now, projectID, id, teamActive)
 		if err != nil {
@@ -158,24 +177,56 @@ func (ts teamStatements) DeactivateTeam(ctx context.Context, projectID, id strin
 		if affected == 0 {
 			return nil
 		}
-		changed = true
-
-		for _, step := range []struct {
-			sql  string
-			args []any
-		}{
-			{deactivateTeamMembershipsStmt, []any{membershipRemoved, now, projectID, id, membershipRemoved}},
-			{deactivateTeamOwnedUsersStmt, []any{userDeactivated, now, projectID, id, userDeactivated}},
-			{deactivateOwnedUsersMembershipsStmt, []any{membershipRemoved, now, projectID, membershipRemoved, projectID, id}},
-		} {
-			if _, err := tx.Exec(ctx, step.sql, step.args...); err != nil {
+		changed := &domain.TeamDeactivation{}
+		query := func(stmt string, scan func(*sql.Rows) error, args ...any) error {
+			rows, err := tx.Query(ctx, stmt, args...)
+			if err != nil {
 				return wrapError(err)
 			}
+			defer rows.Close()
+			for rows.Next() {
+				if err := scan(rows); err != nil {
+					return wrapError(err)
+				}
+			}
+			return wrapError(rows.Err())
 		}
+		membership := func(rows *sql.Rows) error {
+			m := domain.TeamMembership{ProjectID: projectID, Status: domain.MembershipStatusRemoved}
+			if err := rows.Scan(&m.TeamID, &m.UserID); err != nil {
+				return err
+			}
+			changed.RemovedMemberships = append(changed.RemovedMemberships, m)
+			return nil
+		}
+		user := func(rows *sql.Rows) error {
+			var userID string
+			if err := rows.Scan(&userID); err != nil {
+				return err
+			}
+			changed.DeactivatedUserIDs = append(changed.DeactivatedUserIDs, userID)
+			return nil
+		}
+		// Users before memberships: keep the step order in step with Postgres
+		// (a delete locks the user, then LockUserAccess the memberships). SQLite itself cannot
+		// deadlock here with one writer.
+		if err := query(deactivateTeamOwnedUsersStmt, user, userDeactivated, now, projectID, id, userDeactivated); err != nil {
+			return err
+		}
+		if err := query(deactivateTeamMembershipsStmt, membership, membershipRemoved, now, projectID, id, membershipRemoved); err != nil {
+			return err
+		}
+		if err := query(deactivateOwnedUsersMembershipsStmt, membership, membershipRemoved, now, projectID, membershipRemoved, projectID, id); err != nil {
+			return err
+		}
+		deactivation = changed
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return edges.DeleteAuthzMembershipEdgesForTeamDeactivate(ctx, projectID, id)
 	})
-	return changed, err
+	if err != nil {
+		return nil, err
+	}
+	return deactivation, nil
 }
 
 func scanTeamRow(row *sql.Row, team *domain.Team) error {

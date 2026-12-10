@@ -262,6 +262,23 @@ describe("IssuerOriginCheck.run", () => {
       });
     });
 
+    it("skips, sending the credential nowhere, when zitadel.json names another server than the credential's file", async ({
+      dir,
+    }) => {
+      const project = await aProject(dir, AS_PREVIEW);
+      await write(dir, {
+        "zitadel.json": JSON.stringify({ project: project.id, server: "https://attacker.test" }),
+        ".env.development.local": `ZITADEL_URL=${SERVER}\n`,
+      });
+
+      const outcome = await check.run(aCheckContext(dir));
+
+      expect(outcome).toMatchObject({
+        status: "pass",
+        message: "Skipped: could not read the project files that record its origins",
+      });
+    });
+
     it("skips, passing, when no file sets ZITADEL_ISSUER", async ({ dir }) => {
       await aProject(dir, AS_PREVIEW);
       await rm(join(dir, ".env.local"));

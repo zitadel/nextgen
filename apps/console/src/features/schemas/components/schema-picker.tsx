@@ -39,7 +39,7 @@ export function SchemaPicker({
       <ComboboxAnchor asChild>
         <ComboboxTrigger
           id={id}
-          label="User Schema"
+          label="User schema"
           open={open}
           disabled={loading}
           className="w-full"
@@ -49,7 +49,7 @@ export function SchemaPicker({
             <ComboboxValue>{selected.name}</ComboboxValue>
           ) : (
             <ComboboxPlaceholder>
-              {loading ? "Loading schemas…" : "Select schema"}
+              {loading ? "Loading user schemas…" : "Select user schema"}
             </ComboboxPlaceholder>
           )}
         </ComboboxTrigger>
@@ -62,9 +62,9 @@ export function SchemaPicker({
           keywords: option.keywords,
         }))}
         selected={selected ? [selected.id] : []}
-        searchPlaceholder="Search schemas"
-        label="Schemas"
-        emptyLabel="No schemas found."
+        searchPlaceholder="Search user schemas"
+        label="User schemas"
+        emptyLabel="No user schemas found."
         onSelect={onSelect}
         onClose={() => setOpen(false)}
       />

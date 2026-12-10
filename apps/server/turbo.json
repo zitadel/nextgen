@@ -96,6 +96,14 @@
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
+    // `go fix -diff`: fails when one of go fix's modernizers would rewrite a
+    // file; run `go fix -tags noconsole ./...` in apps/api to apply them.
+    // omitzero only offers behavior changes, which go fix never applies.
+    "fix": {
+      "dependsOn": ["go-sources", "go-tests"],
+      "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
+      "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
+    },
     // The package's static checks. It has no script of its own, so each
     // check keeps its own cache key: a change to the launcher re-runs lint:js
     // alone, not the Go analyzers.
@@ -106,6 +114,7 @@
         "check-generate",
         "check-pow-vectors",
         "vet",
+        "fix",
         "format",
         "openapi"
       ]

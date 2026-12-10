@@ -231,14 +231,15 @@ sh apps/cloud/setup-secrets.sh --email admin@zitadel.com production preview
 ```
 
 [`setup-secrets.sh`](../../apps/cloud/setup-secrets.sh) mints, per
-environment, an RSA 4096 master key with the id `cloud-<environment>-<year>-<month>`
+environment, an AES-256 master key (a JSON Web Key, wrapped with `A256KW`) with the id
+`cloud-<environment>-<year>-<month>`
 and a root admin ([`admin-document.mjs`](../../apps/cloud/admin-document.mjs):
 a random password, the bootstrap document with its PBKDF2 hash, the ids
 `user_platformadmin` and `team_platformadmin` in the platform project), writes
 them owner-only under `~/.zitadel/cloud/<environment>/`, and replaces the
 three variables below for that environment on Vercel. With the 1Password CLI
 on `PATH` and `OP_VAULT` set, it stores the key as a document item and the
-login as a login item; otherwise store `master-key.pem` and `admin.json` by
+login as a login item; otherwise store `master-key.jwk` and `admin.json` by
 hand. Losing a master key makes every project key of that environment
 unwrappable; losing the admin password means a new document and, for
 production, a password reset by hand.
@@ -661,6 +662,42 @@ only the old key. The launcher renders both: the current key from
    `vercel env rm MASTER_KEY_PREVIOUS_PEM_B64 <environment> --yes`, the same
    for `MASTER_KEY_PREVIOUS_ID`. The next deployment runs on the new key only.
 
+Before step 3, confirm the re-wrap finished. Each function instance re-wraps
+once when it starts, keeps serving when that fails, and its
+`master key migration done` line covers only its own scan; an instance of the
+previous deployment, still encrypting with the old key, can wrap a project key
+after it, and so can a request that reaches an old deployment by its own URL.
+So once the new deployment serves all traffic, remove every older deployment,
+the ones that still encrypt with the old key (`vercel remove
+<old-deployment-url>`; not the new one, which only decrypts with it), and let
+their in-flight requests finish. Deployment Protection is not enough: team
+members and bypass tokens still reach a protected deployment. Removing one
+also removes it as an Instant Rollback target, which knows only the old key
+and could not read the re-wrapped project keys anyway
+([Vercel](https://vercel.com/kb/guide/how-to-stop-traffic-to-an-old-deployment-on-vercel)).
+Then redeploy once more and go on only when that deployment's runtime logs show
+`master key migration done rewrapped=0` and no
+`error during master key migration`. Redeploying without the previous key
+before then leaves the keys it did not re-wrap unreadable.
+
+Preview has a database per branch, and a scan covers only the database of the
+deployment that ran it. Before removing the previous key from Preview, redeploy
+every branch whose database you keep and check each the same way, or drop the
+databases you do not need (`launcher drop-preview <branch>`, "Cleanup" above);
+a branch left out loses its project keys on its next deployment.
+
+The variables keep their `PEM_B64` names; they carry either key format. An
+environment minted before master keys became AES-256 holds an RSA
+`master-key.pem`, and its server logs a warning that a quantum computer
+could break it. The rotation above moves it to AES: `--force` mints an AES
+key and makes the RSA key the previous one. Rotate to AES only once no
+deployment of a version from before AES master keys will be promoted or
+rolled back to: such a version cannot read AES-wrapped keys. Keep the RSA key
+in 1Password until every database backup taken before the re-wrap finished
+has expired, since restoring one needs it; then delete it there and in
+`replaced-<time>/`
+([encryption keys](../operations/encryption-keys.md#rotating-from-an-rsa-master-key)).
+
 ## Starting an environment over
 
 Dropping an environment's data is the migrations' role's job: it owns the
@@ -709,7 +746,7 @@ the root admin.
     [`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). A
     client whose document lives elsewhere is refused before anything is
     fetched. Set the variable to narrow the list; the build's seeding
-    deploys it as the platform project's `auth.client.admit` policy.
+    deploys it as the platform project's `client_admission` policy.
   - To turn the server off, set `NEXTGEN_OAUTH_ENABLED` to `false` for the
     environment and redeploy: the seeding deploys the platform project
     without OAuth, and `/oauth/*` answers 404.
@@ -802,7 +839,9 @@ the root admin.
   - The launcher sets the version telemetry carries
     (`instrumentation.service_version`) to the first 12 characters of the
     commit the deployment was built from, which Datadog shows as `version`
-    and compares deployments by; the release stays in the logs. Every
+    on spans and logs and compares deployments by; the release stays in the
+    logs. Metrics carry no `version`: one per commit made every preview
+    deploy new custom-metric series of every instrument. Every
     signal also names the full commit and the repository, which Datadog
     links errors and spans to the source on GitHub by.
   - Vercel's own request metrics (`vercel.*` in Datadog) come from the

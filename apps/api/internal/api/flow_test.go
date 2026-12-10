@@ -1153,11 +1153,11 @@ func TestSubmitFlowStep_UnknownPropertiesReturnError(t *testing.T) {
 func TestGetFlowStep_ReturnsCurrentStep(t *testing.T) {
 	ts := newTestServer(t)
 	state := &flowengine.State{
-		ID:        "flow_1",
-		ProjectID: "proj_1",
-		SessionID: "sess_1",
-		IssuedAt:  time.Now(),
-		Progress:  flowengine.Progress{CurrentStep: "identify"},
+		ID:          "flow_1",
+		ProjectID:   "proj_1",
+		SessionID:   "sess_1",
+		IssuedAt:    time.Now(),
+		CurrentStep: "identify",
 	}
 	cookieVal := ts.sealCookie(t, state)
 	ts.fake.getResult = flowengine.StepResult{State: state, Step: &flowengine.Step{Name: "identify"}}

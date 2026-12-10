@@ -1,6 +1,6 @@
 {
   "name": "@zitadel/server",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Zitadel server binary launcher.",
   "homepage": "https://github.com/zitadel/nextgen#readme",
   "bugs": {
@@ -33,6 +33,7 @@
     "generate": "cd ../.. && node scripts/go-generate.mjs",
     "check-generate": "cd ../.. && node scripts/go-generate.mjs --check",
     "vet": "cd ../api && go vet -tags noconsole ./...",
+    "fix": "cd ../api && go fix -tags noconsole -diff -omitzero=false ./...",
     "analyze": "cd ../.. && node scripts/go-lint.mjs noconsole",
     "lint:js": "knip --directory ../.. --workspace @zitadel/server --reporter symbols --reporter github-actions && biome check bin --no-errors-on-unmatched",
     "check-pow-vectors": "cd ../.. && node docs/design/flowengine/testdata/generate-pow-v1-vectors.mjs --check",

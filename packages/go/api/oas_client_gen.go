@@ -555,6 +555,12 @@ type Invoker interface {
 	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
 	// it.
 	//
+	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
+	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
+	// the rule above applies. In the deployment's platform project only an operator creates a user a team
+	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+	// `operators_only`.
+	//
 	// POST /users
 	CreateUser(ctx context.Context, request *CreateUserRequest, params CreateUserParams) (CreateUserRes, error)
 	// CreateUserPasskeyRegistration invokes createUserPasskeyRegistration operation.
@@ -1359,11 +1365,11 @@ type Invoker interface {
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
 	// ListPolicies invokes listPolicies operation.
 	//
-	// Lists the project's policies, one per operation, each as its newest revision.
+	// Lists the project's policies, one per policy name, each as its newest revision.
 	//
 	// A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-	// by `created_at` (first publish) and then `id`. Filter by `operation` to read the policy of one
-	// operation; a project that never published one gets an empty list.
+	// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
+	// project that never published one gets an empty list.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -1608,18 +1614,18 @@ type Invoker interface {
 	PublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
 	// PublishPolicy invokes publishPolicy operation.
 	//
-	// Publishes the project's policy for an operation as a new immutable revision, creating the policy on
-	// its first publish. A revision applies once a deployed release pins it. Nothing already stored is
-	// re-evaluated, so a stricter password policy applies the next time a password is set.
+	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
+	// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
+	// so a stricter password policy applies the next time a password is set.
 	//
 	// A policy holds a project's rules for one operation, such as setting a password. The first publish
 	// records a `policy.created` event and every later one a `policy.updated` event.
 	//
-	// The request is typed by `operation`. An unknown operation or setting, or a value of the wrong type
-	// or outside its bounds, answers `req.invalid` like any malformed request.
+	// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
+	// outside its bounds, answers `req.invalid` like any malformed request.
 	//
-	// The operation's template then checks the config again, together with the rules that relate settings
-	// to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
+	// The template of the policy then checks the config again, together with the rules that relate
+	// settings to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
 	// `details.details.violations` lists everything that failed, settings first, then rules.
 	// `{"setting": "min_length"}` names one setting. `{"config_rule":
 	// "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across
@@ -5590,6 +5596,12 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
 // it.
 //
+// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
+// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
+// the rule above applies. In the deployment's platform project only an operator creates a user a team
+// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// `operators_only`.
+//
 // POST /users
 func (c *Client) CreateUser(ctx context.Context, request *CreateUserRequest, params CreateUserParams) (CreateUserRes, error) {
 	res, err := c.sendCreateUser(ctx, request, params)
@@ -5675,6 +5687,26 @@ func (c *Client) sendCreateUser(ctx context.Context, request *CreateUserRequest,
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.TeamID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "lifecycle_owner_team_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "lifecycle_owner_team_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.LifecycleOwnerTeamID.Get(); ok {
 				if unwrapped := string(val); true {
 					return e.EncodeValue(conv.StringToString(unwrapped))
 				}
@@ -15472,11 +15504,11 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 
 // ListPolicies invokes listPolicies operation.
 //
-// Lists the project's policies, one per operation, each as its newest revision.
+// Lists the project's policies, one per policy name, each as its newest revision.
 //
 // A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-// by `created_at` (first publish) and then `id`. Filter by `operation` to read the policy of one
-// operation; a project that never published one gets an empty list.
+// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
+// project that never published one gets an empty list.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -15587,15 +15619,15 @@ func (c *Client) sendListPolicies(ctx context.Context, params ListPoliciesParams
 		}
 	}
 	{
-		// Encode "operation" parameter.
+		// Encode "policy" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "operation",
+			Name:    "policy",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Operation.Get(); ok {
+			if val, ok := params.Policy.Get(); ok {
 				return e.EncodeValue(conv.StringToString(string(val)))
 			}
 			return nil
@@ -18351,18 +18383,18 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 
 // PublishPolicy invokes publishPolicy operation.
 //
-// Publishes the project's policy for an operation as a new immutable revision, creating the policy on
-// its first publish. A revision applies once a deployed release pins it. Nothing already stored is
-// re-evaluated, so a stricter password policy applies the next time a password is set.
+// Publishes one policy of the project as a new immutable revision, creating the policy on its first
+// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
+// so a stricter password policy applies the next time a password is set.
 //
 // A policy holds a project's rules for one operation, such as setting a password. The first publish
 // records a `policy.created` event and every later one a `policy.updated` event.
 //
-// The request is typed by `operation`. An unknown operation or setting, or a value of the wrong type
-// or outside its bounds, answers `req.invalid` like any malformed request.
+// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
+// outside its bounds, answers `req.invalid` like any malformed request.
 //
-// The operation's template then checks the config again, together with the rules that relate settings
-// to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
+// The template of the policy then checks the config again, together with the rules that relate
+// settings to each other (a `min_length` above `max_length`), and answers `pol.invalid`. Its
 // `details.details.violations` lists everything that failed, settings first, then rules.
 // `{"setting": "min_length"}` names one setting. `{"config_rule":
 // "min_length_not_above_max_length", "settings": ["min_length", "max_length"]}` names a rule across

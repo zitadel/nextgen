@@ -147,7 +147,7 @@ function emittedCorpus(): string[] {
   }
   for (const frameworkId of FRAMEWORK_IDS) {
     for (const posture of postures) {
-      for (const preset of ["password-first", "passkey-first"]) {
+      for (const preset of ["password-first", "passkey-first", "password-passkey"]) {
         const ctx = baseContext(frameworkId, { posture, preset });
         corpus.push(agentsGuidanceSection(ctx));
         corpus.push(readmeGuidanceSection(ctx));

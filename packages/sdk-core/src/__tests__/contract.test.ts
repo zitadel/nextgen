@@ -780,6 +780,11 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelUnauthState",
     "ZitadelClientAuthResult",
   ];
+  /**
+   * The server read of the signed-in user's own data, and its type, that every server entry
+   * exports beside its session read.
+   */
+  const SERVER_READS = ["getMe", "ZitadelMe"];
 
   /** The names an entry must export, from its kind (ADR 090). */
   function required(entry: EntryDeclaration): string[] {
@@ -809,7 +814,11 @@ describe("SDK public API ↔ the standard", () => {
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
-        return [...(entry.authReader ? [entry.authReader.name] : []), ...SERVER_TYPES];
+        return [
+          ...(entry.authReader ? [entry.authReader.name] : []),
+          ...SERVER_TYPES,
+          ...SERVER_READS,
+        ];
       case "other":
         return [];
     }
