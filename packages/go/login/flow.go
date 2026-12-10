@@ -214,7 +214,7 @@ func (f *Flow) Exchange(ctx context.Context, handoffToken string) (token string,
 	}
 	session, ok := res.(*api.SessionWithTokenResponseHeaders)
 	if !ok {
-		return "", 0, apiError("exchange", res)
+		return "", 0, apiError("exchange", 0, res)
 	}
 	return session.Response.SessionToken, cookieMaxAge(session.SetCookie), nil
 }
@@ -240,9 +240,10 @@ func (f *Flow) response(op string, res any) (*api.FlowResponse, error) {
 			f.rotate(r.SetCookie)
 			return &r.Response.FlowResponse, nil
 		}
-		return nil, apiError(op, &r.Response.ErrorDetails)
+		// The type the status names is this envelope, not the details inside.
+		return nil, apiError(op, http.StatusBadRequest, &r.Response.ErrorDetails)
 	}
-	return nil, apiError(op, res)
+	return nil, apiError(op, 0, res)
 }
 
 // rotate takes the new flow cookie out of a response's Set-Cookie lines. The
@@ -254,7 +255,11 @@ func (f *Flow) rotate(setCookie []string) {
 		if err != nil || !strings.HasPrefix(c.Name, flowCookiePrefix) {
 			continue
 		}
+		// The response's own cookie comes first and any further flow cookie
+		// deletes one this flow replaced, so the first match is the live one
+		// (startFlowSetCookies/continueFlowSetCookies in the API).
 		f.CookieName, f.Cookie, f.CookieMaxAge = c.Name, c.Value, cookieMaxAge(line)
+		return
 	}
 }
 
@@ -315,7 +320,38 @@ func Restartable(err error) bool {
 // client has one Go type per operation and status, so rather than a case
 // per type, the response is read back as JSON for the code and message
 // every error carries, unwrapping the {StatusCode, Response} envelope.
-func apiError(op string, res any) error {
+// status is the status the caller already knows, 0 when it does not: the
+// envelope supplies it where there is one, else the response type's name.
+// typeStatus is the status an ogen per-status response type carries: it is
+// named for that status and holds no envelope to read it from, so an
+// explicit `type CreateFlowForbidden ErrorDetails` would otherwise land with
+// no status at all. Longest suffix first, so one is never read as another.
+var typeStatus = []struct {
+	suffix string
+	status int
+}{
+	{"UnprocessableEntity", http.StatusUnprocessableEntity},
+	{"TooManyRequests", http.StatusTooManyRequests},
+	{"Unauthorized", http.StatusUnauthorized},
+	{"BadRequest", http.StatusBadRequest},
+	{"Forbidden", http.StatusForbidden},
+	{"NotFound", http.StatusNotFound},
+	{"Conflict", http.StatusConflict},
+	{"Gone", http.StatusGone},
+}
+
+// statusOf is the HTTP status res's type is named for, 0 when it names none.
+func statusOf(res any) int {
+	name := fmt.Sprintf("%T", res)
+	for _, t := range typeStatus {
+		if strings.HasSuffix(name, t.suffix) {
+			return t.status
+		}
+	}
+	return 0
+}
+
+func apiError(op string, status int, res any) error {
 	body, err := json.Marshal(res)
 	if err != nil {
 		return fmt.Errorf("login: %s: unexpected response %T", op, res)
@@ -324,9 +360,10 @@ func apiError(op string, res any) error {
 		StatusCode int
 		Response   json.RawMessage
 	}
-	status := 0
 	if json.Unmarshal(body, &envelope) == nil && len(envelope.Response) > 0 {
 		body, status = envelope.Response, envelope.StatusCode
+	} else if status == 0 {
+		status = statusOf(res)
 	}
 	var details api.ErrorDetails
 	if json.Unmarshal(body, &details) == nil && details.Code != "" {

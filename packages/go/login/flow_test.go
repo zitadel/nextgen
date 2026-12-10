@@ -29,12 +29,18 @@ type fakeAPI struct {
 	// noHandoff makes the completing submission a terminal step with nobody
 	// signed in, as "no account" ends.
 	noHandoff bool
+	// createStatus, when set, is what POST /flows answers instead of a flow.
+	createStatus int
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
 	f := &fakeAPI{t: t}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/flows", func(w http.ResponseWriter, r *http.Request) {
+		if f.createStatus != 0 {
+			f.errorf(w, f.createStatus, "flow.forbidden_origin", "this origin may not start a flow")
+			return
+		}
 		f.step(w, http.StatusCreated, identifierStep)
 	})
 	mux.HandleFunc("GET /api/v1/flows/{flow_id}", func(w http.ResponseWriter, r *http.Request) {
@@ -206,6 +212,58 @@ func TestFlowErrors(t *testing.T) {
 	_, err = flow.Step(t.Context(), res.ID)
 	assert.EqualError(t, err, "login: get step: flow cookie has expired (flow.cookie_expired)")
 	assert.True(t, Restartable(err))
+}
+
+func TestFlowErrorStatus(t *testing.T) {
+	server := newFakeAPI(t)
+	flow, err := NewFlow(testConfig(server.URL))
+	require.NoError(t, err)
+
+	// An operation that lists the status answers a type named for it and
+	// carries no envelope to read it from.
+	server.createStatus = http.StatusForbidden
+	_, err = flow.Start(t.Context())
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusForbidden, apiErr.Status, "the response type names the status")
+	assert.True(t, ClientError(err), "so a refusal is answered in kind, not as a 502")
+
+	server.createStatus = 0
+	res, err := flow.Start(t.Context())
+	require.NoError(t, err)
+
+	_, err = flow.Submit(t.Context(), res.ID, "nope", nil)
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusBadRequest, apiErr.Status, "a 400 carrying error details, not a step")
+	assert.True(t, ClientError(err))
+
+	_, _, err = flow.Exchange(t.Context(), "hot_stale")
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusBadRequest, apiErr.Status)
+	assert.True(t, ClientError(err))
+
+	// The envelope still wins where the operation does not list the status.
+	server.getStatus = http.StatusInternalServerError
+	_, err = flow.Step(t.Context(), res.ID)
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, http.StatusInternalServerError, apiErr.Status)
+	assert.False(t, ClientError(err), "a 5xx is this server's problem, not the browser's")
+}
+
+func TestRotateTakesTheLiveCookie(t *testing.T) {
+	// The API sets the flow's own cookie first and deletes the ones it
+	// replaced second, on a pivot or over the per-browser limit
+	// (startFlowSetCookies/continueFlowSetCookies). Taking the last would
+	// leave the flow holding an eviction, and so no cookie at all.
+	var f Flow
+	f.rotate([]string{
+		FlowCookieName("flow_2") + "=sealed-2; Path=/; Max-Age=600; Secure; HttpOnly; SameSite=Strict",
+		FlowCookieName("flow_1") + "=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict",
+	})
+
+	assert.Equal(t, FlowCookieName("flow_2"), f.CookieName)
+	assert.Equal(t, "sealed-2", f.Cookie)
+	assert.Equal(t, 600, f.CookieMaxAge)
 }
 
 func TestSubmitCarriesGateProofs(t *testing.T) {
