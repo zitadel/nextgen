@@ -46,7 +46,16 @@ func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttem
 
 func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptParams) (api.GetAuthAttemptRes, error) {
 	scopeCtx, _ := GetScopeContext(ctx)
-	attempt, err := h.authAttemptService.GetByID(ctx, scopeCtx.ProjectID, string(params.AttemptID))
+	attempt, err := h.visibleAuthAttempt(ctx, scopeCtx.ProjectID, string(params.AttemptID))
+	if err != nil {
+		return nil, err
+	}
+	return authAttemptToAPI(attempt), nil
+}
+
+// visibleAuthAttempt reads an attempt the attempt API may act on.
+func (h Handler) visibleAuthAttempt(ctx context.Context, projectID, attemptID string) (*domain.AuthAttempt, error) {
+	attempt, err := h.authAttemptService.GetByID(ctx, projectID, attemptID)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +64,7 @@ func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptPa
 		// attempt-surface resource: it stays invisible here.
 		return nil, domain.ErrAuthAttemptNotFound()
 	}
-	return authAttemptToAPI(attempt), nil
+	return attempt, nil
 }
 
 func (h Handler) CreateAuthAttemptChallenge(ctx context.Context, req *api.IssueChallengeRequest, params api.CreateAuthAttemptChallengeParams) (api.CreateAuthAttemptChallengeRes, error) {
@@ -63,6 +72,9 @@ func (h Handler) CreateAuthAttemptChallenge(ctx context.Context, req *api.IssueC
 
 	challenge, err := challengeRequestToChallenge(req)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := h.visibleAuthAttempt(ctx, scopeCtx.ProjectID, string(params.AttemptID)); err != nil {
 		return nil, err
 	}
 
@@ -87,6 +99,9 @@ func (h Handler) VerifyAuthAttemptChallenge(ctx context.Context, req *api.Verify
 
 	proof, err := verifyRequestToProof(req)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := h.visibleAuthAttempt(ctx, scopeCtx.ProjectID, string(params.AttemptID)); err != nil {
 		return nil, err
 	}
 	attempt, err := h.authAttemptService.VerifyProof(ctx, service.VerifyProofInput{
