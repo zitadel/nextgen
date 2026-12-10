@@ -602,6 +602,11 @@ type Invoker interface {
 	//
 	// Deactivates a team and removes its memberships.
 	//
+	// It also deletes the team's trusted issuer and revokes the delegations granted on that issuer's
+	// assertions (reason `team_deactivated`), and the delegations its owned users hold on other teams they
+	// are removed from (`member_removed`). Each revoked delegation sends an `authz.delegation.revoked`
+	// event.
+	//
 	// The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
 	// `deactivated`. The users whose lifecycle the team owns are deactivated with it.
 	//
@@ -640,14 +645,15 @@ type Invoker interface {
 	DeleteGrant(ctx context.Context, params DeleteGrantParams) (DeleteGrantRes, error)
 	// DeleteTeamMembership invokes deleteTeamMembership operation.
 	//
-	// Removes a user from a team, and revokes the user's grants that are limited to that team.
+	// Removes a user from a team, and revokes the user's grants that are limited to that team and the
+	// user's delegations on the team's trusted issuer (reason `member_removed`).
 	//
 	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
 	// but they no longer carry the team's roles.
 	//
 	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
-	// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
-	// event for each revoked grant.
+	// `204` and changes nothing. A change sends a `team.membership.updated` event, an `authz.revoked`
+	// event for each revoked grant, and an `authz.delegation.revoked` event for each revoked delegation.
 	//
 	// Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 	// which names those projects: add another member to the team with `createTeamMembership`
@@ -797,6 +803,15 @@ type Invoker interface {
 	//
 	// GET /branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetDelegation invokes getDelegation operation.
+	//
+	// Returns a delegation, revoked, expired or not.
+	//
+	// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+	// `delegation.read` scope and the admin role on the project.
+	//
+	// GET /delegations/{delegation_id}
+	GetDelegation(ctx context.Context, params GetDelegationParams) (GetDelegationRes, error)
 	// GetDeployment invokes getDeployment operation.
 	//
 	// Returns one deployment: the release it made live, the origins it made it live on, and whether they
@@ -1127,6 +1142,15 @@ type Invoker interface {
 	//
 	// GET /teams/{team_id}
 	GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error)
+	// GetTeamTrustedIssuer invokes getTeamTrustedIssuer operation.
+	//
+	// Returns the issuer of identity assertions the team trusts.
+	//
+	// A team without one, an unknown or deactivated team included, answers
+	// `404 team.trusted_issuer_not_found`.
+	//
+	// GET /teams/{team_id}/trusted_issuer
+	GetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (GetTeamTrustedIssuerRes, error)
 	// GetUser invokes getUser operation.
 	//
 	// Returns a user by ID, with the attributes its schema defines.
@@ -1680,6 +1704,20 @@ type Invoker interface {
 	//
 	// POST /applications/query
 	QueryApplications(ctx context.Context, request *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
+	// QueryDelegations invokes queryDelegations operation.
+	//
+	// Returns a page of a project's delegations: which client acts for which user, on an identity
+	// assertion of an issuer the project trusts.
+	//
+	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
+	// `user_id`, `client_id`, `team_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
+	// `created_at` or `expires_at` with a comparison.
+	//
+	// Requires the `delegation.read` scope and the admin role on the project.
+	//
+	// POST /delegations/query
+	QueryDelegations(ctx context.Context, request *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error)
 	// QueryGrants invokes queryGrants operation.
 	//
 	// Returns a page of a project's grants.
@@ -1791,6 +1829,18 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/previews/remove
 	RemoveProjectPreview(ctx context.Context, request *RemovePreviewRequest, params RemoveProjectPreviewParams) (RemoveProjectPreviewRes, error)
+	// RevokeDelegation invokes revokeDelegation operation.
+	//
+	// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
+	// token issued under one is refused from its next call after the revoke. It writes
+	// `authz.delegation.revoked` with `reason` `admin_revoked`.
+	//
+	// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+	// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+	// `delegation.delete` scope and the admin role on the project.
+	//
+	// POST /delegations/{delegation_id}/revoke
+	RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (RevokeDelegationRes, error)
 	// RevokeMyConsent invokes revokeMyConsent operation.
 	//
 	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
@@ -2035,6 +2085,29 @@ type Invoker interface {
 	//
 	// POST /search
 	Search(ctx context.Context, request *SearchRequest, params SearchParams) (SearchRes, error)
+	// SetTeamTrustedIssuer invokes setTeamTrustedIssuer operation.
+	//
+	// Trusts an issuer of identity assertions for the team, such as a Claude organization's
+	// `https://identity.anthropic.com/issuers/<id>`.
+	//
+	// This server does not answer the JWT bearer grant yet, so no assertion gets a token today. Once it
+	// does, an agent of that issuer will trade an assertion (ID-JAG) for a token for one of the team's
+	// members at the project's token endpoint, with no consent screen and no refresh token, and each trade
+	// is recorded as a delegation.
+	//
+	// One per team. An issuer is enabled by one team of a project at most: enabling one another team has
+	// enabled answers `409 team.trusted_issuer_taken`. Turning it off, or replacing it, revokes the team's
+	// active delegations (reason `issuer_disabled`). Deactivating the team deletes its trusted issuer and
+	// revokes them (`team_deactivated`); removing a member revokes that member's (`member_removed`).
+	//
+	// It lets people in, so the caller needs to write identity providers on the team's project
+	// (`idp.write`).
+	//
+	// A change sends a `team.trusted_issuer.updated` event, and an `authz.delegation.revoked` event for
+	// each delegation it revokes.
+	//
+	// PUT /teams/{team_id}/trusted_issuer
+	SetTeamTrustedIssuer(ctx context.Context, request *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (SetTeamTrustedIssuerRes, error)
 	// SetUserPassword invokes setUserPassword operation.
 	//
 	// Sets a user's password, hashed with the project's current password hashing policy.
@@ -5987,6 +6060,11 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 //
 // Deactivates a team and removes its memberships.
 //
+// It also deletes the team's trusted issuer and revokes the delegations granted on that issuer's
+// assertions (reason `team_deactivated`), and the delegations its owned users hold on other teams they
+// are removed from (`member_removed`). Each revoked delegation sends an `authz.delegation.revoked`
+// event.
+//
 // The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
 // `deactivated`. The users whose lifecycle the team owns are deactivated with it.
 //
@@ -6311,14 +6389,15 @@ func (c *Client) sendDeleteGrant(ctx context.Context, params DeleteGrantParams) 
 
 // DeleteTeamMembership invokes deleteTeamMembership operation.
 //
-// Removes a user from a team, and revokes the user's grants that are limited to that team.
+// Removes a user from a team, and revokes the user's grants that are limited to that team and the
+// user's delegations on the team's trusted issuer (reason `member_removed`).
 //
 // The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
-// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
-// event for each revoked grant.
+// `204` and changes nothing. A change sends a `team.membership.updated` event, an `authz.revoked`
+// event for each revoked grant, and an `authz.delegation.revoked` event for each revoked delegation.
 //
 // Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 // which names those projects: add another member to the team with `createTeamMembership`
@@ -7813,6 +7892,164 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeGetBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetDelegation invokes getDelegation operation.
+//
+// Returns a delegation, revoked, expired or not.
+//
+// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+// `delegation.read` scope and the admin role on the project.
+//
+// GET /delegations/{delegation_id}
+func (c *Client) GetDelegation(ctx context.Context, params GetDelegationParams) (GetDelegationRes, error) {
+	res, err := c.sendGetDelegation(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetDelegation(ctx context.Context, params GetDelegationParams) (res GetDelegationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getDelegation"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/delegations/{delegation_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetDelegationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/delegations/"
+	{
+		// Encode "delegation_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "delegation_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.DelegationID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetDelegationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetDelegationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -11667,6 +11904,156 @@ func (c *Client) sendGetTeam(ctx context.Context, params GetTeamParams) (res Get
 
 	stage = "DecodeResponse"
 	result, err := decodeGetTeamResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetTeamTrustedIssuer invokes getTeamTrustedIssuer operation.
+//
+// Returns the issuer of identity assertions the team trusts.
+//
+// A team without one, an unknown or deactivated team included, answers
+// `404 team.trusted_issuer_not_found`.
+//
+// GET /teams/{team_id}/trusted_issuer
+func (c *Client) GetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (GetTeamTrustedIssuerRes, error) {
+	res, err := c.sendGetTeamTrustedIssuer(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetTeamTrustedIssuer(ctx context.Context, params GetTeamTrustedIssuerParams) (res GetTeamTrustedIssuerRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getTeamTrustedIssuer"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/teams/{team_id}/trusted_issuer"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetTeamTrustedIssuerOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/teams/"
+	{
+		// Encode "team_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "team_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.TeamID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/trusted_issuer"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetTeamTrustedIssuerOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetTeamTrustedIssuerOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetTeamTrustedIssuerResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -18912,6 +19299,160 @@ func (c *Client) sendQueryApplications(ctx context.Context, request *QueryApplic
 	return result, nil
 }
 
+// QueryDelegations invokes queryDelegations operation.
+//
+// Returns a page of a project's delegations: which client acts for which user, on an identity
+// assertion of an issuer the project trusts.
+//
+// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
+// `user_id`, `client_id`, `team_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
+// `created_at` or `expires_at` with a comparison.
+//
+// Requires the `delegation.read` scope and the admin role on the project.
+//
+// POST /delegations/query
+func (c *Client) QueryDelegations(ctx context.Context, request *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error) {
+	res, err := c.sendQueryDelegations(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendQueryDelegations(ctx context.Context, request *QueryDelegationsRequest, params QueryDelegationsParams) (res QueryDelegationsRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("queryDelegations"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/delegations/query"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, QueryDelegationsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/delegations/query"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeQueryDelegationsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, QueryDelegationsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeQueryDelegationsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // QueryGrants invokes queryGrants operation.
 //
 // Returns a page of a project's grants.
@@ -20305,6 +20846,168 @@ func (c *Client) sendRemoveProjectPreview(ctx context.Context, request *RemovePr
 
 	stage = "DecodeResponse"
 	result, err := decodeRemoveProjectPreviewResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// RevokeDelegation invokes revokeDelegation operation.
+//
+// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
+// token issued under one is refused from its next call after the revoke. It writes
+// `authz.delegation.revoked` with `reason` `admin_revoked`.
+//
+// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+// `delegation.delete` scope and the admin role on the project.
+//
+// POST /delegations/{delegation_id}/revoke
+func (c *Client) RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (RevokeDelegationRes, error) {
+	res, err := c.sendRevokeDelegation(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendRevokeDelegation(ctx context.Context, params RevokeDelegationParams) (res RevokeDelegationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("revokeDelegation"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/delegations/{delegation_id}/revoke"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, RevokeDelegationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/delegations/"
+	{
+		// Encode "delegation_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "delegation_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.DelegationID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/revoke"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, RevokeDelegationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeRevokeDelegationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -22017,6 +22720,182 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 
 	stage = "DecodeResponse"
 	result, err := decodeSearchResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SetTeamTrustedIssuer invokes setTeamTrustedIssuer operation.
+//
+// Trusts an issuer of identity assertions for the team, such as a Claude organization's
+// `https://identity.anthropic.com/issuers/<id>`.
+//
+// This server does not answer the JWT bearer grant yet, so no assertion gets a token today. Once it
+// does, an agent of that issuer will trade an assertion (ID-JAG) for a token for one of the team's
+// members at the project's token endpoint, with no consent screen and no refresh token, and each trade
+// is recorded as a delegation.
+//
+// One per team. An issuer is enabled by one team of a project at most: enabling one another team has
+// enabled answers `409 team.trusted_issuer_taken`. Turning it off, or replacing it, revokes the team's
+// active delegations (reason `issuer_disabled`). Deactivating the team deletes its trusted issuer and
+// revokes them (`team_deactivated`); removing a member revokes that member's (`member_removed`).
+//
+// It lets people in, so the caller needs to write identity providers on the team's project
+// (`idp.write`).
+//
+// A change sends a `team.trusted_issuer.updated` event, and an `authz.delegation.revoked` event for
+// each delegation it revokes.
+//
+// PUT /teams/{team_id}/trusted_issuer
+func (c *Client) SetTeamTrustedIssuer(ctx context.Context, request *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (SetTeamTrustedIssuerRes, error) {
+	res, err := c.sendSetTeamTrustedIssuer(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendSetTeamTrustedIssuer(ctx context.Context, request *SetTeamTrustedIssuerRequest, params SetTeamTrustedIssuerParams) (res SetTeamTrustedIssuerRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("setTeamTrustedIssuer"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/teams/{team_id}/trusted_issuer"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SetTeamTrustedIssuerOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/teams/"
+	{
+		// Encode "team_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "team_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.TeamID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/trusted_issuer"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSetTeamTrustedIssuerRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, SetTeamTrustedIssuerOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, SetTeamTrustedIssuerOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeSetTeamTrustedIssuerResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

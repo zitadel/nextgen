@@ -169,6 +169,7 @@ event's payload equals its `correlation_id`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
+- A delegation of a user's authority: `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
@@ -235,6 +236,11 @@ tracked below.
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
+| `setTeamTrustedIssuer`: a team's trusted issuer of identity assertions was set, replaced, turned on or off | `team.trusted_issuer.updated` | `admin` | `team` | `issuer`, `enabled`, `previous_issuer` (absent on the first) |
+| `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `team_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |
+| `setTeamTrustedIssuer` turning off or replacing an issuer (one event per delegation of the team not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `issuer_disabled` |
+| `deactivateTeam` (one event per delegation of the team not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `team_deactivated` |
+| `deleteTeamMembership` (one event per delegation of the member on the team not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `member_removed` |
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `createUser` with a team, and the personal team a person's first sign-in to the platform creates (`EnsurePersonalTeam`) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`active`) |
 | `DeactivateTeam` and `DeleteUserByID` ending memberships (one event per membership that was not removed already: the team's own and those of the users it deactivates; the deleted user's) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`removed`) |

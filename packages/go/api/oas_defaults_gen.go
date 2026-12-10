@@ -164,6 +164,14 @@ func (s *QueryApplicationsRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *QueryDelegationsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *QueryGrantsRequest) setDefaults() {
 	{
 		val := int(20)
@@ -224,6 +232,14 @@ func (s *SearchRequest) setDefaults() {
 	{
 		val := int(5)
 		s.LimitPerType.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *SetTeamTrustedIssuerRequest) setDefaults() {
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
 	}
 }
 

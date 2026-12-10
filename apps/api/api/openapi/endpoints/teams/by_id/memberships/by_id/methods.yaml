@@ -3,15 +3,17 @@ delete:
   x-zitadel-cli: team member rm
   summary: Delete a team membership
   description: |
-    Removes a user from a team, and revokes the user's grants that are limited to that team.
+    Removes a user from a team, and revokes the user's grants that are limited to that team
+    and the user's delegations on the team's trusted issuer (reason `member_removed`).
 
     The caller needs the `admin` role on the team's project. The user keeps
     their sessions and tokens, but they no longer carry the team's roles.
 
     The request is idempotent. Removing a user who is not a member, or who was
     already removed, answers `204` and changes nothing. A change sends a
-    `team.membership.updated` event, and an `authz.revoked` event for each
-    revoked grant.
+    `team.membership.updated` event, an `authz.revoked` event for each
+    revoked grant, and an `authz.delegation.revoked` event for each revoked
+    delegation.
 
     Removing the last active member of a team that owns a project is refused
     with `409 proj.last_owner`, which names those projects: add another member

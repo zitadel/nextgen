@@ -20,6 +20,9 @@ const (
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
 	EventCategoryPolicy  EventCategory = "policy"
+	// EventCategoryAuthz holds the record of delegated authority: who acts
+	// for whom.
+	EventCategoryAuthz EventCategory = "authz"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -34,6 +37,7 @@ func EventCategories() []EventCategory {
 		EventCategoryEntity,
 		EventCategorySignal,
 		EventCategoryPolicy,
+		EventCategoryAuthz,
 	}
 }
 
@@ -102,10 +106,14 @@ const (
 	// deactivated (ADR 024).
 	EventTypeUserDeactivated EventType = "user.deactivated"
 
-	EventTypeTeamCreated           EventType = "team.created"
-	EventTypeTeamUpdated           EventType = "team.updated"
-	EventTypeTeamDeactivated       EventType = "team.deactivated"
-	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
+	EventTypeTeamCreated              EventType = "team.created"
+	EventTypeTeamUpdated              EventType = "team.updated"
+	EventTypeTeamDeactivated          EventType = "team.deactivated"
+	EventTypeTeamMembershipUpdated    EventType = "team.membership.updated"
+	EventTypeTeamTrustedIssuerUpdated EventType = "team.trusted_issuer.updated"
+
+	// A delegation ended before it expired.
+	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"
