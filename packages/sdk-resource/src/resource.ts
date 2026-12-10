@@ -628,10 +628,7 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
             })
           : await call(`${location}/${encodeURIComponent(decideOptions.decisionId)}`);
       // A resumed decision must be this caller's: another's approval allows nothing here.
-      if (
-        decideOptions.decisionId !== undefined &&
-        (decision.caller?.user_id ?? caller.userId) !== caller.userId
-      ) {
+      if (decideOptions.decisionId !== undefined && !isCallersDecision(decision, caller)) {
         throw new ZitadelDenied(decision.decision_id, "caller");
       }
       switch (decision.status) {
@@ -672,7 +669,7 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
     async readDecision(caller, decisionId) {
       const { location, call } = await decisionCalls("readDecision");
       const decision = await call(`${location}/${encodeURIComponent(decisionId)}`);
-      if ((decision.caller?.user_id ?? caller.userId) !== caller.userId) {
+      if (!isCallersDecision(decision, caller)) {
         return { decisionId: decision.decision_id, status: "denied" };
       }
       return {
@@ -685,6 +682,23 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
       };
     },
   };
+}
+
+/**
+ * Whether a decision was asked for this caller. The decision's user must be the caller's user. A
+ * decision asked without a user (a client acting as itself, whose `sub` is its own client id)
+ * matches only that client acting as itself, so a missing user never matches everyone.
+ */
+function isCallersDecision(decision: DecisionDocument, caller: ZitadelCaller): boolean {
+  const user = decision.caller?.user_id;
+  if (user) {
+    return user === caller.userId;
+  }
+  return (
+    caller.act === undefined &&
+    caller.userId === caller.clientId &&
+    decision.caller?.client_id === caller.clientId
+  );
 }
 
 /**

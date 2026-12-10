@@ -233,6 +233,46 @@ describe("decided", () => {
     ]);
   });
 
+  it("never lets a decision without a user match a user", async () => {
+    const clientOnly = { caller: { client_id: "cli_agent" } };
+    const { zitadel, caller } = setup(
+      decision("allowed", clientOnly),
+      decision("allowed", clientOnly),
+    );
+    await expect(zitadel.readDecision(caller, "dec_1")).resolves.toEqual({
+      decisionId: "dec_1",
+      status: "denied",
+    });
+    const run = vi.fn(async () => 1);
+    await expect(
+      zitadel.decided(caller, "refund.create", {}, run, { decisionId: "dec_1" }),
+    ).rejects.toMatchObject({ reason: "caller" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("matches a decision without a user only to that client acting as itself", async () => {
+    const clientOnly = { caller: { client_id: "cli_agent" } };
+    const { zitadel, caller } = setup(
+      decision("allowed", clientOnly),
+      decision("allowed", clientOnly),
+      decision("allowed", { caller: { user_id: "user_1", client_id: "cli_agent" } }),
+    );
+    const itself = { ...caller, userId: "cli_agent" };
+    await expect(zitadel.readDecision(itself, "dec_1")).resolves.toMatchObject({
+      status: "allowed",
+    });
+    const other = { ...caller, userId: "cli_other", clientId: "cli_other" };
+    await expect(zitadel.readDecision(other, "dec_1")).resolves.toEqual({
+      decisionId: "dec_1",
+      status: "denied",
+    });
+    // A client acting as itself does not match a decision that was asked for a user.
+    await expect(zitadel.readDecision(itself, "dec_1")).resolves.toEqual({
+      decisionId: "dec_1",
+      status: "denied",
+    });
+  });
+
   it("needs the API's client", async () => {
     const project = fakeProject();
     const zitadel = createZitadelResource({

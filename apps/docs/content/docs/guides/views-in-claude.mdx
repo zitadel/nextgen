@@ -1,0 +1,102 @@
+---
+title: See users, events and approvals in Claude
+description: Show a user card, recent events, the "who allowed this?" trace and an approval prompt inside Claude with MCP Apps views, from Zitadel's MCP server and from your own with @zitadel/sdk-resource.
+---
+
+Some answers read better as a picture than as JSON: who a user is, what they did, which agent acts for them and why it was allowed. Zitadel's MCP server ships views for these, and `@zitadel/sdk-resource` ships one for an action that waits for a person's approval. A host that speaks [MCP Apps](https://github.com/modelcontextprotocol/ext-apps), such as Claude, shows a view next to the tool's result. A host that does not shows the result as before.
+
+## Before you start
+
+- **A host with MCP Apps**, such as Claude, connected to Zitadel's MCP server (`/api/v1/mcp`). See [Connect an agent](/docs/guides/connect-an-agent).
+- For the approval view: **your own MCP server built with `@zitadel/sdk-resource/mcp`** and an API whose rules can ask for an approval.
+
+## How a view gets its data
+
+A view is a small HTML page the server serves as a `ui://zitadel/<name>` resource. The host runs it in a sandbox with no network of its own: the view reads through the host, which calls the server's tools with the connection's own credential. So a view sees what the person signed in to the connection may see, and nothing else.
+
+```mermaid
+sequenceDiagram
+  participant P as Support agent (person)
+  participant C as Claude
+  participant V as View (sandboxed)
+  participant Z as Zitadel MCP
+  P->>C: "Show me Dana"
+  C->>Z: getUser
+  Z-->>C: user + _meta.ui.resourceUri
+  C->>V: render ui://zitadel/user with the result
+  V->>C: tools/call listUserTeams, querySessions, listDelegations
+  C->>Z: same calls, connection's credential
+  Z-->>V: results, shown as text
+  V->>C: ui/message "Who allowed this?"
+  C->>Z: getDelegation (shows the trace)
+```
+
+## The views on Zitadel's MCP server
+
+| View | Shown with | What it shows |
+| --- | --- | --- |
+| `ui://zitadel/user` | `getUser` | Status, attributes, teams, passkeys, recent sessions, and the agents acting for the user: the client, since when and how the person allowed it (consent, token exchange or identity assertion). |
+| `ui://zitadel/events` | `listEvents` | The page of events as read. Filtered by `user_id` or `actor_id`, the user's recent events, both what they did and what concerns them, newest first. |
+| `ui://zitadel/who-allowed` | `getDelegation` | The chain behind an agent's act: the delegation and its parents, the decisions made under it with their rule and context, and each approval with who approved and how. |
+
+Ask in plain words, such as "show me Dana's recent events" or "who allowed the support agent to refund order 2?". The agent calls the read, and the host shows the view. Leave `fields` out of these reads: a view reads what it needs itself.
+
+### What a view may call
+
+A view only reads. Every tool declares `_meta.ui.visibility`:
+
+- Reads that return no credential: `["model", "app"]`, so the model and views may call them.
+- Every tool that creates, changes or deletes, and every read that returns a credential: `["model"]`, so only the model may call them. The host enforces this.
+
+A button that would change something, such as ending a delegation in the who-allowed view, does not call the tool. It puts a request in the chat (`ui/message`), and the agent asks the person to confirm as for any other write.
+
+Everything a view shows from the project is set as text, never parsed as HTML, so a display name or event payload cannot add markup or script.
+
+## Show the approval view from your own server
+
+When a rule asks a person to approve an action, `decided` throws `ZitadelApprovalPending`, and the tool `zitadelMcp` makes answers with the approval link. Add `_meta: mcp.approvalView` to the tool, and a host with MCP Apps shows the approval view beside that answer:
+
+```ts title="lib/mcp.ts"
+server.registerTool(
+  "refund_order",
+  {
+    description: "Refund an order. To resume one that waited for approval, pass its decision_id.",
+    inputSchema: z.object({ order_id: z.string(), decision_id: z.string().optional() }),
+    _meta: mcp.approvalView,
+  },
+  mcp.tool({ scope: "refunds.write" }, async ({ order_id, decision_id }, ctx) => {
+    const refund = await zitadel.decided(
+      mcp.caller(ctx),
+      "refund.create",
+      { order_id },
+      () => payments.refund(order_id),
+      decision_id ? { decisionId: decision_id } : {},
+    );
+    return { content: [{ type: "text", text: JSON.stringify(refund) }] };
+  }),
+);
+```
+
+MCP Apps links a view to a tool, not to one result, so the line goes on the tool. Its other results show as before. `handler` serves the view (`ui://zitadel/approval`) and an app-only tool, `zitadel_approval_status`, which reads the decision for the same caller and runs nothing.
+
+The view shows the action and its context, the rule, how many approvals it needs and the expiry. **Approve in browser** opens the approval page, where the approver confirms with a passkey; a view never asks for one. The view follows the decision, and once it is allowed it tells the agent to call the tool again with the `decision_id`, which runs the action once.
+
+```mermaid
+sequenceDiagram
+  participant C as Claude
+  participant S as Shop MCP
+  participant Z as Zitadel
+  participant A as Approver
+  C->>S: refund_order(order 2)
+  S->>Z: decide refund.create
+  Z-->>S: ask (decision, approval URL)
+  S-->>C: pending + structuredContent.approval
+  C->>C: show ui://zitadel/approval
+  A->>Z: approve with passkey (approval page)
+  C->>S: zitadel_approval_status (view polls)
+  S-->>C: allowed
+  C->>S: refund_order(order 2, decision_id)
+  S->>Z: resume decision, run once
+```
+
+The pending result keeps its text for the agent and adds `structuredContent.approval`: `decision_id`, `url`, `status`, `action`, `context`, `rule`, `required`, `given` and `expires_at`. `readDecision(caller, decisionId)` reads the same state in your own code. It answers only for the caller the decision was asked for, and any other decision reads as `denied`.

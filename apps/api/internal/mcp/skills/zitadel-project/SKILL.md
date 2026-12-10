@@ -61,6 +61,19 @@ Other skills of this server:
   reads: anything it offers to change comes back to you as the person's
   message, and you confirm it as any other write.
 
+  ```mermaid
+  sequenceDiagram
+    participant C as Claude
+    participant V as View (sandboxed)
+    participant Z as Zitadel MCP
+    C->>Z: getUser
+    Z-->>C: user + _meta.ui.resourceUri
+    C->>V: render ui://zitadel/user
+    V->>C: tools/call (reads only)
+    C->>Z: same call, the connection's credential
+    V->>C: ui/message (a change the person asks for)
+  ```
+
 ## Find out where you are
 
 1. Signed in as a person: `getMyUser` says who they are, `listMyProjects`

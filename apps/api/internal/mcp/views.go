@@ -45,9 +45,9 @@ var views = []view{
 		linkedFrom:  "getUser",
 	},
 	{
-		name:        "user-events",
-		title:       "Recent events",
-		description: "A user's recent events, newest first, as actor and as subject; any other page of events as it was read.",
+		name:        "events",
+		title:       "Events",
+		description: "Any page of events as it was read; filtered by a user, that user's recent events, newest first, as actor and as subject.",
 		linkedFrom:  "listEvents",
 	},
 	{
