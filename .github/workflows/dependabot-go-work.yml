@@ -32,19 +32,15 @@ jobs:
     if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && startsWith(github.head_ref, 'dependabot/go_modules/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Dependabot's branch changes go.mod and go.sum files only, so the scripts
+    # that run here are the ones on main. The steps
+    # that read those files never hold a write token: it is minted after them,
+    # and only when there is a fix to push.
     steps:
-      - name: Generate release app token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.head_ref }}
-          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
 
       - uses: actions/setup-go@v7
         with:
@@ -58,9 +54,11 @@ jobs:
 
       - run: node scripts/check-go-work.mjs --fix
 
-      - name: Push the fix
+      # Stage only what the fix may change, so nothing else reaches the push.
+      - name: Commit the fix
+        id: commit
         run: |
-          git add -A
+          git add -- go.work.sum ':(glob)**/go.mod' ':(glob)**/go.sum'
           if git diff --cached --quiet; then
             echo "Every go.mod already selects the workspace's versions."
             exit 0
@@ -69,4 +67,20 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "build(deps): raise each go.mod to the workspace's versions" \
             -m "Ran \`node scripts/check-go-work.mjs --fix\`."
-          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release app token
+        if: ${{ steps.commit.outputs.changed == 'true' }}
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Push the fix
+        if: ${{ steps.commit.outputs.changed == 'true' }}
+        env:
+          TOKEN: ${{ steps.app-token.outputs.token }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${HEAD_REF}"
