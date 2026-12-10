@@ -149,11 +149,17 @@ export async function verifyEvents(
   if (!(await crypto.subtle.verify("HMAC", key, mac, encoder.encode(`${timestamp}.${body}`)))) {
     throw new ZitadelInvalidSignature("the delivery's signature does not match");
   }
-  const delivery = JSON.parse(body) as { events?: unknown };
-  if (!Array.isArray(delivery.events)) {
+  let delivery: { events?: unknown } | null;
+  try {
+    delivery = JSON.parse(body) as { events?: unknown } | null;
+  } catch {
+    throw new ZitadelInvalidSignature("the delivery is not JSON");
+  }
+  const events = delivery?.events;
+  if (!Array.isArray(events)) {
     throw new ZitadelInvalidSignature("the delivery holds no events");
   }
-  return delivery.events.map((raw: Record<string, unknown>) => {
+  return events.map((raw: Record<string, unknown>) => {
     const text = (key: string): string | undefined =>
       typeof raw[key] === "string" && raw[key] !== "" ? (raw[key] as string) : undefined;
     const correlationId = text("correlation_id");

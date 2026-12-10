@@ -82,6 +82,22 @@ describe("verifyEvents", () => {
     );
   });
 
+  it.each([
+    ["is not JSON", "not json"],
+    ["holds no events", "null"],
+  ])("refuses a signed delivery that %s", async (_, raw) => {
+    const at = Math.floor(Date.now() / 1000);
+    const mac = createHmac("sha256", SECRET).update(`${at}.${raw}`).digest("hex");
+    const request = new Request("https://shop.test/zitadel/events", {
+      method: "POST",
+      headers: { "zitadel-signature": `t=${at},v1=${mac}` },
+      body: raw,
+    });
+    await expect(resource().verifyEvents(request, { secret: SECRET })).rejects.toBeInstanceOf(
+      ZitadelInvalidSignature,
+    );
+  });
+
   it("takes an older signature within a wider tolerance", async () => {
     const request = delivery([closed], { at: Math.floor(Date.now() / 1000) - 600 });
     await expect(
