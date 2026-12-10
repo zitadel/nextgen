@@ -103,7 +103,11 @@ const zitadel = (() => {
         (typeof error === "object" && (error?.detail || error?.message || error?.title)) ||
         data?.message ||
         "the call was refused";
-      throw new Error(String(message));
+      const refused = new Error(String(message));
+      // The HTTP status the API answered with, so a view can tell a role it
+      // lacks (403) from a failure.
+      refused.status = data?.status;
+      throw refused;
     }
     return data;
   };

@@ -72,7 +72,7 @@ var handlers = new Map();
 var nextId = 1;
 var context = {};
 var approval = null;
-var polling = 0;
+var polling = 0; // the pending check's timer, 0 when none
 var told = false;
 
 function post(message) { window.parent.postMessage(message, "*"); }
@@ -179,29 +179,48 @@ function render() {
   );
 }
 
+// follow watches the decision until it is answered or lapses, then tells the
+// agent in the chat, so the person need not: once allowed, to call the tool
+// again with the decision id (it runs once); otherwise, not to retry. It asks
+// every 3 seconds for the first two minutes, then every 15 seconds, and stops
+// when the approval expires (or after a day, if it names no expiry).
 function follow() {
   if (polling) return;
-  var tries = 0;
-  polling = setInterval(function () {
-    tries++;
-    if (tries > 120) { clearInterval(polling); polling = 0; return; }
+  var started = Date.now();
+  var until = Date.parse(approval.expires_at || "") || started + 24 * 3600 * 1000;
+  function next() {
+    var now = Date.now();
+    if (now > until + 60000) { polling = 0; return; }
+    polling = setTimeout(check, now - started < 120000 ? 3000 : 15000);
+  }
+  function check() {
     request("tools/call", { name: "${approvalStatusTool}", arguments: { decision_id: approval.decision_id } }).then(function (result) {
       var state = result && result.structuredContent;
-      if (!state || result.isError) return;
+      if (!state || result.isError) return next();
       approval.status = state.status;
       if (state.given !== undefined) approval.given = state.given;
       if (state.required !== undefined) approval.required = state.required;
       render();
-      if (state.status !== "pending") {
-        clearInterval(polling);
-        polling = 0;
-      }
-      if (state.status === "allowed" && !told) {
-        told = true;
-        request("ui/message", { role: "user", content: [{ type: "text", text: "The approval for " + (approval.action || "the action") + " was granted. Call " + toolName() + " again with decision_id " + approval.decision_id + "." }] });
-      }
-    }).catch(function () {});
-  }, 3000);
+      if (state.status === "pending") return next();
+      polling = 0;
+      tell(state.status);
+    }).catch(next);
+  }
+  next();
+}
+
+// tell says the outcome in the chat once. An action that already ran
+// (succeeded, failed) needs nothing more from the agent.
+function tell(status) {
+  if (told || status === "succeeded" || status === "failed") return;
+  told = true;
+  var action = approval.action || "the action";
+  var tool = toolName();
+  var again = tool === "the tool" ? "Call the tool that asked for it again" : "Call " + tool + " again";
+  var text = status === "allowed" || status === "unknown"
+    ? "The approval for " + action + " was granted. " + again + " with decision_id " + approval.decision_id + "; it runs once."
+    : "The approval for " + action + " was " + (status === "expired" ? "not given in time" : "declined") + ". Do not retry it; tell me what happened.";
+  request("ui/message", { role: "user", content: [{ type: "text", text: text }] }).catch(function () {});
 }
 
 handlers.set("ui/notifications/host-context-changed", applyContext);
