@@ -35,6 +35,7 @@ type Handler struct {
 	claimService          service.ClaimService
 	grantService          *service.GrantService
 	invitationService     *service.InvitationService
+	destinationService    *service.DestinationService
 	consentService        service.ConsentService
 	variableService       service.VariableService
 	// personalAccessTokens serves the /users/me/personal_access_tokens

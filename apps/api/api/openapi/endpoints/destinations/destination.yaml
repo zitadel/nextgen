@@ -1,0 +1,31 @@
+title: Destination
+type: object
+description: |
+  A destination sends every event of its project to the customer's own
+  system, from the time it was created on.
+required:
+  - id
+  - name
+  - type
+  - url
+  - created_at
+  - delivery
+properties:
+  id:
+    $ref: ../../components/schemas/destination-id.yaml
+  name:
+    type: string
+    description: The destination's name, unique in the project.
+    example: siem
+  type:
+    $ref: destination-type.yaml
+  url:
+    type: string
+    description: Where events are sent.
+    example: https://siem.example.com/zitadel
+  created_at:
+    type: string
+    format: date-time
+    description: When the destination was created; it is sent the events from then on.
+  delivery:
+    $ref: destination-delivery.yaml

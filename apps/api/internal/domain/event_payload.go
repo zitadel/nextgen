@@ -644,3 +644,11 @@ func applicationClientIDs(clients []*ApplicationClient) []string {
 	}
 	return ids
 }
+
+// DestinationPayload is the record of a destination created or deleted: its
+// name, how it receives events and where. The signing secret never appears.
+type DestinationPayload struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+	URL  string `json:"url"`
+}

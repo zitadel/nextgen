@@ -1,0 +1,9 @@
+title: DestinationType
+type: string
+description: |
+  How the destination receives events. `webhook` is a signed `POST` of
+  `{ "events": [ ... ] }`; `otlp` is one OTLP/HTTP log record per event,
+  sent as JSON.
+enum:
+  - webhook
+  - otlp

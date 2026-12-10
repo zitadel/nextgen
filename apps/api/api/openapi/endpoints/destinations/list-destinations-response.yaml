@@ -1,0 +1,17 @@
+title: ListDestinationsResponse
+description: A page of a project's destinations, oldest first.
+type: object
+required:
+  - destinations
+properties:
+  destinations:
+    type: array
+    items:
+      $ref: destination.yaml
+  next_page_token:
+    description: |
+      Token to pass as `page_token` in the next request to fetch the following page.
+      Absent when there are no more results.
+    oneOf:
+      - $ref: ../../components/schemas/page-token.yaml
+      - type: 'null'

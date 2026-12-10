@@ -274,6 +274,26 @@ type Handler interface {
 	//
 	// POST /deployments
 	CreateDeployment(ctx context.Context, req *CreateDeploymentRequest, params CreateDeploymentParams) (CreateDeploymentRes, error)
+	// CreateDestination implements createDestination operation.
+	//
+	// Creates a destination that sends every event of the project to your own system, from now on, as a
+	// signed webhook or over OTLP/HTTP.
+	//
+	// A `webhook` destination is sent `POST` requests of `{ "events": [ ... ] }`, each event in the shape
+	// `getEvent` (`GET /events/{event_id}`) answers, in order and at least once: a receiver drops an event
+	// `id` it has seen. Each request carries a `Zitadel-Signature: t=<unix>,v1=<hex>` header, the hex
+	// HMAC-SHA256 of `<t>.<body>` with the `signing_secret`, which only this response holds. Answer `2xx`
+	// to take the batch; anything else is retried, backing off from 5 seconds to 10 minutes, and a
+	// destination that has failed for 24 hours is paused (`getDestination` says so).
+	//
+	// An `otlp` destination is sent one OTLP/HTTP log record per event, as JSON, to the `url` you give
+	// (the collector's `/v1/logs`): the envelope as attributes and the event as the body.
+	//
+	// Creating a destination lets the project's events out, so it needs the project `admin` role. A
+	// project holds at most 10. Records a `destination.created` event.
+	//
+	// POST /destinations
+	CreateDestination(ctx context.Context, req *CreateDestinationRequest, params CreateDestinationParams) (CreateDestinationRes, error)
 	// CreateFlow implements createFlow operation.
 	//
 	// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
@@ -619,6 +639,13 @@ type Handler interface {
 	//
 	// DELETE /teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// DeleteDestination implements deleteDestination operation.
+	//
+	// Deletes a destination; nothing more is sent to it. A delivery already under way may still arrive.
+	// Records a `destination.deleted` event. Needs the project `admin` role.
+	//
+	// DELETE /destinations/{destination_id}
+	DeleteDestination(ctx context.Context, params DeleteDestinationParams) (DeleteDestinationRes, error)
 	// DeleteGrant implements deleteGrant operation.
 	//
 	// Revokes a grant this API manages and emits `authz.revoked`.
@@ -806,6 +833,13 @@ type Handler interface {
 	//
 	// GET /deployments/{deployment_id}
 	GetDeployment(ctx context.Context, params GetDeploymentParams) (GetDeploymentRes, error)
+	// GetDestination implements getDestination operation.
+	//
+	// Returns one destination and where its delivery stands: the last event delivered, the last error, and
+	// whether it is failing or paused. The signing secret never appears.
+	//
+	// GET /destinations/{destination_id}
+	GetDestination(ctx context.Context, params GetDestinationParams) (GetDestinationRes, error)
 	// GetEvent implements getEvent operation.
 	//
 	// Returns one event of a project by its ID. Requires `events.read`.
@@ -1209,6 +1243,13 @@ type Handler interface {
 	//
 	// GET /deployments
 	ListDeployments(ctx context.Context, params ListDeploymentsParams) (ListDeploymentsRes, error)
+	// ListDestinations implements listDestinations operation.
+	//
+	// Lists the project's destinations, oldest first, each with where its delivery stands, paginated with
+	// `limit` and `page_token`. The signing secret never appears.
+	//
+	// GET /destinations
+	ListDestinations(ctx context.Context, params ListDestinationsParams) (ListDestinationsRes, error)
 	// ListEvents implements listEvents operation.
 	//
 	// Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires

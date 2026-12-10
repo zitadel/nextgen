@@ -137,6 +137,10 @@ type CreateDeploymentRes interface {
 	createDeploymentRes()
 }
 
+type CreateDestinationRes interface {
+	createDestinationRes()
+}
+
 type CreateFlowRes interface {
 	createFlowRes()
 }
@@ -189,6 +193,10 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
+type DeleteDestinationRes interface {
+	deleteDestinationRes()
+}
+
 type DeleteGrantRes interface {
 	deleteGrantRes()
 }
@@ -207,6 +215,14 @@ type DeleteVariableRes interface {
 
 type DeploymentCreatedRes interface {
 	deploymentCreatedRes()
+}
+
+type DestinationCreatedRes interface {
+	destinationCreatedRes()
+}
+
+type DestinationDeletedRes interface {
+	destinationDeletedRes()
 }
 
 type EvaluatePolicyRes interface {
@@ -255,6 +271,10 @@ type GetBrandingRes interface {
 
 type GetDeploymentRes interface {
 	getDeploymentRes()
+}
+
+type GetDestinationRes interface {
+	getDestinationRes()
 }
 
 type GetEventRes interface {
@@ -407,6 +427,10 @@ type ListDeploymentVariablesRes interface {
 
 type ListDeploymentsRes interface {
 	listDeploymentsRes()
+}
+
+type ListDestinationsRes interface {
+	listDestinationsRes()
 }
 
 type ListEventsRes interface {

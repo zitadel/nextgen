@@ -4,8 +4,9 @@ description: >-
   Work with a Zitadel project through this MCP server's tools alone: find out
   who you act as and which projects you can act on, create a project, change
   how its users sign in (the login config, live at once), find out why a user
-  could not sign in, count what happened for a dashboard, invite people, and
-  know where an app's sign-in is built. Use it for any task about a Zitadel
+  could not sign in, count what happened for a dashboard, send the project's
+  events to the customer's own systems, invite people, and know where an
+  app's sign-in is built. Use it for any task about a Zitadel
   project this server answers for.
 ---
 
@@ -44,7 +45,8 @@ Other skills of this server:
   client cannot ask, the call is refused and nothing is sent.
 - **A credential in an answer goes to the user.** `createProject` answers
   with the project's secret, `createInvitation` with a link that gives a role
-  to whoever opens it, `rotateApplicationClientSecret` with a client secret.
+  to whoever opens it, `rotateApplicationClientSecret` with a client secret,
+  `createDestination` with a webhook's signing secret.
   Write a project secret only into the app's own secret store, such as
   `.env.local` that git ignores; never into a file that is committed, an
   issue or a chat.
@@ -150,6 +152,38 @@ Give `created_after` for a window. `truncated: true` says more events match
 than it read: narrow the window or raise `max_events`. To show the user a
 chart, build it from the counts; never ask for the events themselves to
 count them.
+
+## Send the project's events to the customer's own systems
+
+A destination sends every event of the project, from the moment it is
+created, to a URL the customer runs: a SIEM, a log pipeline, their own
+service. Creating one lets data out of the project, so it needs the
+project's `admin` role; confirm with the user first.
+
+1. `createDestination` with `name`, `type` and `url`:
+   - `webhook`: a signed `POST` of `{ "events": [ ... ] }`, each event in
+     the shape `getEvent` answers. The answer's `signing_secret` is shown
+     only there: hand it to whoever runs the receiver, for their secret
+     store. The receiver checks `Zitadel-Signature: t=<unix>,v1=<hex>` as
+     the hex HMAC-SHA256 of `<t>.<body>` with that secret, refuses a `t`
+     older than 5 minutes, answers `2xx` to take the batch, and drops an
+     event `id` it has seen: delivery is at least once.
+   - `otlp`: one OTLP/HTTP log record per event, as JSON, to the
+     collector's logs URL (`https://collector.example.com/v1/logs`). The
+     event's envelope is the record's attributes (`zitadel.event.<field>`),
+     its payload the body.
+   - The URL is `https`; `http` only on `localhost`.
+2. Events arrive in order, within seconds. A receiver that fails is retried
+   from the same event, waiting from 5 seconds up to 10 minutes between
+   tries.
+3. `getDestination` says where delivery stands: `delivery.status` is
+   `delivering`, `failing` or `paused`, with `last_event_id`,
+   `last_delivered_at`, `last_error` and `next_attempt_at`. A destination
+   that failed for 24 hours is `paused` and sent nothing more: fix the
+   receiver, then `deleteDestination` and `createDestination` again, which
+   starts from the time of the new one.
+
+A project holds at most 10 destinations, each name once.
 
 ## Invite a person, or create a user
 
