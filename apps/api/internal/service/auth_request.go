@@ -263,7 +263,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		if err != nil {
 			return err
 		}
-		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID, delegation)
+		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID, "authorization_code", delegation)
 	}); err != nil {
 		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
 			return IssuedTokens{}, domain.ErrUnavailable().WithParent(err)

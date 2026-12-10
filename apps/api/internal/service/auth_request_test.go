@@ -602,10 +602,10 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			if request.Resource != "" {
 				want["aud"] = []any{request.Resource}
 			}
-			wantPayload := `{"client_id":"shop"}`
+			wantPayload := `{"client_id":"shop","grant_type":"authorization_code"}`
 			if len(request.Scopes) > 0 {
 				want["scope"] = "read write"
-				wantPayload = `{"client_id":"shop","scopes":["read","write"]}`
+				wantPayload = `{"client_id":"shop","grant_type":"authorization_code","scopes":["read","write"]}`
 			}
 			assert.Equal(t, want, claims, "no nbf, sid on every token of a session, and scope only with stored scopes")
 

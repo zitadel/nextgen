@@ -107,7 +107,7 @@ func (s *agentTokenService) ClientCredentials(ctx context.Context, input ClientC
 		if err != nil {
 			return err
 		}
-		return emitAuthTokenIssued(ctx, stmts, input.ProjectID, tokenID, nil, nil, issued.Scopes, input.ClientID, nil)
+		return emitAuthTokenIssued(ctx, stmts, input.ProjectID, tokenID, nil, nil, issued.Scopes, input.ClientID, "client_credentials", nil)
 	})
 	if err != nil {
 		return IssuedTokens{}, agentTokenError(err, "failed to issue the client's token")
@@ -228,7 +228,7 @@ func (s *agentTokenService) Exchange(ctx context.Context, input TokenExchangeInp
 			DelegationID:   delegation.ID,
 			Grantor:        delegation.Grantor,
 			DelegationType: delegation.Type.EventDelegationType(),
-			Payload:        domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: input.ClientID},
+			Payload:        domain.AuthTokenIssuedPayload{Scopes: scopes, ClientID: input.ClientID, GrantType: "urn:ietf:params:oauth:grant-type:token-exchange"},
 		})
 	})
 	if err != nil {

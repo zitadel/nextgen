@@ -175,3 +175,31 @@ approvers and the flow.
    `invalid_target` at sign-in means the client asked for a `resource` that
    is not the `identifier`, and `invalid_scope` a scope the API does not
    define.
+
+## 5. Let an agent act for the user
+
+A backend agent of the same app (a support agent, say) gets its own
+token from the issuer's `token_endpoint`, `<issuer>/token`, with a
+confidential client of the same application:
+
+- **As itself**: give the client `"grant_types": ["client_credentials"]`
+  and post `grant_type=client_credentials`, `resource=<identifier>`,
+  `scope=<scopes>` with HTTP Basic. The token's `sub` is the client; use it
+  for work that belongs to nobody.
+- **For the signed-in user**: give it
+  `urn:ietf:params:oauth:grant-type:token-exchange` and post that
+  `grant_type` with `subject_token=<the user's access token>`,
+  `subject_token_type=urn:ietf:params:oauth:token-type:access_token`,
+  `resource` and `scope`. The user's token must come from a client of the
+  same application, through the code flow; its scopes cap the new one. The
+  new token has `sub` = the user, `act.sub` = the agent's client, and a
+  `delegation_id`; it ends with the user's session. In a tool,
+  `caller.act` names the agent and `caller.userId` the user.
+
+Every token for a user stands under a delegation. `listDelegations`
+(filter by `user_id`, `client_id`, `type`, `active`) shows them;
+`revokeDelegation` ends one, its children and every token under them.
+Confirm with the user before revoking. `skill://zitadel-who-allowed/SKILL.md`
+traces an action back to its delegation. For Claude signing a company's
+people in without a sign-in page (Enterprise Managed Auth), read
+`skill://zitadel-team-sso/SKILL.md`.

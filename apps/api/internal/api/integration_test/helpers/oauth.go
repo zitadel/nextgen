@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -55,6 +56,16 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			IssuerKeys:  oauth.NewIssuerKeys(h.EnsureAssertionIssuer(t).Client()),
 			SigningKeys: h.EnsureKeyService(t),
 			JWKSMaxAge:  5 * time.Minute,
+			// The platform issuer signs for the API and the MCP endpoint,
+			// by the identifiers the security handler takes, and an
+			// identity assertion gets a token for the endpoint alone.
+			PlatformAPI: &oauth.ProtectedAPI{
+				Identifiers:    []string{APIAudience, EndpointAudience},
+				Narrowed:       []string{EndpointAudience},
+				Scopes:         api.DeclaredScopes,
+				Asserted:       EndpointAudience,
+				AssertedScopes: api.PersonScopes,
+			},
 			// Every approval is a fresh sign-in.
 			ApprovalClientID: ApprovalPageClientID(),
 		})

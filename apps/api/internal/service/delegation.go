@@ -247,6 +247,7 @@ func emitDelegationCreated(ctx context.Context, stmts AllStatements, delegation 
 		Resource:  delegation.Resource,
 		Scopes:    nonNilScopes(delegation.Scopes),
 		ParentID:  delegation.ParentID,
+		Issuer:    delegation.Issuer,
 		ExpiresAt: delegation.ExpiresAt,
 	})
 }

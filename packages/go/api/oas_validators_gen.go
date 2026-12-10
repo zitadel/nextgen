@@ -4215,6 +4215,24 @@ func (s *AuthTokenIssuedPayload) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.GrantType.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "grant_type",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Type.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -4236,6 +4254,23 @@ func (s *AuthTokenIssuedPayload) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s AuthTokenIssuedPayloadGrantType) Validate() error {
+	switch s {
+	case "authorization_code":
+		return nil
+	case "refresh_token":
+		return nil
+	case "client_credentials":
+		return nil
+	case "urn:ietf:params:oauth:grant-type:token-exchange":
+		return nil
+	case "urn:ietf:params:oauth:grant-type:jwt-bearer":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s AuthTokenIssuedPayloadType) Validate() error {
@@ -5593,6 +5628,8 @@ func (s AuthzDelegationCreatedPayloadType) Validate() error {
 	case "consent":
 		return nil
 	case "exchange":
+		return nil
+	case "id_jag":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

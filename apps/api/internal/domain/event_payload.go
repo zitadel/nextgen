@@ -118,6 +118,9 @@ type AuthTokenIssuedPayload struct {
 	// ClientID is the client an authorization code or a refresh token was
 	// exchanged by; empty for every other token.
 	ClientID string `json:"client_id,omitempty"`
+	// GrantType is the OAuth grant the access token was issued on; empty
+	// for a session's token, a refresh token and a personal access token.
+	GrantType string `json:"grant_type,omitempty"`
 	// Type is the kind of token, for a personal access token only
 	// ("personal_access_token", ADR 095 §6).
 	Type string `json:"type,omitempty"`
@@ -661,11 +664,14 @@ type DestinationPayload struct {
 // envelope names the user acted for (`user_id`), who acts (`client_id`),
 // the delegation (`delegation_id`, also the entity) and its grantor.
 type AuthzDelegationCreatedPayload struct {
-	Type      DelegationType `json:"type"`
-	Resource  string         `json:"resource,omitempty"`
-	Scopes    []string       `json:"scopes"`
-	ParentID  string         `json:"parent_id,omitempty"`
-	ExpiresAt time.Time      `json:"expires_at"`
+	Type     DelegationType `json:"type"`
+	Resource string         `json:"resource,omitempty"`
+	Scopes   []string       `json:"scopes"`
+	ParentID string         `json:"parent_id,omitempty"`
+	// Issuer is the issuer of the identity assertion an id_jag delegation
+	// was granted on.
+	Issuer    string    `json:"issuer,omitempty"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 // AuthzDelegationRevokedPayload is the authz.delegation.revoked payload:

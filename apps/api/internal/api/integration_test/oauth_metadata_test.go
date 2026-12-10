@@ -117,8 +117,12 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 		// A customer project's agents get tokens too, and trade identity
 		// assertions for them (agent-authority.md §2, §10).
 		grantTypes = append(grantTypes, "client_credentials", "urn:ietf:params:oauth:grant-type:token-exchange", "urn:ietf:params:oauth:grant-type:jwt-bearer")
-		assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])
+	} else {
+		// The platform's people reach Zitadel's MCP endpoint on an identity
+		// assertion of their team's trusted issuer (agent-authority.md §2).
+		grantTypes = append(grantTypes, "urn:ietf:params:oauth:grant-type:jwt-bearer")
 	}
+	assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])
 	assert.Equal(t, grantTypes, doc["grant_types_supported"])
 	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])
 	assert.Contains(t, doc["scopes_supported"], "offline_access", "a client asks for a refresh token only when the document lists the scope")
