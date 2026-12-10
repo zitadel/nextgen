@@ -4775,7 +4775,9 @@ type ApplicationVouch struct {
 	// email another user holds answers `409` `vouch.email_taken`.
 	Create OptApplicationVouchCreate `json:"create"`
 	// The user schema, by its `objectType`, that a created user follows. Leave it out for the schema the
-	// sign-in flow runs on.
+	// sign-in flow runs on. The login config must pin it: a schema of the project the change does not
+	// carry is pinned at its newest revision, and one the project does not have makes `applyLoginConfig`
+	// answer `400` `release.unresolved_reference`.
 	Schema OptString `json:"schema"`
 }
 

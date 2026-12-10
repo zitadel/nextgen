@@ -246,8 +246,10 @@ sequenceDiagram
    its `confidential` clients that may vouch), `create` (`auto` creates a
    user the app vouches for with no link yet; `link_only` signs in only
    users already linked, and answers `404 vouch.user_unknown` otherwise),
-   optionally `schema` (the user schema a created user follows; the
-   flow's by default). Only an application of the login config vouches.
+   optionally `schema` (the `objectType` of a user schema of the project
+   that a created user follows; the flow's by default; one the project does
+   not have is refused with `400 release.unresolved_reference`). Only an
+   application of the login config vouches.
 2. In the app's server, give the SDK's sign-in proxy a `vouch` callback
    that returns the app's signed-in user, `{ id, email?, name? }`, or
    `null`, and the vouching client's credentials, `clientId` and
