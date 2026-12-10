@@ -15,6 +15,7 @@ content:
         - $ref: '../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/proj-last_owner.yaml'
+        - $ref: '../../../components/schemas/errors/rel-not_found.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../components/schemas/errors/att-sso_state_invalid.yaml'
         - $ref: '../../../components/schemas/errors/unavailable.yaml'
@@ -43,6 +44,7 @@ content:
           internal: '../../../components/schemas/errors/internal.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           proj.last_owner: '../../../components/schemas/errors/proj-last_owner.yaml'
+          rel.not_found: '../../../components/schemas/errors/rel-not_found.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
           att.sso_state_invalid: '../../../components/schemas/errors/att-sso_state_invalid.yaml'
           unavailable: '../../../components/schemas/errors/unavailable.yaml'
@@ -80,6 +82,8 @@ content:
         $ref: '../../../components/examples/errors/not_implemented.yaml'
       proj.last_owner:
         $ref: '../../../components/examples/errors/proj-last_owner.yaml'
+      rel.not_found:
+        $ref: '../../../components/examples/errors/rel-not_found.yaml'
       req.invalid:
         $ref: '../../../components/examples/errors/req-invalid.yaml'
       att.sso_state_invalid:
