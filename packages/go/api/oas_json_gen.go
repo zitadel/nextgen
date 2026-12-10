@@ -48166,44 +48166,44 @@ func (s *DelegationID) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes DelegationSortingField as json.
-func (s DelegationSortingField) Encode(e *jx.Encoder) {
+// Encode encodes DelegationSortField as json.
+func (s DelegationSortField) Encode(e *jx.Encoder) {
 	e.Str(string(s))
 }
 
-// Decode decodes DelegationSortingField from json.
-func (s *DelegationSortingField) Decode(d *jx.Decoder) error {
+// Decode decodes DelegationSortField from json.
+func (s *DelegationSortField) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode DelegationSortingField to nil")
+		return errors.New("invalid: unable to decode DelegationSortField to nil")
 	}
 	v, err := d.StrBytes()
 	if err != nil {
 		return err
 	}
 	// Try to use constant string.
-	switch DelegationSortingField(v) {
-	case DelegationSortingFieldCreatedAt:
-		*s = DelegationSortingFieldCreatedAt
-	case DelegationSortingFieldExpiresAt:
-		*s = DelegationSortingFieldExpiresAt
-	case DelegationSortingFieldID:
-		*s = DelegationSortingFieldID
+	switch DelegationSortField(v) {
+	case DelegationSortFieldCreatedAt:
+		*s = DelegationSortFieldCreatedAt
+	case DelegationSortFieldExpiresAt:
+		*s = DelegationSortFieldExpiresAt
+	case DelegationSortFieldID:
+		*s = DelegationSortFieldID
 	default:
-		*s = DelegationSortingField(v)
+		*s = DelegationSortField(v)
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s DelegationSortingField) MarshalJSON() ([]byte, error) {
+func (s DelegationSortField) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *DelegationSortingField) UnmarshalJSON(data []byte) error {
+func (s *DelegationSortField) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

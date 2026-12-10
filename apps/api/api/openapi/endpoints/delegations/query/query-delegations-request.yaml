@@ -17,7 +17,7 @@ properties:
       - direction
     properties:
       field:
-        $ref: delegation-sorting-field.yaml
+        $ref: delegation-sort-field.yaml
         description: The field to sort by.
       direction:
         $ref: ../../../components/schemas/sort-direction.yaml

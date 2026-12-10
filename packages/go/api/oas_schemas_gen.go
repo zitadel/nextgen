@@ -32006,31 +32006,31 @@ type DelegationID string
 
 // Field to sort delegations by. Default is `created_at` ascending with `id` as the tiebreaker.
 // Ref: #
-type DelegationSortingField string
+type DelegationSortField string
 
 const (
-	DelegationSortingFieldCreatedAt DelegationSortingField = "created_at"
-	DelegationSortingFieldExpiresAt DelegationSortingField = "expires_at"
-	DelegationSortingFieldID        DelegationSortingField = "id"
+	DelegationSortFieldCreatedAt DelegationSortField = "created_at"
+	DelegationSortFieldExpiresAt DelegationSortField = "expires_at"
+	DelegationSortFieldID        DelegationSortField = "id"
 )
 
-// AllValues returns all DelegationSortingField values.
-func (DelegationSortingField) AllValues() []DelegationSortingField {
-	return []DelegationSortingField{
-		DelegationSortingFieldCreatedAt,
-		DelegationSortingFieldExpiresAt,
-		DelegationSortingFieldID,
+// AllValues returns all DelegationSortField values.
+func (DelegationSortField) AllValues() []DelegationSortField {
+	return []DelegationSortField{
+		DelegationSortFieldCreatedAt,
+		DelegationSortFieldExpiresAt,
+		DelegationSortFieldID,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s DelegationSortingField) MarshalText() ([]byte, error) {
+func (s DelegationSortField) MarshalText() ([]byte, error) {
 	switch s {
-	case DelegationSortingFieldCreatedAt:
+	case DelegationSortFieldCreatedAt:
 		return []byte(s), nil
-	case DelegationSortingFieldExpiresAt:
+	case DelegationSortFieldExpiresAt:
 		return []byte(s), nil
-	case DelegationSortingFieldID:
+	case DelegationSortFieldID:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -32038,16 +32038,16 @@ func (s DelegationSortingField) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DelegationSortingField) UnmarshalText(data []byte) error {
-	switch DelegationSortingField(data) {
-	case DelegationSortingFieldCreatedAt:
-		*s = DelegationSortingFieldCreatedAt
+func (s *DelegationSortField) UnmarshalText(data []byte) error {
+	switch DelegationSortField(data) {
+	case DelegationSortFieldCreatedAt:
+		*s = DelegationSortFieldCreatedAt
 		return nil
-	case DelegationSortingFieldExpiresAt:
-		*s = DelegationSortingFieldExpiresAt
+	case DelegationSortFieldExpiresAt:
+		*s = DelegationSortFieldExpiresAt
 		return nil
-	case DelegationSortingFieldID:
-		*s = DelegationSortingFieldID
+	case DelegationSortFieldID:
+		*s = DelegationSortFieldID
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -109706,13 +109706,13 @@ func (s *QueryDelegationsRequestFilterItem) SetOperation(val FilterOperation) {
 
 type QueryDelegationsRequestSorting struct {
 	// The field to sort by.
-	Field DelegationSortingField `json:"field"`
+	Field DelegationSortField `json:"field"`
 	// The direction to sort by.
 	Direction SortDirection `json:"direction"`
 }
 
 // GetField returns the value of Field.
-func (s *QueryDelegationsRequestSorting) GetField() DelegationSortingField {
+func (s *QueryDelegationsRequestSorting) GetField() DelegationSortField {
 	return s.Field
 }
 
@@ -109722,7 +109722,7 @@ func (s *QueryDelegationsRequestSorting) GetDirection() SortDirection {
 }
 
 // SetField sets the value of Field.
-func (s *QueryDelegationsRequestSorting) SetField(val DelegationSortingField) {
+func (s *QueryDelegationsRequestSorting) SetField(val DelegationSortField) {
 	s.Field = val
 }
 

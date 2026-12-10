@@ -8024,7 +8024,7 @@ func (s DelegationID) Validate() error {
 	return nil
 }
 
-func (s DelegationSortingField) Validate() error {
+func (s DelegationSortField) Validate() error {
 	switch s {
 	case "created_at":
 		return nil

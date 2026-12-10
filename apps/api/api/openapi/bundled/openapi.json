@@ -25889,7 +25889,7 @@
           }
         }
       },
-      "delegation-sorting-field": {
+      "delegation-sort-field": {
         "type": "string",
         "description": "Field to sort delegations by. Default is `created_at` ascending with `id`\nas the tiebreaker.\n",
         "enum": [
@@ -25939,7 +25939,7 @@
             ],
             "properties": {
               "field": {
-                "$ref": "#/components/schemas/delegation-sorting-field",
+                "$ref": "#/components/schemas/delegation-sort-field",
                 "description": "The field to sort by."
               },
               "direction": {
