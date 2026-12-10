@@ -29,10 +29,7 @@ infra/
     modules/environment   cp global database + cells eu1 and us1, composed from the above
     bootstrap/            once per member account, by a person: state bucket, GitHub OIDC roles
     org/                  management account: organization CloudTrail trail -> S3
-                          (cost.tf: the old CUR 2.0 bucket, being removed)
     preview/, prod/       one root per account, same modules
-  datadog/                being removed: org/, preview/, prod/ declare nothing, so
-                          their next apply destroys what they made
 ```
 
 What each environment holds today:
@@ -58,8 +55,7 @@ Regional resilience is added later by raising `cp_instance_count` and
 - every pull request touching `infra/`: `fmt` and `validate` for every root,
   then a plan of `aws/preview`, `aws/prod` and `aws/org` with a read-only role. The job
   summary lists only resource addresses and actions.
-- `main`: apply in order preview, org, then prod (each `aws/<env>`, then the
-  emptied `datadog/<env>` until the follow-up removes it), each behind its GitHub
+- `main`: apply in order preview, org, then prod, each behind its GitHub
   environment (`infra-preview`, `infra-org`, `infra-prod`) with required
   reviewers.
 
@@ -67,10 +63,8 @@ Account ids and role ARNs are Actions secrets, so the public logs mask
 them: repository secrets `AWS_PREVIEW_ACCOUNT_ID`, `AWS_PROD_ACCOUNT_ID`,
 `AWS_PREVIEW_PLAN_ROLE_ARN`, `AWS_PROD_PLAN_ROLE_ARN`, `AWS_ORG_ACCOUNT_ID`,
 `AWS_ORG_PLAN_ROLE_ARN`; per environment the secrets `AWS_ACCOUNT_ID`,
-`AWS_APPLY_ROLE_ARN`, and, until the `datadog/*` roots are gone,
-`DD_API_KEY` and `DD_APP_KEY`.
-Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository; `DD_HOST`
-per environment until then.
+`AWS_APPLY_ROLE_ARN`.
+Variables: `VERCEL_EGRESS_CIDRS` (JSON list) in the repository.
 
 ## First setup, per account
 
@@ -95,8 +89,8 @@ per environment until then.
    [`org/bootstrap.sh`](aws/org/bootstrap.sh) in AWS CloudShell. It makes the
    state bucket, a plan and an apply role, and the permissions boundary
    `nextgen-org-boundary`. The apply role is not `AdministratorAccess`: it
-   can change only the trail, its buckets, log group, Firehose stream and
-   secret, and only `nextgen-org-*` roles that carry the boundary. It can
+   can change only the trail and its buckets, and only `nextgen-org-*` roles
+   that carry the boundary. It can
    never touch the CI roles or the boundary itself.
 3. Put the values it prints into the secrets above, then rerun `infra` on
    `main` and approve `aws/org`.
@@ -111,9 +105,5 @@ per environment until then.
   Identity Center, assigned `AdministratorAccess` on every account in the
   `Cloud` OU from the bootstrap, so a new account gets it without manual
   steps.
-- **Datadog removal:** once the emptied `datadog/<env>` roots and the
-  `aws/org` CUR bucket are destroyed, delete those roots, their matrix
-  entries and the `DD_*` secrets, and drop the Datadog and Cloud Cost grants
-  from `aws/org/bootstrap.sh` (rerun in CloudShell).
 - **Postgres allowlist:** `VERCEL_EGRESS_CIDRS` is `[]` until Vercel Static
   IPs are on; until then nothing can reach the new clusters.
