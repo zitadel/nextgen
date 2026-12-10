@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"slices"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/service"
@@ -24,7 +25,7 @@ func (h *Handler) ImportUsers(ctx context.Context, req *api.ImportUsersRequest, 
 		}
 		in := service.ImportUser{
 			ID:            user.ID,
-			SchemaURL:     user.Schema,
+			SchemaURL:     user.Schema.Or(""),
 			Attributes:    *attributes,
 			EmailVerified: user.EmailVerified.Or(false),
 		}
@@ -39,14 +40,24 @@ func (h *Handler) ImportUsers(ctx context.Context, req *api.ImportUsersRequest, 
 		}
 		users[i] = in
 	}
-	results, err := h.userService.ImportUsers(ctx, service.ImportUsersInput{
+	input := service.ImportUsersInput{
 		ProjectID: projectID,
 		Source:    req.Source,
 		Users:     users,
 		CheckExisting: func(ctx context.Context, userID string) error {
 			return h.requireUserCover(ctx, userAccess, projectID, userID)
 		},
-	})
+	}
+	// A user without a schema takes the one the live login config signs
+	// users up with.
+	if h.liveConfig != nil && slices.ContainsFunc(users, func(user service.ImportUser) bool { return user.SchemaURL == "" }) {
+		live, err := h.liveConfig.Live(ctx, projectID)
+		if err != nil {
+			return nil, err
+		}
+		input.LoginConfig = live.Release
+	}
+	results, err := h.userService.ImportUsers(ctx, input)
 	if err != nil {
 		return nil, err
 	}
