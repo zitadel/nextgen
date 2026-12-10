@@ -48,6 +48,9 @@ type Config struct {
 	// APIs finds the APIs a customer project's login config declares. Nil,
 	// no customer project's request may name a resource.
 	APIs APIResolver
+	// AgentTokens issues the tokens of client_credentials and token
+	// exchange. Nil, neither grant is served.
+	AgentTokens AgentTokens
 }
 
 // Handlers are the two handlers of the OAuth server. Metadata answers the
@@ -81,6 +84,8 @@ type opServer struct {
 	platformAPI     *ProtectedAPI
 	platformLogin   string
 	apis            APIResolver
+	agentTokens     AgentTokens
+	publicBase      *url.URL
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
@@ -105,6 +110,8 @@ func New(cfg Config) *Handlers {
 		platformAPI:     cfg.PlatformAPI,
 		platformLogin:   cfg.PlatformLoginPath,
 		apis:            cfg.APIs,
+		agentTokens:     cfg.AgentTokens,
+		publicBase:      cfg.PublicBase,
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),

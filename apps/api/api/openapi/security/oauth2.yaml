@@ -59,6 +59,8 @@ flows:
       session.read: Permission to read sessions
       session.write: Permission to create and manage sessions
       session.delete: Permission to revoke sessions
+      delegation.read: Permission to read delegations (who acts for which user)
+      delegation.delete: Permission to revoke delegations and the tokens issued under them
       personal_access_token.create: Permission to create personal access tokens in your name, each holding no scope this token lacks
       personal_access_token.read: Permission to list your own personal access tokens (never the tokens themselves)
       personal_access_token.delete: Permission to revoke your own personal access tokens
@@ -120,6 +122,8 @@ flows:
       session.read: Permission to read sessions
       session.write: Permission to create and manage sessions
       session.delete: Permission to revoke sessions
+      delegation.read: Permission to read delegations (who acts for which user)
+      delegation.delete: Permission to revoke delegations and the tokens issued under them
       personal_access_token.create: Permission to create personal access tokens in your name, each holding no scope this token lacks
       personal_access_token.read: Permission to list your own personal access tokens (never the tokens themselves)
       personal_access_token.delete: Permission to revoke your own personal access tokens

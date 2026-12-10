@@ -1,0 +1,15 @@
+type: string
+description: |
+  Field to filter delegations by. Each supports `equals` only.
+  - `user_id`: the user the client acts for.
+  - `client_id`: the client that acts.
+  - `resource`: the API's identifier.
+  - `type`: `consent` or `exchange`.
+  - `active`: `true` for the delegations not revoked and not expired at the
+    time of the request, `false` for the others.
+enum:
+  - user_id
+  - client_id
+  - resource
+  - type
+  - active

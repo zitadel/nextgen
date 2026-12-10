@@ -30,6 +30,14 @@ const AccessTokenSessionClaim = "sid"
 // (ADR 082, amendment of 2026-12-03).
 const AccessTokenGrantClaim = "grant_id"
 
+// AccessTokenDelegationClaim names the delegation a token was issued under
+// (agent-authority contracts §1): the token ends when the delegation does.
+const AccessTokenDelegationClaim = "delegation_id"
+
+// AccessTokenActorClaim names who acts for the token's subject (RFC 8693
+// §4.1), nested for each exchange of a chain.
+const AccessTokenActorClaim = "act"
+
 // AccessToken is a verified access token a client presents for a person.
 type AccessToken struct {
 	// ProjectID is the project whose issuer signed the token: the person's
@@ -47,6 +55,13 @@ type AccessToken struct {
 	// GrantID is the refresh grant the token was issued from, empty for a
 	// token issued without one.
 	GrantID string
+	// DelegationID is the delegation the token was issued under, and
+	// Grantor the user who granted it; both empty for none.
+	DelegationID string
+	Grantor      string
+	// Actor is who acts for the user, nil when the client acts as itself
+	// for the person who signed in.
+	Actor *domain.Actor
 	// Session is the session the token was issued in while it is active. It
 	// is nil for a token from a grant whose session has ended.
 	Session *domain.Session
@@ -120,6 +135,9 @@ type accessTokenClaims struct {
 	Scope     string           `json:"scope"`
 	SessionID string           `json:"sid"`
 	GrantID   string           `json:"grant_id"`
+	// DelegationID and Actor are set on a token a token exchange issued.
+	DelegationID string        `json:"delegation_id"`
+	Actor        *domain.Actor `json:"act"`
 }
 
 // accessTokenAlgorithms are the algorithms a project's token signing key may
@@ -136,29 +154,9 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 		metrics.RecordCredentialValidation(ctx, credentialResult(err), time.Since(start))
 	}()
 
-	parsed, err := jwt.ParseSigned(token, accessTokenAlgorithms)
+	claims, err := parseAccessToken(ctx, v.keys, v.projectID, token)
 	if err != nil {
-		return nil, domain.ErrInvalidToken().WithParent(err)
-	}
-	if len(parsed.Headers) != 1 {
-		return nil, domain.ErrInvalidToken()
-	}
-	header := parsed.Headers[0]
-	if typ, _ := header.ExtraHeaders[jose.HeaderType].(string); !strings.EqualFold(strings.TrimPrefix(typ, "application/"), AccessTokenType) {
-		return nil, domain.ErrInvalidToken()
-	}
-
-	keys, err := v.keys.GetProjectPublicSigningKeys(ctx, v.projectID, domain.SigningKeyPurposeToken)
-	if err != nil {
-		return nil, verifierFault(err, "failed to read the issuer's signing keys")
-	}
-	index := slices.IndexFunc(keys, func(key jose.JSONWebKey) bool { return key.KeyID != "" && key.KeyID == header.KeyID })
-	if index < 0 {
-		return nil, domain.ErrInvalidToken()
-	}
-	var claims accessTokenClaims
-	if err := parsed.Claims(keys[index].Key, &claims); err != nil {
-		return nil, domain.ErrInvalidToken().WithParent(err)
+		return nil, err
 	}
 	now := v.now()
 	switch {
@@ -186,18 +184,83 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 	if err != nil {
 		return nil, err
 	}
+	delegation, err := liveDelegation(ctx, v.db, v.projectID, claims, now)
+	if err != nil && errors.Is(err, domain.ErrTokenRevoked()) {
+		revocation = metrics.RevocationRevoked
+		return nil, err
+	}
+	if err != nil {
+		return nil, err
+	}
 	revocation = metrics.RevocationActive
 
-	return &AccessToken{
-		ProjectID: v.projectID,
-		TokenID:   claims.ID,
-		UserID:    claims.Subject,
-		ClientID:  claims.ClientID,
-		Audience:  claims.Audience,
-		Scopes:    strings.Fields(claims.Scope),
-		GrantID:   claims.GrantID,
-		Session:   session,
-	}, nil
+	verified := &AccessToken{
+		ProjectID:    v.projectID,
+		TokenID:      claims.ID,
+		UserID:       claims.Subject,
+		ClientID:     claims.ClientID,
+		Audience:     claims.Audience,
+		Scopes:       strings.Fields(claims.Scope),
+		GrantID:      claims.GrantID,
+		DelegationID: claims.DelegationID,
+		Actor:        claims.Actor,
+		Session:      session,
+	}
+	if delegation != nil {
+		verified.Grantor = delegation.Grantor
+	}
+	return verified, nil
+}
+
+// parseAccessToken checks token's type and signature with one of the
+// project's token signing keys and returns its claims. Whatever fails is
+// [domain.ErrInvalidToken], except reading the keys, which is a fault.
+func parseAccessToken(ctx context.Context, keyService KeyService, projectID, token string) (accessTokenClaims, error) {
+	parsed, err := jwt.ParseSigned(token, accessTokenAlgorithms)
+	if err != nil {
+		return accessTokenClaims{}, domain.ErrInvalidToken().WithParent(err)
+	}
+	if len(parsed.Headers) != 1 {
+		return accessTokenClaims{}, domain.ErrInvalidToken()
+	}
+	header := parsed.Headers[0]
+	if typ, _ := header.ExtraHeaders[jose.HeaderType].(string); !strings.EqualFold(strings.TrimPrefix(typ, "application/"), AccessTokenType) {
+		return accessTokenClaims{}, domain.ErrInvalidToken()
+	}
+	keys, err := keyService.GetProjectPublicSigningKeys(ctx, projectID, domain.SigningKeyPurposeToken)
+	if err != nil {
+		return accessTokenClaims{}, verifierFault(err, "failed to read the issuer's signing keys")
+	}
+	index := slices.IndexFunc(keys, func(key jose.JSONWebKey) bool { return key.KeyID != "" && key.KeyID == header.KeyID })
+	if index < 0 {
+		return accessTokenClaims{}, domain.ErrInvalidToken()
+	}
+	var claims accessTokenClaims
+	if err := parsed.Claims(keys[index].Key, &claims); err != nil {
+		return accessTokenClaims{}, domain.ErrInvalidToken().WithParent(err)
+	}
+	return claims, nil
+}
+
+// liveDelegation checks the delegation a token names, when it names one: it
+// is the token's, of its user and client, and neither revoked nor expired.
+// A dead one is [domain.ErrTokenRevoked] whose parent is
+// [domain.ErrDelegationNotActive], so a decision can name why it denies.
+func liveDelegation(ctx context.Context, db StatementPool, projectID string, claims accessTokenClaims, now time.Time) (*domain.Delegation, error) {
+	if claims.DelegationID == "" {
+		return nil, nil
+	}
+	delegation, err := db.Statements().GetDelegation(ctx, projectID, claims.DelegationID)
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return nil, domain.ErrTokenRevoked().WithParent(domain.ErrDelegationNotActive())
+	}
+	if err != nil {
+		return nil, verifierFault(err, "failed to read the token's delegation")
+	}
+	if delegation.UserID != claims.Subject || delegation.ClientID != claims.ClientID || !delegation.Active(now) {
+		return nil, domain.ErrTokenRevoked().WithParent(domain.ErrDelegationNotActive())
+	}
+	return delegation, nil
 }
 
 // session checks the session a token issued without a grant names: it ends
@@ -280,3 +343,116 @@ func verifierFault(err error, message string) error {
 }
 
 var _ AccessTokenVerifier = (*accessTokenVerifier)(nil)
+
+// ProjectAccessToken is a verified access token of any of a project's
+// issuers, as an API's backend presents it for a decision: a user's, a
+// token an agent got for a user by exchange, or a client's own.
+type ProjectAccessToken struct {
+	ProjectID string
+	TokenID   string
+	Issuer    string
+	// Subject is the token's sub: the user, or for a client's own token
+	// (client_credentials) the client.
+	Subject string
+	// UserID is the user the token acts for, empty for a client's own token.
+	UserID   string
+	ClientID string
+	Audience []string
+	Scopes   []string
+	// SessionID and GrantID are the session the token was issued in and the
+	// refresh grant it came from; empty for a client's own token.
+	SessionID string
+	GrantID   string
+	// DelegationID is the delegation the token was issued under, Grantor
+	// the user who granted it, and Actor who acts for the user; empty when
+	// nobody acts for anyone.
+	DelegationID string
+	Grantor      string
+	Actor        *domain.Actor
+}
+
+// Delegated reports whether someone acts for the token's user.
+func (t *ProjectAccessToken) Delegated() bool {
+	return t.Actor != nil || t.DelegationID != ""
+}
+
+// ProjectTokenVerifier verifies the access tokens of every issuer of a
+// project, with the project's signing keys: iss is copied by an exchange
+// and differs by origin, so it is read, not judged.
+type ProjectTokenVerifier interface {
+	// Verify checks token's signature, type and expiry and that what it was
+	// issued under still stands: its session or grant for a user's token,
+	// and its delegation when it names one. A client's own token stands
+	// until it expires. A token it refuses is [domain.ErrInvalidToken]; one
+	// whose session or grant ended is [domain.ErrTokenRevoked]; one whose
+	// delegation was revoked or expired is [domain.ErrTokenRevoked] that is
+	// also [domain.ErrDelegationNotActive]. Any other error is a fault.
+	Verify(ctx context.Context, projectID, token string) (*ProjectAccessToken, error)
+}
+
+type projectTokenVerifier struct {
+	keys KeyService
+	db   StatementPool
+	now  func() time.Time
+}
+
+// NewProjectTokenVerifier verifies the access tokens of any project's
+// issuers.
+func NewProjectTokenVerifier(keys KeyService, db StatementPool) ProjectTokenVerifier {
+	return &projectTokenVerifier{keys: keys, db: db, now: time.Now}
+}
+
+// Verify implements [ProjectTokenVerifier].
+func (v *projectTokenVerifier) Verify(ctx context.Context, projectID, token string) (_ *ProjectAccessToken, err error) {
+	ctx, end := startSpan(ctx, "ProjectTokenVerifier.Verify")
+	defer end(&err)
+
+	claims, err := parseAccessToken(ctx, v.keys, projectID, token)
+	if err != nil {
+		return nil, err
+	}
+	now := v.now()
+	if claims.Subject == "" || claims.ClientID == "" || claims.Expiry == nil || !now.Before(claims.Expiry.Time()) {
+		return nil, domain.ErrInvalidToken()
+	}
+	verified := &ProjectAccessToken{
+		ProjectID:    projectID,
+		TokenID:      claims.ID,
+		Issuer:       claims.Issuer,
+		Subject:      claims.Subject,
+		ClientID:     claims.ClientID,
+		Audience:     claims.Audience,
+		Scopes:       strings.Fields(claims.Scope),
+		SessionID:    claims.SessionID,
+		GrantID:      claims.GrantID,
+		DelegationID: claims.DelegationID,
+		Actor:        claims.Actor,
+	}
+	// A client's own token names no session; it acts for nobody.
+	if claims.SessionID == "" {
+		if claims.Subject != claims.ClientID || claims.GrantID != "" || claims.DelegationID != "" || claims.Actor != nil {
+			return nil, domain.ErrInvalidToken()
+		}
+		return verified, nil
+	}
+	verified.UserID = claims.Subject
+	checker := &accessTokenVerifier{keys: v.keys, db: v.db, projectID: projectID, now: v.now}
+	if claims.GrantID != "" {
+		_, err = checker.grantSession(ctx, claims, now)
+	} else {
+		_, err = checker.session(ctx, claims, now)
+	}
+	if err != nil {
+		return nil, err
+	}
+	delegation, err := liveDelegation(ctx, v.db, projectID, claims, now)
+	if err != nil {
+		return nil, err
+	}
+	if delegation != nil {
+		verified.Grantor = delegation.Grantor
+	}
+	return verified, nil
+}
+
+var _ ProjectTokenVerifier = (*projectTokenVerifier)(nil)

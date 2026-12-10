@@ -108,14 +108,29 @@ every primary origin of the project.
 4. An undo of a change that let more in (an identity provider, a client,
    an API, a scope, a grant type or redirect URI of a client, or any change
    to a flow definition) also ends the sessions and refresh grants signed in
-   under that change, and the sign-ins still running under it. Each ends with
-   `session.deleted` or `auth.token.revoked`, reason `config_undone`; tell
-   the user those people sign in again. An undo of anything else signs
-   nobody out.
+   under that change, the sign-ins still running under it, and the
+   delegations agents hold from those sign-ins. Each ends with
+   `session.deleted`, `auth.token.revoked` or `authz.delegation.revoked`,
+   reason `config_undone`; tell the user those people sign in again and their
+   agents ask again. An undo of anything else signs nobody out.
 
 A secret an identity provider or application needs is a variable:
 `setVariables` with `secret: true`. A resource names it as `${{ NAME }}` and
 never holds its value.
+
+## Find and end what an agent holds for a user
+
+Every token an agent gets for a user names a delegation (`delegation_id`,
+`dlg_...`); a consent the user gave is one too.
+
+1. `listDelegations` with `filter` on `user_id`, `client_id` (the agent),
+   `resource`, `type` or `active` lists them; each names its `parent_id`,
+   `scopes`, `grantor` and whether it is still `active`.
+2. `getDelegation` reads one, for example the `delegation_id` of a token.
+3. `revokeDelegation` ends it and every delegation exchanged from it
+   (`authz.delegation.revoked`, reason `admin_revoked` on the one you named,
+   `parent_revoked` below it). Their tokens stop working at once; the user's
+   own sign-in stays. It asks the user first.
 
 ## Find out why a user could not sign in
 

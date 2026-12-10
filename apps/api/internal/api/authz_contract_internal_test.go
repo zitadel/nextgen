@@ -127,6 +127,7 @@ var (
 	projectCodes     = gateCodes{domain.ErrProjectPermissionDenied().Code, domain.ErrProjectNotFound().Code, domain.ErrProjectNotFound().Code}
 	releaseCodes     = gateCodes{domain.ErrReleasePermissionDenied().Code, domain.ErrReleaseNotFound().Code, domain.ErrReleaseProjectNotFound().Code}
 	schemaCodes      = gateCodes{domain.ErrJSONSchemaPermissionDenied().Code, domain.ErrJSONSchemaNotFound().Code, domain.ErrJSONSchemaInvalid().Code}
+	delegationCodes  = gateCodes{domain.ErrDelegationPermissionDenied().Code, domain.ErrDelegationNotFound().Code, domain.ErrDelegationNotFound().Code}
 	sessionCodes     = gateCodes{domain.ErrSessionPermissionDenied().Code, domain.ErrSessionNotFound().Code, domain.ErrSessionNotFound().Code}
 	teamCodes        = gateCodes{domain.ErrTeamPermissionDenied().Code, domain.ErrTeamNotFound().Code, domain.ErrTeamProjectNotFound().Code}
 	userCodes        = gateCodes{domain.ErrUserPermissionDenied().Code, domain.ErrUserNotFound().Code, domain.ErrUserInvalid().Code}
@@ -151,6 +152,7 @@ const (
 	whyInvitationRead       = "ADR 086 asks admin for every invitation operation, reads included"
 	whyEvaluate             = "evaluates a policy against the request's input and changes nothing"
 	whyVariableDelete       = "a variable is configuration: whoever may overwrite one can already destroy it (variable.go)"
+	whyDelegationRead       = "who acts for which user is the project's record of authority, which its admins manage (agent-authority contracts §2)"
 	whySessionList          = "each session records the IP and user agent its user signed in from, so only the project's admins list them; a person lists their own with listMySessions (ADR 094 §3)"
 	whyCredentialTier       = "sets or adds another user's sign-in factor, which is account takeover by another name: admin, then the cover check (ADR 094 §4)"
 )
@@ -263,6 +265,11 @@ var gateRows = []gateRow{
 
 	// Search answers for the project before it reads any type.
 	{op: "Search", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: projectCodes.readMiss},
+
+	// Delegations: read and revoked by the project's admins.
+	{op: "ListDelegations", relation: admin, why: whyDelegationRead, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
+	{op: "GetDelegation", relation: admin, why: whyDelegationRead, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
+	{op: "RevokeDelegation", relation: admin, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
 
 	// Sessions (ADR 094 §3): read and ended by the session's own user, an
 	// admin of its project and operators; listed to the project's admins.

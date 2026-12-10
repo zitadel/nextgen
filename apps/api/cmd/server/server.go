@@ -707,6 +707,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			APIs:            clientDirectory,
 			AuthRequests:    authRequestService,
 			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
+			AgentTokens:     service.NewAgentTokenService(serviceDBPool, keyService),
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
 			// The platform project's login is the Console's sign-in page.

@@ -43,6 +43,7 @@ var platformConfigurationAccess = map[string]resourceAccess{
 // The resources that say who may use the platform, what they hold, and its
 // own record: written on the platform project as on any other.
 var platformOwnAccess = map[string]resourceAccess{
+	"delegationAccess":  delegationAccess,
 	"destinationAccess": destinationAccess,
 	"eventsAccess":      eventsAccess,
 	"grantAccess":       grantAccess,
