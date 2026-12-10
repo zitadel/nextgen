@@ -3,8 +3,11 @@
  * orders, one per decision the refund rules of the story make: within the
  * $500 limit, within $5,000 with an approval, and above it. The data lives on
  * `globalThis`, so the pages, the API routes and the MCP route of one server
- * process share it.
+ * process share it. A serverless host runs several such processes, each with
+ * its own copy, so ids are random rather than counted per process.
  */
+import { randomUUID } from "node:crypto";
+
 export interface Order {
   readonly id: string;
   readonly userId: string;
@@ -34,13 +37,12 @@ const SEED: ReadonlyArray<Pick<Order, "id" | "item" | "amount">> = [
 interface Data {
   orders: Map<string, Order[]>;
   refunds: Refund[];
-  next: number;
 }
 
 const holder = globalThis as typeof globalThis & { __shopStore?: Data };
 
 const data = (): Data => {
-  holder.__shopStore ??= { orders: new Map(), refunds: [], next: 1 };
+  holder.__shopStore ??= { orders: new Map(), refunds: [] };
   return holder.__shopStore;
 };
 
@@ -76,7 +78,7 @@ export function refund(userId: string, orderId: string, by: string): Refund {
     throw new RefundError(`order ${orderId} is already refunded`);
   }
   const done: Refund = {
-    id: `re_${store.next++}`,
+    id: `re_${randomUUID().replaceAll("-", "").slice(0, 16)}`,
     orderId,
     userId,
     amount: order.amount,

@@ -101,16 +101,32 @@ export function describeContext(context: Approval["context"]): [string, string][
 }
 
 /**
- * Who asked, outermost first: the agents in the token's `act` chain, then
- * the user they act for. An agent acting as itself has no user.
+ * Who asked, in words: the agent by the name its client gives itself, then
+ * the user it acts for by their display name and identifier (such as an
+ * email). A name the server could not read falls back to the IDs: the
+ * agents in the token's `act` chain, outermost first, or the client ID, and
+ * the user ID. An agent acting as itself has no user.
  */
-export function describeCaller(caller: Approval["caller"]): string[] {
+export function describeCaller(approval: Pick<Approval, "caller" | "asked_by">): string[] {
+  const { caller, asked_by: askedBy } = approval;
   const chain: string[] = [];
-  let act: unknown = caller.act;
-  while (act && typeof act === "object" && "sub" in act) {
-    chain.push(String((act as { sub: unknown }).sub));
-    act = (act as { act?: unknown }).act;
+  if (askedBy?.client_name) {
+    chain.push(askedBy.client_name);
+  } else {
+    let act: unknown = caller.act;
+    while (act && typeof act === "object" && "sub" in act) {
+      chain.push(String((act as { sub: unknown }).sub));
+      act = (act as { act?: unknown }).act;
+    }
+    if (chain.length === 0) chain.push(caller.client_id);
   }
-  if (chain.length === 0) chain.push(caller.client_id);
-  return caller.user_id ? [...chain, `for ${caller.user_id}`] : chain;
+  if (!caller.user_id) {
+    return chain;
+  }
+  const user = askedBy?.user;
+  const name =
+    user?.display && user.identifier
+      ? `${user.display} (${user.identifier})`
+      : (user?.display ?? user?.identifier ?? caller.user_id);
+  return [...chain, `for ${name}`];
 }

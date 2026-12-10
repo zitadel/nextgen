@@ -18,7 +18,7 @@ const noteOf = (outcome: SupportOutcome): SupportNote => {
     case "pending":
       return {
         status: "pending",
-        text: "A person at Shop must approve this refund first.",
+        text: "One of Shop's approvers must approve this refund first.",
         decisionId: outcome.decisionId,
         approvalUrl: outcome.approvalUrl,
       };

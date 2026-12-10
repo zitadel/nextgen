@@ -58,6 +58,13 @@ func pendingDecision(required int) *domain.Decision {
 
 func newApprovalService(t *testing.T, decision *domain.Decision) (*service.ApprovalService, *servicemocks.MockAllStatements) {
 	t.Helper()
+	return newNamingApprovalService(t, decision, nil, nil)
+}
+
+// newNamingApprovalService is newApprovalService with the reads that name who
+// asks.
+func newNamingApprovalService(t *testing.T, decision *domain.Decision, clients service.ApprovalClients, users service.UserRefResolver) (*service.ApprovalService, *servicemocks.MockAllStatements) {
+	t.Helper()
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
@@ -80,7 +87,7 @@ func newApprovalService(t *testing.T, decision *domain.Decision) (*service.Appro
 		"tok_alice":    {UserID: "user_alice", Method: domain.ApprovalMethodPasskey, CheckedAt: now},
 		"tok_dave":     {UserID: "user_dave", Method: domain.ApprovalMethodPasskey, CheckedAt: now},
 	}
-	return service.NewApprovalService(service.NewPool(pool), approvers, fakeApproverRelation{"user_bob", "user_carol", "user_alice"}), stmts
+	return service.NewApprovalService(service.NewPool(pool), approvers, fakeApproverRelation{"user_bob", "user_carol", "user_alice"}, clients, users), stmts
 }
 
 // One approval grants the 600 refund: the decision is allowed for five
@@ -234,4 +241,69 @@ func TestApprovalService_GetApproval(t *testing.T) {
 
 	_, err = svc.GetApproval(t.Context(), "tok_dave", "apv_1")
 	assert.True(t, errors.Is(err, domain.ErrApprovalForbidden()))
+}
+
+// fakeClients names one client of the shop project.
+type fakeClients map[string]string
+
+func (f fakeClients) Client(_ context.Context, projectID, deploymentID, clientID string) (domain.ApplicationClientDocument, error) {
+	name, ok := f[clientID]
+	if projectID != "proj_shop" || deploymentID != "" || !ok {
+		return domain.ApplicationClientDocument{}, errors.New("no such client")
+	}
+	return domain.ApplicationClientDocument{Name: name}, nil
+}
+
+// fakeUserRefs resolves the users it holds; a nil map fails the read.
+type fakeUserRefs map[string]domain.UserRef
+
+func (f fakeUserRefs) ResolveUserRefs(_ context.Context, _ string, userIDs []string) (map[string]domain.UserRef, error) {
+	if f == nil {
+		return nil, errors.New("schemas unavailable")
+	}
+	out := map[string]domain.UserRef{}
+	for _, id := range userIDs {
+		if ref, ok := f[id]; ok {
+			out[id] = ref
+		}
+	}
+	return out, nil
+}
+
+func (f fakeUserRefs) ResolveRefsForUsers(context.Context, string, []*domain.User) (map[string]domain.UserRef, error) {
+	return nil, errors.New("not used")
+}
+
+// The approval names who asks: the client's name and the user's identity,
+// not their IDs. A name that cannot be read is left out, never an error.
+func TestApprovalService_GetApproval_AskedBy(t *testing.T) {
+	t.Parallel()
+	decision := pendingDecision(1)
+	ref := domain.UserRef{UserID: decision.Caller.UserID, Identifier: "ada@shop.example", IdentifierProperty: "email", Display: "Ada"}
+	for name, tc := range map[string]struct {
+		clients service.ApprovalClients
+		users   service.UserRefResolver
+		want    service.ApprovalAskedBy
+	}{
+		"both named": {
+			clients: fakeClients{decision.Caller.ClientID: "Claude"},
+			users:   fakeUserRefs{decision.Caller.UserID: ref},
+			want:    service.ApprovalAskedBy{ClientName: "Claude", User: &ref},
+		},
+		"unknown client, failed user read": {
+			clients: fakeClients{},
+			users:   fakeUserRefs(nil),
+			want:    service.ApprovalAskedBy{},
+		},
+		"no readers": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			svc, stmts := newNamingApprovalService(t, decision, tc.clients, tc.users)
+			stmts.EXPECT().ListApprovalAnswers(gomock.Any(), "proj_shop", "apv_1").Return(nil, nil)
+			got, err := svc.GetApproval(t.Context(), "tok_bob", "apv_1")
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got.AskedBy)
+		})
+	}
 }
