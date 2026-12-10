@@ -47,6 +47,7 @@ type AllStatements interface {
 	TokenStatements
 	SessionStatements
 	DestinationStatements
+	AuthorizationStatements
 	AuthAttemptStatements
 	AuthRequestStatements
 	RefreshGrantStatements
@@ -1472,6 +1473,44 @@ type EventStatements interface {
 	// settled, because the dialect stamps events in commit order. Call it
 	// outside a transaction, or at READ COMMITTED, before the list it bounds.
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
+}
+
+// AuthorizationStatements store a project's authorization model revisions
+// and the relations it writes about its own objects
+// (docs/design/api/on-ramp.md §5).
+type AuthorizationStatements interface {
+	// CreateAuthorizationModel stores a revision, minting its ID when empty,
+	// and sets CreatedAt.
+	CreateAuthorizationModel(ctx context.Context, m *domain.AuthorizationModel) error
+	// GetAuthorizationModel returns a revision, or a not-found error.
+	GetAuthorizationModel(ctx context.Context, projectID, id string) (*domain.AuthorizationModel, error)
+	// FindAuthorizationModel returns the newest revision whose model is
+	// exactly model, or a not-found error.
+	FindAuthorizationModel(ctx context.Context, projectID, model string) (*domain.AuthorizationModel, error)
+	// WriteRelation stores t and reports whether it was new; writing a
+	// stored relation changes nothing.
+	WriteRelation(ctx context.Context, t *domain.RelationTuple) (bool, error)
+	// DeleteRelation deletes t and reports whether it was stored.
+	DeleteRelation(ctx context.Context, t domain.RelationTuple) (bool, error)
+	// QueryRelations returns the project's relations that match f, in key
+	// order, at most f.Limit.
+	QueryRelations(ctx context.Context, projectID string, f domain.RelationFilter) ([]*domain.RelationTuple, error)
+	// CountRelationsUsingType counts the relations whose object or subject
+	// has the type.
+	CountRelationsUsingType(ctx context.Context, projectID, objectType string) (int, error)
+	// CountRelationsUsingRelation counts the relations of objectType#relation.
+	CountRelationsUsingRelation(ctx context.Context, projectID, objectType, relation string) (int, error)
+	// HasRelation reports whether exactly t is stored.
+	HasRelation(ctx context.Context, t domain.RelationTuple) (bool, error)
+	// HasTeamRelation reports whether object#relation@team:T#member is
+	// stored for a team T the user is an active member of.
+	HasTeamRelation(ctx context.Context, projectID, objectType, objectID, relation, userID string) (bool, error)
+	// RelatedObjects lists the ids of the objects of targetType that
+	// object#relation names, at most limit, in id order.
+	RelatedObjects(ctx context.Context, projectID, objectType, objectID, relation, targetType string, limit int) ([]string, error)
+	// IsActiveTeamMember reports whether the user is an active member of
+	// the team.
+	IsActiveTeamMember(ctx context.Context, projectID, teamID, userID string) (bool, error)
 }
 
 // DestinationStatements store a project's event destinations

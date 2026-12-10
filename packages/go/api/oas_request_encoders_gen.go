@@ -52,6 +52,20 @@ func encodeApplyLoginConfigRequest(
 	return nil
 }
 
+func encodeCheckRelationRequest(
+	req *CheckRelationRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCompleteProjectClaimRequest(
 	req *CompleteClaimRequest,
 	r *http.Request,
@@ -388,6 +402,20 @@ func encodeQueryProjectsRequest(
 	return nil
 }
 
+func encodeQueryRelationsRequest(
+	req *QueryRelationsRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeQuerySessionsRequest(
 	req *QuerySessionsRequest,
 	r *http.Request,
@@ -676,6 +704,20 @@ func encodeVerifyAuthAttemptChallengeRequest(
 
 func encodeVouchFlowRequest(
 	req *VouchFlowRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeWriteRelationsRequest(
+	req *WriteRelationsRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

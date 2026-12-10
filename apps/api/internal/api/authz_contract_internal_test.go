@@ -120,6 +120,7 @@ var (
 	grantCodes       = gateCodes{domain.ErrGrantPermissionDenied().Code, domain.ErrGrantNotFound().Code, domain.ErrGrantNotFound().Code}
 	applicationCodes = gateCodes{domain.ErrApplicationPermissionDenied().Code, domain.ErrApplicationNotFound().Code, domain.ErrApplicationNotFound().Code}
 	idpCodes         = gateCodes{domain.ErrIDPConnectionPermissionDenied().Code, domain.ErrIDPConnectionNotFound().Code, domain.ErrIDPConnectionNotFound().Code}
+	relationCodes    = gateCodes{domain.ErrRelationPermissionDenied().Code, domain.ErrRelationNotFound().Code, domain.ErrRelationNotFound().Code}
 	destinationCodes = gateCodes{domain.ErrDestinationPermissionDenied().Code, domain.ErrDestinationNotFound().Code, domain.ErrDestinationNotFound().Code}
 	invitationCodes  = gateCodes{domain.ErrInvitationPermissionDenied().Code, domain.ErrInvitationNotFound().Code, domain.ErrInvitationNotFound().Code}
 	originCodes      = gateCodes{domain.ErrOriginPermissionDenied().Code, domain.ErrOriginNotFound().Code, domain.ErrOriginNotFound().Code}
@@ -174,6 +175,11 @@ var gateRows = []gateRow{
 	// Flow definitions.
 	{op: "ListFlowDefinitions", cookie: true, relation: viewer, target: onProject, list: true, miss: flowDefCodes.readMiss},
 	{op: "GetFlowDefinition", cookie: true, relation: viewer, target: onResource, idField: "FlowDefinitionID", kind: domain.ResourceKindFlowDefinition, denied: flowDefCodes.denied, miss: flowDefCodes.readMiss},
+
+	// A project's own relations and authorization model (on-ramp.md §5).
+	{op: "WriteRelations", cookie: true, relation: editor, target: onProject, denied: relationCodes.denied, miss: relationCodes.writeMiss},
+	{op: "QueryRelations", cookie: true, relation: viewer, why: whyQuery, target: onProject, denied: relationCodes.denied, miss: relationCodes.readMiss},
+	{op: "GetAuthorizationModel", cookie: true, relation: viewer, target: onProject, denied: relationCodes.denied, miss: relationCodes.readMiss},
 
 	// Grants.
 	{op: "CreateGrant", cookie: true, relation: admin, why: whyGrantEscalation, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},

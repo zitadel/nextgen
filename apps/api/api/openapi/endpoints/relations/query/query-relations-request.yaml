@@ -1,0 +1,34 @@
+title: QueryRelationsRequest
+type: object
+description: |
+  Which stored relations to list, in key order: object, relation, subject.
+  Every field given must match.
+additionalProperties: false
+properties:
+  object:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: An object, `type:id`, or a type to match every object of it.
+    example: store:s1
+  relation:
+    type: string
+    minLength: 1
+    maxLength: 254
+    description: The relation.
+    example: manager
+  subject:
+    type: string
+    minLength: 1
+    maxLength: 520
+    description: |
+      A subject, `type:id` or `team:<team id>#member`, or a type to match
+      every subject of it.
+    example: user:user_01KWH1P4MYS7F0N9WD3P2E4YM5
+  limit:
+    $ref: ../../../components/schemas/limit.yaml
+  page_token:
+    description: The `next_page_token` of the page before.
+    oneOf:
+      - $ref: ../../../components/schemas/page-token.yaml
+      - type: 'null'

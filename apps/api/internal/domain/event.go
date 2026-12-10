@@ -212,6 +212,11 @@ const (
 	// leads to.
 	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 
+	// A project's own relations and authorization model (on-ramp.md §5).
+	EventTypeAuthzRelationWritten EventType = "authz.relation.written"
+	EventTypeAuthzRelationDeleted EventType = "authz.relation.deleted"
+	EventTypeAuthzModelUpdated    EventType = "authz.model.updated"
+
 	EventTypeInvitationCreated   EventType = "invitation.created"
 	EventTypeInvitationAccepted  EventType = "invitation.accepted"
 	EventTypeInvitationRejected  EventType = "invitation.rejected"

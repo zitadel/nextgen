@@ -229,6 +229,8 @@ func releasePointerDocument(ctx context.Context, stmts AllStatements, projectID 
 		return raw, nil
 	case domain.ReleasePointerKindOauth:
 		return nil, nil // an OAuth settings revision holds no variables
+	case domain.ReleasePointerKindAuthorization:
+		return nil, nil // an authorization model holds no variables
 	default:
 		return nil, domain.ErrInternal(nil).WithMessage(fmt.Sprintf("unknown release pointer kind %d", pointer.Kind))
 	}

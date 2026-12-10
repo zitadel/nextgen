@@ -328,6 +328,8 @@ tracked below.
 | The decision lapse job, for an allowed decision that expired with no outcome (actor type `system`) | `authz.outcome.unknown` | `authz` | `decision` | `expired_at` |
 | A consent the login flow stores that names no live delegation yet, in the transaction of its `auth.consent.granted`; a token exchange (RFC 8693) at the token endpoint, with its `auth.token.issued` ([agent-authority contracts](agent-authority.md) §2). The envelope fills `user_id`, `client_id` (who acts), `delegation_id` and `grantor` | `authz.delegation.created` | `authz` | `delegation` | `type` (`consent`, `exchange`), `resource`, `scopes`, `parent_id`, `expires_at` |
 | `revokeDelegation` (one event per delegation it revoked: the one named, `admin_revoked`, and each below it, `parent_revoked`); a person revoking a consent, `consent_revoked` | `authz.delegation.revoked` | `authz` | `delegation` | `reason`, `revoked_children` (on the one named; 0 below it) |
+| AuthorizationService `writeRelations` (`POST /relations`), one event per relation that changed, in its transaction (`entity_id` = the object, `type:id`; on-ramp.md §5) | `authz.relation.written`, `authz.relation.deleted` | `authz` | `relation` | `object`, `relation`, `subject` |
+| LiveConfigService apply or undo, when the version now live pins another authorization model or none (`entity_id` = the model revision, the one removed when none is live) | `authz.model.updated` | `authz` | `authorization_model` | `login_config_version`, `model_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019
