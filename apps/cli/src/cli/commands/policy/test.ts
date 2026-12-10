@@ -5,6 +5,7 @@ import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankString } from "@/cli/core";
+import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { prose } from "@/lib/oclif/rendering";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { warnings } from "@/lib/ui";
@@ -108,6 +109,14 @@ type CaseRun = {
  * How many evaluate requests a run keeps in flight at once.
  */
 const EVALUATE_CONCURRENCY = 8;
+
+/**
+ * A case the server refused as invalid, which its own message does not name.
+ */
+const CASE_REFUSED_REFUSAL = {
+  message: 'The server refused the case "{name}" of the {policy} policy: {problem}',
+  details: "{details}",
+} as const satisfies Refusal;
 
 /**
  * `zitadel policy test` — evaluate the cases in
@@ -452,11 +461,12 @@ The server evaluates every case, so the command needs a connection to it. By def
         const actual = await service.evaluate(run.request).catch((error: unknown) => {
           // req.invalid is about this case alone, and the server's message does not name it.
           if (error instanceof BackendError && error.serverCode === "req.invalid") {
-            throw new ZitadelError(
-              "E_VALIDATION",
-              `The server refused the case "${run.testCase.name}" of the ${run.request.policy} policy: ${error.message}`,
-              { details: toZitadelError(error).details },
-            );
+            throw refusalError(CASE_REFUSED_REFUSAL, {
+              name: run.testCase.name,
+              policy: run.request.policy,
+              problem: error.message,
+              details: toZitadelError(error).details ?? null,
+            });
           }
           throw error;
         });
