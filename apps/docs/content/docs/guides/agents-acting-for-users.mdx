@@ -1,6 +1,6 @@
 ---
 title: Let agents act for your users
-description: Give an agent a token for one of your APIs, in its own name or for a signed-in user, see every delegation it holds, revoke one, and let Claude act for a company's people through Enterprise Managed Auth.
+description: Give an agent a token for your API, in its own name or for a signed-in user, revoke what it holds, and let Claude act for a company's people.
 ---
 
 An agent that calls your API or MCP server needs a token. Zitadel issues it in one of three ways: in the agent's own name, for a user who signed in to your app, or for a user whose company vouches for them through an identity assertion. Each token a user's agent holds stands under a **delegation**: a record of who acts, for whom, on which API and with which scopes. You can list delegations, and revoking one ends every token issued under it at once.
