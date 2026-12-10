@@ -194,6 +194,9 @@ jobs:
           TURBO_EXPERIMENTAL_OTEL_ENABLED: ${{ secrets.AXIOM_CI_TOKEN != '' && '1' || '0' }}
           TURBO_EXPERIMENTAL_OTEL_HEADERS: Authorization=Bearer ${{ secrets.AXIOM_CI_TOKEN }},X-Axiom-Metrics-Dataset=ci-turbo-metrics
           TURBO_EXPERIMENTAL_OTEL_RESOURCE: build.host=github-actions,github.workflow=${{ github.workflow }},github.event_name=${{ github.event_name }}
+          # Turbo logs a failed export (a 401, a refused payload) only at debug
+          # level: these few lines say whether the run's metrics reached Axiom.
+          TURBO_LOG_VERBOSITY: turborepo_otel=debug
 
       # The nightly's Go caches, even when a task failed: the compiles that
       # finished are still worth restoring.
