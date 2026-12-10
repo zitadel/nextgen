@@ -1,12 +1,15 @@
-// Package zsentry turns the server's Error log lines into Sentry issues.
+// Package zsentry turns the server's Error log lines into Sentry issues and
+// sends its metric points to Sentry Metrics.
 //
 // Spans and log records leave the server over OTLP to whatever backend the
 // environment names; that path stays vendor-neutral. Sentry builds issues
 // (grouped errors with a stack, a first and last seen, an owner) only from
 // events its own SDK sends, so this package adds one more sink beside the
 // OTLP and stderr handlers: every record at Error level, which is a server
-// fault or a panic (ADR 030), becomes one Sentry event. Nothing else is sent:
-// no spans, no logs, no request bodies, no user.
+// fault or a panic (ADR 030), becomes one Sentry event. Sentry takes no OTLP
+// metrics either, so the package also reads the meter provider and sends
+// its points through the SDK (metrics.go). Nothing else is sent: no spans,
+// no logs, no request bodies, no user.
 //
 // The event carries what the log line carries, no more: the error's code and
 // message down its cause chain, the stack where it was raised, the line's
@@ -41,6 +44,9 @@ type Config struct {
 	// Environment tells deployments apart in Sentry (`production`,
 	// `preview`); empty is Sentry's default.
 	Environment string `mapstructure:"environment"`
+	// MetricInterval is how often the server's metric points go to Sentry;
+	// zero sends none.
+	MetricInterval time.Duration `mapstructure:"metric_interval"`
 }
 
 // AttributeReplacer rewrites or masks one attribute, as the log handlers'
@@ -54,6 +60,9 @@ var transport sentry.Transport
 type Reporter struct {
 	client  *sentry.Client
 	replace AttributeReplacer
+	// meter sends metric points through client.
+	meter          sentry.Meter
+	metricInterval time.Duration
 }
 
 // New returns the reporter cfg names, or nil when cfg names no DSN. Release
@@ -88,7 +97,13 @@ func New(cfg Config, release, serverName string, replace AttributeReplacer) (*Re
 	if err != nil {
 		return nil, fmt.Errorf("sentry client: %w", err)
 	}
-	return &Reporter{client: client, replace: replace}, nil
+	hub := sentry.NewHub(client, sentry.NewScope())
+	return &Reporter{
+		client:         client,
+		replace:        replace,
+		meter:          sentry.NewMeter(sentry.SetHubOnContext(context.Background(), hub)),
+		metricInterval: cfg.MetricInterval,
+	}, nil
 }
 
 // Flush sends what the reporter still holds, until ctx is done. A nil

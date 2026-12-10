@@ -155,7 +155,10 @@ func allowAttributes(scope instrumentation.Scope, name string, keys []attribute.
 // a new attribute combination is aggregated into one overflow series
 // (`otel.metric.overflow=true`), so an attribute that unexpectedly follows
 // the data costs one series, not one per value.
-func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource) (_ *sdkmetric.MeterProvider, err error) {
+//
+// The readers in extra read the provider beside the exporter's, through the
+// same views.
+func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource, extra ...sdkmetric.Reader) (_ *sdkmetric.MeterProvider, err error) {
 	drop = normalizeDrop(drop)
 	if err := checkDrop(drop); err != nil {
 		return nil, err
@@ -171,6 +174,9 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, re
 	}
 	if readerOption != nil {
 		opts = append(opts, readerOption)
+	}
+	for _, reader := range extra {
+		opts = append(opts, sdkmetric.WithReader(reader))
 	}
 	meterProvider := sdkmetric.NewMeterProvider(opts...)
 	return meterProvider, nil
