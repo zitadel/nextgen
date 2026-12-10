@@ -28,6 +28,7 @@ const defaultExportTimeout = 10 * time.Second
 // variables (OTEL_EXPORTER_OTLP_<SIGNAL>_TIMEOUT, else
 // OTEL_EXPORTER_OTLP_TIMEOUT, in milliseconds).
 func exportClient(signal string) *http.Client {
+	//egress:allow operator-configured telemetry sink, not user-injectable (ADR 061)
 	return &http.Client{
 		Transport: &freshRetry{next: exportTransport()},
 		Timeout:   exportTimeout(signal),
@@ -36,8 +37,10 @@ func exportClient(signal string) *http.Client {
 
 // exportTransport is the transport the exporters build for themselves.
 func exportTransport() *http.Transport {
+	//egress:allow operator-configured telemetry sink, not user-injectable (ADR 061)
 	return &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
+		//egress:allow operator-configured telemetry sink, not user-injectable (ADR 061)
 		DialContext: (&net.Dialer{
 			Timeout:   30 * time.Second,
 			KeepAlive: 30 * time.Second,
