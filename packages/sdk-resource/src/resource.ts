@@ -4,8 +4,21 @@ import {
   type ZitadelApprovalDetails,
   ZitadelApprovalPending,
   ZitadelDenied,
+  ZitadelInvalidReceipt,
   ZitadelUnauthorized,
 } from "./errors";
+import {
+  contextSha256,
+  receiptOf,
+  type ZitadelReceipt,
+  type ZitadelVerifyReceiptOptions,
+} from "./receipt";
+
+/**
+ * The JOSE `typ` of a decision receipt. Access tokens are `at+jwt`, so neither is taken for the
+ * other.
+ */
+const RECEIPT_TYPE = "decision-receipt+jwt";
 
 /**
  * The options of {@link createZitadelResource}.
@@ -272,6 +285,10 @@ export interface ZitadelResource {
    * Asks Zitadel whether the caller may take an action, runs `run` when allowed, and reports the
    * outcome: `succeeded` when `run` returns, `failed` when it throws, whose error it rethrows.
    *
+   * `run` receives the decision's receipt, the signed record of the allow: store it with what the
+   * action did, so an auditor can check it with {@link ZitadelResource.verifyReceipt} later. A
+   * denial carries its receipt on {@link ZitadelDenied.receipt}.
+   *
    * It authenticates as {@link ZitadelResourceOptions.clientId}, one of the API's `clients`. On
    * `deny` it throws {@link ZitadelDenied}. On `ask` it throws {@link ZitadelApprovalPending}
    * with the approval page; call it again with that error's `decisionId` in `options` to resume:
@@ -281,14 +298,15 @@ export interface ZitadelResource {
    * @param caller - The caller, from {@link ZitadelResource.verify}.
    * @param action - The action's name, as the API declares it.
    * @param context - The facts the rules read.
-   * @param run - The action itself.
+   * @param run - The action itself, given the decision's receipt.
    * @param options - A decision to resume.
    * @returns What `run` returns.
+   * @throws Error when an allowed decision carries no receipt; the action does not run.
    *
    * @example
    * ```ts
-   * const refund = await zitadel.decided(caller, "refund.create", { amount: 600 }, () =>
-   *   payments.refund("ord_42", 600),
+   * const refund = await zitadel.decided(caller, "refund.create", { amount: 600 }, (receipt) =>
+   *   payments.refund("ord_42", 600, { metadata: { zitadel_receipt: receipt } }),
    * );
    * ```
    */
@@ -296,9 +314,32 @@ export interface ZitadelResource {
     caller: ZitadelCaller,
     action: string,
     context: ZitadelDecisionContext,
-    run: () => Promise<T>,
+    run: (receipt: string) => Promise<T>,
     options?: ZitadelDecideOptions,
   ): Promise<T>;
+
+  /**
+   * Checks a decision's receipt without asking Zitadel: its signature against the keys
+   * {@link ZitadelResource.verify} uses, its `typ` (`decision-receipt+jwt`, so an access token is
+   * never one), that the project issued it and that it is for this API. Given the context the
+   * decision was asked with, it also checks the receipt records that context's hash.
+   *
+   * A receipt has no expiry: it is a record, not a permission, and verifies for as long as its key
+   * is in the project's JWKS. It lets no one in; never accept one where a token is expected.
+   *
+   * @param receipt - The receipt, from `run` or {@link ZitadelDenied.receipt}.
+   * @param options - The context to check it against.
+   * @returns What it records.
+   * @throws {@link ZitadelInvalidReceipt} when it does not verify, or records another context.
+   * @throws Error when the issuer's metadata cannot be read.
+   *
+   * @example
+   * ```ts
+   * const receipt = await zitadel.verifyReceipt(stored.receipt, { context: stored.context });
+   * console.log(receipt.decision, receipt.rule, receipt.approvals.length);
+   * ```
+   */
+  verifyReceipt(receipt: string, options?: ZitadelVerifyReceiptOptions): Promise<ZitadelReceipt>;
 
   /**
    * Reads where a decision stands, as {@link ZitadelResource.decided} reads one it resumes, and
@@ -380,6 +421,7 @@ interface DecisionDocument {
   readonly reason?: string;
   readonly rule?: string;
   readonly expires_at?: string;
+  readonly receipt?: string;
   readonly caller?: { readonly user_id?: string; readonly client_id?: string };
   readonly approval?: {
     readonly url?: string;
@@ -634,6 +676,7 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
           : await call(`${location}/${encodeURIComponent(decideOptions.decisionId)}`);
       // A resumed decision must be this caller's: another's approval allows nothing here.
       if (decideOptions.decisionId !== undefined && !isCallersDecision(decision, caller)) {
+        // Another caller's receipt is not this caller's to hold.
         throw new ZitadelDenied(decision.decision_id, "caller");
       }
       switch (decision.status) {
@@ -646,15 +689,31 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
             ...approvalDetails(decision),
           });
         case "denied":
-          throw new ZitadelDenied(decision.decision_id, decision.reason, decision.rule);
+          throw new ZitadelDenied(
+            decision.decision_id,
+            decision.reason,
+            decision.rule,
+            decision.receipt,
+          );
         case "declined":
         case "expired":
-          throw new ZitadelDenied(decision.decision_id, decision.status, decision.rule);
+          throw new ZitadelDenied(
+            decision.decision_id,
+            decision.status,
+            decision.rule,
+            decision.receipt,
+          );
         default:
           // succeeded, failed or unknown: the one run this decision allowed is spent.
           throw new ZitadelDenied(decision.decision_id, "used", decision.rule);
       }
 
+      const receipt = decision.receipt;
+      if (!receipt) {
+        throw new Error(
+          `[zitadel] the allowed decision ${decision.decision_id} carries no receipt, so the action does not run`,
+        );
+      }
       const report = (outcome: "succeeded" | "failed"): Promise<unknown> =>
         call(`${location}/${encodeURIComponent(decision.decision_id)}/outcome`, { outcome }).catch(
           // The action ran; a lost report is recorded as `unknown` when the decision expires.
@@ -662,13 +721,37 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
         );
       let result: Awaited<ReturnType<typeof run>>;
       try {
-        result = await run();
+        result = await run(receipt);
       } catch (error) {
         await report("failed");
         throw error;
       }
       await report("succeeded");
       return result;
+    },
+
+    async verifyReceipt(receipt, verifyOptions = {}) {
+      const { jwksUri, backChannelIssuer } = await issuerMetadata();
+      const claims = await verifyJwt(receipt, {
+        issuerUrl: issuer,
+        additionalIssuers: backChannelIssuer === undefined ? [] : [backChannelIssuer],
+        jwksUri,
+        audience: resource,
+        allowedTokenTypes: [RECEIPT_TYPE],
+        requireExpiry: false,
+        clockSkewMs,
+      });
+      const verified = claims === null ? undefined : receiptOf(claims as Record<string, unknown>);
+      if (verified === undefined) {
+        throw new ZitadelInvalidReceipt("the receipt does not verify for this API");
+      }
+      if (
+        verifyOptions.context !== undefined &&
+        (await contextSha256(verifyOptions.context)) !== verified.contextSha256
+      ) {
+        throw new ZitadelInvalidReceipt("the receipt records another context");
+      }
+      return verified;
     },
 
     async readDecision(caller, decisionId) {

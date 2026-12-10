@@ -1,6 +1,7 @@
 /**
  * The errors `@zitadel/sdk-resource` throws, so a server can tell a caller who is not let in from
- * a call that Zitadel's rules refused or that waits for a person.
+ * a call that Zitadel's rules refused or that waits for a person, and a receipt that does not
+ * verify.
  *
  * @packageDocumentation
  */
@@ -94,18 +95,51 @@ export class ZitadelDenied extends Error {
   readonly rule: string | undefined;
 
   /**
+   * The decision's receipt, a signed record of the denial that
+   * {@link ZitadelResource.verifyReceipt} checks: present when Zitadel denied or the approval was
+   * declined or expired, absent when this server refused a decision of another caller.
+   */
+  readonly receipt: string | undefined;
+
+  /**
    * Creates the error.
    *
    * @param decisionId - The id of the decision.
    * @param reason - The reason the decision gives.
    * @param rule - The name of the rule that denied.
+   * @param receipt - The decision's receipt.
    */
-  constructor(decisionId: string, reason?: string, rule?: string) {
+  constructor(decisionId: string, reason?: string, rule?: string, receipt?: string) {
     super(`denied${rule ? ` by rule ${rule}` : ""}${reason ? ` (${reason})` : ""}`);
     this.decisionId = decisionId;
     this.reason = reason;
     this.rule = rule;
+    this.receipt = receipt;
   }
+}
+
+/**
+ * Thrown by {@link ZitadelResource.verifyReceipt} when a receipt is not one Zitadel signed for this
+ * API, or not for the context it is checked against.
+ *
+ * @example
+ * ```ts
+ * import { ZitadelInvalidReceipt } from "@zitadel/sdk-resource";
+ *
+ * try {
+ *   await zitadel.verifyReceipt(stored.receipt, { context: stored.context });
+ * } catch (error) {
+ *   if (error instanceof ZitadelInvalidReceipt) {
+ *     console.warn("refund ord_42 has no valid receipt", error.message);
+ *   }
+ * }
+ * ```
+ */
+export class ZitadelInvalidReceipt extends Error {
+  /**
+   * Always `"ZitadelInvalidReceipt"`, so the error keeps its name in logs and across bundlers.
+   */
+  override readonly name = "ZitadelInvalidReceipt";
 }
 
 /**

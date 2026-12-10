@@ -159,6 +159,25 @@ In an HTTP API without MCP, catch the errors yourself:
 
 An allowed decision runs once. A second call with the same `decision_id` is denied with `used`.
 
+## Keep the receipt
+
+Every answered decision comes with a **receipt**: a JWS signed with your project's keys that records what Zitadel answered, by which rule, for whom and which agent, the approvers' answers, and a hash of the context. `decided` passes it to your function, and `ZitadelDenied` carries it as `receipt`. Store it with what the action did, such as in the refund's metadata:
+
+```ts
+await zitadel.decided(caller, "refund.create", context, (receipt) =>
+  payments.refund(order_id, amount, { metadata: { zitadel_receipt: receipt } }),
+);
+```
+
+Anyone with the API's issuer can check it later, without calling Zitadel and without your client secret:
+
+```ts
+const receipt = await zitadel.verifyReceipt(stored.receipt, { context: stored.context });
+// receipt.decision, receipt.rule, receipt.caller, receipt.approvals
+```
+
+`verifyReceipt` checks the signature, that the project issued it for this API, and, given the context, that the receipt records that context. It throws `ZitadelInvalidReceipt` otherwise. A receipt does not expire, and it is never accepted as an access token.
+
 ## What an approver sees
 
 The approval URL opens Zitadel's approval page. It asks the approver to sign in to your project again, with a passkey or single sign-on, even when they are already signed in. It then shows the action, the context your API sent, and who asks for it: the person and the agent acting for them. The approver approves or declines. A decline ends the decision; it also ends when 24 hours pass without enough approvals.

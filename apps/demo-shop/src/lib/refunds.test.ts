@@ -64,7 +64,11 @@ describe("store", () => {
 
 describe("refundOrder", () => {
   it("asks for refund.create with the declared context and refunds on allow", async () => {
-    const { zitadel, calls } = zitadelAnswering({ decision_id: "dec_1", status: "allowed" });
+    const { zitadel, calls } = zitadelAnswering({
+      decision_id: "dec_1",
+      status: "allowed",
+      receipt: "receipt.dec_1",
+    });
     const done = await refundOrder(zitadel, delegated, "ord_1");
     expect(done).toMatchObject({ orderId: "ord_1", amount: 120, by: "client_agent for user_1" });
     expect(JSON.parse(calls()[0]?.body ?? "")).toMatchObject({
@@ -89,7 +93,11 @@ describe("refundOrder", () => {
   });
 
   it("refuses a token without refunds.write before asking Zitadel", async () => {
-    const { zitadel, calls } = zitadelAnswering({ decision_id: "dec_1", status: "allowed" });
+    const { zitadel, calls } = zitadelAnswering({
+      decision_id: "dec_1",
+      status: "allowed",
+      receipt: "receipt.dec_1",
+    });
     await expect(
       refundOrder(zitadel, { ...delegated, scopes: ["orders.read"] }, "ord_1"),
     ).rejects.toBeInstanceOf(RefundError);

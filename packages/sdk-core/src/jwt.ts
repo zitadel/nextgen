@@ -343,6 +343,18 @@ export interface ZitadelVerifyJwtOptions {
    * @example ["https://zitadel.example.com/oauth/proj_123"]
    */
   readonly additionalIssuers?: readonly string[];
+
+  /**
+   * Whether the token must carry `exp`.
+   *
+   * A credential must expire, so leave it on for every token that lets a caller in. Turn it off
+   * only for a signed record that stays verifiable after the fact, such as a decision receipt,
+   * whose `typ` the caller then checks with {@link ZitadelVerifyJwtOptions.allowedTokenTypes}. An
+   * `exp` that is present is checked either way.
+   *
+   * @defaultValue true
+   */
+  readonly requireExpiry?: boolean;
 }
 
 /**
@@ -761,7 +773,8 @@ async function resolveJwk(
  * 6. Reject the token when `iss` is absent or does not equal {@link ZitadelVerifyJwtOptions.issuerUrl}.
  * 7. Reject the token when {@link ZitadelVerifyJwtOptions.audience} is set and `aud` contains none of
  *    its values.
- * 8. Reject the token when `exp` is absent or in the past, allowing the clock skew.
+ * 8. Reject the token when `exp` is in the past, allowing the clock skew, or absent while
+ *    {@link ZitadelVerifyJwtOptions.requireExpiry} is on.
  * 9. Reject the token when `nbf` is in the future, allowing the clock skew.
  * 10. Reject the token when `iat` is in the future, allowing the clock skew.
  *
@@ -803,6 +816,7 @@ export async function verifyJwt(
       jwksTimeoutMs = 5000,
       jwksUri = joinURL(issuerUrl, "/auth/keys"),
       additionalIssuers = [],
+      requireExpiry = true,
     } = opts;
 
     const segments = splitToken(token);
@@ -873,7 +887,7 @@ export async function verifyJwt(
     }
 
     const now = Date.now();
-    if (payload.exp === undefined || payload.exp * 1000 < now - clockSkewMs) {
+    if (payload.exp === undefined ? requireExpiry : payload.exp * 1000 < now - clockSkewMs) {
       return null;
     }
     if (payload.nbf !== undefined && payload.nbf * 1000 > now + clockSkewMs) {

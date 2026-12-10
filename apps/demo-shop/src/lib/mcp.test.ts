@@ -93,7 +93,11 @@ describe("Shop's MCP server", () => {
   });
 
   it("refunds when Zitadel allows", async () => {
-    const { serve, token } = await setup({ decision_id: "dec_1", status: "allowed" });
+    const { serve, token } = await setup({
+      decision_id: "dec_1",
+      status: "allowed",
+      receipt: "receipt.dec_1",
+    });
     const result = await resultOf(
       await serve(callTool(token, "refund_order", { order_id: "ord_1" })),
     );
@@ -152,7 +156,7 @@ describe("Shop's MCP server", () => {
 
   it("refuses a refund to a connection without refunds.write, and names the scope", async () => {
     const { serve, token } = await setup(
-      { decision_id: "dec_1", status: "allowed" },
+      { decision_id: "dec_1", status: "allowed", receipt: "receipt.dec_1" },
       { scope: "orders.read" },
     );
     const result = await resultOf(
