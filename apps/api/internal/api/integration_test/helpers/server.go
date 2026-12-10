@@ -256,7 +256,7 @@ func ApprovalPageClientID() string {
 func (h *Harness) decisionService(t testing.TB) *service.DecisionService {
 	t.Helper()
 	db := h.EnsureServiceDB(t)
-	directory := service.NewDecisionDirectory(h.EnsureClientDirectory(t))
+	directory := service.NewDecisionDirectory(db, h.EnsureClientDirectory(t))
 	return service.NewDecisionService(db, directory, directory, service.NewProjectDecisionTokens(h.EnsureKeyService(t), db))
 }
 

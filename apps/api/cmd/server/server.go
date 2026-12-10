@@ -619,7 +619,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to parse server public base: %w", err)
 	}
-	decisionDirectory := service.NewDecisionDirectory(clientDirectory)
+	decisionDirectory := service.NewDecisionDirectory(serviceDBPool, clientDirectory)
 	decisionService := service.NewDecisionService(serviceDBPool, decisionDirectory, decisionDirectory,
 		service.NewProjectDecisionTokens(keyService, serviceDBPool))
 	approvalService := service.NewApprovalService(serviceDBPool,
