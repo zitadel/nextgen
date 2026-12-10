@@ -86,6 +86,7 @@ the dialect generator is the only mint path, not that create always overwrites.
 | invitation | `inv` |
 | event (audit wide-event) | `evt` |
 | event sink | `sink` |
+| destination (a project's event delivery, agent-authority.md §6) | `dst` |
 | job row | `job` |
 | job schedule row | `sched` |
 | decision (`decisions`) | `dec` |

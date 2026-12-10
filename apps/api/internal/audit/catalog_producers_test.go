@@ -74,6 +74,8 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeOriginRemoved:                  "internal/service",
 	domain.EventTypeVariableSet:                    "internal/service",
 	domain.EventTypeVariableRemoved:                "internal/service",
+	domain.EventTypeDestinationCreated:             "internal/service",
+	domain.EventTypeDestinationDeleted:             "internal/service",
 	domain.EventTypePreviewRemoved:                 "internal/service",
 	domain.EventTypeAuthzGranted:                   "internal/service",
 	domain.EventTypeAuthzDecisionAllowed:           "internal/service",

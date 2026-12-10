@@ -1,0 +1,16 @@
+title: CreateDestinationResponse
+type: object
+required:
+  - destination
+properties:
+  destination:
+    $ref: destination.yaml
+  signing_secret:
+    type: string
+    description: |
+      The secret a webhook destination's deliveries are signed with, shown
+      only in this response. Verify each delivery's `Zitadel-Signature`
+      header, `t=<unix>,v1=<hex>`, as the hex HMAC-SHA256 of `<t>.<body>`
+      with this secret, and refuse a `t` more than 5 minutes old. Absent for
+      `otlp`.
+    example: whsec_kQ2v8XfZ0bLr4mN6pT1sW3yA5cE7gJ9h

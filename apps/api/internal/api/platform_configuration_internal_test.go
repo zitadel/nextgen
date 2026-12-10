@@ -43,14 +43,15 @@ var platformConfigurationAccess = map[string]resourceAccess{
 // The resources that say who may use the platform, what they hold, and its
 // own record: written on the platform project as on any other.
 var platformOwnAccess = map[string]resourceAccess{
-	"delegationAccess": delegationAccess,
-	"eventsAccess":     eventsAccess,
-	"grantAccess":      grantAccess,
-	"invitationAccess": invitationAccess,
-	"projectAccess":    projectAccess,
-	"sessionAccess":    sessionAccess,
-	"teamAccess":       teamAccess,
-	"userAccess":       userAccess,
+	"delegationAccess":  delegationAccess,
+	"destinationAccess": destinationAccess,
+	"eventsAccess":      eventsAccess,
+	"grantAccess":       grantAccess,
+	"invitationAccess":  invitationAccess,
+	"projectAccess":     projectAccess,
+	"sessionAccess":     sessionAccess,
+	"teamAccess":        teamAccess,
+	"userAccess":        userAccess,
 }
 
 // deniedCodes names resources by their denial, as the contract's rows do.
