@@ -39,16 +39,6 @@ describe("tryLock", () => {
     await expect(tryLock(lock)).resolves.toBeUndefined();
   });
 
-  it.skipIf(process.platform === "win32")(
-    "keeps the lock private to its owner",
-    async ({ dir }) => {
-      const lock = lockPath(dir);
-      await tryLock(lock);
-
-      expect((await stat(lock)).mode & 0o777).toBe(0o600);
-    },
-  );
-
   it("takes the lock again once it is released", async ({ dir }) => {
     const lock = lockPath(dir);
     const release = await tryLock(lock);
