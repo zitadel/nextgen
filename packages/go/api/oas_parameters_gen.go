@@ -59,8 +59,7 @@ type CreateAuthAttemptHandoffParams struct {
 
 // CreateDestinationParams is parameters of createDestination operation.
 type CreateDestinationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
@@ -154,8 +153,7 @@ type DeactivateTeamParams struct {
 
 // DeleteDestinationParams is parameters of deleteDestination operation.
 type DeleteDestinationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The destination ID (`dst_<opaque>`): the `id` that `createDestination` (`POST /destinations`)
@@ -262,16 +260,14 @@ type GetDelegationParams struct {
 	// The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations` (`POST /delegations/query`)
 	// lists, and the `delegation_id` claim of every token issued under it.
 	DelegationID DelegationID
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
 
 // GetDestinationParams is parameters of getDestination operation.
 type GetDestinationParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// The destination ID (`dst_<opaque>`): the `id` that `createDestination` (`POST /destinations`)
@@ -570,16 +566,14 @@ type ListBrandingParams struct {
 
 // ListDelegationsParams is parameters of listDelegations operation.
 type ListDelegationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
 
 // ListDestinationsParams is parameters of listDestinations operation.
 type ListDestinationsParams struct {
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 	// Maximum number of items to return.
@@ -1047,8 +1041,7 @@ type RevokeDelegationParams struct {
 	// The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations` (`POST /delegations/query`)
 	// lists, and the `delegation_id` claim of every token issued under it.
 	DelegationID DelegationID
-	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
-	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. An app reads it as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
