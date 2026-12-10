@@ -216,7 +216,7 @@ export async function GET(request: Request) {
 
 ## Gate risky actions
 
-A token says who the caller is and which scopes the person granted. Some calls need more: a refund above a limit, or one a person must approve first. Declare those as the API's `actions`, with rules, and wrap each call in `zitadel.decided(caller, action, context, run)`. Zitadel then decides each call when it is made: allow, deny, or ask a person. The guide on decisions covers actions, rules and approvals.
+A token says who the caller is and which scopes the person granted. Some calls need more: a refund above a limit, or one a person must approve first. Declare those as the API's `actions`, with rules, and wrap each call in `zitadel.decided(caller, action, context, run)`. Zitadel then decides each call when it is made: allow, deny, or ask a person. Your agent finds actions, rules and approvals in the `zitadel-mcp-server` skill.
 
 ## Check it works
 
