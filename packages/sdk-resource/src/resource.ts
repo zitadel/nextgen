@@ -7,6 +7,7 @@ import {
   ZitadelInvalidReceipt,
   ZitadelUnauthorized,
 } from "./errors";
+import { verifyEvents, type ZitadelEvent, type ZitadelVerifyEventsOptions } from "./events";
 import {
   contextSha256,
   receiptOf,
@@ -340,6 +341,39 @@ export interface ZitadelResource {
    * ```
    */
   verifyReceipt(receipt: string, options?: ZitadelVerifyReceiptOptions): Promise<ZitadelReceipt>;
+
+  /**
+   * Verifies a delivery of the project's webhook destination and reads its events: the callback
+   * for what happens in Zitadel, such as `authz.approval.closed` when an approval is granted,
+   * declined or expires.
+   *
+   * It checks `Zitadel-Signature`, the HMAC-SHA256 of the timestamp and the raw body keyed with
+   * the destination's secret, in constant time, and refuses a signature older than the tolerance.
+   * It reads the body, so pass the request untouched. Answer `2xx` once the events are handled:
+   * any other answer has the same batch delivered again, so an event can arrive twice.
+   *
+   * Delivery runs on a schedule, every few seconds on a long-running server and about once a
+   * minute on the cloud; an approval allows its action for five minutes, so resume promptly.
+   *
+   * @param request - The delivery.
+   * @param options - The destination's signing secret.
+   * @returns The events, oldest first.
+   * @throws {@link ZitadelInvalidSignature} when the signature does not verify or is too old.
+   *
+   * @example
+   * ```ts
+   * export async function POST(request: Request): Promise<Response> {
+   *   const events = await zitadel.verifyEvents(request, { secret: process.env.ZITADEL_EVENTS_SECRET! });
+   *   for (const event of events) {
+   *     if (event.type === "authz.approval.closed" && event.payload.status === "granted") {
+   *       await resumeRefund(String(event.payload.decision_id));
+   *     }
+   *   }
+   *   return new Response(null, { status: 204 });
+   * }
+   * ```
+   */
+  verifyEvents(request: Request, options: ZitadelVerifyEventsOptions): Promise<ZitadelEvent[]>;
 
   /**
    * Reads where a decision stands, as {@link ZitadelResource.decided} reads one it resumes, and
@@ -752,6 +786,10 @@ export function createZitadelResource(options: ZitadelResourceOptions): ZitadelR
         throw new ZitadelInvalidReceipt("the receipt records another context");
       }
       return verified;
+    },
+
+    verifyEvents(request, eventOptions) {
+      return verifyEvents(request, eventOptions);
     },
 
     async readDecision(caller, decisionId) {

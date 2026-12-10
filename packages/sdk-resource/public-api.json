@@ -12,12 +12,15 @@
         "ZitadelDecisionContext",
         "ZitadelDecisionState",
         "ZitadelDenied",
+        "ZitadelEvent",
         "ZitadelInvalidReceipt",
+        "ZitadelInvalidSignature",
         "ZitadelReceipt",
         "ZitadelResource",
         "ZitadelResourceOptions",
         "ZitadelUnauthorized",
         "ZitadelUnauthorizedOptions",
+        "ZitadelVerifyEventsOptions",
         "ZitadelVerifyReceiptOptions",
         "createZitadelResource"
       ]
