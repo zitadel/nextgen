@@ -47619,6 +47619,22 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) encodeFields(e *jx.Encoder
 				}
 			}
 		}
+	case EncKeyDecryptFailedCompleteUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidCompleteUserPasskeyRegistrationErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -47896,6 +47912,9 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 				case "claim.project_stopped":
 					s.Type = ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse
 					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedCompleteUserPasskeyRegistrationErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidCompleteUserPasskeyRegistrationErrorResponse
 					found = true
@@ -47986,6 +48005,10 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 		}
 	case ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse:
 		if err := s.ClaimProjectStopped.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyDecryptFailedCompleteUserPasskeyRegistrationErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidCompleteUserPasskeyRegistrationErrorResponse:
@@ -73996,6 +74019,194 @@ func (s *EmailFailedEventDelegationType) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *EmailNotSent) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *EmailNotSent) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("email.not_sent")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfEmailNotSent = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes EmailNotSent from json.
+func (s *EmailNotSent) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode EmailNotSent to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode EmailNotSent")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfEmailNotSent) {
+					name = jsonFieldsNameOfEmailNotSent[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *EmailNotSent) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *EmailNotSent) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s EmailNotSentDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s EmailNotSentDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes EmailNotSentDetails from json.
+func (s *EmailNotSentDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode EmailNotSentDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode EmailNotSentDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s EmailNotSentDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *EmailNotSentDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *EmailPayload) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -91675,6 +91886,8 @@ func (s *FactorMethod) Decode(d *jx.Decoder) error {
 		*s = FactorMethodSSO
 	case FactorMethodVouch:
 		*s = FactorMethodVouch
+	case FactorMethodTotp:
+		*s = FactorMethodTotp
 	default:
 		*s = FactorMethod(v)
 	}
@@ -94785,6 +94998,8 @@ func (s *FlowDefinitionStepOnSuccess) Decode(d *jx.Decoder) error {
 		*s = FlowDefinitionStepOnSuccessCreateUser
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
 		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
+	case FlowDefinitionStepOnSuccessSetPassword:
+		*s = FlowDefinitionStepOnSuccessSetPassword
 	default:
 		*s = FlowDefinitionStepOnSuccess(v)
 	}
@@ -98655,6 +98870,10 @@ func (s *FlowStepActionKind) Decode(d *jx.Decoder) error {
 		*s = FlowStepActionKindPasskey
 	case FlowStepActionKindPasskeyRegister:
 		*s = FlowStepActionKindPasskeyRegister
+	case FlowStepActionKindEmailCode:
+		*s = FlowStepActionKindEmailCode
+	case FlowStepActionKindTotp:
+		*s = FlowStepActionKindTotp
 	case FlowStepActionKindNavigate:
 		*s = FlowStepActionKindNavigate
 	case FlowStepActionKindBack:
@@ -98796,6 +99015,10 @@ func (s *FlowStepChallengeMethod) Decode(d *jx.Decoder) error {
 		*s = FlowStepChallengeMethodPasskey
 	case FlowStepChallengeMethodPasskeyRegister:
 		*s = FlowStepChallengeMethodPasskeyRegister
+	case FlowStepChallengeMethodEmailCode:
+		*s = FlowStepChallengeMethodEmailCode
+	case FlowStepChallengeMethodTotp:
+		*s = FlowStepChallengeMethodTotp
 	default:
 		*s = FlowStepChallengeMethod(v)
 	}
@@ -108271,6 +108494,38 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttProofRejectedGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("att.proof_rejected")
+		{
+			s := s.AttProofRejected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AttStaleChallengeGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("att.stale_challenge")
+		{
+			s := s.AttStaleChallenge
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthreqCodeNotIssuedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("authreq.code_not_issued")
@@ -108367,6 +108622,38 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DevmsgNotFoundGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("devmsg.not_found")
+		{
+			s := s.DevmsgNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EmailNotSentGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("email.not_sent")
+		{
+			s := s.EmailNotSent
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyEncryptFailedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.encrypt_failed")
@@ -108404,6 +108691,22 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("evt.invalid")
 		{
 			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDecryptionFailedGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -109054,6 +109357,12 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundGetFlowStepErrorResponse
 					found = true
+				case "att.proof_rejected":
+					s.Type = AttProofRejectedGetFlowStepErrorResponse
+					found = true
+				case "att.stale_challenge":
+					s.Type = AttStaleChallengeGetFlowStepErrorResponse
+					found = true
 				case "authreq.code_not_issued":
 					s.Type = AuthreqCodeNotIssuedGetFlowStepErrorResponse
 					found = true
@@ -109072,6 +109381,12 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "dep.not_found":
 					s.Type = DepNotFoundGetFlowStepErrorResponse
 					found = true
+				case "devmsg.not_found":
+					s.Type = DevmsgNotFoundGetFlowStepErrorResponse
+					found = true
+				case "email.not_sent":
+					s.Type = EmailNotSentGetFlowStepErrorResponse
+					found = true
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedGetFlowStepErrorResponse
 					found = true
@@ -109080,6 +109395,9 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidGetFlowStepErrorResponse
+					found = true
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedGetFlowStepErrorResponse
 					found = true
 				case "flow.auth_request_invalid":
 					s.Type = FlowAuthRequestInvalidGetFlowStepErrorResponse
@@ -109234,6 +109552,14 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.AttNotFound.Decode(d); err != nil {
 			return err
 		}
+	case AttProofRejectedGetFlowStepErrorResponse:
+		if err := s.AttProofRejected.Decode(d); err != nil {
+			return err
+		}
+	case AttStaleChallengeGetFlowStepErrorResponse:
+		if err := s.AttStaleChallenge.Decode(d); err != nil {
+			return err
+		}
 	case AuthreqCodeNotIssuedGetFlowStepErrorResponse:
 		if err := s.AuthreqCodeNotIssued.Decode(d); err != nil {
 			return err
@@ -109258,6 +109584,14 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DepNotFound.Decode(d); err != nil {
 			return err
 		}
+	case DevmsgNotFoundGetFlowStepErrorResponse:
+		if err := s.DevmsgNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EmailNotSentGetFlowStepErrorResponse:
+		if err := s.EmailNotSent.Decode(d); err != nil {
+			return err
+		}
 	case EncKeyEncryptFailedGetFlowStepErrorResponse:
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
@@ -109268,6 +109602,10 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case EvtInvalidGetFlowStepErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDecryptionFailedGetFlowStepErrorResponse:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
 			return err
 		}
 	case FlowAuthRequestInvalidGetFlowStepErrorResponse:
@@ -153188,6 +153526,40 @@ func (s OptEmailFailedEventDelegationType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptEmailFailedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes EmailNotSentDetails as json.
+func (o OptEmailNotSentDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes EmailNotSentDetails from json.
+func (o *OptEmailNotSentDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptEmailNotSentDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(EmailNotSentDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptEmailNotSentDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptEmailNotSentDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -217355,6 +217727,10 @@ func (s *StepActionKind) Decode(d *jx.Decoder) error {
 		*s = StepActionKindPasskey
 	case StepActionKindPasskeyRegister:
 		*s = StepActionKindPasskeyRegister
+	case StepActionKindEmailCode:
+		*s = StepActionKindEmailCode
+	case StepActionKindTotp:
+		*s = StepActionKindTotp
 	case StepActionKindNavigate:
 		*s = StepActionKindNavigate
 	default:
@@ -217938,6 +218314,38 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DevmsgNotFoundSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("devmsg.not_found")
+		{
+			s := s.DevmsgNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EmailNotSentSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("email.not_sent")
+		{
+			s := s.EmailNotSent
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EncKeyEncryptFailedSubmitFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("enc_key.encrypt_failed")
@@ -217975,6 +218383,22 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("evt.invalid")
 		{
 			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDecryptionFailedSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -218668,6 +219092,12 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "dep.not_found":
 					s.Type = DepNotFoundSubmitFlowStepErrorResponse
 					found = true
+				case "devmsg.not_found":
+					s.Type = DevmsgNotFoundSubmitFlowStepErrorResponse
+					found = true
+				case "email.not_sent":
+					s.Type = EmailNotSentSubmitFlowStepErrorResponse
+					found = true
 				case "enc_key.encrypt_failed":
 					s.Type = EncKeyEncryptFailedSubmitFlowStepErrorResponse
 					found = true
@@ -218676,6 +219106,9 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidSubmitFlowStepErrorResponse
+					found = true
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedSubmitFlowStepErrorResponse
 					found = true
 				case "flow.auth_request_invalid":
 					s.Type = FlowAuthRequestInvalidSubmitFlowStepErrorResponse
@@ -218869,6 +219302,14 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.DepNotFound.Decode(d); err != nil {
 			return err
 		}
+	case DevmsgNotFoundSubmitFlowStepErrorResponse:
+		if err := s.DevmsgNotFound.Decode(d); err != nil {
+			return err
+		}
+	case EmailNotSentSubmitFlowStepErrorResponse:
+		if err := s.EmailNotSent.Decode(d); err != nil {
+			return err
+		}
 	case EncKeyEncryptFailedSubmitFlowStepErrorResponse:
 		if err := s.EncKeyEncryptFailed.Decode(d); err != nil {
 			return err
@@ -218879,6 +219320,10 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case EvtInvalidSubmitFlowStepErrorResponse:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDecryptionFailedSubmitFlowStepErrorResponse:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
 			return err
 		}
 	case FlowAuthRequestInvalidSubmitFlowStepErrorResponse:
@@ -243974,6 +244419,22 @@ func (s VerifyAuthAttemptChallengeErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case EncKeyDecryptFailedVerifyAuthAttemptChallengeErrorResponse:
+		e.FieldStart("code")
+		e.Str("enc_key.decrypt_failed")
+		{
+			s := s.EncKeyDecryptFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidVerifyAuthAttemptChallengeErrorResponse:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -244248,6 +244709,9 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 				case "auth.unauthorized":
 					s.Type = AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse
 					found = true
+				case "enc_key.decrypt_failed":
+					s.Type = EncKeyDecryptFailedVerifyAuthAttemptChallengeErrorResponse
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidVerifyAuthAttemptChallengeErrorResponse
 					found = true
@@ -244334,6 +244798,10 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse:
 		if err := s.AuthUnauthorized.Decode(d); err != nil {
+			return err
+		}
+	case EncKeyDecryptFailedVerifyAuthAttemptChallengeErrorResponse:
+		if err := s.EncKeyDecryptFailed.Decode(d); err != nil {
 			return err
 		}
 	case EvtInvalidVerifyAuthAttemptChallengeErrorResponse:

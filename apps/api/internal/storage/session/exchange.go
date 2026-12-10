@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -73,6 +74,11 @@ func ClassMembers(t domain.AuthCheckType) []domain.AuthCheckType {
 // newest LastVerifiedAt per factor class (attempt wins ties that are strictly after).
 func PickLastVerifiedByType(attemptChecks, sessionChecks []StoredCheck) map[domain.AuthCheckType]StoredCheck {
 	out := map[domain.AuthCheckType]StoredCheck{}
+	attemptChecks = slices.DeleteFunc(slices.Clone(attemptChecks), func(c StoredCheck) bool {
+		// A recovery check stands in for a lost method within its attempt and
+		// is no factor of the session (ADR 097 §4.4 rule 1).
+		return c.Type.IsRecovery()
+	})
 	for _, c := range sessionChecks {
 		out[c.Type.Class()] = c
 	}
@@ -202,6 +208,44 @@ func DecodeAuthChecks(
 				}
 			}
 			checks = append(checks, registrationCheck)
+		}
+	case domain.AuthCheckTypeEmailCode:
+		if !verifiedAt.IsZero() {
+			codeFactor := domain.SetAuthFactorEmailCode(verifiedAt)
+			if len(factor) > 0 {
+				if err := json.Unmarshal(factor, codeFactor); err != nil {
+					return nil, fmt.Errorf("failed to unmarshal email code auth check factor payload: %w", err)
+				}
+			}
+			checks = append(checks, codeFactor)
+		}
+		if !lastChallengedAt.IsZero() {
+			codeCheck := domain.SetAuthChallengeEmailCode(id, lastChallengedAt, lastFailedAt, failureCount)
+			if len(challenge) > 0 {
+				if err := json.Unmarshal(challenge, codeCheck); err != nil {
+					return nil, fmt.Errorf("failed to unmarshal email code auth check challenge payload: %w", err)
+				}
+			}
+			checks = append(checks, codeCheck)
+		}
+	case domain.AuthCheckTypeTOTP:
+		if !verifiedAt.IsZero() {
+			totpFactor := domain.SetAuthFactorTOTP(verifiedAt)
+			if len(factor) > 0 {
+				if err := json.Unmarshal(factor, totpFactor); err != nil {
+					return nil, fmt.Errorf("failed to unmarshal totp auth check factor payload: %w", err)
+				}
+			}
+			checks = append(checks, totpFactor)
+		}
+		if !lastChallengedAt.IsZero() {
+			totpCheck := domain.SetAuthChallengeTOTP(id, lastChallengedAt, lastFailedAt, failureCount)
+			if len(challenge) > 0 {
+				if err := json.Unmarshal(challenge, totpCheck); err != nil {
+					return nil, fmt.Errorf("failed to unmarshal totp auth check challenge payload: %w", err)
+				}
+			}
+			checks = append(checks, totpCheck)
 		}
 	case domain.AuthCheckTypeSSO:
 		// Factor only: the sso factor is written directly, never challenged.

@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-const _FlowActionKindName = "unsetsubmitpasskeypasskey_registernavigateback"
+const _FlowActionKindName = "unsetsubmitpasskeypasskey_registernavigatebackemail_codetotp"
 
-var _FlowActionKindIndex = [...]uint8{0, 5, 11, 18, 34, 42, 46}
+var _FlowActionKindIndex = [...]uint8{0, 5, 11, 18, 34, 42, 46, 56, 60}
 
-const _FlowActionKindLowerName = "unsetsubmitpasskeypasskey_registernavigateback"
+const _FlowActionKindLowerName = "unsetsubmitpasskeypasskey_registernavigatebackemail_codetotp"
 
 func (i FlowActionKind) String() string {
 	if i >= FlowActionKind(len(_FlowActionKindIndex)-1) {
@@ -31,9 +31,11 @@ func _FlowActionKindNoOp() {
 	_ = x[FlowActionKindPasskeyRegister-(3)]
 	_ = x[FlowActionKindNavigate-(4)]
 	_ = x[FlowActionKindBack-(5)]
+	_ = x[FlowActionKindEmailCode-(6)]
+	_ = x[FlowActionKindTotp-(7)]
 }
 
-var _FlowActionKindValues = []FlowActionKind{FlowActionKindUnset, FlowActionKindSubmit, FlowActionKindPasskey, FlowActionKindPasskeyRegister, FlowActionKindNavigate, FlowActionKindBack}
+var _FlowActionKindValues = []FlowActionKind{FlowActionKindUnset, FlowActionKindSubmit, FlowActionKindPasskey, FlowActionKindPasskeyRegister, FlowActionKindNavigate, FlowActionKindBack, FlowActionKindEmailCode, FlowActionKindTotp}
 
 var _FlowActionKindNameToValueMap = map[string]FlowActionKind{
 	_FlowActionKindName[0:5]:        FlowActionKindUnset,
@@ -48,6 +50,10 @@ var _FlowActionKindNameToValueMap = map[string]FlowActionKind{
 	_FlowActionKindLowerName[34:42]: FlowActionKindNavigate,
 	_FlowActionKindName[42:46]:      FlowActionKindBack,
 	_FlowActionKindLowerName[42:46]: FlowActionKindBack,
+	_FlowActionKindName[46:56]:      FlowActionKindEmailCode,
+	_FlowActionKindLowerName[46:56]: FlowActionKindEmailCode,
+	_FlowActionKindName[56:60]:      FlowActionKindTotp,
+	_FlowActionKindLowerName[56:60]: FlowActionKindTotp,
 }
 
 var _FlowActionKindNames = []string{
@@ -57,6 +63,8 @@ var _FlowActionKindNames = []string{
 	_FlowActionKindName[18:34],
 	_FlowActionKindName[34:42],
 	_FlowActionKindName[42:46],
+	_FlowActionKindName[46:56],
+	_FlowActionKindName[56:60],
 }
 
 // FlowActionKindString retrieves an enum value from the enum constants string name.

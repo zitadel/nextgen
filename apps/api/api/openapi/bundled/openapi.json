@@ -14698,6 +14698,26 @@
           }
         ]
       },
+      "enc_key-decrypt_failed": {
+        "description": "Failed to decrypt data\n\nError code: enc_key.decrypt_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "enc_key.decrypt_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "finish-user-passkey-registration-response": {
         "type": "object",
         "description": "The registered passkey.",
@@ -15819,7 +15839,8 @@
           "password",
           "passkey",
           "sso",
-          "vouch"
+          "vouch",
+          "totp"
         ],
         "example": "password"
       },
@@ -16308,26 +16329,6 @@
           }
         ]
       },
-      "enc_key-decrypt_failed": {
-        "description": "Failed to decrypt data\n\nError code: enc_key.decrypt_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "enc_key.decrypt_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "dep-not_found": {
         "description": "Deployment: not found\n\nError code: dep.not_found\n",
         "allOf": [
@@ -16705,11 +16706,13 @@
               "submit",
               "passkey",
               "passkey_register",
+              "email_code",
+              "totp",
               "navigate",
               "back"
             ],
             "example": "submit",
-            "description": "How the client should treat the action:\n- `submit`: collect the step's fields and submit.\n- `passkey`: run a WebAuthn assertion, then submit the result.\n- `passkey_register`: run a WebAuthn registration, then submit the result.\n- `navigate`: submit without collecting fields; pure routing.\n- `back`: return the user to the previous step. Server-injected, never\n  declared in a flow definition.\n"
+            "description": "How the client should treat the action:\n- `submit`: collect the step's fields and submit.\n- `passkey`: run a WebAuthn assertion, then submit the result.\n- `passkey_register`: run a WebAuthn registration, then submit the result.\n- `email_code`, `totp`: ask for the six-digit code of the step's\n  `challenge` and submit it as `challenge_response`; submitting the\n  action without one asks for a new email code.\n- `navigate`: submit without collecting fields; pure routing.\n- `back`: return the user to the previous step. Server-injected, never\n  declared in a flow definition.\n"
           },
           "primary": {
             "type": "boolean",
@@ -17019,9 +17022,11 @@
                 "type": "string",
                 "enum": [
                   "passkey",
-                  "passkey_register"
+                  "passkey_register",
+                  "email_code",
+                  "totp"
                 ],
-                "description": "Challenge method. Determines which component handles the ceremony."
+                "description": "Challenge method. Determines which component handles the ceremony.\n`email_code` and `totp` ask for a six-digit code: the one mailed to\nthe user, or the one their authenticator app shows. An email code\nis mailed when the flow enters the step; `options.resend_after`\nsays when submitting the action without a proof sends a new one.\n"
               },
               "challenge_id": {
                 "type": "string",
@@ -17508,6 +17513,66 @@
           }
         ]
       },
+      "devmsg-not_found": {
+        "description": "Dev inbox: project not found\n\nError code: devmsg.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "devmsg.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "email-not_sent": {
+        "description": "Email: the project's email provider did not take the message; the email.failed event says why\n\nError code: email.not_sent\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "email.not_sent"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "flow-completed": {
         "description": "Flow has already completed\n\nError code: flow.completed\n",
         "allOf": [
@@ -17762,7 +17827,7 @@
           },
           "action": {
             "type": "string",
-            "description": "Which action to take. Must be a key from the step's `actions` dictionary:\n- A regular action (for example \"submit\", \"register\" or \"back\")\n- The reserved value \"sso\", which triggers an SSO redirect (requires `sso_provider_id`)\n\nA name the current step does not declare is refused with 400\n(`flow.invalid_action`). That includes the outcome names the server\nroutes on its own (`user_not_found`, `user_already_exists`,\n`sso_user_not_found`, `sso_authenticated`), which are never actions.\n"
+            "description": "Which action to take. Must be a key from the step's `actions` dictionary:\n- A regular action (for example \"submit\", \"register\" or \"back\")\n- The reserved value \"sso\", which triggers an SSO redirect (requires `sso_provider_id`)\n\nA name the current step does not declare is refused with 400\n(`flow.invalid_action`). That includes the outcome names the server\nroutes on its own (`user_not_found`, `user_already_exists`,\n`sso_user_not_found`, `sso_authenticated`, `totp_required`), which are\nnever actions.\n"
           },
           "fields": {
             "type": "object",
@@ -17793,7 +17858,7 @@
               },
               "proof": {
                 "type": "object",
-                "description": "Method-specific proof payload.\nFor passkeys, this is the WebAuthn JSON serialization of PublicKeyCredential.\n",
+                "description": "Method-specific proof payload.\nFor passkeys, this is the WebAuthn JSON serialization of PublicKeyCredential.\nFor `email_code` and `totp`, it is `{\"code\": \"123456\"}`.\n",
                 "additionalProperties": true
               }
             }
@@ -17906,26 +17971,6 @@
               "code": {
                 "type": "string",
                 "const": "dec.client_unauthorized"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
               }
             },
             "required": [
@@ -20457,10 +20502,12 @@
               "submit",
               "passkey",
               "passkey_register",
+              "email_code",
+              "totp",
               "navigate"
             ],
             "example": "submit",
-            "description": "Classifies how the server handles this action. `back` is not declarable:\nthe server injects it into runtime steps (see `flow-step-action.yaml`)\nwhenever going back is available.\n- `submit`: collect the step's fields and run validate/dispatch/on_success.\n- `passkey`: issue a WebAuthn assertion challenge; the matching transition\n  fires once the returned assertion verifies.\n- `passkey_register`: issue a WebAuthn registration challenge; the matching\n  transition fires once the returned attestation verifies.\n- `navigate`: route through the transition without running the input\n  pipeline. Used for pure-routing actions declared in the flow definition.\n"
+            "description": "Classifies how the server handles this action. `back` is not declarable:\nthe server injects it into runtime steps (see `flow-step-action.yaml`)\nwhenever going back is available.\n- `submit`: collect the step's fields and run validate/dispatch/on_success.\n- `passkey`: issue a WebAuthn assertion challenge; the matching transition\n  fires once the returned assertion verifies.\n- `passkey_register`: issue a WebAuthn registration challenge; the matching\n  transition fires once the returned attestation verifies.\n- `email_code`: mail a six-digit code to the user the flow identified\n  and fire the matching transition once it is entered. The code is\n  mailed when the flow enters the step (or, on a step that collects the\n  identifier, when it is submitted). In a `register` or `login` flow it\n  verifies the user's email; in a `recovery` flow it is a recovery check\n  (ADR 097 §4.4), sent only to a verified address, and the step routes\n  `totp_required` instead of the action when the user has an\n  authenticator app enrolled. An identifier that names no user still\n  shows the code step, and no code verifies it.\n- `totp`: ask for the code of the user's authenticator app; the matching\n  transition fires once it verifies.\n- `navigate`: route through the transition without running the input\n  pipeline. Used for pure-routing actions declared in the flow definition.\n"
           },
           "primary": {
             "type": "boolean",
@@ -20826,9 +20873,10 @@
             "type": "string",
             "enum": [
               "create_user",
-              "create_user_with_sso"
+              "create_user_with_sso",
+              "set_password"
             ],
-            "description": "Server-side mutation to execute when this step completes successfully.\nRuns after field validation passes, before the transition fires.\n\n- create_user: creates the user record (registration flows)\n- create_user_with_sso: creates the user record from the identity an\n  external provider returned and the values the step collected, and\n  links it to that identity. A unique value another user holds binds\n  that user and routes user_already_exists instead.\n",
+            "description": "Server-side mutation to execute when this step completes successfully.\nRuns after field validation passes, before the transition fires.\n\n- create_user: creates the user record (registration flows)\n- create_user_with_sso: creates the user record from the identity an\n  external provider returned and the values the step collected, and\n  links it to that identity. A unique value another user holds binds\n  that user and routes user_already_exists instead.\n- set_password: sets the password the step collects as the new\n  password of the user a `recovery` flow identified, once the flow has\n  taken an `email_code` recovery check and, when the user has an\n  authenticator app, a `totp` check (ADR 097 §4.4). The new password\n  counts as a password check, so the flow can sign the user in.\n",
             "example": "create_user"
           },
           "complete": {
@@ -20842,7 +20890,7 @@
           },
           "transitions": {
             "type": "object",
-            "description": "Maps action and outcome names to where the flow goes next.\n\nA key is either the `name` of an action in `actions` (the user chose\nit) or an outcome the server raises on its own:\n\n- `user_not_found`: an identifier with no account. Following this\n  transition also switches the flow to `register`.\n- `user_already_exists`: an identifier that has an account, typed on\n  a sign-up or returned by a provider's sign-in. Following this\n  transition also switches the flow to `login`.\n- `sso_authenticated`: a provider's sign-in matched an account.\n- `sso_user_not_found`: a provider's sign-in matched no account.\n\nEach action needs its transition, and a step that offers\n`sso_providers` needs `sso_authenticated`; the server requires no\nother outcome. Give a step that offers a provider that creates users\n`sso_user_not_found` and `user_already_exists` as well, since a\nprovider's sign-in can raise both. An outcome the step\nhas no transition for leaves the user on the step with that outcome's\nerror (for example `error.user_not_found`), so a flow that leaves out\n`user_not_found` signs in only users that already exist.\n",
+            "description": "Maps action and outcome names to where the flow goes next.\n\nA key is either the `name` of an action in `actions` (the user chose\nit) or an outcome the server raises on its own:\n\n- `user_not_found`: an identifier with no account. Following this\n  transition also switches the flow to `register`.\n- `user_already_exists`: an identifier that has an account, typed on\n  a sign-up or returned by a provider's sign-in. Following this\n  transition also switches the flow to `login`.\n- `sso_authenticated`: a provider's sign-in matched an account.\n- `sso_user_not_found`: a provider's sign-in matched no account.\n- `totp_required`: an `email_code` recovery check verified for a user\n  who has an authenticator app, which a password reset also needs\n  (ADR 097 §4.4). A recovery step without this transition leaves such\n  a user on the step with `error.totp_required`.\n\nEach action needs its transition, and a step that offers\n`sso_providers` needs `sso_authenticated`; the server requires no\nother outcome. Give a step that offers a provider that creates users\n`sso_user_not_found` and `user_already_exists` as well, since a\nprovider's sign-in can raise both. An outcome the step\nhas no transition for leaves the user on the step with that outcome's\nerror (for example `error.user_not_found`), so a flow that leaves out\n`user_not_found` signs in only users that already exist.\n",
             "additionalProperties": {
               "type": "object",
               "description": "Where the flow goes: a step (`target`), or the entry step of another\npurpose (`purpose`). Set at least one of them.\n",
@@ -26286,26 +26334,6 @@
             "example": "whsec_kQ2v8XfZ0bLr4mN6pT1sW3yA5cE7gJ9h"
           }
         }
-      },
-      "devmsg-not_found": {
-        "description": "Dev inbox: project not found\n\nError code: devmsg.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "devmsg.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "devmsg-permission_denied": {
         "description": "Dev inbox: requires the project secret or the project admin role\n\nError code: devmsg.permission_denied\n",
@@ -32418,6 +32446,13 @@
           "message": "The challenge is stale or was re-issued."
         }
       },
+      "enc_key-decrypt_failed": {
+        "summary": "enc_key.decrypt_failed",
+        "value": {
+          "code": "enc_key.decrypt_failed",
+          "message": "failed to decrypt data"
+        }
+      },
       "proj-not_found": {
         "summary": "proj.not_found",
         "value": {
@@ -32558,13 +32593,6 @@
           "message": "client document: the client metadata document could not be fetched"
         }
       },
-      "enc_key-decrypt_failed": {
-        "summary": "enc_key.decrypt_failed",
-        "value": {
-          "code": "enc_key.decrypt_failed",
-          "message": "failed to decrypt data"
-        }
-      },
       "dep-not_found": {
         "summary": "dep.not_found",
         "value": {
@@ -32654,6 +32682,27 @@
         "value": {
           "code": "att.not_completed",
           "message": "The auth attempt must be completed for any further action."
+        }
+      },
+      "devmsg-not_found": {
+        "summary": "devmsg.not_found",
+        "value": {
+          "code": "devmsg.not_found",
+          "message": "dev inbox: project not found"
+        }
+      },
+      "email-not_sent": {
+        "summary": "email.not_sent",
+        "value": {
+          "code": "email.not_sent",
+          "message": "email: the project's email provider did not take the message; the email.failed event says why"
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
         }
       },
       "flow-completed": {
@@ -32759,13 +32808,6 @@
         "value": {
           "code": "dec.client_unauthorized",
           "message": "decision: authenticate as one of the API's clients with HTTP Basic"
-        }
-      },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
         }
       },
       "sch-not_found": {
@@ -33599,13 +33641,6 @@
         "value": {
           "code": "dst.limit",
           "message": "a project holds at most 10 destinations"
-        }
-      },
-      "devmsg-not_found": {
-        "summary": "devmsg.not_found",
-        "value": {
-          "code": "devmsg.not_found",
-          "message": "dev inbox: project not found"
         }
       },
       "devmsg-permission_denied": {
@@ -34931,6 +34966,9 @@
                   "$ref": "#/components/schemas/claim-project_stopped"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -34985,6 +35023,7 @@
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "claim.project_stopped": "#/components/schemas/claim-project_stopped",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -35029,6 +35068,9 @@
               },
               "claim.project_stopped": {
                 "$ref": "#/components/examples/claim-project_stopped"
+              },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
@@ -36916,6 +36958,12 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/att-proof_rejected"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
@@ -36934,6 +36982,12 @@
                   "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/devmsg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/email-not_sent"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
@@ -36941,6 +36995,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
                   "$ref": "#/components/schemas/flow-auth_request_invalid"
@@ -37064,15 +37121,20 @@
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.not_completed": "#/components/schemas/att-not_completed",
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "att.proof_rejected": "#/components/schemas/att-proof_rejected",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
                   "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
                   "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
+                  "devmsg.not_found": "#/components/schemas/devmsg-not_found",
+                  "email.not_sent": "#/components/schemas/email-not_sent",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
                   "flow.completed": "#/components/schemas/flow-completed",
                   "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
@@ -37135,6 +37197,12 @@
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
               },
+              "att.proof_rejected": {
+                "$ref": "#/components/examples/att-proof_rejected"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
               },
@@ -37153,6 +37221,12 @@
               "dep.not_found": {
                 "$ref": "#/components/examples/dep-not_found"
               },
+              "devmsg.not_found": {
+                "$ref": "#/components/examples/devmsg-not_found"
+              },
+              "email.not_sent": {
+                "$ref": "#/components/examples/email-not_sent"
+              },
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
@@ -37161,6 +37235,9 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
               },
               "flow.auth_request_invalid": {
                 "$ref": "#/components/examples/flow-auth_request_invalid"
@@ -37332,6 +37409,12 @@
                   "$ref": "#/components/schemas/dep-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/devmsg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/email-not_sent"
+                },
+                {
                   "$ref": "#/components/schemas/enc_key-encrypt_failed"
                 },
                 {
@@ -37339,6 +37422,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
                 },
                 {
                   "$ref": "#/components/schemas/flow-auth_request_invalid"
@@ -37474,9 +37560,12 @@
                   "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
                   "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "dep.not_found": "#/components/schemas/dep-not_found",
+                  "devmsg.not_found": "#/components/schemas/devmsg-not_found",
+                  "email.not_sent": "#/components/schemas/email-not_sent",
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
                   "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flow.cookie_expired": "#/components/schemas/flow-cookie_expired",
@@ -37567,6 +37656,12 @@
               "dep.not_found": {
                 "$ref": "#/components/examples/dep-not_found"
               },
+              "devmsg.not_found": {
+                "$ref": "#/components/examples/devmsg-not_found"
+              },
+              "email.not_sent": {
+                "$ref": "#/components/examples/email-not_sent"
+              },
               "enc_key.encrypt_failed": {
                 "$ref": "#/components/examples/enc_key-encrypt_failed"
               },
@@ -37575,6 +37670,9 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
               },
               "flow.auth_request_invalid": {
                 "$ref": "#/components/examples/flow-auth_request_invalid"
@@ -38392,6 +38490,9 @@
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
@@ -38445,6 +38546,7 @@
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -38486,6 +38588,9 @@
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"

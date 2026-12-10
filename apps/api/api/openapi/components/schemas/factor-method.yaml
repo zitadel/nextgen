@@ -9,5 +9,6 @@ enum:
   - passkey
   - sso
   - vouch
+  - totp
 example: password
 

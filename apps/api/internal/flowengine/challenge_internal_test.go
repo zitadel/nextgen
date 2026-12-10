@@ -13,7 +13,7 @@ import (
 // with are of the check it verifies as, so the attempt service verifies the
 // challenge it issued.
 func TestChallengeMethods_IssueAndVerifyTheSameCheck(t *testing.T) {
-	methods := []string{ChallengeMethodPasskey, ChallengeMethodPasskeyRegister}
+	methods := []string{ChallengeMethodPasskey, ChallengeMethodPasskeyRegister, ChallengeMethodEmailCode, ChallengeMethodTOTP}
 	assert.Len(t, challengeMethods, len(methods))
 	for _, method := range methods {
 		declared, ok := challengeMethods[method]

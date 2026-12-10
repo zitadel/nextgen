@@ -3,9 +3,10 @@ name: zitadel-login-config
 description: >-
   Change how a Zitadel project's users sign up and sign in with
   applyLoginConfig: the user schema, the login flow and its steps, password
-  and sign-up policies, passkeys, identity providers such as Google,
-  applications for OAuth, branding. Read it before the first applyLoginConfig
-  of a task; it holds each kind's shape and worked changes.
+  and sign-up policies, passkeys, identity providers such as Google, email
+  verification and password reset, applications for OAuth, branding. Read
+  it before the first applyLoginConfig of a task; it holds each kind's
+  shape and worked changes.
 ---
 
 # The login config
@@ -62,15 +63,17 @@ schema.
 
 **Flow definition**: the steps of sign-in and sign-up. `name` (its handle),
 `user_schema`, `purposes` (the step each purpose starts at: `login`,
-`register`) and `steps`. A step has `name`, `fields` (schema properties, or
-`x-auth-methods#password` for a password box), `actions` (each `name`,
-`kind` such as `submit`, `passkey`, `passkey_register`, `navigate`, and a
-`text_key`), `transitions` (an action's or an outcome's name to `{"target":
-step}` or `{"purpose": purpose}`), optionally `on_success` (`create_user`
-on the step that completes a sign-up), `sso_providers` and `complete` on the
-last step (`{"name": "done", "complete": "show"}`). Outcomes the engine
-fires: `user_not_found`, `user_already_exists`, `sso_authenticated`,
-`sso_user_not_found`.
+`register`, `recovery`) and `steps`. A step has `name`, `fields` (schema
+properties, or `x-auth-methods#password` for a password box), `actions`
+(each `name`, `kind` such as `submit`, `passkey`, `passkey_register`,
+`email_code`, `totp`, `navigate`, and a `text_key`), `transitions` (an
+action's or an outcome's name to `{"target": step}` or `{"purpose":
+purpose}`), optionally `on_success` (`create_user` on the step that
+completes a sign-up, `set_password` on the step that ends a password
+reset), `sso_providers` and `complete` on the last step (`{"name": "done",
+"complete": "show"}`). Outcomes the engine fires: `user_not_found`,
+`user_already_exists`, `sso_authenticated`, `sso_user_not_found`,
+`totp_required`.
 
 **Policies**, each `{"policy": name, "config": {...}}`, every setting
 optional and `{}` switching every rule off:
@@ -125,6 +128,11 @@ with `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`;
 the user's session or when the delegation is revoked, which also ends every
 token exchanged from it.
 
+**Email** (`email`): the provider the project's mail goes through,
+`provider` (`resend` or `smtp`), `from`, and the provider's secrets as
+`${{ NAME }}` references. Without it, and in every unclaimed project, mail
+lands in the dev inbox (`listDevMessages`). See `references/email.md`.
+
 **OAuth** (`oauth`): `{"enabled": true}` turns on the OAuth server.
 
 **Authorization model** (`authorization`): `{"model": "<OpenFGA DSL 1.1>"}`,
@@ -157,5 +165,8 @@ action and transition from the login step, and the register steps. The
 project's users are then only those you create with `createUser`.
 
 Google or a company IdP: `references/sso.md`.
+
+Verify emails at sign-up, reset forgotten passwords, send real mail:
+`references/email.md`.
 
 Decide what an agent or a client may do through an API: `references/decisions.md`.

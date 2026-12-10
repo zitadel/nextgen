@@ -30736,6 +30736,7 @@ type CompleteUserPasskeyRegistrationErrorResponse struct {
 	AttStaleChallenge           AttStaleChallenge
 	AuthUnauthorized            AuthUnauthorized
 	ClaimProjectStopped         ClaimProjectStopped
+	EncKeyDecryptFailed         EncKeyDecryptFailed
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
 	NotImplemented              NotImplemented
@@ -30766,6 +30767,7 @@ const (
 	AttStaleChallengeCompleteUserPasskeyRegistrationErrorResponse           CompleteUserPasskeyRegistrationErrorResponseType = "att.stale_challenge"
 	AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse            CompleteUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
 	ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse         CompleteUserPasskeyRegistrationErrorResponseType = "claim.project_stopped"
+	EncKeyDecryptFailedCompleteUserPasskeyRegistrationErrorResponse         CompleteUserPasskeyRegistrationErrorResponseType = "enc_key.decrypt_failed"
 	EvtInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "evt.invalid"
 	InternalCompleteUserPasskeyRegistrationErrorResponse                    CompleteUserPasskeyRegistrationErrorResponseType = "internal"
 	NotImplementedCompleteUserPasskeyRegistrationErrorResponse              CompleteUserPasskeyRegistrationErrorResponseType = "not_implemented"
@@ -30825,6 +30827,11 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) IsAuthUnauthorized() bool 
 // IsClaimProjectStopped reports whether CompleteUserPasskeyRegistrationErrorResponse is ClaimProjectStopped.
 func (s CompleteUserPasskeyRegistrationErrorResponse) IsClaimProjectStopped() bool {
 	return s.Type == ClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsEncKeyDecryptFailed reports whether CompleteUserPasskeyRegistrationErrorResponse is EncKeyDecryptFailed.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedCompleteUserPasskeyRegistrationErrorResponse
 }
 
 // IsEvtInvalid reports whether CompleteUserPasskeyRegistrationErrorResponse is EvtInvalid.
@@ -31083,6 +31090,27 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) GetClaimProjectStopped() (
 func NewClaimProjectStoppedCompleteUserPasskeyRegistrationErrorResponse(v ClaimProjectStopped) CompleteUserPasskeyRegistrationErrorResponse {
 	var s CompleteUserPasskeyRegistrationErrorResponse
 	s.SetClaimProjectStopped(v)
+	return s
+}
+
+// SetEncKeyDecryptFailed sets CompleteUserPasskeyRegistrationErrorResponse to EncKeyDecryptFailed.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedCompleteUserPasskeyRegistrationErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if CompleteUserPasskeyRegistrationErrorResponse is EncKeyDecryptFailed.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedCompleteUserPasskeyRegistrationErrorResponse(v EncKeyDecryptFailed) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetEncKeyDecryptFailed(v)
 	return s
 }
 
@@ -49919,6 +49947,59 @@ func (s *EmailFailedEventDelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// Merged schema.
+// Ref: #
+type EmailNotSent struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptEmailNotSentDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *EmailNotSent) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *EmailNotSent) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *EmailNotSent) GetDetails() OptEmailNotSentDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *EmailNotSent) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *EmailNotSent) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *EmailNotSent) SetDetails(val OptEmailNotSentDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type EmailNotSentDetails map[string]jx.Raw
+
+func (s *EmailNotSentDetails) init() EmailNotSentDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Payload for `email.sent` and `email.failed`: which provider sent which kind of message. The
 // recipient is the event's `user_id`; the address, the code and the link never appear.
 // Ref: #
@@ -55724,6 +55805,7 @@ const (
 	FactorMethodPasskey    FactorMethod = "passkey"
 	FactorMethodSSO        FactorMethod = "sso"
 	FactorMethodVouch      FactorMethod = "vouch"
+	FactorMethodTotp       FactorMethod = "totp"
 )
 
 // AllValues returns all FactorMethod values.
@@ -55734,6 +55816,7 @@ func (FactorMethod) AllValues() []FactorMethod {
 		FactorMethodPasskey,
 		FactorMethodSSO,
 		FactorMethodVouch,
+		FactorMethodTotp,
 	}
 }
 
@@ -55749,6 +55832,8 @@ func (s FactorMethod) MarshalText() ([]byte, error) {
 	case FactorMethodSSO:
 		return []byte(s), nil
 	case FactorMethodVouch:
+		return []byte(s), nil
+	case FactorMethodTotp:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -55772,6 +55857,9 @@ func (s *FactorMethod) UnmarshalText(data []byte) error {
 		return nil
 	case FactorMethodVouch:
 		*s = FactorMethodVouch
+		return nil
+	case FactorMethodTotp:
+		*s = FactorMethodTotp
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -57202,6 +57290,10 @@ type FlowDefinitionStep struct {
 	//  - create_user_with_sso: creates the user record from the identity an external provider returned and
 	//    the values the step collected, and links it to that identity. A unique value another user holds
 	//    binds that user and routes user_already_exists instead.
+	//  - set_password: sets the password the step collects as the new password of the user a `recovery`
+	//    flow identified, once the flow has taken an `email_code` recovery check and, when the user has an
+	//    authenticator app, a `totp` check (ADR 097 §4.4). The new password counts as a password check,
+	//    so the flow can sign the user in.
 	OnSuccess OptFlowDefinitionStepOnSuccess `json:"on_success"`
 	// Marks this as a terminal step. Tells the frontend what to do:
 	//
@@ -57219,6 +57311,9 @@ type FlowDefinitionStep struct {
 	//    provider's sign-in. Following this transition also switches the flow to `login`.
 	//  - `sso_authenticated`: a provider's sign-in matched an account.
 	//  - `sso_user_not_found`: a provider's sign-in matched no account.
+	//  - `totp_required`: an `email_code` recovery check verified for a user who has an authenticator app,
+	//    which a password reset also needs (ADR 097 §4.4). A recovery step without this transition leaves
+	//    such a user on the step with `error.totp_required`.
 	//
 	// Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
 	// the server requires no other outcome. Give a step that offers a provider that creates users
@@ -57385,11 +57480,16 @@ func (s *FlowDefinitionStepGates) init() FlowDefinitionStepGates {
 //   - create_user_with_sso: creates the user record from the identity an external provider returned and
 //     the values the step collected, and links it to that identity. A unique value another user holds
 //     binds that user and routes user_already_exists instead.
+//   - set_password: sets the password the step collects as the new password of the user a `recovery`
+//     flow identified, once the flow has taken an `email_code` recovery check and, when the user has an
+//     authenticator app, a `totp` check (ADR 097 §4.4). The new password counts as a password check,
+//     so the flow can sign the user in.
 type FlowDefinitionStepOnSuccess string
 
 const (
 	FlowDefinitionStepOnSuccessCreateUser        FlowDefinitionStepOnSuccess = "create_user"
 	FlowDefinitionStepOnSuccessCreateUserWithSSO FlowDefinitionStepOnSuccess = "create_user_with_sso"
+	FlowDefinitionStepOnSuccessSetPassword       FlowDefinitionStepOnSuccess = "set_password"
 )
 
 // AllValues returns all FlowDefinitionStepOnSuccess values.
@@ -57397,6 +57497,7 @@ func (FlowDefinitionStepOnSuccess) AllValues() []FlowDefinitionStepOnSuccess {
 	return []FlowDefinitionStepOnSuccess{
 		FlowDefinitionStepOnSuccessCreateUser,
 		FlowDefinitionStepOnSuccessCreateUserWithSSO,
+		FlowDefinitionStepOnSuccessSetPassword,
 	}
 }
 
@@ -57406,6 +57507,8 @@ func (s FlowDefinitionStepOnSuccess) MarshalText() ([]byte, error) {
 	case FlowDefinitionStepOnSuccessCreateUser:
 		return []byte(s), nil
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
+		return []byte(s), nil
+	case FlowDefinitionStepOnSuccessSetPassword:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -57420,6 +57523,9 @@ func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
 		return nil
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
 		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
+		return nil
+	case FlowDefinitionStepOnSuccessSetPassword:
+		*s = FlowDefinitionStepOnSuccessSetPassword
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -57437,6 +57543,9 @@ func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
 //     provider's sign-in. Following this transition also switches the flow to `login`.
 //   - `sso_authenticated`: a provider's sign-in matched an account.
 //   - `sso_user_not_found`: a provider's sign-in matched no account.
+//   - `totp_required`: an `email_code` recovery check verified for a user who has an authenticator app,
+//     which a password reset also needs (ADR 097 §4.4). A recovery step without this transition leaves
+//     such a user on the step with `error.totp_required`.
 //
 // Each action needs its transition, and a step that offers `sso_providers` needs `sso_authenticated`;
 // the server requires no other outcome. Give a step that offers a provider that creates users
@@ -59507,6 +59616,8 @@ type FlowStepAction struct {
 	//  - `submit`: collect the step's fields and submit.
 	//  - `passkey`: run a WebAuthn assertion, then submit the result.
 	//  - `passkey_register`: run a WebAuthn registration, then submit the result.
+	//  - `email_code`, `totp`: ask for the six-digit code of the step's `challenge` and submit it as
+	//    `challenge_response`; submitting the action without one asks for a new email code.
 	//  - `navigate`: submit without collecting fields; pure routing.
 	//  - `back`: return the user to the previous step. Server-injected, never declared in a flow
 	//    definition.
@@ -59563,6 +59674,8 @@ func (s *FlowStepAction) SetTextKey(val OptString) {
 //   - `submit`: collect the step's fields and submit.
 //   - `passkey`: run a WebAuthn assertion, then submit the result.
 //   - `passkey_register`: run a WebAuthn registration, then submit the result.
+//   - `email_code`, `totp`: ask for the six-digit code of the step's `challenge` and submit it as
+//     `challenge_response`; submitting the action without one asks for a new email code.
 //   - `navigate`: submit without collecting fields; pure routing.
 //   - `back`: return the user to the previous step. Server-injected, never declared in a flow
 //     definition.
@@ -59572,6 +59685,8 @@ const (
 	FlowStepActionKindSubmit          FlowStepActionKind = "submit"
 	FlowStepActionKindPasskey         FlowStepActionKind = "passkey"
 	FlowStepActionKindPasskeyRegister FlowStepActionKind = "passkey_register"
+	FlowStepActionKindEmailCode       FlowStepActionKind = "email_code"
+	FlowStepActionKindTotp            FlowStepActionKind = "totp"
 	FlowStepActionKindNavigate        FlowStepActionKind = "navigate"
 	FlowStepActionKindBack            FlowStepActionKind = "back"
 )
@@ -59582,6 +59697,8 @@ func (FlowStepActionKind) AllValues() []FlowStepActionKind {
 		FlowStepActionKindSubmit,
 		FlowStepActionKindPasskey,
 		FlowStepActionKindPasskeyRegister,
+		FlowStepActionKindEmailCode,
+		FlowStepActionKindTotp,
 		FlowStepActionKindNavigate,
 		FlowStepActionKindBack,
 	}
@@ -59595,6 +59712,10 @@ func (s FlowStepActionKind) MarshalText() ([]byte, error) {
 	case FlowStepActionKindPasskey:
 		return []byte(s), nil
 	case FlowStepActionKindPasskeyRegister:
+		return []byte(s), nil
+	case FlowStepActionKindEmailCode:
+		return []byte(s), nil
+	case FlowStepActionKindTotp:
 		return []byte(s), nil
 	case FlowStepActionKindNavigate:
 		return []byte(s), nil
@@ -59617,6 +59738,12 @@ func (s *FlowStepActionKind) UnmarshalText(data []byte) error {
 	case FlowStepActionKindPasskeyRegister:
 		*s = FlowStepActionKindPasskeyRegister
 		return nil
+	case FlowStepActionKindEmailCode:
+		*s = FlowStepActionKindEmailCode
+		return nil
+	case FlowStepActionKindTotp:
+		*s = FlowStepActionKindTotp
+		return nil
 	case FlowStepActionKindNavigate:
 		*s = FlowStepActionKindNavigate
 		return nil
@@ -59636,7 +59763,10 @@ func (s *FlowStepActionKind) UnmarshalText(data []byte) error {
 // The challenge is NOT present on the initial step. It appears only after the user explicitly selects
 // a ceremony-based action.
 type FlowStepChallenge struct {
-	// Challenge method. Determines which component handles the ceremony.
+	// Challenge method. Determines which component handles the ceremony. `email_code` and `totp` ask for a
+	// six-digit code: the one mailed to the user, or the one their authenticator app shows. An email code
+	// is mailed when the flow enters the step; `options.resend_after` says when submitting the action
+	// without a proof sends a new one.
 	Method OptFlowStepChallengeMethod `json:"method"`
 	// Server-side challenge identifier. Included in the proof submission so the server can match the
 	// response to the original challenge.
@@ -59677,12 +59807,17 @@ func (s *FlowStepChallenge) SetOptions(val OptFlowStepChallengeOptions) {
 	s.Options = val
 }
 
-// Challenge method. Determines which component handles the ceremony.
+// Challenge method. Determines which component handles the ceremony. `email_code` and `totp` ask for a
+// six-digit code: the one mailed to the user, or the one their authenticator app shows. An email code
+// is mailed when the flow enters the step; `options.resend_after` says when submitting the action
+// without a proof sends a new one.
 type FlowStepChallengeMethod string
 
 const (
 	FlowStepChallengeMethodPasskey         FlowStepChallengeMethod = "passkey"
 	FlowStepChallengeMethodPasskeyRegister FlowStepChallengeMethod = "passkey_register"
+	FlowStepChallengeMethodEmailCode       FlowStepChallengeMethod = "email_code"
+	FlowStepChallengeMethodTotp            FlowStepChallengeMethod = "totp"
 )
 
 // AllValues returns all FlowStepChallengeMethod values.
@@ -59690,6 +59825,8 @@ func (FlowStepChallengeMethod) AllValues() []FlowStepChallengeMethod {
 	return []FlowStepChallengeMethod{
 		FlowStepChallengeMethodPasskey,
 		FlowStepChallengeMethodPasskeyRegister,
+		FlowStepChallengeMethodEmailCode,
+		FlowStepChallengeMethodTotp,
 	}
 }
 
@@ -59699,6 +59836,10 @@ func (s FlowStepChallengeMethod) MarshalText() ([]byte, error) {
 	case FlowStepChallengeMethodPasskey:
 		return []byte(s), nil
 	case FlowStepChallengeMethodPasskeyRegister:
+		return []byte(s), nil
+	case FlowStepChallengeMethodEmailCode:
+		return []byte(s), nil
+	case FlowStepChallengeMethodTotp:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -59713,6 +59854,12 @@ func (s *FlowStepChallengeMethod) UnmarshalText(data []byte) error {
 		return nil
 	case FlowStepChallengeMethodPasskeyRegister:
 		*s = FlowStepChallengeMethodPasskeyRegister
+		return nil
+	case FlowStepChallengeMethodEmailCode:
+		*s = FlowStepChallengeMethodEmailCode
+		return nil
+	case FlowStepChallengeMethodTotp:
+		*s = FlowStepChallengeMethodTotp
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -60220,7 +60367,7 @@ type FlowSubmitRequest struct {
 	//
 	// A name the current step does not declare is refused with 400 (`flow.invalid_action`). That includes
 	// the outcome names the server routes on its own (`user_not_found`, `user_already_exists`,
-	// `sso_user_not_found`, `sso_authenticated`), which are never actions.
+	// `sso_user_not_found`, `sso_authenticated`, `totp_required`), which are never actions.
 	Action string `json:"action"`
 	// User input values. Keys match field names from the step's `fields` dictionary. On the `consent`
 	// step, `accept` takes `scopes`: the list of scope names the user grants (see the step's `consent`).
@@ -60325,7 +60472,7 @@ type FlowSubmitRequestChallengeResponse struct {
 	// Which authentication method this response is for, for example 'passkey'.
 	Method OptString `json:"method"`
 	// Method-specific proof payload. For passkeys, this is the WebAuthn JSON serialization of
-	// PublicKeyCredential.
+	// PublicKeyCredential. For `email_code` and `totp`, it is `{"code": "123456"}`.
 	Proof OptFlowSubmitRequestChallengeResponseProof `json:"proof"`
 }
 
@@ -60360,7 +60507,7 @@ func (s *FlowSubmitRequestChallengeResponse) SetProof(val OptFlowSubmitRequestCh
 }
 
 // Method-specific proof payload. For passkeys, this is the WebAuthn JSON serialization of
-// PublicKeyCredential.
+// PublicKeyCredential. For `email_code` and `totp`, it is `{"code": "123456"}`.
 type FlowSubmitRequestChallengeResponseProof map[string]jx.Raw
 
 func (s *FlowSubmitRequestChallengeResponseProof) init() FlowSubmitRequestChallengeResponseProof {
@@ -66468,15 +66615,20 @@ type GetFlowStepErrorResponse struct {
 	AttInvalidState             AttInvalidState
 	AttNotCompleted             AttNotCompleted
 	AttNotFound                 AttNotFound
+	AttProofRejected            AttProofRejected
+	AttStaleChallenge           AttStaleChallenge
 	AuthreqCodeNotIssued        AuthreqCodeNotIssued
 	ClientdocInvalid            ClientdocInvalid
 	ClientdocNotAdmitted        ClientdocNotAdmitted
 	ClientdocUnavailable        ClientdocUnavailable
 	EncKeyDecryptFailed         EncKeyDecryptFailed
 	DepNotFound                 DepNotFound
+	DevmsgNotFound              DevmsgNotFound
+	EmailNotSent                EmailNotSent
 	EncKeyEncryptFailed         EncKeyEncryptFailed
 	EncKeyNotFound              EncKeyNotFound
 	EvtInvalid                  EvtInvalid
+	VarDecryptionFailed         VarDecryptionFailed
 	FlowAuthRequestInvalid      FlowAuthRequestInvalid
 	FlowCompleted               FlowCompleted
 	FlowConsentScopesInvalid    FlowConsentScopesInvalid
@@ -66528,15 +66680,20 @@ const (
 	AttInvalidStateGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.invalid_state"
 	AttNotCompletedGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.not_completed"
 	AttNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "att.not_found"
+	AttProofRejectedGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "att.proof_rejected"
+	AttStaleChallengeGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "att.stale_challenge"
 	AuthreqCodeNotIssuedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "authreq.code_not_issued"
 	ClientdocInvalidGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "clientdoc.invalid"
 	ClientdocNotAdmittedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "clientdoc.not_admitted"
 	ClientdocUnavailableGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "clientdoc.unavailable"
 	EncKeyDecryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "dep.not_found"
+	DevmsgNotFoundGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "devmsg.not_found"
+	EmailNotSentGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "email.not_sent"
 	EncKeyEncryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.encrypt_failed"
 	EncKeyNotFoundGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "enc_key.not_found"
 	EvtInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "evt.invalid"
+	VarDecryptionFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "var.decryption_failed"
 	FlowAuthRequestInvalidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "flow.auth_request_invalid"
 	FlowCompletedGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "flow.completed"
 	FlowConsentScopesInvalidGetFlowStepErrorResponse    GetFlowStepErrorResponseType = "flow.consent_scopes_invalid"
@@ -66611,6 +66768,16 @@ func (s GetFlowStepErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundGetFlowStepErrorResponse
 }
 
+// IsAttProofRejected reports whether GetFlowStepErrorResponse is AttProofRejected.
+func (s GetFlowStepErrorResponse) IsAttProofRejected() bool {
+	return s.Type == AttProofRejectedGetFlowStepErrorResponse
+}
+
+// IsAttStaleChallenge reports whether GetFlowStepErrorResponse is AttStaleChallenge.
+func (s GetFlowStepErrorResponse) IsAttStaleChallenge() bool {
+	return s.Type == AttStaleChallengeGetFlowStepErrorResponse
+}
+
 // IsAuthreqCodeNotIssued reports whether GetFlowStepErrorResponse is AuthreqCodeNotIssued.
 func (s GetFlowStepErrorResponse) IsAuthreqCodeNotIssued() bool {
 	return s.Type == AuthreqCodeNotIssuedGetFlowStepErrorResponse
@@ -66641,6 +66808,16 @@ func (s GetFlowStepErrorResponse) IsDepNotFound() bool {
 	return s.Type == DepNotFoundGetFlowStepErrorResponse
 }
 
+// IsDevmsgNotFound reports whether GetFlowStepErrorResponse is DevmsgNotFound.
+func (s GetFlowStepErrorResponse) IsDevmsgNotFound() bool {
+	return s.Type == DevmsgNotFoundGetFlowStepErrorResponse
+}
+
+// IsEmailNotSent reports whether GetFlowStepErrorResponse is EmailNotSent.
+func (s GetFlowStepErrorResponse) IsEmailNotSent() bool {
+	return s.Type == EmailNotSentGetFlowStepErrorResponse
+}
+
 // IsEncKeyEncryptFailed reports whether GetFlowStepErrorResponse is EncKeyEncryptFailed.
 func (s GetFlowStepErrorResponse) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedGetFlowStepErrorResponse
@@ -66654,6 +66831,11 @@ func (s GetFlowStepErrorResponse) IsEncKeyNotFound() bool {
 // IsEvtInvalid reports whether GetFlowStepErrorResponse is EvtInvalid.
 func (s GetFlowStepErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidGetFlowStepErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether GetFlowStepErrorResponse is VarDecryptionFailed.
+func (s GetFlowStepErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedGetFlowStepErrorResponse
 }
 
 // IsFlowAuthRequestInvalid reports whether GetFlowStepErrorResponse is FlowAuthRequestInvalid.
@@ -66988,6 +67170,48 @@ func NewAttNotFoundGetFlowStepErrorResponse(v AttNotFound) GetFlowStepErrorRespo
 	return s
 }
 
+// SetAttProofRejected sets GetFlowStepErrorResponse to AttProofRejected.
+func (s *GetFlowStepErrorResponse) SetAttProofRejected(v AttProofRejected) {
+	s.Type = AttProofRejectedGetFlowStepErrorResponse
+	s.AttProofRejected = v
+}
+
+// GetAttProofRejected returns AttProofRejected and true boolean if GetFlowStepErrorResponse is AttProofRejected.
+func (s GetFlowStepErrorResponse) GetAttProofRejected() (v AttProofRejected, ok bool) {
+	if !s.IsAttProofRejected() {
+		return v, false
+	}
+	return s.AttProofRejected, true
+}
+
+// NewAttProofRejectedGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from AttProofRejected.
+func NewAttProofRejectedGetFlowStepErrorResponse(v AttProofRejected) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetAttProofRejected(v)
+	return s
+}
+
+// SetAttStaleChallenge sets GetFlowStepErrorResponse to AttStaleChallenge.
+func (s *GetFlowStepErrorResponse) SetAttStaleChallenge(v AttStaleChallenge) {
+	s.Type = AttStaleChallengeGetFlowStepErrorResponse
+	s.AttStaleChallenge = v
+}
+
+// GetAttStaleChallenge returns AttStaleChallenge and true boolean if GetFlowStepErrorResponse is AttStaleChallenge.
+func (s GetFlowStepErrorResponse) GetAttStaleChallenge() (v AttStaleChallenge, ok bool) {
+	if !s.IsAttStaleChallenge() {
+		return v, false
+	}
+	return s.AttStaleChallenge, true
+}
+
+// NewAttStaleChallengeGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from AttStaleChallenge.
+func NewAttStaleChallengeGetFlowStepErrorResponse(v AttStaleChallenge) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetAttStaleChallenge(v)
+	return s
+}
+
 // SetAuthreqCodeNotIssued sets GetFlowStepErrorResponse to AuthreqCodeNotIssued.
 func (s *GetFlowStepErrorResponse) SetAuthreqCodeNotIssued(v AuthreqCodeNotIssued) {
 	s.Type = AuthreqCodeNotIssuedGetFlowStepErrorResponse
@@ -67114,6 +67338,48 @@ func NewDepNotFoundGetFlowStepErrorResponse(v DepNotFound) GetFlowStepErrorRespo
 	return s
 }
 
+// SetDevmsgNotFound sets GetFlowStepErrorResponse to DevmsgNotFound.
+func (s *GetFlowStepErrorResponse) SetDevmsgNotFound(v DevmsgNotFound) {
+	s.Type = DevmsgNotFoundGetFlowStepErrorResponse
+	s.DevmsgNotFound = v
+}
+
+// GetDevmsgNotFound returns DevmsgNotFound and true boolean if GetFlowStepErrorResponse is DevmsgNotFound.
+func (s GetFlowStepErrorResponse) GetDevmsgNotFound() (v DevmsgNotFound, ok bool) {
+	if !s.IsDevmsgNotFound() {
+		return v, false
+	}
+	return s.DevmsgNotFound, true
+}
+
+// NewDevmsgNotFoundGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from DevmsgNotFound.
+func NewDevmsgNotFoundGetFlowStepErrorResponse(v DevmsgNotFound) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetDevmsgNotFound(v)
+	return s
+}
+
+// SetEmailNotSent sets GetFlowStepErrorResponse to EmailNotSent.
+func (s *GetFlowStepErrorResponse) SetEmailNotSent(v EmailNotSent) {
+	s.Type = EmailNotSentGetFlowStepErrorResponse
+	s.EmailNotSent = v
+}
+
+// GetEmailNotSent returns EmailNotSent and true boolean if GetFlowStepErrorResponse is EmailNotSent.
+func (s GetFlowStepErrorResponse) GetEmailNotSent() (v EmailNotSent, ok bool) {
+	if !s.IsEmailNotSent() {
+		return v, false
+	}
+	return s.EmailNotSent, true
+}
+
+// NewEmailNotSentGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from EmailNotSent.
+func NewEmailNotSentGetFlowStepErrorResponse(v EmailNotSent) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetEmailNotSent(v)
+	return s
+}
+
 // SetEncKeyEncryptFailed sets GetFlowStepErrorResponse to EncKeyEncryptFailed.
 func (s *GetFlowStepErrorResponse) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
 	s.Type = EncKeyEncryptFailedGetFlowStepErrorResponse
@@ -67174,6 +67440,27 @@ func (s GetFlowStepErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidGetFlowStepErrorResponse(v EvtInvalid) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets GetFlowStepErrorResponse to VarDecryptionFailed.
+func (s *GetFlowStepErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedGetFlowStepErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if GetFlowStepErrorResponse is VarDecryptionFailed.
+func (s GetFlowStepErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedGetFlowStepErrorResponse(v VarDecryptionFailed) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetVarDecryptionFailed(v)
 	return s
 }
 
@@ -100870,6 +101157,52 @@ func (o OptEmailFailedEventDelegationType) Get() (v EmailFailedEventDelegationTy
 
 // Or returns value if set, or given parameter if does not.
 func (o OptEmailFailedEventDelegationType) Or(d EmailFailedEventDelegationType) EmailFailedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptEmailNotSentDetails returns new OptEmailNotSentDetails with value set to v.
+func NewOptEmailNotSentDetails(v EmailNotSentDetails) OptEmailNotSentDetails {
+	return OptEmailNotSentDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptEmailNotSentDetails is optional EmailNotSentDetails.
+type OptEmailNotSentDetails struct {
+	Value EmailNotSentDetails
+	Set   bool
+}
+
+// IsSet returns true if OptEmailNotSentDetails was set.
+func (o OptEmailNotSentDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptEmailNotSentDetails) Reset() {
+	var v EmailNotSentDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptEmailNotSentDetails) SetTo(v EmailNotSentDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptEmailNotSentDetails) Get() (v EmailNotSentDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptEmailNotSentDetails) Or(d EmailNotSentDetails) EmailNotSentDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -151890,6 +152223,15 @@ type StepAction struct {
 	//    assertion verifies.
 	//  - `passkey_register`: issue a WebAuthn registration challenge; the matching transition fires once
 	//    the returned attestation verifies.
+	//  - `email_code`: mail a six-digit code to the user the flow identified and fire the matching
+	//    transition once it is entered. The code is mailed when the flow enters the step (or, on a step
+	//    that collects the identifier, when it is submitted). In a `register` or `login` flow it verifies
+	//    the user's email; in a `recovery` flow it is a recovery check (ADR 097 §4.4), sent only to a
+	//    verified address, and the step routes `totp_required` instead of the action when the user has an
+	//    authenticator app enrolled. An identifier that names no user still shows the code step, and no
+	//    code verifies it.
+	//  - `totp`: ask for the code of the user's authenticator app; the matching transition fires once it
+	//    verifies.
 	//  - `navigate`: route through the transition without running the input pipeline. Used for
 	//    pure-routing actions declared in the flow definition.
 	Kind StepActionKind `json:"kind"`
@@ -151950,6 +152292,15 @@ func (s *StepAction) SetTextKey(val OptString) {
 //     assertion verifies.
 //   - `passkey_register`: issue a WebAuthn registration challenge; the matching transition fires once
 //     the returned attestation verifies.
+//   - `email_code`: mail a six-digit code to the user the flow identified and fire the matching
+//     transition once it is entered. The code is mailed when the flow enters the step (or, on a step
+//     that collects the identifier, when it is submitted). In a `register` or `login` flow it verifies
+//     the user's email; in a `recovery` flow it is a recovery check (ADR 097 §4.4), sent only to a
+//     verified address, and the step routes `totp_required` instead of the action when the user has an
+//     authenticator app enrolled. An identifier that names no user still shows the code step, and no
+//     code verifies it.
+//   - `totp`: ask for the code of the user's authenticator app; the matching transition fires once it
+//     verifies.
 //   - `navigate`: route through the transition without running the input pipeline. Used for
 //     pure-routing actions declared in the flow definition.
 type StepActionKind string
@@ -151958,6 +152309,8 @@ const (
 	StepActionKindSubmit          StepActionKind = "submit"
 	StepActionKindPasskey         StepActionKind = "passkey"
 	StepActionKindPasskeyRegister StepActionKind = "passkey_register"
+	StepActionKindEmailCode       StepActionKind = "email_code"
+	StepActionKindTotp            StepActionKind = "totp"
 	StepActionKindNavigate        StepActionKind = "navigate"
 )
 
@@ -151967,6 +152320,8 @@ func (StepActionKind) AllValues() []StepActionKind {
 		StepActionKindSubmit,
 		StepActionKindPasskey,
 		StepActionKindPasskeyRegister,
+		StepActionKindEmailCode,
+		StepActionKindTotp,
 		StepActionKindNavigate,
 	}
 }
@@ -151979,6 +152334,10 @@ func (s StepActionKind) MarshalText() ([]byte, error) {
 	case StepActionKindPasskey:
 		return []byte(s), nil
 	case StepActionKindPasskeyRegister:
+		return []byte(s), nil
+	case StepActionKindEmailCode:
+		return []byte(s), nil
+	case StepActionKindTotp:
 		return []byte(s), nil
 	case StepActionKindNavigate:
 		return []byte(s), nil
@@ -151998,6 +152357,12 @@ func (s *StepActionKind) UnmarshalText(data []byte) error {
 		return nil
 	case StepActionKindPasskeyRegister:
 		*s = StepActionKindPasskeyRegister
+		return nil
+	case StepActionKindEmailCode:
+		*s = StepActionKindEmailCode
+		return nil
+	case StepActionKindTotp:
+		*s = StepActionKindTotp
 		return nil
 	case StepActionKindNavigate:
 		*s = StepActionKindNavigate
@@ -152167,9 +152532,12 @@ type SubmitFlowStepErrorResponse struct {
 	ClientdocUnavailable        ClientdocUnavailable
 	EncKeyDecryptFailed         EncKeyDecryptFailed
 	DepNotFound                 DepNotFound
+	DevmsgNotFound              DevmsgNotFound
+	EmailNotSent                EmailNotSent
 	EncKeyEncryptFailed         EncKeyEncryptFailed
 	EncKeyNotFound              EncKeyNotFound
 	EvtInvalid                  EvtInvalid
+	VarDecryptionFailed         VarDecryptionFailed
 	FlowAuthRequestInvalid      FlowAuthRequestInvalid
 	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	FlowCookieExpired           FlowCookieExpired
@@ -152231,9 +152599,12 @@ const (
 	ClientdocUnavailableSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "clientdoc.unavailable"
 	EncKeyDecryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.decrypt_failed"
 	DepNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "dep.not_found"
+	DevmsgNotFoundSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "devmsg.not_found"
+	EmailNotSentSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "email.not_sent"
 	EncKeyEncryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.encrypt_failed"
 	EncKeyNotFoundSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "enc_key.not_found"
 	EvtInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "evt.invalid"
+	VarDecryptionFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "var.decryption_failed"
 	FlowAuthRequestInvalidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "flow.auth_request_invalid"
 	FlowConsentScopesInvalidSubmitFlowStepErrorResponse    SubmitFlowStepErrorResponseType = "flow.consent_scopes_invalid"
 	FlowCookieExpiredSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_expired"
@@ -152354,6 +152725,16 @@ func (s SubmitFlowStepErrorResponse) IsDepNotFound() bool {
 	return s.Type == DepNotFoundSubmitFlowStepErrorResponse
 }
 
+// IsDevmsgNotFound reports whether SubmitFlowStepErrorResponse is DevmsgNotFound.
+func (s SubmitFlowStepErrorResponse) IsDevmsgNotFound() bool {
+	return s.Type == DevmsgNotFoundSubmitFlowStepErrorResponse
+}
+
+// IsEmailNotSent reports whether SubmitFlowStepErrorResponse is EmailNotSent.
+func (s SubmitFlowStepErrorResponse) IsEmailNotSent() bool {
+	return s.Type == EmailNotSentSubmitFlowStepErrorResponse
+}
+
 // IsEncKeyEncryptFailed reports whether SubmitFlowStepErrorResponse is EncKeyEncryptFailed.
 func (s SubmitFlowStepErrorResponse) IsEncKeyEncryptFailed() bool {
 	return s.Type == EncKeyEncryptFailedSubmitFlowStepErrorResponse
@@ -152367,6 +152748,11 @@ func (s SubmitFlowStepErrorResponse) IsEncKeyNotFound() bool {
 // IsEvtInvalid reports whether SubmitFlowStepErrorResponse is EvtInvalid.
 func (s SubmitFlowStepErrorResponse) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidSubmitFlowStepErrorResponse
+}
+
+// IsVarDecryptionFailed reports whether SubmitFlowStepErrorResponse is VarDecryptionFailed.
+func (s SubmitFlowStepErrorResponse) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedSubmitFlowStepErrorResponse
 }
 
 // IsFlowAuthRequestInvalid reports whether SubmitFlowStepErrorResponse is FlowAuthRequestInvalid.
@@ -152895,6 +153281,48 @@ func NewDepNotFoundSubmitFlowStepErrorResponse(v DepNotFound) SubmitFlowStepErro
 	return s
 }
 
+// SetDevmsgNotFound sets SubmitFlowStepErrorResponse to DevmsgNotFound.
+func (s *SubmitFlowStepErrorResponse) SetDevmsgNotFound(v DevmsgNotFound) {
+	s.Type = DevmsgNotFoundSubmitFlowStepErrorResponse
+	s.DevmsgNotFound = v
+}
+
+// GetDevmsgNotFound returns DevmsgNotFound and true boolean if SubmitFlowStepErrorResponse is DevmsgNotFound.
+func (s SubmitFlowStepErrorResponse) GetDevmsgNotFound() (v DevmsgNotFound, ok bool) {
+	if !s.IsDevmsgNotFound() {
+		return v, false
+	}
+	return s.DevmsgNotFound, true
+}
+
+// NewDevmsgNotFoundSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from DevmsgNotFound.
+func NewDevmsgNotFoundSubmitFlowStepErrorResponse(v DevmsgNotFound) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetDevmsgNotFound(v)
+	return s
+}
+
+// SetEmailNotSent sets SubmitFlowStepErrorResponse to EmailNotSent.
+func (s *SubmitFlowStepErrorResponse) SetEmailNotSent(v EmailNotSent) {
+	s.Type = EmailNotSentSubmitFlowStepErrorResponse
+	s.EmailNotSent = v
+}
+
+// GetEmailNotSent returns EmailNotSent and true boolean if SubmitFlowStepErrorResponse is EmailNotSent.
+func (s SubmitFlowStepErrorResponse) GetEmailNotSent() (v EmailNotSent, ok bool) {
+	if !s.IsEmailNotSent() {
+		return v, false
+	}
+	return s.EmailNotSent, true
+}
+
+// NewEmailNotSentSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from EmailNotSent.
+func NewEmailNotSentSubmitFlowStepErrorResponse(v EmailNotSent) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetEmailNotSent(v)
+	return s
+}
+
 // SetEncKeyEncryptFailed sets SubmitFlowStepErrorResponse to EncKeyEncryptFailed.
 func (s *SubmitFlowStepErrorResponse) SetEncKeyEncryptFailed(v EncKeyEncryptFailed) {
 	s.Type = EncKeyEncryptFailedSubmitFlowStepErrorResponse
@@ -152955,6 +153383,27 @@ func (s SubmitFlowStepErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidSubmitFlowStepErrorResponse(v EvtInvalid) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetVarDecryptionFailed sets SubmitFlowStepErrorResponse to VarDecryptionFailed.
+func (s *SubmitFlowStepErrorResponse) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedSubmitFlowStepErrorResponse
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if SubmitFlowStepErrorResponse is VarDecryptionFailed.
+func (s SubmitFlowStepErrorResponse) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from VarDecryptionFailed.
+func NewVarDecryptionFailedSubmitFlowStepErrorResponse(v VarDecryptionFailed) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetVarDecryptionFailed(v)
 	return s
 }
 
@@ -168078,6 +168527,7 @@ type VerifyAuthAttemptChallengeErrorResponse struct {
 	AttProofRejected            AttProofRejected
 	AttStaleChallenge           AttStaleChallenge
 	AuthUnauthorized            AuthUnauthorized
+	EncKeyDecryptFailed         EncKeyDecryptFailed
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
 	NotImplemented              NotImplemented
@@ -168107,6 +168557,7 @@ const (
 	AttProofRejectedVerifyAuthAttemptChallengeErrorResponse            VerifyAuthAttemptChallengeErrorResponseType = "att.proof_rejected"
 	AttStaleChallengeVerifyAuthAttemptChallengeErrorResponse           VerifyAuthAttemptChallengeErrorResponseType = "att.stale_challenge"
 	AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse            VerifyAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
+	EncKeyDecryptFailedVerifyAuthAttemptChallengeErrorResponse         VerifyAuthAttemptChallengeErrorResponseType = "enc_key.decrypt_failed"
 	EvtInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "evt.invalid"
 	InternalVerifyAuthAttemptChallengeErrorResponse                    VerifyAuthAttemptChallengeErrorResponseType = "internal"
 	NotImplementedVerifyAuthAttemptChallengeErrorResponse              VerifyAuthAttemptChallengeErrorResponseType = "not_implemented"
@@ -168161,6 +168612,11 @@ func (s VerifyAuthAttemptChallengeErrorResponse) IsAttStaleChallenge() bool {
 // IsAuthUnauthorized reports whether VerifyAuthAttemptChallengeErrorResponse is AuthUnauthorized.
 func (s VerifyAuthAttemptChallengeErrorResponse) IsAuthUnauthorized() bool {
 	return s.Type == AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsEncKeyDecryptFailed reports whether VerifyAuthAttemptChallengeErrorResponse is EncKeyDecryptFailed.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsEncKeyDecryptFailed() bool {
+	return s.Type == EncKeyDecryptFailedVerifyAuthAttemptChallengeErrorResponse
 }
 
 // IsEvtInvalid reports whether VerifyAuthAttemptChallengeErrorResponse is EvtInvalid.
@@ -168398,6 +168854,27 @@ func (s VerifyAuthAttemptChallengeErrorResponse) GetAuthUnauthorized() (v AuthUn
 func NewAuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse(v AuthUnauthorized) VerifyAuthAttemptChallengeErrorResponse {
 	var s VerifyAuthAttemptChallengeErrorResponse
 	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEncKeyDecryptFailed sets VerifyAuthAttemptChallengeErrorResponse to EncKeyDecryptFailed.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetEncKeyDecryptFailed(v EncKeyDecryptFailed) {
+	s.Type = EncKeyDecryptFailedVerifyAuthAttemptChallengeErrorResponse
+	s.EncKeyDecryptFailed = v
+}
+
+// GetEncKeyDecryptFailed returns EncKeyDecryptFailed and true boolean if VerifyAuthAttemptChallengeErrorResponse is EncKeyDecryptFailed.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetEncKeyDecryptFailed() (v EncKeyDecryptFailed, ok bool) {
+	if !s.IsEncKeyDecryptFailed() {
+		return v, false
+	}
+	return s.EncKeyDecryptFailed, true
+}
+
+// NewEncKeyDecryptFailedVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from EncKeyDecryptFailed.
+func NewEncKeyDecryptFailedVerifyAuthAttemptChallengeErrorResponse(v EncKeyDecryptFailed) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetEncKeyDecryptFailed(v)
 	return s
 }
 

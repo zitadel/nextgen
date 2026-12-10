@@ -32,6 +32,7 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 			Protection:      protection,
 			HTTPClient:      h.EnsureHttpClient(t),
 			TeamConnections: h.EnsureTeamConnectionService(t),
+			Mailer:          h.EnsureMailer(t),
 		})
 		h.flowService.value = service.NewFlowService(
 			h.EnsureServiceDB(t),

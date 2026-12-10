@@ -2,7 +2,13 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
+
+	"github.com/zitadel/nextgen/internal/email"
+	"github.com/zitadel/nextgen/internal/storage/database"
 
 	"github.com/zitadel/nextgen/internal/domain"
 
@@ -22,10 +28,15 @@ type FlowAuthAttempts struct {
 	// protection spends the sign-up proof a provisional passkey registration
 	// needs before it creates its user, as a password sign-up does.
 	protection SignupProtection
+	// keys decrypts the users' authenticator secrets.
+	keys KeyService
+	// mailer sends email codes; nil sends none, and an email code challenge
+	// is then blind.
+	mailer *Mailer
 }
 
-func NewFlowAuthAttempts(attempts AuthAttemptService, db StatementPool, schemaStore domain.JSONSchemaStore, protection SignupProtection) *FlowAuthAttempts {
-	return &FlowAuthAttempts{attempts: attempts, db: db, schemaStore: schemaStore, protection: protection}
+func NewFlowAuthAttempts(attempts AuthAttemptService, db StatementPool, schemaStore domain.JSONSchemaStore, protection SignupProtection, keys KeyService, mailer *Mailer) *FlowAuthAttempts {
+	return &FlowAuthAttempts{attempts: attempts, db: db, schemaStore: schemaStore, protection: protection, keys: keys, mailer: mailer}
 }
 
 var _ flowengine.AuthAttemptService = (*FlowAuthAttempts)(nil)
@@ -142,6 +153,10 @@ func (a *FlowAuthAttempts) IssueChallenge(ctx context.Context, in flowengine.Iss
 		return a.issuePasskeyChallenge(ctx, in, params)
 	case flowengine.PasskeyRegistrationChallengeParams:
 		return a.issuePasskeyRegistrationChallenge(ctx, in, params)
+	case flowengine.EmailCodeChallengeParams:
+		return a.issueEmailCode(ctx, in, params)
+	case flowengine.TOTPChallengeParams:
+		return a.issueTOTP(ctx, in)
 	default:
 		return flowengine.IssuedChallenge{}, fmt.Errorf("flow auth attempts: unsupported challenge params %T", in.Params)
 	}
@@ -155,6 +170,10 @@ func (a *FlowAuthAttempts) VerifyChallenge(ctx context.Context, in flowengine.Ve
 		return a.verifyPasskey(ctx, in)
 	case domain.AuthCheckTypePasskeyRegistration:
 		return "", a.verifyPasskeyRegistration(ctx, in)
+	case domain.AuthCheckTypeEmailCode:
+		return a.verifyEmailCode(ctx, in)
+	case domain.AuthCheckTypeTOTP:
+		return a.verifyTOTP(ctx, in)
 	default:
 		return "", fmt.Errorf("flow auth attempts: unsupported challenge check %s", in.Check)
 	}
@@ -298,4 +317,182 @@ func (a *FlowAuthAttempts) verifyPasskeyRegistration(ctx context.Context, in flo
 		},
 	})
 	return err
+}
+
+// codeOptions is what the client shows beside a code field: how many digits
+// to ask for, how long the code lasts, and when another can be asked for.
+// An authenticator code has no expiry or resend.
+type codeOptions struct {
+	Digits             int `json:"digits"`
+	ExpiresInSeconds   int `json:"expires_in,omitempty"`
+	ResendAfterSeconds int `json:"resend_after,omitempty"`
+}
+
+// issueEmailCode issues an email code and mails it. Verification goes to the
+// user's email attribute; recovery only to the address the user verified,
+// and only while it is still their email (ADR 097 §4.4). A user without such
+// an address gets a blind challenge, as an unknown one does, so the step
+// says nothing about the account.
+func (a *FlowAuthAttempts) issueEmailCode(ctx context.Context, in flowengine.IssueChallengeInput, params flowengine.EmailCodeChallengeParams) (flowengine.IssuedChallenge, error) {
+	var address, code string
+	if params.UserID != "" && a.mailer != nil {
+		var err error
+		address, err = a.emailCodeAddress(ctx, in.ProjectID, params)
+		if err != nil {
+			return flowengine.IssuedChallenge{}, err
+		}
+		if address != "" {
+			if code, err = domain.NewEmailCode(); err != nil {
+				return flowengine.IssuedChallenge{}, domain.ErrInternal(err)
+			}
+		}
+	}
+	attempt, err := a.attempts.IssueChallenge(ctx, IssueChallengeInput{
+		ProjectID: in.ProjectID,
+		AttemptID: in.AttemptID,
+		Challenge: EmailCodeChallenge{UserID: params.UserID, Purpose: params.Purpose, Code: code, Address: address},
+	})
+	if err != nil {
+		return flowengine.IssuedChallenge{}, err
+	}
+	ch, ok := attempt.ChallengeByType(domain.AuthCheckTypeEmailCode)
+	if !ok {
+		return flowengine.IssuedChallenge{}, fmt.Errorf("flow auth attempts: email code challenge missing after issue")
+	}
+	if code != "" {
+		template := email.TemplateEmailVerification
+		if params.Purpose == domain.EmailCodePurposeRecovery {
+			template = email.TemplatePasswordReset
+		}
+		if _, err := a.mailer.Send(ctx, Mail{
+			ProjectID: in.ProjectID,
+			UserID:    params.UserID,
+			To:        address,
+			Template:  template,
+			Content:   email.Content{Code: code, Minutes: int(domain.EmailCodeTTL.Minutes())},
+		}); err != nil {
+			return flowengine.IssuedChallenge{}, err
+		}
+	}
+	options, err := json.Marshal(codeOptions{
+		Digits:             domain.EmailCodeDigits,
+		ExpiresInSeconds:   int(domain.EmailCodeTTL.Seconds()),
+		ResendAfterSeconds: int(domain.EmailCodeResendAfter.Seconds()),
+	})
+	if err != nil {
+		return flowengine.IssuedChallenge{}, domain.ErrInternal(err)
+	}
+	return flowengine.IssuedChallenge{ChallengeID: ch.GetID(), Options: options}, nil
+}
+
+// emailCodeAddress is where a code for params goes, empty when nowhere.
+func (a *FlowAuthAttempts) emailCodeAddress(ctx context.Context, projectID string, params flowengine.EmailCodeChallengeParams) (string, error) {
+	stmts := a.db.Statements()
+	current, err := userEmailAddress(ctx, stmts, projectID, params.UserID)
+	if err != nil || params.Purpose != domain.EmailCodePurposeRecovery {
+		return current, err
+	}
+	verified, err := stmts.GetUserVerifiedEmail(ctx, projectID, params.UserID)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to read the verified email")
+	}
+	if verified == "" || !strings.EqualFold(strings.TrimSpace(verified), strings.TrimSpace(current)) {
+		return "", nil
+	}
+	return current, nil
+}
+
+func (a *FlowAuthAttempts) issueTOTP(ctx context.Context, in flowengine.IssueChallengeInput) (flowengine.IssuedChallenge, error) {
+	challengeID, err := a.issueChallengeID(ctx, in.ProjectID, in.AttemptID, TOTPChallenge{}, domain.AuthCheckTypeTOTP)
+	if err != nil {
+		return flowengine.IssuedChallenge{}, err
+	}
+	options, err := json.Marshal(codeOptions{Digits: domain.TOTPDigits})
+	if err != nil {
+		return flowengine.IssuedChallenge{}, domain.ErrInternal(err)
+	}
+	return flowengine.IssuedChallenge{ChallengeID: challengeID, Options: options}, nil
+}
+
+// codeProof is the proof of an email or authenticator code.
+type codeProof struct {
+	Code string `json:"code"`
+}
+
+func decodeCodeProof(raw []byte) (string, error) {
+	var proof codeProof
+	if err := json.Unmarshal(raw, &proof); err != nil {
+		return "", domain.ErrAuthAttemptProofRejected(err)
+	}
+	return proof.Code, nil
+}
+
+func (a *FlowAuthAttempts) verifyEmailCode(ctx context.Context, in flowengine.VerifyChallengeInput) (string, error) {
+	code, err := decodeCodeProof(in.Proof)
+	if err != nil {
+		return "", err
+	}
+	attempt, err := a.attempts.VerifyProof(ctx, VerifyProofInput{
+		ProjectID:   in.ProjectID,
+		AttemptID:   in.AttemptID,
+		ChallengeID: in.ChallengeID,
+		Proof:       EmailCodeProof{Code: code},
+	})
+	if err != nil {
+		return "", err
+	}
+	factor, ok := domain.CheckAs[*domain.AuthFactorEmailCode](attempt, domain.AuthCheckTypeEmailCode)
+	if !ok {
+		return "", fmt.Errorf("flow auth attempts: email code factor missing after verify")
+	}
+	return factor.UserID, nil
+}
+
+func (a *FlowAuthAttempts) verifyTOTP(ctx context.Context, in flowengine.VerifyChallengeInput) (string, error) {
+	code, err := decodeCodeProof(in.Proof)
+	if err != nil {
+		return "", err
+	}
+	if a.keys == nil {
+		return "", domain.ErrInternal(fmt.Errorf("flow auth attempts: no key service for totp"))
+	}
+	secrets, err := a.keys.GetProjectCrypter(ctx, in.ProjectID, domain.EncryptionKeyPurposeSecret)
+	if err != nil {
+		return "", err
+	}
+	attempt, err := a.attempts.VerifyProof(ctx, VerifyProofInput{
+		ProjectID:   in.ProjectID,
+		AttemptID:   in.AttemptID,
+		ChallengeID: in.ChallengeID,
+		Proof:       TOTPProof{Code: code, Secrets: secrets},
+	})
+	if err != nil {
+		return "", err
+	}
+	factor, ok := domain.CheckAs[*domain.AuthFactorTOTP](attempt, domain.AuthCheckTypeTOTP)
+	if !ok {
+		return "", fmt.Errorf("flow auth attempts: totp factor missing after verify")
+	}
+	return factor.UserID, nil
+}
+
+// HasTOTP implements [flowengine.AuthAttemptService]: the user has a
+// verified authenticator app.
+func (a *FlowAuthAttempts) HasTOTP(ctx context.Context, projectID, userID string) (bool, error) {
+	return userHasTOTP(ctx, a.db.Statements(), projectID, userID)
+}
+
+// userHasTOTP reports whether the user has a verified authenticator app.
+func userHasTOTP(ctx context.Context, stmts UserTOTPStatements, projectID, userID string) (bool, error) {
+	enrolled, err := stmts.GetUserTOTP(ctx, database.And(
+		database.Equal(database.Col(domain.UserTOTPFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserTOTPFieldUserID), userID),
+	))
+	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		return false, nil
+	}
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to read the authenticator app")
+	}
+	return !enrolled.VerifiedAt.IsZero(), nil
 }

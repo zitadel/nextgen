@@ -522,6 +522,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	liveConfig := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
+	// A project's mail goes out through its own provider, over the hardened
+	// egress path (ADR 061), or into its dev inbox (on-ramp.md §4).
+	mailer, err := service.NewMailer(serviceDBPool, liveConfig, variableService, service.MailerConfig{
+		Egress:            cfg.HTTPClient,
+		ResendBaseURL:     cfg.Email.ResendBaseURL,
+		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
+	})
+	if err != nil {
+		return err
+	}
 	stateMachine := service.NewFlowEngine(service.FlowEngineDeps{
 		SecretScopes:    secretScopes,
 		NoConsentSkip:   !cfg.OAuth.ConsentSkip,
@@ -540,6 +551,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Protection:      signupProtection,
 		HTTPClient:      egressClient,
 		TeamConnections: teamConnectionService,
+		Mailer:          mailer,
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient).
 		WithTeamConnections(teamConnectionService)
@@ -638,7 +650,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	decisionTokens := service.NewProjectDecisionTokens(keyService, serviceDBPool)
-	liveConfig := service.NewLiveConfigService(releaseService, deploymentService, cfg.Schema.BuiltinPublicBase, service.NewUndoneVersionEnder(serviceDBPool))
 	// A project's own authorization model (on-ramp.md §5): relations are
 	// checked by the project's clients, as decisions are asked, and by the
 	// rules of its decisions with allowed().
@@ -676,16 +687,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if cfg.PersonalAccessTokens.Enabled && cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID {
 		personalAccessTokens = service.NewPersonalAccessTokenService(serviceDBPool, domain.PlatformProjectID, api.PersonScopes)
 		securityHandler.WithPersonalAccessTokens(personalAccessTokens)
-	}
-	// A project's mail goes out through its own provider, over the hardened
-	// egress path (ADR 061), or into its dev inbox (on-ramp.md §4).
-	mailer, err := service.NewMailer(serviceDBPool, liveConfig, variableService, service.MailerConfig{
-		Egress:            cfg.HTTPClient,
-		ResendBaseURL:     cfg.Email.ResendBaseURL,
-		PlatformProjectID: cfg.Platform.ResolvedProjectID(),
-	})
-	if err != nil {
-		return err
 	}
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID(), mailer)
 	apiServers, err := api.NewServers(

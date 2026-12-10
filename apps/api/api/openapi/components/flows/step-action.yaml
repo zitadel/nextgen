@@ -15,7 +15,7 @@ properties:
     example: submit
   kind:
     type: string
-    enum: [submit, passkey, passkey_register, navigate]
+    enum: [submit, passkey, passkey_register, email_code, totp, navigate]
     example: submit
     description: |
       Classifies how the server handles this action. `back` is not declarable:
@@ -26,6 +26,17 @@ properties:
         fires once the returned assertion verifies.
       - `passkey_register`: issue a WebAuthn registration challenge; the matching
         transition fires once the returned attestation verifies.
+      - `email_code`: mail a six-digit code to the user the flow identified
+        and fire the matching transition once it is entered. The code is
+        mailed when the flow enters the step (or, on a step that collects the
+        identifier, when it is submitted). In a `register` or `login` flow it
+        verifies the user's email; in a `recovery` flow it is a recovery check
+        (ADR 097 §4.4), sent only to a verified address, and the step routes
+        `totp_required` instead of the action when the user has an
+        authenticator app enrolled. An identifier that names no user still
+        shows the code step, and no code verifies it.
+      - `totp`: ask for the code of the user's authenticator app; the matching
+        transition fires once it verifies.
       - `navigate`: route through the transition without running the input
         pipeline. Used for pure-routing actions declared in the flow definition.
   primary:
