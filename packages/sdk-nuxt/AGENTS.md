@@ -22,3 +22,17 @@ The SDK rules: [`../AGENTS.md`](../AGENTS.md). The public API standard:
   (the running server's environment); a variable set only on the server needs the second.
 - Nuxt ignores a key no module reads, so a kept `nextgen: { protectedRoutes }` would
   leave pages open; `src/__tests__/lib/legacy.test.ts` pins each name.
+
+## The build
+
+- Build with Vite and `@mridang/vite-plugin-nuxt-module` (`vite.config.ts`): it bundles
+  `src/module.ts` and ships `src/runtime` file by file for the app to compile, as
+  `@nuxt/module-builder` 2 does.
+- List a new entry in `vite.config.ts` and `knip.config.js`; Knip cannot read the plugin's entries.
+- Keep module code (`src/*.ts` and what it imports by value) loadable by Node: relative imports
+  carry `.ts`.
+- `tsconfig.json` references the parts that `dev:prepare` (`nuxt-module-prepare`) generates in
+  `.nuxt`; a task that loads it depends on `dev:prepare`. Never add a `declare module "#imports"`
+  stub: it would replace Nuxt's.
+- The specs' `#imports` is the app's; type a Nitro-only name that a spec loads in the
+  augmentation `src/__tests__/stubs/nitro-imports.d.ts`.
