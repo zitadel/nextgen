@@ -35,9 +35,9 @@ through any wrapping.
   `errors.Is(err, domain.ErrAuthAttemptNotFound())`. Use `errors.As` only to
   read a field, and switch on codes only where they map to statuses, as
   `errorResponse` (`internal/api/error_handler.go`) does.
-- The spec's error responses are generated from those mappings: write them as
-  `switch x.Code` or `if x.Code ==` with an `http.Status*` constant, and
-  regenerate after a change ([openapi](../api/openapi/AGENTS.md)).
+- Write a mapping as `switch x.Code` or `if x.Code ==` with an `http.Status*`
+  constant: the spec's [error responses](../api/openapi/AGENTS.md) are read from it.
+- Run `turbo run generate --filter=@zitadel/server` after changing a mapping.
 - An error nobody classified is a server fault and ends as a 5xx; keep that
   in every layer that turns a service error into something else.
 - A layer that turns errors into refusals (401, 403) refuses only the errors
