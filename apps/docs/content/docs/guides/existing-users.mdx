@@ -212,6 +212,8 @@ Solid Start's `createZitadelMiddleware`, TanStack Start's `handleZitadelRequest`
 - `id` is your app's ID of the user. It is required and at most 255 bytes.
 - `email` and `name` fill the schema's `email` and `name` attributes when a user is created. They are ignored for a linked user.
 
+Your function can also return `emailVerified: true` when your app has verified the user's email. Zitadel records the email as verified when it is the user's email in Zitadel, whether the vouch created the user or found them by their link; an email the user does not hold in Zitadel is not recorded.
+
 The proxy vouches when the widget on one of your own pages starts a sign-in, and never for a request another site made the browser send. For your own app, the flow ends signed in. For a third-party client such as Claude, the person still sees the consent screen. When your function returns `null`, when Zitadel does not know the user under `link_only`, when the email is taken, and on any failure, the person signs in as usual. A wrong secret or a client that `vouch.clients` does not name is logged on your server's log.
 
 ### Read your ID in the MCP server

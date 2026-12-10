@@ -53,9 +53,10 @@ func (h *Handler) VouchFlow(ctx context.Context, req *api.VouchFlowRequest, para
 		ClientID:     creds.clientID,
 		ClientSecret: creds.secret,
 		User: flowengine.VouchedUser{
-			ID:    req.User.ID,
-			Email: req.User.Email.Or(""),
-			Name:  req.User.Name.Or(""),
+			ID:            req.User.ID,
+			Email:         req.User.Email.Or(""),
+			EmailVerified: req.User.EmailVerified.Or(false),
+			Name:          req.User.Name.Or(""),
 		},
 	})
 	if err != nil {

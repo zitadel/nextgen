@@ -170463,7 +170463,9 @@ type VouchFlowRequestUser struct {
 	// The user's email. Used only when a user is created, as the schema's `email` attribute when it has
 	// one.
 	Email OptString `json:"email"`
-	// Whether the application verified the email. Accepted and not stored yet.
+	// Whether the application verified the email. When true and `email` is the user's email attribute,
+	// whether the vouch created the user or found them by their link, Zitadel records it as the user's
+	// verified email. An email the user does not hold is not recorded.
 	EmailVerified OptBool `json:"email_verified"`
 	// The user's name. Used only when a user is created, as the schema's `name` attribute when it has one.
 	Name OptString `json:"name"`

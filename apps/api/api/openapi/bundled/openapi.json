@@ -17862,7 +17862,7 @@
               },
               "email_verified": {
                 "type": "boolean",
-                "description": "Whether the application verified the email. Accepted and not stored yet."
+                "description": "Whether the application verified the email. When true and `email`\nis the user's email attribute, whether the vouch created the user\nor found them by their link, Zitadel records it as the user's\nverified email. An email the user does not hold is not recorded.\n"
               },
               "name": {
                 "type": "string",
