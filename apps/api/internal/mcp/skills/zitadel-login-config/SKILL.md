@@ -98,6 +98,9 @@ none. Its `apis` are the APIs and MCP servers it serves, each with `slug`,
 `third_party: true` to let MCP clients and other outside clients ask for it,
 `access_token_lifetime` (at most `1h`, default `5m`), `clients` (slugs of the
 application's clients that serve it) and `actions` (calls Zitadel decides).
+`vouch` lets the app's server sign in users the app already has
+(`{"clients": ["web"], "create": "auto"}`: confidential client slugs, and
+`auto` or `link_only`; see `skill://zitadel-mcp-server/SKILL.md` §6).
 
 An agent of the app is a `confidential` client with no `redirect_uris` and
 `grant_types` `client_credentials` (a token in its own name, `sub` = its

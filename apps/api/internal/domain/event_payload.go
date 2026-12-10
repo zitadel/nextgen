@@ -242,6 +242,8 @@ type AuthCheckPayload struct {
 	CheckID       string `json:"check_id"`
 	CheckType     string `json:"check_type,omitempty"`
 	AuthAttemptID string `json:"auth_attempt_id,omitempty"`
+	// ClientID is the client that vouched, on a Vouch check alone.
+	ClientID string `json:"client_id,omitempty"`
 }
 
 // ClaimChallengeCreatedPayload is the claim.challenge_created payload. The

@@ -17,6 +17,9 @@ declare module "#imports" {
   // Nuxt returns the h3 event; its context is augmented with `zitadelAuth`
   // by runtime/server/middleware.ts.
   export function useRequestEvent(): import("h3").H3Event | undefined;
+  export function useNitroApp(): {
+    hooks: { callHook(name: string, ...args: unknown[]): Promise<unknown> };
+  };
   export function useRuntimeConfig(): {
     zitadel?: {
       url?: string;

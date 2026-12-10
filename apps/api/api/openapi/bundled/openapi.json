@@ -3040,6 +3040,62 @@
         }
       }
     },
+    "/flows/{flow_id}/vouch": {
+      "post": {
+        "operationId": "vouchFlow",
+        "x-zitadel-surface": "runtime",
+        "x-zitadel-cookie": "_zflow_{flow_id}",
+        "x-zitadel-returns-secret": true,
+        "summary": "Vouch for the user signed in to the app",
+        "description": "Signs a flow in as the user the application's own server says is signed in to it, so the person is not asked to sign in again.\n\nThe server SDK's sign-in proxy calls it on the application's sign-in\npage, right after the widget's `createFlow` (`POST /flows`), when the\napp's own session names a user. It authenticates with HTTP Basic as one\nof the application's confidential clients that its `vouch.clients` in the\nlogin config names, and it sends the browser's flow cookie,\n`_zflow_{flow_id}`, which binds the call to that browser's flow: a flow\nid alone gets nothing. The flow must be an open sign-in or sign-up,\nbelong to the client's project and have been started on an origin the\nproject admits.\n\nZitadel finds the user linked to `app:<application slug>` with subject\n`user.id`. With none, `vouch.create` `auto` creates a user from `email`\nand `name` and links it; `link_only` answers `404`\n`vouch.user_unknown`. An email another user of the project holds answers\n`409` `vouch.email_taken` and creates nothing: vouching never merges\naccounts. The proxy then lets the flow run as usual.\n\nIt records a `vouch` check on the flow's attempt and answers as\n`submitFlowStep` (`POST /flows/{flow_id}/submit`) does with the step that\nfollows: the completed flow with its handoff token, or, for a\nthird-party client such as an AI agent, the consent step. A vouch stands\nfor one credential: when the flow asks for a second one, as a flow that\nrequires a passkey after the password does, the answer is the step that\nasks for it. It is not a passkey or a second factor: an approval still\nasks for a fresh passkey or company sign-in.\n\nEmits `auth.check.succeeded` (`check_type` `Vouch`, with the vouching\n`client_id`), and when a user was created `user.created` with `source`\n`vouch` and `idp.identity_link.created` with `source` `app:<slug>`.\n",
+        "tags": [
+          "Flows"
+        ],
+        "security": [
+          {
+            "clientBasic": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/flow-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/vouch-flow-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The flow continues as the vouched user: the completed flow, or the\nconsent step for a third-party client. The cookie moves on as after\na submit.\n",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-flow"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/cache-control-private-no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/vouch-flow-response"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/vouchFlow-error-response"
+          }
+        }
+      }
+    },
     "/auth_attempts": {
       "post": {
         "operationId": "createAuthAttempt",
@@ -13685,6 +13741,26 @@
           }
         ]
       },
+      "flow-not_found": {
+        "description": "Flow not found\n\nError code: flow.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flow.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "flow-restart_required": {
         "description": "The flow must be restarted\n\nError code: flow.restart_required\n",
         "allOf": [
@@ -15576,12 +15652,13 @@
       },
       "factor-method": {
         "type": "string",
-        "description": "An authentication factor method.",
+        "description": "An authentication factor method. `vouch` is an application's server\nconfirming who is signed in to it (`vouchFlow`): a sign-in, never a passkey\nor a second factor.\n",
         "enum": [
           "identifier",
           "password",
           "passkey",
-          "sso"
+          "sso",
+          "vouch"
         ],
         "example": "password"
       },
@@ -17350,26 +17427,6 @@
           }
         ]
       },
-      "flow-not_found": {
-        "description": "Flow not found\n\nError code: flow.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "flow.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "flow-rate_limited": {
         "description": "Signup request limit reached; retry after one minute\n\nError code: flow.rate_limited\n",
         "allOf": [
@@ -17610,6 +17667,282 @@
             "required": [
               "code"
             ]
+          }
+        ]
+      },
+      "vouch-flow-request": {
+        "type": "object",
+        "description": "The user the application says is signed in to it.",
+        "required": [
+          "user"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "user": {
+            "type": "object",
+            "description": "The application's own user, as its session names it.",
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "description": "The application's own id of the user: the subject of the user's\n`app:<application slug>` identity link, and the `app_sub` claim of\naccess tokens for the application's APIs.\n",
+                "example": "u_8812"
+              },
+              "email": {
+                "type": "string",
+                "maxLength": 320,
+                "description": "The user's email. Used only when a user is created, as the schema's\n`email` attribute when it has one.\n",
+                "example": "ana@example.com"
+              },
+              "email_verified": {
+                "type": "boolean",
+                "description": "Whether the application verified the email. Accepted and not stored yet."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "The user's name. Used only when a user is created, as the schema's\n`name` attribute when it has one.\n",
+                "example": "Ana Lima"
+              }
+            }
+          }
+        }
+      },
+      "app-client_secret_invalid": {
+        "description": "Application: the client secret is invalid\n\nError code: app.client_secret_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.client_secret_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dec-client_unauthorized": {
+        "description": "Decision: authenticate as one of the API's clients with HTTP Basic\n\nError code: dec.client_unauthorized\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dec.client_unauthorized"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "sch-not_found": {
+        "description": "Schema not found\n\nError code: sch.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sch.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "vouch-client_unauthorized": {
+        "description": "Vouch: authenticate with HTTP Basic as a confidential client of the flow's project\n\nError code: vouch.client_unauthorized\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "vouch.client_unauthorized"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "vouch-email_taken": {
+        "description": "Another user of the project holds this email; vouching never links an existing account by email.\n\nError code: vouch.email_taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "vouch.email_taken"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "vouch-invalid": {
+        "description": "Vouch: the user the request describes is not valid\n\nError code: vouch.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "vouch.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "vouch-not_allowed": {
+        "description": "This client may not vouch: name it in its application's vouch.clients in the login config.\n\nError code: vouch.not_allowed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "vouch.not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "vouch-user_inactive": {
+        "description": "The user linked to this id of the application is not active.\n\nError code: vouch.user_inactive\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "vouch.user_inactive"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "vouch-user_unknown": {
+        "description": "No user is linked to this id of the application, and the application only links existing users.\n\nError code: vouch.user_unknown\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "vouch.user_unknown"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "vouch-flow-response": {
+        "description": "The flow's next step, as `submitFlowStep` answers, and who the application vouched for.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/flow-response"
+          },
+          {
+            "type": "object",
+            "required": [
+              "vouch"
+            ],
+            "properties": {
+              "vouch": {
+                "type": "object",
+                "description": "The user the flow signed in.",
+                "required": [
+                  "user_id",
+                  "created"
+                ],
+                "properties": {
+                  "user_id": {
+                    "$ref": "#/components/schemas/user-id"
+                  },
+                  "created": {
+                    "type": "boolean",
+                    "description": "Whether the vouch created the user."
+                  }
+                }
+              }
+            }
           }
         ]
       },
@@ -18306,26 +18639,6 @@
           }
         ]
       },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "flowdef-invalid": {
         "description": "Flow definition: invalid\n\nError code: flowdef.invalid\n",
         "allOf": [
@@ -18478,26 +18791,6 @@
               "code": {
                 "type": "string",
                 "const": "sch.invalid_request"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sch-not_found": {
-        "description": "Schema not found\n\nError code: sch.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sch.not_found"
               }
             },
             "required": [
@@ -22564,6 +22857,53 @@
           }
         }
       },
+      "application-vouch": {
+        "title": "ApplicationVouch",
+        "description": "Lets the application's server confirm who is signed in to it while a\nsign-in flow it serves is open, instead of asking the person to sign in\nagain. The server SDK's sign-in proxy calls `vouchFlow`\n(`POST /flows/{flow_id}/vouch`) as one of `clients`; Zitadel signs in the\nuser linked to the application's own user id (identity link source\n`app:<application slug>`), or creates one. Leave it out and the\napplication cannot vouch.\n",
+        "type": "object",
+        "required": [
+          "clients"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "clients": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]*$",
+              "x-zitadel-pattern-message": "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -",
+              "maxLength": 64
+            },
+            "description": "Slugs of the application's confidential clients that may vouch. A\npublic client cannot: it keeps no secret.\n",
+            "examples": [
+              [
+                "web"
+              ]
+            ]
+          },
+          "create": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "link_only"
+            ],
+            "default": "auto",
+            "description": "`auto` creates a user for an application id no link names yet, from\nthe email and name the application sends. `link_only` signs in only\nusers already linked, as `importUsers` links them, and answers others\nwith `404` `vouch.user_unknown`. Neither ever links an existing account\nby email: an email another user holds answers `409`\n`vouch.email_taken`.\n"
+          },
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The user schema, by its `objectType`, that a created user follows.\nLeave it out for the schema the sign-in flow runs on.\n",
+            "examples": [
+              "human-user"
+            ]
+          }
+        }
+      },
       "application": {
         "x-meta-schema": true,
         "title": "Application",
@@ -22615,6 +22955,9 @@
               "$ref": "#/components/schemas/application-api"
             },
             "description": "The APIs and MCP servers the application serves, which Zitadel issues\naccess tokens for. Each slug is unique within the application, and each\nidentifier within the project.\n"
+          },
+          "vouch": {
+            "$ref": "#/components/schemas/application-vouch"
           }
         }
       },
@@ -24585,46 +24928,6 @@
             "example": "order:ord_42"
           }
         }
-      },
-      "app-client_secret_invalid": {
-        "description": "Application: the client secret is invalid\n\nError code: app.client_secret_invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.client_secret_invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dec-client_unauthorized": {
-        "description": "Decision: authenticate as one of the API's clients with HTTP Basic\n\nError code: dec.client_unauthorized\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dec.client_unauthorized"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "dec-invalid": {
         "description": "Decision: the request does not fit the API or the action\n\nError code: dec.invalid\n",
@@ -27080,6 +27383,10 @@
           },
           "auth_attempt_id": {
             "type": "string"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The client that vouched for the user, on a `Vouch` check\n(`vouchFlow`) alone.\n"
           }
         }
       },
@@ -30120,9 +30427,10 @@
           "source": {
             "type": "string",
             "enum": [
-              "import"
+              "import",
+              "vouch"
             ],
-            "description": "`import` when `importUsers` (`POST /users/import`) created the user.\nAbsent otherwise.\n"
+            "description": "`import` when `importUsers` (`POST /users/import`) created the user,\n`vouch` when an application vouched for its signed-in user\n(`vouchFlow`) and no user was linked yet. Absent otherwise.\n"
           }
         }
       },
@@ -31107,6 +31415,13 @@
           "message": "The auth attempt was not found."
         }
       },
+      "flow-not_found": {
+        "summary": "flow.not_found",
+        "value": {
+          "code": "flow.not_found",
+          "message": "flow not found"
+        }
+      },
       "flow-restart_required": {
         "summary": "flow.restart_required",
         "value": {
@@ -31492,13 +31807,6 @@
           "message": "action is not allowed on the current step"
         }
       },
-      "flow-not_found": {
-        "summary": "flow.not_found",
-        "value": {
-          "code": "flow.not_found",
-          "message": "flow not found"
-        }
-      },
       "flow-rate_limited": {
         "summary": "flow.rate_limited",
         "value": {
@@ -31560,6 +31868,76 @@
         "value": {
           "code": "flow.proof_invalid",
           "message": "signup proof is missing, invalid, expired or already used; refresh the step"
+        }
+      },
+      "app-client_secret_invalid": {
+        "summary": "app.client_secret_invalid",
+        "value": {
+          "code": "app.client_secret_invalid",
+          "message": "application: the client secret is invalid"
+        }
+      },
+      "dec-client_unauthorized": {
+        "summary": "dec.client_unauthorized",
+        "value": {
+          "code": "dec.client_unauthorized",
+          "message": "decision: authenticate as one of the API's clients with HTTP Basic"
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
+        }
+      },
+      "sch-not_found": {
+        "summary": "sch.not_found",
+        "value": {
+          "code": "sch.not_found",
+          "message": "schema not found"
+        }
+      },
+      "vouch-client_unauthorized": {
+        "summary": "vouch.client_unauthorized",
+        "value": {
+          "code": "vouch.client_unauthorized",
+          "message": "vouch: authenticate with HTTP Basic as a confidential client of the flow's project"
+        }
+      },
+      "vouch-email_taken": {
+        "summary": "vouch.email_taken",
+        "value": {
+          "code": "vouch.email_taken",
+          "message": "Another user of the project holds this email; vouching never links an existing account by email."
+        }
+      },
+      "vouch-invalid": {
+        "summary": "vouch.invalid",
+        "value": {
+          "code": "vouch.invalid",
+          "message": "vouch: the user the request describes is not valid"
+        }
+      },
+      "vouch-not_allowed": {
+        "summary": "vouch.not_allowed",
+        "value": {
+          "code": "vouch.not_allowed",
+          "message": "This client may not vouch: name it in its application's vouch.clients in the login config."
+        }
+      },
+      "vouch-user_inactive": {
+        "summary": "vouch.user_inactive",
+        "value": {
+          "code": "vouch.user_inactive",
+          "message": "The user linked to this id of the application is not active."
+        }
+      },
+      "vouch-user_unknown": {
+        "summary": "vouch.user_unknown",
+        "value": {
+          "code": "vouch.user_unknown",
+          "message": "No user is linked to this id of the application, and the application only links existing users."
         }
       },
       "proj-mismatch": {
@@ -31646,13 +32024,6 @@
           "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
         }
       },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
-        }
-      },
       "flowdef-invalid": {
         "summary": "flowdef.invalid",
         "value": {
@@ -31707,13 +32078,6 @@
         "value": {
           "code": "sch.invalid_request",
           "message": "invalid request"
-        }
-      },
-      "sch-not_found": {
-        "summary": "sch.not_found",
-        "value": {
-          "code": "sch.not_found",
-          "message": "schema not found"
         }
       },
       "rel-login_config_conflict": {
@@ -32234,20 +32598,6 @@
           "message": "approval: sign in again with a passkey or your company's identity provider, then answer within five minutes"
         }
       },
-      "app-client_secret_invalid": {
-        "summary": "app.client_secret_invalid",
-        "value": {
-          "code": "app.client_secret_invalid",
-          "message": "application: the client secret is invalid"
-        }
-      },
-      "dec-client_unauthorized": {
-        "summary": "dec.client_unauthorized",
-        "value": {
-          "code": "dec.client_unauthorized",
-          "message": "decision: authenticate as one of the API's clients with HTTP Basic"
-        }
-      },
       "dec-invalid": {
         "summary": "dec.invalid",
         "value": {
@@ -32704,6 +33054,9 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/flow-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/flow-restart_required"
                 },
                 {
@@ -32766,6 +33119,7 @@
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flow.not_found": "#/components/schemas/flow-not_found",
                   "flow.restart_required": "#/components/schemas/flow-restart_required",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
@@ -32802,6 +33156,9 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flow.not_found": {
+                "$ref": "#/components/examples/flow-not_found"
               },
               "flow.restart_required": {
                 "$ref": "#/components/examples/flow-restart_required"
@@ -36308,6 +36665,381 @@
               },
               "user.password_too_long": {
                 "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "vouchFlow-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-api_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/app-client_secret_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_completed"
+                },
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/authreq-code_not_issued"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-not_admitted"
+                },
+                {
+                  "$ref": "#/components/schemas/clientdoc-unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/dec-client_unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-decrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-encrypt_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-auth_request_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-consent_scopes_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-cookie_expired"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-cookie_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-integrity"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/flow-restart_required"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-endpoint_cleartext"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-endpoints_partial"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-protocol_block_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-scopes_missing_openid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/tkn-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/enc_key-unknown_alg"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-already_exists"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/vouch-client_unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/vouch-email_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/vouch-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/vouch-not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/vouch-user_inactive"
+                },
+                {
+                  "$ref": "#/components/schemas/vouch-user_unknown"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.api_not_found": "#/components/schemas/app-api_not_found",
+                  "app.client_not_found": "#/components/schemas/app-client_not_found",
+                  "app.client_secret_invalid": "#/components/schemas/app-client_secret_invalid",
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.not_completed": "#/components/schemas/att-not_completed",
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
+                  "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
+                  "clientdoc.unavailable": "#/components/schemas/clientdoc-unavailable",
+                  "dec.client_unauthorized": "#/components/schemas/dec-client_unauthorized",
+                  "enc_key.decrypt_failed": "#/components/schemas/enc_key-decrypt_failed",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
+                  "enc_key.not_found": "#/components/schemas/enc_key-not_found",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "flow.auth_request_invalid": "#/components/schemas/flow-auth_request_invalid",
+                  "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
+                  "flow.cookie_expired": "#/components/schemas/flow-cookie_expired",
+                  "flow.cookie_invalid": "#/components/schemas/flow-cookie_invalid",
+                  "flow.integrity": "#/components/schemas/flow-integrity",
+                  "flow.not_found": "#/components/schemas/flow-not_found",
+                  "flow.restart_required": "#/components/schemas/flow-restart_required",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "idp.endpoint_cleartext": "#/components/schemas/idp-endpoint_cleartext",
+                  "idp.endpoints_partial": "#/components/schemas/idp-endpoints_partial",
+                  "idp.protocol_block_missing": "#/components/schemas/idp-protocol_block_missing",
+                  "idp.scopes_missing_openid": "#/components/schemas/idp-scopes_missing_openid",
+                  "internal": "#/components/schemas/internal",
+                  "tkn.invalid": "#/components/schemas/tkn-invalid",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.already_exists": "#/components/schemas/user-already_exists",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "vouch.client_unauthorized": "#/components/schemas/vouch-client_unauthorized",
+                  "vouch.email_taken": "#/components/schemas/vouch-email_taken",
+                  "vouch.invalid": "#/components/schemas/vouch-invalid",
+                  "vouch.not_allowed": "#/components/schemas/vouch-not_allowed",
+                  "vouch.user_inactive": "#/components/schemas/vouch-user_inactive",
+                  "vouch.user_unknown": "#/components/schemas/vouch-user_unknown"
+                }
+              }
+            },
+            "examples": {
+              "app.api_not_found": {
+                "$ref": "#/components/examples/app-api_not_found"
+              },
+              "app.client_not_found": {
+                "$ref": "#/components/examples/app-client_not_found"
+              },
+              "app.client_secret_invalid": {
+                "$ref": "#/components/examples/app-client_secret_invalid"
+              },
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.not_completed": {
+                "$ref": "#/components/examples/att-not_completed"
+              },
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "authreq.code_not_issued": {
+                "$ref": "#/components/examples/authreq-code_not_issued"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "clientdoc.invalid": {
+                "$ref": "#/components/examples/clientdoc-invalid"
+              },
+              "clientdoc.not_admitted": {
+                "$ref": "#/components/examples/clientdoc-not_admitted"
+              },
+              "clientdoc.unavailable": {
+                "$ref": "#/components/examples/clientdoc-unavailable"
+              },
+              "dec.client_unauthorized": {
+                "$ref": "#/components/examples/dec-client_unauthorized"
+              },
+              "enc_key.decrypt_failed": {
+                "$ref": "#/components/examples/enc_key-decrypt_failed"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "enc_key.encrypt_failed": {
+                "$ref": "#/components/examples/enc_key-encrypt_failed"
+              },
+              "enc_key.not_found": {
+                "$ref": "#/components/examples/enc_key-not_found"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "flow.auth_request_invalid": {
+                "$ref": "#/components/examples/flow-auth_request_invalid"
+              },
+              "flow.consent_scopes_invalid": {
+                "$ref": "#/components/examples/flow-consent_scopes_invalid"
+              },
+              "flow.cookie_expired": {
+                "$ref": "#/components/examples/flow-cookie_expired"
+              },
+              "flow.cookie_invalid": {
+                "$ref": "#/components/examples/flow-cookie_invalid"
+              },
+              "flow.integrity": {
+                "$ref": "#/components/examples/flow-integrity"
+              },
+              "flow.not_found": {
+                "$ref": "#/components/examples/flow-not_found"
+              },
+              "flow.restart_required": {
+                "$ref": "#/components/examples/flow-restart_required"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "idp.endpoint_cleartext": {
+                "$ref": "#/components/examples/idp-endpoint_cleartext"
+              },
+              "idp.endpoints_partial": {
+                "$ref": "#/components/examples/idp-endpoints_partial"
+              },
+              "idp.protocol_block_missing": {
+                "$ref": "#/components/examples/idp-protocol_block_missing"
+              },
+              "idp.scopes_missing_openid": {
+                "$ref": "#/components/examples/idp-scopes_missing_openid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "tkn.invalid": {
+                "$ref": "#/components/examples/tkn-invalid"
+              },
+              "sch.not_found": {
+                "$ref": "#/components/examples/sch-not_found"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "enc_key.unknown_alg": {
+                "$ref": "#/components/examples/enc_key-unknown_alg"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              },
+              "user.already_exists": {
+                "$ref": "#/components/examples/user-already_exists"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "vouch.client_unauthorized": {
+                "$ref": "#/components/examples/vouch-client_unauthorized"
+              },
+              "vouch.email_taken": {
+                "$ref": "#/components/examples/vouch-email_taken"
+              },
+              "vouch.invalid": {
+                "$ref": "#/components/examples/vouch-invalid"
+              },
+              "vouch.not_allowed": {
+                "$ref": "#/components/examples/vouch-not_allowed"
+              },
+              "vouch.user_inactive": {
+                "$ref": "#/components/examples/vouch-user_inactive"
+              },
+              "vouch.user_unknown": {
+                "$ref": "#/components/examples/vouch-user_unknown"
               }
             }
           }

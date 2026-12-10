@@ -833,6 +833,10 @@ type VerifyAuthAttemptChallengeRes interface {
 	verifyAuthAttemptChallengeRes()
 }
 
+type VouchFlowRes interface {
+	vouchFlowRes()
+}
+
 type WriteRelationsRes interface {
 	writeRelationsRes()
 }

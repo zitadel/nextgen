@@ -5,6 +5,7 @@ import type {
   ZitadelProxyRoute,
   ZitadelResolveSessionOptions,
   ZitadelServerConnection,
+  ZitadelVouching,
 } from "@zitadel/sdk-core/middleware";
 import { joinURL } from "ufo";
 
@@ -21,6 +22,7 @@ import {
   requiresProjectSecret,
   resolveSession,
   serializeSessionCookie,
+  vouchCreatedFlow,
 } from "@zitadel/sdk-core/middleware";
 
 /**
@@ -168,6 +170,8 @@ function buildUpstreamHeaders(event: RequestEvent): Headers {
  * @param projectId - The project id this app signs its users in to.
  * @param projectSecret - The project secret, or `undefined` when none is configured.
  * @param proxyTimeoutMs - The time in milliseconds after which the backend request is aborted.
+ * @param vouching - The app's vouch callback and client credentials, which vouch for the app's
+ *   signed-in user on a sign-in the widget starts ({@link vouchCreatedFlow}).
  * @returns The proxied backend `Response`.
  * @throws Error when the backend does not answer within `proxyTimeoutMs` or cannot be reached.
  */
@@ -178,6 +182,7 @@ async function proxyRequest(
   projectId: string | undefined,
   projectSecret: string | undefined,
   proxyTimeoutMs: number,
+  vouching: ZitadelVouching,
 ): Promise<Response> {
   const { url } = event;
   const suffix = route.path;
@@ -225,13 +230,25 @@ async function proxyRequest(
     upstreamHeaders.set("authorization", `Bearer ${projectSecret}`);
   }
 
-  const upstream = await fetch(target, {
-    method,
-    headers: upstreamHeaders,
-    body,
-    redirect: "manual",
-    signal: AbortSignal.timeout(proxyTimeoutMs),
-  });
+  const upstream = await vouchCreatedFlow(
+    await fetch(target, {
+      method,
+      headers: upstreamHeaders,
+      body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(proxyTimeoutMs),
+    }),
+    {
+      method,
+      path: suffix,
+      requestUrl: url,
+      requestHeaders: event.request.headers,
+      upstreamHeaders,
+      target,
+      timeoutMs: proxyTimeoutMs,
+    },
+    vouching,
+  );
 
   // The app's own request URL: the origin a proxied redirect may name, and the
   // base a relative one resolves against (the IdP callback's 303 needs it).
@@ -492,6 +509,11 @@ export function createZitadelHandle(options: ZitadelMiddlewareOptions = {}): Zit
   } = options;
   const url = options.url || PROCESS_ENV.ZITADEL_URL || "http://localhost:8080";
   const projectSecret = options.projectSecret || PROCESS_ENV.ZITADEL_PROJECT_SECRET;
+  const vouching: ZitadelVouching = {
+    vouch: options.vouch,
+    clientId: options.clientId || PROCESS_ENV.ZITADEL_CLIENT_ID,
+    clientSecret: options.clientSecret || PROCESS_ENV.ZITADEL_CLIENT_SECRET,
+  };
 
   // Guard against open-redirect: loginPath must be a relative path. An absolute
   // URL (e.g. "https://evil.com/phish") or a protocol-relative URL
@@ -524,7 +546,7 @@ export function createZitadelHandle(options: ZitadelMiddlewareOptions = {}): Zit
       return refusedProxyResponse();
     }
     if (route) {
-      return proxyRequest(event, url, route, projectId, projectSecret, proxyTimeoutMs);
+      return proxyRequest(event, url, route, projectId, projectSecret, proxyTimeoutMs, vouching);
     }
 
     return handleAuth(event, resolve, {
