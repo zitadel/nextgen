@@ -1,0 +1,93 @@
+{
+  "stores": [
+    {
+      "id": "s1",
+      "name": "Downtown",
+      "managers": [
+        {
+          "id": "u_8814",
+          "email": "cara@example.com"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "name": "Harbor",
+      "managers": []
+    }
+  ],
+  "orders": [
+    {
+      "id": "ord_8812_1",
+      "store": "s1",
+      "customer": "u_8812",
+      "item": "Rain jacket",
+      "amount": 120,
+      "currency": "USD"
+    },
+    {
+      "id": "ord_8812_2",
+      "store": "s1",
+      "customer": "u_8812",
+      "item": "Espresso machine",
+      "amount": 600,
+      "currency": "USD"
+    },
+    {
+      "id": "ord_8812_3",
+      "store": "s2",
+      "customer": "u_8812",
+      "item": "Road bike",
+      "amount": 6000,
+      "currency": "USD"
+    },
+    {
+      "id": "ord_8813_1",
+      "store": "s1",
+      "customer": "u_8813",
+      "item": "Rain jacket",
+      "amount": 120,
+      "currency": "USD"
+    },
+    {
+      "id": "ord_8813_2",
+      "store": "s1",
+      "customer": "u_8813",
+      "item": "Espresso machine",
+      "amount": 600,
+      "currency": "USD"
+    },
+    {
+      "id": "ord_8813_3",
+      "store": "s2",
+      "customer": "u_8813",
+      "item": "Road bike",
+      "amount": 6000,
+      "currency": "USD"
+    },
+    {
+      "id": "ord_8814_1",
+      "store": "s1",
+      "customer": "u_8814",
+      "item": "Rain jacket",
+      "amount": 120,
+      "currency": "USD"
+    },
+    {
+      "id": "ord_8814_2",
+      "store": "s1",
+      "customer": "u_8814",
+      "item": "Espresso machine",
+      "amount": 600,
+      "currency": "USD"
+    },
+    {
+      "id": "ord_8814_3",
+      "store": "s2",
+      "customer": "u_8814",
+      "item": "Road bike",
+      "amount": 6000,
+      "currency": "USD"
+    }
+  ]
+}

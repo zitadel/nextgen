@@ -12,6 +12,45 @@ export const REFUND_RULES = [
   { name: "large", decide: "deny" },
 ] as const;
 
+/**
+ * Shop's authorization model (on-ramp §5): a store's managers, and the store
+ * that took each order. A manager of the order's store may refund it.
+ */
+export const SHOP_MODEL = `model
+  schema 1.1
+type user
+type client
+type team
+  relations
+    define member: [user]
+type store
+  relations
+    define manager: [user, team#member]
+type order
+  relations
+    define store: [store]
+    define can_refund: manager from store
+`;
+
+/** A store manager's refund: allowed when Zitadel's relations say they run the order's store. */
+export const STORE_REFUND_RULES = [
+  {
+    name: "store_manager",
+    when: 'allowed("can_refund", "order:" + context.order_id)',
+    decide: "allow",
+  },
+  { name: "not_manager", decide: "deny" },
+] as const;
+
+/** The `store_refund.create` action Shop's `refund_store_order` tool asks for. */
+export const STORE_REFUND_ACTION = {
+  name: "store_refund.create",
+  description: "Refund an order of a store you run",
+  scope: "refunds.write",
+  context: { amount: "number", currency: "string", order_id: "string" },
+  rules: STORE_REFUND_RULES,
+} as const;
+
 /** Shop vouches with its `web` client, the one its SDK holds (on-ramp §2). */
 export const SHOP_VOUCH = { clients: ["web"], create: "auto" } as const;
 
@@ -50,13 +89,24 @@ export interface ShopApplicationParts {
    * journeys do not vouch.
    */
   readonly vouch?: boolean;
+  /**
+   * `storeRefunds` (on-ramp §5): the `store_refund.create` action, whose rule
+   * asks the project's model. Needs {@link SHOP_MODEL} in the same login config.
+   */
+  readonly storeRefunds?: boolean;
 }
 
 export function shopApplication(
   shopUrl = SHOP_URL,
   parts: ShopApplicationParts = {},
 ): Record<string, unknown> {
-  const { apis = true, agentClients = true, actions = true, vouch = false } = parts;
+  const {
+    apis = true,
+    agentClients = true,
+    actions = true,
+    vouch = false,
+    storeRefunds = false,
+  } = parts;
   return {
     slug: "shop",
     name: "Shop",
@@ -105,6 +155,7 @@ export function shopApplication(
                         context: { amount: "number", currency: "string", order_id: "string" },
                         rules: REFUND_RULES,
                       },
+                      ...(storeRefunds ? [STORE_REFUND_ACTION] : []),
                     ],
                   }
                 : {}),

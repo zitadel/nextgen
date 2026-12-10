@@ -22,7 +22,7 @@ describe("the journeys", () => {
   });
 
   it("cover the on-ramp's story once per step; step 4 comes with the Authorization lane", () => {
-    expect(steps("on-ramp")).toEqual([1, 2, 3, 5]);
+    expect(steps("on-ramp")).toEqual([1, 2, 3, 4, 5]);
   });
 
   it.each(journeys.map((journey) => [journey.name, journey] as const))(

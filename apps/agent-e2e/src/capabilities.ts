@@ -7,7 +7,7 @@
  * Probes ask the server itself: a tool in the MCP list, a route that exists,
  * or a document `applyLoginConfig` accepts on a throwaway probe project.
  */
-import { SHOP_CLIENTS, shopApplication } from "./shop-application.ts";
+import { SHOP_CLIENTS, SHOP_MODEL, shopApplication } from "./shop-application.ts";
 import type { Zitadel } from "./zitadel.ts";
 
 export interface Capability {
@@ -49,7 +49,7 @@ const route =
 
 /** The server accepts an application document: the shape a lane adds is live. */
 const accepts =
-  (parts: Parameters<typeof shopApplication>[1]): Probe =>
+  (parts: Parameters<typeof shopApplication>[1], set: Record<string, unknown> = {}): Probe =>
   async (zitadel, project) => {
     const config = await zitadel.call(project.secret, "getLoginConfig", {});
     const version = (config.json as { version?: string }).version;
@@ -57,7 +57,7 @@ const accepts =
       body: {
         ...(version ? { expected_version: version } : {}),
         message: "capability probe",
-        set: { applications: [shopApplication("http://localhost:3003", parts)] },
+        set: { ...set, applications: [shopApplication("http://localhost:3003", parts)] },
       },
     });
     const fields = JSON.stringify(applied.json ?? {}).match(/"(?:set\.[^"]+|\/[^"]+)"/g) ?? [];
@@ -172,6 +172,15 @@ const DEFINITIONS: ReadonlyArray<Capability & { readonly probe: Probe }> = [
     lane: "Authorization",
     what: "writeRelations, the project's own authorization model (on-ramp §5)",
     probe: tool("writeRelations"),
+  },
+  {
+    name: "allowed-in-rules",
+    lane: "Authorization",
+    what: 'a decision rule asks the model with allowed("can_refund", "order:" + context.order_id) (on-ramp §5)',
+    probe: accepts(
+      { apis: true, agentClients: false, actions: true, storeRefunds: true },
+      { authorization: { model: SHOP_MODEL } },
+    ),
   },
   {
     name: "claim-automation",
