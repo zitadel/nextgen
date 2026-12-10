@@ -378,7 +378,13 @@ while it tests a flow.
   address; an unknown or unverified address sees the same step and nothing is
   mailed. A user with TOTP is routed by the implicit outcome `totp_required`
   (ADR 097). The `on_success` `set_password` sets the new password once the
-  checks passed and signs the user in. Step errors: `error.code_invalid`,
+  checks passed and signs the user in; a user who has passkeys and no
+  password is refused with `error.recovery_required`. The step that sends the
+  code answers after a fixed 1.5 seconds for real and unknown addresses alike
+  and mails in the background; a provider failure is recorded as
+  `email.failed`, never a step error. On a serverless host a mail still
+  sending after the answer may wait for the instance's next request.
+  Step errors: `error.code_invalid`,
   `error.code_expired`, `error.totp_required`, `error.recovery_required`.
   Auth checks `EmailCode` and `TOTP`; attempts store only hashes.
 - **Invitations:** `createInvitation` takes an optional invitee `email` and
