@@ -1,0 +1,54 @@
+post:
+  operationId: revokeDelegation
+  x-zitadel-destructive: true
+  summary: Revoke a delegation
+  description: |
+    Revokes a delegation, every delegation whose `parent_id` chain leads to
+    it, and every token and refresh grant issued under them.
+
+    An access token issued under one of them is refused from its next call.
+    A consent among them goes with the client's refresh tokens and
+    unredeemed authorization codes for the user, so the client has to ask
+    the user again. Each delegation it ends writes `authz.delegation.revoked`:
+    this one with `reason` `admin_revoked` and the count of
+    `revoked_children`, the others with `parent_revoked`.
+
+    It answers the delegation as it is afterwards. Revoking one that is
+    already revoked changes nothing and answers it as it is. Send
+    `project_id` as well as the delegation ID. Requires the
+    `delegation.delete` scope and the admin role on the project.
+  tags:
+    - Delegations
+  security:
+    - oauth2:
+        - delegation.delete
+  parameters:
+    - $ref: ../../../../components/parameters/delegation-id.yaml
+    - $ref: ../../../../components/parameters/project-id.yaml
+  responses:
+    '200':
+      description: The delegation, revoked.
+      content:
+        application/json:
+          schema:
+            $ref: ../../delegation.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    '404':
+      description: Delegation not found.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
+    default:
+      $ref: revokeDelegation-error-response.yaml

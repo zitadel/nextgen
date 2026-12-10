@@ -1,0 +1,8 @@
+type: string
+pattern: '^[a-zA-Z0-9_-]+$'
+x-zitadel-pattern-message: "must be one or more letters, digits, _ or -"
+description: |
+  The delegation ID (`dlg_<opaque>`): the `id` that `listDelegations`
+  (`POST /delegations/query`) lists, and the `delegation_id` claim of every
+  token issued under it.
+example: dlg_01KWH9D4R2V7F0N9WD3P2E4YM8

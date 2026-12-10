@@ -123,6 +123,14 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 		if err != nil {
 			return nil, err
 		}
+	case oidc.GrantTypeClientCredentials, oidc.GrantTypeTokenExchange:
+		// An agent's grant names no deployment: its client authenticates
+		// through the one that serves the request's issuer, or the
+		// project's newest primary one at the back channel.
+		deploymentID, err = s.requestDeployment(ctx, projectID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	doc, err := s.tokenClientDocument(ctx, projectID, deploymentID, r.Data.ClientID, r.Data.ClientSecret, refused)
 	if err != nil {

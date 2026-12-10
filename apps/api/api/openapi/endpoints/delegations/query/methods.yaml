@@ -1,0 +1,59 @@
+post:
+  operationId: listDelegations
+  x-zitadel-read-only: true
+  summary: List delegations
+  description: |
+    Returns a page of a project's delegations: which client acts for which
+    user, under a consent or a token exchange.
+
+    Delegations of every state are returned, revoked and expired ones too;
+    each says whether it is `active`. They come in the order they were
+    created. Filter by `user_id`, `client_id`, `resource`, `type` or
+    `active`, each with `equals`.
+
+    Requires the `delegation.read` scope and the admin role on the project.
+  x-zitadel-agent-note: |
+    To trace what an agent did for a user, filter by `user_id` and read
+    `client_id`, `parent_id` and `resource`; revokeDelegation ends one with
+    every delegation below it.
+  tags:
+    - Delegations
+  security:
+    - oauth2:
+        - delegation.read
+  parameters:
+    - $ref: ../../../components/parameters/project-id.yaml
+  requestBody:
+    description: Request to query the delegations of a project.
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: query-delegations-request.yaml
+  responses:
+    '200':
+      description: A page of the project's delegations.
+      content:
+        application/json:
+          schema:
+            $ref: query-delegations-response.yaml
+    '400':
+      description: Invalid request, for example an unsupported filter.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid credentials.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
+    '403':
+      description: Insufficient permissions.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
+    default:
+      $ref: listDelegations-error-response.yaml
