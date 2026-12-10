@@ -2,6 +2,8 @@ title: PolicyName
 type: string
 description: The name of a policy; the policy catalog lists them.
 enum:
+  - authentication
   - client_admission
+  - factor_enrollment
   - password
   - sign_up

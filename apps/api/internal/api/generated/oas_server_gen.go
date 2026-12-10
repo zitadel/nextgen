@@ -670,8 +670,8 @@ type Handler interface {
 	// EvaluatePolicy implements evaluatePolicy operation.
 	//
 	// Evaluates a policy config against one request, without side effects, and answers the decision the
-	// operation would reach. A policy holds a project's rules for one operation, such as setting a
-	// password.
+	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+	// setting a password.
 	//
 	// Nothing is read from or written to the project. The config is the one in the body, checked exactly
 	// as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -959,8 +959,8 @@ type Handler interface {
 	//
 	// Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-	// `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
 	//
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
@@ -1346,9 +1346,9 @@ type Handler interface {
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-	// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
-	// project that never published one gets an empty list.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// The list is ordered by `created_at` (first publish) and then `id`. Filter by `policy` to read the
+	// policy of one name; a project that never published one gets an empty list.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -1597,8 +1597,8 @@ type Handler interface {
 	// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
 	// so a stricter password policy applies the next time a password is set.
 	//
-	// A policy holds a project's rules for one operation, such as setting a password. The first publish
-	// records a `policy.created` event and every later one a `policy.updated` event.
+	// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+	// The first publish records a `policy.created` event and every later one a `policy.updated` event.
 	//
 	// The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
 	// outside its bounds, answers `req.invalid` like any malformed request.
