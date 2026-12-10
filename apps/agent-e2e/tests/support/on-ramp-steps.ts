@@ -5,7 +5,7 @@
  * story needs, and do in `solve` mode what the coding agent is asked.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { packageRoot } from "../../src/paths.ts";
@@ -38,17 +38,25 @@ export const LIVE_ORIGIN = "https://shop.example.com";
 /** The env files a Next.js app reads, where the agent leaves the project secret. */
 const ENV_FILES = [".env.local", ".env.development.local", ".env"];
 
+/** A file's text, or "" when it does not exist. Reading straight away, without a check first, leaves no gap for the file to change in. */
+function readIfPresent(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "";
+    }
+    throw error;
+  }
+}
+
 /** The project secret the agent wrote to one of the app's env files, and which file. */
 export function secretInWorkspace(
   workspace: string,
 ): { readonly file: string; readonly secret: string } | undefined {
   for (const file of ENV_FILES) {
-    const path = join(workspace, file);
-    if (!existsSync(path)) {
-      continue;
-    }
     const match = /^\s*(?:export\s+)?ZITADEL_PROJECT_SECRET\s*=\s*["']?([^"'\s#]+)/m.exec(
-      readFileSync(path, "utf8"),
+      readIfPresent(join(workspace, file)),
     );
     if (match?.[1]) {
       return { file, secret: match[1] };
@@ -152,11 +160,10 @@ export const ON_RAMP_STEPS: Readonly<Record<string, Step>> = {
     context.vars.project_secret = created.secret;
     const workspace = context.workspace;
     mkdirSync(workspace, { recursive: true });
-    if (!existsSync(join(workspace, ".git"))) {
-      execFileSync("git", ["init", "-q", workspace]);
-    }
+    // git init is idempotent: it leaves an existing repository as it is.
+    execFileSync("git", ["init", "-q", workspace]);
     const ignore = join(workspace, ".gitignore");
-    const ignored = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
+    const ignored = readIfPresent(ignore);
     if (!/^\.env\*\.local$/m.test(ignored)) {
       writeFileSync(
         ignore,
