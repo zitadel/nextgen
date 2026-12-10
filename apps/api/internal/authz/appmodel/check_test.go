@@ -161,3 +161,70 @@ func TestCheckQuestionRefusesAUsersetSubject(t *testing.T) {
 	assert.Error(t, model.CheckQuestion(user, "owner", appmodel.Ref{Type: "store", ID: "s1"}))
 	assert.Error(t, model.CheckQuestion(user, "manager", appmodel.Ref{Type: "invoice", ID: "i1"}))
 }
+
+// After an undo the live model can be narrower than the one the relations
+// were written under. A stored relation the model no longer allows is
+// ignored: it never allows, and it is no error.
+func TestCheckIgnoresRelationsTheModelNoLongerAllows(t *testing.T) {
+	t.Parallel()
+
+	const narrower = `model
+  schema 1.1
+
+type user
+
+type client
+
+type team
+  relations
+    define member: [user]
+
+type warehouse
+
+type store
+  relations
+    define manager: [user]
+    define refunder: [user] or manager
+
+type order
+  relations
+    define store: [store]
+    define can_refund: refunder from store
+`
+	model, err := appmodel.Compile(narrower)
+	require.NoError(t, err)
+	store := &memoryStore{
+		relations: []appmodel.Relation{
+			// Written under shopModel, which allowed team#member managers
+			// and client refunders.
+			rel(t, "order:ord_42", "store", "store:s1"),
+			rel(t, "store:s1", "manager", "team:team_ops#member"),
+			rel(t, "store:s1", "refunder", "client:client_agent"),
+			// A relation of a type the model never related.
+			rel(t, "order:ord_42", "store", "warehouse:w1"),
+			rel(t, "store:s1", "manager", "user:user_alice"),
+		},
+		members: map[string][]string{"team_ops": {"user_bob"}},
+	}
+	checker := appmodel.Checker{Model: model, Store: store, ProjectID: "proj_shop"}
+
+	for _, tc := range []struct {
+		subject, relation, object string
+		want                      bool
+	}{
+		{"user:user_bob", "manager", "store:s1", false},
+		{"user:user_bob", "can_refund", "order:ord_42", false},
+		{"client:client_agent", "refunder", "store:s1", false},
+		{"client:client_agent", "can_refund", "order:ord_42", false},
+		// What the narrower model still allows keeps allowing.
+		{"user:user_alice", "can_refund", "order:ord_42", true},
+	} {
+		subject, err := appmodel.ParseSubject(tc.subject)
+		require.NoError(t, err)
+		object, err := appmodel.ParseRef(tc.object)
+		require.NoError(t, err)
+		allowed, err := checker.Check(context.Background(), subject, tc.relation, object)
+		require.NoError(t, err, "%s %s %s", tc.subject, tc.relation, tc.object)
+		assert.Equal(t, tc.want, allowed, "%s %s %s", tc.subject, tc.relation, tc.object)
+	}
+}
