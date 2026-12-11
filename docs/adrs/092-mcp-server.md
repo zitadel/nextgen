@@ -46,8 +46,9 @@
 - The MCP servers **customers build** are the other half: Zitadel protects
   them as their authorization server (ADR 082 §10), on the same OAuth pieces.
 - **Agent Skills** over MCP's Skills extension are served on the same
-  endpoint: one skill, built into the binary, for an agent that holds only
-  the endpoint's tools (§10, amended 2026-12-02).
+  endpoint, built into the binary: one for an agent that holds only the
+  endpoint's tools, and each SDK's skill for adding sign-in to an app
+  (§10, amended 2026-12-02 and 2026-12-10).
 
 ## Context
 
@@ -758,10 +759,18 @@ to, without a separate install.
   person a connection acts as, find out why a user could not sign in from the
   events, change and publish configuration as a release, invite a person,
   register an application, and where the login UI of an app is built. A test
-  holds that every operation it names is one the API has. The CLI's skill and
-  the SDKs' assume a shell and a project directory, so the endpoint serves
-  none of them; `zitadel skills add` installs those for an agent that has
-  both.
+  holds that every operation it names is one the API has. The CLI's skill
+  assumes a shell and a project directory, so the endpoint does not serve it.
+- **Each SDK's skill too** (amendment of 2026-12-10). Wiring sign-in into an
+  app moves out of the CLI's scaffolding and into skills, so an agent
+  connected to Zitadel learns it from the server it talks to, at that
+  server's version. The endpoint serves `zitadel-sdk-<framework>` for every
+  SDK that has one. The SDK keeps the source in `packages/sdk-*/skills`; the
+  binary embeds a copy, which `scripts/sync-mcp-skills.mjs` writes and
+  `TestSDKSkillsAreCopiesOfTheirSource` holds to its source. These skills
+  assume a shell and the app's directory, as a coding agent has; they name
+  the SDK's functions, not the endpoint's tools, so the operation-name test
+  does not read them.
 - **The library.** The Go SDK at v1.9.0 does not implement the extension.
   It registers the two methods (`AddReceivingCustomMethod`), declares the
   extension (`ServerCapabilities.AddExtension`) and serves the files as

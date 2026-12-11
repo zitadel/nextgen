@@ -12972,8 +12972,8 @@ func (s *AuthzDelegationCreatedEventDelegationType) UnmarshalText(data []byte) e
 // entity.
 // Ref: #
 type AuthzDelegationCreatedPayload struct {
-	// `id_jag` when an identity assertion from the issuer of an `id_jag` identity provider connection was
-	// exchanged with the jwt-bearer grant.
+	// `id_jag` when an identity assertion from the issuer of an identity provider connection with an
+	// `id_jag` block was exchanged with the jwt-bearer grant.
 	Type AuthzDelegationCreatedPayloadType `json:"type"`
 	// The client that acts for the user.
 	ClientID string `json:"client_id"`
@@ -12986,7 +12986,7 @@ type AuthzDelegationCreatedPayload struct {
 	Scopes []string `json:"scopes"`
 	// The issuer of the identity assertion it was given on.
 	Issuer string `json:"issuer"`
-	// The `id_jag` identity provider connection whose issuer signed the assertion.
+	// The identity provider connection with an `id_jag` block whose issuer signed the assertion.
 	IdpID string `json:"idp_id"`
 	// When it ends, unless it is revoked first.
 	ExpiresAt time.Time `json:"expires_at"`
@@ -13072,8 +13072,8 @@ func (s *AuthzDelegationCreatedPayload) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-// `id_jag` when an identity assertion from the issuer of an `id_jag` identity provider connection was
-// exchanged with the jwt-bearer grant.
+// `id_jag` when an identity assertion from the issuer of an identity provider connection with an
+// `id_jag` block was exchanged with the jwt-bearer grant.
 type AuthzDelegationCreatedPayloadType string
 
 const (
@@ -13605,7 +13605,7 @@ func (s *AuthzDelegationRevokedEventDelegationType) UnmarshalText(data []byte) e
 // Ref: #
 type AuthzDelegationRevokedPayload struct {
 	// `admin_revoked` when an administrator ended it (`revokeDelegation`). `idp_revised` when a new
-	// revision of the `id_jag` identity provider connection it was granted on was published.
+	// revision of the identity provider connection with an `id_jag` block it was granted on was published.
 	Reason AuthzDelegationRevokedPayloadReason `json:"reason"`
 	// The client that acted for the user under the delegation.
 	ClientID string `json:"client_id"`
@@ -13613,7 +13613,7 @@ type AuthzDelegationRevokedPayload struct {
 	Grantor string `json:"grantor"`
 	// The issuer of the identity assertion it was given on.
 	Issuer string `json:"issuer"`
-	// The `id_jag` identity provider connection whose issuer signed the assertion.
+	// The identity provider connection with an `id_jag` block whose issuer signed the assertion.
 	IdpID string `json:"idp_id"`
 }
 
@@ -13668,7 +13668,7 @@ func (s *AuthzDelegationRevokedPayload) SetIdpID(val string) {
 }
 
 // `admin_revoked` when an administrator ended it (`revokeDelegation`). `idp_revised` when a new
-// revision of the `id_jag` identity provider connection it was granted on was published.
+// revision of the identity provider connection with an `id_jag` block it was granted on was published.
 type AuthzDelegationRevokedPayloadReason string
 
 const (
@@ -16771,7 +16771,6 @@ func (*BuildReleaseForbidden) buildReleaseRes() {}
 type BuildReleaseInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     BuildReleaseInternalServerErrorType
-	IdpProtocolBlockMissing  IdpProtocolBlockMissing
 	Internal                 Internal
 	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
 }
@@ -16781,15 +16780,9 @@ type BuildReleaseInternalServerErrorType string
 
 // Possible values for BuildReleaseInternalServerErrorType.
 const (
-	IdpProtocolBlockMissingBuildReleaseInternalServerError  BuildReleaseInternalServerErrorType = "idp.protocol_block_missing"
 	InternalBuildReleaseInternalServerError                 BuildReleaseInternalServerErrorType = "internal"
 	FlowdefSchemaFetchFailedBuildReleaseInternalServerError BuildReleaseInternalServerErrorType = "flowdef.schema_fetch_failed"
 )
-
-// IsIdpProtocolBlockMissing reports whether BuildReleaseInternalServerError is IdpProtocolBlockMissing.
-func (s BuildReleaseInternalServerError) IsIdpProtocolBlockMissing() bool {
-	return s.Type == IdpProtocolBlockMissingBuildReleaseInternalServerError
-}
 
 // IsInternal reports whether BuildReleaseInternalServerError is Internal.
 func (s BuildReleaseInternalServerError) IsInternal() bool {
@@ -16799,27 +16792,6 @@ func (s BuildReleaseInternalServerError) IsInternal() bool {
 // IsFlowdefSchemaFetchFailed reports whether BuildReleaseInternalServerError is FlowdefSchemaFetchFailed.
 func (s BuildReleaseInternalServerError) IsFlowdefSchemaFetchFailed() bool {
 	return s.Type == FlowdefSchemaFetchFailedBuildReleaseInternalServerError
-}
-
-// SetIdpProtocolBlockMissing sets BuildReleaseInternalServerError to IdpProtocolBlockMissing.
-func (s *BuildReleaseInternalServerError) SetIdpProtocolBlockMissing(v IdpProtocolBlockMissing) {
-	s.Type = IdpProtocolBlockMissingBuildReleaseInternalServerError
-	s.IdpProtocolBlockMissing = v
-}
-
-// GetIdpProtocolBlockMissing returns IdpProtocolBlockMissing and true boolean if BuildReleaseInternalServerError is IdpProtocolBlockMissing.
-func (s BuildReleaseInternalServerError) GetIdpProtocolBlockMissing() (v IdpProtocolBlockMissing, ok bool) {
-	if !s.IsIdpProtocolBlockMissing() {
-		return v, false
-	}
-	return s.IdpProtocolBlockMissing, true
-}
-
-// NewIdpProtocolBlockMissingBuildReleaseInternalServerError returns new BuildReleaseInternalServerError from IdpProtocolBlockMissing.
-func NewIdpProtocolBlockMissingBuildReleaseInternalServerError(v IdpProtocolBlockMissing) BuildReleaseInternalServerError {
-	var s BuildReleaseInternalServerError
-	s.SetIdpProtocolBlockMissing(v)
-	return s
 }
 
 // SetInternal sets BuildReleaseInternalServerError to Internal.
@@ -29303,15 +29275,15 @@ type Delegation struct {
 	ClientID string `json:"client_id"`
 	// The user who allowed it: for an identity assertion, the user it names.
 	Grantor string `json:"grantor"`
-	// The `id_jag` identity provider connection whose issuer signed the assertion. Publishing a new
-	// revision of the connection revokes the delegation.
+	// The identity provider connection with an `id_jag` block whose issuer signed the assertion.
+	// Publishing a new revision of the connection revokes the delegation.
 	IdpID string `json:"idp_id"`
 	// The API the delegation is for, by its identifier, as the token's audience names it.
 	Resource OptNilString `json:"resource"`
 	// The scopes the client holds under it.
 	Scopes []string `json:"scopes"`
 	// For an `id_jag` delegation, the issuer of the identity assertion it was given on: the issuer of its
-	// `id_jag` connection.
+	// Cross App Access connection.
 	Issuer OptNilString `json:"issuer"`
 	// When the delegation was given.
 	CreatedAt time.Time `json:"created_at"`
@@ -29320,8 +29292,8 @@ type Delegation struct {
 	// When it was revoked. Null while it is not.
 	RevokedAt OptNilDateTime `json:"revoked_at"`
 	// Why it was revoked, as `authz.delegation.revoked` records it: `admin_revoked` by `revokeDelegation`,
-	// `idp_revised` when a new revision of its `id_jag` connection was published. Null while it is not
-	// revoked.
+	// `idp_revised` when a new revision of its Cross App Access connection was published. Null while it is
+	// not revoked.
 	RevokedReason OptNilString `json:"revoked_reason"`
 	// Whether the delegation stands at the time of the answer: not revoked and not expired.
 	Active bool `json:"active"`
@@ -29484,7 +29456,8 @@ func (*Delegation) revokeDelegationRes() {}
 //
 //   - `user_id`: the user the client acts for. `equals`.
 //   - `client_id`: the client that acts. `equals`.
-//   - `idp_id`: the `id_jag` identity provider connection whose issuer signed the assertion. `equals`.
+//   - `idp_id`: the identity provider connection with an `id_jag` block whose issuer signed the
+//     assertion. `equals`.
 //   - `resource`: the API's identifier. `equals`.
 //   - `type`: `id_jag`. `equals`.
 //   - `issuer`: the issuer of the identity assertion it was given on. `equals`.
@@ -47830,8 +47803,8 @@ type IdpConnection struct {
 	Schema OptString `json:"$schema"`
 	// Stable identifier of the identity provider. User schemas (`x-auth-methods.sso.providers`) and flow
 	// steps (`sso_providers`) reference it. Unique within the project.
-	Slug     string      `json:"slug"`
-	Protocol IdpProtocol `json:"protocol"`
+	Slug     string         `json:"slug"`
+	Protocol OptIdpProtocol `json:"protocol"`
 	// A hint for rendering the provider (logo, colors). It carries no protocol behavior: behavior comes
 	// only from the protocol blocks.
 	Template OptString `json:"template"`
@@ -47867,15 +47840,15 @@ type IdpConnection struct {
 	// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
 	// `idp.endpoints_partial`; set all of them or none.
 	Oidc OptIdpConnectionOidc `json:"oidc"`
-	// Identity assertion settings, for protocol `id_jag`: an issuer whose identity assertions (ID-JAG, the
-	// identity assertion JWT authorization grant) get tokens for the project's users with the JWT bearer
-	// grant (RFC 7523), such as a Claude organization's `https://identity.anthropic.com/issuers/<id>`. On
-	// the platform project, it lets that organization's people use Zitadel's MCP endpoint, read-only, as
-	// their own platform users. Such a connection is no sign-in provider: a user schema or flow cannot
-	// name it, it creates no users, and it takes no `subject_claim`, `claim_mapping`, `verified_claims` or
-	// `provisioning`. An assertion names its user by `email`: an active user of the project whose email is
-	// that address, at one of `domains`. Publishing a new revision revokes every delegation granted on the
-	// connection's assertions.
+	// Cross App Access settings: an issuer whose identity assertions (ID-JAG, the identity assertion JWT
+	// authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523). It may
+	// sit on a sign-in connection, such as a company's Okta that also issues ID-JAGs, or alone on a
+	// connection without `protocol`, such as a Claude organization's
+	// `https://identity.anthropic.com/issuers/<id>`. On the platform project, it lets that organization's
+	// people use Zitadel's MCP endpoint, read-only, as their own platform users. It creates no users. An
+	// assertion names its user by `email`: an active user of the project whose email is that address, at
+	// one of `domains`. A revision that changes this block, or drops it, revokes every delegation granted
+	// on the connection's assertions; a revision that leaves it as it was revokes none.
 	IDJag OptIdpConnectionIDJag `json:"id_jag"`
 }
 
@@ -47890,7 +47863,7 @@ func (s *IdpConnection) GetSlug() string {
 }
 
 // GetProtocol returns the value of Protocol.
-func (s *IdpConnection) GetProtocol() IdpProtocol {
+func (s *IdpConnection) GetProtocol() OptIdpProtocol {
 	return s.Protocol
 }
 
@@ -47945,7 +47918,7 @@ func (s *IdpConnection) SetSlug(val string) {
 }
 
 // SetProtocol sets the value of Protocol.
-func (s *IdpConnection) SetProtocol(val IdpProtocol) {
+func (s *IdpConnection) SetProtocol(val OptIdpProtocol) {
 	s.Protocol = val
 }
 
@@ -48004,19 +47977,20 @@ func (s *IdpConnectionClaimMapping) init() IdpConnectionClaimMapping {
 	return m
 }
 
-// Identity assertion settings, for protocol `id_jag`: an issuer whose identity assertions (ID-JAG, the
-// identity assertion JWT authorization grant) get tokens for the project's users with the JWT bearer
-// grant (RFC 7523), such as a Claude organization's `https://identity.anthropic.com/issuers/<id>`. On
-// the platform project, it lets that organization's people use Zitadel's MCP endpoint, read-only, as
-// their own platform users. Such a connection is no sign-in provider: a user schema or flow cannot
-// name it, it creates no users, and it takes no `subject_claim`, `claim_mapping`, `verified_claims` or
-// `provisioning`. An assertion names its user by `email`: an active user of the project whose email is
-// that address, at one of `domains`. Publishing a new revision revokes every delegation granted on the
-// connection's assertions.
+// Cross App Access settings: an issuer whose identity assertions (ID-JAG, the identity assertion JWT
+// authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523). It may
+// sit on a sign-in connection, such as a company's Okta that also issues ID-JAGs, or alone on a
+// connection without `protocol`, such as a Claude organization's
+// `https://identity.anthropic.com/issuers/<id>`. On the platform project, it lets that organization's
+// people use Zitadel's MCP endpoint, read-only, as their own platform users. It creates no users. An
+// assertion names its user by `email`: an active user of the project whose email is that address, at
+// one of `domains`. A revision that changes this block, or drops it, revokes every delegation granted
+// on the connection's assertions; a revision that leaves it as it was revokes none.
 type IdpConnectionIDJag struct {
 	// The assertions' `iss`, compared as an exact string. Their keys come from the issuer's discovery
-	// document (`.well-known/openid-configuration`). Fixed for the life of the connection; a project
-	// trusts an issuer on one connection at most.
+	// document (`.well-known/openid-configuration`). Fixed while the block is there; a project trusts an
+	// issuer on one connection at most. Set it even where it equals `oidc.issuer`: an Okta org can issue
+	// the assertions while people sign in through one of its custom authorization servers.
 	Issuer string `json:"issuer"`
 	// The email domains whose users the issuer may name, compared exactly with the part of the assertion's
 	// `email` after the `@`, lowercased: `example.com` does not cover `sub.example.com`. An assertion for
@@ -49819,22 +49793,20 @@ func (s *IdpPermissionDeniedDetails) init() IdpPermissionDeniedDetails {
 	return m
 }
 
-// The protocol of the connection. `oidc` is an identity provider users sign in with. `id_jag` is an
-// issuer of identity assertions (ID-JAG) that get tokens for the project's users, and no sign-in
-// provider.
+// The sign-in protocol of the connection: `oidc`, with the `oidc` block. A connection without one
+// signs nobody in and only trusts an issuer for Cross App Access (`id_jag`). Fixed for the life of the
+// connection, absent included.
 // Ref: #
 type IdpProtocol string
 
 const (
-	IdpProtocolOidc  IdpProtocol = "oidc"
-	IdpProtocolIDJag IdpProtocol = "id_jag"
+	IdpProtocolOidc IdpProtocol = "oidc"
 )
 
 // AllValues returns all IdpProtocol values.
 func (IdpProtocol) AllValues() []IdpProtocol {
 	return []IdpProtocol{
 		IdpProtocolOidc,
-		IdpProtocolIDJag,
 	}
 }
 
@@ -49842,8 +49814,6 @@ func (IdpProtocol) AllValues() []IdpProtocol {
 func (s IdpProtocol) MarshalText() ([]byte, error) {
 	switch s {
 	case IdpProtocolOidc:
-		return []byte(s), nil
-	case IdpProtocolIDJag:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -49855,9 +49825,6 @@ func (s *IdpProtocol) UnmarshalText(data []byte) error {
 	switch IdpProtocol(data) {
 	case IdpProtocolOidc:
 		*s = IdpProtocolOidc
-		return nil
-	case IdpProtocolIDJag:
-		*s = IdpProtocolIDJag
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -69331,6 +69298,52 @@ func (o OptIdpPermissionDeniedDetails) Get() (v IdpPermissionDeniedDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptIdpPermissionDeniedDetails) Or(d IdpPermissionDeniedDetails) IdpPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIdpProtocol returns new OptIdpProtocol with value set to v.
+func NewOptIdpProtocol(v IdpProtocol) OptIdpProtocol {
+	return OptIdpProtocol{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpProtocol is optional IdpProtocol.
+type OptIdpProtocol struct {
+	Value IdpProtocol
+	Set   bool
+}
+
+// IsSet returns true if OptIdpProtocol was set.
+func (o OptIdpProtocol) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpProtocol) Reset() {
+	var v IdpProtocol
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpProtocol) SetTo(v IdpProtocol) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpProtocol) Get() (v IdpProtocol, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpProtocol) Or(d IdpProtocol) IdpProtocol {
 	if v, ok := o.Get(); ok {
 		return v
 	}

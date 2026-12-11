@@ -7,13 +7,15 @@ Identity provider connections are the external login providers a project offers.
 Each is published as a revisioned connection and referenced by its slug from
 user schemas and flow definitions.
 
-A connection with protocol `id_jag` signs nobody in. It trusts an issuer of
-identity assertions (ID-JAG), such as a Claude organization's, for the
-project's users at its email domains, and the assertions get tokens with the
-JWT bearer grant. Each token records a
-[delegation](/docs/reference/api/delegations), and every new revision of the
-connection revokes them. On the platform project it lets an organization's
-people read Zitadel from Claude: see
+A connection can also trust its issuer for Cross App Access: with an `id_jag`
+block, the issuer's identity assertions (ID-JAG) get tokens for the project's
+users at its email domains with the JWT bearer grant, and nobody signs in
+again. The block may sit on a sign-in connection, such as a company's Okta,
+or alone on a connection without `protocol`, such as a Claude
+organization's, which signs nobody in. Each token records a
+[delegation](/docs/reference/api/delegations), and a revision that changes or
+drops the block revokes them. On the platform project it lets an
+organization's people read Zitadel from Claude: see
 [Let your Claude organization read Zitadel](/docs/guides/claude-connection).
 
 <Operations />

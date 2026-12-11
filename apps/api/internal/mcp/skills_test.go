@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -174,7 +175,8 @@ var operationLike = regexp.MustCompile("`((?:accept|add|build|cancel|complete|cr
 
 // A skill that names an operation the API does not have sends an agent to a
 // tool that is not there, so every operation a skill names is one of the
-// document's.
+// document's. An SDK's skill names the SDK's own functions (`getSession`,
+// `createCsrfMiddleware`) in the same shape, and no tool, so it is not read.
 func TestSkillsNameOnlyOperationsTheAPIHas(t *testing.T) {
 	t.Parallel()
 	c := embeddedCatalog(t)
@@ -184,6 +186,9 @@ func TestSkillsNameOnlyOperationsTheAPIHas(t *testing.T) {
 	}
 
 	for _, s := range servedSkills(t) {
+		if strings.HasPrefix(s.entry.URI, "skill://zitadel-sdk-") {
+			continue
+		}
 		for _, file := range s.files {
 			for _, match := range operationLike.FindAllStringSubmatch(string(file.content), -1) {
 				assert.True(t, exists[match[1]], "%s names %s, which the API does not have", file.resource.URI, match[1])

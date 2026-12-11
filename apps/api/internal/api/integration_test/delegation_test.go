@@ -15,7 +15,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
-// A project admin trusts an issuer with an id_jag connection, finds what a
+// A project admin trusts an issuer with a Cross App Access connection, finds what a
 // client holds for a person under it, and revokes it; a new revision of the
 // connection, such as one that turns it off, revokes the rest. The test
 // stores delegations as the grant does; the grant itself is in
@@ -30,7 +30,6 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 		t.Helper()
 		res, err := f.client.PublishIdp(t.Context(), &api.CreateIdpRequest{Idp: api.IdpConnection{
 			Slug:        slug,
-			Protocol:    api.IdpProtocolIDJag,
 			DisplayName: "Claude",
 			IDJag: api.NewOptIdpConnectionIDJag(api.IdpConnectionIDJag{
 				Issuer:  issuer,
@@ -43,7 +42,7 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 	}
 
 	created, ok := publish(t, slug, issuer, true).(*api.PublishIdpCreated)
-	require.True(t, ok, "an id_jag connection is published like any other")
+	require.True(t, ok, "a Cross App Access connection is published like any other")
 	connectionID := string(created.ID)
 
 	taken, ok := publish(t, "other-"+slug, issuer, true).(*api.PublishIdpConflict)

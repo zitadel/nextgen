@@ -38,6 +38,7 @@ import PatCreate from "./cli/commands/personal-access-token/create";
 import PatList from "./cli/commands/personal-access-token/list";
 import PatRevoke from "./cli/commands/personal-access-token/revoke";
 import Preview from "./cli/commands/preview/index";
+import ProjectCreate from "./cli/commands/project/create";
 import PreviewList from "./cli/commands/preview/list";
 import PreviewRm from "./cli/commands/preview/rm";
 import Pull from "./cli/commands/pull";
@@ -124,6 +125,7 @@ export const WORKFLOW_COMMANDS = {
   "policy:test": PolicyTest,
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,
+  "project:create": ProjectCreate,
   "release:create": ReleaseCreate,
   "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,

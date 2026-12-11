@@ -15,9 +15,10 @@ import {
   setupRetryFlags,
   signInOf,
 } from "@/cli/commands/setup/shared";
-import { createZitadelClient, InvalidError, PolicyService } from "@/lib/backend";
+import { createZitadelClient } from "@/lib/backend";
+import { Project } from "@/lib/project";
 import { LocalRuntime } from "@/lib/server";
-import { isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
+import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { Spelling, WHAT_CHANGED } from "@/lib/suggestion";
 import { Runtime } from "@/lib/runtime";
 import { warnings } from "@/lib/ui";
@@ -110,7 +111,7 @@ export class WriteConfiguration extends WizardStep<"configuration", Fact<"scaffo
           },
         };
       }
-      const signupPolicy = await new PolicyService(
+      const signupPolicy = await Project.takesSignupPolicy(
         createZitadelClient({
           userAgent: Runtime.current().userAgent(),
           baseUrl: await LocalRuntime.addressFor(this.deps.cwd, answers.server),
@@ -118,23 +119,8 @@ export class WriteConfiguration extends WizardStep<"configuration", Fact<"scaffo
           signal: this.deps.signal,
         }),
         project.id,
-      )
-        .evaluate({
-          policy: SignupPolicy.NAME,
-          config: {},
-          input: { solved_challenge: "zitadel_pow" },
-        })
-        .then(
-          () => {
-            return true;
-          },
-          (error: unknown) => {
-            if (isCancellation(error) || this.deps.signal.aborted) {
-              throw error;
-            }
-            return !(error instanceof InvalidError && error.serverCode === "req.invalid");
-          },
-        );
+        this.deps.signal,
+      );
       const scaffold = await scaffoldOf(this.deps.cwd, this.deps.force, answers, signupPolicy);
       if (!signupPolicy) {
         warnings.report(

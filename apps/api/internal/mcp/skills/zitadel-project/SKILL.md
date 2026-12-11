@@ -62,7 +62,7 @@ it answers the same request over HTTP.
 
 A Claude Team or Enterprise organization can sign its people in to this
 server without a sign-in page, read-only, as their own platform users, once
-the platform project has an `id_jag` identity provider connection that
+the platform project has an identity provider connection with an `id_jag` block that
 trusts the organization's issuer.
 
 1. Ask the user for the issuer, from Claude's admin settings, such as
@@ -70,8 +70,9 @@ trusts the organization's issuer.
    the people it may act for, such as `example.com`.
 2. Confirm both with the user, then `publishIdp` in the platform project
    (the home project of a console account) with
-   `{"idp": {"slug": "claude", "protocol": "id_jag", "display_name": "Claude",
-   "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`. It lets
+   `{"idp": {"slug": "claude", "display_name": "Claude",
+   "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`, with no
+   `protocol`, because nobody signs in with it. It lets
    people in, so only an operator of the platform may call it: anyone else
    gets `403`. Its `id` is what Claude's settings take as the tenant, if they
    ask.

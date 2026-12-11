@@ -413,7 +413,7 @@ type ProtectedAPI struct {
 	// for these and for no other.
 	Scopes func() ([]string, error)
 	// Asserted is the one identifier an identity assertion (ID-JAG) of an
-	// id_jag connection's issuer gets a token for: the MCP endpoint's. Empty,
+	// Cross App Access connection's issuer gets a token for: the MCP endpoint's. Empty,
 	// the issuer takes no assertion.
 	Asserted string
 	// AssertedScopes reads the scopes such a token may hold, and holds when

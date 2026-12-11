@@ -26798,22 +26798,6 @@ func (s BuildReleaseInternalServerError) Encode(e *jx.Encoder) {
 
 func (s BuildReleaseInternalServerError) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case IdpProtocolBlockMissingBuildReleaseInternalServerError:
-		e.FieldStart("code")
-		e.Str("idp.protocol_block_missing")
-		{
-			s := s.IdpProtocolBlockMissing
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case InternalBuildReleaseInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -26872,9 +26856,6 @@ func (s *BuildReleaseInternalServerError) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "idp.protocol_block_missing":
-					s.Type = IdpProtocolBlockMissingBuildReleaseInternalServerError
-					found = true
 				case "internal":
 					s.Type = InternalBuildReleaseInternalServerError
 					found = true
@@ -26895,10 +26876,6 @@ func (s *BuildReleaseInternalServerError) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case IdpProtocolBlockMissingBuildReleaseInternalServerError:
-		if err := s.IdpProtocolBlockMissing.Decode(d); err != nil {
-			return err
-		}
 	case InternalBuildReleaseInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
 			return err
@@ -88480,8 +88457,10 @@ func (s *IdpConnection) encodeFields(e *jx.Encoder) {
 		e.Str(s.Slug)
 	}
 	{
-		e.FieldStart("protocol")
-		s.Protocol.Encode(e)
+		if s.Protocol.Set {
+			e.FieldStart("protocol")
+			s.Protocol.Encode(e)
+		}
 	}
 	{
 		if s.Template.Set {
@@ -88577,8 +88556,8 @@ func (s *IdpConnection) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"slug\"")
 			}
 		case "protocol":
-			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
+				s.Protocol.Reset()
 				if err := s.Protocol.Decode(d); err != nil {
 					return err
 				}
@@ -88678,7 +88657,7 @@ func (s *IdpConnection) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00010110,
+		0b00010010,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -92046,8 +92025,6 @@ func (s *IdpProtocol) Decode(d *jx.Decoder) error {
 	switch IdpProtocol(v) {
 	case IdpProtocolOidc:
 		*s = IdpProtocolOidc
-	case IdpProtocolIDJag:
-		*s = IdpProtocolIDJag
 	default:
 		*s = IdpProtocol(v)
 	}
@@ -117956,6 +117933,39 @@ func (s OptIdpPermissionDeniedDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptIdpPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes IdpProtocol as json.
+func (o OptIdpProtocol) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes IdpProtocol from json.
+func (o *OptIdpProtocol) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIdpProtocol to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIdpProtocol) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIdpProtocol) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

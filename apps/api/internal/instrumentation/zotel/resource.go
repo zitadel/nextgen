@@ -46,20 +46,20 @@ func resourceAttributes(serviceName, serviceVersion, release, commit string) []a
 	return attributes
 }
 
-// MetricResource is res without service.version, the resource metrics are
-// exported with. A backend that turns resource attributes into tags puts the
-// version on every metric, so each deployment would start a new series of
-// every instrument:
-// with one version per commit, previews alone made it ~95% of the series.
-// Spans and logs keep the version, which is where a backend compares one
-// deployment with the one before it.
+// MetricResource is res without service.version and vcs.ref.head.revision,
+// the resource metrics are exported with. A backend that turns resource
+// attributes into tags puts both on every metric, so each deployment would
+// start a new series of every instrument: with one version per commit,
+// previews alone made it ~95% of the series. Spans and logs keep both, which
+// is where a backend compares one deployment with the one before it and
+// links a signal to its source.
 func MetricResource(res *resource.Resource) *resource.Resource {
 	if res == nil {
 		return nil
 	}
 	kept := make([]attribute.KeyValue, 0, res.Len())
 	for _, kv := range res.Attributes() {
-		if kv.Key != semconv.ServiceVersionKey {
+		if kv.Key != semconv.ServiceVersionKey && kv.Key != semconv.VCSRefHeadRevisionKey {
 			kept = append(kept, kv)
 		}
 	}

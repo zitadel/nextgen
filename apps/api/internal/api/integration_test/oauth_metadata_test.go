@@ -109,7 +109,7 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
 	// The platform issuer also trades an identity assertion (ID-JAG) of an
-	// id_jag connection's issuer, for the MCP endpoint.
+	// Cross App Access connection's issuer, for the MCP endpoint.
 	if issuer == helpers.ConsoleOrigin+"/oauth" {
 		assert.Equal(t, []any{"authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"}, doc["grant_types_supported"])
 		assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])

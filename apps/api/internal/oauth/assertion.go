@@ -20,11 +20,11 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-// AssertionGrants finds the issuers a project's id_jag connections trust
+// AssertionGrants finds the issuers a project's Cross App Access connections trust
 // and issues tokens on their identity assertions:
 // [service.AssertionGrantService].
 type AssertionGrants interface {
-	// Trusted is the issuer of the project's id_jag connection that trusts
+	// Trusted is the issuer of the project's Cross App Access connection that trusts
 	// issuer, nil when none does.
 	Trusted(ctx context.Context, projectID, issuer string) (*service.TrustedAssertionIssuer, error)
 	// Grant issues the token on a checked assertion.
@@ -53,7 +53,7 @@ type assertionClaims struct {
 }
 
 // JWTProfile answers the JWT bearer grant (RFC 7523 §2.1) with an identity
-// assertion (ID-JAG) of an issuer an id_jag connection of the platform
+// assertion (ID-JAG) of an issuer a Cross App Access connection of the platform
 // project trusts: an access token for Zitadel's own MCP endpoint, with read
 // scopes only, under
 // a new id_jag delegation, with no refresh token and no session. Every other
@@ -334,7 +334,7 @@ func assertionGrantError(err error) error {
 	case errors.Is(err, service.ErrAssertionExpired):
 		return oidc.ErrInvalidGrant().WithDescription("the assertion expired").WithParent(err)
 	case errors.Is(err, domain.ErrUserNotFound()):
-		return oidc.ErrAccessDenied().WithDescription("no active member of the issuer's team matches the assertion").WithParent(err)
+		return oidc.ErrAccessDenied().WithDescription("the assertion's email is not at one of the connection's domains, or no active platform user has it").WithParent(err)
 	}
 	return unavailableOr(err)
 }
