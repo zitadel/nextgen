@@ -12267,6 +12267,127 @@ func (s *AuthenticationConfig) SetMfaEnabled(val OptBool) {
 	s.MfaEnabled = val
 }
 
+// What the operation looks up instead of reading from the request: the checks the user completed. A
+// dry run has no sign-in, so they are stated here.
+// Ref: #
+type AuthenticationEvaluateFacts struct {
+	// The verified checks, in the form of an attempt's `completed_factors`. A `passkey` check needs its
+	// `payload`, which has `user_verified`. A passkey enrolled in the sign-in is stated as a `passkey`
+	// check.
+	CompletedFactors []CompletedFactor `json:"completed_factors"`
+}
+
+// GetCompletedFactors returns the value of CompletedFactors.
+func (s *AuthenticationEvaluateFacts) GetCompletedFactors() []CompletedFactor {
+	return s.CompletedFactors
+}
+
+// SetCompletedFactors sets the value of CompletedFactors.
+func (s *AuthenticationEvaluateFacts) SetCompletedFactors(val []CompletedFactor) {
+	s.CompletedFactors = val
+}
+
+// The operation to evaluate the policy for.
+// Ref: #
+type AuthenticationEvaluateOperation string
+
+const (
+	AuthenticationEvaluateOperationAuthAttemptHandOff AuthenticationEvaluateOperation = "auth.attempt.hand_off"
+	AuthenticationEvaluateOperationTokenRefresh       AuthenticationEvaluateOperation = "token.refresh"
+	AuthenticationEvaluateOperationSessionRead        AuthenticationEvaluateOperation = "session.read"
+)
+
+// AllValues returns all AuthenticationEvaluateOperation values.
+func (AuthenticationEvaluateOperation) AllValues() []AuthenticationEvaluateOperation {
+	return []AuthenticationEvaluateOperation{
+		AuthenticationEvaluateOperationAuthAttemptHandOff,
+		AuthenticationEvaluateOperationTokenRefresh,
+		AuthenticationEvaluateOperationSessionRead,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthenticationEvaluateOperation) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthenticationEvaluateOperationAuthAttemptHandOff:
+		return []byte(s), nil
+	case AuthenticationEvaluateOperationTokenRefresh:
+		return []byte(s), nil
+	case AuthenticationEvaluateOperationSessionRead:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthenticationEvaluateOperation) UnmarshalText(data []byte) error {
+	switch AuthenticationEvaluateOperation(data) {
+	case AuthenticationEvaluateOperationAuthAttemptHandOff:
+		*s = AuthenticationEvaluateOperationAuthAttemptHandOff
+		return nil
+	case AuthenticationEvaluateOperationTokenRefresh:
+		*s = AuthenticationEvaluateOperationTokenRefresh
+		return nil
+	case AuthenticationEvaluateOperationSessionRead:
+		*s = AuthenticationEvaluateOperationSessionRead
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A dry run of the authentication policy for the checks of one sign-in. The policy has no `input`: its
+// operations carry nothing the rules read.
+// Ref: #
+type AuthenticationEvaluateRequest struct {
+	// The name of the policy.
+	Policy    AuthenticationPolicyName        `json:"policy"`
+	Config    AuthenticationConfig            `json:"config"`
+	Operation AuthenticationEvaluateOperation `json:"operation"`
+	Facts     OptAuthenticationEvaluateFacts  `json:"facts"`
+}
+
+// GetPolicy returns the value of Policy.
+func (s *AuthenticationEvaluateRequest) GetPolicy() AuthenticationPolicyName {
+	return s.Policy
+}
+
+// GetConfig returns the value of Config.
+func (s *AuthenticationEvaluateRequest) GetConfig() AuthenticationConfig {
+	return s.Config
+}
+
+// GetOperation returns the value of Operation.
+func (s *AuthenticationEvaluateRequest) GetOperation() AuthenticationEvaluateOperation {
+	return s.Operation
+}
+
+// GetFacts returns the value of Facts.
+func (s *AuthenticationEvaluateRequest) GetFacts() OptAuthenticationEvaluateFacts {
+	return s.Facts
+}
+
+// SetPolicy sets the value of Policy.
+func (s *AuthenticationEvaluateRequest) SetPolicy(val AuthenticationPolicyName) {
+	s.Policy = val
+}
+
+// SetConfig sets the value of Config.
+func (s *AuthenticationEvaluateRequest) SetConfig(val AuthenticationConfig) {
+	s.Config = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *AuthenticationEvaluateRequest) SetOperation(val AuthenticationEvaluateOperation) {
+	s.Operation = val
+}
+
+// SetFacts sets the value of Facts.
+func (s *AuthenticationEvaluateRequest) SetFacts(val OptAuthenticationEvaluateFacts) {
+	s.Facts = val
+}
+
 // One revision of a project's `authentication` policy. `id` is shared by every revision of the policy;
 // `revision_id` names this revision.
 // Ref: #
@@ -33028,16 +33149,18 @@ func (*EvaluatePolicyNotFound) evaluatePolicyRes() {}
 
 // One dry run of a policy. `policy` selects the policy's template. `config` is the policy to evaluate,
 // checked exactly as a publish checks it. `input` is what the operation's request carries, in the
-// operation's own terms. `facts` states what the operation would look up at runtime. The policy
-// catalog lists the fields each policy accepts.
+// operation's own terms. `facts` states what the operation would look up at runtime. A policy that
+// several operations evaluate names the operation in `operation`. The policy catalog lists the fields
+// each policy accepts.
 // Ref: #
 // EvaluatePolicyRequest represents sum type.
 type EvaluatePolicyRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                       EvaluatePolicyRequestType
-	ClientAdmitEvaluateRequest ClientAdmitEvaluateRequest
-	PasswordSetEvaluateRequest PasswordSetEvaluateRequest
-	UserCreateEvaluateRequest  UserCreateEvaluateRequest
+	Type                          EvaluatePolicyRequestType
+	ClientAdmitEvaluateRequest    ClientAdmitEvaluateRequest
+	PasswordSetEvaluateRequest    PasswordSetEvaluateRequest
+	UserCreateEvaluateRequest     UserCreateEvaluateRequest
+	AuthenticationEvaluateRequest AuthenticationEvaluateRequest
 }
 
 // EvaluatePolicyRequestType is oneOf type of EvaluatePolicyRequest.
@@ -33045,9 +33168,10 @@ type EvaluatePolicyRequestType string
 
 // Possible values for EvaluatePolicyRequestType.
 const (
-	ClientAdmitEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "client_admission"
-	PasswordSetEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "password"
-	UserCreateEvaluateRequestEvaluatePolicyRequest  EvaluatePolicyRequestType = "sign_up"
+	ClientAdmitEvaluateRequestEvaluatePolicyRequest    EvaluatePolicyRequestType = "client_admission"
+	PasswordSetEvaluateRequestEvaluatePolicyRequest    EvaluatePolicyRequestType = "password"
+	UserCreateEvaluateRequestEvaluatePolicyRequest     EvaluatePolicyRequestType = "sign_up"
+	AuthenticationEvaluateRequestEvaluatePolicyRequest EvaluatePolicyRequestType = "authentication"
 )
 
 // IsClientAdmitEvaluateRequest reports whether EvaluatePolicyRequest is ClientAdmitEvaluateRequest.
@@ -33063,6 +33187,11 @@ func (s EvaluatePolicyRequest) IsPasswordSetEvaluateRequest() bool {
 // IsUserCreateEvaluateRequest reports whether EvaluatePolicyRequest is UserCreateEvaluateRequest.
 func (s EvaluatePolicyRequest) IsUserCreateEvaluateRequest() bool {
 	return s.Type == UserCreateEvaluateRequestEvaluatePolicyRequest
+}
+
+// IsAuthenticationEvaluateRequest reports whether EvaluatePolicyRequest is AuthenticationEvaluateRequest.
+func (s EvaluatePolicyRequest) IsAuthenticationEvaluateRequest() bool {
+	return s.Type == AuthenticationEvaluateRequestEvaluatePolicyRequest
 }
 
 // SetClientAdmitEvaluateRequest sets EvaluatePolicyRequest to ClientAdmitEvaluateRequest.
@@ -33128,6 +33257,27 @@ func NewUserCreateEvaluateRequestEvaluatePolicyRequest(v UserCreateEvaluateReque
 	return s
 }
 
+// SetAuthenticationEvaluateRequest sets EvaluatePolicyRequest to AuthenticationEvaluateRequest.
+func (s *EvaluatePolicyRequest) SetAuthenticationEvaluateRequest(v AuthenticationEvaluateRequest) {
+	s.Type = AuthenticationEvaluateRequestEvaluatePolicyRequest
+	s.AuthenticationEvaluateRequest = v
+}
+
+// GetAuthenticationEvaluateRequest returns AuthenticationEvaluateRequest and true boolean if EvaluatePolicyRequest is AuthenticationEvaluateRequest.
+func (s EvaluatePolicyRequest) GetAuthenticationEvaluateRequest() (v AuthenticationEvaluateRequest, ok bool) {
+	if !s.IsAuthenticationEvaluateRequest() {
+		return v, false
+	}
+	return s.AuthenticationEvaluateRequest, true
+}
+
+// NewAuthenticationEvaluateRequestEvaluatePolicyRequest returns new EvaluatePolicyRequest from AuthenticationEvaluateRequest.
+func NewAuthenticationEvaluateRequestEvaluatePolicyRequest(v AuthenticationEvaluateRequest) EvaluatePolicyRequest {
+	var s EvaluatePolicyRequest
+	s.SetAuthenticationEvaluateRequest(v)
+	return s
+}
+
 // The decision the operation would reach for the request. A refusal carries the error code and
 // violations an API call of the operation would answer with. A login flow shows the same rules as
 // field errors instead.
@@ -33135,13 +33285,15 @@ func NewUserCreateEvaluateRequestEvaluatePolicyRequest(v UserCreateEvaluateReque
 type EvaluatePolicyResponse struct {
 	// Whether the operation would go ahead.
 	Allowed bool `json:"allowed"`
-	// The error code an API call of the operation would answer with, set only when it would refuse, for
-	// example `user.password_empty`, `user.password_policy_violation`, for a sign-up `flow.proof_invalid`,
-	// or for a client `clientdoc.not_admitted`.
+	// The error code an API call of the operation would answer with, set only when it would refuse and the
+	// operation has an error code for the refusal, for example `user.password_empty`,
+	// `user.password_policy_violation`, for a sign-up `flow.proof_invalid`, or for a client
+	// `clientdoc.not_admitted`.
 	Code OptString `json:"code"`
 	// Every failed rule keyed by name, with the value of the setting it reads, for example
-	// `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
-	// `user.password_policy_violation`.
+	// `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
+	// `details.violations`. The `authentication` policy sets it without a `code`, for example
+	// `{"mfa": true}`.
 	Violations OptEvaluatePolicyResponseViolations `json:"violations"`
 }
 
@@ -33178,8 +33330,9 @@ func (s *EvaluatePolicyResponse) SetViolations(val OptEvaluatePolicyResponseViol
 func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
 
 // Every failed rule keyed by name, with the value of the setting it reads, for example
-// `{"min_length": 12}`. It matches the live error's `details.violations`. Set only with
-// `user.password_policy_violation`.
+// `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
+// `details.violations`. The `authentication` policy sets it without a `code`, for example
+// `{"mfa": true}`.
 type EvaluatePolicyResponseViolations map[string]jx.Raw
 
 func (s *EvaluatePolicyResponseViolations) init() EvaluatePolicyResponseViolations {
@@ -63066,6 +63219,52 @@ func (o OptAuthUnauthorizedDetails) Get() (v AuthUnauthorizedDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthUnauthorizedDetails) Or(d AuthUnauthorizedDetails) AuthUnauthorizedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthenticationEvaluateFacts returns new OptAuthenticationEvaluateFacts with value set to v.
+func NewOptAuthenticationEvaluateFacts(v AuthenticationEvaluateFacts) OptAuthenticationEvaluateFacts {
+	return OptAuthenticationEvaluateFacts{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthenticationEvaluateFacts is optional AuthenticationEvaluateFacts.
+type OptAuthenticationEvaluateFacts struct {
+	Value AuthenticationEvaluateFacts
+	Set   bool
+}
+
+// IsSet returns true if OptAuthenticationEvaluateFacts was set.
+func (o OptAuthenticationEvaluateFacts) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthenticationEvaluateFacts) Reset() {
+	var v AuthenticationEvaluateFacts
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthenticationEvaluateFacts) SetTo(v AuthenticationEvaluateFacts) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthenticationEvaluateFacts) Get() (v AuthenticationEvaluateFacts, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthenticationEvaluateFacts) Or(d AuthenticationEvaluateFacts) AuthenticationEvaluateFacts {
 	if v, ok := o.Get(); ok {
 		return v
 	}

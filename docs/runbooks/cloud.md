@@ -3,6 +3,7 @@
 > **Code:** [`apps/cloud/`](../../apps/cloud/), the launcher in
 > [`apps/api/cmd/cloud-launcher/`](../../apps/api/cmd/cloud-launcher/) and the
 > repo-root [`vercel.json`](../../vercel.json)
+> **Architecture:** [what each tool does and how the data ties together](../design/cloud/architecture.md)
 > **Vercel project:** `zitadel/cloud` (renamed from `nextgen-preview-cloud`).
 > Production answers at `preview.zitadel.com`, the docs' address that
 > [`skills/zitadel/SKILL.md`](../../skills/zitadel/SKILL.md) gives agents;
@@ -62,9 +63,6 @@ Mixpanel's EU API, `api-eu.mixpanel.com`
 (`apps/cloud-functions/src/telemetry.ts`). The CLI's usage analytics and
 the server's service ping send to Mixpanel through it once Mixpanel is no
 longer paused: keep it, ahead of the website's catch-all.
-`/telemetry/sentry` goes there too: the console's Sentry tunnel, which
-forwards only envelopes for the project `CONSOLE_SENTRY_DSN` names, without
-the visitor's address (`apps/cloud-functions/src/sentry-relay.ts`).
 
 The docs' live examples mock the flow API in the browser with a service
 worker scoped to `/docs/`, so the mock never answers for the console on the
@@ -140,7 +138,7 @@ document for editors and people under the same path on this project:
   `cloud-….vercel.app` still says it is
   `https://zitadel.com/schemas/v1/<name>`, and its `$ref`s lead there.
 - **Versions:** through alpha, `/schemas/v1/` serves main's latest, while
-  editors validate against the copies `zitadel setup` writes into a project's
+  editors validate against the copies `zitadel project create` writes into a project's
   `.zitadel/meta/`. What `v1` promises across releases is decided before 1.0
   ([schema versioning](../design/schema-engine/versioning.md#published-copies)).
 - **Changing the namespace** means changing `HOSTED_BASE` in the renderer
@@ -289,12 +287,10 @@ Environment variables (add secrets with
 | `WEBSITE_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the same for the website |
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Production; sensitive | production's `admin-user.b64`: the root admin document |
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Preview; sensitive | preview's `admin-user.b64` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of the telemetry backend, without a signal path (for example Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Set, the launcher turns on the server's trace, metric and log export to it; unset, the server exports nothing (**Traces and metrics** under [Operating](#operating)) |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (for example Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
-| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | Any; optional | `delta` for a backend that takes only delta metrics; unset, metrics are cumulative, OpenTelemetry's default |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | Any; optional | a signal's own endpoint, for a backend that takes some signals only. Sentry takes traces and logs, no OTLP metrics: `https://o919045.ingest.us.sentry.io/api/4512578674622464/integration/otlp/v1/traces` and `…/v1/logs` (project `nextgen-server`), with `OTEL_EXPORTER_OTLP_HEADERS` `x-sentry-auth=sentry%20sentry_key%3D<public key>` and no generic endpoint, so OTLP metrics stay off (with `SENTRY_DSN` they go to Sentry through its SDK) |
-| `SENTRY_DSN` | Any; optional | the server's Sentry project (`nextgen-server`, Client Keys in its settings): every `ERROR` line, a server fault or a panic, also becomes a Sentry issue (**Errors** under [Operating](#operating)) |
-| `CONSOLE_SENTRY_DSN` | Any; optional | the console's Sentry project (`nextgen-console`): its errors, page load traces and masked session replays, through `/telemetry/sentry`. The console's build and the functions' relay both read it; a DSN's key is public by design |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | Production; optional | Axiom's per-dataset OTLP/HTTP URLs: `https://eu-central-1.aws.edge.axiom.co/v1/ingest/zitadel-server-traces/traces` and `…/zitadel-server-metrics/metrics`. Set, the launcher turns that signal's export on; unset, the server exports nothing for it (**Traces and metrics** under [Operating](#operating)). Previews leave them unset, so a preview's server exports nothing; to look at one, set them for its branch. Axiom needs a dataset per signal, so the generic `OTEL_EXPORTER_OTLP_ENDPOINT` stays unset |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | Production; optional | `…/v1/ingest/zitadel-server-logs/logs`: the server's log records over OTLP. The log drain already carries every line to the `vercel` dataset, so with this set each line arrives twice ([Observability](#observability-and-alerting)) |
+| `OTEL_EXPORTER_OTLP_HEADERS` | With an endpoint; sensitive | `Authorization=Bearer%20<Axiom ingest token>`, the token kept in 1Password. The value is OpenTelemetry's `key=value` form: `Authorization: Bearer …` makes Axiom answer 401, and a token without ingest rights on the dataset 403 |
+| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | Any; optional | `delta` for a backend that takes only delta metrics; unset, metrics are cumulative, OpenTelemetry's default, which Axiom takes |
 | `PLANETSCALE_ORG` | Production; optional | `zitadel`: the PlanetScale organization whose branches the [database metrics](#operating) cron job scrapes |
 | `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password |
 | `PLANETSCALE_METRICS_OTLP_ENDPOINT` | Production; optional | the full OTLP/HTTP metrics URL the job sends to, for Axiom `https://eu-central-1.aws.edge.axiom.co/v1/metrics`. Without it or the three above, the job answers 503 and sends nothing |
@@ -472,7 +468,7 @@ rendering, checks the headers `vercel.json` gives them, and that
 `/api/v1/schemas`, and until 1.0.0 `/schemas`, reach the API; it needs no
 browser. The CLI's packs this commit's
 CLI, as `@zitadel/release#pack` does, and drives it with `--non-interactive --json`
-from an empty directory: `setup --server <deployment>` creates a project,
+from an empty directory: `project create --server <deployment>` creates a project,
 then `deploy`, `variable set` and `list`, `origin add` and `list`,
 `deployment list` and `deployment rollback` run on it, and a browser signs up on the
 console to finish the `claim` the CLI starts. Each run leaves that project in
@@ -761,8 +757,8 @@ the root admin.
   the one an error page and `X-Request-Id` quote: search for the part after
   `req_`. On a protected preview the response's `x-vercel-id` names an outer
   hop that Vercel does not log; search for `X-Request-Id`, without `req_`,
-  instead. The project's log drain forwards these lines to the telemetry
-  backend, together with
+  instead. The project's log drain forwards these lines to Axiom's `vercel`
+  dataset ([Observability](#observability-and-alerting)), together with
   the lines only Vercel writes, its request reports and the launcher's own
   errors. The server therefore exports no log records over OTLP on Vercel by
   default, or each would arrive twice; `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`,
@@ -792,20 +788,6 @@ the root admin.
   error. The JSON line's `level` field, which a log backend reads, keeps each
   record's level, and its `version` field the commit the deployment was
   built from, as the server's spans carry it.
-
-  With `SENTRY_DSN` set, each `ERROR` line is also a Sentry event
-  ([`zsentry`](../../apps/api/internal/instrumentation/zsentry/zsentry.go)):
-  its error's cause chain, the stack it was raised with, the line's
-  attributes and the trace it was written in, which links the issue to the
-  server's spans when they go to Sentry too. Its environment is
-  `VERCEL_ENV` and its release the version the spans carry. While no
-  OTLP metrics endpoint is set, the SDK also carries the server's metrics,
-  which Sentry takes no other way (Sentry's **Explore > Metrics**, names as in
-  the [metrics catalogue](../quick-start/configuration.md#metrics)); with
-  `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` (or the generic one) they go there
-  instead. Nothing else goes to
-  Sentry from the server's SDK: no spans, no logs, no request, no user. The
-  server flushes it with the telemetry (idle flush, SIGTERM).
 
 - **Memory:** a Vercel function's VM has no cgroup memory limit the server
   could read, so the launcher sets the Go memory limit (and `GOMEMLIMIT`) to 90% of the VM's memory,
@@ -1014,6 +996,82 @@ the root admin.
   saved: check production's final log for `Uploading build cache [...]`, not
   `Build cache size ... exceeds limit`, and note the creation time. On the
   next build, check `Restored build cache` and the launcher's build duration.
+
+## Observability and alerting
+
+Every signal goes to Axiom, organization `zitadel-rsru` in the EU
+(`eu-central-1`); Vercel's Observability tab, on its free tier, is the first
+look and keeps a day ([ADR 100](../adrs/100-hosted-cloud-platform.md)).
+Datasets, drains, dashboards and monitors are made by hand, in Axiom and in
+the Vercel team's **Drains** settings; this section is their record.
+
+| Dataset | Comes from |
+|---|---|
+| `zitadel-server-traces`, `zitadel-server-metrics`, `zitadel-server-logs` | the server over OTLP (the `OTEL_EXPORTER_OTLP_*` variables, production only), and Vercel's trace drain `axiom-traces` into the traces dataset; the three form the correlation group `zitadel server` |
+| `vercel` | the log drain of the Axiom integration in Vercel's marketplace: functions, edge, static, build, firewall and external lines, production and preview |
+| `vercel-speed-insights`, `vercel-web-analytics` | the drains `axiom-speed` and `axiom-web` |
+| `planetscale-metrics` | the [database metrics](#operating) cron job |
+| `ci-github-traces`, `ci-turbo-metrics` | GitHub Actions ([`ci-traces.yml`](../../.github/workflows/ci-traces.yml)) and Turborepo's run metrics, with the `AXIOM_CI_TOKEN` secret |
+
+- **Ingest tokens** are kept in 1Password and scoped to the datasets they
+  write; CI has a token of its own.
+- **Server logs arrive twice in production:** as OTLP records in
+  `zitadel-server-logs` and as drained lines in `vercel`. The dashboards read
+  the traces and the drained lines; drop the OTLP logs endpoint once nothing
+  reads `zitadel-server-logs`.
+- **The `vercel` dataset carries the client's IP address, location and user
+  agent** on each request line. Keep its retention the shortest of all
+  datasets.
+- **Sampling:** the trace drain sends every trace, production and preview,
+  and the server samples every request. Sampling the drain alone would leave
+  server spans without their edge parent.
+- **Dashboards:** `nextgen: Service health` (every production monitor, an
+  Environment filter on top), `nextgen: API`, `nextgen: Database`,
+  `nextgen: Background work` and `nextgen: CI`. Each filter must be saved
+  with `"active": true`, or it renders as an empty grey bar.
+- **Monitors** watch production only. Their names start with `[P1]`, `[P2]`
+  or `[P3]`, and labels name the component and source.
+- **Alerting:** no monitor notifies anyone yet. Before one does:
+  - pick the few monitors that page (users cannot sign in, the API errors,
+    the database is unreachable, telemetry stopped arriving) and point them
+    at incident.io's Axiom notifier; the rest post to one Slack channel
+    through Axiom's Slack notifier;
+  - add a "no data" monitor per source, since a broken drain or exporter is
+    otherwise silent;
+  - add one probe from outside Vercel, of `/readyz` and the platform
+    issuer's discovery document, because a Vercel outage stops the signals
+    that would report it.
+- **Cost:** Axiom bills ingest per GB past the plan's allowance, Vercel each
+  drain per GB. An Axiom monitor on ingest volume per dataset, and Vercel's
+  spend notifications, catch a runaway source. Never let a spend limit pause
+  production: that takes every customer's sign-in down.
+- **Errors:** an `ERROR` line is the error, with its stack
+  (`error.stackTrace`), the commit and the trace. Group them in Axiom by
+  message and stack; there is no separate error tracker.
+
+## Backups and restore
+
+PlanetScale backs up each branch on a schedule (every 12 hours by default)
+and keeps the write-ahead log in between, so a branch restores to any point
+from its oldest backup to five minutes ago
+([backups](https://planetscale.com/docs/postgres/backups),
+[point-in-time recovery](https://planetscale.com/docs/postgres/backups/point-in-time-recovery)).
+
+- **A restore makes a new branch;** it never rewrites the running one. The
+  roles come along with new passwords, so `CLOUD_DATABASE_URL` and
+  `CLOUD_MIGRATOR_DATABASE_URL` need the new branch's values before a
+  redeploy serves from it.
+- **The data needs its master key:** the project keys in the database are
+  wrapped with the environment's master key, so a restore is useless without
+  the key that was current when the backup was taken. Keep each master key that a retained
+  backup still needs, in 1Password and in an offline copy
+  ([Rotating the master key](#rotating-the-master-key)).
+- **Drill:** once a quarter, restore production to a point an hour back
+  into a new branch, connect to it with `psql`, count the rows of a few
+  tables, time the whole run, and delete the branch. Write the date and the
+  time it took here.
+- **Previews** have no restore story: a preview's database is rebuilt by its
+  next build.
 
 ## Later: read replicas in other regions
 

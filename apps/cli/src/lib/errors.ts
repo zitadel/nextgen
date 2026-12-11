@@ -321,6 +321,12 @@ export function toZitadelError(error: unknown): ZitadelError {
         details,
       });
     }
+    if (error.code === "EALIAS") {
+      return new ZitadelError("E_VALIDATION", error.message, {
+        hint: "Use the file's full name, with no trailing dot or space, no `:` and no short form such as `ZITADE~1`.",
+        details,
+      });
+    }
     if (error.code === "EOUTSIDE") {
       return new ZitadelError("E_VALIDATION", error.message, {
         hint: "Name a path inside the project; the CLI does not read or write outside it.",

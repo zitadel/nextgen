@@ -30,10 +30,10 @@ const STILL_DRAWING_THEMSELVES = [
  * marker, or quietly loses it, changes how it looks on every run, and nothing
  * else in the suite would notice.
  */
-const WIZARDS = ["setup/index.ts"];
+const WIZARDS: string[] = [];
 
 describe("which shape a command draws", () => {
-  it("is declared by `setup` alone, the one command that walks a person through several stages", async () => {
+  it("is declared by no command since `setup` went, the one that walked a person through several stages", async () => {
     const declared: string[] = [];
     for (const file of await sourceFiles(join(SRC, "cli", "commands"))) {
       const source = await readFile(file, "utf8");

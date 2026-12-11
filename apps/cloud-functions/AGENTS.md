@@ -5,12 +5,9 @@ a Next.js app of route handlers, no pages, served under `/cloud/` on the
 cloud's origin (repo-root [`vercel.json`](../../vercel.json)). It answers the
 console add-on's RPC, checks BotID in front of the sign-in widget's calls,
 takes Stripe's webhooks and runs the workflows that talk to Stripe and HubSpot.
-Two routes sit outside `/cloud/`. `/telemetry/mixpanel/*` is the product
+One route sits outside `/cloud/`: `/telemetry/mixpanel/*`, the product
 analytics relay (`src/telemetry.ts`), at the path released CLIs and
 self-hosted consoles already post to. It forwards to Mixpanel unchanged.
-`/telemetry/sentry` is the cloud console's Sentry tunnel
-(`src/sentry-relay.ts`): it forwards envelopes addressed to the project
-`CONSOLE_SENTRY_DSN` names, and nothing else, without the visitor's address.
 
 - Keep vendor SDKs behind the ports in `src/ports.ts`; a route or a workflow
   names a port, never Stripe or HubSpot.

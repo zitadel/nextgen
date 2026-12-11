@@ -9407,7 +9407,7 @@
         "operationId": "evaluatePolicy",
         "x-zitadel-read-only": true,
         "summary": "Evaluate a policy",
-        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
+        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords. The `authentication`\npolicy has no `input`: the request names the operation in `operation` and\nstates the completed checks in `facts`. Its refusal has `violations` and\nno `code`.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -9491,6 +9491,29 @@
                       "client_id": "https://client.example.com/oauth/client-metadata.json"
                     }
                   }
+                },
+                "mfa": {
+                  "summary": "A handoff after a passkey with user verification",
+                  "value": {
+                    "policy": "authentication",
+                    "config": {
+                      "mfa_enabled": true
+                    },
+                    "operation": "auth.attempt.hand_off",
+                    "facts": {
+                      "completed_factors": [
+                        {
+                          "method": "passkey",
+                          "verified_at": "2026-04-28T15:32:00Z",
+                          "payload": {
+                            "method": "passkey",
+                            "credential_id": "Y3JlZGVudGlhbDE=",
+                            "user_verified": true
+                          }
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -9526,6 +9549,15 @@
                     "value": {
                       "allowed": false,
                       "code": "user.password_empty"
+                    }
+                  },
+                  "mfa": {
+                    "summary": "The checks prove one factor type",
+                    "value": {
+                      "allowed": false,
+                      "violations": {
+                        "mfa": true
+                      }
                     }
                   }
                 }
@@ -25323,9 +25355,62 @@
           }
         }
       },
+      "authentication-evaluate-operation": {
+        "title": "AuthenticationEvaluateOperation",
+        "type": "string",
+        "enum": [
+          "auth.attempt.hand_off",
+          "token.refresh",
+          "session.read"
+        ],
+        "description": "The operation to evaluate the policy for."
+      },
+      "authentication-evaluate-facts": {
+        "title": "AuthenticationEvaluateFacts",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What the operation looks up instead of reading from the request: the\nchecks the user completed. A dry run has no sign-in, so they are stated\nhere.\n",
+        "properties": {
+          "completed_factors": {
+            "type": "array",
+            "default": [],
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/completed-factor"
+            },
+            "description": "The verified checks, in the form of an attempt's `completed_factors`.\nA `passkey` check needs its `payload`, which has `user_verified`. A\npasskey enrolled in the sign-in is stated as a `passkey` check.\n"
+          }
+        }
+      },
+      "authentication-evaluate-request": {
+        "title": "AuthenticationEvaluateRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A dry run of the authentication policy for the checks of one sign-in. The\npolicy has no `input`: its operations carry nothing the rules read.\n",
+        "required": [
+          "policy",
+          "config",
+          "operation"
+        ],
+        "properties": {
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/authentication-policy-name"
+          },
+          "config": {
+            "$ref": "#/components/schemas/authentication-config"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/authentication-evaluate-operation"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/authentication-evaluate-facts"
+          }
+        }
+      },
       "evaluate-policy-request": {
         "title": "EvaluatePolicyRequest",
-        "description": "One dry run of a policy. `policy` selects the policy's\ntemplate. `config` is the policy to evaluate, checked exactly as a publish\nchecks it. `input` is what the operation's request carries, in the\noperation's own terms. `facts` states what the operation would look up at\nruntime. The policy catalog lists the fields each policy accepts.\n",
+        "description": "One dry run of a policy. `policy` selects the policy's\ntemplate. `config` is the policy to evaluate, checked exactly as a publish\nchecks it. `input` is what the operation's request carries, in the\noperation's own terms. `facts` states what the operation would look up at\nruntime. A policy that several operations evaluate names the operation in\n`operation`. The policy catalog lists the fields each policy accepts.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/client-admit-evaluate-request"
@@ -25335,6 +25420,9 @@
           },
           {
             "$ref": "#/components/schemas/user-create-evaluate-request"
+          },
+          {
+            "$ref": "#/components/schemas/authentication-evaluate-request"
           }
         ],
         "discriminator": {
@@ -25342,7 +25430,8 @@
           "mapping": {
             "client_admission": "#/components/schemas/client-admit-evaluate-request",
             "password": "#/components/schemas/password-set-evaluate-request",
-            "sign_up": "#/components/schemas/user-create-evaluate-request"
+            "sign_up": "#/components/schemas/user-create-evaluate-request",
+            "authentication": "#/components/schemas/authentication-evaluate-request"
           }
         }
       },
@@ -25360,12 +25449,12 @@
           },
           "code": {
             "type": "string",
-            "description": "The error code an API call of the operation would answer with, set\nonly when it would refuse, for example `user.password_empty`,\n`user.password_policy_violation`, for a sign-up `flow.proof_invalid`,\nor for a client `clientdoc.not_admitted`.\n"
+            "description": "The error code an API call of the operation would answer with, set\nonly when it would refuse and the operation has an error code for the\nrefusal, for example `user.password_empty`,\n`user.password_policy_violation`, for a sign-up `flow.proof_invalid`,\nor for a client `clientdoc.not_admitted`.\n"
           },
           "violations": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. It matches the live\nerror's `details.violations`. Set only with\n`user.password_policy_violation`.\n"
+            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. With\n`user.password_policy_violation` it matches the live error's\n`details.violations`. The `authentication` policy sets it without a\n`code`, for example `{\"mfa\": true}`.\n"
           }
         }
       },
@@ -44796,7 +44885,7 @@
       "project-id": {
         "name": "project_id",
         "in": "query",
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints\nit as \"Project id\" in its summary and as `project_id` with `--json`, and\nwrites it to `.env.local` as `ZITADEL_PROJECT_ID`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create` prints\nit in its summary and as `project_id` with `--json`, and\nwrites it to `.env.local` as `ZITADEL_PROJECT_ID`.\n",
         "required": true,
         "schema": {
           "$ref": "#/components/schemas/project-id"
@@ -44925,7 +45014,7 @@
         "name": "project_id",
         "in": "path",
         "required": true,
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup`\nalso prints as `project_id`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel project create`\nalso prints as `project_id`.\n",
         "schema": {
           "$ref": "#/components/schemas/project-id"
         },

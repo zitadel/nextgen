@@ -7,9 +7,8 @@ The guide [Set the password policy](https://preview.zitadel.com/docs/guides/pass
 walks through the settings.
 
 `password.json` is the password policy, checked whenever a
-password is set: at sign-up and through the API. `zitadel setup` writes it
-with the minimum length you chose during setup: 15 characters by default,
-another minimum, or none. With the default:
+password is set: at sign-up and through the API. `zitadel project create`
+writes it with a minimum length of 15 characters:
 
 ``` json
 {
@@ -39,7 +38,7 @@ least 8 when it is always used with a second one.
 ## The sign-up policy
 
 `sign_up.json` is the sign-up policy, checked before a sign-up in your
-login creates a user. `zitadel setup` writes it as Zitadel's default:
+login creates a user. `zitadel project create` writes it as Zitadel's default:
 
 ``` json
 {
@@ -66,9 +65,10 @@ credentials already name the caller.
 ## The authentication and factor enrollment policies
 
 Two more policies set what a session has to prove and how a user enrolls an
-authentication method. You add the files yourself; `zitadel setup` writes
-neither. Zitadel accepts and deploys both, but does not evaluate them yet, so
-their settings change no sign-in and no enrollment.
+authentication method. You add the files yourself; `zitadel project create`
+writes neither. Zitadel accepts and deploys both, but no sign-in and no enrollment
+evaluates them yet, so their settings change neither. You can already test
+the authentication policy, as [Testing a policy](#testing-a-policy) shows.
 
 `authentication.json` is the authentication policy:
 
@@ -127,7 +127,8 @@ register step, each with a transition of the same name. The section "Offer a
 password or a passkey" in `.zitadel/flows/README.md` shows how. The
 `passkey-first` preset's flow is a complete example.
 
-`zitadel policy test` takes no test file for either policy yet.
+`zitadel policy test` takes `authentication.test.json`. It takes no test file
+for the factor enrollment policy yet.
 
 ## Publishing
 
@@ -189,6 +190,58 @@ reports the ones that do not hold. Your editor validates the file against
   errors on the password field.
 - A test of the sign-up policy, `sign_up.test.json`, names the challenge
   each sign-up solved: `"input": { "solved_challenge": "zitadel_pow" }`.
+
+A test of the authentication policy, `authentication.test.json`, has no
+`input`. Each case names the `operation` (`auth.attempt.hand_off`,
+`token.refresh` or `session.read`) and states the checks the user completed
+in `facts.completed_factors`, in the form an attempt returns them:
+
+``` json
+{
+  "$schema": "../meta/policy-test.json",
+  "policy": "authentication",
+  "cases": [
+    {
+      "name": "password only",
+      "operation": "auth.attempt.hand_off",
+      "facts": {
+        "completed_factors": [
+          { "method": "password", "verified_at": "2026-04-28T15:32:00Z" }
+        ]
+      },
+      "expect": { "allowed": false, "violations": ["mfa"] }
+    },
+    {
+      "name": "passkey with user verification",
+      "operation": "auth.attempt.hand_off",
+      "facts": {
+        "completed_factors": [
+          {
+            "method": "passkey",
+            "verified_at": "2026-04-28T15:32:00Z",
+            "payload": {
+              "method": "passkey",
+              "credential_id": "Y3JlZGVudGlhbDE",
+              "user_verified": true
+            }
+          }
+        ]
+      },
+      "expect": { "allowed": true }
+    }
+  ]
+}
+```
+
+- With `"mfa_enabled": true` the checks must prove two factor types. A
+  password is one type and a passkey is the other. A passkey with
+  `"user_verified": true` counts as both.
+- The `identifier` and `sso` checks count as no factor type. A passkey that
+  is enrolled during the sign-in is stated as a `passkey` check.
+- A `passkey` check needs its `payload`. A `payload` names the same `method`
+  as its check. Every check needs `verified_at`, which the rule does not
+  read.
+- A refusal has the violation `mfa` and no `code`.
 
 `zitadel policy test --release <id>` runs the same cases against the policy a
 release pins. Test the files before `zitadel preview` or `deploy`: a pull

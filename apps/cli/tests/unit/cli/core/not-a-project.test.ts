@@ -11,14 +11,14 @@ import { Folder } from "@/lib/folder";
 const WHY = "the OAuth settings live under .zitadel/.";
 
 describe("refuseOutsideProject", () => {
-  it("refuses a directory without zitadel.json, with the command's reason and setup next", async () => {
+  it("refuses a directory without zitadel.json, with the command's reason and project create next", async () => {
     const cwd = await scratchDir("zitadel-not-a-project-");
 
     await expect(refuseOutsideProject(Folder.of(cwd), WHY)).rejects.toMatchObject({
       code: "E_VALIDATION",
       message: "This directory is not a Zitadel project",
-      hint: `Run setup first; ${WHY}`,
-      nextCommands: [{ id: "setup" }],
+      hint: `Create the project first; ${WHY}`,
+      nextCommands: [{ id: "project:create", flags: { origin: "<url>" } }],
     });
   });
 

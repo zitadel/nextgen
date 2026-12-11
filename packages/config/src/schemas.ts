@@ -225,14 +225,14 @@ export const policyConfigSchema = z.discriminatedUnion("policy", [
 
 /**
  * The minimum password length NIST SP 800-63B-4 sets for a password that is
- * the only factor. `setup` recommends it and writes it when given none.
+ * the only factor. `project create` writes it.
  */
 export const RECOMMENDED_PASSWORD_MIN_LENGTH: number = defaultPasswordPolicy.config.min_length;
 
 /**
  * The sign-up protection every project starts with: the server's own guard,
  * a proof of work on every password or passkey sign-up, written down as the
- * `sign_up` policy (ADR 088 §5). `setup` writes it and the platform
+ * `sign_up` policy (ADR 088 §5). `project create` writes it and the platform
  * project deploys it; a server test keeps it equal to the guard, so deleting
  * it loosens nothing.
  */
@@ -252,14 +252,19 @@ const policyTestExpectSchema = z
     "an allowed case names no code or violations",
   );
 
-const [clientAdmitEvaluateBody, passwordSetEvaluateBody, userCreateEvaluateBody] =
-  EvaluatePolicyBody.options;
+const [
+  clientAdmitEvaluateBody,
+  passwordSetEvaluateBody,
+  userCreateEvaluateBody,
+  authenticationEvaluateBody,
+] = EvaluatePolicyBody.options;
 
 /**
  * A `.zitadel/policies/<policy>.test.json` file: cases `zitadel policy
  * test` evaluates (`POST /policies/evaluate`), each with the operation's
  * input, the facts it would look up where it has any, and the decision it
- * expects, one branch per policy. `input` and `facts` come from the
+ * expects, one branch per policy. A case of the `authentication` policy has
+ * no input: it names its operation. `input` and `facts` come from the
  * generated evaluate body, strict like the policy file, so the editor's
  * `policy-test.json` and this check refuse the same typos.
  */
@@ -299,6 +304,20 @@ export const policyTestFileSchema = z.discriminatedUnion("policy", [
         z.strictObject({
           name: z.string().min(1),
           input: z.strictObject(userCreateEvaluateBody.shape.input.shape),
+          expect: policyTestExpectSchema,
+        }),
+      )
+      .min(1),
+  }),
+  z.strictObject({
+    $schema: z.string().optional(),
+    policy: authenticationEvaluateBody.shape.policy,
+    cases: z
+      .array(
+        z.strictObject({
+          name: z.string().min(1),
+          operation: authenticationEvaluateBody.shape.operation,
+          facts: z.strictObject(authenticationEvaluateBody.shape.facts.unwrap().shape).optional(),
           expect: policyTestExpectSchema,
         }),
       )

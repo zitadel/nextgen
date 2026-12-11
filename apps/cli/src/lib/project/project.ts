@@ -6,11 +6,12 @@ import type { Scaffold } from "@/lib/zitadel";
 import { ZitadelError } from "@/lib/errors";
 import type { ZitadelClient } from "@/lib/backend";
 import { File, type Folder } from "@/lib/folder";
+import { sameLocalServer } from "@/lib/host";
 import { stableStringify } from "@/lib/json";
 
 import { EnvFile } from "./env-file";
 import { Gitignore, type GitignoreRule } from "./gitignore";
-import { MCP_CONFIG_FILE, mcpEndpointOf, upsertMcpServer } from "./mcp-client";
+import { configuredMcpUrl, MCP_CONFIG_FILE, mcpEndpointOf, upsertMcpServer } from "./mcp-client";
 import { ProjectConfig } from "./project-config";
 import { ProjectSecret, type ProjectSecretData } from "./project-secret";
 import { SecretFile } from "./secret-file";
@@ -87,7 +88,7 @@ export class Project {
 
   /**
    * The file an environment's project id and secrets live in:
-   * `.env.<name>.local`, which `env add` writes and a prompt's answer is saved
+   * `.env.<name>.local`, which a person writes and a prompt's answer is saved
    * to.
    *
    * @param name - The environment.
@@ -159,7 +160,7 @@ export class Project {
 
   /**
    * Whether the project has been initialized, that is, a committed
-   * `zitadel.json` exists. Decides whether setup should run or skip.
+   * `zitadel.json` exists. Decides whether `project create` should run or skip.
    *
    * @returns `true` when the file exists.
    */
@@ -193,7 +194,9 @@ export class Project {
    * The server the project's credential is sent to: `zitadel.json`'s `server`, else the default.
    * Setup records the server beside the credential in `.env.development.local`, which is never
    * committed, so when that file names another server the committed `zitadel.json` is not trusted
-   * with the credential. A project whose file records no server reads as before.
+   * with the credential. `localhost`, `127.0.0.1` and `[::1]` count as one server, and the address
+   * the file records is the one returned: another spelling can reach a different program on this
+   * machine. A project whose file records no server reads as before.
    *
    * @returns The server's origin.
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
@@ -204,7 +207,7 @@ export class Project {
     const file = EnvFile.nameFor("development");
     const text = await File.of(join(this.folder.rootDir, file)).readIfExists();
     const recorded = text === undefined ? undefined : parseEnv(text).ZITADEL_URL || undefined;
-    if (recorded !== undefined && URL.parse(recorded)?.origin !== URL.parse(configured)?.origin) {
+    if (recorded !== undefined && !sameLocalServer(recorded, configured)) {
       throw new ZitadelError(
         "E_VALIDATION",
         `zitadel.json names server ${configured} but ${file} records ${recorded}, so the project's credential is not sent`,
@@ -213,7 +216,7 @@ export class Project {
         },
       );
     }
-    return configured;
+    return recorded?.replace(/\/+$/, "") ?? configured;
   }
 
   /**
@@ -298,6 +301,24 @@ export class Project {
     }
     await this.folder.writeText(MCP_CONFIG_FILE, updated);
     return true;
+  }
+
+  /**
+   * The other endpoint the root `.mcp.json` connects an agent to, when its
+   * `zitadel` server names one that is not this server's, which
+   * {@link connectMcpClient} leaves as it is.
+   *
+   * @param server - The server the project is on.
+   * @returns The URL the file names instead, or `undefined` when it names this
+   *   server's endpoint, none, or the server has no endpoint.
+   */
+  async otherMcpEndpoint(server: string): Promise<string | undefined> {
+    const url = mcpEndpointOf(server);
+    if (url === undefined) {
+      return undefined;
+    }
+    const configured = configuredMcpUrl(await this.folder.readIfExists(MCP_CONFIG_FILE));
+    return configured === undefined || configured === url ? undefined : configured;
   }
 
   /**

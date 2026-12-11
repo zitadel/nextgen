@@ -45,7 +45,7 @@ there, not a new color at the call site.
 
 ## Layout
 
-- A run's headline is `strong`. A group of facts, as in `setup`'s summary, has a
+- A run's headline is `strong`. A group of facts, as in a summary box, has a
   `dim` uppercase title. A status has its mark and label, as `doctor`'s rows do.
 - Lead with the result. Collapse what is healthy, and put detail behind `-v`.
 - Indent a problem under what it belongs to, with its fix on the next line.
