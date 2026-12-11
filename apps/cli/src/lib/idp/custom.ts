@@ -10,11 +10,9 @@ import {
   parseProviderSelection,
   parseScopes,
   RESERVED_SLUGS,
-  selectionName,
 } from "@zitadel/config/idp";
 
 import { ZitadelError } from "@/lib/errors";
-import type { SuggestFlags } from "@/lib/suggestion";
 
 /**
  * The settings that describe a custom connection, in the order a command line
@@ -65,17 +63,6 @@ export const ENABLE_FLAG_KEYS = {
 } as const satisfies FlagKeys;
 
 /**
- * The `--sso-*` flag keys `setup` defines for the same settings.
- */
-export const SETUP_FLAG_KEYS = {
-  provider: "sso",
-  slug: "sso-slug",
-  displayName: "sso-display-name",
-  issuer: "sso-issuer",
-  scopes: "sso-scopes",
-} as const satisfies FlagKeys;
-
-/**
  * The flags a command defines, as a message spells them.
  *
  * @param keys - The flag keys the command defines.
@@ -92,14 +79,9 @@ function flagNamesOf(keys: FlagKeys): CustomFlagNames {
 }
 
 /**
- * The flags on `auth-method sso enable`, which a failed setup suggests running instead.
+ * The flags on `auth-method sso enable`.
  */
 export const ENABLE_FLAG_NAMES: CustomFlagNames = flagNamesOf(ENABLE_FLAG_KEYS);
-
-/**
- * The `--sso-*` flags on `setup` that describe the same settings.
- */
-export const SETUP_FLAG_NAMES: CustomFlagNames = flagNamesOf(SETUP_FLAG_KEYS);
 
 /**
  * A flag key as the parsed flags carry it: a command declares `display-name`
@@ -365,30 +347,5 @@ export function selectionFromFlags(
       issuer: checkedUnder(flag.issuer, parseIssuer(issuer)),
       scopes: checkedUnder(flag.scopes, parseScopes(values.scopes)),
     },
-  };
-}
-
-/**
- * The flags `auth-method sso enable` takes to add `selection` to a project: the
- * provider, and for a custom connection the settings that describe it. None
- * of them is a credential: the client id is asked for, as the secret is.
- *
- * @param selection - The provider.
- * @returns The flags, in the order the command line takes them.
- */
-export function ssoEnableFlags(
-  selection: ProviderSelection,
-): SuggestFlags<"auth-method:sso:enable"> {
-  if (selection.kind !== "custom") {
-    return { provider: selectionName(selection) };
-  }
-  const { slug, displayName, issuer, scopes } = selection.connection;
-
-  return {
-    provider: selectionName(selection),
-    slug,
-    displayName,
-    issuer,
-    scopes: scopes.join(" "),
   };
 }

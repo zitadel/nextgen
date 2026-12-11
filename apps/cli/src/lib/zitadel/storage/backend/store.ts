@@ -11,11 +11,15 @@ import {
 import type { Path } from "@/lib/zitadel/storage/path";
 import { UnparsedFile } from "@/lib/zitadel/storage/unparsed-file";
 import {
+  aliasReference,
   CONFIG_ROOT,
   findFileReferences,
   inlineFileReferences,
   outsideConfig,
   outsideProject,
+  SECRET_FILE,
+  secretReference,
+  WINDOWS_ALIAS,
 } from "@/lib/zitadel/storage/references";
 import type {
   ConfigStore,
@@ -49,8 +53,9 @@ const WRITE_FLAG = {
  * hides the rest. Files are written with their keys sorted at every depth, so
  * a rewrite that changes nothing changes no byte. A `$file` reference must
  * stay inside the project, because a deploy uploads what it names: a path, or
- * a symlink on the way, that leads outside is refused. Every file written or
- * removed must stay inside `.zitadel/`, by the same test.
+ * a symlink on the way, that leads outside is refused, and so is one that
+ * names a secret file. Every file written or removed must stay inside
+ * `.zitadel/`, by the same test.
  */
 export abstract class Store implements ConfigStore {
   /**
@@ -355,7 +360,8 @@ export abstract class Store implements ConfigStore {
    * @param ref - The reference as written.
    * @returns The path it names.
    * @throws {@link ConfigError} When the path, or the real target behind a
-   *   symlink on the way, leaves the project.
+   *   symlink on the way, leaves the project, or either one is a secret file or,
+   *   on Windows, has a name that can stand for another one.
    */
   private locate(file: ConfigFile, ref: string): Path {
     const target = this.root.resolve(file.path).parent.resolve(ref);
@@ -368,6 +374,24 @@ export abstract class Store implements ConfigStore {
       !realRoot.contains(realTarget)
     ) {
       throw outsideProject(ref);
+    }
+    const named = [target.relativeTo(this.root), realTarget.relativeTo(realRoot)];
+    if (
+      process.platform === "win32" &&
+      named.some((path) => {
+        return path.split("/").some((segment) => {
+          return WINDOWS_ALIAS.test(segment);
+        });
+      })
+    ) {
+      throw aliasReference(ref);
+    }
+    if (
+      named.some((path) => {
+        return SECRET_FILE.test(path);
+      })
+    ) {
+      throw secretReference(ref);
     }
     return target;
   }

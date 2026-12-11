@@ -21,7 +21,7 @@ export function Page({
   /**
    * On a desktop, exactly the height under the 56px top bar, as a column, so a
    * child with `flex-1 min-h-0` takes what is left instead of guessing it from
-   * `100vh` (Branding's preview). Content too tall for it still spills over
+   * `100vh` (Branding's card). Content too tall for it still spills over
    * and the page scrolls, so a short window keeps its minimum heights.
    */
   fill?: boolean;

@@ -448,8 +448,7 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    */
   static async readLog(logPath: string): Promise<string> {
     return (
-      (await Folder.of(dirname(logPath)).readIfExists(basename(logPath), { credential: true })) ??
-      ""
+      (await Folder.of(dirname(logPath)).readIfExists(basename(logPath), { sensitive: true })) ?? ""
     );
   }
 

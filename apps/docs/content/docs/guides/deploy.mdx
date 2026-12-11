@@ -7,12 +7,12 @@ description: Build a release from your local Zitadel configuration, deploy it to
 
 [Edit the login flow](/docs/guides/edit-login-flow) walks through the common edits: a new field, the order of fields, a new step, and a second flow selected by name.
 
-A **primary origin** is a URL your app is served from, such as `https://app.acme.com`. `zitadel setup` registers your dev origin as one, and `origin add <url> --kind primary` adds more. Preview origins, for pull-request builds, are a separate kind.
+A **primary origin** is a URL your app is served from, such as `https://app.acme.com`. `project create` registers the origins you pass it as primary ones, and `origin add <url> --kind primary` adds more. Preview origins, for pull-request builds, are a separate kind.
 
 ## Before you start
 
-- **A project from `zitadel setup`** ([Quickstart](/docs/get-started/quickstart)). Setup writes the server, project and credentials `deploy` reads to `.env.development.local`, and the project secret to `.env.local` and `.zitadel/secret` ([Configuration as code](/docs/concepts/repo-config)).
-- **A git checkout.** `deploy` diffs `.zitadel/` against the commit the live release was built from. Setup makes the first commit.
+- **A project from `project create`** ([Quickstart](/docs/get-started/quickstart)). `project create` writes the server, project and credentials `deploy` reads to `.env.development.local`, and the project secret to `.env.local` and `.zitadel/secret` ([Configuration as code](/docs/concepts/repo-config)).
+- **A git checkout.** `deploy` diffs `.zitadel/` against the commit the live release was built from. Commit `.zitadel/` before the first deploy.
 - **A primary origin.** `npx @zitadel/cli@latest origin list` shows each origin's `kind`. `deploy` needs one `primary`.
 - **A healthy project.** `npx @zitadel/cli@latest doctor` verifies the local runtime and project state. For a local project, run these from the directory you ran `start` in ([Run Zitadel locally](/docs/guides/local-runtime)).
 
@@ -53,7 +53,7 @@ Keep `zitadel.json` and `.zitadel/**` in source control, and `.zitadel/local/**`
 
 ### Policies
 
-A policy file, `.zitadel/policies/<policy>.json`, holds the settings of one policy. `zitadel setup` writes two: `password.json`, the password policy, and `sign_up.json`, the sign-up policy. Policies ship in the same release as your schemas, flows and branding: edit the file, then run `deploy --dry-run` and `deploy`, or `preview` on a pull request. The server publishes a new revision of a policy only when its config changed, and the release pins it.
+A policy file, `.zitadel/policies/<policy>.json`, holds the settings of one policy. `project create` writes two: `password.json`, the password policy, and `sign_up.json`, the sign-up policy. Policies ship in the same release as your schemas, flows and branding: edit the file, then run `deploy --dry-run` and `deploy`, or `preview` on a pull request. The server publishes a new revision of a policy only when its config changed, and the release pins it.
 
 A test file beside a policy, `<policy>.test.json`, is never part of a release. `zitadel policy test` runs its cases against the server: see [Test a policy](/docs/guides/test-policies).
 
@@ -69,7 +69,7 @@ Your origin appears in the `origins` column. The terminal output of `deploy` sho
 
 `deploy` refuses before it uploads anything, or stops with a conflict. Each error names its fix in `hint`, and most also in `next_commands`.
 
-- `E_VALIDATION`, "The project has no primary origin to deploy to": run `origin add <url> --kind primary` with your app's URL, then deploy. If the hint says the issuer is held as a preview origin, a project from `zitadel setup` 0.1.0 registered its URL that way. Run the commands the hint names. For the project setup recorded, that is `doctor --fix`, which asks first (non-interactive, add `--force`). For another project, it is `origin rm <url> --force`, then `origin add <url> --kind primary`.
+- `E_VALIDATION`, "The project has no primary origin to deploy to": run `origin add <url> --kind primary` with your app's URL, then deploy. If the hint says the issuer is held as a preview origin, an older CLI registered its URL that way. Run the commands the hint names. For the project setup recorded, that is `doctor --fix`, which asks first (non-interactive, add `--force`). For another project, it is `origin rm <url> --force`, then `origin add <url> --kind primary`.
 - `E_VALIDATION`, "A deploy needs a message in non-interactive mode": pass `-m "<why this release changes>"`.
 - `E_VALIDATION`, "Configuration validation failed (N issues)": the configuration breaks a rule ([What deploy checks](#what-deploy-checks-before-it-publishes)). Each issue names its file; with `--json`, `details.issues` lists `{rule, path, steps?, message}`. Fix the files it names, then run `deploy --dry-run`.
 - `E_CONFLICT`, "Another deploy changed the targets since this one was prepared": run `deployment list --live` to see it, then run `deploy` again.
@@ -104,7 +104,7 @@ npx @zitadel/cli@latest deployment list --fields metadata.reason,metadata.messag
  ───────────────────────────────────────────────────────────────────────────────
   rollback   Keep 15 characters until support is briefed   2026-11-30T19:55:09Z
   deploy     Require 16-character passwords                2026-11-30T19:54:20Z
-  deploy     Initial deployment from setup                 2026-11-30T19:52:06Z
+  deploy     Default configuration                         2026-11-30T19:52:06Z
 ```
 
 `reason` is the command that made the deployment, and `message` is its `-m` ([Messages](#messages)). To see which commit a change came from, read the deployment's release:
@@ -134,7 +134,7 @@ With none of these, a non-interactive `deploy` fails without `-m`. Record why a 
 
 ## Deploy from GitHub Actions
 
-Run `preview` on pull requests and `deploy` on pushes to the main branch. `preview` deploys the release to the pull request's preview URL for a limited time (`--ttl`). Set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to the values setup wrote to your env files, as repository variables and a secret.
+Run `preview` on pull requests and `deploy` on pushes to the main branch. `preview` deploys the release to the pull request's preview URL for a limited time (`--ttl`). Set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to the values `project create` wrote to your env files, as repository variables and a secret.
 
 Before the first pull request, register a preview pattern that covers your hosting platform's preview URLs. You do this once, not in the workflow:
 
@@ -199,6 +199,6 @@ The workflows:
 - **Policy files are validated** against `.zitadel/meta/policy.json`: an unknown setting, a value outside its bounds or a file not named after its policy fails before upload. The server checks the rules that relate settings to each other, such as `min_length` above `max_length`, when it builds the release.
 - **The server reuses a revision when the content matches** and allocates a new one otherwise, so an unchanged resource is never re-revisioned.
 - **Every `${VAR}` and `*_env` reference is checked** against the running environment, so a missing variable fails locally rather than shipping a placeholder. It is one issue (`environment/missing-variable`) for each file that references it, in the same `E_VALIDATION` as every other finding.
-- **`"$schema": "../meta/flow-definition.json"` in flow files** points at the flow dialect spec setup copies into `.zitadel/meta/`, so editors validate offline. It is stripped before upload. `deploy` never rewrites your files.
+- **`"$schema": "../meta/flow-definition.json"` in flow files** points at the flow dialect spec `project create` copies into `.zitadel/meta/`, so editors validate offline. It is stripped before upload. `deploy` never rewrites your files.
 
 For agents, add `--non-interactive --json` to both commands: `deploy --dry-run` first, then `deploy -m "<message>"`.

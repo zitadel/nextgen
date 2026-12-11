@@ -1,5 +1,5 @@
 /**
- * The providers `zitadel setup` and `auth-method sso enable` can scaffold a
+ * The providers `auth-method sso enable` can scaffold a
  * connection for.
  *
  * Adding a catalog one means adding a class, naming it in {@link IDP_PROVIDERS}

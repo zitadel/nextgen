@@ -8,13 +8,7 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import type { CheckOutcome } from "./checks";
 
 /** The question a check answers, which also tells who fixes it and how. On the wire, so `snake_case`. */
-export type CheckCategory =
-  | "versions"
-  | "local_server"
-  | "project"
-  | "credentials"
-  | "app_integration"
-  | "environment";
+export type CheckCategory = "versions" | "local_server" | "project" | "credentials" | "environment";
 
 /** Every category in display order, with the checks that answer it. */
 export const CHECK_CATEGORIES: ReadonlyArray<{
@@ -48,12 +42,7 @@ export const CHECK_CATEGORIES: ReadonlyArray<{
   {
     id: "credentials",
     label: "Credentials",
-    checks: ["secret", "secret-permissions", "project-match", "gitignore", "env-example"],
-  },
-  {
-    id: "app_integration",
-    label: "App integration",
-    checks: ["framework", "dependency", "managed-files"],
+    checks: ["secret", "secret-permissions", "project-match", "gitignore"],
   },
   {
     id: "environment",
@@ -169,7 +158,7 @@ export function doctorReport(input: DoctorReportInput): DoctorReport {
         : category.id === "project" && !input.projectConfigured
           ? {
               reason: "no zitadel.json in this directory",
-              command: input.suggest({ id: "setup" }),
+              command: input.suggest({ id: "project:create", flags: { origin: "<url>" } }),
             }
           : undefined;
     if (skipped !== undefined) {

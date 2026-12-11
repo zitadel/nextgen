@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import type { LocalMachine } from "@/lib/server";
 import type { IdpProvider, ProviderName, ProviderSelection } from "@zitadel/config/idp";
 
@@ -210,9 +211,9 @@ export type EnableServices = Readonly<{
   signal: AbortSignal;
 
   /**
-   * The project's directory.
+   * The project's folder.
    */
-  cwd: string;
+  folder: Folder;
 
   /**
    * The run's environment variables.

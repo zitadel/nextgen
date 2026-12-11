@@ -18,7 +18,7 @@ function loadEnvLocal() {
 const env = loadEnvLocal();
 const server = process.env.ZITADEL_URL ?? env.ZITADEL_URL;
 if (!server) {
-  throw new Error("ZITADEL_URL is not set; add it to .env.local (zitadel setup writes it).");
+  throw new Error("ZITADEL_URL is not set; add it to .env.local (zitadel project create writes it).");
 }
 
 function stripPrefix(path) {

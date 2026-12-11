@@ -409,8 +409,10 @@ describe("branding eject", () => {
           source: "",
           code: "E_VALIDATION",
           message: "This directory is not a Zitadel project",
-          hint: "Run setup first; branding files live under .zitadel/.",
-          next_commands: [expectedPublicCliCommand(`setup --cwd ${app.path}`)],
+          hint: "Create the project first; branding files live under .zitadel/.",
+          next_commands: [
+            expectedPublicCliCommand(`project create --origin '<url>' --cwd ${app.path}`),
+          ],
         });
       });
     });

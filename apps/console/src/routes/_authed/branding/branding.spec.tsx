@@ -116,6 +116,33 @@ describe("branding screen", () => {
     expect(within(panel).queryByRole("combobox")).not.toBeInTheDocument();
   });
 
+  it("holds the controls, the preview and the panel in one card", async () => {
+    serveRevision();
+    await renderAt("/branding");
+
+    const panel = await screen.findByRole("region", { name: "Branding" });
+    const card = panel.closest("[data-slot=card]");
+    expect(card).not.toBeNull();
+    expect(
+      screen.getByRole("combobox", { name: "Previewed flow" }).closest("[data-slot=card]"),
+    ).toBe(card);
+    expect(screen.getByTestId("preview").closest("[data-slot=card]")).toBe(card);
+    // The page's h1 names the screen, so the panel starts at its first section.
+    expect(screen.getAllByRole("heading", { name: "Branding" })).toHaveLength(1);
+    expect(within(panel).getAllByRole("heading")[0]).toHaveTextContent("Appearance");
+  });
+
+  it("says how the values are changed, with the command to copy", async () => {
+    serveRevision();
+    await renderAt("/branding");
+
+    const panel = await screen.findByRole("region", { name: "Branding" });
+    expect(within(panel).getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("button", { name: "Copy npx @zitadel/cli@latest deploy" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows the maintained defaults when nothing has been published", async () => {
     server.use(
       http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [FLOW] })),

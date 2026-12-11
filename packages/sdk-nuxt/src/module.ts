@@ -12,7 +12,7 @@ import { resolve as resolvePath } from "node:path";
 
 import type { NuxtModule } from "@nuxt/schema";
 import type { ZitadelMiddlewareOptions } from "./runtime/types";
-import { refuseLegacyConfig } from "./runtime/lib/legacy";
+import { refuseLegacyConfig } from "./runtime/lib/legacy.ts";
 
 const DEFAULT_PROXY_PATH = "/__nextgen";
 
@@ -20,7 +20,7 @@ const DEFAULT_PROXY_PATH = "/__nextgen";
  * Parses the `.env.local` file in the project root into a map of variable names to values.
  *
  * Nuxt's own loader reads only `.env`, so this reader exists to give a Nuxt app the settings that
- * `zitadel setup` writes to `.env.local`. The file is optional: when it does not exist the result
+ * `zitadel project create` writes to `.env.local`. The file is optional: when it does not exist the result
  * is empty. A line may start with `export`. A quoted value keeps its contents verbatim, including
  * any `#`. An unquoted value stops at an inline comment that is introduced by a space and a `#`,
  * while a `#` in the middle of a token stays part of the value, as in dotenv. A key that appears
@@ -77,7 +77,7 @@ export {};
  * `.env.local` second.
  *
  * The process environment already holds the `.env` file that Nuxt loaded. Nuxt's command line
- * loads only `.env` unless it is started with `--dotenv`, but `zitadel setup` writes the settings
+ * loads only `.env` unless it is started with `--dotenv`, but `zitadel project create` writes the settings
  * to `.env.local`, which is gitignored and which Next.js and Vite load on their own. Reading it
  * here gives a Nuxt app the same behavior. An empty value counts as unset in both places.
  *
@@ -120,7 +120,7 @@ type ModuleOptions = Omit<ZitadelMiddlewareOptions, "projectSecret">;
  *   it runs, so one build works in every environment. A value set under `zitadel` in
  *   `nuxt.config.ts` or in `NUXT_ZITADEL_*` wins over `ZITADEL_*`. Only `nuxt dev` also reads
  *   `ZITADEL_URL`, `ZITADEL_PROJECT_SECRET` and the public project id from `.env.local`, where
- *   `zitadel setup` writes them, because the dev server writes no build output.
+ *   `zitadel project create` writes them, because the dev server writes no build output.
  * - Keeps the project secret on the server. The server reads it from
  *   `NUXT_ZITADEL_PROJECT_SECRET` or `ZITADEL_PROJECT_SECRET` when it runs and sends it upstream
  *   only on the session-exchange call. It is never copied into the build output or the client
@@ -201,7 +201,7 @@ const zitadelModule: NuxtModule<ModuleOptions> = defineNuxtModule<ModuleOptions>
       // one to the widgets, so the browser calls the path the server serves.
       proxyPath,
       loginPath: options.loginPath ?? "/login",
-      protectedRoutes: options.protectedRoutes ?? [],
+      protectedRoutes: [...(options.protectedRoutes ?? [])],
       // Left unset, these take the middleware's defaults; the handler reads
       // the "" Nitro stores for them as unset.
       ignoredRoutes: options.ignoredRoutes,

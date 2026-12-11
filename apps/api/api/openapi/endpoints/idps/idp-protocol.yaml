@@ -1,4 +1,4 @@
 type: string
 enum:
   - oidc
-description: The protocol used by the identity provider. OIDC is the only protocol.
+description: "The sign-in protocol of the connection: `oidc`, with the `oidc` block. A connection without one signs nobody in and only trusts an issuer for Cross App Access (`id_jag`). Fixed for the life of the connection, absent included."

@@ -95,6 +95,14 @@ func (s *FlowStepAction) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *IdpConnectionIDJag) setDefaults() {
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *IdpConnectionOidc) setDefaults() {
 	{
 		val := bool(false)
@@ -157,6 +165,14 @@ func (s *PasswordSetEvaluateFacts) setDefaults() {
 
 // setDefaults set default value of fields.
 func (s *QueryApplicationsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *QueryDelegationsRequest) setDefaults() {
 	{
 		val := int(20)
 		s.Limit.SetTo(Limit(val))
