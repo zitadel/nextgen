@@ -347,7 +347,7 @@ func invitationUserActivationResponse(inv *service.Invitation, now time.Time) ap
 		JourneyID: f.journeyID,
 		Metadata:  f.metadata,
 		CreatedBy: f.createdBy,
-		Type: "user_activation",
+		Type:      "user_activation",
 		UserActivation: api.InvitationUserActivationPayload{
 			UserID: api.UserID(inv.UserActivation.UserID),
 		},
