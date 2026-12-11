@@ -204,6 +204,22 @@ export const it: Locale = {
   "register-passkey.action.passkey_register": "Crea una passkey",
   "register-passkey.action.skip": "Salta per ora",
 
+  // --- Attivazione invito (purpose=invite) ---
+  "invite.title": "Attiva il tuo account",
+  "invite.description": "Apri il tuo invito per continuare",
+  "invite.field.invitation": "Invito",
+  "invite.action.continue": "Continua",
+
+  "invite-password.title": "Crea la tua password",
+  "invite-password.description": "Scegli una password sicura per il tuo account",
+  "invite-password.field.password": "Password",
+  "invite-password.action.submit": "Attiva account",
+
+  "invite-passkey.title": "Configura il tuo account",
+  "invite-passkey.description": "Crea una passkey oppure continua con una password",
+  "invite-passkey.action.passkey": "Configura passkey",
+  "invite-passkey.action.password": "Usa invece una password",
+
   // --- Recupero password ---
   "recover.title": "Controlla la tua e-mail",
   "recover.description":
@@ -289,6 +305,7 @@ export const it: Locale = {
   "error.password_incorrect": "Password errata.",
   "error.email_exists": "Esiste già un account con questo indirizzo e-mail.",
   "error.invalid_credentials": "Password errata.",
+  "error.invalid_invitation": "Questo invito non è valido oppure è scaduto.",
   "error.required": "Questo campo è obbligatorio.",
 
   // --- Fallback generici per regole di campo ({0} = etichetta del campo) ---

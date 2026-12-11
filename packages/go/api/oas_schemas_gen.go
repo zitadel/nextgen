@@ -21084,6 +21084,9 @@ type CompleteUserPasskeyRegistrationErrorResponse struct {
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
+	InvInviterNotAdmin          InvInviterNotAdmin
+	InvNotFound                 InvNotFound
+	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ReqInvalid                  ReqInvalid
 	Unavailable                 Unavailable
@@ -21111,6 +21114,9 @@ const (
 	AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse            CompleteUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
 	EvtInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "evt.invalid"
 	InternalCompleteUserPasskeyRegistrationErrorResponse                    CompleteUserPasskeyRegistrationErrorResponseType = "internal"
+	InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse          CompleteUserPasskeyRegistrationErrorResponseType = "inv.inviter_not_admin"
+	InvNotFoundCompleteUserPasskeyRegistrationErrorResponse                 CompleteUserPasskeyRegistrationErrorResponseType = "inv.not_found"
+	InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse         CompleteUserPasskeyRegistrationErrorResponseType = "inv.project_unclaimed"
 	NotImplementedCompleteUserPasskeyRegistrationErrorResponse              CompleteUserPasskeyRegistrationErrorResponseType = "not_implemented"
 	ReqInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "req.invalid"
 	UnavailableCompleteUserPasskeyRegistrationErrorResponse                 CompleteUserPasskeyRegistrationErrorResponseType = "unavailable"
@@ -21171,6 +21177,21 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether CompleteUserPasskeyRegistrationErrorResponse is Internal.
 func (s CompleteUserPasskeyRegistrationErrorResponse) IsInternal() bool {
 	return s.Type == InternalCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsInvInviterNotAdmin reports whether CompleteUserPasskeyRegistrationErrorResponse is InvInviterNotAdmin.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsInvNotFound reports whether CompleteUserPasskeyRegistrationErrorResponse is InvNotFound.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsInvNotFound() bool {
+	return s.Type == InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsInvProjectUnclaimed reports whether CompleteUserPasskeyRegistrationErrorResponse is InvProjectUnclaimed.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse
 }
 
 // IsNotImplemented reports whether CompleteUserPasskeyRegistrationErrorResponse is NotImplemented.
@@ -21430,6 +21451,69 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) GetInternal() (v Internal,
 func NewInternalCompleteUserPasskeyRegistrationErrorResponse(v Internal) CompleteUserPasskeyRegistrationErrorResponse {
 	var s CompleteUserPasskeyRegistrationErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetInvInviterNotAdmin sets CompleteUserPasskeyRegistrationErrorResponse to InvInviterNotAdmin.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if CompleteUserPasskeyRegistrationErrorResponse is InvInviterNotAdmin.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from InvInviterNotAdmin.
+func NewInvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse(v InvInviterNotAdmin) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+// SetInvNotFound sets CompleteUserPasskeyRegistrationErrorResponse to InvNotFound.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if CompleteUserPasskeyRegistrationErrorResponse is InvNotFound.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from InvNotFound.
+func NewInvNotFoundCompleteUserPasskeyRegistrationErrorResponse(v InvNotFound) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvProjectUnclaimed sets CompleteUserPasskeyRegistrationErrorResponse to InvProjectUnclaimed.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if CompleteUserPasskeyRegistrationErrorResponse is InvProjectUnclaimed.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from InvProjectUnclaimed.
+func NewInvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse(v InvProjectUnclaimed) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetInvProjectUnclaimed(v)
 	return s
 }
 
@@ -25550,6 +25634,7 @@ const (
 	CreateFlowRequestPurposeProfiling   CreateFlowRequestPurpose = "profiling"
 	CreateFlowRequestPurposeReauth      CreateFlowRequestPurpose = "reauth"
 	CreateFlowRequestPurposeLinkAccount CreateFlowRequestPurpose = "link_account"
+	CreateFlowRequestPurposeInvite      CreateFlowRequestPurpose = "invite"
 )
 
 // AllValues returns all CreateFlowRequestPurpose values.
@@ -25561,6 +25646,7 @@ func (CreateFlowRequestPurpose) AllValues() []CreateFlowRequestPurpose {
 		CreateFlowRequestPurposeProfiling,
 		CreateFlowRequestPurposeReauth,
 		CreateFlowRequestPurposeLinkAccount,
+		CreateFlowRequestPurposeInvite,
 	}
 }
 
@@ -25578,6 +25664,8 @@ func (s CreateFlowRequestPurpose) MarshalText() ([]byte, error) {
 	case CreateFlowRequestPurposeReauth:
 		return []byte(s), nil
 	case CreateFlowRequestPurposeLinkAccount:
+		return []byte(s), nil
+	case CreateFlowRequestPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -25604,6 +25692,9 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case CreateFlowRequestPurposeLinkAccount:
 		*s = CreateFlowRequestPurposeLinkAccount
+		return nil
+	case CreateFlowRequestPurposeInvite:
+		*s = CreateFlowRequestPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -42081,6 +42172,9 @@ type FlowDefinitionStep struct {
 	//  - create_user_with_sso: creates the user record from the identity an external provider returned and
 	//    the values the step collected, and links it to that identity. A unique value another user holds
 	//    binds that user and routes user_already_exists instead.
+	//  - reset_credential: sets a password on the resolved user and records the password factor on the
+	//    auth attempt. Invite-only today: a verified invitation redeem must be collected upstream
+	//    (recovery is not shipped yet).
 	OnSuccess OptFlowDefinitionStepOnSuccess `json:"on_success"`
 	// Marks this as a terminal step. Tells the frontend what to do:
 	//
@@ -42254,11 +42348,15 @@ func (s *FlowDefinitionStepGates) init() FlowDefinitionStepGates {
 //   - create_user_with_sso: creates the user record from the identity an external provider returned and
 //     the values the step collected, and links it to that identity. A unique value another user holds
 //     binds that user and routes user_already_exists instead.
+//   - reset_credential: sets a password on the resolved user and records the password factor on the
+//     auth attempt. Invite-only today: a verified invitation redeem must be collected upstream
+//     (recovery is not shipped yet).
 type FlowDefinitionStepOnSuccess string
 
 const (
 	FlowDefinitionStepOnSuccessCreateUser        FlowDefinitionStepOnSuccess = "create_user"
 	FlowDefinitionStepOnSuccessCreateUserWithSSO FlowDefinitionStepOnSuccess = "create_user_with_sso"
+	FlowDefinitionStepOnSuccessResetCredential   FlowDefinitionStepOnSuccess = "reset_credential"
 )
 
 // AllValues returns all FlowDefinitionStepOnSuccess values.
@@ -42266,6 +42364,7 @@ func (FlowDefinitionStepOnSuccess) AllValues() []FlowDefinitionStepOnSuccess {
 	return []FlowDefinitionStepOnSuccess{
 		FlowDefinitionStepOnSuccessCreateUser,
 		FlowDefinitionStepOnSuccessCreateUserWithSSO,
+		FlowDefinitionStepOnSuccessResetCredential,
 	}
 }
 
@@ -42275,6 +42374,8 @@ func (s FlowDefinitionStepOnSuccess) MarshalText() ([]byte, error) {
 	case FlowDefinitionStepOnSuccessCreateUser:
 		return []byte(s), nil
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
+		return []byte(s), nil
+	case FlowDefinitionStepOnSuccessResetCredential:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -42289,6 +42390,9 @@ func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
 		return nil
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
 		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
+		return nil
+	case FlowDefinitionStepOnSuccessResetCredential:
+		*s = FlowDefinitionStepOnSuccessResetCredential
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -42430,6 +42534,7 @@ const (
 	FlowDefinitionStepTransitionsItemPurposeProfiling   FlowDefinitionStepTransitionsItemPurpose = "profiling"
 	FlowDefinitionStepTransitionsItemPurposeReauth      FlowDefinitionStepTransitionsItemPurpose = "reauth"
 	FlowDefinitionStepTransitionsItemPurposeLinkAccount FlowDefinitionStepTransitionsItemPurpose = "link_account"
+	FlowDefinitionStepTransitionsItemPurposeInvite      FlowDefinitionStepTransitionsItemPurpose = "invite"
 )
 
 // AllValues returns all FlowDefinitionStepTransitionsItemPurpose values.
@@ -42441,6 +42546,7 @@ func (FlowDefinitionStepTransitionsItemPurpose) AllValues() []FlowDefinitionStep
 		FlowDefinitionStepTransitionsItemPurposeProfiling,
 		FlowDefinitionStepTransitionsItemPurposeReauth,
 		FlowDefinitionStepTransitionsItemPurposeLinkAccount,
+		FlowDefinitionStepTransitionsItemPurposeInvite,
 	}
 }
 
@@ -42458,6 +42564,8 @@ func (s FlowDefinitionStepTransitionsItemPurpose) MarshalText() ([]byte, error) 
 	case FlowDefinitionStepTransitionsItemPurposeReauth:
 		return []byte(s), nil
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
+		return []byte(s), nil
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -42484,6 +42592,9 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) UnmarshalText(data []byte) er
 		return nil
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
 		*s = FlowDefinitionStepTransitionsItemPurposeLinkAccount
+		return nil
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
+		*s = FlowDefinitionStepTransitionsItemPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -44987,6 +45098,7 @@ const (
 	FlowStepPurposeProfiling   FlowStepPurpose = "profiling"
 	FlowStepPurposeReauth      FlowStepPurpose = "reauth"
 	FlowStepPurposeLinkAccount FlowStepPurpose = "link_account"
+	FlowStepPurposeInvite      FlowStepPurpose = "invite"
 )
 
 // AllValues returns all FlowStepPurpose values.
@@ -44998,6 +45110,7 @@ func (FlowStepPurpose) AllValues() []FlowStepPurpose {
 		FlowStepPurposeProfiling,
 		FlowStepPurposeReauth,
 		FlowStepPurposeLinkAccount,
+		FlowStepPurposeInvite,
 	}
 }
 
@@ -45015,6 +45128,8 @@ func (s FlowStepPurpose) MarshalText() ([]byte, error) {
 	case FlowStepPurposeReauth:
 		return []byte(s), nil
 	case FlowStepPurposeLinkAccount:
+		return []byte(s), nil
+	case FlowStepPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -45041,6 +45156,9 @@ func (s *FlowStepPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case FlowStepPurposeLinkAccount:
 		*s = FlowStepPurposeLinkAccount
+		return nil
+	case FlowStepPurposeInvite:
+		*s = FlowStepPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -49602,6 +49720,9 @@ type GetFlowStepErrorResponse struct {
 	IdpScopesMissingOpenid      IdpScopesMissingOpenid
 	Internal                    Internal
 	TknInvalid                  TknInvalid
+	InvInvalid                  InvInvalid
+	InvInviterNotAdmin          InvInviterNotAdmin
+	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
 	RelNotDeployed              RelNotDeployed
@@ -49659,6 +49780,9 @@ const (
 	IdpScopesMissingOpenidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "idp.scopes_missing_openid"
 	InternalGetFlowStepErrorResponse                    GetFlowStepErrorResponseType = "internal"
 	TknInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "tkn.invalid"
+	InvInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "inv.invalid"
+	InvInviterNotAdminGetFlowStepErrorResponse          GetFlowStepErrorResponseType = "inv.inviter_not_admin"
+	InvProjectUnclaimedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "inv.project_unclaimed"
 	NotImplementedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "not_implemented"
 	ProjLastOwnerGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "proj.last_owner"
 	RelNotDeployedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "rel.not_deployed"
@@ -49845,6 +49969,21 @@ func (s GetFlowStepErrorResponse) IsInternal() bool {
 // IsTknInvalid reports whether GetFlowStepErrorResponse is TknInvalid.
 func (s GetFlowStepErrorResponse) IsTknInvalid() bool {
 	return s.Type == TknInvalidGetFlowStepErrorResponse
+}
+
+// IsInvInvalid reports whether GetFlowStepErrorResponse is InvInvalid.
+func (s GetFlowStepErrorResponse) IsInvInvalid() bool {
+	return s.Type == InvInvalidGetFlowStepErrorResponse
+}
+
+// IsInvInviterNotAdmin reports whether GetFlowStepErrorResponse is InvInviterNotAdmin.
+func (s GetFlowStepErrorResponse) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminGetFlowStepErrorResponse
+}
+
+// IsInvProjectUnclaimed reports whether GetFlowStepErrorResponse is InvProjectUnclaimed.
+func (s GetFlowStepErrorResponse) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedGetFlowStepErrorResponse
 }
 
 // IsNotImplemented reports whether GetFlowStepErrorResponse is NotImplemented.
@@ -50638,6 +50777,69 @@ func (s GetFlowStepErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
 func NewTknInvalidGetFlowStepErrorResponse(v TknInvalid) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetTknInvalid(v)
+	return s
+}
+
+// SetInvInvalid sets GetFlowStepErrorResponse to InvInvalid.
+func (s *GetFlowStepErrorResponse) SetInvInvalid(v InvInvalid) {
+	s.Type = InvInvalidGetFlowStepErrorResponse
+	s.InvInvalid = v
+}
+
+// GetInvInvalid returns InvInvalid and true boolean if GetFlowStepErrorResponse is InvInvalid.
+func (s GetFlowStepErrorResponse) GetInvInvalid() (v InvInvalid, ok bool) {
+	if !s.IsInvInvalid() {
+		return v, false
+	}
+	return s.InvInvalid, true
+}
+
+// NewInvInvalidGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from InvInvalid.
+func NewInvInvalidGetFlowStepErrorResponse(v InvInvalid) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetInvInvalid(v)
+	return s
+}
+
+// SetInvInviterNotAdmin sets GetFlowStepErrorResponse to InvInviterNotAdmin.
+func (s *GetFlowStepErrorResponse) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminGetFlowStepErrorResponse
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if GetFlowStepErrorResponse is InvInviterNotAdmin.
+func (s GetFlowStepErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from InvInviterNotAdmin.
+func NewInvInviterNotAdminGetFlowStepErrorResponse(v InvInviterNotAdmin) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+// SetInvProjectUnclaimed sets GetFlowStepErrorResponse to InvProjectUnclaimed.
+func (s *GetFlowStepErrorResponse) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedGetFlowStepErrorResponse
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if GetFlowStepErrorResponse is InvProjectUnclaimed.
+func (s GetFlowStepErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from InvProjectUnclaimed.
+func NewInvProjectUnclaimedGetFlowStepErrorResponse(v InvProjectUnclaimed) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetInvProjectUnclaimed(v)
 	return s
 }
 
@@ -68402,6 +68604,7 @@ const (
 	ListFlowDefinitionsPurposeProfiling   ListFlowDefinitionsPurpose = "profiling"
 	ListFlowDefinitionsPurposeReauth      ListFlowDefinitionsPurpose = "reauth"
 	ListFlowDefinitionsPurposeLinkAccount ListFlowDefinitionsPurpose = "link_account"
+	ListFlowDefinitionsPurposeInvite      ListFlowDefinitionsPurpose = "invite"
 )
 
 // AllValues returns all ListFlowDefinitionsPurpose values.
@@ -68413,6 +68616,7 @@ func (ListFlowDefinitionsPurpose) AllValues() []ListFlowDefinitionsPurpose {
 		ListFlowDefinitionsPurposeProfiling,
 		ListFlowDefinitionsPurposeReauth,
 		ListFlowDefinitionsPurposeLinkAccount,
+		ListFlowDefinitionsPurposeInvite,
 	}
 }
 
@@ -68430,6 +68634,8 @@ func (s ListFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
 	case ListFlowDefinitionsPurposeReauth:
 		return []byte(s), nil
 	case ListFlowDefinitionsPurposeLinkAccount:
+		return []byte(s), nil
+	case ListFlowDefinitionsPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -68456,6 +68662,9 @@ func (s *ListFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case ListFlowDefinitionsPurposeLinkAccount:
 		*s = ListFlowDefinitionsPurposeLinkAccount
+		return nil
+	case ListFlowDefinitionsPurposeInvite:
+		*s = ListFlowDefinitionsPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -129426,6 +129635,10 @@ type SubmitFlowStepErrorResponse struct {
 	IdpScopesMissingOpenid      IdpScopesMissingOpenid
 	Internal                    Internal
 	TknInvalid                  TknInvalid
+	InvInvalid                  InvInvalid
+	InvInviterNotAdmin          InvInviterNotAdmin
+	InvNotFound                 InvNotFound
+	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ProjLastOwner               ProjLastOwner
 	ProjOriginNotAllowed        ProjOriginNotAllowed
@@ -129486,6 +129699,10 @@ const (
 	IdpScopesMissingOpenidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "idp.scopes_missing_openid"
 	InternalSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "internal"
 	TknInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "tkn.invalid"
+	InvInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "inv.invalid"
+	InvInviterNotAdminSubmitFlowStepErrorResponse          SubmitFlowStepErrorResponseType = "inv.inviter_not_admin"
+	InvNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "inv.not_found"
+	InvProjectUnclaimedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "inv.project_unclaimed"
 	NotImplementedSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "not_implemented"
 	ProjLastOwnerSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "proj.last_owner"
 	ProjOriginNotAllowedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "proj.origin_not_allowed"
@@ -129679,6 +129896,26 @@ func (s SubmitFlowStepErrorResponse) IsInternal() bool {
 // IsTknInvalid reports whether SubmitFlowStepErrorResponse is TknInvalid.
 func (s SubmitFlowStepErrorResponse) IsTknInvalid() bool {
 	return s.Type == TknInvalidSubmitFlowStepErrorResponse
+}
+
+// IsInvInvalid reports whether SubmitFlowStepErrorResponse is InvInvalid.
+func (s SubmitFlowStepErrorResponse) IsInvInvalid() bool {
+	return s.Type == InvInvalidSubmitFlowStepErrorResponse
+}
+
+// IsInvInviterNotAdmin reports whether SubmitFlowStepErrorResponse is InvInviterNotAdmin.
+func (s SubmitFlowStepErrorResponse) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminSubmitFlowStepErrorResponse
+}
+
+// IsInvNotFound reports whether SubmitFlowStepErrorResponse is InvNotFound.
+func (s SubmitFlowStepErrorResponse) IsInvNotFound() bool {
+	return s.Type == InvNotFoundSubmitFlowStepErrorResponse
+}
+
+// IsInvProjectUnclaimed reports whether SubmitFlowStepErrorResponse is InvProjectUnclaimed.
+func (s SubmitFlowStepErrorResponse) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedSubmitFlowStepErrorResponse
 }
 
 // IsNotImplemented reports whether SubmitFlowStepErrorResponse is NotImplemented.
@@ -130503,6 +130740,90 @@ func (s SubmitFlowStepErrorResponse) GetTknInvalid() (v TknInvalid, ok bool) {
 func NewTknInvalidSubmitFlowStepErrorResponse(v TknInvalid) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetTknInvalid(v)
+	return s
+}
+
+// SetInvInvalid sets SubmitFlowStepErrorResponse to InvInvalid.
+func (s *SubmitFlowStepErrorResponse) SetInvInvalid(v InvInvalid) {
+	s.Type = InvInvalidSubmitFlowStepErrorResponse
+	s.InvInvalid = v
+}
+
+// GetInvInvalid returns InvInvalid and true boolean if SubmitFlowStepErrorResponse is InvInvalid.
+func (s SubmitFlowStepErrorResponse) GetInvInvalid() (v InvInvalid, ok bool) {
+	if !s.IsInvInvalid() {
+		return v, false
+	}
+	return s.InvInvalid, true
+}
+
+// NewInvInvalidSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from InvInvalid.
+func NewInvInvalidSubmitFlowStepErrorResponse(v InvInvalid) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetInvInvalid(v)
+	return s
+}
+
+// SetInvInviterNotAdmin sets SubmitFlowStepErrorResponse to InvInviterNotAdmin.
+func (s *SubmitFlowStepErrorResponse) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminSubmitFlowStepErrorResponse
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if SubmitFlowStepErrorResponse is InvInviterNotAdmin.
+func (s SubmitFlowStepErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from InvInviterNotAdmin.
+func NewInvInviterNotAdminSubmitFlowStepErrorResponse(v InvInviterNotAdmin) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+// SetInvNotFound sets SubmitFlowStepErrorResponse to InvNotFound.
+func (s *SubmitFlowStepErrorResponse) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundSubmitFlowStepErrorResponse
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if SubmitFlowStepErrorResponse is InvNotFound.
+func (s SubmitFlowStepErrorResponse) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from InvNotFound.
+func NewInvNotFoundSubmitFlowStepErrorResponse(v InvNotFound) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvProjectUnclaimed sets SubmitFlowStepErrorResponse to InvProjectUnclaimed.
+func (s *SubmitFlowStepErrorResponse) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedSubmitFlowStepErrorResponse
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if SubmitFlowStepErrorResponse is InvProjectUnclaimed.
+func (s SubmitFlowStepErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from InvProjectUnclaimed.
+func NewInvProjectUnclaimedSubmitFlowStepErrorResponse(v InvProjectUnclaimed) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetInvProjectUnclaimed(v)
 	return s
 }
 
@@ -142373,6 +142694,9 @@ type VerifyAuthAttemptChallengeErrorResponse struct {
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
+	InvInviterNotAdmin          InvInviterNotAdmin
+	InvNotFound                 InvNotFound
+	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ReqInvalid                  ReqInvalid
 	Unavailable                 Unavailable
@@ -142400,6 +142724,9 @@ const (
 	AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse            VerifyAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
 	EvtInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "evt.invalid"
 	InternalVerifyAuthAttemptChallengeErrorResponse                    VerifyAuthAttemptChallengeErrorResponseType = "internal"
+	InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse          VerifyAuthAttemptChallengeErrorResponseType = "inv.inviter_not_admin"
+	InvNotFoundVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "inv.not_found"
+	InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse         VerifyAuthAttemptChallengeErrorResponseType = "inv.project_unclaimed"
 	NotImplementedVerifyAuthAttemptChallengeErrorResponse              VerifyAuthAttemptChallengeErrorResponseType = "not_implemented"
 	ReqInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "req.invalid"
 	UnavailableVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "unavailable"
@@ -142460,6 +142787,21 @@ func (s VerifyAuthAttemptChallengeErrorResponse) IsEvtInvalid() bool {
 // IsInternal reports whether VerifyAuthAttemptChallengeErrorResponse is Internal.
 func (s VerifyAuthAttemptChallengeErrorResponse) IsInternal() bool {
 	return s.Type == InternalVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsInvInviterNotAdmin reports whether VerifyAuthAttemptChallengeErrorResponse is InvInviterNotAdmin.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsInvNotFound reports whether VerifyAuthAttemptChallengeErrorResponse is InvNotFound.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsInvNotFound() bool {
+	return s.Type == InvNotFoundVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsInvProjectUnclaimed reports whether VerifyAuthAttemptChallengeErrorResponse is InvProjectUnclaimed.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse
 }
 
 // IsNotImplemented reports whether VerifyAuthAttemptChallengeErrorResponse is NotImplemented.
@@ -142719,6 +143061,69 @@ func (s VerifyAuthAttemptChallengeErrorResponse) GetInternal() (v Internal, ok b
 func NewInternalVerifyAuthAttemptChallengeErrorResponse(v Internal) VerifyAuthAttemptChallengeErrorResponse {
 	var s VerifyAuthAttemptChallengeErrorResponse
 	s.SetInternal(v)
+	return s
+}
+
+// SetInvInviterNotAdmin sets VerifyAuthAttemptChallengeErrorResponse to InvInviterNotAdmin.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if VerifyAuthAttemptChallengeErrorResponse is InvInviterNotAdmin.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from InvInviterNotAdmin.
+func NewInvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse(v InvInviterNotAdmin) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+// SetInvNotFound sets VerifyAuthAttemptChallengeErrorResponse to InvNotFound.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundVerifyAuthAttemptChallengeErrorResponse
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if VerifyAuthAttemptChallengeErrorResponse is InvNotFound.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from InvNotFound.
+func NewInvNotFoundVerifyAuthAttemptChallengeErrorResponse(v InvNotFound) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvProjectUnclaimed sets VerifyAuthAttemptChallengeErrorResponse to InvProjectUnclaimed.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if VerifyAuthAttemptChallengeErrorResponse is InvProjectUnclaimed.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from InvProjectUnclaimed.
+func NewInvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse(v InvProjectUnclaimed) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetInvProjectUnclaimed(v)
 	return s
 }
 

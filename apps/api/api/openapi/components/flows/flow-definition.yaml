@@ -76,7 +76,7 @@ properties:
     minProperties: 1
     propertyNames:
       type: string
-      enum: [ login, register, recovery, profiling, reauth, link_account ]
+      enum: [ login, register, recovery, profiling, reauth, link_account, invite ]
     additionalProperties:
       type: string
     example:

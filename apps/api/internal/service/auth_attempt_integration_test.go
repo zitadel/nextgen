@@ -22,6 +22,7 @@ func newAuthAttemptServiceForIntegration(v2Pool service.StatementPool) service.A
 		service.UserStatementsLookup{Pool: v2Pool},
 		nil,
 		nil,
+		nil,
 	)
 }
 

@@ -1,6 +1,8 @@
 package flowengine
 
 import (
+	"fmt"
+
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
@@ -16,6 +18,7 @@ type onSuccessHandler interface {
 var onSuccessHandlers = map[domain.FlowOnSuccess]onSuccessHandler{
 	domain.FlowOnSuccessCreateUser:        createUserHandler{},
 	domain.FlowOnSuccessCreateUserWithSso: createUserWithSSOHandler{},
+	domain.FlowOnSuccessResetCredential:   resetCredentialHandler{},
 }
 
 // createUserHandler handles create_user: the service creates the user from
@@ -23,12 +26,28 @@ var onSuccessHandlers = map[domain.FlowOnSuccess]onSuccessHandler{
 type createUserHandler struct{}
 
 func (createUserHandler) run(r *Runtime, pc *processCtx, resolved domain.FlowResolvedFields) (StepResult, error) {
+	return r.runOnSuccessHandler(r.userCreater, pc, resolved)
+}
+
+// resetCredentialHandler handles reset_credential: the service sets a
+// password on the resolved invitee and records the password factor.
+// Invite-only until recovery ships.
+type resetCredentialHandler struct{}
+
+func (resetCredentialHandler) run(r *Runtime, pc *processCtx, resolved domain.FlowResolvedFields) (StepResult, error) {
+	return r.runOnSuccessHandler(r.resetCredential, pc, resolved)
+}
+
+func (r *Runtime) runOnSuccessHandler(handler OnSuccessHandler, pc *processCtx, resolved domain.FlowResolvedFields) (StepResult, error) {
+	if handler == nil {
+		return StepResult{}, fmt.Errorf("%w: on_success handler is not wired", domain.ErrFlowIntegrity())
+	}
 	// on_success reads across every visited step, not just the current one.
 	visitedResolved, err := r.resolveVisitedFields(pc)
 	if err != nil {
 		return StepResult{}, err
 	}
-	result, err := r.userCreater.Handle(pc.ctx, OnSuccessInput{
+	result, err := handler.Handle(pc.ctx, OnSuccessInput{
 		GateProofs:    pc.in.GateProofs,
 		ProjectID:     pc.state.ProjectID,
 		UserSchemaURL: pc.state.UserSchemaURL,

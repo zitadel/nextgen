@@ -231,6 +231,13 @@ func (PasswordChallenge) ChallengeCheckType() domain.AuthCheckType {
 	return domain.AuthCheckTypePassword
 }
 
+// InvitationChallenge starts an invitation-redeem ceremony.
+type InvitationChallenge struct{}
+
+func (InvitationChallenge) ChallengeCheckType() domain.AuthCheckType {
+	return domain.AuthCheckTypeInvitation
+}
+
 // PasskeyChallenge carries the raw WebAuthn assertion response bytes.
 // UserSchemaURL is the user schema revision of the flow that asks; empty
 // outside a flow.
@@ -297,6 +304,13 @@ type PasswordProof struct {
 
 func (PasswordProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypePassword }
 
+// InvitationProof carries the plaintext invitation redeem token.
+type InvitationProof struct {
+	Token string
+}
+
+func (InvitationProof) proofCheckType() domain.AuthCheckType { return domain.AuthCheckTypeInvitation }
+
 // PasskeyProof carries the raw WebAuthn assertion response bytes.
 type PasskeyProof struct {
 	AssertionResponse []byte
@@ -345,6 +359,11 @@ type authAttemptService struct {
 	hashers  ProjectHasherResolver
 	// defaultVerifier verifies when a project's hasher cannot be resolved.
 	defaultVerifier crypto.HashVerifier
+	// invitations marks a pending user_activation invitation accepted when
+	// invite passkey enrollment completes. Nil when the caller never wires
+	// invite redeem (unit tests of other proofs). Adminz stays on the
+	// invitation service.
+	invitations *InvitationService
 }
 
 // verifyOnly checks a password without computing a new hash, for a verifier
@@ -361,6 +380,7 @@ func NewAuthAttemptService(
 	users UserLookup,
 	hashers ProjectHasherResolver,
 	defaultVerifier crypto.HashVerifier,
+	invitations *InvitationService,
 ) AuthAttemptService {
 	return &authAttemptService{
 		stmts:           stmts,
@@ -368,6 +388,7 @@ func NewAuthAttemptService(
 		users:           users,
 		hashers:         hashers,
 		defaultVerifier: defaultVerifier,
+		invitations:     invitations,
 	}
 }
 
@@ -841,6 +862,12 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 		}
 		return attempt.SetPasswordChallenge(), nil
 
+	case InvitationChallenge:
+		if err := attempt.PrepareInvitationChallenge(); err != nil {
+			return nil, err
+		}
+		return attempt.SetInvitationChallenge(), nil
+
 	case PasskeyChallenge:
 		userID, err := attempt.PreparePasskeyChallenge()
 		if err != nil {
@@ -966,6 +993,9 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			return userChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
 		}
 		return userChallenge, attempt.SetUserFactor(user), nil, nil
+
+	case InvitationProof:
+		return s.verifyInvitationProof(ctx, attempt, p, challengeID)
 
 	case PasswordProof:
 		passwordChallenge, userFactor, err := attempt.PreparePasswordVerification(challengeID)
@@ -1139,6 +1169,9 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 				if _, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor); err != nil {
 					return err
 				}
+			}
+			if err := s.acceptInvitationOnEnrollment(ctx, stmts, attempt, registrationChallenge); err != nil {
+				return err
 			}
 			return audit.Emit(ctx, stmts, audit.EmitSpec{
 				Type:       domain.EventTypeAuthFactorPasskeyEnrolled,

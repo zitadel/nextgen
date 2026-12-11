@@ -206,6 +206,22 @@ export const de: Locale = {
   "register-passkey.action.passkey_register": "Passkey erstellen",
   "register-passkey.action.skip": "Jetzt überspringen",
 
+  // --- Einladung aktivieren (purpose=invite) ---
+  "invite.title": "Konto aktivieren",
+  "invite.description": "Öffne deine Einladung, um fortzufahren",
+  "invite.field.invitation": "Einladung",
+  "invite.action.continue": "Weiter",
+
+  "invite-password.title": "Passwort erstellen",
+  "invite-password.description": "Wähle ein sicheres Passwort für dein Konto",
+  "invite-password.field.password": "Passwort",
+  "invite-password.action.submit": "Konto aktivieren",
+
+  "invite-passkey.title": "Konto einrichten",
+  "invite-passkey.description": "Erstelle einen Passkey oder fahre mit einem Passwort fort",
+  "invite-passkey.action.passkey": "Passkey einrichten",
+  "invite-passkey.action.password": "Stattdessen Passwort verwenden",
+
   // --- Passwort-Wiederherstellung ---
   "recover.title": "E-Mail prüfen",
   "recover.description":
@@ -299,6 +315,7 @@ export const de: Locale = {
   "error.password_incorrect": "Falsches Passwort.",
   "error.email_exists": "Ein Konto mit dieser E-Mail-Adresse existiert bereits.",
   "error.invalid_credentials": "Falsches Passwort.",
+  "error.invalid_invitation": "Diese Einladung ist ungültig oder abgelaufen.",
   "error.required": "Dieses Feld ist erforderlich.",
 
   // --- Generische Feldregel-Fallbacks ({0} = Feldbezeichnung) ---

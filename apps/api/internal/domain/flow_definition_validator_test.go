@@ -708,7 +708,7 @@ func TestValidateFlowDefinition(t *testing.T) {
 					Name:          "login",
 					SchemaVersion: "1.0.0",
 					UserSchema:    "https://tenant.com/schemas/my-user.json",
-					Purposes:      map[domain.FlowDefinitionPurpose]string{6: "step_1"},
+					Purposes:      map[domain.FlowDefinitionPurpose]string{99: "step_1"},
 					Audience: domain.FlowDefinitionAudience{
 						AppIDs:  []string{"app1"},
 						TeamIDs: []string{"team1"},
@@ -731,7 +731,7 @@ func TestValidateFlowDefinition(t *testing.T) {
 					},
 				},
 			},
-			wantErr: domain.ErrFlowDefinitionInvalid(`'FlowDefinitionPurpose(6)' is not a valid purpose`, nil),
+			wantErr: domain.ErrFlowDefinitionInvalid(`'FlowDefinitionPurpose(99)' is not a valid purpose`, nil),
 		},
 		{
 			name: "invalid flow with no entry step",
@@ -1361,6 +1361,49 @@ func TestValidator_SSOOutcomeRejectsPurposeAndAction(t *testing.T) {
 }
 
 // ---- on_success manifest cross-check ----
+
+// reset_credential requires an invitation proof upstream (invite-only).
+func TestValidator_Requires_ResetCredentialNeedsInvitationUpstream(t *testing.T) {
+	schema := mustSchema(t, userSchemaIDAndPassword)
+	resetCredential := domain.FlowOnSuccessResetCredential
+	def := domain.FlowDefinition{
+		ProjectID:     "p",
+		Name:          "missing-invitation",
+		SchemaVersion: "1.0.0",
+		UserSchema:    "https://tenant.com/schemas/idpw-user.json",
+		Purposes: map[domain.FlowDefinitionPurpose]string{
+			domain.FlowDefinitionPurposeLogin:  "identify",
+			domain.FlowDefinitionPurposeInvite: "set-password",
+		},
+		Steps: []domain.FlowDefinitionStep{
+			{
+				Name:   "identify",
+				Fields: []domain.Field{"email"},
+				Actions: []domain.FlowStepAction{
+					{Name: "submit", Kind: domain.FlowActionKindSubmit, Primary: true},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					"submit": {Target: "done"},
+				},
+			},
+			{
+				Name:      "set-password",
+				Fields:    []domain.Field{"x-auth-methods#password"},
+				OnSuccess: &resetCredential,
+				Actions: []domain.FlowStepAction{
+					{Name: "submit", Kind: domain.FlowActionKindSubmit, Primary: true},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					"submit": {Target: "done"},
+				},
+			},
+			{Name: "done", Complete: gu.Ptr(domain.FlowStepCompleteShow)},
+		},
+	}
+	_, err := domain.ValidateFlowDefinition(schema, def)
+	require.Error(t, err)
+	assert.Contains(t, errorDetails(t, err), "invitation")
+}
 
 // create_user must have password collected somewhere upstream.
 func TestValidator_Manifest_CreateUserRequiresPasswordUpstream(t *testing.T) {

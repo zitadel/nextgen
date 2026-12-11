@@ -279,7 +279,7 @@ describe("auth-method password disable", () => {
             command: "auth-method:password:disable",
             source: "",
             code: "E_VALIDATION",
-            message: `Disabling password in ${SCHEMA_FILE} would break a login flow that still uses it:\n  - ${FLOW_FILE}: step "password" collects password\n    Left with no field or sign-in method. Targeted by identifier.submit, register.user_already_exists.\n  - ${FLOW_FILE}: step "register-password" collects password\n    Left with no field or sign-in method. Targeted by register.submit.`,
+            message: `Disabling password in ${SCHEMA_FILE} would break a login flow that still uses it:\n  - ${FLOW_FILE}: step "password" collects password\n    Left with no field or sign-in method. Targeted by identifier.submit, register.user_already_exists.\n  - ${FLOW_FILE}: step "register-password" collects password\n    Left with no field or sign-in method. Targeted by register.submit.\n  - ${FLOW_FILE}: step "invite-password" collects password\n    Left with no field or sign-in method. Targeted by invite.submit.`,
             hint: `Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. Delete a step left with no field or sign-in method: retarget the transitions listed for it. ${expectedPublicCliCommand("deploy --dry-run")} checks the edited flow; then run the command again.`,
             next_commands: [
               expectedPublicCliCommand(
@@ -302,6 +302,13 @@ describe("auth-method password disable", () => {
                     'step "register-password": "password" is not an enabled authentication method',
                   step: "register-password",
                 },
+                {
+                  path: FLOW_FILE,
+                  rule: "schema/fields-resolve",
+                  message:
+                    'step "invite-password": "password" is not an enabled authentication method',
+                  step: "invite-password",
+                },
               ],
               steps: [
                 {
@@ -321,6 +328,13 @@ describe("auth-method password disable", () => {
                   keeps: [],
                   entry_for: [],
                   targeted_by: [{ step: "register", transition: "submit" }],
+                },
+                {
+                  path: FLOW_FILE,
+                  step: "invite-password",
+                  keeps: [],
+                  entry_for: [],
+                  targeted_by: [{ step: "invite", transition: "submit" }],
                 },
               ],
             },

@@ -8,11 +8,11 @@ import (
 	"strings"
 )
 
-const _FlowDefinitionPurposeName = "loginregisterrecoveryprofilingreauthlink_account"
+const _FlowDefinitionPurposeName = "loginregisterrecoveryprofilingreauthlink_accountinvite"
 
-var _FlowDefinitionPurposeIndex = [...]uint8{0, 5, 13, 21, 30, 36, 48}
+var _FlowDefinitionPurposeIndex = [...]uint8{0, 5, 13, 21, 30, 36, 48, 54}
 
-const _FlowDefinitionPurposeLowerName = "loginregisterrecoveryprofilingreauthlink_account"
+const _FlowDefinitionPurposeLowerName = "loginregisterrecoveryprofilingreauthlink_accountinvite"
 
 func (i FlowDefinitionPurpose) String() string {
 	if i >= FlowDefinitionPurpose(len(_FlowDefinitionPurposeIndex)-1) {
@@ -31,9 +31,10 @@ func _FlowDefinitionPurposeNoOp() {
 	_ = x[FlowDefinitionPurposeProfiling-(3)]
 	_ = x[FlowDefinitionPurposeReauth-(4)]
 	_ = x[FlowDefinitionPurposeLinkAccount-(5)]
+	_ = x[FlowDefinitionPurposeInvite-(6)]
 }
 
-var _FlowDefinitionPurposeValues = []FlowDefinitionPurpose{FlowDefinitionPurposeLogin, FlowDefinitionPurposeRegister, FlowDefinitionPurposeRecovery, FlowDefinitionPurposeProfiling, FlowDefinitionPurposeReauth, FlowDefinitionPurposeLinkAccount}
+var _FlowDefinitionPurposeValues = []FlowDefinitionPurpose{FlowDefinitionPurposeLogin, FlowDefinitionPurposeRegister, FlowDefinitionPurposeRecovery, FlowDefinitionPurposeProfiling, FlowDefinitionPurposeReauth, FlowDefinitionPurposeLinkAccount, FlowDefinitionPurposeInvite}
 
 var _FlowDefinitionPurposeNameToValueMap = map[string]FlowDefinitionPurpose{
 	_FlowDefinitionPurposeName[0:5]:        FlowDefinitionPurposeLogin,
@@ -48,6 +49,8 @@ var _FlowDefinitionPurposeNameToValueMap = map[string]FlowDefinitionPurpose{
 	_FlowDefinitionPurposeLowerName[30:36]: FlowDefinitionPurposeReauth,
 	_FlowDefinitionPurposeName[36:48]:      FlowDefinitionPurposeLinkAccount,
 	_FlowDefinitionPurposeLowerName[36:48]: FlowDefinitionPurposeLinkAccount,
+	_FlowDefinitionPurposeName[48:54]:      FlowDefinitionPurposeInvite,
+	_FlowDefinitionPurposeLowerName[48:54]: FlowDefinitionPurposeInvite,
 }
 
 var _FlowDefinitionPurposeNames = []string{
@@ -57,6 +60,7 @@ var _FlowDefinitionPurposeNames = []string{
 	_FlowDefinitionPurposeName[21:30],
 	_FlowDefinitionPurposeName[30:36],
 	_FlowDefinitionPurposeName[36:48],
+	_FlowDefinitionPurposeName[48:54],
 }
 
 // FlowDefinitionPurposeString retrieves an enum value from the enum constants string name.

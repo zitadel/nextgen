@@ -33757,6 +33757,54 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) encodeFields(e *jx.Encoder
 				}
 			}
 		}
+	case InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvNotFoundCompleteUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedCompleteUserPasskeyRegistrationErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -33973,6 +34021,15 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 				case "internal":
 					s.Type = InternalCompleteUserPasskeyRegistrationErrorResponse
 					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse
+					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
+					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedCompleteUserPasskeyRegistrationErrorResponse
 					found = true
@@ -34055,6 +34112,18 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 		}
 	case InternalCompleteUserPasskeyRegistrationErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundCompleteUserPasskeyRegistrationErrorResponse:
+		if err := s.InvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedCompleteUserPasskeyRegistrationErrorResponse:
@@ -39221,6 +39290,8 @@ func (s *CreateFlowRequestPurpose) Decode(d *jx.Decoder) error {
 		*s = CreateFlowRequestPurposeReauth
 	case CreateFlowRequestPurposeLinkAccount:
 		*s = CreateFlowRequestPurposeLinkAccount
+	case CreateFlowRequestPurposeInvite:
+		*s = CreateFlowRequestPurposeInvite
 	default:
 		*s = CreateFlowRequestPurpose(v)
 	}
@@ -72406,6 +72477,8 @@ func (s *FlowDefinitionStepOnSuccess) Decode(d *jx.Decoder) error {
 		*s = FlowDefinitionStepOnSuccessCreateUser
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
 		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
+	case FlowDefinitionStepOnSuccessResetCredential:
+		*s = FlowDefinitionStepOnSuccessResetCredential
 	default:
 		*s = FlowDefinitionStepOnSuccess(v)
 	}
@@ -72645,6 +72718,8 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) Decode(d *jx.Decoder) error {
 		*s = FlowDefinitionStepTransitionsItemPurposeReauth
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
 		*s = FlowDefinitionStepTransitionsItemPurposeLinkAccount
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
+		*s = FlowDefinitionStepTransitionsItemPurposeInvite
 	default:
 		*s = FlowDefinitionStepTransitionsItemPurpose(v)
 	}
@@ -77238,6 +77313,8 @@ func (s *FlowStepPurpose) Decode(d *jx.Decoder) error {
 		*s = FlowStepPurposeReauth
 	case FlowStepPurposeLinkAccount:
 		*s = FlowStepPurposeLinkAccount
+	case FlowStepPurposeInvite:
+		*s = FlowStepPurposeInvite
 	default:
 		*s = FlowStepPurpose(v)
 	}
@@ -84872,6 +84949,54 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvInvalidGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.invalid")
+		{
+			s := s.InvInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvInviterNotAdminGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvProjectUnclaimedGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -85256,6 +85381,15 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "tkn.invalid":
 					s.Type = TknInvalidGetFlowStepErrorResponse
 					found = true
+				case "inv.invalid":
+					s.Type = InvInvalidGetFlowStepErrorResponse
+					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminGetFlowStepErrorResponse
+					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedGetFlowStepErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedGetFlowStepErrorResponse
 					found = true
@@ -85452,6 +85586,18 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case TknInvalidGetFlowStepErrorResponse:
 		if err := s.TknInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InvInvalidGetFlowStepErrorResponse:
+		if err := s.InvInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InvInviterNotAdminGetFlowStepErrorResponse:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	case InvProjectUnclaimedGetFlowStepErrorResponse:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedGetFlowStepErrorResponse:
@@ -190391,6 +190537,70 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvInvalidSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.invalid")
+		{
+			s := s.InvInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvInviterNotAdminSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvNotFoundSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvProjectUnclaimedSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedSubmitFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -190810,6 +191020,18 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "tkn.invalid":
 					s.Type = TknInvalidSubmitFlowStepErrorResponse
 					found = true
+				case "inv.invalid":
+					s.Type = InvInvalidSubmitFlowStepErrorResponse
+					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminSubmitFlowStepErrorResponse
+					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundSubmitFlowStepErrorResponse
+					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedSubmitFlowStepErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedSubmitFlowStepErrorResponse
 					found = true
@@ -191016,6 +191238,22 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case TknInvalidSubmitFlowStepErrorResponse:
 		if err := s.TknInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InvInvalidSubmitFlowStepErrorResponse:
+		if err := s.InvInvalid.Decode(d); err != nil {
+			return err
+		}
+	case InvInviterNotAdminSubmitFlowStepErrorResponse:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundSubmitFlowStepErrorResponse:
+		if err := s.InvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvProjectUnclaimedSubmitFlowStepErrorResponse:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedSubmitFlowStepErrorResponse:
@@ -210928,6 +211166,54 @@ func (s VerifyAuthAttemptChallengeErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvNotFoundVerifyAuthAttemptChallengeErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedVerifyAuthAttemptChallengeErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -211144,6 +211430,15 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 				case "internal":
 					s.Type = InternalVerifyAuthAttemptChallengeErrorResponse
 					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse
+					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundVerifyAuthAttemptChallengeErrorResponse
+					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedVerifyAuthAttemptChallengeErrorResponse
 					found = true
@@ -211226,6 +211521,18 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InternalVerifyAuthAttemptChallengeErrorResponse:
 		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundVerifyAuthAttemptChallengeErrorResponse:
+		if err := s.InvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedVerifyAuthAttemptChallengeErrorResponse:

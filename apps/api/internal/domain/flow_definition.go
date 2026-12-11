@@ -22,6 +22,7 @@ const (
 	FlowDefinitionPurposeProfiling
 	FlowDefinitionPurposeReauth
 	FlowDefinitionPurposeLinkAccount
+	FlowDefinitionPurposeInvite
 )
 
 // FlowOnSuccess names the server-side mutation that runs after a
@@ -37,6 +38,10 @@ const (
 	// external provider returned, with the values the step collected, and
 	// links the identity to it.
 	FlowOnSuccessCreateUserWithSso
+	// FlowOnSuccessResetCredential sets a password on the resolved user and
+	// records the password factor on the attempt. Invite-only today: recovery
+	// is not shipped, so publish-time Requires demand an upstream invitation.
+	FlowOnSuccessResetCredential
 )
 
 // FlowStepComplete classifies a terminal step. The frontend uses this
@@ -261,6 +266,11 @@ const AuthMethodPrefix = SchemaAnnotationAuthMethods + "#"
 
 // AuthMethodPassword is the `x-auth-methods` entry of the password.
 const AuthMethodPassword = "password"
+
+// AuthMethodInvitation is the reserved field that collects an invitation
+// redeem token. It is not a schema auth method; the field resolver always
+// attaches [FlowFieldChallengeInvitation] when this name is declared.
+const AuthMethodInvitation = "invitation"
 
 // Field carries the raw field name from a flow-definition step.
 type Field string

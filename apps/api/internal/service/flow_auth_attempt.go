@@ -116,6 +116,27 @@ func (a *FlowAuthAttempts) SubmitPassword(ctx context.Context, in flowengine.Sub
 	return err
 }
 
+func (a *FlowAuthAttempts) SubmitInvitation(ctx context.Context, in flowengine.SubmitInvitationInput) (string, error) {
+	challengeID, err := a.issueChallengeID(ctx, in.ProjectID, in.AttemptID, InvitationChallenge{}, domain.AuthCheckTypeInvitation)
+	if err != nil {
+		return "", err
+	}
+	attempt, err := a.attempts.VerifyProof(ctx, VerifyProofInput{
+		ProjectID:   in.ProjectID,
+		AttemptID:   in.AttemptID,
+		ChallengeID: challengeID,
+		Proof:       InvitationProof{Token: in.Token},
+	})
+	if err != nil {
+		return "", err
+	}
+	factor, ok := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
+	if !ok {
+		return "", fmt.Errorf("flow auth attempts: user factor missing after invitation redeem")
+	}
+	return factor.UserID, nil
+}
+
 func (a *FlowAuthAttempts) issueChallengeID(ctx context.Context, projectID, attemptID string, challenge Challenge, typ domain.AuthCheckType) (string, error) {
 	attempt, err := a.attempts.IssueChallenge(ctx, IssueChallengeInput{
 		ProjectID: projectID,

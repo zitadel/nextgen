@@ -31,6 +31,7 @@ func (h *Harness) EnsureFlowService(t testing.TB) service.FlowService {
 			Passwords:      h.EnsurePasswordPolicy(t),
 			Protection:     protection,
 			HTTPClient:     h.EnsureHttpClient(t),
+			Invitations:    h.EnsureInvitationService(t),
 		})
 		h.flowService.value = service.NewFlowService(
 			h.EnsureServiceDB(t),

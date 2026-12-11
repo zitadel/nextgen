@@ -401,9 +401,13 @@ func sessionWithTokenToAPI(ctx context.Context, session *domain.Session, encrypt
 }
 
 func sessionToAPI(session *domain.Session) *api.SessionResponse {
-	factors := make([]api.CompletedFactor, len(session.Factors))
-	for i, factor := range session.Factors {
-		factors[i] = factorToAPI(factor)
+	factors := make([]api.CompletedFactor, 0, len(session.Factors))
+	for _, factor := range session.Factors {
+		// Skip attempt-only proofs (e.g. invitation) that have no FactorMethod.
+		if checkTypeToAPI(factor.Type()) == "" {
+			continue
+		}
+		factors = append(factors, factorToAPI(factor))
 	}
 	resp := &api.SessionResponse{
 		SessionID:       api.SessionID(session.ID),

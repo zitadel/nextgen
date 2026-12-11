@@ -7,10 +7,81 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
+
+// AcceptUserActivation marks a pending user_activation invitation accepted
+// inside the caller's write transaction. Password reset_credential and
+// passkey enrollment both use this completer so accept authority, journey
+// correlation, and the accepted event stay in one place.
+func (s *InvitationService) AcceptUserActivation(
+	ctx context.Context,
+	stmts AllStatements,
+	projectID, invitationID, userID string,
+) (err error) {
+	ctx, end := startSpan(ctx, "InvitationService.AcceptUserActivation")
+	defer end(&err)
+
+	entity, err := stmts.GetInvitationByID(ctx, projectID, invitationID)
+	if err != nil {
+		return fmt.Errorf("accept user activation: load: %w", notPendingOnMiss(err))
+	}
+	audit.JoinCorrelation(ctx, entity.JourneyID)
+	if entity.Type != domain.InvitationTypeUserActivation {
+		return domain.ErrInvitationInvalid().WithDetails("invitation is not a user_activation invite")
+	}
+	if entity.UserActivation == nil || entity.UserActivation.UserID != userID {
+		return domain.ErrInvitationInvalid().WithDetails("invitation is not bound to this user")
+	}
+	if entity.Status == domain.InvitationStatusAccepted {
+		// Idempotent: password accept then passkey enrollment both call this.
+		return nil
+	}
+	if err := ensureInvitationAcceptAuthority(ctx, stmts, s.platformProjectID, s.projectRole, entity); err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	accepted, err := stmts.ChangeInvitationStatus(ctx, projectID, invitationID, domain.InvitationStatusAccepted, userID, now)
+	if err != nil {
+		return fmt.Errorf("accept user activation: %w", notPendingOnMiss(err))
+	}
+	return emitInvitationAccepted(ctx, stmts, accepted, userID)
+}
+
+// acceptUserActivationAction runs [InvitationService.AcceptUserActivation]
+// as a [UserAction]. It holds the service (not a bare func) so
+// gen_openapi_errors can follow the call into accept authority.
+type acceptUserActivationAction struct {
+	svc          *InvitationService
+	projectID    string
+	invitationID string
+	userID       string
+}
+
+// NewAcceptUserActivationAction builds the UserAction reset_credential runs
+// after setting the invitee's password.
+func NewAcceptUserActivationAction(svc *InvitationService, projectID, invitationID, userID string) UserAction {
+	return &acceptUserActivationAction{
+		svc:          svc,
+		projectID:    projectID,
+		invitationID: invitationID,
+		userID:       userID,
+	}
+}
+
+func (a *acceptUserActivationAction) Prepare(context.Context) error { return nil }
+
+func (a *acceptUserActivationAction) Apply(ctx context.Context, stmts AllStatements) error {
+	if a.svc == nil {
+		return domain.ErrInternal(fmt.Errorf("accept user activation: not configured"))
+	}
+	return a.svc.AcceptUserActivation(ctx, stmts, a.projectID, a.invitationID, a.userID)
+}
+
+var _ UserAction = (*acceptUserActivationAction)(nil)
 
 // activationLoginURL loads the project and returns its validated
 // invitation_login_url. Fail-fast before the create transaction; eligibility

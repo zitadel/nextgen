@@ -11,6 +11,26 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
+// TestChecksToAPI_SkipsInvitation pins that attempt-scoped invitation proofs
+// never reach the wire with an empty FactorMethod / ChallengeMethod.
+func TestChecksToAPI_SkipsInvitation(t *testing.T) {
+	t.Parallel()
+	invFactor := &domain.AuthFactorInvitation{InvitationID: "inv_1"}
+	invFactor.SetLastVerifiedAt(time.Now())
+	checks := []domain.AuthCheck{
+		domain.SetAuthFactorPassword(time.Now()),
+		invFactor,
+		domain.SetAuthChallengeInvitation("ch-inv", time.Now(), time.Time{}, 0),
+	}
+
+	factors, challenges := checksToAPI(checks)
+	require.Len(t, factors, 1)
+	assert.Empty(t, challenges)
+	assert.Equal(t, checkTypeToAPI(domain.AuthCheckTypePassword), factors[0].Method)
+	assert.Empty(t, checkTypeToAPI(domain.AuthCheckTypeInvitation))
+	assert.Empty(t, checkTypeToChallengeMethod(domain.AuthCheckTypeInvitation))
+}
+
 // TestChecksToAPI_SkipsSSOCallback pins that the SSO state record never
 // reaches the wire. It holds by construction, because the record is neither an
 // AuthFactor nor an AuthChallenge, and there is no wire method for it.

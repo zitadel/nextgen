@@ -20,6 +20,7 @@ func (h *Harness) EnsureAuthAttemptService(t testing.TB) service.AuthAttemptServ
 			service.UserStatementsLookup{Pool: h.EnsureServiceDB(t)},
 			h.EnsureProjectHashers(t),
 			h.ensureHasher(t),
+			h.EnsureInvitationService(t),
 		)
 	}
 	return h.authAttemptService.value

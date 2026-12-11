@@ -4,7 +4,8 @@
   "user_schema": "human-user",
   "purposes": {
     "login": "identifier",
-    "register": "register"
+    "register": "register",
+    "invite": "invite"
   },
   "steps": [
     {
@@ -141,6 +142,45 @@
         },
         "user_already_exists": {
           "target": "sso-conflict"
+        }
+      }
+    },
+    {
+      "name": "invite",
+      "fields": [
+        "x-auth-methods#invitation"
+      ],
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "invite.action.continue"
+        }
+      ],
+      "transitions": {
+        "submit": {
+          "target": "invite-password"
+        }
+      }
+    },
+    {
+      "name": "invite-password",
+      "fields": [
+        "x-auth-methods#password"
+      ],
+      "actions": [
+        {
+          "name": "submit",
+          "kind": "submit",
+          "primary": true,
+          "text_key": "invite-password.action.submit"
+        }
+      ],
+      "on_success": "reset_credential",
+      "transitions": {
+        "submit": {
+          "target": "done"
         }
       }
     },

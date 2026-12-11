@@ -93,7 +93,7 @@ get:
       description: Only flow definitions with this purpose, for example `login`.
       schema:
         type: string
-        enum: [ login, register, recovery, profiling, reauth, link_account ]
+        enum: [ login, register, recovery, profiling, reauth, link_account, invite ]
     - name: name
       in: query
       required: false

@@ -328,13 +328,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	keyService := service.NewKeyService(serviceDBPool, *masterKey, crypterCache, signingKeyCache, publicSigningKeyCache)
 
 	projectHashers := service.NewProjectHasherResolver(serviceDBPool, hasherFactory)
-	authAttemptSvc := service.NewAuthAttemptService(
-		serviceDBPool,
-		sessionResolver,
-		userLookup,
-		projectHashers,
-		passwordHasher,
-	)
 	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
 		serviceDBPool,
@@ -368,7 +361,17 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
+	// InvitationService owns accept adminz; auth attempts and reset_credential
+	// call its AcceptUserActivation completer instead of holding ProjectRoleCheck.
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
+	authAttemptSvc := service.NewAuthAttemptService(
+		serviceDBPool,
+		sessionResolver,
+		userLookup,
+		projectHashers,
+		passwordHasher,
+		invitationService,
+	)
 	brandingService := service.NewBrandingService(serviceDBPool)
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
 	variableService := service.NewVariableService(serviceDBPool, keyService)
@@ -538,6 +541,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Passwords:      passwordPolicy,
 		Protection:     signupProtection,
 		HTTPClient:     egressClient,
+		Invitations:    invitationService,
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 

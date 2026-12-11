@@ -15,6 +15,10 @@ const (
 	AuthCheckTypePasskeyRegistration
 	AuthCheckTypeSSOCallback
 	AuthCheckTypeSSO
+	// AuthCheckTypeInvitation redeems a pending invitation token and pins
+	// the invited user. It is not credential-class: completing the attempt
+	// still requires establishing a password or passkey (ADR 086).
+	AuthCheckTypeInvitation
 )
 
 // Class returns the factor class a check type competes in. Passkey
