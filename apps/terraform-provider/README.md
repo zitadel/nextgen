@@ -6,6 +6,22 @@ releases and deployments they serve, and their users, teams, grants and variable
 Versions 0.x carry the version of the Zitadel release they ship with. Zitadel v4 and earlier use version 3 of the
 provider, from [zitadel/terraform-provider-zitadel](https://github.com/zitadel/terraform-provider-zitadel).
 
+## Versions
+
+The provider is published as `zitadel/zitadel`, the registry address the provider for Zitadel v4 and earlier already
+holds versions 1.0.0 to 3.x under. So the provider's version follows the product's with its major raised by 4:
+
+| Zitadel | Provider |
+| --- | --- |
+| 0.x.y (preview) | 0.x.y |
+| 1.x.y (GA, [ADR 074](../../docs/adrs/074-preview-releases-on-0x.md)) | 5.x.y |
+| 2.x.y | 6.x.y |
+
+Minor and patch stay the product's, and the major matches the Go client's module path (`go.zitadel.com/zitadel/v5`
+at 1.x). 4.x is never published, so it is not mistaken for the provider of Zitadel v4. Terraform orders 0.x below the
+old provider's 3.x, so a configuration on 0.x pins it (`~> 0.11`); from 5.0.0 on, the newest version is this
+provider's again.
+
 | Resource | What it manages |
 | --- | --- |
 | `zitadel_project` | A project: the boundary of a product's users, sessions and configuration |

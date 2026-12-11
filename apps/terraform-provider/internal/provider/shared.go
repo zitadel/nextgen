@@ -39,9 +39,11 @@ func configuredProviderData(data any, diags *diag.Diagnostics) *providerData {
 // cannot do, so it replaces the resource.
 func projectIDAttribute() schema.StringAttribute {
 	return schema.StringAttribute{
-		MarkdownDescription: "The project the resource belongs to. Defaults to the provider's `project_id`.",
-		Optional:            true,
-		Computed:            true,
+		MarkdownDescription: "The project the resource belongs to. Defaults to the provider's `project_id` when the " +
+			"resource is created. A later change of the provider's `project_id` does not move the resource: " +
+			"the plan fails and asks for the resource's own `project_id`.",
+		Optional: true,
+		Computed: true,
 		PlanModifiers: []planmodifier.String{
 			stringplanmodifier.RequiresReplace(),
 			stringplanmodifier.UseStateForUnknown(),
@@ -107,9 +109,14 @@ func (d *providerData) objectGone(ctx context.Context, projectID string, err err
 }
 
 // planDefaultProjectID plans the provider's project_id for a resource whose
-// configuration sets none, so that changing the provider's project_id moves
-// the resource, by replacing it, as it moves the resources created after the
-// change.
+// configuration sets none.
+//
+// A resource that already exists keeps its project: when the provider's
+// project_id changed since it was created, the plan fails rather than moving
+// the resource, which would replace it and delete it, with its data, in the
+// project it is in. Pointing the provider, or ZITADEL_PROJECT_ID, at another
+// project must not delete a project's users. To move the resource, set its own
+// project_id.
 func (d *providerData) planDefaultProjectID(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if d == nil || d.projectID == "" || req.Plan.Raw.IsNull() {
 		return
@@ -120,10 +127,22 @@ func (d *providerData) planDefaultProjectID(ctx context.Context, req resource.Mo
 	if resp.Diagnostics.HasError() || !configured.IsNull() || planned.ValueString() == d.projectID {
 		return
 	}
-	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("project_id"), d.projectID)...)
-	if !req.State.Raw.IsNull() {
-		resp.RequiresReplace = append(resp.RequiresReplace, path.Root("project_id"))
+	if req.State.Raw.IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("project_id"), d.projectID)...)
+		return
 	}
+	var current types.String
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("project_id"), &current)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.AddAttributeError(path.Root("project_id"), "The provider's project_id changed",
+		fmt.Sprintf("This resource is in project %s, and the provider's project_id is now %s. Moving it would "+
+			"replace it: delete it in %s and create it again in %s. It is not moved by the provider's project_id.\n\n"+
+			"To keep it where it is, set project_id = %q on the resource. To move it, set project_id = %q on the "+
+			"resource. To stop managing it, remove it from the state with `terraform state rm`.",
+			current.ValueString(), d.projectID, current.ValueString(), d.projectID,
+			current.ValueString(), d.projectID))
 }
 
 // noSurroundingSpace refuses a value that starts or ends with whitespace,

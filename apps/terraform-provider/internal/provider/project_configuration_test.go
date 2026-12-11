@@ -4,10 +4,14 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"go.zitadel.com/zitadel/v5/api"
 )
 
@@ -192,6 +196,23 @@ data "zitadel_project" "this" {
 					resource.TestCheckResourceAttr("zitadel_deployment.primary", "status", "live"),
 					resource.TestCheckResourceAttr("zitadel_deployment.primary", "targets.#", "2"),
 				),
+			},
+			{
+				// A changed message builds no new release: the deployment and
+				// the user that reference the release plan no change.
+				Config: strings.Replace(config("operations", "Ada"), `message          = "acceptance test"`,
+					`message          = "only the message changed"`, 1),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("zitadel_release.this", plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue("zitadel_release.this", tfjsonpath.New("id"),
+							knownvalue.StringFunc(func(string) error { return nil })),
+						plancheck.ExpectResourceAction("zitadel_deployment.primary", plancheck.ResourceActionNoop),
+						plancheck.ExpectResourceAction("zitadel_user.ada", plancheck.ResourceActionNoop),
+					},
+				},
+				Check: resource.TestCheckResourceAttrPair("zitadel_deployment.primary", "release_id",
+					"zitadel_release.this", "id"),
 			},
 			{
 				ResourceName:                         "zitadel_project_origin.app",

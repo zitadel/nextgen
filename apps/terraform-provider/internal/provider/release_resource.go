@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -76,7 +77,8 @@ func (r *releaseResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"The release is built in one transaction. Each document is compared with the project's newest " +
 			"revision of the same handle: unchanged content reuses that revision, changed content allocates a " +
 			"new one. A release with the same content as one the project already holds is that release, so " +
-			"changing only `message`, `git_sha` or `git_dirty` builds no new release.\n\n" +
+			"changing only `message`, `git_sha` or `git_dirty` builds no new release: the release keeps the " +
+			"`message` it was built with, and its `id` and `revision_ids` do not change.\n\n" +
 			"Documents reference each other by handle: a flow's `user_schema` names a schema by its `objectType`, " +
 			"and a flow step's `sso_providers` names IdPs by `slug`. A handle the release does not carry resolves " +
 			"to the project's newest revision of it. A document references a `zitadel_variable` as " +
@@ -155,8 +157,72 @@ func (r *releaseResource) Configure(_ context.Context, req resource.ConfigureReq
 	r.data = configuredProviderData(req.ProviderData, &resp.Diagnostics)
 }
 
+// ModifyPlan keeps the release in state when only message, git_sha or
+// git_dirty changed: the documents build the same release, so its id and
+// revision_ids stay known, and the deployments and users that reference them
+// plan no change.
 func (r *releaseResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	r.data.planDefaultProjectID(ctx, req, resp)
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() || resp.Diagnostics.HasError() {
+		return
+	}
+	var plan, state releaseResourceModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() || !state.sameDocuments(&plan) {
+		return
+	}
+	plan.keepBuilt(&state)
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+// sameDocuments reports whether m and o hold the same documents, as JSON
+// values, for the same project, so that they build the same release. An
+// imported release has no documents in state, so it is the same only for a
+// configuration with none.
+func (m *releaseResourceModel) sameDocuments(o *releaseResourceModel) bool {
+	if m.ID.IsNull() || m.ID.IsUnknown() || !m.ProjectID.Equal(o.ProjectID) {
+		return false
+	}
+	lists := [][2]types.List{
+		{m.Schemas, o.Schemas}, {m.FlowDefinitions, o.FlowDefinitions}, {m.IDPs, o.IDPs},
+		{m.Applications, o.Applications}, {m.Policies, o.Policies},
+	}
+	for _, l := range lists {
+		a, b := l[0], l[1]
+		if a.IsUnknown() || b.IsUnknown() || a.IsNull() != b.IsNull() || len(a.Elements()) != len(b.Elements()) {
+			return false
+		}
+		for i := range a.Elements() {
+			x, okX := a.Elements()[i].(jsontypes.Normalized)
+			y, okY := b.Elements()[i].(jsontypes.Normalized)
+			if !okX || !okY || !sameJSON(x, y) {
+				return false
+			}
+		}
+	}
+	return sameJSON(m.Branding, o.Branding) && sameJSON(m.OAuth, o.OAuth)
+}
+
+// sameJSON reports whether a and b are both null, or the same JSON value.
+func sameJSON(a, b jsontypes.Normalized) bool {
+	if a.IsUnknown() || b.IsUnknown() || a.IsNull() != b.IsNull() {
+		return false
+	}
+	if a.IsNull() {
+		return true
+	}
+	var x, y any
+	if json.Unmarshal([]byte(a.ValueString()), &x) != nil || json.Unmarshal([]byte(b.ValueString()), &y) != nil {
+		return false
+	}
+	return reflect.DeepEqual(x, y)
+}
+
+// keepBuilt sets the attributes the API computed for the release in built.
+func (m *releaseResourceModel) keepBuilt(built *releaseResourceModel) {
+	m.ID, m.ContentHash, m.CreatedAt = built.ID, built.ContentHash, built.CreatedAt
+	m.Revoked, m.Pointers, m.RevisionIDs = built.Revoked, built.Pointers, built.RevisionIDs
 }
 
 func (r *releaseResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -175,11 +241,20 @@ func (r *releaseResource) Create(ctx context.Context, req resource.CreateRequest
 }
 
 // Update builds a new release: a release is immutable, and a changed
-// document is another release.
+// document is another release. When only message, git_sha or git_dirty
+// changed, the release in state stays: building it again would build the
+// same release, or, when it resolved a handle it does not carry and the
+// project has a newer revision of it since, another one than the plan shows.
 func (r *releaseResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan releaseResourceModel
+	var plan, state releaseResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	if state.sameDocuments(&plan) {
+		plan.keepBuilt(&state)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		return
 	}
 	r.build(ctx, &plan, &resp.Diagnostics)

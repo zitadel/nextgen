@@ -44,6 +44,18 @@ func TestTokenIsPersonal(t *testing.T) {
 			wantCalls: 1,
 		},
 		{
+			name:  "a personal access token that was revoked",
+			token: "zpat_revoked", status: http.StatusUnauthorized,
+			body:    `{"code":"auth.unauthenticated","message":"invalid token"}`,
+			wantErr: true, wantCalls: 1,
+		},
+		{
+			name:  "a person's access token that expired",
+			token: "header.payload.signature", status: http.StatusUnauthorized,
+			body:    `{"code":"auth.unauthenticated","message":"invalid token"}`,
+			wantErr: true, wantCalls: 1,
+		},
+		{
 			name:  "a server that cannot tell",
 			token: "t", status: http.StatusServiceUnavailable,
 			body:    `{"code":"svc.unavailable","message":"try again"}`,
@@ -68,7 +80,7 @@ func TestTokenIsPersonal(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			data := &providerData{client: client, hasToken: tt.token != ""}
+			data := &providerData{client: client, hasToken: tt.token != "", personShaped: personShapedToken(tt.token)}
 
 			// Asked twice: the API is asked only once.
 			for range 2 {

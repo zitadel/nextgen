@@ -56,7 +56,12 @@ func (r *userResource) Metadata(_ context.Context, req resource.MetadataRequest,
 func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A user of a project, whose attributes satisfy a user schema.\n\n" +
-			"Credentials are not attributes: a user sets their password or passkey through the login.",
+			"Credentials are not attributes: a user sets their password or passkey through the login.\n\n" +
+			"The configuration owns the attributes. A user can change their own through the login or the API " +
+			"(`PATCH /users/me`), and the next apply sets them back. Manage users whose attributes the " +
+			"configuration decides, such as seeded, test or administrator users, and leave people who sign up " +
+			"and edit their profile to the application. To create a user and then leave the attributes to " +
+			"them, add `lifecycle { ignore_changes = [attributes] }`.",
 		Attributes: map[string]schema.Attribute{
 			"project_id": projectIDAttribute(),
 			"id": schema.StringAttribute{

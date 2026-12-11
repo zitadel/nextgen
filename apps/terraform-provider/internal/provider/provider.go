@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -45,6 +46,10 @@ type providerModel struct {
 type providerData struct {
 	client   *api.Client
 	hasToken bool
+	// personShaped is set when the token has the shape of a person's: a
+	// personal access token (zpat_) or a signed access token. Such a token
+	// that the API refuses is not taken for a project secret.
+	personShaped bool
 	// projectID is the provider's project_id, or empty. A resource whose own
 	// project_id is not set works on this project.
 	projectID string
@@ -63,9 +68,10 @@ type providerData struct {
 // The API is asked, once, the first time a project needs it: getMyUser
 // answers a person's token with the person, or with 403 when the token lacks
 // user.read, and a project secret with 401, as a request with no credential.
-// A personal access token that expired or was revoked is answered 401 too, so
-// it is taken for a secret: the projects Terraform created are still managed
-// with their own secrets, and every other request fails with its 401.
+// A person's token that expired or was revoked is answered 401 too. It is not
+// taken for a secret when it has a person's shape (personShaped): the
+// provider fails, rather than going on with the secrets in the state as
+// someone the configuration did not name.
 func (d *providerData) tokenIsPersonal(ctx context.Context) (bool, error) {
 	if !d.hasToken {
 		return false, nil
@@ -83,6 +89,10 @@ func (d *providerData) tokenIsPersonal(ctx context.Context) (bool, error) {
 	case *api.User, *api.GetMyUserForbidden:
 		d.personal = true
 	case *api.GetMyUserUnauthorized:
+		if d.personShaped {
+			return false, fmt.Errorf("the API refused the provider's token (%w): it has the shape of a personal "+
+				"access token or a person's access token, which may have expired or been revoked", responseError(res))
+		}
 		d.personal = false
 	default:
 		return false, fmt.Errorf("cannot tell whether the provider's token belongs to a person: %w", responseError(res))
@@ -158,9 +168,10 @@ func (p *zitadelProvider) Configure(ctx context.Context, req provider.ConfigureR
 	}
 
 	data := &providerData{
-		client:    client,
-		hasToken:  token != "",
-		projectID: projectID,
+		client:       client,
+		hasToken:     token != "",
+		personShaped: personShapedToken(token),
+		projectID:    projectID,
 	}
 	resp.ResourceData = data
 	resp.DataSourceData = data
@@ -187,6 +198,16 @@ func (p *zitadelProvider) DataSources(_ context.Context) []func() datasource.Dat
 		newTeamDataSource,
 	}
 }
+
+// personShapedToken reports whether token has the shape of a person's token:
+// the prefix of a personal access token, or the three parts of a signed access
+// token. A project secret is an encrypted token of five parts.
+func personShapedToken(token string) bool {
+	return strings.HasPrefix(token, personalAccessTokenPrefix) || strings.Count(token, ".") == 2
+}
+
+// personalAccessTokenPrefix starts every personal access token.
+const personalAccessTokenPrefix = "zpat_"
 
 func stringOrEnv(value types.String, env string) string {
 	if !value.IsNull() && !value.IsUnknown() {

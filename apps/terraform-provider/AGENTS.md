@@ -18,3 +18,6 @@ The Terraform provider `zitadel/zitadel`: Go module
 - Never put the codename "nextgen" in a description, an example or the docs;
   say Zitadel.
 - MIT, not AGPL ([LICENSING.md](../../LICENSING.md)).
+- Versions: 0.x is the product's version; from the product's 1.0 the major
+  is the product's raised by 4 (1.x is 5.x), as the README's Versions says.
+  The registry address already holds 1.0.0 to 3.x for Zitadel v4.
