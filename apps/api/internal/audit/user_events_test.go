@@ -39,6 +39,7 @@ var variableTypeEmitters = map[string][]string{
 	"emitIDPConnectionEvent": {"idp.created", "idp.updated"},
 	"emitPolicyEvent":        {"policy.created", "policy.updated"},
 	"recordDecision":         {"policy.evaluate.denied", "policy.evaluate.allowed"},
+	"emitWebhookEvent":       {"webhook.created", "webhook.updated", "webhook.deleted", "webhook.secret_rotated"},
 }
 
 // manualEmitter is the one function that builds its event without an

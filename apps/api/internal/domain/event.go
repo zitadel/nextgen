@@ -210,7 +210,53 @@ const (
 	// A project's claim finished: the challenge completed and the owning team
 	// grant was written (ADR 046).
 	EventTypeClaimCompleted EventType = "claim.completed"
+
+	EventTypeWebhookCreated       EventType = "webhook.created"
+	EventTypeWebhookUpdated       EventType = "webhook.updated"
+	EventTypeWebhookDeleted       EventType = "webhook.deleted"
+	EventTypeWebhookSecretRotated EventType = "webhook.secret_rotated"
 )
+
+// WrittenEventTypes is every event type the server writes: the Path A and
+// Path B types of docs/design/api/events-catalog.md. A retired type is not in
+// it, since nothing writes it any more. A webhook's filter is checked against
+// it (ADR 101 §1). The catalog's producer test keeps it in step with the
+// catalog.
+func WrittenEventTypes() []EventType {
+	return []EventType{
+		EventTypeRequestAPI,
+		EventTypeProjectCreated, EventTypeProjectUpdated, EventTypeProjectDeleted,
+		EventTypeUserCreated, EventTypeUserCreateFailed, EventTypeUserUpdated, EventTypeUserDeleted, EventTypeUserDeactivated,
+		EventTypeTeamCreated, EventTypeTeamUpdated, EventTypeTeamDeactivated, EventTypeTeamMembershipUpdated,
+		EventTypeAuthTokenIssued, EventTypeAuthTokenRevoked,
+		EventTypeSessionEstablished, EventTypeSessionDeleted, EventTypeSessionExpired,
+		EventTypeSignupChallengeIssued, EventTypeSignupChallengeConsumed,
+		EventTypeAuthAttemptCreated, EventTypeAuthAttemptHandedOff,
+		EventTypeAuthCheckFailed, EventTypeAuthCheckSucceeded,
+		EventTypeAuthSSOAuthorizationFailed, EventTypeAuthSSOExchangeSucceeded, EventTypeAuthSSOExchangeFailed,
+		EventTypeFlowdefCreated,
+		EventTypeSchemaCreated,
+		EventTypeBrandingCreated,
+		EventTypePolicyCreated, EventTypePolicyUpdated,
+		EventTypePolicyEvaluateDenied, EventTypePolicyEvaluateAllowed,
+		EventTypeReleaseCreated, EventTypeReleaseRevoked,
+		EventTypeIDPCreated, EventTypeIDPUpdated,
+		EventTypeIDPIdentityLinkCreated,
+		EventTypeDeploymentCreated,
+		EventTypeOriginAdded, EventTypeOriginRemoved,
+		EventTypeVariableSet, EventTypeVariableRemoved,
+		EventTypePreviewRemoved,
+		EventTypeAuthzGranted, EventTypeAuthzRevoked,
+		EventTypeAuthzDelegationCreated, EventTypeAuthzDelegationRevoked,
+		EventTypeAuthFactorPasswordSet, EventTypeAuthFactorPasskeyEnrolled,
+		EventTypeApplicationCreated, EventTypeApplicationUpdated, EventTypeApplicationClientSecretRotated,
+		EventTypeAuthRequestCreated, EventTypeAuthRequestExchangeFailed, EventTypeAuthRequestRefused,
+		EventTypeAuthConsentGranted, EventTypeOAuthSettingsCreated,
+		EventTypeInvitationCreated, EventTypeInvitationAccepted, EventTypeInvitationRejected, EventTypeInvitationCancelled,
+		EventTypeClaimChallengeCreated, EventTypeClaimCompleted,
+		EventTypeWebhookCreated, EventTypeWebhookUpdated, EventTypeWebhookDeleted, EventTypeWebhookSecretRotated,
+	}
+}
 
 // Event is one append-only wide-event row (ADR 048).
 type Event struct {

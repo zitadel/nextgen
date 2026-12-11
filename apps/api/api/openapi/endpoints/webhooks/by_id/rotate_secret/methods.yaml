@@ -14,6 +14,9 @@ post:
     rotation within those 24 hours drops the older of the two secrets at
     once.
 
+    The rotation records a `webhook.secret_rotated` event, which holds
+    neither secret.
+
     A repeated request rotates again. After a lost response that means the
     secret nobody received becomes the previous one, and the secret the
     endpoint still verifies with stops being valid at once. Give the
