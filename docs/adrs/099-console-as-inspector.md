@@ -70,6 +70,11 @@ Each is something a person does themselves and an agent cannot:
   (sign-up, billing, support).
 - What a person sees is what their grants allow, as on every console page
   ([console ADR 0003](../../apps/console/docs/adrs/0003-console-authentication.md)).
+- A project that serves only loopback origins, such as `http://localhost:3000`,
+  is marked as a development project on every view, so nobody mistakes it
+  for production or the other way round. The console reads that from the
+  project's origins: the environment names live in the repository, which it
+  cannot see.
 
 ### 4. The screens come back from `main`, without their editors
 
@@ -86,22 +91,57 @@ The views are brought back from there and cut down, not written anew:
 Also brought back: the app shell and the shared list component. Releases and
 deployments do not come back: their API is gone in the MVP.
 
-### 5. `zitadel open` opens the console of an environment
+### 5. `zitadel open` opens the console of an environment, and claims on the first open
 
 `zitadel open --env <name>` opens the console of the server that environment
-names in `zitadel.json`. Every server embeds its console, so the command does
-not tell a local server from the cloud by name. The two differ only in how a
-person gets in:
+names, at that environment's project.
 
-| | A claimed project (the cloud, or a claimed self-hosted one) | An unclaimed project on a local server |
-| --- | --- | --- |
-| Getting in | The person signs in, as on every console page. | Nobody can sign in: the project has no person, only a secret. |
-| Needs from the server | Nothing new. | A narrow exchange: the project secret for a short-lived session that reads this one project and writes nothing. |
+**Which server.** The address is the one written down when the project was
+created, read as every command of the CLI reads it: the environment's `url`
+in `zitadel.json`, or `ZITADEL_URL` from the environment or `.env.local`
+without a map file. The CLI neither defaults to the cloud nor looks for a
+server running on the machine: a project exists on one server, so a guess
+either fails or reaches another project.
 
-- The exchange is offered only by a server run for development. A project
-  secret never opens a browser session on a server that serves production.
-- The first half needs no server change and ships first.
-- It is a sixth command of the CLI and amends ADR 098 §6.
+There is no local mode and no cloud mode. A development project the cloud
+holds, serving only `localhost`, opens the cloud's console; a project on a
+server the developer runs opens that server's console.
+
+**Which way in.** What differs is whether the project is claimed
+(`getProjectClaimStatus`):
+
+| The project is | `zitadel open` |
+| --- | --- |
+| Claimed | Opens the console at the project. The person signs in, as on every console page. |
+| Unclaimed | Says that the console needs a claimed project and what claiming does, and after a yes opens the project's claim link (`createProjectClaim`). The person signs in or signs up, the project becomes theirs, and the console goes on to the project. |
+
+- Claiming is asked for, never implied: a claimed project belongs to a team,
+  no longer stops when the claim window ends, and may take public origins.
+  `--claim` answers the question ahead, for an agent or a script.
+- After the first open, every open is the first row.
+- The claim is the server's own, whatever it means there. On the cloud the
+  project becomes the person's team's and can go live. On a server a
+  developer runs it is lighter in effect: the person is one of that server's
+  own, and there is no cloud account behind it. The CLI does not tell the two
+  apart; a server that wants a local claim to mean less decides that itself.
+- A project a signed-in person created is theirs from the start and is never
+  unclaimed. That is the usual case on a self-run server, where the agent
+  signs in to the MCP endpoint as a person, so the claim on the first open is
+  mostly the cloud's case.
+- Nothing new is needed from the server: the claim link, the claim page and
+  the status all exist in the MVP.
+- It is a sixth command of the CLI and amends ADR 098 §6. It replaces what
+  `zitadel claim` was on `main`.
+
+| Considered | Why not |
+| --- | --- |
+| Exchange the project secret for a short-lived read-only console session | A new, security-relevant endpoint, and a way to mark a server as run for development so it is never offered in production. Nobody is signed in, so nothing says who looked. |
+| Show the views without a sign-in on a local server | The same marker, and it helps only the few who run their own server: most development projects live on the cloud. |
+
+The cost is that the account appears earlier. An agent can build on an
+unclaimed project with no account; opening the console is then what asks for
+one, where today going live does. Someone who never opens the console is
+asked when they go live, as in the MVP.
 
 ### 6. A proposed change is a server-side dry run the console shows
 
@@ -133,10 +173,9 @@ keeps the result briefly, and the console shows it:
 | Step | What | Depends on |
 | --- | --- | --- |
 | 1 | Users and events, read-only | The MVP |
-| 2 | `zitadel open` for a claimed project | ADR 098's CLI |
+| 2 | `zitadel open`, with the claim on the first open | ADR 098's CLI |
 | 3 | The login config view and the branded login | Step 1's shell |
 | 4 | The dry run with a kept result, and the proposed-change view | A server change to `applyLoginConfig` |
-| 5 | The exchange for an unclaimed local project | A server change, and a way to mark a server as run for development |
 
 None of it can land on `main` before the MVP does: `main` has no login
 config, and its console still is the management console.
@@ -145,9 +184,9 @@ config, and its console still is the management console.
 
 - The console grows again, by views and not by forms. The one-writer rule of
   ADR 098 holds.
-- Two server additions follow: the dry run with a kept result, which ADR 098
-  wants anyway, and the exchange for a local project, which is new and
-  security-relevant.
+- One server addition follows: the dry run with a kept result, which ADR 098
+  wants anyway. `zitadel open` needs none.
+- Looking at the console needs an account, on the first open.
 - The CLI gets a sixth command.
 - The MCP views (the user card, a user's events, who allowed an agent) and the
   console show the same things in two places.
@@ -162,8 +201,10 @@ config, and its console still is the management console.
    (`apps/api/internal/mcp/views`) share one implementation?
 3. How long is a dry run's result kept, who may read it, and may it be
    applied from the console by a person with the grant to?
-4. How does a server say it is run for development, so the exchange of §5 can
-   never be offered in production?
+4. Should an unclaimed project on a self-run server be held to the claim
+   window at all? The server applies it everywhere today: the job that stops
+   and deletes an unclaimed project always runs. Claiming there has not been
+   tried.
 5. Does a local server get the dev inbox as a view? It matters less on a
    project that sends real mail.
 6. Does every API operation `main`'s users and events screens call still
