@@ -40,11 +40,14 @@ serves the skill of each SDK. Run the CLI as
 
 Find out what you can without asking:
 
-- The framework, from `package.json`: `next`, `nuxt`, `@angular/core`,
-  `@sveltejs/kit`, `svelte`, `vue`, `react` (with Vite, TanStack Start or
-  React Router), `solid-js` or `@solidjs/start`, `@builder.io/qwik` or
-  `@qwik.dev/router`. For a new app, scaffold it first with the framework's
-  own CLI, then read it.
+- The framework, from `package.json`. A meta-framework also lists the library
+  it builds on, so check in this order and take the first match: `next`,
+  `nuxt`, `@sveltejs/kit`, `@tanstack/react-start`, `@solidjs/start`,
+  `@qwik.dev/router`, `@angular/core`; only then `svelte`, `vue`, `react`,
+  `solid-js` or `@qwik.dev/core` for a single-page app. A meta-framework needs
+  its own SDK skill, whose server middleware the single-page skills do not
+  have. `@builder.io/qwik` is Qwik 1, which no SDK supports: tell the user. For
+  a new app, scaffold it first with the framework's own CLI, then read it.
 - The origin it runs on in development: `http://localhost:<port>`, the port
   from its `dev` script or the framework's default (3000 for Next.js and
   Nuxt, 5173 for Vite, 4200 for Angular).
@@ -55,7 +58,13 @@ Find out what you can without asking:
   `--server local` to every command below.
 
 A folder with a `zitadel.json` is linked already: skip step 3, and read the
-project from the files.
+project from the files. When it has `zitadel.json` but no `.zitadel/secret`
+(a fresh clone: the secret and env files are git-ignored), `status` answers
+`orphaned-config` and `deploy` cannot run. Stop and tell the user: the project's
+secret is with whoever created it, and they put it into
+`.env.development.local` and `.env.local` themselves. Never ask them to paste it
+to you, and do not run `project create` to get past it, which makes another
+project.
 
 ## 2. Ask how users sign in
 
@@ -109,7 +118,13 @@ needs a value in source, as Angular's does, use `data.project_id`.
 
 ## 5. Deploy the login configuration
 
+Commit `zitadel.json` and `.zitadel/` first (never the env files or
+`.zitadel/secret`, which `.gitignore` keeps out): a release records the commit
+it was deployed from, and the `zitadel-project` skill reads a release with no
+commit as configuration the files do not own.
+
 ```bash
+git add zitadel.json .zitadel .gitignore && git commit -m "Add Zitadel sign-in"
 npx @zitadel/cli@latest deploy --message "Default configuration" --json
 ```
 
@@ -120,9 +135,12 @@ again.
 ## 6. Check it works
 
 Start the app's dev server and open its sign-up page. Register a user, reach
-the protected page, sign out and sign back in. If a step fails, read the
-project's events with the `zitadel-project` skill
-(`skill://zitadel-project/SKILL.md`) before you change code.
+the protected page, sign out and sign back in. If a step fails, look at the
+browser console, the network tab and the dev server's output first. The
+project's events, which the `zitadel-project` skill
+(`skill://zitadel-project/SKILL.md`) reads, are empty on a hosted server until
+the project is claimed (step 7): an empty page then does not mean no request
+reached the server. Claim first when you need them.
 
 ## 7. Keep the project
 
@@ -138,6 +156,20 @@ A project on a local server that `zitadel start` started in this folder or a
 parent of it needs no claim: `project create` attaches it to the local admin's
 team, its envelope names that team in `data.team_id`, and it suggests no
 `claim`. When it warns that it found no local admin, claim it as above.
+
+## 8. Later: social sign-in and production
+
+- **Social sign-in** (Google, GitHub, …):
+  `npx @zitadel/cli@latest auth-method sso enable --provider google --json`,
+  then `deploy`. The provider's client secret is the user's to enter; the
+  command's output names the redirect URI to register with the provider. The
+  CLI's own skill has the details.
+- **Production:** add the production URL with
+  `npx @zitadel/cli@latest origin add https://app.example.com --kind primary --json`
+  and `deploy` again. On the host, the user sets `ZITADEL_URL`,
+  `ZITADEL_PROJECT_ID`, `ZITADEL_PROJECT_SECRET` and the public-prefixed id and
+  publishable key from their own env file; the SDK skill says what its build
+  reads. Never copy the secret there yourself.
 
 Tell the user what you set up: the sign-in method, the fields sign-up asks
 for, the pages you added, and that the secret is in their git-ignored env

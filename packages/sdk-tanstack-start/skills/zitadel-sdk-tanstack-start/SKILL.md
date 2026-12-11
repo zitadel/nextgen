@@ -38,7 +38,10 @@ Peer deps: `@tanstack/react-start >=1.168.10`, `react >=18`, `react-dom >=18`.
 
 **1. Request middleware.** Register it in `src/start.ts`, the file TanStack Start
 auto-loads, via `requestMiddleware`. Having this file turns off the automatic
-CSRF protection for server functions, so list `createCsrfMiddleware` before auth:
+CSRF protection for server functions, so list `createCsrfMiddleware` before auth.
+When the app already has a `src/start.ts`, keep what it registers: add the two
+middlewares to its `requestMiddleware` list (CSRF first, then auth, before the
+app's own) rather than replacing the file:
 
 ```ts
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
@@ -65,6 +68,12 @@ export const startInstance = createStart(() => ({
 Sessions count only in the app's own project: `projectId`, else
 `ZITADEL_PROJECT_ID`, else `VITE_ZITADEL_PROJECT_ID`. With none set, nobody is
 signed in.
+
+**Pin the dev port.** The project admits the origin the app is served from, so
+run Vite with `--port 3000 --strictPort` (the port of the origin it was created
+with) in the `dev` script. Without `--strictPort` Vite moves to the next free
+port when that one is taken, and sign-in is refused there because that origin
+is not admitted.
 
 The same proxy/verify/protect decision is exported as the framework-agnostic
 `handleZitadelRequest(request, options)` for a custom server entry.

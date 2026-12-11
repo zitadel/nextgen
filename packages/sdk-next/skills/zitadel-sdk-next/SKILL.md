@@ -54,14 +54,19 @@ users on protected routes. **The filename and exported function depend on the
 Next.js major version** — `proxy.ts`/`proxy` is Next 16+, while Next 15 uses the
 request middleware:
 
-- **Next 16+:** create `src/proxy.ts` exporting `proxy`.
-- **Next 15:** create `src/middleware.ts` exporting `middleware`.
+- **Next 16+:** create `proxy.ts` exporting `proxy`.
+- **Next 15:** create `middleware.ts` exporting `middleware`.
+
+**The file must sit beside the `app` directory:** at the project root for
+`app/` (the `create-next-app` default), in `src/` only for `src/app/`. Next.js
+ignores the file anywhere else without a warning: protected pages answer
+signed out and `/__nextgen/*` answers 404.
 
 The body is the same either way (only the file and function name change):
 
 ```ts
-// Next 16+: src/proxy.ts, exporting `proxy`.
-// Next 15:  src/middleware.ts, exporting `middleware` (rename the function).
+// Next 16+: proxy.ts beside app/, exporting `proxy`.
+// Next 15:  middleware.ts beside app/, exporting `middleware` (rename the function).
 import { zitadelMiddleware } from '@zitadel/sdk-next/middleware';
 import type { NextRequest } from 'next/server';
 
@@ -98,7 +103,33 @@ async function Greeting() {
 
 **3. Seed client components** by rendering `ZitadelProvider` (server-only — it
 strips the raw token before the server→client boundary) in your root layout,
-then read with `useAuth()` in any client component. For chrome on pages the
+then read with `useAuth()` in any client component. It takes the `getAuth()`
+result as `session`, read inside `<Suspense>` so prerendering does not fail:
+
+```tsx
+// app/layout.tsx
+import { getAuth, ZitadelProvider } from '@zitadel/sdk-next/server';
+import { Suspense, type ReactNode } from 'react';
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html>
+      <body>
+        <Suspense>
+          <AuthProvider>{children}</AuthProvider>
+        </Suspense>
+      </body>
+    </html>
+  );
+}
+
+async function AuthProvider({ children }: { children: ReactNode }) {
+  const session = await getAuth();
+  return <ZitadelProvider session={session}>{children}</ZitadelProvider>;
+}
+```
+
+For chrome on pages the
 matcher does not cover, read client-side with `useSession()` from
 `@zitadel/sdk-next/components` instead — it fetches same-origin
 `{proxyPath}/api/v1/sessions/me`.
@@ -109,6 +140,12 @@ client-side only (via `next/dynamic` with `ssr: false`); call
 dynamic import, and set the `postSignInUrl` prop. `ZitadelLogout` and
 `ZitadelSession` exist for logout and profile UI. Sign-in/out navigate to `post-sign-in-url` /
 `post-sign-out-url`, so chrome re-reads on the next page load.
+
+**5. Pin the dev port.** The project admits the origin the app is served
+from, so run `next dev --port 3000` (the port of the origin it was created
+with) in the `dev` script. Without it Next.js moves to the next free port when
+3000 is taken, and sign-in is refused there because that origin is not
+admitted.
 
 ## Widget props and events
 
