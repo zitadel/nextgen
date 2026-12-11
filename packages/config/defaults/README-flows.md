@@ -177,9 +177,10 @@ sign-in.
 `purposes.invite` redeems a `user_activation` invitation. The scaffolded
 flow starts at an `invite` step that collects the reserved
 `x-auth-methods#invitation` field (the login widget fills it from the
-URL fragment `#token=…`), then a password step with
-`on_success: reset_credential`. The invitation stays pending until that
-password (or a passkey enrollment on the passkey-first preset) succeeds.
+URL fragment `#token=…` once that capture ships with the invite UI), then
+a password step with `on_success: reset_credential`. The invitation stays
+pending until that password (or a passkey enrollment on the passkey-first
+preset) succeeds.
 
 Create the invitation with `user_activation` and a project
 `invitation_login_url`; the minted link opens

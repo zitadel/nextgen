@@ -5,9 +5,25 @@ ALTER TYPE zitadel_nextgen.flow_definition_purposes ADD VALUE IF NOT EXISTS 'inv
 
 -- +goose Down
 -- Postgres cannot drop a single enum label; recreate the type without invite.
+-- Strip invite from both the enum[] column and the JSONB definition so a
+-- previous binary can decode rolled-back rows.
 UPDATE zitadel_nextgen.flow_definitions
-SET purposes = array_remove(purposes, 'invite'::zitadel_nextgen.flow_definition_purposes)
-WHERE 'invite'::zitadel_nextgen.flow_definition_purposes = ANY (purposes);
+SET
+    purposes = array_remove(purposes, 'invite'::zitadel_nextgen.flow_definition_purposes),
+    definition = jsonb_set(
+        definition,
+        '{purposes}',
+        COALESCE(
+            (
+                SELECT jsonb_agg(value)
+                FROM jsonb_array_elements_text(COALESCE(definition->'purposes', '[]'::jsonb)) AS value
+                WHERE value <> 'invite'
+            ),
+            '[]'::jsonb
+        )
+    )
+WHERE 'invite'::zitadel_nextgen.flow_definition_purposes = ANY (purposes)
+   OR definition->'purposes' ? 'invite';
 
 ALTER TYPE zitadel_nextgen.flow_definition_purposes RENAME TO flow_definition_purposes_old;
 

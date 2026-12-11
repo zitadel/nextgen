@@ -36,6 +36,10 @@ func (s *InvitationService) AcceptUserActivation(
 	if entity.UserActivation == nil || entity.UserActivation.UserID != userID {
 		return domain.ErrInvitationInvalid().WithDetails("invitation is not bound to this user")
 	}
+	if entity.Status == domain.InvitationStatusAccepted {
+		// Idempotent: password accept then passkey enrollment both call this.
+		return nil
+	}
 	if err := ensureInvitationAcceptAuthority(ctx, stmts, s.platformProjectID, s.projectRole, entity); err != nil {
 		return err
 	}

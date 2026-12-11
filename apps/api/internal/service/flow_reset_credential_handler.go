@@ -124,6 +124,11 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 				}
 			}
 		}
+		if invitationStepError(err) {
+			return flowengine.OnSuccessResult{
+				StepError: domain.FlowStepFailed(flowengine.StepErrorInvalidInvitation, err),
+			}, nil
+		}
 		return flowengine.OnSuccessResult{}, err
 	}
 
@@ -131,4 +136,16 @@ func (h *FlowResetCredentialHandler) Handle(ctx context.Context, in flowengine.O
 		UserID:       userID,
 		Irreversible: true,
 	}, nil
+}
+
+// invitationStepError reports invitation domain failures that the invite
+// flow should surface as error.invalid_invitation rather than a 5xx.
+func invitationStepError(err error) bool {
+	return errors.Is(err, domain.ErrInvitationNotPending()) ||
+		errors.Is(err, domain.ErrInvitationNotFound()) ||
+		errors.Is(err, domain.ErrInvitationInviterNotAdmin()) ||
+		errors.Is(err, domain.ErrInvitationProjectUnclaimed()) ||
+		errors.Is(err, domain.ErrInvitationUserAlreadyActive()) ||
+		errors.Is(err, domain.ErrInvitationUserNotActive()) ||
+		errors.Is(err, domain.ErrInvitationInvalid())
 }

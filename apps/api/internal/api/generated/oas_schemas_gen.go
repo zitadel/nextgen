@@ -21084,7 +21084,9 @@ type CompleteUserPasskeyRegistrationErrorResponse struct {
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
+	InvInviterNotAdmin          InvInviterNotAdmin
 	InvNotFound                 InvNotFound
+	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ReqInvalid                  ReqInvalid
 	Unavailable                 Unavailable
@@ -21112,7 +21114,9 @@ const (
 	AuthUnauthorizedCompleteUserPasskeyRegistrationErrorResponse            CompleteUserPasskeyRegistrationErrorResponseType = "auth.unauthorized"
 	EvtInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "evt.invalid"
 	InternalCompleteUserPasskeyRegistrationErrorResponse                    CompleteUserPasskeyRegistrationErrorResponseType = "internal"
+	InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse          CompleteUserPasskeyRegistrationErrorResponseType = "inv.inviter_not_admin"
 	InvNotFoundCompleteUserPasskeyRegistrationErrorResponse                 CompleteUserPasskeyRegistrationErrorResponseType = "inv.not_found"
+	InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse         CompleteUserPasskeyRegistrationErrorResponseType = "inv.project_unclaimed"
 	NotImplementedCompleteUserPasskeyRegistrationErrorResponse              CompleteUserPasskeyRegistrationErrorResponseType = "not_implemented"
 	ReqInvalidCompleteUserPasskeyRegistrationErrorResponse                  CompleteUserPasskeyRegistrationErrorResponseType = "req.invalid"
 	UnavailableCompleteUserPasskeyRegistrationErrorResponse                 CompleteUserPasskeyRegistrationErrorResponseType = "unavailable"
@@ -21175,9 +21179,19 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) IsInternal() bool {
 	return s.Type == InternalCompleteUserPasskeyRegistrationErrorResponse
 }
 
+// IsInvInviterNotAdmin reports whether CompleteUserPasskeyRegistrationErrorResponse is InvInviterNotAdmin.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse
+}
+
 // IsInvNotFound reports whether CompleteUserPasskeyRegistrationErrorResponse is InvNotFound.
 func (s CompleteUserPasskeyRegistrationErrorResponse) IsInvNotFound() bool {
 	return s.Type == InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsInvProjectUnclaimed reports whether CompleteUserPasskeyRegistrationErrorResponse is InvProjectUnclaimed.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse
 }
 
 // IsNotImplemented reports whether CompleteUserPasskeyRegistrationErrorResponse is NotImplemented.
@@ -21440,6 +21454,27 @@ func NewInternalCompleteUserPasskeyRegistrationErrorResponse(v Internal) Complet
 	return s
 }
 
+// SetInvInviterNotAdmin sets CompleteUserPasskeyRegistrationErrorResponse to InvInviterNotAdmin.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if CompleteUserPasskeyRegistrationErrorResponse is InvInviterNotAdmin.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from InvInviterNotAdmin.
+func NewInvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse(v InvInviterNotAdmin) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
 // SetInvNotFound sets CompleteUserPasskeyRegistrationErrorResponse to InvNotFound.
 func (s *CompleteUserPasskeyRegistrationErrorResponse) SetInvNotFound(v InvNotFound) {
 	s.Type = InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
@@ -21458,6 +21493,27 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) GetInvNotFound() (v InvNot
 func NewInvNotFoundCompleteUserPasskeyRegistrationErrorResponse(v InvNotFound) CompleteUserPasskeyRegistrationErrorResponse {
 	var s CompleteUserPasskeyRegistrationErrorResponse
 	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvProjectUnclaimed sets CompleteUserPasskeyRegistrationErrorResponse to InvProjectUnclaimed.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if CompleteUserPasskeyRegistrationErrorResponse is InvProjectUnclaimed.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from InvProjectUnclaimed.
+func NewInvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse(v InvProjectUnclaimed) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetInvProjectUnclaimed(v)
 	return s
 }
 
@@ -142638,7 +142694,9 @@ type VerifyAuthAttemptChallengeErrorResponse struct {
 	AuthUnauthorized            AuthUnauthorized
 	EvtInvalid                  EvtInvalid
 	Internal                    Internal
+	InvInviterNotAdmin          InvInviterNotAdmin
 	InvNotFound                 InvNotFound
+	InvProjectUnclaimed         InvProjectUnclaimed
 	NotImplemented              NotImplemented
 	ReqInvalid                  ReqInvalid
 	Unavailable                 Unavailable
@@ -142666,7 +142724,9 @@ const (
 	AuthUnauthorizedVerifyAuthAttemptChallengeErrorResponse            VerifyAuthAttemptChallengeErrorResponseType = "auth.unauthorized"
 	EvtInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "evt.invalid"
 	InternalVerifyAuthAttemptChallengeErrorResponse                    VerifyAuthAttemptChallengeErrorResponseType = "internal"
+	InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse          VerifyAuthAttemptChallengeErrorResponseType = "inv.inviter_not_admin"
 	InvNotFoundVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "inv.not_found"
+	InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse         VerifyAuthAttemptChallengeErrorResponseType = "inv.project_unclaimed"
 	NotImplementedVerifyAuthAttemptChallengeErrorResponse              VerifyAuthAttemptChallengeErrorResponseType = "not_implemented"
 	ReqInvalidVerifyAuthAttemptChallengeErrorResponse                  VerifyAuthAttemptChallengeErrorResponseType = "req.invalid"
 	UnavailableVerifyAuthAttemptChallengeErrorResponse                 VerifyAuthAttemptChallengeErrorResponseType = "unavailable"
@@ -142729,9 +142789,19 @@ func (s VerifyAuthAttemptChallengeErrorResponse) IsInternal() bool {
 	return s.Type == InternalVerifyAuthAttemptChallengeErrorResponse
 }
 
+// IsInvInviterNotAdmin reports whether VerifyAuthAttemptChallengeErrorResponse is InvInviterNotAdmin.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse
+}
+
 // IsInvNotFound reports whether VerifyAuthAttemptChallengeErrorResponse is InvNotFound.
 func (s VerifyAuthAttemptChallengeErrorResponse) IsInvNotFound() bool {
 	return s.Type == InvNotFoundVerifyAuthAttemptChallengeErrorResponse
+}
+
+// IsInvProjectUnclaimed reports whether VerifyAuthAttemptChallengeErrorResponse is InvProjectUnclaimed.
+func (s VerifyAuthAttemptChallengeErrorResponse) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse
 }
 
 // IsNotImplemented reports whether VerifyAuthAttemptChallengeErrorResponse is NotImplemented.
@@ -142994,6 +143064,27 @@ func NewInternalVerifyAuthAttemptChallengeErrorResponse(v Internal) VerifyAuthAt
 	return s
 }
 
+// SetInvInviterNotAdmin sets VerifyAuthAttemptChallengeErrorResponse to InvInviterNotAdmin.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if VerifyAuthAttemptChallengeErrorResponse is InvInviterNotAdmin.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from InvInviterNotAdmin.
+func NewInvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse(v InvInviterNotAdmin) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
 // SetInvNotFound sets VerifyAuthAttemptChallengeErrorResponse to InvNotFound.
 func (s *VerifyAuthAttemptChallengeErrorResponse) SetInvNotFound(v InvNotFound) {
 	s.Type = InvNotFoundVerifyAuthAttemptChallengeErrorResponse
@@ -143012,6 +143103,27 @@ func (s VerifyAuthAttemptChallengeErrorResponse) GetInvNotFound() (v InvNotFound
 func NewInvNotFoundVerifyAuthAttemptChallengeErrorResponse(v InvNotFound) VerifyAuthAttemptChallengeErrorResponse {
 	var s VerifyAuthAttemptChallengeErrorResponse
 	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvProjectUnclaimed sets VerifyAuthAttemptChallengeErrorResponse to InvProjectUnclaimed.
+func (s *VerifyAuthAttemptChallengeErrorResponse) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if VerifyAuthAttemptChallengeErrorResponse is InvProjectUnclaimed.
+func (s VerifyAuthAttemptChallengeErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse returns new VerifyAuthAttemptChallengeErrorResponse from InvProjectUnclaimed.
+func NewInvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse(v InvProjectUnclaimed) VerifyAuthAttemptChallengeErrorResponse {
+	var s VerifyAuthAttemptChallengeErrorResponse
+	s.SetInvProjectUnclaimed(v)
 	return s
 }
 

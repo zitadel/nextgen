@@ -33757,11 +33757,43 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) encodeFields(e *jx.Encoder
 				}
 			}
 		}
+	case InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InvNotFoundCompleteUserPasskeyRegistrationErrorResponse:
 		e.FieldStart("code")
 		e.Str("inv.not_found")
 		{
 			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -33989,8 +34021,14 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 				case "internal":
 					s.Type = InternalCompleteUserPasskeyRegistrationErrorResponse
 					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse
+					found = true
 				case "inv.not_found":
 					s.Type = InvNotFoundCompleteUserPasskeyRegistrationErrorResponse
+					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedCompleteUserPasskeyRegistrationErrorResponse
@@ -34076,8 +34114,16 @@ func (s *CompleteUserPasskeyRegistrationErrorResponse) Decode(d *jx.Decoder) err
 		if err := s.Internal.Decode(d); err != nil {
 			return err
 		}
+	case InvInviterNotAdminCompleteUserPasskeyRegistrationErrorResponse:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
 	case InvNotFoundCompleteUserPasskeyRegistrationErrorResponse:
 		if err := s.InvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvProjectUnclaimedCompleteUserPasskeyRegistrationErrorResponse:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedCompleteUserPasskeyRegistrationErrorResponse:
@@ -211120,11 +211166,43 @@ func (s VerifyAuthAttemptChallengeErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.inviter_not_admin")
+		{
+			s := s.InvInviterNotAdmin
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InvNotFoundVerifyAuthAttemptChallengeErrorResponse:
 		e.FieldStart("code")
 		e.Str("inv.not_found")
 		{
 			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.project_unclaimed")
+		{
+			s := s.InvProjectUnclaimed
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -211352,8 +211430,14 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 				case "internal":
 					s.Type = InternalVerifyAuthAttemptChallengeErrorResponse
 					found = true
+				case "inv.inviter_not_admin":
+					s.Type = InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse
+					found = true
 				case "inv.not_found":
 					s.Type = InvNotFoundVerifyAuthAttemptChallengeErrorResponse
+					found = true
+				case "inv.project_unclaimed":
+					s.Type = InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse
 					found = true
 				case "not_implemented":
 					s.Type = NotImplementedVerifyAuthAttemptChallengeErrorResponse
@@ -211439,8 +211523,16 @@ func (s *VerifyAuthAttemptChallengeErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.Internal.Decode(d); err != nil {
 			return err
 		}
+	case InvInviterNotAdminVerifyAuthAttemptChallengeErrorResponse:
+		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
 	case InvNotFoundVerifyAuthAttemptChallengeErrorResponse:
 		if err := s.InvNotFound.Decode(d); err != nil {
+			return err
+		}
+	case InvProjectUnclaimedVerifyAuthAttemptChallengeErrorResponse:
+		if err := s.InvProjectUnclaimed.Decode(d); err != nil {
 			return err
 		}
 	case NotImplementedVerifyAuthAttemptChallengeErrorResponse:
