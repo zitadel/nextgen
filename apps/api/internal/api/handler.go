@@ -162,7 +162,7 @@ func (h *Handler) WithPlatformOperatorsNamed(named bool) *Handler {
 }
 
 // WithRootAccount names the deployment's root account (ADR 098 §2): the
-// API refuses every change to it but its own (see refuseRootTarget).
+// API refuses every change to it, its own included (see refuseRoot).
 func (h *Handler) WithRootAccount(root domain.RootAccount) *Handler {
 	h.root = root
 	return h

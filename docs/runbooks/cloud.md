@@ -257,8 +257,9 @@ deployment's root account (`NEXTGEN_PLATFORM_ROOT_USER_ID`,
 platform admin, who administers every project
 ([ADR 075](../adrs/075-platform-operators.md)). It refuses to start with a
 document that names no user id. Configuration alone manages the root
-account: no one else may delete it, change it or set its credentials
-through the API, and every seeding makes it a platform admin again.
+account: the API deletes it, changes it or sets its credentials for no
+one, the root account itself included, and every seeding makes it a
+platform admin again.
 Otherwise it signs in and uses the CLI like any platform admin.
 To name other platform admins, such as support staff, set
 `NEXTGEN_PLATFORM_OPERATORS` to their platform-project user ids,

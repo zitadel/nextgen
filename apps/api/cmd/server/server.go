@@ -571,6 +571,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Passwords:      passwordPolicy,
 		Protection:     signupProtection,
 		HTTPClient:     egressClient,
+		Root:           cfg.Platform.RootAccount(),
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 

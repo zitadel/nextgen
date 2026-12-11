@@ -2,4 +2,4 @@
 summary: user.root_protected
 value:
   code: user.root_protected
-  message: 'the root account is managed by configuration: only it changes itself'
+  message: 'the root account is managed by configuration only'

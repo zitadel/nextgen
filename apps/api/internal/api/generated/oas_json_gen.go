@@ -186972,6 +186972,22 @@ func (s SubmitFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedSubmitFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -187156,6 +187172,9 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "user.password_too_long":
 					s.Type = UserPasswordTooLongSubmitFlowStepErrorResponse
+					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedSubmitFlowStepErrorResponse
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -187381,6 +187400,10 @@ func (s *SubmitFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UserPasswordTooLongSubmitFlowStepErrorResponse:
 		if err := s.UserPasswordTooLong.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedSubmitFlowStepErrorResponse:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -193826,6 +193849,22 @@ func (s UpdateMyUserErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedUpdateMyUserErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -193891,6 +193930,9 @@ func (s *UpdateMyUserErrorResponse) Decode(d *jx.Decoder) error {
 				case "user.not_found":
 					s.Type = UserNotFoundUpdateMyUserErrorResponse
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedUpdateMyUserErrorResponse
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -193955,6 +193997,10 @@ func (s *UpdateMyUserErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UserNotFoundUpdateMyUserErrorResponse:
 		if err := s.UserNotFound.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedUpdateMyUserErrorResponse:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:

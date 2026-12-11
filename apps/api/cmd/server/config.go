@@ -237,8 +237,8 @@ type PlatformConfig struct {
 	// RootUserID names the root account (ADR 098 §2): the last-resort
 	// platform admin, a user of the platform project that the bootstrap
 	// import created. Configuration makes it a platform admin at every
-	// seeding, and only configuration manages it: no one else may delete it,
-	// change it or its credentials through the API. The seed checks that the
+	// seeding, and only configuration manages it: the API deletes it,
+	// changes it or sets its credentials for no one, itself included. The seed checks that the
 	// platform project has it, and so does every server when it starts.
 	// Empty: the deployment has none. Needs a platform project.
 	RootUserID string `mapstructure:"root_user_id"`

@@ -387,7 +387,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 	if err != nil {
 		return nil, err
 	}
-	if err := h.refuseRootTarget(ctx, projectID, string(params.UserID)); err != nil {
+	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
 
@@ -428,6 +428,9 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.UpdateMyUserParams) (api.UpdateMyUserRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
 

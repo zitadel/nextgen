@@ -15543,7 +15543,7 @@
         ]
       },
       "user-root_protected": {
-        "description": "The root account is managed by configuration: only it changes itself\n\nError code: user.root_protected\n",
+        "description": "The root account is managed by configuration only\n\nError code: user.root_protected\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -31231,7 +31231,7 @@
         "summary": "user.root_protected",
         "value": {
           "code": "user.root_protected",
-          "message": "the root account is managed by configuration: only it changes itself"
+          "message": "the root account is managed by configuration only"
         }
       },
       "user-conflict": {
@@ -33927,6 +33927,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -33944,7 +33947,8 @@
                   "user.already_exists": "#/components/schemas/user-already_exists",
                   "user.conflict": "#/components/schemas/user-conflict",
                   "user.invalid": "#/components/schemas/user-invalid",
-                  "user.not_found": "#/components/schemas/user-not_found"
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -33987,6 +33991,9 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -35770,6 +35777,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-password_too_long"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -35827,7 +35837,8 @@
                   "user.password_empty": "#/components/schemas/user-password_empty",
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
                   "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
-                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                  "user.password_too_long": "#/components/schemas/user-password_too_long",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -35990,6 +36001,9 @@
               },
               "user.password_too_long": {
                 "$ref": "#/components/examples/user-password_too_long"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }

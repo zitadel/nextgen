@@ -22,6 +22,9 @@ type FlowAuthAttempts struct {
 	// protection spends the sign-up proof a provisional passkey registration
 	// needs before it creates its user, as a password sign-up does.
 	protection SignupProtection
+	// root is the deployment's root account, which a flow enrolls no
+	// passkey for: configuration manages its credentials (ADR 098 §2).
+	root domain.RootAccount
 }
 
 func NewFlowAuthAttempts(attempts AuthAttemptService, db StatementPool, schemaStore domain.JSONSchemaStore, protection SignupProtection) *FlowAuthAttempts {
@@ -249,6 +252,9 @@ func (a *FlowAuthAttempts) issuePasskeyRegistrationChallenge(ctx context.Context
 	registrationCh, ok := ch.(*domain.AuthChallengePasskeyRegistration)
 	if !ok {
 		return flowengine.IssuedChallenge{}, fmt.Errorf("flow auth attempts: unexpected registration challenge type %T", ch)
+	}
+	if a.root.Is(in.ProjectID, registrationCh.UserID) {
+		return flowengine.IssuedChallenge{}, domain.ErrUserRootProtected()
 	}
 	options, err := domain.BuildPasskeyCreationOptions(registrationCh)
 	if err != nil {

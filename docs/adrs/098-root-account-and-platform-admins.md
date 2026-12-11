@@ -73,7 +73,7 @@ The owner decided on 2026-12-11:
 | Purpose | Bootstrap and last-resort recovery | Running the deployment day to day |
 | How many | One per database | Any number |
 | Granted by | Deployment configuration: a user the bootstrap import created | The API, by a platform admin |
-| Removed or changed by | Configuration only (§4); itself for its own password and attributes | The API |
+| Removed or changed by | Configuration only (§4) | The API |
 | Reaches projects | Every project as `admin`: it is a platform admin | Every project as `admin` (ADR 075 §1, unchanged) |
 | Manages platform admins | Yes | Yes |
 | Signs in | Like any platform user | As the platform project's sign-in and its connections' settings allow (§5) |
@@ -104,13 +104,13 @@ and the resolver's path are unchanged.
   one platform admin the API cannot remove. It is the last resort: when every
   other platform admin is gone or locked out, the vault entry and a
   redeploy get the deployment back.
-- **Only configuration manages it.** Through the API no one deletes it, and
-  no one but the root account itself changes its attributes, status or
-  identifiers or sets its password, passkeys or consents: the cover check
-  and `deleteUser` refuse with `user.root_protected`, a platform admin
-  included, and one contract test covers them. The root account changes its
-  own password and attributes as any user does. The API offers no way to
-  revoke its platform admin row (§3).
+- **Only configuration manages it.** No one deletes it, changes its
+  attributes, status or identifiers, or sets its password, passkeys or
+  consents through the API, a platform admin and the root account itself
+  included: the cover check, `deleteUser` and `updateMyUser` refuse with
+  `user.root_protected`, and one contract test covers them. A sign-in flow
+  enrolls no passkey for it either. The API offers no way to revoke its
+  platform admin row (§3).
 - **Otherwise it is an ordinary platform admin.** It signs in, uses the CLI
   and MCP, holds tokens, and can join teams and hold grants like any platform
   user. Nothing else about it is special-cased: each extra rule for the root
@@ -291,8 +291,8 @@ before the powers they bound. Reviewed by Fable on 2026-12-11.
   platform admins for daily work is an operating rule, not a check.
 - Any platform admin can still become any other platform admin. Separation of duties
   among platform admins is not addressed.
-- A new way to change another user must go through the cover check, or
-  refuse the root account itself; the contract test is what keeps it honest.
+- A new way to change a user must go through the cover check, or refuse
+  the root account itself; the contract test is what keeps it honest.
 - Removing a platform admin does not undo what they did.
 - Whoever holds the issuer's signing keys, or administers its organization,
   reads every customer project through a matched platform admin, read-only.

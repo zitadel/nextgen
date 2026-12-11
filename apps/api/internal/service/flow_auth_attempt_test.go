@@ -418,6 +418,32 @@ func TestFlowAuthAttempts_IssueChallenge_PasskeyRegistration(t *testing.T) {
 	assert.Equal(t, "example.com", challenge.RPID)
 }
 
+// A flow enrolls no passkey for the root account: configuration manages its
+// credentials (ADR 098 §2).
+func TestFlowAuthAttempts_IssueChallenge_PasskeyRegistrationRefusesRoot(t *testing.T) {
+	attempt := &domain.AuthAttempt{}
+	attempt.SetPasskeyRegistrationChallenge(&domain.PasskeyRegistrationChallenge{
+		Challenge: "Y2hhbGxlbmdl",
+		RPID:      "example.com",
+		UserID:    "user_root",
+		Username:  "root@example.com",
+	}, true).SetID("ch-reg")
+	fake := &fakeAuthAttempts{issueAttempt: attempt}
+	flowAttempts := service.FlowAuthAttemptsWithRoot(service.NewFlowAuthAttempts(fake, nil, nil, nil),
+		domain.RootAccount{ProjectID: "proj-1", UserID: "user_root"})
+
+	_, err := flowAttempts.IssueChallenge(t.Context(), flowengine.IssueChallengeInput{
+		ProjectID: "proj-1",
+		AttemptID: "att-1",
+		Params: flowengine.PasskeyRegistrationChallengeParams{
+			UserID:    "user_root",
+			RPID:      "example.com",
+			RPOrigins: []string{"https://example.com"},
+		},
+	})
+	require.ErrorIs(t, err, domain.ErrUserRootProtected())
+}
+
 // A passkey sign-in's proof is verified as an assertion, and the user it
 // authenticated comes back.
 func TestFlowAuthAttempts_VerifyChallenge_Passkey(t *testing.T) {

@@ -127361,6 +127361,7 @@ type SubmitFlowStepErrorResponse struct {
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
+	UserRootProtected           UserRootProtected
 }
 
 // SubmitFlowStepErrorResponseType is oneOf type of SubmitFlowStepErrorResponse.
@@ -127421,6 +127422,7 @@ const (
 	UserPasswordHashingBusySubmitFlowStepErrorResponse     SubmitFlowStepErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationSubmitFlowStepErrorResponse SubmitFlowStepErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "user.password_too_long"
+	UserRootProtectedSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "user.root_protected"
 )
 
 // IsAppClientNotFound reports whether SubmitFlowStepErrorResponse is AppClientNotFound.
@@ -127686,6 +127688,11 @@ func (s SubmitFlowStepErrorResponse) IsUserPasswordPolicyViolation() bool {
 // IsUserPasswordTooLong reports whether SubmitFlowStepErrorResponse is UserPasswordTooLong.
 func (s SubmitFlowStepErrorResponse) IsUserPasswordTooLong() bool {
 	return s.Type == UserPasswordTooLongSubmitFlowStepErrorResponse
+}
+
+// IsUserRootProtected reports whether SubmitFlowStepErrorResponse is UserRootProtected.
+func (s SubmitFlowStepErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedSubmitFlowStepErrorResponse
 }
 
 // SetAppClientNotFound sets SubmitFlowStepErrorResponse to AppClientNotFound.
@@ -128798,6 +128805,27 @@ func (s SubmitFlowStepErrorResponse) GetUserPasswordTooLong() (v UserPasswordToo
 func NewUserPasswordTooLongSubmitFlowStepErrorResponse(v UserPasswordTooLong) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+// SetUserRootProtected sets SubmitFlowStepErrorResponse to UserRootProtected.
+func (s *SubmitFlowStepErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedSubmitFlowStepErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if SubmitFlowStepErrorResponse is UserRootProtected.
+func (s SubmitFlowStepErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from UserRootProtected.
+func NewUserRootProtectedSubmitFlowStepErrorResponse(v UserRootProtected) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -132096,6 +132124,7 @@ type UpdateMyUserErrorResponse struct {
 	UserConflict          UserConflict
 	UserInvalid           UserInvalid
 	UserNotFound          UserNotFound
+	UserRootProtected     UserRootProtected
 }
 
 // UpdateMyUserErrorResponseType is oneOf type of UpdateMyUserErrorResponse.
@@ -132116,6 +132145,7 @@ const (
 	UserConflictUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "user.conflict"
 	UserInvalidUpdateMyUserErrorResponse           UpdateMyUserErrorResponseType = "user.invalid"
 	UserNotFoundUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "user.not_found"
+	UserRootProtectedUpdateMyUserErrorResponse     UpdateMyUserErrorResponseType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateMyUserErrorResponse is AuthCsrfInvalid.
@@ -132181,6 +132211,11 @@ func (s UpdateMyUserErrorResponse) IsUserInvalid() bool {
 // IsUserNotFound reports whether UpdateMyUserErrorResponse is UserNotFound.
 func (s UpdateMyUserErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundUpdateMyUserErrorResponse
+}
+
+// IsUserRootProtected reports whether UpdateMyUserErrorResponse is UserRootProtected.
+func (s UpdateMyUserErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedUpdateMyUserErrorResponse
 }
 
 // SetAuthCsrfInvalid sets UpdateMyUserErrorResponse to AuthCsrfInvalid.
@@ -132453,6 +132488,27 @@ func (s UpdateMyUserErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
 func NewUserNotFoundUpdateMyUserErrorResponse(v UserNotFound) UpdateMyUserErrorResponse {
 	var s UpdateMyUserErrorResponse
 	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserRootProtected sets UpdateMyUserErrorResponse to UserRootProtected.
+func (s *UpdateMyUserErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedUpdateMyUserErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if UpdateMyUserErrorResponse is UserRootProtected.
+func (s UpdateMyUserErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedUpdateMyUserErrorResponse returns new UpdateMyUserErrorResponse from UserRootProtected.
+func NewUserRootProtectedUpdateMyUserErrorResponse(v UserRootProtected) UpdateMyUserErrorResponse {
+	var s UpdateMyUserErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 

@@ -17,8 +17,9 @@ func (r RootAccount) Is(projectID, userID string) bool {
 	return r.UserID != "" && r.ProjectID == projectID && r.UserID == userID
 }
 
-// ErrUserRootProtected refuses a change to the root account by anyone but
-// itself (ADR 098 §2): configuration manages it, not the API.
+// ErrUserRootProtected refuses a change to the root account or its
+// credentials, whoever asks (ADR 098 §2): configuration manages it, not the
+// API or a sign-in flow.
 func ErrUserRootProtected() Error {
-	return newError(PrefixUser.ErrorCodePrefix("root_protected"), "the root account is managed by configuration: only it changes itself", nil, nil)
+	return newError(PrefixUser.ErrorCodePrefix("root_protected"), "the root account is managed by configuration only", nil, nil)
 }

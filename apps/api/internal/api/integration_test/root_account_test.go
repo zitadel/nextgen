@@ -43,9 +43,9 @@ func rootProtected(t *testing.T, status int, body string) {
 }
 
 // TestRootAccountIsManagedByConfiguration holds ADR 098 §2: configuration
-// manages the root account, so no one but the root account itself deletes
-// it, changes it or sets its credentials through the API. Otherwise it is a
-// platform admin like any other.
+// manages the root account, so the API deletes it, changes it or sets its
+// credentials for no one, the root account itself included. Otherwise it is
+// a platform admin like any other.
 //
 // The reserved harness names no platform operator, so an admin of the
 // platform project stands in for one under the cover check (ADR 094): the
@@ -95,10 +95,10 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		rootProtected(t, answered.StatusCode, string(helpers.MustMarshal(t, answered.Response)))
 	})
 
-	t.Run("it changes itself", func(t *testing.T) {
+	t.Run("it does not change itself", func(t *testing.T) {
 		t.Parallel()
 		status, body := reservedCall(t, h, root, http.MethodPatch, "/users/me", `{"attributes":{"email":"`+rootEmail+`"}}`)
-		assert.Equal(t, http.StatusOK, status, body)
+		rootProtected(t, status, body)
 	})
 
 	t.Run("it holds a personal access token as any platform user does", func(t *testing.T) {
