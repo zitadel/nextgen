@@ -38,5 +38,23 @@ get:
                     expires_at: '2026-10-09T14:10:00Z'
                     created_at: '2026-10-02T14:10:00Z'
                 next_page_token: null
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/listProjectPreviews-forbidden.yaml
+    '404':
+      $ref: errors/listProjectPreviews-not-found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: listProjectPreviews-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml
