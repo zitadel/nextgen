@@ -187,6 +187,22 @@ It also exports account hooks, which read the signed-in user's own data for an a
   <Step>In production, you supply the same-origin proxy yourself, as a plain rewrite too ([SPAs in production](/docs/sdks/proxy#spas-in-production)).</Step>
 </Steps>
 
+## Serving under a base path
+
+If the app is served under a base path such as `/base`, put the base in front of `postSignInUrl` and `postSignOutUrl`. The widgets navigate to them as written, so a bare `/` leaves the base. `proxyPath` stays `/__nextgen`.
+
+Without a base path:
+
+```vue
+<ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
+```
+
+Under `/base`:
+
+```vue
+<ZitadelLogin :project="project" purpose="login" postSignInUrl="/base/" />
+```
+
 ## Render on the server
 
 If your app renders on the server, mount the component on the client only, after hydration. Or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings: it writes them as the `project-id` and `proxy-path` attributes. Use those hyphenated names only on a raw `<zitadel-login>` element. A component that starts before its configuration arrives shows an error instead of the flow.
