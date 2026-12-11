@@ -51,7 +51,7 @@ func TestConsoleRuntimeHandlerServesPublicMetadata(t *testing.T) {
 }
 
 // A deployment with no project yet answers with mode only: the console shows
-// its "run zitadel setup" state until the first project exists (ADR 0004 §2).
+// its "run zitadel project create" state until the first project exists (ADR 0004 §2).
 func TestConsoleRuntimeHandlerOmitsAbsentProject(t *testing.T) {
 	handler := newConsoleRuntimeHandler(staticResolver(consoleRuntime{Mode: ConsoleModeStandalone}, nil))
 

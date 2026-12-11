@@ -69,7 +69,6 @@ export {
   PolicyTest,
   SignupPolicy,
   SIGN_UP_POLICY_NAME,
-  type PasswordMinLength,
   type PolicyCase,
   type PolicyCaseResult,
   type PolicyConfig,
@@ -78,7 +77,6 @@ export {
 } from "@/lib/zitadel/resources/policies";
 export {
   Schemas,
-  TOGGLEABLE_METHODS,
   UserSchema,
   type EnabledMethods,
   type ForceOptions,
@@ -104,8 +102,6 @@ export {
   type JsonObject,
   type JsonValue,
   type Scaffold,
-  type ScaffoldedConnection,
-  type ScaffoldedProvider,
   type ScaffoldOptions,
   type StoredFile,
   RELEASE_POLICY_GLOBS,

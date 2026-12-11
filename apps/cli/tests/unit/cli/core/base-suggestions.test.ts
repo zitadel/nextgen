@@ -20,14 +20,14 @@ class DirectoryProbe extends BaseCommand {
   /**
    * The suggestions this run makes once its flags are read.
    *
-   * @returns What it suggests for `deploy` and for `setup`.
+   * @returns What it suggests for `deploy` and for `start`.
    */
   async probe() {
     const { flags } = await this.parse(DirectoryProbe);
     await this.toMeta(flags);
     return {
       deploy: this.suggest({ id: "deploy", flags: { message: WHAT_CHANGED } }),
-      setup: this.suggest({ id: "setup" }),
+      start: this.suggest({ id: "start" }),
     };
   }
 }
@@ -41,7 +41,7 @@ class EnvironmentProbe extends ServerCommand(EnvironmentCommand) {
   /**
    * The suggestions this run makes once its flags are read.
    *
-   * @returns What it suggests for `deploy`, for `setup`, for `origin add` with
+   * @returns What it suggests for `deploy`, for `start`, for `origin add` with
    *   an environment of its own, and for a deferred `logs`.
    */
   async probe() {
@@ -49,7 +49,7 @@ class EnvironmentProbe extends ServerCommand(EnvironmentCommand) {
     await this.toMeta(flags);
     return {
       deploy: this.suggest({ id: "deploy", flags: { message: WHAT_CHANGED } }),
-      setup: this.suggest({ id: "setup" }),
+      start: this.suggest({ id: "start" }),
       origin: this.suggest({
         id: "origin:add",
         args: { pattern: "-weird" },
@@ -176,12 +176,12 @@ const config = await Config.load(cliPackageRoot);
 
 describe("BaseCommand.suggest", () => {
   it("carries only the directory to a command that takes no environment", async ({ dir }) => {
-    const { setup } = await new EnvironmentProbe(
+    const { start } = await new EnvironmentProbe(
       ["--cwd", dir, "--env", "production"],
       config,
     ).probe();
 
-    expect(setup).toMatch(new RegExp(`setup --cwd ${dir}$`));
+    expect(start).toMatch(new RegExp(`start --cwd ${dir}$`));
   });
 
   it("carries the environment selection to a command that takes one", async ({ dir }) => {
@@ -216,9 +216,9 @@ describe("BaseCommand.suggest", () => {
   });
 
   it("leaves the directory off when none was typed", async () => {
-    const { setup } = await new DirectoryProbe([], config).probe();
+    const { start } = await new DirectoryProbe([], config).probe();
 
-    expect(setup).toMatch(/setup$/);
+    expect(start).toMatch(/start$/);
   });
 
   it("keeps the directory alone in a command that resolves no environment", async ({ dir }) => {

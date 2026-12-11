@@ -338,7 +338,7 @@ describe("status command", () => {
     };
     expect(json.status).toBe("ok");
     expect(json.data.next_commands).toContain(
-      expectedPublicCliCommand(`setup --force --cwd ${cwd}`),
+      expectedPublicCliCommand(`doctor --fix --server https://preview.zitadel.com --cwd ${cwd}`),
     );
     expect(json.data.project.project_id).toBe("orphan");
     expect(json.data.project.lifecycle).toBe("orphaned-config");
@@ -389,9 +389,8 @@ describe("status command", () => {
       lifecycle: "not-configured",
       environment: "production",
     });
-    expect(json.data.next_commands).toContain(
-      expectedPublicCliCommand(`env add production --cwd ${cwd}`),
-    );
+    // No command creates another environment's project: its file is bound by hand.
+    expect(json.data.next_commands.join("\n")).not.toContain("project create");
   });
 
   it("reports not-configured when zitadel.json is missing entirely", async ({ dir: cwd }) => {
@@ -412,10 +411,10 @@ describe("status command", () => {
     expect(json.status).toBe("ok");
     expect(json.data.server.lifecycle).toBe("missing");
     expect(json.data.project.lifecycle).toBe("not-configured");
-    expect(json.data.next_actions.join("\n")).toContain("From your app directory");
+    expect(json.data.next_actions.join("\n")).toContain("From your app's directory");
     expect(json.data.next_commands).toContain(expectedPublicCliCommand(`start --cwd ${cwd}`));
     expect(json.data.next_commands).toContain(
-      expectedPublicCliCommand(`setup --server local --cwd ${cwd}`),
+      expectedPublicCliCommand(`project create --origin '<url>' --server local --cwd ${cwd}`),
     );
   });
 
@@ -574,90 +573,6 @@ describe("status command", () => {
     expect(
       (parseJson(res.stdout) as { data: { next_actions: string[] } }).data.next_actions.join("\n"),
     ).not.toContain("Customize what you ask for and how people sign in");
-  });
-
-  describe("with tests add", () => {
-    /** Makes the directory a configured project whose zitadel.json records `framework`. */
-    async function aProjectOf(cwd: string, framework: string): Promise<void> {
-      await configuredProject(cwd);
-      await writeFile(
-        join(cwd, "zitadel.json"),
-        JSON.stringify({
-          project: "proj-001",
-          server: "https://preview.zitadel.com",
-          framework: { id: framework },
-        }),
-      );
-    }
-
-    /** Answers the user-presence probe with `count` users. */
-    function withUsers(server: SetupServer, count: number): void {
-      server.use(
-        http.post("*/users/query", () => {
-          return HttpResponse.json({
-            users: Array.from({ length: count }, (_, at) => {
-              return { id: `usr_${at}` };
-            }),
-          });
-        }),
-      );
-    }
-
-    /** The run's envelope, as far as these tests read it. */
-    type Next = { data: { next_actions: string[]; next_commands: string[] } };
-
-    it("offers it once a sign-in has worked in a Next.js app", async ({ server, dir: cwd }) => {
-      await aProjectOf(cwd, "next");
-      withUsers(server, 1);
-
-      const res = await status(cwd);
-
-      expect((parseJson(res.stdout) as Next).data.next_actions).toContain(
-        `Keep the sign-in working with an end-to-end test whenever you want one: ${expectedPublicCliCommand(`tests add --cwd ${cwd}`)} adds Playwright tests on @zitadel/testing and installs them as dev dependencies.`,
-      );
-    });
-
-    it("never names it in next_commands, where an agent would run it unasked", async ({
-      server,
-      dir: cwd,
-    }) => {
-      await aProjectOf(cwd, "next");
-      withUsers(server, 1);
-
-      const res = await status(cwd);
-
-      expect((parseJson(res.stdout) as Next).data.next_commands.join("\n")).not.toContain(
-        "tests add",
-      );
-    });
-
-    it.for<[string, string, number]>([
-      ["before the first sign-in", "next", 0],
-      ["for a framework it writes no suite for", "nuxt", 1],
-    ])("does not offer it %s", async ([_, framework, users], { server, dir: cwd }) => {
-      await aProjectOf(cwd, framework);
-      withUsers(server, users);
-
-      const res = await status(cwd);
-
-      expect((parseJson(res.stdout) as Next).data.next_actions.join("\n")).not.toContain(
-        "tests add",
-      );
-    });
-
-    it("answers with its next steps in the cases it does not offer it", async ({
-      server,
-      dir: cwd,
-    }) => {
-      await aProjectOf(cwd, "nuxt");
-      withUsers(server, 1);
-
-      const res = await status(cwd);
-
-      expect((parseJson(res.stdout) as Next).data.next_actions.join("\n")).toContain(
-        "Customize what you ask for",
-      );
-    });
   });
 
   it("keeps lifecycle-only output when the platform is unreachable", async ({ dir: cwd }) => {

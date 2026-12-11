@@ -1,3 +1,3 @@
-export type { EnvironmentKey, InitialDeployment, ServerAddresses } from "./types";
+export type { EnvironmentKey, ServerAddresses } from "./types";
 export { Dotenv } from "./dotenv";
 export { Environment } from "./environment";

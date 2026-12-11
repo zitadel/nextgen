@@ -136,7 +136,7 @@ export type PolicyCaseResult = {
 };
 
 /**
- * A minimum password length as `setup` was given it.
+ * A minimum password length as `project create` was given it.
  *
  * @remarks
  * A number, or `null` for an explicit "none" (an empty answer, or 0), which

@@ -1,7 +1,6 @@
 import type { Consent, Gate } from "@/lib/consent";
 import type { Folder } from "@/lib/folder";
 import { errorMessage, ZitadelError, type ZitadelErrorCode } from "@/lib/errors";
-import type { Orca } from "@/lib/orca";
 import type { Suggest, SuggestedCommand } from "@/lib/suggestion";
 
 /**
@@ -39,7 +38,6 @@ export type CheckOutcome = Readonly<
 export type CheckContext = {
   /** The project the check inspects or repairs; every file it reads or writes is confined to it. */
   readonly folder: Folder;
-  readonly orca: Orca;
   readonly cliVersion: string;
   /** Renders a command a check suggests, with the run's own scope, so it targets the same project. */
   readonly suggest: Suggest;

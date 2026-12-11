@@ -37,7 +37,7 @@ describe("ZitadelError", () => {
   it("carries the code, message, and optional extras", () => {
     const err = new ZitadelError("E_CONFLICT", "boom", {
       hint: "try again",
-      nextCommands: [{ id: "doctor" }, { id: "setup" }],
+      nextCommands: [{ id: "doctor" }, { id: "status" }],
       details: { field: "x" },
     });
     expect(err).toBeInstanceOf(Error);
@@ -45,7 +45,7 @@ describe("ZitadelError", () => {
     expect(err.message).toBe("boom");
     expect(err.code).toBe("E_CONFLICT");
     expect(err.hint).toBe("try again");
-    expect(err.nextCommands).toEqual([{ id: "doctor" }, { id: "setup" }]);
+    expect(err.nextCommands).toEqual([{ id: "doctor" }, { id: "status" }]);
     expect(err.details).toEqual({ field: "x" });
   });
 
@@ -100,6 +100,10 @@ describe("toZitadelError", () => {
       "Replace the link the message names with a real file or folder inside the project, then run the command again.",
     ],
     ["EOUTSIDE", "Name a path inside the project; the CLI does not read or write outside it."],
+    [
+      "EALIAS",
+      "Use the file's full name, with no trailing dot or space, no `:` and no short form such as `ZITADE~1`.",
+    ],
     [
       "ELOOP",
       "Replace one of the links the message names with a real file or folder, then run the command again.",

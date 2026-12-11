@@ -110,7 +110,7 @@ func logGrpcExporter(ctx context.Context, cfg ExporterConfig) (log.Exporter, err
 }
 
 func logHttpExporter(ctx context.Context, cfg ExporterConfig) (log.Exporter, error) {
-	var httpOpts []otlploghttp.Option
+	httpOpts := []otlploghttp.Option{otlploghttp.WithHTTPClient(exportClient("LOGS"))}
 	if cfg.Endpoint != "" {
 		httpOpts = append(httpOpts, otlploghttp.WithEndpoint(cfg.Endpoint))
 	}

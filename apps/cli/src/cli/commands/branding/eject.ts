@@ -80,8 +80,7 @@ function isBrandingDesign(value: string): value is BrandingDesign {
  * outdated (set up before the dialect existed or changed).
  * Purely local — nothing is uploaded; the first `zitadel deploy` publishes
  * revision 1. Ejecting the template is the last rung of the branding
- * override ladder (docs/design/branding/override-ladder.md); unrelated to
- * `zitadel eject`, which removes the Zitadel integration.
+ * override ladder (docs/design/branding/override-ladder.md).
  */
 export default class BrandingEject extends Telemetered(Promptable(Previewable(BaseCommand))) {
   static override description =

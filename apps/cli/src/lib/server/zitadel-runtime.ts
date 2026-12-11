@@ -66,7 +66,6 @@ import {
   RuntimeFileStore,
   type RuntimeMetadata,
   runtimeSummary,
-  sameLocalServer,
   type StopBinaryRuntimeResult,
   TcpPorts,
   withStartLock,
@@ -75,7 +74,7 @@ import {
 import { PsLocalServers } from "./local/processes";
 import { homedir } from "node:os";
 import { ancestors } from "@/lib/paths";
-import { isLoopbackHost } from "./host";
+import { isLoopbackHost, sameLocalServer } from "@/lib/host";
 
 /** What a runtime is, as telemetry and decisions bucket it. */
 export type RuntimeKind = "cloud" | "local" | "self_hosted" | "unknown";
@@ -112,7 +111,7 @@ export type ResolveServerInput = {
 export abstract class ZitadelRuntime {
   /**
    * Server URL used when nothing else resolves (`SERVER` in `src/constants.ts`).
-   * Also surfaced in hints and the interactive setup
+   * Also surfaced in hints and the interactive `project create`
    * prompt as the suggested value.
    */
   static readonly DEFAULT: string = SERVER;
@@ -141,7 +140,7 @@ export abstract class ZitadelRuntime {
   }
 
   /**
-   * Resolves which server `setup` should create its project on: the `--server`
+   * Resolves which server `project create` should create its project on: the `--server`
    * flag, else {@link ZitadelRuntime.DEFAULT}. Every other command takes its server
    * from `ZITADEL_URL` (see `Environment.resolve`), because a project belongs
    * to the server that created it and the default says nothing about that. A
@@ -817,7 +816,7 @@ export class LocalRuntime extends ZitadelRuntime {
 
   /**
    * The server version this CLI ships. A server another CLI release started
-   * serves that release's API, so `start` and `setup` compare it with a running
+   * serves that release's API, so `start` and `project create` compare it with a running
    * server's before reusing it. `undefined` when it cannot be read.
    *
    * @returns The version, or `undefined` when it cannot be read.
@@ -833,7 +832,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * A URL alone is not enough. After a directory's server stops, another
    * directory's can take its port, and then "something answers at the recorded
    * URL" is true of the wrong server: the console would send this directory's
-   * admin password there and `setup` would create projects in someone else's
+   * admin password there and `project create` would create projects in someone else's
    * data. So the record's own process or container must be the one running.
    * There is no fallback to a default port, for the same reason.
    *
@@ -889,7 +888,7 @@ export class LocalRuntime extends ZitadelRuntime {
   }
 
   /**
-   * {@link resolveUrl} for optional UI such as the setup wizard's server
+   * {@link resolveUrl} for optional UI such as the `project create` wizard's server
    * choice: it never throws, and a malformed record or a server that is not
    * running yields `undefined` (`doctor` owns diagnosing those states).
    *
@@ -1149,7 +1148,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * restarted on the same data.
    *
    * Port rules, each there for a reason. The directory keeps the port it had,
-   * because the URLs `setup` wrote into the app's configuration name it. With no
+   * because the URLs `project create` wrote into the app's configuration name it. With no
    * record it takes the first free port from 8080, so a second directory never
    * competes for the first one's. A port passed as `options.port` is taken as
    * asked or refused, never moved, because a server where the caller did not
@@ -1188,7 +1187,7 @@ export class LocalRuntime extends ZitadelRuntime {
       }
       if (config.backend === "binary") {
         // A server another CLI release started serves that release's API, and
-        // `setup` against it fails halfway, after the project exists. So a
+        // `project create` against it fails halfway, after the project exists. So a
         // running server is reused only when it is the version this CLI ships;
         // the Docker backend compares the image for the same reason. `version` is
         // `undefined` only when the package cannot be read, and then any running

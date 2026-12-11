@@ -36,7 +36,7 @@ type consoleRuntime struct {
 	// manages: the resolved default in standalone (Console ADR 0004 §2),
 	// the platform project in future platform mode. Omitted while the
 	// deployment has no project yet — the customer's integration
-	// (`zitadel setup`) creates the first project, which becomes the
+	// (`zitadel project create`) creates the first project, which becomes the
 	// default.
 	ConsoleProjectID string `json:"console_project_id,omitempty"`
 	// PublishableKey is the default project's browser-safe, origin-scoped
@@ -128,7 +128,7 @@ func consoleAnalyticsEnvironment(facts serviceping.Facts, vercelEnv string) stri
 }
 
 // runtimeResolver produces the current runtime document. Resolved per
-// request: the default project changes when `zitadel setup` creates the
+// request: the default project changes when `zitadel project create` creates the
 // deployment's first project, without a server restart.
 type runtimeResolver func(ctx context.Context) (consoleRuntime, error)
 

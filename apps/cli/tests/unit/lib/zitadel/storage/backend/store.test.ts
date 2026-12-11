@@ -756,6 +756,23 @@ describe("Store.inlineReferences", () => {
       expect(error).toMatchObject({ message: '$file "./login.liquid" points at a secret file' });
     });
 
+    it.for(["../../ENV~1.LOC", "../../.zitadel./secret", "./login.liquid::$DATA"])(
+      "refuses %s on Windows, which can read it as another file",
+      async (ref, { dir, other, terminal }) => {
+        const { store } = open(dir, other);
+        terminal.platform("win32");
+
+        const error = thrownBy(() => {
+          return store.inlineReferences(aBrandingReferencing(ref), "omit");
+        });
+
+        expect(error).toBeInstanceOf(ConfigError);
+        expect(error).toMatchObject({
+          message: `$file ${JSON.stringify(ref)} has a name Windows can read as another file`,
+        });
+      },
+    );
+
     it("inlines .env.example, which holds no secret", async ({ dir, other }) => {
       const { store, project } = open(dir, other);
       await project.write({ ".env.example": "TOKEN=" });

@@ -65,7 +65,7 @@ type ConfirmInput = Readonly<{
 export class Claim {
   /**
    * Where a new project goes when this one can no longer be claimed: a
-   * directory the reader names, never the run's own, where setup would skip as
+   * directory the reader names, never the run's own, where `project create` would skip as
    * already initialized.
    */
   static readonly FRESH_DIRECTORY = "<new-directory>";
@@ -179,7 +179,7 @@ export class Claim {
   /**
    * The date after which the platform refuses to claim, from the project's
    * creation time. Falls back to `now` when creation time is unknown, which is
-   * exact at setup time (the project was just created) and the only caller
+   * exact at `project create` time (the project was just created) and the only caller
    * without a recorded creation time.
    *
    * @param createdAt - The project's recorded creation time, when known.
@@ -192,7 +192,7 @@ export class Claim {
   }
 
   /**
-   * The one claim nudge for `next_actions`, shared by `setup` and `status`
+   * The one claim nudge for `next_actions`, shared by `project create` and `status`
    * (doctor mirrors it with plain `zitadel` command names), quoting the
    * command in prose. The running command renders the command, so it carries
    * the run's own scope and targets the project this run is about rather than
@@ -231,15 +231,15 @@ export class Claim {
    * skip, and only a genuinely unattached one gets the final refusal.
    *
    * @param claim - The `claim` command, rendered by the run that reports it.
-   * @param setup - The `setup` command aimed at {@link Claim.FRESH_DIRECTORY}.
+   * @param create - The `project create` command aimed at {@link Claim.FRESH_DIRECTORY}.
    * @returns The nudge.
    */
-  static windowClosedNudge(claim: SuggestedCommand, setup: SuggestedCommand): string {
+  static windowClosedNudge(claim: SuggestedCommand, create: SuggestedCommand): string {
     return (
       `The local record says this project's ${Claim.WINDOW_DAYS}-day claim window has ` +
       `closed. Run ${claim} to reconcile: a project ` +
       "claimed from another machine confirms its team, and one never claimed can no " +
-      `longer be claimed. ${setup} in a fresh directory ` +
+      `longer be claimed. ${create} in a fresh directory ` +
       "gets you a new project you can claim."
     );
   }
@@ -294,7 +294,7 @@ export class Claim {
    * one only when it opted into `platform.bootstrap_project`. `zitadel start`
    * does opt in, but a server started any other way — or one that opted out with
    * `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false` — has no platform project, so this
-   * offline classifier cannot know whether a local claim could complete. `setup` is online anyway and probes the local server's runtime
+   * offline classifier cannot know whether a local claim could complete. `project create` is online anyway and probes the local server's runtime
    * document to decide the nudge there; the offline surfaces (`status`,
    * `doctor`) stay cloud-gated rather than advertise a possibly impossible
    * action.

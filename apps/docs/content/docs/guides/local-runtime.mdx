@@ -13,11 +13,11 @@ You need Node.js 24 or later: `node --version` prints yours. Run `start` in the 
 npx @zitadel/cli@latest start
 ```
 
-It prints `Local Zitadel server is ready.` (`Local Zitadel server is already running.` when one is). With `--json`, `data.urls.api` is the server's URL and `data.runtime.port` its port. To check the runtime later, run `npx @zitadel/cli@latest status` in the same directory. The next step is `zitadel setup --server local`, which [creates your project](/docs/get-started/quickstart).
+It prints `Local Zitadel server is ready.` (`Local Zitadel server is already running.` when one is). With `--json`, `data.urls.api` is the server's URL and `data.runtime.port` its port. To check the runtime later, run `npx @zitadel/cli@latest status` in the same directory. The next step is `zitadel project create --server local`, which [creates your project](/docs/get-started/quickstart).
 
 ## What start creates
 
-By default the runtime starts with the platform project and a local admin, `admin@zitadel.localhost`, so you exist on your own server without signing up. The admin's password is generated, kept in `.zitadel/local/admin.json`, and never printed. Projects that `zitadel setup --server local` creates are attached to the admin's team, so they are owned from the start. A project is created first and claimed later, which attaches it to a team ([Claim](/docs/concepts/project-team-user#claim)).
+By default the runtime starts with the platform project and a local admin, `admin@zitadel.localhost`, so you exist on your own server without signing up. The admin's password is generated, kept in `.zitadel/local/admin.json`, and never printed. Projects that `zitadel project create --server local` creates are attached to the admin's team, so they are owned from the start. A project is created first and claimed later, which attaches it to a team ([Claim](/docs/concepts/project-team-user#claim)).
 
 Setting `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false`, or pinning another project, starts a bare server with neither. That also disables project claim and invitations; invitation create then answers `inv.platform_required` ([Access and memberships](/docs/concepts/access-and-memberships#project-access)).
 
@@ -30,7 +30,7 @@ None of it belongs in source control ([Configuration as code](/docs/concepts/rep
 
 ## Open the console
 
-The console is the web app where you manage projects. `start` creates a local admin but prints no console link: its next step is `setup`. Once `setup` has created your project, `console` prints a one-time link that signs you in to the console as the local admin. Run before that, the console only shows how to create your first project. The link works once, within a minute:
+The console is the web app where you manage projects. `start` creates a local admin but prints no console link: its next step is `project create`. Once `project create` has created your project, `console` prints a one-time link that signs you in to the console as the local admin. Run before that, the console only shows how to create your first project. The link works once, within a minute:
 
 ```sh
 npx @zitadel/cli@latest console
@@ -66,7 +66,7 @@ npx @zitadel/cli@latest logs --level warn
 
 ## Inspect, stop, and reset
 
-Run these in the directory `start` ran in. Unlike `setup`, `console`, `logs` and `doctor`, `status`, `stop` and `reset` look for the local runtime only in the current directory, or in the one `--cwd` names.
+Run these in the directory `start` ran in. Unlike `project create`, `console`, `logs` and `doctor`, `status`, `stop` and `reset` look for the local runtime only in the current directory, or in the one `--cwd` names.
 
 Show status:
 

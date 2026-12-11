@@ -1,16 +1,11 @@
 import { writeFile } from "node:fs/promises";
-import { LocalRuntime } from "@/lib/server";
 import { join } from "node:path";
 
 import { beforeEach, describe, expect } from "vitest";
 
-import { createOrca } from "@/lib/orca";
-import { detectors } from "@/lib/orca/detectors";
-import type { AbstractRulePatcher } from "@/lib/orca/patchers/rule/base";
 import { it } from "@tests/fixtures";
 import { git, ignoredByGit, isolateGit } from "@tests/helpers/git-repo";
 import { asAnOlderSetupLeft, SVELTEKIT_GITIGNORE } from "@tests/helpers/gitignore";
-import { aPatchContext } from "@tests/helpers/patch-context";
 import { Project } from "@/lib/project";
 
 /** What `sv create`'s minimal template writes. */
@@ -110,31 +105,18 @@ const EJECTED_AT = "2026-11-13T10-00-00-000Z";
 const ENVIRONMENTS = ["staging", "qa", "production", "development"];
 
 /**
- * Every file the CLI writes that {@link Project.isSecret} says holds a secret,
- * read from the code that names them: each framework's setup plan, the files
- * `eject` backs up and the names it gives the backups, and the file each
- * environment `env add` binds. A file a patcher starts to write shows up here
- * without anyone listing it.
+ * Every file the CLI writes a secret into: what `project create` writes, the
+ * file each environment is bound by, and the backup an older `eject` left.
  */
 function secretFilesTheCliWrites(): string[] {
-  const written = new Set<string>();
-  for (const { framework } of detectors) {
-    const patcher = createOrca(LocalRuntime.DIR).patcherFor(framework) as AbstractRulePatcher;
-    const context = aPatchContext(framework, { scaffoldedFramework: true });
-    for (const op of patcher.plan(context).ops) {
-      if ("path" in op && typeof op.path === "string" && Project.isSecret(op.path)) {
-        written.add(op.path);
-      }
-    }
-    for (const file of patcher.artifacts(context).envBackups) {
-      written.add(file);
-      written.add(Project.ejectedBackup(file, EJECTED_AT));
-    }
-  }
+  const written = new Set<string>([".zitadel/secret", ".env.local", ".env.development.local"]);
   for (const name of ENVIRONMENTS) {
     written.add(Project.envFileName(name));
   }
-  return [...written].sort();
+  for (const file of [".env.local", ".env.development.local"]) {
+    written.add(Project.ejectedBackup(file, EJECTED_AT));
+  }
+  return [...written].filter((file) => Project.isSecret(file)).sort();
 }
 
 /** The paths of `paths` git ignores once the repository at `dir` has `text` as its `.gitignore`. */
@@ -223,7 +205,7 @@ describe("entriesToAppend", () => {
 });
 
 describe("Project.gitignore().rules", () => {
-  it("finds the secret files setup writes in its own plans", () => {
+  it("names the secret files project create writes", () => {
     const files = secretFilesTheCliWrites();
 
     expect(files).toEqual(

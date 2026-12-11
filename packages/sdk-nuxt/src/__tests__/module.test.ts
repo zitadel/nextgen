@@ -339,7 +339,7 @@ describe("@zitadel/sdk-nuxt module", () => {
     const runtime = await install({
       dev: true,
       envLocal: [
-        "# written by zitadel setup",
+        "# written by zitadel project create",
         "ZITADEL_URL=",
         "export NUXT_PUBLIC_ZITADEL_PROJECT_ID='proj #1' # quoted",
         "ZITADEL_PROJECT_SECRET=sk_#1 # comment",

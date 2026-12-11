@@ -7,9 +7,8 @@ The guide [Set the password policy](https://preview.zitadel.com/docs/guides/pass
 walks through the settings.
 
 `password.json` is the password policy, checked whenever a
-password is set: at sign-up and through the API. `zitadel setup` writes it
-with the minimum length you chose during setup: 15 characters by default,
-another minimum, or none. With the default:
+password is set: at sign-up and through the API. `zitadel project create`
+writes it with a minimum length of 15 characters:
 
 ``` json
 {
@@ -39,7 +38,7 @@ least 8 when it is always used with a second one.
 ## The sign-up policy
 
 `sign_up.json` is the sign-up policy, checked before a sign-up in your
-login creates a user. `zitadel setup` writes it as Zitadel's default:
+login creates a user. `zitadel project create` writes it as Zitadel's default:
 
 ``` json
 {
@@ -66,8 +65,8 @@ credentials already name the caller.
 ## The authentication and factor enrollment policies
 
 Two more policies set what a session has to prove and how a user enrolls an
-authentication method. You add the files yourself; `zitadel setup` writes
-neither. Zitadel accepts and deploys both, but no sign-in and no enrollment
+authentication method. You add the files yourself; `zitadel project create`
+writes neither. Zitadel accepts and deploys both, but no sign-in and no enrollment
 evaluates them yet, so their settings change neither. You can already test
 the authentication policy, as [Testing a policy](#testing-a-policy) shows.
 
