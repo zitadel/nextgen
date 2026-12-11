@@ -60,6 +60,8 @@ type RefreshInput struct {
 	Token *domain.RefreshToken
 	// ClientID is the client the caller authenticated.
 	ClientID string
+	// Confidential is whether the caller authenticated with a secret.
+	Confidential bool
 	// Defined are the scopes the grant's API defines now. A granted scope
 	// that is no longer among them drops out of the grant, and no refresh
 	// brings it back (ADR 081 §10).
@@ -215,6 +217,12 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		// this grant.
 		if input.ClientID != token.ClientID || grant.ClientID != token.ClientID ||
 			grant.UserID != token.UserID || grant.SessionID != token.SessionID {
+			return IssuedTokens{}, invalid, nil
+		}
+		// A grant given to a client that authenticated with a secret needs
+		// the secret to refresh, whatever type the client has now. Nothing
+		// ends: the client that holds the secret keeps its grant.
+		if token.Confidential && !input.Confidential {
 			return IssuedTokens{}, invalid, nil
 		}
 		use := grant.Use(token.TokenID, now)

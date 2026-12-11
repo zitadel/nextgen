@@ -460,9 +460,9 @@ describe("applicationConfigSchema", () => {
     const publicClient = application({ type: "public", secret: undefined });
     expect(applicationConfigSchema.safeParse(publicClient).success).toBe(true);
     expect(declaredApplicationIssues(publicClient)).toEqual([]);
-    expect(declaredApplicationIssues(application({ type: "public" })).map((issue) => issue.path)).toEqual([
-      "clients.0.secret",
-    ]);
+    expect(
+      declaredApplicationIssues(application({ type: "public" })).map((issue) => issue.path),
+    ).toEqual(["clients.0.secret"]);
   });
 });
 

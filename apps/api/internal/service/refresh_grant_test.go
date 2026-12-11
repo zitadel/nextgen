@@ -148,6 +148,24 @@ func TestRefreshService_Refresh(t *testing.T) {
 			wantErr: domain.ErrRefreshTokenInvalid(),
 		},
 		{
+			// A grant given to a client that authenticated with a secret,
+			// presented by one that did not: the client was declared public
+			// since. The grant is kept for the holder of the secret.
+			name: "confidential_grant_without_a_secret",
+			change: func(f *refreshFixture, in *service.RefreshInput) {
+				f.current.Confidential, in.Confidential = true, false
+			},
+			wantErr: domain.ErrRefreshTokenInvalid(),
+		},
+		{
+			name: "confidential_grant_with_a_secret",
+			change: func(f *refreshFixture, in *service.RefreshInput) {
+				f.current.Confidential, in.Confidential = true, true
+			},
+			reach: stepIssue, wantRotated: true,
+			wantScopes: []string{"user.read", "user.write", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read user.write",
+		},
+		{
 			name:    "token_of_another_user",
 			change:  func(f *refreshFixture, _ *service.RefreshInput) { f.current.UserID = "user_2" },
 			wantErr: domain.ErrRefreshTokenInvalid(),
@@ -650,10 +668,11 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			}
 
 			issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), service.RedeemCodeInput{
-				ProjectID:   "proj_1",
-				ClientID:    "shop",
-				Code:        redeemCode,
-				RedirectURI: "https://shop.example.com/callback",
+				ProjectID:    "proj_1",
+				ClientID:     "shop",
+				Code:         redeemCode,
+				RedirectURI:  "https://shop.example.com/callback",
+				Confidential: true,
 			})
 
 			if tt.createErr != nil {
@@ -688,6 +707,9 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				Issuer:    "https://zitadel.example.com/oauth",
 				Resource:  "https://zitadel.example.com/api/v1/mcp",
 				Scopes:    []string{"user.read", oidc.ScopeOfflineAccess},
+				// The client authenticated with a secret, so the grant needs
+				// it to refresh.
+				Confidential: true,
 			}, token)
 
 			claims := accessTokenClaims(t, issued.AccessToken, verifyKey)

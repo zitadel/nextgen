@@ -279,6 +279,7 @@ func TestTokenExchangesACode(t *testing.T) {
 				Code:         cmp.Or(tt.set["code"], "the-code"),
 				RedirectURI:  callback,
 				CodeVerifier: wantVerifier,
+				Confidential: true,
 			}}, store.got)
 		})
 	}
