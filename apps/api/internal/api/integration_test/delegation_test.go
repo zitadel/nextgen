@@ -3,7 +3,6 @@
 package integration_test
 
 import (
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -46,9 +45,9 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 	require.True(t, ok, "a Cross App Access connection is published like any other")
 	connectionID := string(created.ID)
 
-	taken, ok := publish(t, "other-"+slug, issuer, true).(*api.PublishIdpErrorResponseStatusCode)
+	taken, ok := publish(t, "other-"+slug, issuer, true).(*api.PublishIdpConflict)
 	require.True(t, ok, "a second connection of the same issuer is refused")
-	assert.Equal(t, http.StatusConflict, taken.StatusCode)
+	assert.Equal(t, api.IdpIssuerTakenPublishIdpConflict, taken.Type)
 
 	stmts := harness.EnsureServiceDB(t).Statements()
 	grant := func(t *testing.T) string {
@@ -115,7 +114,7 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 	_, ok = publish(t, slug, issuer, true).(*api.PublishIdpOK)
 	require.True(t, ok)
 	third := grant(t)
-	_, ok = publish(t, slug, "https://identity.anthropic.com/issuers/"+helpers.RandString(10), true).(*api.PublishIdpBadRequest)
+	_, ok = publish(t, slug, "https://identity.anthropic.com/issuers/"+helpers.RandString(10), true).(*api.ErrorDetails)
 	require.True(t, ok, "the issuer is fixed for the life of the connection")
 	assert.Equal(t, []string{third}, active(t), "a refused revision revokes nothing")
 
@@ -127,5 +126,5 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 		equals(api.DelegationFilterFieldActive, api.NewStringFilterValue("yes")),
 	}}, api.QueryDelegationsParams{ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
-	assert.IsType(t, &api.QueryDelegationsBadRequest{}, bad, "active takes a boolean")
+	assert.IsType(t, &api.BadRequestResponse{}, bad, "active takes a boolean")
 }

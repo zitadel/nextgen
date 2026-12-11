@@ -75,6 +75,6 @@ func TestDeleteMyUser(t *testing.T) {
 		resp := remove(t, client)
 
 		require.IsType(t, &api.DeleteMyUserForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), resp.(*api.DeleteMyUserForbidden).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), api.ErrorCode(resp.(*api.DeleteMyUserForbidden).Type))
 	})
 }

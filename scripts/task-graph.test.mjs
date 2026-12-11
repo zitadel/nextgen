@@ -133,6 +133,7 @@ beforeAll(() => {
     "apps/api/internal/build/info_test.go",
     "tools/bench/main.go",
     "tools/oidc-mock/main.go",
+    "apps/terraform-provider/main.go",
     "packages/go/api/client.go",
     "packages/go/api/client_test.go",
     "packages/config/defaults/defaults.go",
