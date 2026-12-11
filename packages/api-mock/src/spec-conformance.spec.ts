@@ -892,6 +892,46 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     expect(body.details.details).toContain('targets unknown step "missing"');
   });
 
+  test("POST /flow_definitions refuses sso_providers on a schema that does not enable sso, as the server does", async () => {
+    const schema = await fetch(`${API}/schemas?project_id=proj_conformance_sso`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        kind: "user-schema",
+        metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
+        objectType: "conformance-sso",
+        "x-auth-methods": { passkey: { enabled: true } },
+        properties: { email: { type: "string", format: "email", "x-unique": "project" } },
+      }),
+    });
+    const { id } = (await schema.json()) as { id: string };
+    const flowDefinition = validFlowDefinitionBody();
+    flowDefinition.user_schema = id;
+    flowDefinition.steps = [
+      {
+        name: "identifier",
+        fields: ["email"],
+        sso_providers: ["google"],
+        actions: [{ name: "submit", kind: "submit", text_key: "submit", primary: true }],
+        transitions: { submit: { target: "done" }, sso_authenticated: { target: "done" } },
+      },
+      { name: "done", complete: "show" },
+    ];
+
+    const res = await fetch(`${API}/flow_definitions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ project_id: "proj_conformance_sso", flow_definition: flowDefinition }),
+    });
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string; details: { details: string } };
+    expect(body.code).toBe("flowdef.invalid");
+    expect(body.details.details).toBe(
+      'step "identifier": offers sso_providers but "sso" is not an enabled authentication method',
+    );
+  });
+
   test("POST /flow_definitions refuses a key the definition does not have, as the server does", async () => {
     const res = await fetch(`${API}/flow_definitions`, {
       method: "POST",
@@ -3852,6 +3892,16 @@ describe("api-mock error paths — each refusal a handler names", () => {
         .replace(policy.id, "pol_missing")
         .replace(policy.revision_id, "polrev_missing");
       await expectRefusal(await send("GET", `${missing}?project_id=${id}`), 404, "pol.not_found");
+    }
+    for (const body of [
+      { policy: "authentication", config: { mfa_enabled: true } },
+      {
+        policy: "factor_enrollment",
+        config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
+      },
+    ]) {
+      const accepted = await send("POST", `/policies?project_id=${id}`, body);
+      expect(accepted.status, body.policy).toBe(201);
     }
   });
 

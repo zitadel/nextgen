@@ -45,7 +45,44 @@ const acrossDevices = it.extend<{ away: string }>({
 });
 
 describe("Folder", () => {
+  describe("isWindowsAlias", () => {
+    it.for([
+      ".zitadel.",
+      "secret ",
+      "secret...",
+      "secret::$DATA",
+      ".env:stream",
+      "ZITADE~1",
+      "env~1.loc",
+    ])("says %j can stand for another name", (name) => {
+      expect(Folder.isWindowsAlias(name)).toBe(true);
+    });
+
+    it.for([
+      ".zitadel",
+      "secret",
+      ".env.local",
+      "my file.json",
+      "notes~",
+      "a~b.json",
+      "report~202601.md",
+    ])("says %j is only itself", (name) => {
+      expect(Folder.isWindowsAlias(name)).toBe(false);
+    });
+  });
+
   describe("readIfExists", () => {
+    it("refuses a name that Windows reads as another file", async ({ dir, terminal }) => {
+      terminal.platform("win32");
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).readIfExists(".zitadel./secret");
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "EALIAS" });
+    });
+
     it("reads a file inside its folder", async ({ dir }) => {
       await writeFile(join(dir, "a.txt"), "hello");
 
@@ -170,17 +207,17 @@ describe("Folder", () => {
       {
         reader: "a folder",
         read: (dir: string) => {
-          return Folder.of(dir).readIfExists(".zitadel/secret", { credential: true });
+          return Folder.of(dir).readIfExists(".zitadel/secret", { sensitive: true });
         },
       },
       {
         reader: "a file",
         read: (dir: string) => {
-          return File.of(join(dir, ".zitadel", "secret")).readIfExists({ credential: true });
+          return File.of(join(dir, ".zitadel", "secret")).readIfExists({ sensitive: true });
         },
       },
     ])(
-      "refuses to read a credential through a link that stays inside the folder, as $reader",
+      "refuses to read a sensitive file through a link that stays inside the folder, as $reader",
       async ({ read }, { dir }) => {
         await mkdir(join(dir, ".zitadel"));
         await writeFile(join(dir, "tracked.json"), "{}");
@@ -363,7 +400,7 @@ describe("Folder", () => {
 
     it.skipIf(process.platform === "win32").for([
       { file: "a file", mode: undefined },
-      { file: "a private file that is no credential", mode: 0o600 },
+      { file: "a private file that is not sensitive", mode: 0o600 },
     ])("writes $file through a link that stays inside the folder", async ({ mode }, { dir }) => {
       await writeFile(join(dir, "CLAUDE.md"), "old");
       await symlink("CLAUDE.md", join(dir, "AGENTS.md"));
@@ -386,13 +423,13 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses to write a credential through a link that stays inside the folder",
+      "refuses to write a sensitive file through a link that stays inside the folder",
       async ({ dir }) => {
         await writeFile(join(dir, "README.md"), "readme");
         await symlink("README.md", join(dir, ".env.local"));
 
         const error = await rejectionOf(() => {
-          return Folder.of(dir).writeText(".env.local", "SECRET=s3cret\n", { credential: true });
+          return Folder.of(dir).writeText(".env.local", "SECRET=s3cret\n", { sensitive: true });
         });
 
         expect(error).toBeInstanceOf(Error);
@@ -403,13 +440,13 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses to write a credential into a folder that is a link inside the folder",
+      "refuses to write a sensitive file into a folder that is a link inside the folder",
       async ({ dir }) => {
         await mkdir(join(dir, "public"));
         await symlink("public", join(dir, ".zitadel"));
 
         const error = await rejectionOf(() => {
-          return Folder.of(dir).writeText(".zitadel/secret", "s3cret", { credential: true });
+          return Folder.of(dir).writeText(".zitadel/secret", "s3cret", { sensitive: true });
         });
 
         expect(error).toBeInstanceOf(Error);
@@ -471,49 +508,24 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "keeps the mode of a file it replaces atomically, wider than the umask allows",
+      "keeps the mode of a file it replaces, wider than the umask allows",
       async ({ dir }) => {
         await writeFile(join(dir, "a.txt"), "old");
         await chmod(join(dir, "a.txt"), 0o664);
 
-        await Folder.of(dir).writeText("a.txt", "new", { atomic: true });
+        await Folder.of(dir).writeText("a.txt", "new");
 
         expect((await stat(join(dir, "a.txt"))).mode & 0o777).toBe(0o664);
       },
     );
 
-    it.skipIf(process.platform === "win32")(
-      "replaces the file with a new one when atomic is set",
-      async ({ dir }) => {
-        await writeFile(join(dir, "a.txt"), "old");
-        await link(join(dir, "a.txt"), join(dir, "b.txt"));
-
-        await Folder.of(dir).writeText("a.txt", "new", { atomic: true });
-
-        expect(await readFile(join(dir, "b.txt"), "utf8")).toBe("old");
-      },
-    );
-
-    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-      "writes a file it may change in a folder it may not",
-      async ({ dir }) => {
-        await mkdir(join(dir, "locked"));
-        await writeFile(join(dir, "locked", "a.txt"), "old");
-        await chmod(join(dir, "locked"), 0o555);
-
-        await Folder.of(join(dir, "locked")).writeText("a.txt", "new");
-
-        expect(await readFile(join(dir, "locked", "a.txt"), "utf8")).toBe("new");
-      },
-    );
-
-    it("leaves the mode of a file already there when a mode is given", async ({ dir }) => {
+    it("gives a file it replaces the mode it is asked for", async ({ dir }) => {
       await writeFile(join(dir, "a.txt"), "old");
       await chmod(join(dir, "a.txt"), 0o644);
 
       await Folder.of(dir).writeText("a.txt", "new", { mode: 0o600 });
 
-      expect((await stat(join(dir, "a.txt"))).mode & 0o777).toBe(0o644);
+      expect((await stat(join(dir, "a.txt"))).mode & 0o777).toBe(0o600);
     });
 
     it("creates the folder itself when it is missing", async ({ dir }) => {
@@ -586,38 +598,60 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses a named pipe on an atomic write instead of replacing it",
-      async ({ dir }) => {
-        await execa("mkfifo", [join(dir, "pipe")]);
-
-        const error = await rejectionOf(() => {
-          return Folder.of(dir).writeText("pipe", "x", { atomic: true });
-        });
-
-        expect(error).toMatchObject({ code: "ENOTFILE" });
-      },
-    );
-
-    it.skipIf(process.platform === "win32")(
-      "replaces a credential through a new file, so a hard link to the old one keeps it",
+      "replaces a sensitive file through a new file, so a hard link to the old one keeps it",
       async ({ dir, other }) => {
         await writeFile(join(dir, "secret"), "old");
         await link(join(dir, "secret"), join(other, "secret"));
 
-        await Folder.of(dir).writeText("secret", "new", { credential: true });
+        await Folder.of(dir).writeText("secret", "new", { sensitive: true });
 
         expect(await readFile(join(other, "secret"), "utf8")).toBe("old");
       },
     );
 
     it.skipIf(process.platform === "win32")(
-      "gives a credential mode 0600 even when the file was there with a wider mode",
+      "gives a sensitive file mode 0600 even when the file was there with a wider mode",
       async ({ dir }) => {
         await writeFile(join(dir, "secret"), "old", { mode: 0o644 });
 
-        await Folder.of(dir).writeText("secret", "new", { credential: true });
+        await Folder.of(dir).writeText("secret", "new", { sensitive: true });
 
         expect((await stat(join(dir, "secret"))).mode & 0o777).toBe(0o600);
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "gives a shared file mode 0644 even when the file was there with a narrower mode",
+      async ({ dir }) => {
+        await writeFile(join(dir, "passwd"), "old", { mode: 0o600 });
+
+        await Folder.of(dir).writeText("passwd", "new", { shared: true });
+
+        expect((await stat(join(dir, "passwd"))).mode & 0o777).toBe(0o644);
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "gives a new shared file mode 0644 whatever the umask",
+      async ({ dir }) => {
+        await Folder.of(dir).writeText("passwd", "x", { shared: true });
+
+        expect((await stat(join(dir, "passwd"))).mode & 0o777).toBe(0o644);
+      },
+    );
+
+    it.skipIf(process.platform === "win32")(
+      "refuses to write a shared file through a link that stays inside the folder",
+      async ({ dir }) => {
+        await writeFile(join(dir, "README.md"), "readme");
+        await symlink("README.md", join(dir, "passwd"));
+
+        const error = await rejectionOf(() => {
+          return Folder.of(dir).writeText("passwd", "root:x:0:0\n", { shared: true });
+        });
+
+        expect(error).toMatchObject({ code: "ELINK" });
+        expect(await readFile(join(dir, "README.md"), "utf8")).toBe("readme");
       },
     );
 
@@ -720,7 +754,6 @@ describe("Folder", () => {
         isFile: true,
         isDirectory: false,
       });
-      expect((await folder.stat("f"))?.size).toBe(3);
       expect(kindOf(await folder.stat("d"))).toEqual({
         isLink: false,
         isFile: false,
@@ -740,6 +773,49 @@ describe("Folder", () => {
     it("answers undefined for a missing path", async ({ dir }) => {
       expect(await Folder.of(dir).stat("missing")).toBeUndefined();
     });
+
+    it("answers undefined for a path below a file", async ({ dir }) => {
+      await writeFile(join(dir, "f"), "x");
+
+      expect(await Folder.of(dir).stat("f/inner.txt")).toBeUndefined();
+    });
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses a path in a folder that may not be searched",
+      async ({ dir }) => {
+        await mkdir(join(dir, "locked"));
+        await writeFile(join(dir, "locked", "a.txt"), "x");
+        await chmod(join(dir, "locked"), 0o000);
+
+        const error = await rejectionOf(() => {
+          return Folder.of(dir).stat("locked/a.txt");
+        });
+        await chmod(join(dir, "locked"), 0o755);
+
+        expect(error).toMatchObject({ code: "EACCES" });
+      },
+    );
+
+    it("refuses a path that leaves the folder", async ({ dir }) => {
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).stat("../outside");
+      });
+
+      expect(error).toMatchObject({ code: "EOUTSIDE" });
+    });
+
+    it.skipIf(process.platform === "win32")(
+      "refuses a path below a folder that is a link out of the folder",
+      async ({ dir, other }) => {
+        await symlink(other, join(dir, "out"));
+
+        const error = await rejectionOf(() => {
+          return Folder.of(dir).stat("out/x.txt");
+        });
+
+        expect(error).toMatchObject({ code: "ELINK" });
+      },
+    );
 
     it.skipIf(process.platform === "win32")(
       "follows a link that stays inside the folder, and says it is a link",
@@ -870,6 +946,78 @@ describe("Folder", () => {
         });
 
         expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ code: "EACCES" });
+      },
+    );
+  });
+
+  describe("checkWritable", () => {
+    it("accepts a file in a folder still to be created", async ({ dir }) => {
+      await expect(Folder.of(dir).checkWritable("a/b/c.txt")).resolves.toBeUndefined();
+      expect(await readdir(dir)).toEqual([]);
+    });
+
+    it("accepts a file that is there", async ({ dir }) => {
+      await writeFile(join(dir, "a.txt"), "x");
+
+      await expect(Folder.of(dir).checkWritable("a.txt")).resolves.toBeUndefined();
+    });
+
+    it("refuses a sensitive file on a link inside the folder", async ({ dir }) => {
+      await writeFile(join(dir, "real"), "");
+      await symlink(join(dir, "real"), join(dir, "secret"));
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).checkWritable("secret", { sensitive: true });
+      });
+
+      expect(error).toMatchObject({ code: "ELINK" });
+    });
+
+    it("refuses a folder where the file belongs", async ({ dir }) => {
+      await mkdir(join(dir, "a.txt"));
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).checkWritable("a.txt");
+      });
+
+      expect(error).toMatchObject({ code: "EISDIR" });
+    });
+
+    it("refuses a file where a folder belongs", async ({ dir }) => {
+      await writeFile(join(dir, "a"), "");
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).checkWritable("a/b.txt");
+      });
+
+      expect(error).toMatchObject({ code: "ENOTDIR" });
+    });
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses a file in a folder it cannot write to",
+      async ({ dir }) => {
+        await mkdir(join(dir, "locked"));
+        await chmod(join(dir, "locked"), 0o500);
+
+        const error = await rejectionOf(() => {
+          return Folder.of(dir).checkWritable("locked/sub/a.txt");
+        });
+
+        expect(error).toMatchObject({ code: "EACCES" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses a read-only file",
+      async ({ dir }) => {
+        await writeFile(join(dir, "a.txt"), "x");
+        await chmod(join(dir, "a.txt"), 0o400);
+
+        const error = await rejectionOf(() => {
+          return Folder.of(dir).checkWritable("a.txt");
+        });
+
         expect(error).toMatchObject({ code: "EACCES" });
       },
     );
@@ -1084,7 +1232,7 @@ describe("Folder", () => {
       expect(await Folder.of(dir).stat("a.txt")).toBeUndefined();
     });
 
-    it("refuses to replace a file at the target unless overwrite is set", async ({ dir }) => {
+    it("refuses to replace a file at the target", async ({ dir }) => {
       await writeFile(join(dir, "a.txt"), "new");
       await writeFile(join(dir, "b.txt"), "old");
 
@@ -1093,15 +1241,6 @@ describe("Folder", () => {
       });
 
       expect(await Folder.of(dir).readIfExists("b.txt")).toBe("old");
-    });
-
-    it("replaces a file at the target when overwrite is set", async ({ dir }) => {
-      await writeFile(join(dir, "a.txt"), "new");
-      await writeFile(join(dir, "b.txt"), "old");
-
-      await Folder.of(dir).move("a.txt", "b.txt", { overwrite: true });
-
-      expect(await Folder.of(dir).readIfExists("b.txt")).toBe("new");
     });
   });
 
@@ -1206,16 +1345,6 @@ describe("Folder", () => {
       },
     );
 
-    it("refuses a credential larger than the size it is given", async ({ dir }) => {
-      await writeFile(join(dir, "secret"), "12345");
-
-      const error = await rejectionOf(() => {
-        return File.of(join(dir, "secret")).readIfExists({ credential: true, maxBytes: 4 });
-      });
-
-      expect(error).toMatchObject({ code: "EFBIG" });
-    });
-
     it("reads a file as large as the size it is given", async ({ dir }) => {
       await writeFile(join(dir, "small.json"), "1234");
 
@@ -1223,6 +1352,22 @@ describe("Folder", () => {
 
       expect(text).toBe("1234");
     });
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses a file in a folder that may not be searched",
+      async ({ dir }) => {
+        await mkdir(join(dir, "locked"));
+        await writeFile(join(dir, "locked", "a.txt"), "x");
+        await chmod(join(dir, "locked"), 0o000);
+
+        const error = await rejectionOf(() => {
+          return File.of(join(dir, "locked", "a.txt")).stat();
+        });
+        await chmod(join(dir, "locked"), 0o755);
+
+        expect(error).toMatchObject({ code: "EACCES" });
+      },
+    );
 
     it("answers undefined for a missing file", async ({ dir }) => {
       const entry = await File.of(join(dir, "missing")).stat();
@@ -1238,7 +1383,6 @@ describe("Folder", () => {
 
         await File.of(join(dir, "credentials.json")).writeText("new", {
           mode: 0o600,
-          atomic: true,
         });
 
         expect(await readFile(join(other, "credentials.json"), "utf8")).toBe("new");
@@ -1251,20 +1395,20 @@ describe("Folder", () => {
         await writeFile(join(other, "credentials.json"), "old");
         await symlink(join(other, "credentials.json"), join(dir, "credentials.json"));
 
-        await File.of(join(dir, "credentials.json")).writeText("new", { atomic: true });
+        await File.of(join(dir, "credentials.json")).writeText("new");
 
         expect((await lstat(join(dir, "credentials.json"))).isSymbolicLink()).toBe(true);
       },
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses to write a credential through a link that points outside its own folder",
+      "refuses to write a sensitive file through a link that points outside its own folder",
       async ({ dir, other }) => {
         await writeFile(join(other, "secret"), "theirs");
         await symlink(join(other, "secret"), join(dir, "secret"));
 
         const error = await rejectionOf(() => {
-          return File.of(join(dir, "secret")).writeText("ours", { credential: true });
+          return File.of(join(dir, "secret")).writeText("ours", { sensitive: true });
         });
 
         expect(error).toMatchObject({ code: "ELINK" });
@@ -1286,13 +1430,13 @@ describe("Folder", () => {
     );
 
     it.skipIf(process.platform === "win32")(
-      "refuses to set a credential's mode through a link",
+      "refuses to set a sensitive file's mode through a link",
       async ({ dir }) => {
         await writeFile(join(dir, "real"), "x");
         await symlink("real", join(dir, "secret"));
 
         const error = await rejectionOf(() => {
-          return File.of(join(dir, "secret")).chmod(0o600, { credential: true });
+          return File.of(join(dir, "secret")).chmod(0o600, { sensitive: true });
         });
 
         expect(error).toMatchObject({ code: "ELINK" });

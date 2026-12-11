@@ -7,8 +7,8 @@ Give colleagues `viewer`, `editor`, or `admin` access to a claimed project. Use 
 
 ## Before you start
 
-- **A project from `zitadel setup`.** Setup writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID`, and `ZITADEL_PROJECT_SECRET` to `.env.local` / `.zitadel/secret` ([Quickstart](/docs/get-started/quickstart)).
-- **A claimed project.** On a hosted server run `npx @zitadel/cli@latest claim`. Local `setup --server local` claims against the local admin's team automatically ([Claim](/docs/concepts/project-team-user#claim)).
+- **A project from `project create`.** `project create` writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID`, and `ZITADEL_PROJECT_SECRET` to `.env.local` / `.zitadel/secret` ([Quickstart](/docs/get-started/quickstart)).
+- **A claimed project.** On a hosted server run `npx @zitadel/cli@latest claim`. Local `project create --server local` attaches the project to the local admin's team automatically ([Claim](/docs/concepts/project-team-user#claim)).
 - **A platform project on the server.** Hosted cloud and `zitadel start` enable it by default. Turning off `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT` disables claim and invitations ([Run Zitadel locally](/docs/guides/local-runtime)).
 
 ## Invite a collaborator with a link
@@ -123,7 +123,7 @@ Useful types: `invitation.created`, `invitation.accepted`, `invitation.rejected`
 
 | Error | Fix |
 | --- | --- |
-| `inv.project_unclaimed` / `grant.project_unclaimed` | Run `npx @zitadel/cli@latest claim`, or confirm local `setup --server local` attached the project. |
+| `inv.project_unclaimed` / `grant.project_unclaimed` | Run `npx @zitadel/cli@latest claim`, or confirm local `project create --server local` attached the project. |
 | `inv.platform_required` | Run the server with a platform project: set `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=true`. Hosted cloud and `zitadel start` set it; a server you run yourself leaves it off. |
 | `inv.pending_limit` | The project has 100 pending unexpired invitations. Run `invitation list --status pending` and cancel unused ones. |
 | `inv.self_accept` / `inv.self_reject` | The creator cannot redeem their own link. Test with a second platform account, or cancel with `invitation cancel`. |

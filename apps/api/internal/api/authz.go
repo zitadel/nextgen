@@ -294,6 +294,15 @@ var grantAccess = resourceAccess{
 	denied:    domain.ErrGrantPermissionDenied,
 }
 
+// delegationAccess gates the delegation operations, all of them for the
+// project's admins. Delegations are not in resource_scope_index; every op
+// takes project_id from the query, as grants do.
+var delegationAccess = resourceAccess{
+	readMiss:  domain.ErrDelegationNotFound,
+	writeMiss: domain.ErrDelegationNotFound,
+	denied:    domain.ErrDelegationPermissionDenied,
+}
+
 // invitationAccess gates invitation admin ops. Invitations are not in
 // resource_scope_index; every op takes project_id from the query (same as grants).
 var invitationAccess = resourceAccess{
@@ -302,7 +311,7 @@ var invitationAccess = resourceAccess{
 	denied:    domain.ErrInvitationPermissionDenied,
 }
 
-// webhookAccess gates a project's webhooks (ADR 098). A webhook has no
+// webhookAccess gates a project's webhooks (ADR 101). A webhook has no
 // resource_scope_index row and every op takes project_id from the query
 // (same as grants and invitations), so there is no kind to check. It is
 // configuration: a webhook is an address the project registers to send its

@@ -6,7 +6,8 @@ description: >-
   find out why a user could not sign in by reading the project's events,
   change and publish what sign-in collects (schemas, login flows, policies,
   branding, identity providers, applications) as a release, invite people to
-  the project, and know where the login UI of an app is built. Use it for any
+  the project, let a Claude organization's people read Zitadel from Claude,
+  and know where the login UI of an app is built. Use it for any
   task about the Zitadel project this server answers for.
 ---
 
@@ -56,6 +57,35 @@ it answers the same request over HTTP.
 4. `listDeployments` with `live: true` and `expand: ["release"]` says which
    release each origin serves now. `listProjectMembers` says who can act on
    the project.
+
+## Let people of a Claude organization read Zitadel from Claude
+
+A Claude Team or Enterprise organization can sign its people in to this
+server without a sign-in page, read-only, as their own platform users, once
+the platform project has an identity provider connection with an `id_jag` block that
+trusts the organization's issuer.
+
+1. Ask the user for the issuer, from Claude's admin settings, such as
+   `https://identity.anthropic.com/issuers/<id>`, and the email domains of
+   the people it may act for, such as `example.com`.
+2. Confirm both with the user, then `publishIdp` in the platform project
+   (the home project of a console account) with
+   `{"idp": {"slug": "claude", "display_name": "Claude",
+   "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`, with no
+   `protocol`, because nobody signs in with it. It lets
+   people in, so only an operator of the platform may call it: anyone else
+   gets `403`. Its `id` is what Claude's settings take as the tenant, if they
+   ask.
+3. Each person needs a platform user whose `email` is the address they use in
+   Claude, at one of the domains. Nobody is created.
+4. Tell the user to add this MCP endpoint in Claude's admin settings as a
+   connector that uses Claude-issued credentials.
+
+`queryDelegations` with `type` `id_jag` shows who has used it. Publishing the
+connection again with `"enabled": false` ends it for everyone at once, and
+with fewer domains for the people outside them: every new revision revokes
+what it granted, and the client asks again. `revokeDelegation` ends one token
+only, since each token gets its own delegation.
 
 ## Find out why a user could not sign in
 
@@ -149,9 +179,10 @@ SDK for the app's framework wraps. These tools change what it asks and how it
 looks, through the flow, schema, policies and branding above. They do not
 change the app's code.
 
-- An agent with a shell in the app's repository runs `npx @zitadel/cli@latest
-  setup` there: it scaffolds the sign-in, sign-up and profile pages and writes
-  the project's configuration as files. Its `zitadel-cli` skill says the rest.
+- An agent with a shell in the app's repository reads the `zitadel-add-login`
+  skill (`skill://zitadel-add-login/SKILL.md`) and follows it: it links the
+  folder to a project with `zitadel project create`, then adds the sign-in,
+  sign-up and profile pages with the SDK skill for the app's framework.
 - Otherwise point the user at the guide for their framework:
   https://preview.zitadel.com/docs/get-started/quickstart and
   https://preview.zitadel.com/docs/sdks.

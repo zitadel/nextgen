@@ -11,7 +11,7 @@
     "src/client.ts",
     "src/components.ts"
   ],
-  "tsconfig": "tsconfig.lib.json",
+  "tsconfig": ".nuxt/tsconfig.node.json",
   "readme": "docs/cover.md",
   "out": "dist/api-docs"
 }

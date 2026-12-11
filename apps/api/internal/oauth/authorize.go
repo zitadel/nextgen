@@ -412,6 +412,14 @@ type ProtectedAPI struct {
 	// Scopes reads the scopes the API defines. A request for the API may ask
 	// for these and for no other.
 	Scopes func() ([]string, error)
+	// Asserted is the one identifier an identity assertion (ID-JAG) of an
+	// Cross App Access connection's issuer gets a token for: the MCP endpoint's. Empty,
+	// the issuer takes no assertion.
+	Asserted string
+	// AssertedScopes reads the scopes such a token may hold, and holds when
+	// neither the request nor the assertion names any: the read scopes a
+	// person's token can use. Nil, the issuer takes no assertion.
+	AssertedScopes func() ([]string, error)
 }
 
 // resourceOf is the resource a request names, as the issuer reads it: an

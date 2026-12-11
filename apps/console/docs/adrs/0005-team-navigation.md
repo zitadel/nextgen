@@ -1,11 +1,13 @@
 # Console ADR 0005: Team navigation
 
-> **Status:** Accepted (§1 and §3, shipped with #1803); §2 and §4 are recorded
-> targets, decided when a team owns configuration and when accounts matter
-> **Date:** 2026-10-21; accepted 2026-10-22
-> **Implementation state:** §1 and §3 are implemented. §4 is open. Team detail
-> (`src/routes/_authed/teams/$teamId.tsx`) has Overview and Members tabs.
-> §2 is the recorded target, not built.
+> **Status:** Accepted (§1 and §3, shipped with #1803); §2's sidebar is
+> accepted and built (amended 2026-12-07); §4 is a recorded target, decided
+> when accounts matter
+> **Date:** 2026-10-21; accepted 2026-10-22; amended 2026-12-07
+> **Implementation state:** §3 is implemented. §2's sidebar, way back, top bar
+> and route are implemented, with Overview and Users
+> (`src/routes/_authed/teams/$teamId/`), and replace §1's tabs. §2's
+> configuration entries wait for a team audience. §4 is open.
 > **Scope:** `apps/console` only. See [`apps/console/AGENTS.md`](../../AGENTS.md).
 
 ## Context
@@ -47,31 +49,48 @@ has no screen for flow definitions yet.
 
 ### 1. A team is a resource: tabs on its detail page
 
+> **Superseded (2026-12-07) by §2**, which no longer waits for a team to own
+> configuration. Kept for the reasoning.
+
 Team detail keeps the project's sidebar, with Teams marked, and carries its
-sections as tabs: Overview (the rename), then Members (read-only, the
-`team_id` filter). Access and Login flows join as tabs when they are built.
-A refused member read costs the Members tab its list, not the page.
+sections as tabs: Overview (the rename), then Users (the team's members by
+the `team_id` filter, or the users it owns by `lifecycle_owner_team_id`, and
+Add user). Access and Login flows join as tabs when they are built.
+A refused member read costs the Users tab its list, not the page.
 
-### 2. A team becomes a scope once it owns configuration
+### 2. A team opens a list of its own
 
-When branding or IdPs gain a team audience, or #1264 lands for policies, a
-team owns enough configuration to have a nav of its own. From that point the
-team is a scope, following Vercel's model:
+> **Amended (2026-12-07):** this section first waited for a team to own
+> configuration (a team audience on branding or IdPs, or #1264 for policies).
+> Since then a project's Settings and Events each swap the sidebar for a list
+> of their own (D30, D40), which left a team's tabs the one screen with
+> sections that did not, under a top bar that already showed a team switcher.
+> The sidebar is built now, with the pages a team has; the configuration
+> entries still wait for their team audience.
 
-- **Sidebar:** opening a team swaps the portal nav for the team's nav:
-  Overview, Members, Access, Login flows, Branding, IdPs. Each configuration
-  entry lists the project's resources and the team's overrides of them; an
-  override is a resource whose `audience.team_ids` names the team.
-- **Way back:** the top bar's project switcher is the way back to the
-  project, as it is from Settings (D27).
+Opening a team swaps the sidebar for the team's list, following Vercel's
+model:
+
+- **Sidebar:** the team's pages: Overview (the rename), then Users (the
+  team's members by the `team_id` filter, or the users it owns by
+  `lifecycle_owner_team_id`, and Add user). Members also adds an existing
+  user of the project and removes a member; the server decides who may, and
+  its refusal is shown. A refused member read costs the
+  Users page its list, not the team its pages. Access, Login flows, Branding
+  and IdPs join as pages when they are built, never as tabs. Each
+  configuration entry lists the project's resources and the team's overrides
+  of them; an override is a resource whose `audience.team_ids` names the team.
+- **Way back:** the list's heading leads back to Teams, as a project's
+  Settings heading leads back to the project (D40). The top bar's project
+  switcher still leads to the project; from a team's page it opens the new
+  project's Overview, since the team belongs to the one left behind.
 - **Top bar:** `Project ▾ / Team ▾`, two real switchers. Switching team keeps
   the current section.
 - **Route:** the team id stays in the path (`/teams/$teamId/...`), so the
   view comes from the route, as the account list does (`app-shell.tsx`), and
   a team URL survives a refresh.
 
-The tabs from §1 become the team nav's first entries, so nothing built under
-§1 is thrown away.
+The tabs from §1 became the team list's first pages.
 
 ### 3. Accounts are not surfaced yet
 
@@ -126,10 +145,9 @@ It needs, first:
 
 ## Consequences
 
-- The top bar's team switcher stands for a scope this ADR has not entered
-  yet. Until §2 it is only a jump between sibling team pages, and it can
-  become a breadcrumb (`Teams / Acme ▾`) or go.
-- The backend work that unlocks §2 is a team audience on branding (root ADR
+- The top bar's team switcher now stands for the scope the sidebar shows, and
+  keeps the page when it switches team.
+- The backend work that unlocks §2's configuration entries is a team audience on branding (root ADR
   040) and on IdPs, and #1264 for policies.
 
 ## Related work

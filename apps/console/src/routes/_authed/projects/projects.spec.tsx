@@ -71,7 +71,7 @@ describe("projects screen", () => {
     );
   });
 
-  it("hands over setup against this console's own server", async () => {
+  it("hands over project create against this console's own server", async () => {
     server.use(
       http.get(PROJECTS_URL, () =>
         HttpResponse.json({
@@ -95,9 +95,13 @@ describe("projects screen", () => {
     // The specs' API base is http://localhost/api, so that is the server the
     // command names, not the CLI's hosted default.
     expect(
-      drawer.getByText("npx @zitadel/cli@latest setup --server http://localhost"),
+      drawer.getByText(
+        "npx @zitadel/cli@latest project create --origin http://localhost:3000 --server http://localhost",
+      ),
     ).toBeInTheDocument();
-    expect(drawer.getByRole("button", { name: "Copy the setup command" })).toBeInTheDocument();
+    expect(
+      drawer.getByRole("button", { name: "Copy the project create command" }),
+    ).toBeInTheDocument();
   });
 
   it("is the home, a list like any other, with how projects work behind New project", async () => {
@@ -122,7 +126,7 @@ describe("projects screen", () => {
     const guide = within(await screen.findByRole("region", GUIDE));
     expect(
       guide.getAllByRole("listitem").map((item) => within(item).getByRole("heading").textContent),
-    ).toEqual(["Set up", "Build locally", "Deploy", "Add environments", "OperateYou are here"]);
+    ).toEqual(["Create", "Build locally", "Deploy", "Add environments", "OperateYou are here"]);
   });
 
   it("tells projects of one name apart by their host and id", async () => {
@@ -369,9 +373,13 @@ describe("projects screen", () => {
 
     const card = within(await screen.findByRole("region", { name: "Create your first project" }));
     expect(
-      card.getByText("npx @zitadel/cli@latest setup --server http://localhost"),
+      card.getByText(
+        "npx @zitadel/cli@latest project create --origin http://localhost:3000 --server http://localhost",
+      ),
     ).toBeInTheDocument();
-    expect(card.getByRole("button", { name: "Copy the setup command" })).toBeInTheDocument();
+    expect(
+      card.getByRole("button", { name: "Copy the project create command" }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("region", { name: "From your app’s folder to production" }),
     ).toBeInTheDocument();
@@ -797,7 +805,9 @@ describe("project picker", () => {
     await userEvent.click(await screen.findByRole("button", { name: "New project" }));
 
     const drawer = within(await screen.findByRole("dialog", { name: "New project" }));
-    expect(drawer.getByRole("button", { name: "Copy the setup command" })).toBeInTheDocument();
+    expect(
+      drawer.getByRole("button", { name: "Copy the project create command" }),
+    ).toBeInTheDocument();
   });
 
   it("is the way to a first project while there are none to choose from", async () => {

@@ -130,8 +130,8 @@ func plainVariable(ctx context.Context, variables VariableService, projectID, de
 
 // secretVariable is the decrypted string of a secret variable. A missing
 // name or a plain value returns an empty string. A decrypt failure is
-// [domain.ErrFailedToDecryptVariable], as [VariableService.GetDecryptedVariables]
-// reports one.
+// [domain.ErrFailedToDecryptVariable], as
+// [VariableService.DecryptVariableSetSecrets] reports one.
 func secretVariable(ctx context.Context, variables VariableService, decrypter crypto.Decrypter, projectID, deploymentID, name string) (string, error) {
 	variable, err := ssoVariable(ctx, variables, projectID, deploymentID, name)
 	if err != nil || variable == nil || !variable.IsSecret {

@@ -19,7 +19,7 @@ export class SecretPermissionsCheck extends AbstractSanityCheck {
    * @throws When the file's permissions are wider, naming them.
    */
   protected async verify(ctx: CheckContext): Promise<void> {
-    const file = join(ctx.cwd, this.path);
+    const file = join(ctx.folder.rootDir, this.path);
     if (!(await SecretFile.isSecure(file))) {
       const entry = await File.of(file).stat();
       throw new Error(`expected 0600, got ${(entry?.mode ?? 0).toString(8)}`);
@@ -28,7 +28,7 @@ export class SecretPermissionsCheck extends AbstractSanityCheck {
 
   override async fix(ctx: CheckContext): Promise<void> {
     if (!ctx.dryRun) {
-      await SecretFile.secure(join(ctx.cwd, this.path));
+      await SecretFile.secure(join(ctx.folder.rootDir, this.path));
     }
   }
 }

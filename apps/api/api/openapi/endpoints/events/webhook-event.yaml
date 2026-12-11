@@ -309,6 +309,40 @@ oneOf:
             const: auth.token.revoked
           data:
             $ref: payloads/auth-token-revoked-payload.yaml
+  - title: authz.delegation.created
+    description: |
+      A client was given a user's authority: an identity assertion (ID-JAG)
+      from the issuer of an identity provider connection with an `id_jag`
+      block was exchanged for a token for the user. The payload names the
+      client, the issuer, the connection and what the token is for.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: authz.delegation.created
+          data:
+            $ref: payloads/authz-delegation-created-payload.yaml
+  - title: authz.delegation.revoked
+    description: |
+      A delegation ended before it expired, with the token issued under it.
+      The payload says why.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: authz.delegation.revoked
+          data:
+            $ref: payloads/authz-delegation-revoked-payload.yaml
   - title: authz.granted
     description: |
       A role on a project was granted.

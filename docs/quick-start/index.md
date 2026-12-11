@@ -16,39 +16,36 @@ can skip the local runtime entirely by passing `--server <url>` instead of
 
 ## Steps
 
-```sh
-mkdir myapp
-cd myapp
+In your app's directory:
 
+```sh
 npx @zitadel/cli@latest doctor
 npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
-
-npm run dev
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local
+npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
 
 `start` also creates a local admin, `admin@zitadel.localhost`, and ends by
-printing a one-time sign-in link for the management console. `setup --server
-local` by default attaches the new project to that admin's team and prints
+printing a one-time sign-in link for the management console. `project create
+--server local` by default attaches the new project to that admin's team and prints
 `Project owned by admin@zitadel.localhost (team ...)`, so the project is
 already owned and `zitadel claim` has nothing to do.
 
-Open the dev server URL printed by Next.js, then complete the browser proof:
+Add your framework's SDK ([SDKs](https://preview.zitadel.com/docs/sdks)), open
+the dev server URL, then complete the browser proof:
 
 ```text
 register a user -> log out -> log in with the same user -> profile shows Signed in
 ```
 
 For deterministic automated proof from this repository, run
-`turbo run journey --filter=@zitadel/e2e`; it exercises fresh-app setup plus registration,
+`turbo run journey --filter=@zitadel/e2e`; it exercises `project create` and `deploy` on a conformance app plus registration,
 logout, and login across the supported frameworks.
 
 The managed local Zitadel server listens on http://localhost:8080 for the first directory you start. Each directory runs its own server, so the next one gets 8081 and so on, and `start` prints the URLs.
 The CLI stores runtime metadata in `.zitadel/local/runtime.json` and keeps the
 server data under `.zitadel/local/` (SQLite by default; the Docker fallback
-mounts `.zitadel/local/nextgen-data` into the container). If you start from a fresh
-directory, `setup --server local` walks through the scaffold choices (such as
-which framework and use case) and writes the app into the current directory.
+mounts `.zitadel/local/nextgen-data` into the container).
 Stop preserves runtime data:
 
 ```sh

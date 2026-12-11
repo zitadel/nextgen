@@ -13,16 +13,17 @@ Zitadel v4 remains maintained while this preview evolves. The preview is pre-rel
 
 <Cards>
   <Card title="Quickstart" href="/docs/get-started/quickstart" description="From an empty directory to a local app with working sign-in." />
-  <Card title="Add Zitadel to an existing app" href="/docs/get-started/existing-app" description="Run setup in an app you already have." />
-  <Card title="Agent setup" href="/docs/get-started/agents" description="Let a coding agent drive the CLI and prove sign-in in a browser." />
+  <Card title="Add Zitadel to an existing app" href="/docs/get-started/existing-app" description="Create a project for an app you already have and add the SDK." />
+  <Card title="Agent setup" href="/docs/get-started/agents" description="Let a coding agent add sign-in with Zitadel's MCP skills and prove it in a browser." />
   <Card title="CLI reference" href="/docs/reference/cli" description="Every zitadel command, with its flags and examples." />
 </Cards>
 
 ## What ships today
 
-The shipped path is local sign-in setup through the `@zitadel/cli` package:
+The shipped path is sign-in for your app through the `@zitadel/cli` package and the framework SDKs:
 - `zitadel start` runs the released `@zitadel/server` npm binary, with no Docker, Go or source checkout ([Run Zitadel locally](/docs/guides/local-runtime)).
-- `zitadel setup` scaffolds sign-in into a new app or adds it to yours.
+- `zitadel project create` creates the project for your app and writes its keys there; your framework's SDK adds the sign-in pages ([Quickstart](/docs/get-started/quickstart)).
+- A coding agent does the same through Zitadel's MCP endpoint, which serves the skills for it ([Agent setup](/docs/get-started/agents)).
 - Claiming a project, which attaches it to your team, is shipped end to end. A local project needs none ([Claim](/docs/concepts/project-team-user#claim)).
 
 ## Read the docs as an agent

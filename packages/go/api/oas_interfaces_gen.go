@@ -145,6 +145,10 @@ type GetBrandingRes interface {
 	getBrandingRes()
 }
 
+type GetDelegationRes interface {
+	getDelegationRes()
+}
+
 type GetDeploymentRes interface {
 	getDeploymentRes()
 }
@@ -393,6 +397,10 @@ type QueryApplicationsRes interface {
 	queryApplicationsRes()
 }
 
+type QueryDelegationsRes interface {
+	queryDelegationsRes()
+}
+
 type QueryGrantsRes interface {
 	queryGrantsRes()
 }
@@ -427,6 +435,10 @@ type RemoveProjectOriginRes interface {
 
 type RemoveProjectPreviewRes interface {
 	removeProjectPreviewRes()
+}
+
+type RevokeDelegationRes interface {
+	revokeDelegationRes()
 }
 
 type RevokeMyConsentRes interface {
