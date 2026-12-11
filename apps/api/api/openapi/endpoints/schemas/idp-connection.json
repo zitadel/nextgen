@@ -29,9 +29,10 @@
     "protocol": {
       "type": "string",
       "enum": [
-        "oidc"
+        "oidc",
+        "id_jag"
       ],
-      "description": "The protocol used by the identity provider. OIDC is the only protocol."
+      "description": "The protocol of the connection. `oidc` is an identity provider users sign in with. `id_jag` is an issuer of identity assertions (ID-JAG) that get tokens for the project's users, and no sign-in provider."
     },
     "template": {
       "type": "string",
@@ -222,6 +223,41 @@
           "description": "Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and `client_assertion` are rejected as they could be appended to the public authorize URL."
         }
       }
+    },
+    "id_jag": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Identity assertion settings, for protocol `id_jag`: an issuer whose identity assertions (ID-JAG, the identity assertion JWT authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523), such as a Claude organization's `https://identity.anthropic.com/issuers/<id>`. On the platform project, it lets that organization's people use Zitadel's MCP endpoint, read-only, as their own platform users. Such a connection is no sign-in provider: a user schema or flow cannot name it, it creates no users, and it takes no `subject_claim`, `claim_mapping`, `verified_claims` or `provisioning`. An assertion names its user by `email`: an active user of the project whose email is that address, at one of `domains`. Publishing a new revision revokes every delegation granted on the connection's assertions.",
+      "required": [
+        "issuer",
+        "domains"
+      ],
+      "properties": {
+        "issuer": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^https://[^\\s/?#@]+(/[^\\s?#]*)?$",
+          "x-zitadel-pattern-message": "must be an https URL without user info, a query or a fragment",
+          "description": "The assertions' `iss`, compared as an exact string. Their keys come from the issuer's discovery document (`.well-known/openid-configuration`). Fixed for the life of the connection; a project trusts an issuer on one connection at most."
+        },
+        "domains": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 253,
+            "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+            "x-zitadel-pattern-message": "must be a lowercase domain name such as example.com"
+          },
+          "description": "The email domains whose users the issuer may name, compared exactly with the part of the assertion's `email` after the `@`, lowercased: `example.com` does not cover `sub.example.com`. An assertion for an address elsewhere gets no token, even when a user has it."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether assertions of the issuer get tokens. `false` turns the connection off; the revision that does so also revokes its delegations."
+        }
+      }
     }
   },
   "allOf": [
@@ -239,7 +275,34 @@
       "then": {
         "required": [
           "oidc"
+        ],
+        "not": {
+          "required": [
+            "id_jag"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "protocol": {
+            "const": "id_jag"
+          }
+        },
+        "required": [
+          "protocol"
         ]
+      },
+      "then": {
+        "required": [
+          "id_jag"
+        ],
+        "not": {
+          "required": [
+            "oidc"
+          ]
+        }
       }
     }
   ]

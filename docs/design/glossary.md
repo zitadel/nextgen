@@ -68,7 +68,7 @@ Core nouns used across the API. Full endpoint map in [`api/resource-map.md`](api
 | **application** | Anything that uses Zitadel, agents included: the software, which holds its clients, SAML and SCIM configs and the APIs it serves; lives in a project. Replaces *app*. See the [identity model](api/identity-model.md#applications). |
 | **client** | A technical integration of an application: its credentials and at most one OAuth config. A confidential client can be a principal, acting as itself or for a user. |
 | **app_group** | A bundle of related apps that share a role/grant container. **LOCKED rename** from today's "project" (the authz container — not the tenant). |
-| **idp** | External identity provider the project federates **to**. Zitadel acts as OIDC/SAML client downstream. |
+| **idp** | External identity provider the project federates **to**. Zitadel acts as OIDC/SAML client downstream. A connection with protocol `id_jag` is the exception: it signs nobody in, but trusts an issuer of identity assertions (ID-JAG), such as a Claude organization, whose assertions get tokens for the project's users at its email domains, each under its own **delegation**. |
 | **user** | See §1. Identity inside a project. |
 | **session** | Durable post-auth container, carries verified factors and every currently satisfied `assurance_levels[]` value. Produced by a completed auth_attempt. Detail in [`flowengine/session-api.md`](flowengine/session-api.md). |
 | **grant** | Explicit access record binding a principal to a permission/relation at a scope (user ↔ app, team ↔ project, member ↔ role, or a raw permission/relation assignment). Long-form in [ADR 032](../adrs/032-permission-catalogs.md). |

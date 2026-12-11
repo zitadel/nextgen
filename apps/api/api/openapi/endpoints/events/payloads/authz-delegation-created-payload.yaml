@@ -1,0 +1,49 @@
+title: AuthzDelegationCreatedPayload
+type: object
+description: |
+  Payload for `authz.delegation.created` events: a client was given a user's
+  authority. The envelope's `user_id` is the user acted for and its
+  `client_id` the client that acts; the delegation is the entity.
+required:
+  - type
+  - client_id
+  - grantor
+  - resource
+  - scopes
+  - issuer
+  - idp_id
+  - expires_at
+properties:
+  type:
+    type: string
+    enum:
+      - id_jag
+    description: |
+      `id_jag` when an identity assertion from the issuer of an `id_jag`
+      identity provider connection was exchanged with the jwt-bearer grant.
+  client_id:
+    type: string
+    description: The client that acts for the user.
+  grantor:
+    type: string
+    description: |
+      The user who allowed it. For `id_jag`, the user acted for: the
+      project trusts the issuer to name them.
+  resource:
+    type: string
+    description: The API the token issued under it is for.
+  scopes:
+    type: array
+    items:
+      type: string
+    description: The scopes the token holds.
+  issuer:
+    type: string
+    description: The issuer of the identity assertion it was given on.
+  idp_id:
+    type: string
+    description: The `id_jag` identity provider connection whose issuer signed the assertion.
+  expires_at:
+    type: string
+    format: date-time
+    description: When it ends, unless it is revoked first.

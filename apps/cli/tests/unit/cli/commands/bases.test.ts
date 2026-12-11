@@ -43,6 +43,13 @@ describe("the named bases", () => {
     expect(base.baseFlags).toHaveProperty("server");
   });
 
+  it.each(BASES)(
+    "%s takes no --project: a hand-written command acts on the folder's project alone",
+    (_name, base) => {
+      expect(base.baseFlags).not.toHaveProperty("project");
+    },
+  );
+
   it("gives --force the sentence a remove base is given", () => {
     const flags = RemoveCommand("Remove the thing without asking.").baseFlags;
 

@@ -297,17 +297,10 @@ its tools may change, and on by default.
     every `.read` scope is listed 53 tools, 69,236 bytes, a person's own
     eight reads and the list of their personal access tokens among them. The
     budget leaves about 15% for what comes.
-  - a plain URL may list at most 100 tools to a credential with every scope:
-    92 today. 100 is the lowest count a client was reported to refuse at (Windsurf; VS Code refuses at 128), and both count
-    every server's tools, so a person who connects more servers narrows by
-    URL. ADR 094 step 5 makes six operations tools that are none today
-    (`createProject`, `updateMyUser`, `completeProjectClaim`,
-    `lookupInvitation`, `acceptInvitation`, `rejectInvitation`), about 97
-    with the rest: under 100 by about three, so the ceiling binds at the
-    next addition after it, which decides then between a smaller plain list
-    and narrowing. The other operations that step opens to a person's token
-    are tools already: they change how many a person is shown, not the
-    list a credential with every scope is.
+  - no ceiling on the number of tools a plain URL lists. VS Code refuses
+    more than 128 tools per request and Windsurf reportedly 100, across
+    every server a person connects; a person on such a client narrows by
+    URL.
 
   It was one budget of 142,000 bytes on the whole list, which held 141,500.
 - **The list is the caller's to keep.** Its result says `cacheScope: private`
@@ -902,9 +895,8 @@ to, without a separate install.
    [code mode](https://blog.cloudflare.com/code-mode-mcp/) serve APIs an
    order of magnitude larger and give up per-tool permissions; and no
    filter on `tools/list` is in the specification (SEP-2084, SEP-2564 are
-   open). The count ceiling is what a decision next falls on: with ADR
-   094 step 5's six new tools the list is about 97, and the addition after
-   it passes 100.
+   open). There is no count ceiling: a person on a client that
+   refuses past a count narrows by URL.
 5. Answered: which client made a call through the endpoint. Its `request.api`
    event says that the endpoint made it, `metadata.invoked_by: "mcp"` (§2), and
    a call made with a person's token names the OAuth client in the event's
