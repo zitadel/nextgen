@@ -1273,8 +1273,7 @@ func TestRevokeSessionWithOwnCookie(t *testing.T) {
 
 	t.Run("a session of someone else is refused", func(t *testing.T) {
 		res := revoke(stranger.ID)
-		require.IsType(t, &api.RevokeSessionErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
-		assert.Equal(t, http.StatusNotFound, res.(*api.RevokeSessionErrorResponseStatusCode).StatusCode)
+		require.IsType(t, &api.RevokeSessionNotFound{}, res, helpers.MustMarshal(t, res))
 		assert.Equal(t, http.StatusOK, listStatus(strangerCookie), "the other user's session stays")
 		assert.Equal(t, http.StatusOK, listStatus(cookie))
 	})
@@ -1287,7 +1286,7 @@ func TestRevokeSessionWithOwnCookie(t *testing.T) {
 		res, err := noCSRF.RevokeSession(t.Context(), api.RevokeSessionParams{SessionID: api.SessionID(otherDevice.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.RevokeSessionForbidden{}, res, helpers.MustMarshal(t, res))
-		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), res.(*api.RevokeSessionForbidden).Code)
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(res.(*api.RevokeSessionForbidden).Type))
 		assert.Equal(t, http.StatusOK, listStatus(otherDeviceCookie), "the session stays")
 	})
 
@@ -1295,15 +1294,14 @@ func TestRevokeSessionWithOwnCookie(t *testing.T) {
 		anonymous, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		res, err := anonymous.RevokeSession(t.Context(), api.RevokeSessionParams{SessionID: api.SessionID(otherDevice.ID)})
-		require.NoError(t, err)
-		assert.IsType(t, &api.RevokeSessionUnauthorized{}, res, helpers.MustMarshal(t, res))
+		require.Error(t, err)
+		assert.Nil(t, res)
 		assert.Equal(t, http.StatusOK, listStatus(otherDeviceCookie), "the session stays")
 	})
 
 	t.Run("a session that does not exist answers not found", func(t *testing.T) {
 		res := revoke("sess_doesnotexist")
-		require.IsType(t, &api.RevokeSessionErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
-		assert.Equal(t, http.StatusNotFound, res.(*api.RevokeSessionErrorResponseStatusCode).StatusCode)
+		require.IsType(t, &api.RevokeSessionNotFound{}, res, helpers.MustMarshal(t, res))
 	})
 
 	t.Run("another device of the same user ends", func(t *testing.T) {
