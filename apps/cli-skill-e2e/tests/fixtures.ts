@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { inject, test as base } from "vitest";
 
 import { type Journey, loadJourney } from "../src/journey.ts";
-import type { Scenario } from "../scenarios.ts";
+import { type Scenario, skillSourceOf } from "../scenarios.ts";
 import type { AgentClient } from "./support/agent-client.ts";
 import { cliSpecOf } from "./support/checks.ts";
 import { startAgent } from "./support/container.ts";
@@ -138,7 +138,11 @@ export const test = base.extend<{
   ],
   agent: [
     async ({ scenario, repeat, journey, dir, workspace, results }, use) => {
-      const running = await startAgent({ workDir: dir, outDir: results, skill: scenario.skill });
+      const running = await startAgent({
+        workDir: dir,
+        outDir: results,
+        skills: skillSourceOf(scenario),
+      });
       try {
         if (journey.start !== undefined) {
           await seedWorkspace(running.client, workspace, journey.start);
@@ -151,7 +155,9 @@ export const test = base.extend<{
               repeat,
               startedAt: new Date().toISOString(),
               cli: await cliVersion(running.client, cliSpecOf(journey)),
-              skill: scenario.skill ? await skillVersion(running.client) : "none",
+              skill: scenario.skill
+                ? await skillVersion(running.client, scenario.skills ?? "cli")
+                : "none",
             },
             null,
             2,
