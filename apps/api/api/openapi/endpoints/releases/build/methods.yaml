@@ -48,7 +48,7 @@ post:
   tags:
     - Releases
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - release.write

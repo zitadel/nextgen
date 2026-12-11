@@ -15,6 +15,7 @@ post:
     - oauth2:
         - auth_attempt.write
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/attempt-id.yaml
   requestBody:
     required: true

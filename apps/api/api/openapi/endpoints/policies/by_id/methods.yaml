@@ -14,7 +14,7 @@ get:
   tags:
     - Policies
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/policy-id.yaml
   security:
     - oauth2:

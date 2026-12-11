@@ -45,7 +45,7 @@ post:
   tags:
     - Releases
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - release.write
@@ -206,7 +206,7 @@ get:
   tags:
     - Releases
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/release-content-hash-filter.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml

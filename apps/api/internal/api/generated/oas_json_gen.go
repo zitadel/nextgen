@@ -35134,10 +35134,6 @@ func (s *CreateAuthAttemptRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateAuthAttemptRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("project_id")
-		s.ProjectID.Encode(e)
-	}
-	{
 		if s.ChallengeNonce.Set {
 			e.FieldStart("challenge_nonce")
 			s.ChallengeNonce.Encode(e)
@@ -35157,11 +35153,10 @@ func (s *CreateAuthAttemptRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateAuthAttemptRequest = [4]string{
-	0: "project_id",
-	1: "challenge_nonce",
-	2: "session_id",
-	3: "session_token",
+var jsonFieldsNameOfCreateAuthAttemptRequest = [3]string{
+	0: "challenge_nonce",
+	1: "session_id",
+	2: "session_token",
 }
 
 // Decode decodes CreateAuthAttemptRequest from json.
@@ -35169,20 +35164,9 @@ func (s *CreateAuthAttemptRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CreateAuthAttemptRequest to nil")
 	}
-	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "project_id":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				if err := s.ProjectID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"project_id\"")
-			}
 		case "challenge_nonce":
 			if err := func() error {
 				s.ChallengeNonce.Reset()
@@ -35219,38 +35203,6 @@ func (s *CreateAuthAttemptRequest) Decode(d *jx.Decoder) error {
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode CreateAuthAttemptRequest")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfCreateAuthAttemptRequest) {
-					name = jsonFieldsNameOfCreateAuthAttemptRequest[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -36507,10 +36459,6 @@ func (s *CreateFlowDefinitionRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateFlowDefinitionRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("project_id")
-		s.ProjectID.Encode(e)
-	}
-	{
 		if s.SchemaURI.Set {
 			e.FieldStart("schema_uri")
 			s.SchemaURI.Encode(e)
@@ -36522,10 +36470,9 @@ func (s *CreateFlowDefinitionRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateFlowDefinitionRequest = [3]string{
-	0: "project_id",
-	1: "schema_uri",
-	2: "flow_definition",
+var jsonFieldsNameOfCreateFlowDefinitionRequest = [2]string{
+	0: "schema_uri",
+	1: "flow_definition",
 }
 
 // Decode decodes CreateFlowDefinitionRequest from json.
@@ -36537,16 +36484,6 @@ func (s *CreateFlowDefinitionRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "project_id":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				if err := s.ProjectID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"project_id\"")
-			}
 		case "schema_uri":
 			if err := func() error {
 				s.SchemaURI.Reset()
@@ -36558,7 +36495,7 @@ func (s *CreateFlowDefinitionRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"schema_uri\"")
 			}
 		case "flow_definition":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.FlowDefinition.Decode(d); err != nil {
 					return err
@@ -36577,7 +36514,7 @@ func (s *CreateFlowDefinitionRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000101,
+		0b00000010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -37274,10 +37211,6 @@ func (s *CreateFlowRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateFlowRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("project_id")
-		s.ProjectID.Encode(e)
-	}
-	{
 		e.FieldStart("purpose")
 		s.Purpose.Encode(e)
 	}
@@ -37337,18 +37270,17 @@ func (s *CreateFlowRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateFlowRequest = [11]string{
-	0:  "project_id",
-	1:  "purpose",
-	2:  "flow_definition_name",
-	3:  "dry_run",
-	4:  "schema_version",
-	5:  "challenge_nonce",
-	6:  "session_id",
-	7:  "session_token",
-	8:  "auth_request_id",
-	9:  "redirect_uri",
-	10: "hint",
+var jsonFieldsNameOfCreateFlowRequest = [10]string{
+	0: "purpose",
+	1: "flow_definition_name",
+	2: "dry_run",
+	3: "schema_version",
+	4: "challenge_nonce",
+	5: "session_id",
+	6: "session_token",
+	7: "auth_request_id",
+	8: "redirect_uri",
+	9: "hint",
 }
 
 // Decode decodes CreateFlowRequest from json.
@@ -37361,18 +37293,8 @@ func (s *CreateFlowRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "project_id":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				if err := s.ProjectID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"project_id\"")
-			}
 		case "purpose":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
 				if err := s.Purpose.Decode(d); err != nil {
 					return err
@@ -37481,7 +37403,7 @@ func (s *CreateFlowRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00000011,
+		0b00000001,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -43915,10 +43837,6 @@ func (s *CreateSessionRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateSessionRequest) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("project_id")
-		s.ProjectID.Encode(e)
-	}
-	{
 		if s.UserAgent.Set {
 			e.FieldStart("user_agent")
 			s.UserAgent.Encode(e)
@@ -43926,9 +43844,8 @@ func (s *CreateSessionRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateSessionRequest = [2]string{
-	0: "project_id",
-	1: "user_agent",
+var jsonFieldsNameOfCreateSessionRequest = [1]string{
+	0: "user_agent",
 }
 
 // Decode decodes CreateSessionRequest from json.
@@ -43936,20 +43853,9 @@ func (s *CreateSessionRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CreateSessionRequest to nil")
 	}
-	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "project_id":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				if err := s.ProjectID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"project_id\"")
-			}
 		case "user_agent":
 			if err := func() error {
 				s.UserAgent.Reset()
@@ -43966,38 +43872,6 @@ func (s *CreateSessionRequest) Decode(d *jx.Decoder) error {
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode CreateSessionRequest")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfCreateSessionRequest) {
-					name = jsonFieldsNameOfCreateSessionRequest[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -120566,39 +120440,6 @@ func (s *OptOriginRemovedEventDelegationType) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes PageToken as json.
-func (o OptPageToken) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes PageToken from json.
-func (o *OptPageToken) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptPageToken to nil")
-	}
-	o.Set = true
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptPageToken) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptPageToken) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes PasskeyChallengePayloadPublicKeyUserVerification as json.
 func (o OptPasskeyChallengePayloadPublicKeyUserVerification) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -123783,39 +123624,6 @@ func (s OptSessionProofToken) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptSessionProofToken) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes SortDirection as json.
-func (o OptSortDirection) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	e.Str(string(o.Value))
-}
-
-// Decode decodes SortDirection from json.
-func (o *OptSortDirection) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptSortDirection to nil")
-	}
-	o.Set = true
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptSortDirection) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptSortDirection) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

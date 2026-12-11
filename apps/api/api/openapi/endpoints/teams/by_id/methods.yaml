@@ -9,6 +9,7 @@ get:
   tags:
     - Teams
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/team-id-path.yaml
   security:
     - oauth2:
@@ -78,6 +79,7 @@ delete:
   tags:
     - Teams
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/team-id-path.yaml
   security:
     - oauth2:
@@ -127,6 +129,7 @@ patch:
   tags:
     - Teams
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/team-id-path.yaml
   security:
     - oauth2:

@@ -24,6 +24,7 @@ post:
     - oauth2:
         - auth_attempt.write
   parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../../components/parameters/attempt-id.yaml
     - $ref: ../../../../../components/parameters/challenge-id.yaml
     - $ref: ../../../../../components/parameters/idempotency-key.yaml

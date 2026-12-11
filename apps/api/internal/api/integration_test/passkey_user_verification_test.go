@@ -52,9 +52,8 @@ func TestPasskeyUserVerification_FlowWithoutPasswordIsRequired(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 	created, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, created, helpers.MustMarshal(t, created))
 	flow := created.(*api.FlowResponseHeaders)

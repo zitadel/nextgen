@@ -14,7 +14,7 @@ post:
         - idp.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the identity providers of a project.
     required: true

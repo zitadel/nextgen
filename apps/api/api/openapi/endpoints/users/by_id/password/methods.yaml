@@ -8,6 +8,7 @@ get:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/user-id.yaml
   security:
     - oauth2:
@@ -100,6 +101,7 @@ put:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/user-id.yaml
     - name: Origin
       in: header

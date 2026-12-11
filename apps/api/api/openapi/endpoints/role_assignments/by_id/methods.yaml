@@ -29,7 +29,7 @@ get:
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/role-assignment-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - name: expand
       in: query
       required: false
@@ -96,7 +96,7 @@ delete:
     - sessionCookie: []
   parameters:
     - $ref: ../../../components/parameters/role-assignment-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '204':
       description: The role assignment was revoked.

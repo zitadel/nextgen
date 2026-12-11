@@ -90,9 +90,8 @@ func newSignInFixture(t *testing.T) signInFixture {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, f.client, project)
 	published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, published, helpers.MustMarshal(t, published))
 

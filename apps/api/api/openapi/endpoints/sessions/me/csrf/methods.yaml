@@ -17,7 +17,7 @@ get:
   tags:
     - Sessions
   parameters:
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   responses:

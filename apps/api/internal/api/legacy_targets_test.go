@@ -61,7 +61,7 @@ func TestCreateDeploymentTakesTheLegacyPrimaryTargets(t *testing.T) {
 
 	t.Run("legacy primary list", func(t *testing.T) {
 		t.Parallel()
-		handler, rec := deployThrough(t, "/api/v1/deployments", `{"release_id":"rel_1","targets":["primary"],"message":"ship"}`)
+		handler, rec := deployThrough(t, "/api/v1/projects/proj_1/deployments", `{"release_id":"rel_1","targets":["primary"],"message":"ship"}`)
 
 		require.NotNil(t, handler.got, rec.Body.String())
 		assert.True(t, handler.got.IsDeploymentPrimaryTarget())
@@ -71,7 +71,7 @@ func TestCreateDeploymentTakesTheLegacyPrimaryTargets(t *testing.T) {
 
 	t.Run("primary", func(t *testing.T) {
 		t.Parallel()
-		handler, rec := deployThrough(t, "/api/v1/deployments", `{"release_id":"rel_1","targets":"primary"}`)
+		handler, rec := deployThrough(t, "/api/v1/projects/proj_1/deployments", `{"release_id":"rel_1","targets":"primary"}`)
 
 		require.NotNil(t, handler.got, rec.Body.String())
 		assert.True(t, handler.got.IsDeploymentPrimaryTarget())
@@ -80,7 +80,7 @@ func TestCreateDeploymentTakesTheLegacyPrimaryTargets(t *testing.T) {
 
 	t.Run("preview URLs", func(t *testing.T) {
 		t.Parallel()
-		handler, rec := deployThrough(t, "/api/v1/deployments", `{"release_id":"rel_1","targets":["https://pr-7.acme.test"]}`)
+		handler, rec := deployThrough(t, "/api/v1/projects/proj_1/deployments", `{"release_id":"rel_1","targets":["https://pr-7.acme.test"]}`)
 
 		require.NotNil(t, handler.got, rec.Body.String())
 		urls, ok := handler.got.GetDeploymentPreviewUrls()
@@ -91,7 +91,7 @@ func TestCreateDeploymentTakesTheLegacyPrimaryTargets(t *testing.T) {
 
 	t.Run("legacy primary list at the root path keeps the root's earlier date", func(t *testing.T) {
 		t.Parallel()
-		handler, rec := deployThrough(t, "/deployments", `{"release_id":"rel_1","targets":["primary"]}`)
+		handler, rec := deployThrough(t, "/projects/proj_1/deployments", `{"release_id":"rel_1","targets":["primary"]}`)
 
 		require.NotNil(t, handler.got, rec.Body.String())
 		assert.True(t, handler.got.IsDeploymentPrimaryTarget())

@@ -15,7 +15,7 @@ get:
         - delegation.read
   parameters:
     - $ref: ../../../components/parameters/delegation-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The delegation.

@@ -232,7 +232,7 @@
         }
       }
     },
-    "/users": {
+    "/projects/{project_id}/users": {
       "post": {
         "operationId": "createUser",
         "x-zitadel-cli": "user create",
@@ -253,7 +253,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "name": "team_id",
@@ -335,7 +335,7 @@
         }
       }
     },
-    "/users/query": {
+    "/projects/{project_id}/users/query": {
       "post": {
         "operationId": "queryUsers",
         "x-zitadel-cli": "user list",
@@ -357,7 +357,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id-query"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -419,7 +419,7 @@
         }
       }
     },
-    "/users/{user_id}": {
+    "/projects/{project_id}/users/{user_id}": {
       "get": {
         "operationId": "getUser",
         "x-zitadel-cli": "user get",
@@ -429,6 +429,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "name": "team_id",
             "in": "query",
@@ -506,6 +509,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/user-id"
           }
@@ -593,6 +599,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
             "$ref": "#/components/parameters/user-id"
           }
         ],
@@ -650,7 +659,7 @@
         }
       }
     },
-    "/users/{user_id}/consents": {
+    "/projects/{project_id}/users/{user_id}/consents": {
       "delete": {
         "operationId": "revokeUserConsents",
         "x-zitadel-destructive": true,
@@ -661,6 +670,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/user-id"
           }
@@ -714,7 +726,7 @@
         }
       }
     },
-    "/users/{user_id}/identity_links": {
+    "/projects/{project_id}/users/{user_id}/identity_links": {
       "get": {
         "operationId": "listUserIdentityLinks",
         "summary": "List the provider accounts linked to a user",
@@ -723,6 +735,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/limit"
           },
@@ -793,7 +808,7 @@
         }
       }
     },
-    "/users/{user_id}/passkeys": {
+    "/projects/{project_id}/users/{user_id}/passkeys": {
       "get": {
         "operationId": "listUserPasskeys",
         "summary": "List a user's passkeys",
@@ -802,6 +817,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/limit"
           },
@@ -872,7 +890,7 @@
         }
       }
     },
-    "/users/{user_id}/passkeys/registrations": {
+    "/projects/{project_id}/users/{user_id}/passkeys/registrations": {
       "post": {
         "operationId": "createUserPasskeyRegistration",
         "x-zitadel-plane": "app",
@@ -882,6 +900,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/user-id"
           }
@@ -956,7 +977,7 @@
         }
       }
     },
-    "/users/{user_id}/passkeys/registrations/{registration_id}": {
+    "/projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}": {
       "post": {
         "operationId": "completeUserPasskeyRegistration",
         "x-zitadel-plane": "app",
@@ -966,6 +987,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/user-id"
           },
@@ -1058,7 +1082,7 @@
         }
       }
     },
-    "/users/{user_id}/password": {
+    "/projects/{project_id}/users/{user_id}/password": {
       "get": {
         "operationId": "getUserPasswordState",
         "summary": "Get a user's password state",
@@ -1067,6 +1091,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/user-id"
           }
@@ -1139,6 +1166,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/user-id"
           },
@@ -1230,7 +1260,7 @@
         }
       }
     },
-    "/users/{user_id}/teams": {
+    "/projects/{project_id}/users/{user_id}/teams": {
       "get": {
         "operationId": "listUserTeams",
         "summary": "List the teams a user belongs to",
@@ -1239,6 +1269,9 @@
           "Users"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/limit"
           },
@@ -1310,7 +1343,7 @@
         }
       }
     },
-    "/users/me": {
+    "/projects/{project_id}/users/me": {
       "get": {
         "operationId": "getMyUser",
         "x-zitadel-self": true,
@@ -1321,7 +1354,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -1397,7 +1430,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -1480,7 +1513,7 @@
         }
       }
     },
-    "/users/me/consents": {
+    "/projects/{project_id}/users/me/consents": {
       "get": {
         "operationId": "listMyConsents",
         "x-zitadel-self": true,
@@ -1507,7 +1540,7 @@
             "$ref": "#/components/parameters/page-token"
           },
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -1580,7 +1613,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -1626,7 +1659,7 @@
         }
       }
     },
-    "/users/me/consents/{consent_id}": {
+    "/projects/{project_id}/users/me/consents/{consent_id}": {
       "delete": {
         "operationId": "revokeMyConsent",
         "x-zitadel-self": true,
@@ -1645,7 +1678,7 @@
             "$ref": "#/components/parameters/consent-id"
           },
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -1701,7 +1734,7 @@
         }
       }
     },
-    "/users/me/identity_links": {
+    "/projects/{project_id}/users/me/identity_links": {
       "get": {
         "operationId": "listMyIdentityLinks",
         "x-zitadel-self": true,
@@ -1728,7 +1761,7 @@
             "$ref": "#/components/parameters/page-token"
           },
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -1790,7 +1823,7 @@
         }
       }
     },
-    "/users/me/passkeys": {
+    "/projects/{project_id}/users/me/passkeys": {
       "get": {
         "operationId": "listMyPasskeys",
         "x-zitadel-self": true,
@@ -1817,7 +1850,7 @@
             "$ref": "#/components/parameters/page-token"
           },
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -1879,7 +1912,7 @@
         }
       }
     },
-    "/users/me/password": {
+    "/projects/{project_id}/users/me/password": {
       "get": {
         "operationId": "getMyPasswordState",
         "x-zitadel-self": true,
@@ -1900,7 +1933,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -1961,7 +1994,7 @@
         }
       }
     },
-    "/users/me/personal_access_tokens": {
+    "/platform/me/personal_access_tokens": {
       "post": {
         "operationId": "createMyPersonalAccessToken",
         "x-zitadel-cli": "personal-access-token create",
@@ -2134,7 +2167,7 @@
         }
       }
     },
-    "/users/me/personal_access_tokens/{personal_access_token_id}": {
+    "/platform/me/personal_access_tokens/{personal_access_token_id}": {
       "delete": {
         "operationId": "revokeMyPersonalAccessToken",
         "x-zitadel-cli": "personal-access-token revoke",
@@ -2202,12 +2235,12 @@
         }
       }
     },
-    "/users/me/projects": {
+    "/platform/me/projects": {
       "get": {
         "operationId": "listMyProjects",
         "x-zitadel-self": true,
         "summary": "List the projects I can act on",
-        "description": "Lists the projects the signed-in user can act on: those they hold an active\nrole on, either directly or through a team they are a member of. For a\nplatform operator, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and their roles are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the roles, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nWith `project_id`, the projects are listed only when the session belongs to\nthat project. It names the project the session was signed in to, not one to\nlist.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Lists the projects the signed-in user can act on: those they hold an active\nrole on, either directly or through a team they are a member of. For a\nplatform operator, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and their roles are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the roles, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nOnly a session or token of the platform project reads the list: a session\nsigned in to a customer project is refused, as it belongs to that project's\nusers, not to the platform's.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Projects"
         ],
@@ -2257,9 +2290,6 @@
               "type": "boolean"
             },
             "example": true
-          },
-          {
-            "$ref": "#/components/parameters/session-project-id"
           }
         ],
         "responses": {
@@ -2294,7 +2324,7 @@
           },
           "403": {
             "$ref": "#/components/responses/listMyProjects-forbidden",
-            "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `project.read`.\nAsk the person for it.\n"
+            "description": "`sess.project_mismatch`: the session or the token belongs to a\ncustomer project, not to the platform project.\n\n`auth.scope_insufficient`: the token was not issued with `project.read`.\nAsk the person for it.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -2319,7 +2349,7 @@
         }
       }
     },
-    "/users/me/schema": {
+    "/projects/{project_id}/users/me/schema": {
       "get": {
         "operationId": "getMyUserSchema",
         "x-zitadel-self": true,
@@ -2340,7 +2370,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -2408,7 +2438,7 @@
         }
       }
     },
-    "/users/me/sessions": {
+    "/projects/{project_id}/users/me/sessions": {
       "get": {
         "operationId": "listMySessions",
         "x-zitadel-self": true,
@@ -2435,7 +2465,7 @@
             "$ref": "#/components/parameters/page-token"
           },
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -2494,7 +2524,7 @@
         }
       }
     },
-    "/users/me/teams": {
+    "/projects/{project_id}/users/me/teams": {
       "get": {
         "operationId": "listMyTeams",
         "x-zitadel-self": true,
@@ -2521,7 +2551,7 @@
             "$ref": "#/components/parameters/page-token"
           },
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -2583,7 +2613,7 @@
         }
       }
     },
-    "/flows": {
+    "/projects/{project_id}/flows": {
       "post": {
         "operationId": "createFlow",
         "x-zitadel-returns-secret": true,
@@ -2594,6 +2624,9 @@
         ],
         "security": [],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "name": "Origin",
             "in": "header",
@@ -2672,7 +2705,7 @@
         }
       }
     },
-    "/flows/{flow_id}": {
+    "/projects/{project_id}/flows/{flow_id}": {
       "get": {
         "operationId": "getFlowStep",
         "x-zitadel-cookie": "_zflow_{flow_id}",
@@ -2684,6 +2717,9 @@
         ],
         "security": [],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/flow-id"
           }
@@ -2819,7 +2855,7 @@
         }
       }
     },
-    "/flows/{flow_id}/submit": {
+    "/projects/{project_id}/flows/{flow_id}/submit": {
       "post": {
         "operationId": "submitFlowStep",
         "x-zitadel-cookie": "_zflow_{flow_id}",
@@ -2831,6 +2867,9 @@
         ],
         "security": [],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/flow-id"
           },
@@ -2966,7 +3005,7 @@
         }
       }
     },
-    "/auth_attempts": {
+    "/projects/{project_id}/auth_attempts": {
       "post": {
         "operationId": "createAuthAttempt",
         "x-zitadel-plane": "app",
@@ -2974,6 +3013,11 @@
         "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in\n   `required_factors` is verified.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n",
         "tags": [
           "Authentication Attempts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
         ],
         "security": [
           {
@@ -3041,7 +3085,7 @@
         }
       }
     },
-    "/auth_attempts/{attempt_id}": {
+    "/projects/{project_id}/auth_attempts/{attempt_id}": {
       "get": {
         "operationId": "getAuthAttempt",
         "x-zitadel-plane": "app",
@@ -3058,6 +3102,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/attempt-id"
           }
@@ -3104,7 +3151,7 @@
         }
       }
     },
-    "/auth_attempts/{attempt_id}/challenges": {
+    "/projects/{project_id}/auth_attempts/{attempt_id}/challenges": {
       "post": {
         "operationId": "createAuthAttemptChallenge",
         "x-zitadel-plane": "app",
@@ -3121,6 +3168,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/attempt-id"
           }
@@ -3180,7 +3230,7 @@
         }
       }
     },
-    "/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify": {
+    "/projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify": {
       "post": {
         "operationId": "verifyAuthAttemptChallenge",
         "x-zitadel-plane": "app",
@@ -3197,6 +3247,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/attempt-id"
           },
@@ -3279,7 +3332,7 @@
         }
       }
     },
-    "/auth_attempts/{attempt_id}/handoff": {
+    "/projects/{project_id}/auth_attempts/{attempt_id}/handoff": {
       "post": {
         "operationId": "createAuthAttemptHandoff",
         "x-zitadel-plane": "app",
@@ -3297,6 +3350,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/attempt-id"
           },
@@ -4525,7 +4581,7 @@
         }
       }
     },
-    "/sessions": {
+    "/projects/{project_id}/sessions": {
       "post": {
         "operationId": "createSession",
         "x-zitadel-plane": "app",
@@ -4534,6 +4590,11 @@
         "description": "Creates an anonymous session with no user and no factors (`state: building`).\n\nA session is the durable record of a signed-in user. This call is optional: an\nauthentication attempt creates a session implicitly if none is provided.\nCreate one explicitly when you want to:\n\n- Pre-allocate a `session_id` before the user is known, so device and telemetry signals\n  can be correlated with the eventual authenticated session from the start.\n- Track anonymous state (bot detection, device fingerprint) that survives until authentication.\n\nThe session belongs to the project of the project secret. A `project_id` that\nnames another project answers `403` with `proj.mismatch` and creates nothing:\nsend the credential's own project.\n\nCreating a session runs on the project credential (`session.write`). The returned\n`session_token` is a session credential for the end-user client, not a\nmanagement scope. It is delivered as the `__Host-zitadel_session` cookie\n(`zitadel_session` over plain http to a loopback host) and authorises the\nself-service operations `GET /sessions/me` and `DELETE /sessions/me`\n(`sessionCookie` scheme). The by-id operations `GET /sessions/{session_id}`\nand `DELETE /sessions/{session_id}` are operator endpoints and require\n`session.read` / `session.delete` instead.\n\nThe `session_token` is superseded when a handoff exchange completes. Clients\nmust replace it at that point.\n\nAnonymous sessions expire after 10 minutes. The lifetime resets to the\nconfigured full session lifetime when a completing authentication attempt\nwrites the first authentication factor.\n",
         "tags": [
           "Sessions"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
         ],
         "security": [
           {
@@ -4600,7 +4661,7 @@
         }
       }
     },
-    "/sessions/query": {
+    "/projects/{project_id}/sessions/query": {
       "post": {
         "operationId": "querySessions",
         "x-zitadel-cli": "session list",
@@ -4619,7 +4680,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -4681,7 +4742,7 @@
         }
       }
     },
-    "/sessions/exchange": {
+    "/projects/{project_id}/sessions/exchange": {
       "post": {
         "operationId": "exchangeHandoff",
         "x-zitadel-plane": "app",
@@ -4700,7 +4761,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/idempotency-key",
@@ -4774,7 +4835,7 @@
         }
       }
     },
-    "/sessions/{session_id}": {
+    "/projects/{project_id}/sessions/{session_id}": {
       "get": {
         "operationId": "getSession",
         "x-zitadel-cli": "session get",
@@ -4784,6 +4845,9 @@
           "Sessions"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/session-id"
           }
@@ -4852,6 +4916,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
             "$ref": "#/components/parameters/session-id"
           }
         ],
@@ -4902,7 +4969,7 @@
         }
       }
     },
-    "/sessions/me": {
+    "/projects/{project_id}/sessions/me": {
       "get": {
         "operationId": "getMySession",
         "x-zitadel-self": true,
@@ -4913,7 +4980,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -5016,7 +5083,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -5075,7 +5142,7 @@
         }
       }
     },
-    "/sessions/me/csrf": {
+    "/projects/{project_id}/sessions/me/csrf": {
       "get": {
         "operationId": "getMySessionCsrfToken",
         "x-zitadel-self": true,
@@ -5086,7 +5153,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/session-project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -5168,7 +5235,7 @@
         }
       }
     },
-    "/schemas": {
+    "/projects/{project_id}/schemas": {
       "post": {
         "operationId": "publishSchema",
         "summary": "Publish a schema",
@@ -5178,7 +5245,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/team-id"
@@ -5441,7 +5508,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/limit"
@@ -5553,7 +5620,7 @@
         }
       }
     },
-    "/schemas/{schema_id}": {
+    "/projects/{project_id}/schemas/{schema_id}": {
       "get": {
         "operationId": "getSchema",
         "x-zitadel-cli": "schema get",
@@ -5580,7 +5647,7 @@
             "$ref": "#/components/parameters/team-id"
           },
           {
-            "$ref": "#/components/parameters/project-id-query"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -5628,13 +5695,18 @@
         }
       }
     },
-    "/flow_definitions": {
+    "/projects/{project_id}/flow_definitions": {
       "post": {
         "operationId": "publishFlowDefinition",
         "summary": "Publish a flow definition",
         "description": "Publishes a new revision of a flow definition, creating the flow definition\non its first publish. It records a `flowdef.created` event.\n\nA [flow definition](/docs/concepts/flows-and-schemas) is a template that\ndefines the sequence of steps (capabilities) for one user journey, such as\nregistration, login or password reset. The body follows the flow\ndefinition schema, which includes the flow's purpose, audience and steps.\n\nEvery call allocates a new opaque ID. That `id` is the `revision_id` a\nrelease pins for `kind: flow_definition`.\n\nRevisions of one flow share its `name`. Posting a definition under an\nexisting `name` publishes a new revision of that flow, which is not a\nconflict. List with `name` to see a flow's revisions, newest by creation\ntime first.\n",
         "tags": [
           "Flow Definitions"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
         ],
         "security": [
           {
@@ -6313,7 +6385,7 @@
             "$ref": "#/components/parameters/page-token"
           },
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "name": "purpose",
@@ -6415,7 +6487,7 @@
         }
       }
     },
-    "/flow_definitions/{flow_definition_id}": {
+    "/projects/{project_id}/flow_definitions/{flow_definition_id}": {
       "get": {
         "operationId": "getFlowDefinition",
         "x-zitadel-cli": "flow-definition get",
@@ -6435,6 +6507,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/flow-definition-id"
           }
@@ -6484,7 +6559,7 @@
         }
       }
     },
-    "/teams": {
+    "/projects/{project_id}/teams": {
       "post": {
         "operationId": "createTeam",
         "x-zitadel-cli": "team create",
@@ -6505,7 +6580,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -6581,7 +6656,7 @@
         }
       }
     },
-    "/teams/query": {
+    "/projects/{project_id}/teams/query": {
       "post": {
         "operationId": "queryTeams",
         "x-zitadel-cli": "team list",
@@ -6603,7 +6678,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id-query"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -6676,7 +6751,7 @@
         }
       }
     },
-    "/teams/{team_id}": {
+    "/projects/{project_id}/teams/{team_id}": {
       "get": {
         "operationId": "getTeam",
         "x-zitadel-cli": "team get",
@@ -6686,6 +6761,9 @@
           "Teams"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/team-id-path"
           }
@@ -6756,6 +6834,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
             "$ref": "#/components/parameters/team-id-path"
           }
         ],
@@ -6819,6 +6900,9 @@
           "Teams"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/team-id-path"
           }
@@ -6897,7 +6981,7 @@
         }
       }
     },
-    "/teams/{team_id}/memberships": {
+    "/projects/{project_id}/teams/{team_id}/memberships": {
       "post": {
         "operationId": "createTeamMembership",
         "x-zitadel-cli": "team member add",
@@ -6907,6 +6991,9 @@
           "Teams"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/team-id-path"
           }
@@ -6984,7 +7071,7 @@
         }
       }
     },
-    "/teams/{team_id}/memberships/{user_id}": {
+    "/projects/{project_id}/teams/{team_id}/memberships/{user_id}": {
       "delete": {
         "operationId": "deleteTeamMembership",
         "x-zitadel-cli": "team member rm",
@@ -6994,6 +7081,9 @@
           "Teams"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/team-id-path"
           },
@@ -7057,7 +7147,7 @@
         }
       }
     },
-    "/search": {
+    "/platform/search": {
       "post": {
         "operationId": "search",
         "x-zitadel-read-only": true,
@@ -7150,7 +7240,7 @@
         }
       }
     },
-    "/branding": {
+    "/projects/{project_id}/branding": {
       "post": {
         "operationId": "publishBranding",
         "summary": "Publish a branding revision",
@@ -7160,7 +7250,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -7235,7 +7325,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/limit"
@@ -7328,7 +7418,7 @@
         }
       }
     },
-    "/branding/{branding_id}": {
+    "/projects/{project_id}/branding/{branding_id}": {
       "get": {
         "operationId": "getBranding",
         "x-zitadel-cli": "branding get",
@@ -7348,6 +7438,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/branding-id"
           }
@@ -7398,7 +7491,7 @@
         }
       }
     },
-    "/oauth_settings/{oauth_settings_id}": {
+    "/projects/{project_id}/oauth_settings/{oauth_settings_id}": {
       "get": {
         "operationId": "getOAuthSettings",
         "summary": "Get an OAuth settings revision by ID",
@@ -7417,6 +7510,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
           {
             "$ref": "#/components/parameters/oauth-settings-id"
           }
@@ -7467,7 +7563,7 @@
         }
       }
     },
-    "/idps": {
+    "/projects/{project_id}/idps": {
       "post": {
         "operationId": "publishIdp",
         "x-zitadel-cli": "idp create",
@@ -7485,7 +7581,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -7792,7 +7888,7 @@
         }
       }
     },
-    "/idps/query": {
+    "/projects/{project_id}/idps/query": {
       "post": {
         "operationId": "queryIdps",
         "x-zitadel-cli": "idp list",
@@ -7814,7 +7910,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -8031,7 +8127,7 @@
         }
       }
     },
-    "/idps/{idp_id}": {
+    "/projects/{project_id}/idps/{idp_id}": {
       "get": {
         "operationId": "getIdp",
         "x-zitadel-cli": "idp get",
@@ -8052,7 +8148,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/idp-id"
@@ -8152,7 +8248,7 @@
         }
       }
     },
-    "/idps/{idp_id}/revisions": {
+    "/projects/{project_id}/idps/{idp_id}/revisions": {
       "get": {
         "operationId": "listIdpRevisions",
         "summary": "List the revisions of an identity provider",
@@ -8169,7 +8265,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/idp-id"
@@ -8322,7 +8418,7 @@
         }
       }
     },
-    "/idps/revisions/{revision_id}": {
+    "/projects/{project_id}/idps/revisions/{revision_id}": {
       "get": {
         "operationId": "getIdpRevision",
         "summary": "Get a revision of an identity provider",
@@ -8342,7 +8438,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/idp-revision-id"
@@ -8442,7 +8538,7 @@
         }
       }
     },
-    "/applications": {
+    "/projects/{project_id}/applications": {
       "post": {
         "operationId": "publishApplication",
         "x-zitadel-returns-secret": true,
@@ -8460,7 +8556,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/idempotency-key",
@@ -8683,7 +8779,7 @@
         }
       }
     },
-    "/applications/query": {
+    "/projects/{project_id}/applications/query": {
       "post": {
         "operationId": "queryApplications",
         "x-zitadel-cli": "application list",
@@ -8705,7 +8801,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -8889,7 +8985,7 @@
         }
       }
     },
-    "/applications/{application_id}": {
+    "/projects/{project_id}/applications/{application_id}": {
       "get": {
         "operationId": "getApplication",
         "x-zitadel-cli": "application get",
@@ -8910,7 +9006,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/application-id"
@@ -8996,7 +9092,7 @@
         }
       }
     },
-    "/applications/{application_id}/client_secret/rotate": {
+    "/projects/{project_id}/applications/{application_id}/client_secret/rotate": {
       "post": {
         "operationId": "rotateApplicationClientSecret",
         "x-zitadel-destructive": true,
@@ -9016,7 +9112,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/application-id"
@@ -9114,7 +9210,7 @@
         }
       }
     },
-    "/applications/revisions/{revision_id}": {
+    "/projects/{project_id}/applications/revisions/{revision_id}": {
       "get": {
         "operationId": "getApplicationRevision",
         "summary": "Get a revision of an application",
@@ -9134,7 +9230,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/application-revision-id"
@@ -9220,7 +9316,7 @@
         }
       }
     },
-    "/policies": {
+    "/projects/{project_id}/policies": {
       "get": {
         "operationId": "listPolicies",
         "x-zitadel-cli": "policy list",
@@ -9231,7 +9327,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/limit"
@@ -9332,7 +9428,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -9450,7 +9546,7 @@
         }
       }
     },
-    "/policies/evaluate": {
+    "/projects/{project_id}/policies/evaluate": {
       "post": {
         "operationId": "evaluatePolicy",
         "x-zitadel-read-only": true,
@@ -9461,7 +9557,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -9646,7 +9742,7 @@
         }
       }
     },
-    "/policies/{policy_id}": {
+    "/projects/{project_id}/policies/{policy_id}": {
       "get": {
         "operationId": "getPolicy",
         "x-zitadel-cli": "policy get",
@@ -9657,7 +9753,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/policy-id"
@@ -9718,7 +9814,7 @@
         }
       }
     },
-    "/policies/{policy_id}/revisions": {
+    "/projects/{project_id}/policies/{policy_id}/revisions": {
       "get": {
         "operationId": "listPolicyRevisions",
         "summary": "List the revisions of a policy",
@@ -9728,7 +9824,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/policy-id"
@@ -9795,7 +9891,7 @@
         }
       }
     },
-    "/policies/revisions/{revision_id}": {
+    "/projects/{project_id}/policies/revisions/{revision_id}": {
       "get": {
         "operationId": "getPolicyRevision",
         "summary": "Get a policy revision by ID",
@@ -9815,7 +9911,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/policy-revision-id"
@@ -9866,7 +9962,7 @@
         }
       }
     },
-    "/releases": {
+    "/projects/{project_id}/releases": {
       "post": {
         "operationId": "createRelease",
         "summary": "Create a release",
@@ -9876,7 +9972,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -10084,7 +10180,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/release-content-hash-filter"
@@ -10239,7 +10335,7 @@
         }
       }
     },
-    "/releases/build": {
+    "/projects/{project_id}/releases/build": {
       "post": {
         "operationId": "buildRelease",
         "x-zitadel-cli": "deploy",
@@ -10250,7 +10346,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -10616,7 +10712,7 @@
         }
       }
     },
-    "/releases/{release_id}": {
+    "/projects/{project_id}/releases/{release_id}": {
       "get": {
         "operationId": "getRelease",
         "x-zitadel-cli": "release get",
@@ -10637,7 +10733,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/release-id"
@@ -10780,7 +10876,7 @@
         }
       }
     },
-    "/releases/{release_id}/revoke": {
+    "/projects/{project_id}/releases/{release_id}/revoke": {
       "post": {
         "operationId": "revokeRelease",
         "x-zitadel-cli": "release revoke",
@@ -10802,7 +10898,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/release-id"
@@ -10927,7 +11023,7 @@
         }
       }
     },
-    "/role_assignments": {
+    "/projects/{project_id}/role_assignments": {
       "post": {
         "operationId": "createRoleAssignment",
         "x-zitadel-cli": "role-assignment create",
@@ -10948,7 +11044,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -11027,7 +11123,7 @@
         }
       }
     },
-    "/role_assignments/query": {
+    "/projects/{project_id}/role_assignments/query": {
       "post": {
         "operationId": "queryRoleAssignments",
         "x-zitadel-cli": "role-assignment list",
@@ -11049,7 +11145,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -11111,7 +11207,7 @@
         }
       }
     },
-    "/role_assignments/{role_assignment_id}": {
+    "/projects/{project_id}/role_assignments/{role_assignment_id}": {
       "get": {
         "operationId": "getRoleAssignment",
         "x-zitadel-cli": "role-assignment get",
@@ -11135,7 +11231,7 @@
             "$ref": "#/components/parameters/role-assignment-id"
           },
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "name": "expand",
@@ -11221,7 +11317,7 @@
             "$ref": "#/components/parameters/role-assignment-id"
           },
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -11265,7 +11361,7 @@
         }
       }
     },
-    "/delegations/query": {
+    "/projects/{project_id}/delegations/query": {
       "post": {
         "operationId": "queryDelegations",
         "x-zitadel-cli": "delegation list",
@@ -11285,7 +11381,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -11347,7 +11443,7 @@
         }
       }
     },
-    "/delegations/{delegation_id}": {
+    "/projects/{project_id}/delegations/{delegation_id}": {
       "get": {
         "operationId": "getDelegation",
         "x-zitadel-cli": "delegation get",
@@ -11368,7 +11464,7 @@
             "$ref": "#/components/parameters/delegation-id"
           },
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -11419,7 +11515,7 @@
         }
       }
     },
-    "/delegations/{delegation_id}/revoke": {
+    "/projects/{project_id}/delegations/{delegation_id}/revoke": {
       "post": {
         "operationId": "revokeDelegation",
         "x-zitadel-cli": "delegation revoke",
@@ -11441,7 +11537,7 @@
             "$ref": "#/components/parameters/delegation-id"
           },
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -11492,7 +11588,7 @@
         }
       }
     },
-    "/invitations": {
+    "/projects/{project_id}/invitations": {
       "post": {
         "operationId": "createInvitation",
         "x-zitadel-cli": "invitation create",
@@ -11514,7 +11610,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "requestBody": {
@@ -11643,7 +11739,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/limit"
@@ -11744,7 +11840,7 @@
         }
       }
     },
-    "/invitations/lookup": {
+    "/platform/invitations/lookup": {
       "post": {
         "operationId": "lookupInvitation",
         "x-zitadel-self": true,
@@ -11822,7 +11918,7 @@
         }
       }
     },
-    "/invitations/accept": {
+    "/platform/invitations/accept": {
       "post": {
         "operationId": "acceptInvitation",
         "x-zitadel-self": true,
@@ -11904,7 +12000,7 @@
         }
       }
     },
-    "/invitations/reject": {
+    "/platform/invitations/reject": {
       "post": {
         "operationId": "rejectInvitation",
         "x-zitadel-self": true,
@@ -11986,7 +12082,7 @@
         }
       }
     },
-    "/invitations/{invitation_id}": {
+    "/projects/{project_id}/invitations/{invitation_id}": {
       "get": {
         "operationId": "getInvitation",
         "x-zitadel-cli": "invitation get",
@@ -12010,7 +12106,7 @@
             "$ref": "#/components/parameters/invitation-id"
           },
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -12084,7 +12180,7 @@
             "$ref": "#/components/parameters/invitation-id"
           },
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -12128,7 +12224,7 @@
         }
       }
     },
-    "/events": {
+    "/projects/{project_id}/events": {
       "get": {
         "operationId": "listEvents",
         "x-zitadel-cli": "event list",
@@ -12150,7 +12246,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "name": "category",
@@ -12396,7 +12492,7 @@
         }
       }
     },
-    "/events/{event_id}": {
+    "/projects/{project_id}/events/{event_id}": {
       "get": {
         "operationId": "getEvent",
         "x-zitadel-cli": "event get",
@@ -12420,7 +12516,7 @@
             "$ref": "#/components/parameters/event-id"
           },
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "responses": {
@@ -12471,7 +12567,7 @@
         }
       }
     },
-    "/variables": {
+    "/projects/{project_id}/variables": {
       "get": {
         "operationId": "listVariables",
         "x-zitadel-cli": "variable list",
@@ -12482,7 +12578,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/variable-kind"
@@ -12553,7 +12649,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/variable-kind"
@@ -12635,7 +12731,7 @@
         }
       }
     },
-    "/variables/{variable_name}": {
+    "/projects/{project_id}/variables/{variable_name}": {
       "get": {
         "operationId": "getVariable",
         "x-zitadel-cli": "variable get",
@@ -12646,7 +12742,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/variable-name"
@@ -12719,7 +12815,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/variable-name"
@@ -12773,7 +12869,7 @@
         }
       }
     },
-    "/deployments": {
+    "/projects/{project_id}/deployments": {
       "post": {
         "operationId": "createDeployment",
         "x-zitadel-cli": "deployment create",
@@ -12785,7 +12881,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           }
         ],
         "security": [
@@ -13083,7 +13179,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/origin-filter"
@@ -13386,7 +13482,7 @@
         }
       }
     },
-    "/deployments/{deployment_id}": {
+    "/projects/{project_id}/deployments/{deployment_id}": {
       "get": {
         "operationId": "getDeployment",
         "x-zitadel-cli": "deployment get",
@@ -13407,7 +13503,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/deployment-id"
@@ -13487,7 +13583,7 @@
         }
       }
     },
-    "/deployments/{deployment_id}/rollback": {
+    "/projects/{project_id}/deployments/{deployment_id}/rollback": {
       "post": {
         "operationId": "rollbackDeployment",
         "x-zitadel-cli": "deployment rollback",
@@ -13499,7 +13595,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/deployment-id"
@@ -13668,7 +13764,7 @@
         }
       }
     },
-    "/deployments/{deployment_id}/variables": {
+    "/projects/{project_id}/deployments/{deployment_id}/variables": {
       "get": {
         "operationId": "listDeploymentVariables",
         "x-zitadel-cli": "variable resolve",
@@ -13687,7 +13783,7 @@
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/project-id"
+            "$ref": "#/components/parameters/project-id-path"
           },
           {
             "$ref": "#/components/parameters/deployment-id"
@@ -18449,13 +18545,9 @@
         "type": "object",
         "description": "The request body for starting a flow.",
         "required": [
-          "project_id",
           "purpose"
         ],
         "properties": {
-          "project_id": {
-            "$ref": "#/components/schemas/project-id"
-          },
           "purpose": {
             "type": "string",
             "enum": [
@@ -20108,13 +20200,7 @@
       "create-auth-attempt-request": {
         "type": "object",
         "description": "Request to create an authentication attempt.",
-        "required": [
-          "project_id"
-        ],
         "properties": {
-          "project_id": {
-            "$ref": "#/components/schemas/project-id"
-          },
           "challenge_nonce": {
             "$ref": "#/components/schemas/challenge-nonce"
           },
@@ -21558,13 +21644,7 @@
       "create-session-request": {
         "type": "object",
         "description": "Request to create an anonymous session.",
-        "required": [
-          "project_id"
-        ],
         "properties": {
-          "project_id": {
-            "$ref": "#/components/schemas/project-id"
-          },
           "user_agent": {
             "type": "object",
             "description": "Optional user agent / device context to attach to the session.\nUseful for correlating telemetry and device signals with the eventual\nauthenticated session from the start.\n",
@@ -22797,13 +22877,9 @@
         "type": "object",
         "description": "The request body for creating a flow definition.\n",
         "required": [
-          "project_id",
           "flow_definition"
         ],
         "properties": {
-          "project_id": {
-            "$ref": "#/components/schemas/project-id"
-          },
           "schema_uri": {
             "$ref": "#/components/schemas/schema-uri"
           },
@@ -45038,21 +45114,11 @@
       }
     },
     "parameters": {
-      "project-id": {
+      "project-id-path": {
         "name": "project_id",
-        "in": "query",
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create` prints\nit in its summary and as `project_id` with `--json`, and\nwrites it to `.env.local` as `ZITADEL_PROJECT_ID`.\n",
+        "in": "path",
         "required": true,
-        "schema": {
-          "$ref": "#/components/schemas/project-id"
-        },
-        "example": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5"
-      },
-      "project-id-query": {
-        "name": "project_id",
-        "in": "query",
-        "required": false,
-        "description": "The project the request addresses, by the `id` that `createProject` (`POST /projects`)\nreturns. Omit it to address the credential's own project.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel project create`\nalso prints as `project_id`.\n",
         "schema": {
           "$ref": "#/components/schemas/project-id"
         },
@@ -45095,16 +45161,6 @@
           "type": "string"
         },
         "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C"
-      },
-      "session-project-id": {
-        "name": "project_id",
-        "in": "query",
-        "required": false,
-        "description": "The project the caller signs its users in to. The cookie's session is used\nonly when it belongs to this project; a session of any other project answers\n`403` with `sess.project_mismatch`.\n\nA session belongs to one project, while a browser sends its cookie to every\napp on the same host. An app passes its own project, so that a session of\nanother project never reads or acts as one of its users, and signing out of\nthe app never ends it. The SDKs pass it when they read the session or sign\nout.\n\n`sess.project_mismatch` does not mean the session is invalid: it is live in\nits own project, so keep its cookie.\n",
-        "schema": {
-          "$ref": "#/components/schemas/project-id"
-        },
-        "example": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5"
       },
       "consent-id": {
         "name": "consent_id",
@@ -45165,16 +45221,6 @@
           "type": "string",
           "example": "01HXYZ123ABC"
         }
-      },
-      "project-id-path": {
-        "name": "project_id",
-        "in": "path",
-        "required": true,
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel project create`\nalso prints as `project_id`.\n",
-        "schema": {
-          "$ref": "#/components/schemas/project-id"
-        },
-        "example": "proj_01KWH1P4MYS7F0N9WD3P2E4YM5"
       },
       "challenge-id-query": {
         "name": "challenge_id",

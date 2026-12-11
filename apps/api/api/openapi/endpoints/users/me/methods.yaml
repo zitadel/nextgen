@@ -17,7 +17,7 @@ get:
   tags:
     - Users
   parameters:
-    - $ref: ../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - user.read
@@ -78,7 +78,7 @@ patch:
   tags:
     - Users
   parameters:
-    - $ref: ../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - user.write

@@ -32,7 +32,7 @@ post:
         - role_assignment.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the role assignments of a project.
     required: true

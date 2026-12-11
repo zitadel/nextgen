@@ -45,7 +45,7 @@ post:
   tags:
     - Deployments
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/deployment-id.yaml
   security:
     - oauth2:

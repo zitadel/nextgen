@@ -37,6 +37,8 @@ post:
     revoked release answers `409` with `rel.revoked`.
   tags:
     - Authentication Attempts
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - auth_attempt.write

@@ -13,7 +13,7 @@ get:
   tags:
     - Variables
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/variable-name.yaml
     - $ref: ../../../components/parameters/variable-kind.yaml
   security:
@@ -64,7 +64,7 @@ delete:
   tags:
     - Variables
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/variable-name.yaml
     - $ref: ../../../components/parameters/variable-kind.yaml
   security:

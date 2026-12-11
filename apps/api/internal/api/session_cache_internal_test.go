@@ -73,6 +73,6 @@ func TestWithSessionStateNoStoreCoversTheSpec(t *testing.T) {
 	}
 	// The test must find something to check, or a moved spec file would turn it
 	// into a silent pass.
-	require.Contains(t, covered, "/sessions/me")
-	require.Contains(t, covered, "/sessions/me/csrf")
+	require.Contains(t, covered, "/projects/{project_id}/sessions/me")
+	require.Contains(t, covered, "/projects/{project_id}/sessions/me/csrf")
 }

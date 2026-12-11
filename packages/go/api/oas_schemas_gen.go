@@ -21040,18 +21040,12 @@ func (*CreateAuthAttemptNotFound) createAuthAttemptRes() {}
 // Request to create an authentication attempt.
 // Ref: #
 type CreateAuthAttemptRequest struct {
-	ProjectID      ProjectID         `json:"project_id"`
 	ChallengeNonce OptChallengeNonce `json:"challenge_nonce"`
 	// Optional. If provided, this attempt adds factors to an existing session (step-up authentication). If
 	// omitted, a new session is created implicitly when the handoff is exchanged. Requires
 	// `session_token`.
 	SessionID    OptNilSessionID      `json:"session_id"`
 	SessionToken OptSessionProofToken `json:"session_token"`
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *CreateAuthAttemptRequest) GetProjectID() ProjectID {
-	return s.ProjectID
 }
 
 // GetChallengeNonce returns the value of ChallengeNonce.
@@ -21067,11 +21061,6 @@ func (s *CreateAuthAttemptRequest) GetSessionID() OptNilSessionID {
 // GetSessionToken returns the value of SessionToken.
 func (s *CreateAuthAttemptRequest) GetSessionToken() OptSessionProofToken {
 	return s.SessionToken
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateAuthAttemptRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetChallengeNonce sets the value of ChallengeNonce.
@@ -21947,14 +21936,8 @@ func (*CreateFlowConflict) createFlowRes() {}
 // The request body for creating a flow definition.
 // Ref: #
 type CreateFlowDefinitionRequest struct {
-	ProjectID      ProjectID      `json:"project_id"`
 	SchemaURI      OptSchemaURI   `json:"schema_uri"`
 	FlowDefinition FlowDefinition `json:"flow_definition"`
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *CreateFlowDefinitionRequest) GetProjectID() ProjectID {
-	return s.ProjectID
 }
 
 // GetSchemaURI returns the value of SchemaURI.
@@ -21965,11 +21948,6 @@ func (s *CreateFlowDefinitionRequest) GetSchemaURI() OptSchemaURI {
 // GetFlowDefinition returns the value of FlowDefinition.
 func (s *CreateFlowDefinitionRequest) GetFlowDefinition() FlowDefinition {
 	return s.FlowDefinition
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateFlowDefinitionRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetSchemaURI sets the value of SchemaURI.
@@ -22554,7 +22532,6 @@ func (*CreateFlowNotFound) createFlowRes() {}
 // The request body for starting a flow.
 // Ref: #
 type CreateFlowRequest struct {
-	ProjectID ProjectID `json:"project_id"`
 	// What the user is doing. It selects the entry step the flow definition lists for this purpose.
 	Purpose CreateFlowRequestPurpose `json:"purpose"`
 	// Name of a specific flow definition to use. When omitted, the server selects the best-matching
@@ -22624,11 +22601,6 @@ type CreateFlowRequest struct {
 	Hint        OptFlowHint `json:"hint"`
 }
 
-// GetProjectID returns the value of ProjectID.
-func (s *CreateFlowRequest) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
 // GetPurpose returns the value of Purpose.
 func (s *CreateFlowRequest) GetPurpose() CreateFlowRequestPurpose {
 	return s.Purpose
@@ -22677,11 +22649,6 @@ func (s *CreateFlowRequest) GetRedirectURI() OptString {
 // GetHint returns the value of Hint.
 func (s *CreateFlowRequest) GetHint() OptFlowHint {
 	return s.Hint
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateFlowRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetPurpose sets the value of Purpose.
@@ -26745,25 +26712,14 @@ func (*CreateSessionInternalServerError) createSessionRes() {}
 // Request to create an anonymous session.
 // Ref: #
 type CreateSessionRequest struct {
-	ProjectID ProjectID `json:"project_id"`
 	// Optional user agent / device context to attach to the session. Useful for correlating telemetry and
 	// device signals with the eventual authenticated session from the start.
 	UserAgent OptCreateSessionRequestUserAgent `json:"user_agent"`
 }
 
-// GetProjectID returns the value of ProjectID.
-func (s *CreateSessionRequest) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
 // GetUserAgent returns the value of UserAgent.
 func (s *CreateSessionRequest) GetUserAgent() OptCreateSessionRequestUserAgent {
 	return s.UserAgent
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *CreateSessionRequest) SetProjectID(val ProjectID) {
-	s.ProjectID = val
 }
 
 // SetUserAgent sets the value of UserAgent.

@@ -29,6 +29,7 @@ get:
     - Flows
   security: []
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/flow-id.yaml
   responses:
     '200':

@@ -8,6 +8,7 @@ get:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/limit.yaml
     - $ref: ../../../../components/parameters/page-token.yaml
     - $ref: ../../../../components/parameters/user-id.yaml

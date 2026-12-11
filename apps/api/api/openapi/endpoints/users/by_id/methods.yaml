@@ -10,6 +10,7 @@ get:
   tags:
     - Users
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     # Declared here rather than shared: `team_id` is the team parameter across
     # the API, but what it does is the resource's own business. On a user it is
     # membership, and saying so is the whole point of spelling it out locally.
@@ -111,6 +112,7 @@ patch:
   tags:
     - Users
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/user-id.yaml
   security:
     - oauth2:
@@ -209,6 +211,7 @@ delete:
     tags:
       - Users
     parameters:
+      - $ref: ../../../components/parameters/project-id-path.yaml
       - $ref: ../../../components/parameters/user-id.yaml
     security:
       - oauth2:

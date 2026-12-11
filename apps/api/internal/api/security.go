@@ -105,6 +105,11 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	if !payload.Type.IsProjectSecret() {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
+	// A secret acts on its own project only: a path naming another is
+	// refused here, before any lookup could answer from the secret's own.
+	if pathProject, ok := PathProject(ctx); ok && pathProject != payload.ProjectID {
+		return nil, domain.ErrAuthProjectMismatch()
+	}
 
 	scope := ScopeContext{
 		ProjectID:     payload.ProjectID,
@@ -714,7 +719,7 @@ func sessionTokenFromContext(ctx context.Context) (*domain.Token, bool) {
 // is in (holdSessionToProject). Any other refusal answers like a missing
 // session, so it never tells a caller that its cookie is genuine but its user
 // is gone (#553).
-func requireSelf(ctx context.Context, projectID api.OptProjectID) (domain.Self, error) {
+func requireSelf(ctx context.Context, projectID string) (domain.Self, error) {
 	token, ok := sessionTokenFromContext(ctx)
 	if ok {
 		if err := holdSessionToProject(token, projectID); err != nil {

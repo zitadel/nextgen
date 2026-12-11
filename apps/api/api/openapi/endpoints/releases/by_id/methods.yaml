@@ -26,7 +26,7 @@ get:
         - release.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/release-id.yaml
   responses:
     '200':

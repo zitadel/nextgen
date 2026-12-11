@@ -15,7 +15,7 @@ get:
   tags:
     - Policies
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
     - name: policy
@@ -101,7 +101,7 @@ post:
   tags:
     - Policies
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - policy.write

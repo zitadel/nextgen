@@ -1452,8 +1452,8 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	require.NoError(t, err)
 	client.SetSessionToken(sessionToken)
 
-	own := api.NewOptProjectID(api.ProjectID(project.ID))
-	other := api.NewOptProjectID(api.ProjectID(otherProject.ID))
+	own := api.ProjectID(project.ID)
+	other := api.ProjectID(otherProject.ID)
 	nickname := func(value string) *api.PatchMyUserRequest {
 		patch := &api.PatchMyUserRequest{}
 		require.NoError(t, patch.UnmarshalJSON([]byte(helpers.MustMarshal(t, map[string]any{
@@ -1472,7 +1472,9 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	require.IsType(t, &api.UpdateMyUserForbidden{}, patched, helpers.MustMarshal(t, patched))
 	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), api.ErrorCode(patched.(*api.UpdateMyUserForbidden).Type))
 
-	listed, err := client.ListMyProjects(t.Context(), api.ListMyProjectsParams{ProjectID: other})
+	// The projects a person can act on are the platform's to answer: a session
+	// of a customer project is refused there, whichever project it names.
+	listed, err := client.ListMyProjects(t.Context(), api.ListMyProjectsParams{})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListMyProjectsForbidden{}, listed, helpers.MustMarshal(t, listed))
 	assert.Equal(t, api.ErrorCode("sess.project_mismatch"), api.ErrorCode(listed.(*api.ListMyProjectsForbidden).Type))
@@ -1512,10 +1514,6 @@ func TestMyUser_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	require.NoError(t, err)
 	require.IsType(t, &api.User{}, patched, helpers.MustMarshal(t, patched))
 	assert.Equal(t, "Myself", userProp(t, *patched.(*api.User), "nickname"))
-
-	listed, err = client.ListMyProjects(t.Context(), api.ListMyProjectsParams{ProjectID: own})
-	require.NoError(t, err)
-	require.IsType(t, &api.ListMyProjectsResponseHeaders{}, listed, helpers.MustMarshal(t, listed))
 
 	schema, err = client.GetMyUserSchema(t.Context(), api.GetMyUserSchemaParams{ProjectID: own})
 	require.NoError(t, err)

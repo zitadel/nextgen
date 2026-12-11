@@ -59,7 +59,7 @@ post:
   tags:
     - Deployments
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - deployment.write
@@ -294,7 +294,7 @@ get:
   tags:
     - Deployments
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/origin-filter.yaml
     - $ref: ../../components/parameters/release-id-filter.yaml
     - name: live

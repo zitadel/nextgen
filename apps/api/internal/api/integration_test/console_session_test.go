@@ -621,7 +621,7 @@ func TestConsoleSessionListsTargetProject(t *testing.T) {
 	customerUserID, _ := harness.CreateUserOwnedByTeam(t, customer.ID)
 
 	session := sessionClientForUser(t, operatorID)
-	target := api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(customer.ID))}
+	target := api.QueryUsersParams{ProjectID: api.ProjectID(customer.ID)}
 
 	t.Run("lists the customer project's users", func(t *testing.T) {
 		t.Parallel()
@@ -779,7 +779,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		// the same $id everywhere), so the session names the project.
 		resp, err := session.GetSchema(t.Context(), api.GetSchemaParams{
 			SchemaID:  schemas.Schemas[0].ID,
-			ProjectID: api.NewOptProjectID(customerProjectID),
+			ProjectID: customerProjectID,
 		})
 		require.NoError(t, err)
 		got, ok := resp.(*api.Schema)
@@ -915,7 +915,7 @@ func TestConsoleSessionExpandsUserTeams(t *testing.T) {
 	session := sessionClientForUser(t, operatorID)
 	resp, err := session.QueryUsers(t.Context(), &api.QueryUsersRequest{
 		Expand: []api.UserExpand{api.UserExpandTeams, api.UserExpandLifecycleOwnerTeam},
-	}, api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(customer.ID))})
+	}, api.QueryUsersParams{ProjectID: api.ProjectID(customer.ID)})
 	require.NoError(t, err)
 	listed, ok := resp.(*api.QueryUsersResponse)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -959,7 +959,7 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 	session, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	session.SetSessionToken(cookie.Value)
-	params := api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(customer.ID))}
+	params := api.QueryUsersParams{ProjectID: api.ProjectID(customer.ID)}
 
 	listed, err := session.QueryUsers(t.Context(), &api.QueryUsersRequest{}, params)
 	require.NoError(t, err)
@@ -1118,7 +1118,7 @@ func TestConsoleSessionProjectViewerReadsMemberships(t *testing.T) {
 	session, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	session.SetSessionToken(cookie.Value)
-	params := api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(customer.ID))}
+	params := api.QueryUsersParams{ProjectID: api.ProjectID(customer.ID)}
 
 	t.Run("expansions", func(t *testing.T) {
 		resp, err := session.QueryUsers(t.Context(), &api.QueryUsersRequest{

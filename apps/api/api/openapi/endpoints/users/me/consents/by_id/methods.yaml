@@ -24,7 +24,7 @@ delete:
     - sessionCookie: []
   parameters:
     - $ref: ../../../../../components/parameters/consent-id.yaml
-    - $ref: ../../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
   responses:
     '204':
       description: The consent was revoked and its client's refresh tokens ended.

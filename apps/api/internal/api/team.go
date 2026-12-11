@@ -109,7 +109,7 @@ func (h *Handler) DeleteTeamMembership(ctx context.Context, params api.DeleteTea
 }
 
 func (h *Handler) QueryTeams(ctx context.Context, req *api.QueryTeamsRequest, params api.QueryTeamsParams) (api.QueryTeamsRes, error) {
-	projectID := listProjectID(ctx, params.ProjectID)
+	projectID := string(params.ProjectID)
 	ctx, _, err := h.requireProjectListAccess(ctx, projectID, teamAccess, domain.ResourceKindTeam)
 	if err != nil {
 		return nil, err

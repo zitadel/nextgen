@@ -384,17 +384,15 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 	t.Run("registration", func(t *testing.T) {
 		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 		defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(project.ID),
 			FlowDefinition: passwordRegisterFlowDefinition(schemaURL),
-		})
+		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, defResp)
 
 		deployPrimary(t, project.ID)
 		createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-			ProjectID: api.ProjectID(project.ID),
-			Purpose:   api.CreateFlowRequestPurposeRegister,
-		}, api.CreateFlowParams{})
+			Purpose: api.CreateFlowRequestPurposeRegister,
+		}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 		flowHeaders := createResp.(*api.FlowResponseHeaders)

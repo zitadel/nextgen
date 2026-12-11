@@ -378,7 +378,7 @@ func TestCreateReleaseChecksFlowAgainstItsSchemaRevision(t *testing.T) {
 	definition := newFlowDefinitionFixture("release-fit-flow", "example-user")
 	definition.Steps[0].Fields = []string{"email", "firstName"}
 	created, err := client.PublishFlowDefinition(t.Context(),
-		newCreateFlowDefinitionRequest(api.ProjectID(project.ID), definition))
+		newCreateFlowDefinitionRequest(definition), api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, created, helpers.MustMarshal(t, created))
 	flowID := created.(*api.FlowDefinitionResponse).ID

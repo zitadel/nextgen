@@ -23,7 +23,7 @@ post:
     - oauth2:
         - delegation.read
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the delegations of a project.
     required: true

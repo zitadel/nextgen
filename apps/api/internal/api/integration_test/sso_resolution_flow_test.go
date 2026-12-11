@@ -44,9 +44,8 @@ func newSSOResolutionFixture(t *testing.T, connection api.IdpConnection) *ssoRes
 	created := f.create(t, connection)
 	f.enableSSO(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
 		FlowDefinition: ssoLoginFlowDefinition(defaultSchemaURL()),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
@@ -69,7 +68,7 @@ type ssoFlow struct {
 // along with its id.
 func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) ssoFlow {
 	t.Helper()
-	req := &api.CreateFlowRequest{ProjectID: f.projectID(), Purpose: api.CreateFlowRequestPurposeLogin}
+	req := &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeLogin}
 	if session != nil {
 		req.SessionID = api.NewOptString(session.ID)
 		req.SessionToken = api.NewOptSessionProofToken(api.SessionProofToken(harness.SessionToken(t, session)))
@@ -78,7 +77,7 @@ func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) 
 		req.FlowDefinitionName = api.NewOptString(f.definitionName)
 	}
 	deployPrimary(t, string(f.projectID()))
-	resp, err := f.client.CreateFlow(t.Context(), req, api.CreateFlowParams{})
+	resp, err := f.client.CreateFlow(t.Context(), req, api.CreateFlowParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	created := resp.(*api.FlowResponseHeaders)
@@ -161,9 +160,8 @@ func (f *ssoResolutionFixture) useRevisionedSchema(t *testing.T) string {
 	definition := ssoLoginFlowDefinition(ssoRevisionedObjectType)
 	definition.Name = "sso-revisioned-login"
 	resp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      f.projectID(),
 		FlowDefinition: definition,
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 	f.definitionName = definition.Name

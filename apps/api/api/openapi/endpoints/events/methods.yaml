@@ -46,7 +46,7 @@ get:
         - events.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - name: category
       in: query
       description: |

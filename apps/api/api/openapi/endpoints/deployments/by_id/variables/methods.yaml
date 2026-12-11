@@ -15,7 +15,7 @@ get:
         - deployment.read
         - variable.read
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/deployment-id.yaml
   responses:
     '200':

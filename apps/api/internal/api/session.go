@@ -43,13 +43,15 @@ func sessionCookieNameFor(secure bool) string {
 // A project_id naming any other project is refused before anything is written:
 // a project secret must not mint sessions, tokens or audit events in another
 // tenant's project.
-func (h Handler) CreateSession(ctx context.Context, req *api.CreateSessionRequest) (api.CreateSessionRes, error) {
+// CreateSession takes a project secret, which the security handler holds to
+// the path's project; the path is checked here too.
+func (h Handler) CreateSession(ctx context.Context, req *api.CreateSessionRequest, params api.CreateSessionParams) (api.CreateSessionRes, error) {
 	scopeCtx, ok := GetScopeContext(ctx)
 	if !ok {
 		return nil, domain.ErrAuthUnauthorized(nil)
 	}
-	if string(req.ProjectID) != scopeCtx.ProjectID {
-		return nil, domain.ErrProjectMismatch()
+	if err := holdSecretToPathProject(scopeCtx, params.ProjectID); err != nil {
+		return nil, err
 	}
 
 	input := service.CreateSessionInput{
@@ -75,8 +77,8 @@ func (h Handler) ExchangeHandoff(ctx context.Context, req *api.ExchangeRequest, 
 	if !ok {
 		return nil, domain.ErrAuthUnauthorized(nil)
 	}
-	if queryProjectID := string(params.ProjectID); queryProjectID != "" && queryProjectID != scopeCtx.ProjectID {
-		return nil, domain.ErrProjectMismatch()
+	if err := holdSecretToPathProject(scopeCtx, params.ProjectID); err != nil {
+		return nil, err
 	}
 
 	input, err := exchangeInputFromRequest(req, params)
@@ -164,8 +166,8 @@ func (h Handler) GetSession(ctx context.Context, params api.GetSessionParams) (a
 // refusal does not depend on the session's state: a live session of another
 // project on the same server is not one of the caller's users. The refusal
 // carries no Set-Cookie, so that session keeps its cookie.
-func holdSessionToProject(token *domain.Token, projectID api.OptProjectID) error {
-	if want, ok := projectID.Get(); ok && token.ProjectID != string(want) {
+func holdSessionToProject(token *domain.Token, projectID string) error {
+	if projectID != "" && token.ProjectID != projectID {
 		return domain.ErrSessionProjectMismatch()
 	}
 	return nil
@@ -177,7 +179,7 @@ func holdSessionToProject(token *domain.Token, projectID api.OptProjectID) error
 // service's own errors, sess.not_found included, come back as they are, for
 // each caller to answer in its own way. With projectID, a session of another
 // project is refused before it is looked up (holdSessionToProject).
-func (h Handler) mySession(ctx context.Context, projectID api.OptProjectID, withUserIdentity bool) (*domain.Session, error) {
+func (h Handler) mySession(ctx context.Context, projectID string, withUserIdentity bool) (*domain.Session, error) {
 	sessionToken, ok := sessionTokenFromContext(ctx)
 	if !ok {
 		return nil, invalidSessionCredential(domain.ErrSessionTokenInvalid())
@@ -202,7 +204,7 @@ func (h Handler) mySession(ctx context.Context, projectID api.OptProjectID, with
 // GetMySession reads the cookie's session, held to project_id when the caller
 // names one (mySession).
 func (h Handler) GetMySession(ctx context.Context, params api.GetMySessionParams) (api.GetMySessionRes, error) {
-	session, err := h.mySession(ctx, params.ProjectID, true)
+	session, err := h.mySession(ctx, string(params.ProjectID), true)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +223,7 @@ func (h Handler) GetMySessionCsrfToken(ctx context.Context, params api.GetMySess
 	if !hasCookie {
 		return nil, invalidSessionCredential(domain.ErrSessionTokenInvalid())
 	}
-	if _, err := h.mySession(ctx, params.ProjectID, false); err != nil {
+	if _, err := h.mySession(ctx, string(params.ProjectID), false); err != nil {
 		if errors.Is(err, domain.ErrSessionNotFound()) {
 			return nil, invalidSessionCredential(err)
 		}
@@ -256,7 +258,7 @@ func (h Handler) QuerySessions(ctx context.Context, req *api.QuerySessionsReques
 // they signed in to (ADR 094 §6). The filter is the session's user_id, so no
 // Check is asked, and another user's session is never in it.
 func (h Handler) ListMySessions(ctx context.Context, params api.ListMySessionsParams) (api.ListMySessionsRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -328,7 +330,7 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 // (mySession): signing out of one app must not end a session the browser holds
 // for another.
 func (h Handler) RevokeMySession(ctx context.Context, params api.RevokeMySessionParams) (api.RevokeMySessionRes, error) {
-	session, err := h.mySession(ctx, params.ProjectID, false)
+	session, err := h.mySession(ctx, string(params.ProjectID), false)
 	if err != nil {
 		if errors.Is(err, domain.ErrSessionNotFound()) {
 			// The session is already gone; logout is idempotent. Clear the cookie

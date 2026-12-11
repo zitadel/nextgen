@@ -34,7 +34,7 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 		var flow api.FlowDefinition
 		require.NoError(t, flow.UnmarshalJSON(raw))
 		flow.UserSchema = defaultSchemaURL()
-		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: flow})
+		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: flow}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
 		for _, policy := range []api.PublishPolicyRequest{
@@ -238,7 +238,7 @@ func attemptClient(t *testing.T, project *domain.Project) *helpers.ApiClient {
 
 func newAttempt(t *testing.T, client *helpers.ApiClient, project *domain.Project) api.AttemptID {
 	t.Helper()
-	resp, err := client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{ProjectID: api.ProjectID(project.ID)})
+	resp, err := client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{}, api.CreateAuthAttemptParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.AuthAttemptResponse{}, resp, helpers.MustMarshal(t, resp))
 	return resp.(*api.AuthAttemptResponse).AttemptID

@@ -182,7 +182,7 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 		}),
 		redirectURI: "https://agent.example.com/callback",
 	}
-	project := api.NewOptProjectID(api.ProjectID(f.project.ID))
+	project := api.ProjectID(f.project.ID)
 
 	asked, cookie := client.signIn(t, nil)
 	done := client.accept(t, asked, cookie, "offline_access")
@@ -256,7 +256,7 @@ func TestOAuthRevokingEveryApp(t *testing.T) {
 		}),
 		redirectURI: "https://agent.example.com/callback",
 	}
-	project := api.NewOptProjectID(api.ProjectID(f.project.ID))
+	project := api.ProjectID(f.project.ID)
 
 	asked, cookie := client.signIn(t, nil)
 	done := client.accept(t, asked, cookie, "offline_access")

@@ -64,6 +64,7 @@ post:
     - Flows
   security: []
   parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
     - name: Origin
       in: header
       required: false

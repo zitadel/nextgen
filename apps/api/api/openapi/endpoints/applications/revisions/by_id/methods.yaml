@@ -16,7 +16,7 @@ get:
         - application.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/application-revision-id.yaml
   responses:
     '200':

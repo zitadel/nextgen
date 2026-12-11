@@ -27,7 +27,7 @@ var _ Handler = UnimplementedHandler{}
 // tokens, with the `role_assignment.create` scope, since acceptance ends in a role assignment. A
 // project secret names no person and is never taken.
 //
-// POST /invitations/accept
+// POST /platform/invitations/accept
 func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *InvitationTokenRequest) (r AcceptInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -91,7 +91,7 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`).
 //
-// POST /releases/build
+// POST /projects/{project_id}/releases/build
 func (UnimplementedHandler) BuildRelease(ctx context.Context, req *BuildReleaseRequest, params BuildReleaseParams) (r BuildReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -105,7 +105,7 @@ func (UnimplementedHandler) BuildRelease(ctx context.Context, req *BuildReleaseR
 // Cancelling needs the same project `admin` check as `createRoleAssignment`
 // (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /invitations/{invitation_id}
+// DELETE /projects/{project_id}/invitations/{invitation_id}
 func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelInvitationParams) (r CancelInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -151,7 +151,7 @@ func (UnimplementedHandler) CompleteProjectClaim(ctx context.Context, req *Compl
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// POST /users/{user_id}/passkeys/registrations/{registration_id}
+// POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) CompleteUserPasskeyRegistration(ctx context.Context, req *FinishUserPasskeyRegistrationRequest, params CompleteUserPasskeyRegistrationParams) (r CompleteUserPasskeyRegistrationRes, _ error) {
@@ -189,8 +189,8 @@ func (UnimplementedHandler) CompleteUserPasskeyRegistration(ctx context.Context,
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 // `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
 //
-// POST /auth_attempts
-func (UnimplementedHandler) CreateAuthAttempt(ctx context.Context, req *CreateAuthAttemptRequest) (r CreateAuthAttemptRes, _ error) {
+// POST /projects/{project_id}/auth_attempts
+func (UnimplementedHandler) CreateAuthAttempt(ctx context.Context, req *CreateAuthAttemptRequest, params CreateAuthAttemptParams) (r CreateAuthAttemptRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -203,7 +203,7 @@ func (UnimplementedHandler) CreateAuthAttempt(ctx context.Context, req *CreateAu
 // the proof with `verifyAuthAttemptChallenge`
 // (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
 //
-// POST /auth_attempts/{attempt_id}/challenges
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges
 func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req *IssueChallengeRequest, params CreateAuthAttemptChallengeParams) (r CreateAuthAttemptChallengeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -227,7 +227,7 @@ func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req 
 // A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 // that `zitadel deploy` publishes.
 //
-// POST /auth_attempts/{attempt_id}/handoff
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
 func (UnimplementedHandler) CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (r CreateAuthAttemptHandoffRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -280,7 +280,7 @@ func (UnimplementedHandler) CreateAuthAttemptHandoff(ctx context.Context, params
 //     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 //     returns the same revoked release.
 //
-// POST /deployments
+// POST /projects/{project_id}/deployments
 func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDeploymentRequest, params CreateDeploymentParams) (r CreateDeploymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -335,7 +335,7 @@ func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDep
 // `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 // `auth_request_id`.
 //
-// POST /flows
+// POST /projects/{project_id}/flows
 func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowRequest, params CreateFlowParams) (r CreateFlowRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -363,7 +363,7 @@ func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowReque
 // the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
 // the original's. Cookie requests follow that scheme's CSRF rules.
 //
-// POST /invitations
+// POST /projects/{project_id}/invitations
 func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (r CreateInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -392,7 +392,7 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
 // hash of its secret. Records an `auth.token.issued` event.
 //
-// POST /users/me/personal_access_tokens
+// POST /platform/me/personal_access_tokens
 func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (r CreateMyPersonalAccessTokenRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -485,7 +485,7 @@ func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params Creat
 // Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`) to make the release live.
 //
-// POST /releases
+// POST /projects/{project_id}/releases
 func (UnimplementedHandler) CreateRelease(ctx context.Context, req *CreateReleaseRequest, params CreateReleaseParams) (r CreateReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -518,7 +518,7 @@ func (UnimplementedHandler) CreateRelease(ctx context.Context, req *CreateReleas
 // session caller is authorized as the signed-in person against the target project, even when the
 // session belongs to another project. Cookie requests follow that scheme's CSRF rules.
 //
-// POST /role_assignments
+// POST /projects/{project_id}/role_assignments
 func (UnimplementedHandler) CreateRoleAssignment(ctx context.Context, req *CreateRoleAssignmentRequest, params CreateRoleAssignmentParams) (r CreateRoleAssignmentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -550,8 +550,8 @@ func (UnimplementedHandler) CreateRoleAssignment(ctx context.Context, req *Creat
 // Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 // lifetime when a completing authentication attempt writes the first authentication factor.
 //
-// POST /sessions
-func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessionRequest) (r CreateSessionRes, _ error) {
+// POST /projects/{project_id}/sessions
+func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessionRequest, params CreateSessionParams) (r CreateSessionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -562,7 +562,7 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 // A team groups users inside a project and can represent a customer. A taken name is refused with
 // `409 team.already_exists`: choose another name. The new team has no members yet.
 //
-// POST /teams
+// POST /projects/{project_id}/teams
 func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamRequest, params CreateTeamParams) (r CreateTeamRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -591,7 +591,7 @@ func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamReque
 // request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
 // project is that project's to manage.
 //
-// POST /teams/{team_id}/memberships
+// POST /projects/{project_id}/teams/{team_id}/memberships
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 // [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
@@ -618,7 +618,7 @@ func (UnimplementedHandler) CreateTeamMembership(ctx context.Context, req *Creat
 // owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
 // `operators_only`.
 //
-// POST /users
+// POST /projects/{project_id}/users
 func (UnimplementedHandler) CreateUser(ctx context.Context, req *CreateUserRequest, params CreateUserParams) (r CreateUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -643,7 +643,7 @@ func (UnimplementedHandler) CreateUser(ctx context.Context, req *CreateUserReque
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// POST /users/{user_id}/passkeys/registrations
+// POST /projects/{project_id}/users/{user_id}/passkeys/registrations
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, req *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (r CreateUserPasskeyRegistrationRes, _ error) {
@@ -673,7 +673,7 @@ func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, r
 // assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
 //
-// DELETE /teams/{team_id}
+// DELETE /projects/{project_id}/teams/{team_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (r DeactivateTeamRes, _ error) {
@@ -691,7 +691,7 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// DELETE /role_assignments/{role_assignment_id}
+// DELETE /projects/{project_id}/role_assignments/{role_assignment_id}
 func (UnimplementedHandler) DeleteRoleAssignment(ctx context.Context, params DeleteRoleAssignmentParams) (r DeleteRoleAssignmentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -718,7 +718,7 @@ func (UnimplementedHandler) DeleteRoleAssignment(ctx context.Context, params Del
 // an operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
 //
-// DELETE /teams/{team_id}/memberships/{user_id}
+// DELETE /projects/{project_id}/teams/{team_id}/memberships/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) DeleteTeamMembership(ctx context.Context, params DeleteTeamMembershipParams) (r DeleteTeamMembershipRes, _ error) {
@@ -745,7 +745,7 @@ func (UnimplementedHandler) DeleteTeamMembership(ctx context.Context, params Del
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
-// DELETE /users/{user_id}
+// DELETE /projects/{project_id}/users/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) DeleteUser(ctx context.Context, params DeleteUserParams) (r DeleteUserRes, _ error) {
@@ -762,7 +762,7 @@ func (UnimplementedHandler) DeleteUser(ctx context.Context, params DeleteUserPar
 // request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
 // (`PATCH /variables`).
 //
-// DELETE /variables/{variable_name}
+// DELETE /projects/{project_id}/variables/{variable_name}
 func (UnimplementedHandler) DeleteVariable(ctx context.Context, params DeleteVariableParams) (r DeleteVariableRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -793,7 +793,7 @@ func (UnimplementedHandler) DeleteVariable(ctx context.Context, params DeleteVar
 //
 // The caller needs read access to the project in `project_id`.
 //
-// POST /policies/evaluate
+// POST /projects/{project_id}/policies/evaluate
 func (UnimplementedHandler) EvaluatePolicy(ctx context.Context, req EvaluatePolicyRequest, params EvaluatePolicyParams) (r EvaluatePolicyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -828,7 +828,7 @@ func (UnimplementedHandler) EvaluatePolicy(ctx context.Context, req EvaluatePoli
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 // run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
 //
-// POST /sessions/exchange
+// POST /projects/{project_id}/sessions/exchange
 func (UnimplementedHandler) ExchangeHandoff(ctx context.Context, req *ExchangeRequest, params ExchangeHandoffParams) (r ExchangeHandoffRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -841,7 +841,7 @@ func (UnimplementedHandler) ExchangeHandoff(ctx context.Context, req *ExchangeRe
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /applications/{application_id}
+// GET /projects/{project_id}/applications/{application_id}
 func (UnimplementedHandler) GetApplication(ctx context.Context, params GetApplicationParams) (r GetApplicationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -855,7 +855,7 @@ func (UnimplementedHandler) GetApplication(ctx context.Context, params GetApplic
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /applications/revisions/{revision_id}
+// GET /projects/{project_id}/applications/revisions/{revision_id}
 func (UnimplementedHandler) GetApplicationRevision(ctx context.Context, params GetApplicationRevisionParams) (r GetApplicationRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -870,7 +870,7 @@ func (UnimplementedHandler) GetApplicationRevision(ctx context.Context, params G
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
 //
-// GET /auth_attempts/{attempt_id}
+// GET /projects/{project_id}/auth_attempts/{attempt_id}
 func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAttemptParams) (r GetAuthAttemptRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -880,7 +880,7 @@ func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAt
 // Returns one branding revision, including its stored configuration. Pass the `id` that
 // `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
 //
-// GET /branding/{branding_id}
+// GET /projects/{project_id}/branding/{branding_id}
 func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingParams) (r GetBrandingRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -892,7 +892,7 @@ func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingP
 // Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
 // `delegation.read` scope and the admin role on the project.
 //
-// GET /delegations/{delegation_id}
+// GET /projects/{project_id}/delegations/{delegation_id}
 func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegationParams) (r GetDelegationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -909,7 +909,7 @@ func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegat
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // deployments in projects the caller cannot read.
 //
-// GET /deployments/{deployment_id}
+// GET /projects/{project_id}/deployments/{deployment_id}
 func (UnimplementedHandler) GetDeployment(ctx context.Context, params GetDeploymentParams) (r GetDeploymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -926,7 +926,7 @@ func (UnimplementedHandler) GetDeployment(ctx context.Context, params GetDeploym
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
-// GET /events/{event_id}
+// GET /projects/{project_id}/events/{event_id}
 func (UnimplementedHandler) GetEvent(ctx context.Context, params GetEventParams) (r GetEventRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -936,7 +936,7 @@ func (UnimplementedHandler) GetEvent(ctx context.Context, params GetEventParams)
 // Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
 //
-// GET /flow_definitions/{flow_definition_id}
+// GET /projects/{project_id}/flow_definitions/{flow_definition_id}
 func (UnimplementedHandler) GetFlowDefinition(ctx context.Context, params GetFlowDefinitionParams) (r GetFlowDefinitionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -962,7 +962,7 @@ func (UnimplementedHandler) GetFlowDefinition(ctx context.Context, params GetFlo
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
 //
-// GET /flows/{flow_id}
+// GET /projects/{project_id}/flows/{flow_id}
 func (UnimplementedHandler) GetFlowStep(ctx context.Context, params GetFlowStepParams) (r GetFlowStepRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -974,7 +974,7 @@ func (UnimplementedHandler) GetFlowStep(ctx context.Context, params GetFlowStepP
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/{idp_id}
+// GET /projects/{project_id}/idps/{idp_id}
 func (UnimplementedHandler) GetIdp(ctx context.Context, params GetIdpParams) (r GetIdpRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -986,7 +986,7 @@ func (UnimplementedHandler) GetIdp(ctx context.Context, params GetIdpParams) (r 
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/revisions/{revision_id}
+// GET /projects/{project_id}/idps/revisions/{revision_id}
 func (UnimplementedHandler) GetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (r GetIdpRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -999,7 +999,7 @@ func (UnimplementedHandler) GetIdpRevision(ctx context.Context, params GetIdpRev
 // secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
 // `admin` check as `createRoleAssignment` (`POST /role_assignments`).
 //
-// GET /invitations/{invitation_id}
+// GET /projects/{project_id}/invitations/{invitation_id}
 func (UnimplementedHandler) GetInvitation(ctx context.Context, params GetInvitationParams) (r GetInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1028,7 +1028,7 @@ func (UnimplementedHandler) GetLive(ctx context.Context) (r GetLiveRes, _ error)
 // A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/password
+// GET /projects/{project_id}/users/me/password
 func (UnimplementedHandler) GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (r GetMyPasswordStateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1045,7 +1045,7 @@ func (UnimplementedHandler) GetMyPasswordState(ctx context.Context, params GetMy
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
 //
-// GET /sessions/me
+// GET /projects/{project_id}/sessions/me
 func (UnimplementedHandler) GetMySession(ctx context.Context, params GetMySessionParams) (r GetMySessionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1060,7 +1060,7 @@ func (UnimplementedHandler) GetMySession(ctx context.Context, params GetMySessio
 //
 // With `project_id`, the token is returned only when the session belongs to that project.
 //
-// GET /sessions/me/csrf
+// GET /projects/{project_id}/sessions/me/csrf
 func (UnimplementedHandler) GetMySessionCsrfToken(ctx context.Context, params GetMySessionCsrfTokenParams) (r GetMySessionCsrfTokenRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1077,7 +1077,7 @@ func (UnimplementedHandler) GetMySessionCsrfToken(ctx context.Context, params Ge
 // A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me
+// GET /projects/{project_id}/users/me
 func (UnimplementedHandler) GetMyUser(ctx context.Context, params GetMyUserParams) (r GetMyUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1091,7 +1091,7 @@ func (UnimplementedHandler) GetMyUser(ctx context.Context, params GetMyUserParam
 // A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/schema
+// GET /projects/{project_id}/users/me/schema
 func (UnimplementedHandler) GetMyUserSchema(ctx context.Context, params GetMyUserSchemaParams) (r GetMyUserSchemaRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1105,7 +1105,7 @@ func (UnimplementedHandler) GetMyUserSchema(ctx context.Context, params GetMyUse
 // A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 // on its own: put `oauth` in the bundle that `buildRelease` takes.
 //
-// GET /oauth_settings/{oauth_settings_id}
+// GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
 func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (r GetOAuthSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1120,7 +1120,7 @@ func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAut
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/{policy_id}
+// GET /projects/{project_id}/policies/{policy_id}
 func (UnimplementedHandler) GetPolicy(ctx context.Context, params GetPolicyParams) (r GetPolicyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1135,7 +1135,7 @@ func (UnimplementedHandler) GetPolicy(ctx context.Context, params GetPolicyParam
 // The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/revisions/{revision_id}
+// GET /projects/{project_id}/policies/revisions/{revision_id}
 func (UnimplementedHandler) GetPolicyRevision(ctx context.Context, params GetPolicyRevisionParams) (r GetPolicyRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1230,7 +1230,7 @@ func (UnimplementedHandler) GetReady(ctx context.Context) (r GetReadyRes, _ erro
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // releases in projects the caller cannot read.
 //
-// GET /releases/{release_id}
+// GET /projects/{project_id}/releases/{release_id}
 func (UnimplementedHandler) GetRelease(ctx context.Context, params GetReleaseParams) (r GetReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1253,7 +1253,7 @@ func (UnimplementedHandler) GetRelease(ctx context.Context, params GetReleasePar
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// GET /role_assignments/{role_assignment_id}
+// GET /projects/{project_id}/role_assignments/{role_assignment_id}
 func (UnimplementedHandler) GetRoleAssignment(ctx context.Context, params GetRoleAssignmentParams) (r GetRoleAssignmentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1269,7 +1269,7 @@ func (UnimplementedHandler) GetRoleAssignment(ctx context.Context, params GetRol
 // with `project_id`; without it, the ID is resolved in the credential's own project when it is
 // ambiguous. A project secret always resolves in its own project and ignores `project_id`.
 //
-// GET /schemas/{schema_id}
+// GET /projects/{project_id}/schemas/{schema_id}
 func (UnimplementedHandler) GetSchema(ctx context.Context, params GetSchemaParams) (r GetSchemaRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1287,7 +1287,7 @@ func (UnimplementedHandler) GetSchema(ctx context.Context, params GetSchemaParam
 // A session is read by its own user, by an admin of its project and by the deployment's operators. A
 // viewer or an editor of the project is refused.
 //
-// GET /sessions/{session_id}
+// GET /projects/{project_id}/sessions/{session_id}
 func (UnimplementedHandler) GetSession(ctx context.Context, params GetSessionParams) (r GetSessionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1298,7 +1298,7 @@ func (UnimplementedHandler) GetSession(ctx context.Context, params GetSessionPar
 //
 // A deactivated team is still returned, with status `deactivated`.
 //
-// GET /teams/{team_id}
+// GET /projects/{project_id}/teams/{team_id}
 func (UnimplementedHandler) GetTeam(ctx context.Context, params GetTeamParams) (r GetTeamRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1309,7 +1309,7 @@ func (UnimplementedHandler) GetTeam(ctx context.Context, params GetTeamParams) (
 //
 // With `team_id`, the user is returned only while they are an active member of that team.
 //
-// GET /users/{user_id}
+// GET /projects/{project_id}/users/{user_id}
 func (UnimplementedHandler) GetUser(ctx context.Context, params GetUserParams) (r GetUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1319,7 +1319,7 @@ func (UnimplementedHandler) GetUser(ctx context.Context, params GetUserParams) (
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
 //
-// GET /users/{user_id}/password
+// GET /projects/{project_id}/users/{user_id}/password
 func (UnimplementedHandler) GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (r GetUserPasswordStateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1333,7 +1333,7 @@ func (UnimplementedHandler) GetUserPasswordState(ctx context.Context, params Get
 // name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
 // (`PATCH /variables`). A secret reads back as `{"secret": true}`.
 //
-// GET /variables/{variable_name}
+// GET /projects/{project_id}/variables/{variable_name}
 func (UnimplementedHandler) GetVariable(ctx context.Context, params GetVariableParams) (r GetVariableRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1349,7 +1349,7 @@ func (UnimplementedHandler) GetVariable(ctx context.Context, params GetVariableP
 // The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
 // that a release pins for `kind: branding`.
 //
-// GET /branding
+// GET /projects/{project_id}/branding
 func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandingParams) (r ListBrandingRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1362,7 +1362,7 @@ func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandin
 // Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
 // (`GET /deployments`) returns.
 //
-// GET /deployments/{deployment_id}/variables
+// GET /projects/{project_id}/deployments/{deployment_id}/variables
 func (UnimplementedHandler) ListDeploymentVariables(ctx context.Context, params ListDeploymentVariablesParams) (r ListDeploymentVariablesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1392,7 +1392,7 @@ func (UnimplementedHandler) ListDeploymentVariables(ctx context.Context, params 
 // `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 // does not change the ordering or the page tokens.
 //
-// GET /deployments
+// GET /projects/{project_id}/deployments
 func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDeploymentsParams) (r ListDeploymentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1426,7 +1426,7 @@ func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDepl
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
-// GET /events
+// GET /projects/{project_id}/events
 func (UnimplementedHandler) ListEvents(ctx context.Context, params ListEventsParams) (r ListEventsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1440,7 +1440,7 @@ func (UnimplementedHandler) ListEvents(ctx context.Context, params ListEventsPar
 // (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
 // flow.
 //
-// GET /flow_definitions
+// GET /projects/{project_id}/flow_definitions
 func (UnimplementedHandler) ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (r ListFlowDefinitionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1452,7 +1452,7 @@ func (UnimplementedHandler) ListFlowDefinitions(ctx context.Context, params List
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /idps/{idp_id}/revisions
+// GET /projects/{project_id}/idps/{idp_id}/revisions
 func (UnimplementedHandler) ListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (r ListIdpRevisionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1468,7 +1468,7 @@ func (UnimplementedHandler) ListIdpRevisions(ctx context.Context, params ListIdp
 // cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
 // (`POST /role_assignments`).
 //
-// GET /invitations
+// GET /projects/{project_id}/invitations
 func (UnimplementedHandler) ListInvitations(ctx context.Context, params ListInvitationsParams) (r ListInvitationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1488,7 +1488,7 @@ func (UnimplementedHandler) ListInvitations(ctx context.Context, params ListInvi
 // A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/consents
+// GET /projects/{project_id}/users/me/consents
 func (UnimplementedHandler) ListMyConsents(ctx context.Context, params ListMyConsentsParams) (r ListMyConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1503,7 +1503,7 @@ func (UnimplementedHandler) ListMyConsents(ctx context.Context, params ListMyCon
 // A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/identity_links
+// GET /projects/{project_id}/users/me/identity_links
 func (UnimplementedHandler) ListMyIdentityLinks(ctx context.Context, params ListMyIdentityLinksParams) (r ListMyIdentityLinksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1519,7 +1519,7 @@ func (UnimplementedHandler) ListMyIdentityLinks(ctx context.Context, params List
 // A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/passkeys
+// GET /projects/{project_id}/users/me/passkeys
 func (UnimplementedHandler) ListMyPasskeys(ctx context.Context, params ListMyPasskeysParams) (r ListMyPasskeysRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1532,7 +1532,7 @@ func (UnimplementedHandler) ListMyPasskeys(ctx context.Context, params ListMyPas
 // Authenticate with a console session cookie, an access token issued for the person, or one of their
 // personal access tokens; a token needs the scope `personal_access_token.read`.
 //
-// GET /users/me/personal_access_tokens
+// GET /platform/me/personal_access_tokens
 func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (r ListMyPersonalAccessTokensRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1552,8 +1552,8 @@ func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, para
 // the server together with the roles, so it reaches every project the user can act on, however many
 // there are, and pages like the full list.
 //
-// With `project_id`, the projects are listed only when the session belongs to that project. It names
-// the project the session was signed in to, not one to list.
+// Only a session or token of the platform project reads the list: a session signed in to a customer
+// project is refused, as it belongs to that project's users, not to the platform's.
 //
 // With `exclude_platform`, the deployment's reserved platform project is left out: the project the
 // console signs in to, which holds the console's accounts rather than an application's users. A
@@ -1562,7 +1562,7 @@ func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, para
 // A token issued for the person reads the projects too, when it carries `project.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/projects
+// GET /platform/me/projects
 func (UnimplementedHandler) ListMyProjects(ctx context.Context, params ListMyProjectsParams) (r ListMyProjectsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1582,7 +1582,7 @@ func (UnimplementedHandler) ListMyProjects(ctx context.Context, params ListMyPro
 // A token issued for the person reads the sessions too, when it carries `session.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/sessions
+// GET /projects/{project_id}/users/me/sessions
 func (UnimplementedHandler) ListMySessions(ctx context.Context, params ListMySessionsParams) (r ListMySessionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1596,7 +1596,7 @@ func (UnimplementedHandler) ListMySessions(ctx context.Context, params ListMySes
 // A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /users/me/teams
+// GET /projects/{project_id}/users/me/teams
 func (UnimplementedHandler) ListMyTeams(ctx context.Context, params ListMyTeamsParams) (r ListMyTeamsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1611,7 +1611,7 @@ func (UnimplementedHandler) ListMyTeams(ctx context.Context, params ListMyTeamsP
 //
 // The lookup is scoped to the project in `project_id`.
 //
-// GET /policies
+// GET /projects/{project_id}/policies
 func (UnimplementedHandler) ListPolicies(ctx context.Context, params ListPoliciesParams) (r ListPoliciesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1627,7 +1627,7 @@ func (UnimplementedHandler) ListPolicies(ctx context.Context, params ListPolicie
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
 //
-// GET /policies/{policy_id}/revisions
+// GET /projects/{project_id}/policies/{policy_id}/revisions
 func (UnimplementedHandler) ListPolicyRevisions(ctx context.Context, params ListPolicyRevisionsParams) (r ListPolicyRevisionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1700,7 +1700,7 @@ func (UnimplementedHandler) ListProjectPreviews(ctx context.Context, params List
 // entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 // only, so use the matched entry's `id` there.
 //
-// GET /releases
+// GET /projects/{project_id}/releases
 func (UnimplementedHandler) ListReleases(ctx context.Context, params ListReleasesParams) (r ListReleasesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1712,7 +1712,7 @@ func (UnimplementedHandler) ListReleases(ctx context.Context, params ListRelease
 //
 // A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
 //
-// GET /schemas
+// GET /projects/{project_id}/schemas
 func (UnimplementedHandler) ListSchemas(ctx context.Context, params ListSchemasParams) (r ListSchemasRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1722,7 +1722,7 @@ func (UnimplementedHandler) ListSchemas(ctx context.Context, params ListSchemasP
 // Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 // subject and claims, the data it asserts about the account, are never returned.
 //
-// GET /users/{user_id}/identity_links
+// GET /projects/{project_id}/users/{user_id}/identity_links
 func (UnimplementedHandler) ListUserIdentityLinks(ctx context.Context, params ListUserIdentityLinksParams) (r ListUserIdentityLinksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1734,7 +1734,7 @@ func (UnimplementedHandler) ListUserIdentityLinks(ctx context.Context, params Li
 //
 // Each passkey carries its ID, its name and when it was registered, never the credential itself.
 //
-// GET /users/{user_id}/passkeys
+// GET /projects/{project_id}/users/{user_id}/passkeys
 func (UnimplementedHandler) ListUserPasskeys(ctx context.Context, params ListUserPasskeysParams) (r ListUserPasskeysRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1748,7 +1748,7 @@ func (UnimplementedHandler) ListUserPasskeys(ctx context.Context, params ListUse
 // lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 // the user was removed from are not returned.
 //
-// GET /users/{user_id}/teams
+// GET /projects/{project_id}/users/{user_id}/teams
 func (UnimplementedHandler) ListUserTeams(ctx context.Context, params ListUserTeamsParams) (r ListUserTeamsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1761,7 +1761,7 @@ func (UnimplementedHandler) ListUserTeams(ctx context.Context, params ListUserTe
 // Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 // without disclosing it.
 //
-// GET /variables
+// GET /projects/{project_id}/variables
 func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariablesParams) (r ListVariablesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1780,7 +1780,7 @@ func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariab
 // `role_assignment.read` scope. A project secret names no person and is never taken. Lookup is a read:
 // same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
-// POST /invitations/lookup
+// POST /platform/invitations/lookup
 func (UnimplementedHandler) LookupInvitation(ctx context.Context, req *InvitationTokenRequest) (r LookupInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1816,7 +1816,7 @@ func (UnimplementedHandler) LookupInvitation(ctx context.Context, req *Invitatio
 // If the document is refused, no change is stored and an existing application keeps its current
 // revision.
 //
-// POST /applications
+// POST /projects/{project_id}/applications
 func (UnimplementedHandler) PublishApplication(ctx context.Context, req *CreateApplicationRequest, params PublishApplicationParams) (r PublishApplicationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1833,7 +1833,7 @@ func (UnimplementedHandler) PublishApplication(ctx context.Context, req *CreateA
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 // runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
 //
-// POST /branding
+// POST /projects/{project_id}/branding
 func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, params PublishBrandingParams) (r PublishBrandingRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1856,8 +1856,8 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 //
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
-// POST /flow_definitions
-func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (r PublishFlowDefinitionRes, _ error) {
+// POST /projects/{project_id}/flow_definitions
+func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (r PublishFlowDefinitionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1903,7 +1903,7 @@ func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *Crea
 //
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
 //
-// POST /idps
+// POST /projects/{project_id}/idps
 func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (r PublishIdpRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1930,7 +1930,7 @@ func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpReques
 //
 // A setting left out is off, and `{}` switches every rule off; there are no defaults.
 //
-// POST /policies
+// POST /projects/{project_id}/policies
 func (UnimplementedHandler) PublishPolicy(ctx context.Context, req PublishPolicyRequest, params PublishPolicyParams) (r PublishPolicyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1950,7 +1950,7 @@ func (UnimplementedHandler) PublishPolicy(ctx context.Context, req PublishPolicy
 // be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 // project is refused; pick another or omit it.
 //
-// POST /schemas
+// POST /projects/{project_id}/schemas
 func (UnimplementedHandler) PublishSchema(ctx context.Context, req PublishSchemaReq, params PublishSchemaParams) (r PublishSchemaRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1969,7 +1969,7 @@ func (UnimplementedHandler) PublishSchema(ctx context.Context, req PublishSchema
 // `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 // reference from its file, which names the variable holding the secret.
 //
-// POST /applications/query
+// POST /projects/{project_id}/applications/query
 func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (r QueryApplicationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1986,7 +1986,7 @@ func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApp
 //
 // Requires the `delegation.read` scope and the admin role on the project.
 //
-// POST /delegations/query
+// POST /projects/{project_id}/delegations/query
 func (UnimplementedHandler) QueryDelegations(ctx context.Context, req *QueryDelegationsRequest, params QueryDelegationsParams) (r QueryDelegationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1996,7 +1996,7 @@ func (UnimplementedHandler) QueryDelegations(ctx context.Context, req *QueryDele
 // Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 // cursor. Each identity provider appears once, with its newest revision.
 //
-// POST /idps/query
+// POST /projects/{project_id}/idps/query
 func (UnimplementedHandler) QueryIdps(ctx context.Context, req *QueryIdpsRequest, params QueryIdpsParams) (r QueryIdpsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2031,7 +2031,7 @@ func (UnimplementedHandler) QueryProjects(ctx context.Context, req *QueryProject
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// POST /role_assignments/query
+// POST /projects/{project_id}/role_assignments/query
 func (UnimplementedHandler) QueryRoleAssignments(ctx context.Context, req *QueryRoleAssignmentsRequest, params QueryRoleAssignmentsParams) (r QueryRoleAssignmentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2044,7 +2044,7 @@ func (UnimplementedHandler) QueryRoleAssignments(ctx context.Context, req *Query
 // `session.read` scope and the admin role on the project: each session records the IP and user agent
 // its user signed in from, so a viewer or an editor is refused.
 //
-// POST /sessions/query
+// POST /projects/{project_id}/sessions/query
 func (UnimplementedHandler) QuerySessions(ctx context.Context, req *QuerySessionsRequest, params QuerySessionsParams) (r QuerySessionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2056,7 +2056,7 @@ func (UnimplementedHandler) QuerySessions(ctx context.Context, req *QuerySession
 // Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
 // project to list; without it, the credential's own project is listed.
 //
-// POST /teams/query
+// POST /projects/{project_id}/teams/query
 func (UnimplementedHandler) QueryTeams(ctx context.Context, req *QueryTeamsRequest, params QueryTeamsParams) (r QueryTeamsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2075,7 +2075,7 @@ func (UnimplementedHandler) QueryTeams(ctx context.Context, req *QueryTeamsReque
 // carries no scopes: it may do both when it may read the whole project, and gets
 // `403 user.permission_denied` otherwise.
 //
-// POST /users/query
+// POST /projects/{project_id}/users/query
 func (UnimplementedHandler) QueryUsers(ctx context.Context, req *QueryUsersRequest, params QueryUsersParams) (r QueryUsersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2093,7 +2093,7 @@ func (UnimplementedHandler) QueryUsers(ctx context.Context, req *QueryUsersReque
 // personal access tokens, with the `role_assignment.create` scope, the scope of answering an
 // invitation either way. A project secret names no person and is never taken.
 //
-// POST /invitations/reject
+// POST /platform/invitations/reject
 func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *InvitationTokenRequest) (r RejectInvitationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2139,7 +2139,7 @@ func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *Remov
 // and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
 // `delegation.delete` scope and the admin role on the project.
 //
-// POST /delegations/{delegation_id}/revoke
+// POST /projects/{project_id}/delegations/{delegation_id}/revoke
 func (UnimplementedHandler) RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (r RevokeDelegationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2159,7 +2159,7 @@ func (UnimplementedHandler) RevokeDelegation(ctx context.Context, params RevokeD
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 // consent: a token issued to a client does not, as it does not end a session either.
 //
-// DELETE /users/me/consents/{consent_id}
+// DELETE /projects/{project_id}/users/me/consents/{consent_id}
 func (UnimplementedHandler) RevokeMyConsent(ctx context.Context, params RevokeMyConsentParams) (r RevokeMyConsentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2180,7 +2180,7 @@ func (UnimplementedHandler) RevokeMyConsent(ctx context.Context, params RevokeMy
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 // a token issued to a client does not.
 //
-// DELETE /users/me/consents
+// DELETE /projects/{project_id}/users/me/consents
 func (UnimplementedHandler) RevokeMyConsents(ctx context.Context, params RevokeMyConsentsParams) (r RevokeMyConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2195,7 +2195,7 @@ func (UnimplementedHandler) RevokeMyConsents(ctx context.Context, params RevokeM
 // `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
 // exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /users/me/personal_access_tokens/{personal_access_token_id}
+// DELETE /platform/me/personal_access_tokens/{personal_access_token_id}
 func (UnimplementedHandler) RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (r RevokeMyPersonalAccessTokenRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2212,7 +2212,7 @@ func (UnimplementedHandler) RevokeMyPersonalAccessToken(ctx context.Context, par
 // With `project_id`, only a session of that project is revoked. A session of another project is left
 // alone, and so is its cookie.
 //
-// DELETE /sessions/me
+// DELETE /projects/{project_id}/sessions/me
 func (UnimplementedHandler) RevokeMySession(ctx context.Context, params RevokeMySessionParams) (r RevokeMySessionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2240,7 +2240,7 @@ func (UnimplementedHandler) RevokeMySession(ctx context.Context, params RevokeMy
 // The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 // another project answers not found exactly as an unknown ID does.
 //
-// POST /releases/{release_id}/revoke
+// POST /projects/{project_id}/releases/{release_id}/revoke
 func (UnimplementedHandler) RevokeRelease(ctx context.Context, params RevokeReleaseParams) (r RevokeReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2257,7 +2257,7 @@ func (UnimplementedHandler) RevokeRelease(ctx context.Context, params RevokeRele
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 // After revocation, any tokens derived from the session are invalidated.
 //
-// DELETE /sessions/{session_id}
+// DELETE /projects/{project_id}/sessions/{session_id}
 func (UnimplementedHandler) RevokeSession(ctx context.Context, params RevokeSessionParams) (r RevokeSessionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2286,7 +2286,7 @@ func (UnimplementedHandler) RevokeSession(ctx context.Context, params RevokeSess
 // `target_holds_more`. On the reserved platform project only an operator may call it for another user
 // (reason `operators_only`).
 //
-// DELETE /users/{user_id}/consents
+// DELETE /projects/{project_id}/users/{user_id}/consents
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (r RevokeUserConsentsRes, _ error) {
@@ -2329,7 +2329,7 @@ func (UnimplementedHandler) RevokeUserConsents(ctx context.Context, params Revok
 //   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 //     a deployment of a release that is not revoked.
 //
-// POST /deployments/{deployment_id}/rollback
+// POST /projects/{project_id}/deployments/{deployment_id}/rollback
 func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (r RollbackDeploymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2362,7 +2362,7 @@ func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollb
 // client holds no secret and is refused with `app.invalid`. The application is looked up in the
 // project in `project_id`.
 //
-// POST /applications/{application_id}/client_secret/rotate
+// POST /projects/{project_id}/applications/{application_id}/client_secret/rotate
 func (UnimplementedHandler) RotateApplicationClientSecret(ctx context.Context, req *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (r RotateApplicationClientSecretRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2413,7 +2413,7 @@ func (UnimplementedHandler) RotateApplicationClientSecret(ctx context.Context, r
 // How text is matched and ranked can change, and later versions can match more of a resource. Treat
 // the results as suggestions; to filter by an exact rule, use the type's own list.
 //
-// POST /search
+// POST /platform/search
 func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, params SearchParams) (r SearchRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2460,7 +2460,7 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
 //
-// PUT /users/{user_id}/password
+// PUT /projects/{project_id}/users/{user_id}/password
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) SetUserPassword(ctx context.Context, req *SetUserPasswordRequest, params SetUserPasswordParams) (r SetUserPasswordRes, _ error) {
@@ -2488,7 +2488,7 @@ func (UnimplementedHandler) SetUserPassword(ctx context.Context, req *SetUserPas
 // Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 // The value never appears in either.
 //
-// PATCH /variables
+// PATCH /projects/{project_id}/variables
 func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariablesRequest, params SetVariablesParams) (r SetVariablesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2554,7 +2554,7 @@ func (UnimplementedHandler) SetVariables(ctx context.Context, req UpdateVariable
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
 //
-// POST /flows/{flow_id}/submit
+// POST /projects/{project_id}/flows/{flow_id}/submit
 func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (r SubmitFlowStepRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2569,7 +2569,7 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // A token issued for the person, or one of their personal access tokens, updates them as their session
 // does, with the `user.write` scope.
 //
-// PATCH /users/me
+// PATCH /projects/{project_id}/users/me
 func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (r UpdateMyUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2597,7 +2597,7 @@ func (UnimplementedHandler) UpdateProject(ctx context.Context, req *PatchProject
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 // within the project, and a taken name answers `409`: choose another name.
 //
-// PATCH /teams/{team_id}
+// PATCH /projects/{project_id}/teams/{team_id}
 func (UnimplementedHandler) UpdateTeam(ctx context.Context, req *UpdateTeamRequest, params UpdateTeamParams) (r UpdateTeamRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2630,7 +2630,7 @@ func (UnimplementedHandler) UpdateTeam(ctx context.Context, req *UpdateTeamReque
 // `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
 // dry run answers the same.
 //
-// PATCH /users/{user_id}
+// PATCH /projects/{project_id}/users/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) UpdateUser(ctx context.Context, req *PatchUserRequest, params UpdateUserParams) (r UpdateUserRes, _ error) {
@@ -2655,7 +2655,7 @@ func (UnimplementedHandler) UpdateUser(ctx context.Context, req *PatchUserReques
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
 //
-// POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
+// POST /projects/{project_id}/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (r VerifyAuthAttemptChallengeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

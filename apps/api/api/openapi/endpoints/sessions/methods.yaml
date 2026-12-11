@@ -35,6 +35,8 @@ post:
     writes the first authentication factor.
   tags:
     - Sessions
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - session.write

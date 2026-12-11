@@ -358,9 +358,37 @@ func (h *Handler) requireResourceAccessInProject(ctx context.Context, projectHin
 // never rests on the Check alone. An id that is unique only per project (a
 // schema's `$id`) and matches in several projects resolves in the session's
 // own project, or not at all.
+//
+// A path that names a project (/projects/{project_id}/...) holds every
+// lookup to it: an id of any other project is not found there.
 func lookupResourceScope(ctx context.Context, stmts resourceAccessStmts, projectHint, resourceID string, res resourceAccess) (*domain.ResourceScope, error) {
+	if pathProject, ok := PathProject(ctx); ok {
+		if secretOffPath(ctx, pathProject) {
+			return nil, new(database.NoRowFoundError)
+		}
+		scope, err := lookupResourceScopeIn(ctx, stmts, pathProject, resourceID, res)
+		if err != nil {
+			return nil, err
+		}
+		if scope.ProjectID != pathProject {
+			return nil, new(database.NoRowFoundError)
+		}
+		return scope, nil
+	}
+	return lookupResourceScopeIn(ctx, stmts, projectHint, resourceID, res)
+}
+
+// secretOffPath reports a credential that is no person's (a project secret)
+// on a path naming another project than its own. The security handler refuses
+// it first (auth.project_mismatch); a lookup never reads past it either.
+func secretOffPath(ctx context.Context, pathProject string) bool {
 	cred, _ := GetScopeContext(ctx)
-	if cred.PrincipalType != domain.AuthzPrincipalTypeUser {
+	return cred.PrincipalType != domain.AuthzPrincipalTypeUser && cred.ProjectID != pathProject
+}
+
+func lookupResourceScopeIn(ctx context.Context, stmts resourceAccessStmts, projectHint, resourceID string, res resourceAccess) (*domain.ResourceScope, error) {
+	cred, _ := GetScopeContext(ctx)
+	if _, onPath := PathProject(ctx); cred.PrincipalType != domain.AuthzPrincipalTypeUser && !onPath {
 		projectHint = ""
 	}
 	if res.kind != "" && projectHint == "" && cred.PrincipalType == domain.AuthzPrincipalTypeUser {
@@ -421,7 +449,14 @@ func requireResourceAccessAmong(ctx context.Context, stmts resourceAccessStmts, 
 					// Idempotent 204 only when the id is gone everywhere. Foreign
 					// presence (any other project) must not 204 — readMiss matches
 					// Check NotFound for a foreign sk_proj.
-					elsewhere, xerr := stmts.ExistsResourceScopeElsewhere(ctx, res.kind, resourceID, cred.ProjectID)
+					searched := cred.ProjectID
+					if pathProject, onPath := PathProject(ctx); onPath {
+						if secretOffPath(ctx, pathProject) {
+							return "", res.readMiss()
+						}
+						searched = pathProject
+					}
+					elsewhere, xerr := stmts.ExistsResourceScopeElsewhere(ctx, res.kind, resourceID, searched)
 					if xerr != nil {
 						return "", domain.ErrInternal(xerr).WithMessage("resource scope lookup failed")
 					}

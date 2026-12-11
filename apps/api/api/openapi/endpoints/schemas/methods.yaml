@@ -20,7 +20,7 @@ post:
   tags:
     - Schemas
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/team-id.yaml
   security:
     - oauth2:
@@ -98,7 +98,7 @@ get:
   tags:
     - Schemas
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
     - name: object_type
