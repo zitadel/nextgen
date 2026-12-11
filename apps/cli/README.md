@@ -1,10 +1,11 @@
 # @zitadel/cli
 
-Scaffolds Zitadel auth (login, register, profile, middleware/proxy) into a Next.js, Nuxt, SvelteKit, SolidStart, Qwik Router, TanStack Start, React, Vue, Angular, Solid, Svelte, or Qwik app.
+The command line for Zitadel: runs a local server, creates a project for your app, deploys its sign-in configuration from `.zitadel/`, and calls every operation of the Zitadel API. It adds no code to your app: the framework SDKs do that, and a coding agent connected to Zitadel's MCP endpoint does it with the `zitadel-add-login` skill.
 
 ```sh
 npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local
+npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
 
 Use an exact version (`npx @zitadel/cli@0.1.0`) in bug reports and automation
@@ -16,61 +17,48 @@ when reproducibility matters.
 
 - Node from the supported range in `package.json#engines` (currently ≥ 24)
 - Docker only when using the optional Docker runtime backend
-- An app in one of the supported frameworks, or an empty directory where
-  setup can scaffold one
 
 ## Quickstart
 
+In your app's directory:
+
 ```sh
-mkdir my-app
-cd my-app
 npx @zitadel/cli@latest doctor
 npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
-npm run dev
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local
+npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
+
+If the app's browser code reads Zitadel values, add `--public-prefix` with your
+framework's prefix (`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt,
+`VITE_` for a Vite app, `PUBLIC_` for Qwik City). `project create` refuses to
+run again in a folder it has linked, so pass it the first time.
 
 `start` runs the `@zitadel/server` npm binary by default and stores runtime data
-under `.zitadel/local/` (SQLite by default). Remote-server setup can use
-`--server <url>` without starting a local runtime. Use `--runtime docker`,
-`--image`, or `ZITADEL_LOCAL_IMAGE` for advanced Docker backend debugging.
-`start` also creates a local admin, `admin@zitadel.localhost`, and ends by
-printing a one-time sign-in link for the management console.
-`setup --server local` creates a project on that local server, asks which
-framework to scaffold when the directory is fresh, writes the app into the
-current directory, and scaffolds the framework's
-idiomatic auth routes plus the proxy layer — for Next.js that means
-`app/login`, `app/register`, `app/profile`, and `proxy.ts` for Next 16+ or
-`middleware.ts` for older versions; other frameworks get their equivalents
-from the same patcher system. In a pre-existing app, setup derives the
-embedding posture from the app instead of assuming a fresh skeleton: the
-scaffolded pages take the `variant="widget"` posture inside your app's own
-shell, recorded in the scaffold manifest and verified by `doctor`. Fresh
-scaffolds also replace the starter home page with a redirect to `/login`.
-Against a local server started with the default platform bootstrap, setup also
-attaches the new project to the local admin's team, so the project is owned
-from the start and `zitadel claim` reports it as already owned. If you opted
-out with `NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false`, there is no local admin
-and the project has no owning team; that server cannot claim projects.
-Setup writes `.env.local`, `.env.development.local` and `.zitadel/`, and installs
-dependencies with the detected package manager. Pass `--skip-install` to install
-them yourself. The project's default user schema and login flow come from
-versioned local defaults; setup writes editable copies into
-`.zitadel/schemas/default-human-user.json` and
-`.zitadel/flows/default-login.json`, and its first deploy publishes them.
-Open the dev server URL printed by your framework, register a user, log out,
-log back in, and end on the signed-in profile page. That user is an end user
-of your app. The management console is a separate sign-in: run
-`zitadel console` for a fresh one-time link as the local admin.
+under `.zitadel/local/` (SQLite by default). Use `--runtime docker`, `--image`,
+or `ZITADEL_LOCAL_IMAGE` for advanced Docker backend debugging. `start` also
+creates a local admin, `admin@zitadel.localhost`. Without `--server local`, the
+commands use Zitadel's cloud.
 
-For a reproducible tester report, use the exact version from the GitHub
-Release:
+`project create` creates a project that admits the origins you pass with
+`--origin`, and writes its keys into the current directory: `.zitadel/secret`,
+`.env.development.local` and `.env.local`, which git ignores. It prints the
+project's id, never its secret. `--public-prefix` (`NEXT_PUBLIC_`, `VITE_`, …)
+also writes the project's id and publishable key under the name your framework
+hands to browser code. It writes `zitadel.json`, editable copies of the default
+user schema, login flow and policies under `.zitadel/`, and `.mcp.json`, which
+connects a coding agent to the project. Against a local server started with the
+default platform bootstrap, it attaches the new project to the local admin's
+team, so the project is owned from the start. If you opted out with
+`NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT=false`, there is no local admin and the
+project has no owning team; that server cannot claim projects.
 
-```sh
-npx @zitadel/cli@0.1.0 doctor
-npx @zitadel/cli@0.1.0 start
-npx @zitadel/cli@0.1.0 setup --server local
-```
+`deploy` publishes `.zitadel/` as a release on the project's primary origins.
+Until the first one, the project refuses every sign-in. Then add your
+framework's SDK ([docs](https://preview.zitadel.com/docs/sdks)), open the dev
+server, register a user, log out, log back in, and end on a signed-in page.
+That user is an end user of your app. The management console is a separate
+sign-in: run `zitadel console` for a one-time link as the local admin.
 
 The default project flow supports password registration/login, passkey
 registration/login, and optional passkey setup after password registration.
@@ -80,16 +68,13 @@ passkey can sign in with either credential.
 Repo config is authoritative: edit `zitadel.json`, `.zitadel/schemas/*.json`,
 `.zitadel/flows/*.json`, or `.zitadel/branding/` (a `branding.json` descriptor
 plus a `login.liquid` LiquidJS template), then run `zitadel deploy`
-(`--dry-run` previews it). Server-provisioned defaults remain a fallback for non-CLI
-project creation, but CLI-created projects are authored from local files first.
-Login templates are supported: scaffold them with the `branding eject` command
-(`--design centered|minimal`); setup never does;
-every edit publishes a new immutable branding revision and the login serves
-the newest one. Flows work the same way: every edit publishes a new immutable
-flow revision, and the deployed release pins it. A page that pins `flow-name`
-gets that flow's pinned revision. A page without a pin gets the newest unscoped
-flow the release pins, whatever its name, so revising a flow can make it the
-default.
+(`--dry-run` previews it). Login templates are supported: scaffold them with
+the `branding eject` command (`--design centered|minimal`); every edit publishes
+a new immutable branding revision and the login serves the newest one. Flows
+work the same way: every edit publishes a new immutable flow revision, and the
+deployed release pins it. A page that pins `flow-name` gets that flow's pinned
+revision. A page without a pin gets the newest unscoped flow the release pins,
+whatever its name, so revising a flow can make it the default.
 
 For agent scripts, pass `--non-interactive --json` and capture stdout and stderr
 separately. The CLI contract is one parseable JSON object on stdout; terminals
@@ -98,16 +83,14 @@ and agent UIs may display stderr package-manager progress together with stdout.
 ## Other commands
 
 - `zitadel claim`: claim the project to make it permanent (opens the claim
-  page, polls for completion; the claim then shows in `setup`, `status`, and
-  `doctor`)
+  page, polls for completion; the claim then shows in `status` and `doctor`)
 - `zitadel console`: print a fresh one-time sign-in link for the local
   console as `admin@zitadel.localhost` and open it in a browser
   (`--no-open` prints the link only)
-- `zitadel doctor`: verify the CLI's version, the local runtime and generated
-  project files (including scaffold drift and dependency-version alignment),
-  grouped by category; `-v` lists every check
-- `zitadel upgrade`: move the project's exactly-pinned `@zitadel/*` packages to
-  the latest release and refresh generated files (`--dry-run` previews only)
+- `zitadel doctor`: verify the CLI's version, the local runtime and the
+  project's files, grouped by category; `-v` lists every check
+- `zitadel upgrade`: move the app's exactly-pinned `@zitadel/*` packages to
+  the latest release (`--dry-run` previews only)
 - `zitadel status`: summarise the local runtime and project
 - `zitadel deploy`: build a release from `.zitadel/` and deploy it to the
   project's primary origins (`--dry-run` validates and previews only)
@@ -120,11 +103,11 @@ and agent UIs may display stderr package-manager progress together with stdout.
   deployment froze, the live one by default
 - `zitadel origin add|list|rm`: manage the origin patterns the project admits
   (`--kind primary|preview`)
-- `zitadel eject`: remove what setup wrote (alias: `zitadel uninstall`)
+- `zitadel api <operationId>`: call any operation of the Zitadel API
 - `zitadel start|stop|logs|reset`: manage the local runtime
 
-The full agent-facing contract (JSON envelope, posture rules, claim flow,
-doctor repair) is [`SKILL.md`](https://github.com/zitadel/nextgen/blob/main/apps/cli/skills/zitadel-cli/SKILL.md),
+The full agent-facing contract (JSON envelope, claim flow, doctor repair) is
+[`SKILL.md`](https://github.com/zitadel/nextgen/blob/main/apps/cli/skills/zitadel-cli/SKILL.md),
 which ships in this package.
 
 ## Reference
@@ -160,9 +143,7 @@ which ships in this package.
 * [`zitadel deployment list`](#zitadel-deployment-list)
 * [`zitadel deployment rollback [DEPLOYMENT_ID]`](#zitadel-deployment-rollback-deployment_id)
 * [`zitadel doctor`](#zitadel-doctor)
-* [`zitadel eject`](#zitadel-eject)
 * [`zitadel env`](#zitadel-env)
-* [`zitadel env add NAME`](#zitadel-env-add-name)
 * [`zitadel env list`](#zitadel-env-list)
 * [`zitadel event get ID`](#zitadel-event-get-id)
 * [`zitadel event list`](#zitadel-event-list)
@@ -213,8 +194,6 @@ which ships in this package.
 * [`zitadel session list`](#zitadel-session-list)
 * [`zitadel session revoke ID`](#zitadel-session-revoke-id)
 * [`zitadel settings oauth enable`](#zitadel-settings-oauth-enable)
-* [`zitadel setup`](#zitadel-setup)
-* [`zitadel skills add`](#zitadel-skills-add)
 * [`zitadel start`](#zitadel-start)
 * [`zitadel status`](#zitadel-status)
 * [`zitadel stop`](#zitadel-stop)
@@ -225,8 +204,6 @@ which ships in this package.
 * [`zitadel team member add TEAM USER`](#zitadel-team-member-add-team-user)
 * [`zitadel team member rm TEAM USER`](#zitadel-team-member-rm-team-user)
 * [`zitadel team update ID`](#zitadel-team-update-id)
-* [`zitadel tests add`](#zitadel-tests-add)
-* [`zitadel uninstall`](#zitadel-uninstall)
 * [`zitadel upgrade`](#zitadel-upgrade)
 * [`zitadel user create`](#zitadel-user-create)
 * [`zitadel user delete ID`](#zitadel-user-delete-id)
@@ -1380,45 +1357,6 @@ EXAMPLES
   $ zitadel doctor --fix
 ```
 
-## `zitadel eject`
-
-Remove managed files and local Zitadel state.
-
-```
-USAGE
-  $ zitadel eject [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [--dry-run] [-f]
-    [--telemetry]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Remove the managed files and local state without the confirmation prompt. Required when
-                         non-interactive.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Remove managed files and local Zitadel state.
-
-ALIASES
-  $ zitadel uninstall
-
-EXAMPLES
-  $ zitadel eject
-
-  $ zitadel eject --dry-run
-
-  $ zitadel eject --force
-```
-
 ## `zitadel env`
 
 Show which server and project resolve, and where each value came from.
@@ -1455,47 +1393,6 @@ EXAMPLES
   $ zitadel env --env production
 
   $ zitadel env --env-file ./infra/acme-staging.env
-```
-
-## `zitadel env add NAME`
-
-Bind an environment to a project, creating the project if needed.
-
-```
-USAGE
-  $ zitadel env add NAME [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [--telemetry] [--project <value>] [--app-url <value>] [--force]
-
-ARGUMENTS
-  NAME  The environment name, e.g. production.
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>   Override the resolved server URL.
-  -v, --verbose          Verbose logging.
-      --app-url=<value>  The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered with
-                         a new project.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --force            Overwrite an existing .env.<name>.local.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --project=<value>  Bind this existing project instead of creating one. Its secrets come from
-                         ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Bind an environment to a project, creating the project if needed.
-
-EXAMPLES
-  $ zitadel env add production --server https://preview.zitadel.com --app-url https://app.acme.com
-
-  $ zitadel env add staging --server https://preview.zitadel.com --project proj_01K9AA9M3K7E2QX8VB4T
 ```
 
 ## `zitadel env list`
@@ -3050,7 +2947,7 @@ USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_]
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
@@ -3061,6 +2958,7 @@ FLAGS
                                 too.
       --debug                   Debug logging.
       --dry-run                 Preview without mutating files or the platform.
+      --force                   Replace the ZITADEL_ values the env files already hold, which name another project.
       --input=<value>           The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
                                 names; positional arguments go under "args". Only the global flags may stand beside it.
       --name=<value>            The project's name. Defaults to the folder's name.
@@ -3857,116 +3755,6 @@ DESCRIPTION
   Turn the project's OAuth authorization server on: write the switch into .zitadel/oauth/.
 ```
 
-## `zitadel setup`
-
-Create a Zitadel project and scaffold local auth. An interactive setup ends with a note about the Zitadel agent skills, shown once per machine; set NO_SKILLS_PROMPT=1 to hide it.
-
-```
-USAGE
-  $ zitadel setup [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [-f] [--telemetry] [--framework
-    next|nuxt|tanstack-start|react|vue|solid-start|solid|sveltekit|svelte|qwik-router|qwik|angular] [--renderer react]
-    [--dev-port <value>] [--skip-install] [--git] [--preset password-first|passkey-first|password-passkey] [--use-case
-    minimal|consumer|business] [--password-min-length <value>] [--sso google|custom] [--sso-client-id <value>]
-    [--sso-slug <value>] [--sso-display-name <value>] [--sso-issuer <value>] [--sso-scopes <value>]
-
-FLAGS
-  -c, --cwd=<value>                  Project directory to operate on.
-  -f, --force                        Overwrite managed files that already exist, scaffold into a non-empty directory,
-                                     and remove the previous origin when --dev-port moves the app.
-  -n, --non-interactive              Disable prompts. Required when scripting or running as an agent.
-  -s, --server=<value>               Override the resolved server URL.
-  -v, --verbose                      Verbose logging.
-      --[no-]color                   Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are
-                                     honored too.
-      --debug                        Debug logging.
-      --dev-port=<value>             Dev-server port; also the issuer origin registered with Zitadel. Defaults to the
-                                     detected port. Use distinct ports to run several scaffolded apps side by side. In
-                                     an app already set up, moves it to this port: the dev script, ZITADEL_ISSUER and
-                                     the allowed origin.
-      --dry-run                      Preview without mutating files or the platform.
-      --framework=<option>           Framework to target.
-                                     <options: next|nuxt|tanstack-start|react|vue|solid-start|solid|sveltekit|svelte|qwi
-                                     k-router|qwik|angular>
-      --[no-]git                     Commit the project setup writes, initialising a repository first when there is
-                                     none, so a release records the commit it was built from. Refuses a repository that
-                                     already has uncommitted work. Use --no-git to leave version control alone.
-      --input=<value>                The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
-                                     names; positional arguments go under "args". Only the global flags may stand beside
-                                     it.
-      --password-min-length=<value>  Minimum password length for the project's password policy, for example 12; 0 sets
-                                     none. Without it, setup sets 15, the NIST minimum for password-only sign-in; change
-                                     it in .zitadel/policies/ later.
-      --preset=<option>              Sign-in preset for the scaffolded schema and login flow (default: password-first).
-                                     <options: password-first|passkey-first|password-passkey>
-      --renderer=<option>            Renderer (default: react). Not yet available: web-component.
-                                     <options: react>
-      --skip-install                 Do not install dependencies after setup updates package.json.
-      --sso=<option>                 Social sign-in provider to enable while scaffolding, e.g. google. Skips the
-                                     wizard's provider question; needs --sso-client-id, and the OAuth application must
-                                     already be registered with the provider. Pipe the client secret in on stdin; never
-                                     pass it as a flag.
-                                     <options: google|custom>
-      --sso-client-id=<value>        Client id of the OAuth application registered with the --sso provider.
-      --sso-display-name=<value>     With --sso custom: the name shown on the sign-in button.
-      --sso-issuer=<value>           With --sso custom: the provider's issuer URL. Its endpoints come from OIDC
-                                     discovery.
-      --sso-scopes=<value>           With --sso custom: the scopes to request, separated by spaces or commas. Must
-                                     include openid. Default: openid profile email.
-      --sso-slug=<value>             With --sso custom: the name of the connection. Schemas and flows refer to it.
-      --[no-]telemetry               Send anonymous usage analytics. Disable with --no-telemetry.
-      --use-case=<option>            Use case for the scaffolded schema fields: who signs in to the app (default:
-                                     minimal).
-                                     <options: minimal|consumer|business>
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Create a Zitadel project and scaffold local auth. An interactive setup ends with a note about the Zitadel agent
-  skills, shown once per machine; set NO_SKILLS_PROMPT=1 to hide it.
-
-EXAMPLES
-  $ zitadel setup --framework next
-
-  $ zitadel setup --framework react --dev-port 3000
-```
-
-## `zitadel skills add`
-
-Add the Zitadel agent skills to this project.
-
-```
-USAGE
-  $ zitadel skills add [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [--dry-run]
-    [--telemetry]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Add the Zitadel agent skills to this project.
-
-  Adds the skills of this CLI's version to .agents/skills, which most coding agents read, and to .claude/skills for
-  Claude Code. Run it again after updating the CLI to replace them with the new version's.
-
-EXAMPLES
-  $ zitadel skills add
-
-  $ zitadel skills add --cwd my-app
-```
-
 ## `zitadel start`
 
 Start a local Zitadel server.
@@ -4405,84 +4193,6 @@ EXAMPLES
   $ zitadel team update <id> --data '{...}' --json
 
   $ zitadel team update <id> --file ./team.json
-```
-
-## `zitadel tests add`
-
-Add end-to-end tests of the sign-in to this app.
-
-```
-USAGE
-  $ zitadel tests add [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [--dry-run]
-    [--telemetry] [-f] [--skip-install]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Replace a test file that differs from this CLI's version of it.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --skip-install     Do not install the new dev dependencies.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Add end-to-end tests of the sign-in to this app.
-
-  Writes playwright.config.mts, a test of the sign-in (e2e/sign-in.spec.ts) and a test that starts signed in
-  (e2e/signed-in.spec.ts), wired to @zitadel/testing. Adds it and @playwright/test as dev dependencies, and a test:e2e
-  script unless the app has one. Each test run boots its own Zitadel server and project. Supports Next.js apps. A file
-  that differs from this CLI's version of it, including one an earlier CLI wrote, is refused unless --force replaces it.
-
-EXAMPLES
-  $ zitadel tests add
-
-  $ zitadel tests add --skip-install
-```
-
-## `zitadel uninstall`
-
-Remove managed files and local Zitadel state.
-
-```
-USAGE
-  $ zitadel uninstall [--json] [-c <value>] [--input <value>] [-n] [-v] [--debug] [--color] [--dry-run] [-f]
-    [--telemetry]
-
-FLAGS
-  -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Remove the managed files and local state without the confirmation prompt. Required when
-                         non-interactive.
-  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
-  -v, --verbose          Verbose logging.
-      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
-      --debug            Debug logging.
-      --dry-run          Preview without mutating files or the platform.
-      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
-                         positional arguments go under "args". Only the global flags may stand beside it.
-      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Remove managed files and local Zitadel state.
-
-ALIASES
-  $ zitadel uninstall
-
-EXAMPLES
-  $ zitadel eject
-
-  $ zitadel eject --dry-run
-
-  $ zitadel eject --force
 ```
 
 ## `zitadel upgrade`

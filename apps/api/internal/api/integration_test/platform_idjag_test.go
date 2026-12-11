@@ -30,7 +30,7 @@ import (
 const claudeClient = "https://claude.example/oauth/client-metadata.json"
 
 // trustedPlatformMember is a person of the platform project whose email
-// is at the domain of an id_jag connection of it, which trusts an issuer
+// is at the domain of a Cross App Access connection of it, which trusts an issuer
 // that signs identity assertions for them. They also belong to a team.
 type trustedPlatformMember struct {
 	userID, email, teamID, issuer, slug string
@@ -40,7 +40,7 @@ type trustedPlatformMember struct {
 // newTrustedPlatformMember makes a person of projectID, the platform
 // project, with an email at a new domain, a member of a new team of it, and
 // trusts a new issuer of the harness's assertion issuer for that domain with
-// a new id_jag connection.
+// a new Cross App Access connection.
 func newTrustedPlatformMember(t *testing.T, projectID, schemaURL string) trustedPlatformMember {
 	t.Helper()
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{ProjectID: projectID, Name: helpers.TeamName()})
@@ -73,13 +73,12 @@ func (m trustedPlatformMember) domain() string {
 	return m.email[strings.LastIndexByte(m.email, '@')+1:]
 }
 
-// trust publishes the member's id_jag connection, turned on or off, for
+// trust publishes the member's Cross App Access connection, turned on or off, for
 // domains, and returns its id.
 func (m trustedPlatformMember) trust(t *testing.T, projectID string, enabled bool, domains ...string) string {
 	t.Helper()
 	document, err := json.Marshal(map[string]any{
 		"slug":         m.slug,
-		"protocol":     "id_jag",
 		"display_name": "Claude",
 		"id_jag":       map[string]any{"issuer": m.issuer, "domains": domains, "enabled": enabled},
 	})

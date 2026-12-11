@@ -19448,22 +19448,26 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [0]string, argsEscaped 
 // attempts stay pinned to the revision they captured.
 //
 // Identity fields are fixed for the life of the identity provider and a revision that changes one is
-// rejected: `protocol`, `subject_claim`, and `issuer`, the field that names the authority. Their
-// values decide which provider account a stored subject belongs to, so changing one would silently
-// repoint existing identities at a different provider.
+// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
+// authority. Their values decide which provider account a stored subject belongs to, so changing one
+// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
+// the `id_jag` block stays; a revision may add the block or drop it.
 //
 // `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
-// Two protocols exist. `oidc` is an identity provider users sign in with. `id_jag` is an issuer of
-// identity assertions (ID-JAG), such as a Claude organization: its assertions get tokens for the
-// project's existing users with the JWT bearer grant. It is no sign-in provider, so a user schema or
-// flow that names one is refused when it is released. On the platform project, it lets an
-// organization's people use Zitadel's MCP endpoint, read-only, as their own platform users. A project
-// trusts an issuer on one connection at most: a second connection with the same issuer is refused with
-// `409 idp.issuer_taken`. Every new revision of an `id_jag` connection revokes the delegations granted
-// on its assertions, each with an `authz.delegation.revoked` event (reason `idp_revised`); set
-// `id_jag.enabled` to `false` to turn it off.
+// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
+// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
+// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
+// tokens for the project's existing users with the JWT bearer grant. A connection with only an
+// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
+// refused when it is released. On the platform project, the block lets an organization's people use
+// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
+// connection at most: a second `id_jag` block with the same issuer is refused with
+// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
+// `false` to turn Cross App Access off.
 //
 // The document is validated against the `idp-connection.json` schema before anything is stored. The
 // rules the server applies when it starts a sign-in then run on the document, so a document that could

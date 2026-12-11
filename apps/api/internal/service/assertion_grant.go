@@ -16,7 +16,7 @@ import (
 )
 
 // AssertionGrantService issues access tokens on identity assertions (ID-JAG)
-// of the issuers a project's id_jag connections trust: the JWT bearer grant
+// of the issuers a project's Cross App Access connections trust: the JWT bearer grant
 // (RFC 7523 §2.1). The caller checks the assertion itself: its signature
 // with the issuer's keys, its type, audience, client and times. This service
 // checks what needs the database: that a connection trusts the issuer, that
@@ -33,16 +33,16 @@ func NewAssertionGrantService(db StatementPool, keys KeyService) *AssertionGrant
 }
 
 // TrustedAssertionIssuer is an issuer whose identity assertions a project
-// accepts: that of an id_jag connection turned on.
+// accepts: that of a Cross App Access connection turned on.
 type TrustedAssertionIssuer struct {
 	Issuer string
-	// Connection is the id_jag connection that trusts the issuer, at its
+	// Connection is the Cross App Access connection that trusts the issuer, at its
 	// newest revision: its domains are those of the users an assertion may
 	// name.
 	Connection *domain.IDJAGConnection
 }
 
-// Trusted is the id_jag connection of projectID that trusts issuer,
+// Trusted is the Cross App Access connection of projectID that trusts issuer,
 // compared whole, or nil when the project trusts no such issuer: no
 // connection turned on names it, or two do. Connections turned off are
 // skipped, so after two creates raced past the uniqueness check, turning
@@ -56,7 +56,7 @@ func (s *AssertionGrantService) Trusted(ctx context.Context, projectID, issuer s
 	}
 	connections, err := idjagConnections(ctx, s.db.Statements(), projectID)
 	if err != nil {
-		return nil, assertionGrantError(err, "failed to read the project's id_jag connections")
+		return nil, assertionGrantError(err, "failed to read the project's Cross App Access connections")
 	}
 	var trusted *domain.IDJAGConnection
 	for _, connection := range connections {
@@ -244,7 +244,7 @@ func (s *AssertionGrantService) member(ctx context.Context, input AssertionGrant
 
 // stillTrusted holds the connection for the rest of the transaction
 // ([IDPConnectionStatements.ShareIDPConnection], which a new revision waits
-// for) and reads it again: it is still an id_jag connection turned on, of
+// for) and reads it again: it is still a Cross App Access connection turned on, of
 // the same issuer, and covers the assertion's email. Anything changed is
 // [domain.ErrUserNotFound]: nobody to act for.
 func (s *AssertionGrantService) stillTrusted(ctx context.Context, stmts AllStatements, input AssertionGrantInput) error {

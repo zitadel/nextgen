@@ -32,7 +32,7 @@ describe("ReadIssuer", () => {
     expect(issuer).toBe(ISSUER);
   });
 
-  it("refuses a Project that was never set up, with the next move", async ({ dir }) => {
+  it("refuses a Project that was never created, with the next move", async ({ dir }) => {
     const cwd = await makeProject(dir);
 
     const error = await rejectionOf(() => {
@@ -45,8 +45,8 @@ describe("ReadIssuer", () => {
     expect(error).toMatchObject({
       code: "E_VALIDATION",
       message: "This project has no development issuer",
-      hint: "Set the project up first, or set ZITADEL_ISSUER to the origin your app serves from.",
-      nextCommands: [{ id: "setup" }],
+      hint: "Create the project first, or set ZITADEL_ISSUER to the origin your app serves from.",
+      nextCommands: [{ id: "project:create", flags: { origin: "<url>" } }],
     });
   });
 });

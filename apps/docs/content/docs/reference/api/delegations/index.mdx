@@ -14,8 +14,9 @@ Zitadel's MCP endpoint
 The token stands only while its delegation and its user do.
 
 A delegation is revoked by `revokeDelegation` (reason `admin_revoked`), and
-when its connection gets a new revision (`idp_revised`), such as one that
-turns it off or drops a domain. A revoke of one already revoked keeps its
+when a new revision of its connection changes or drops the `id_jag` block
+(`idp_revised`), such as one that turns it off or drops a domain. A revision
+that changes only the sign-in settings leaves it. A revoke of one already revoked keeps its
 first reason.
 
 Query a project's delegations by user, client, connection, resource, issuer,

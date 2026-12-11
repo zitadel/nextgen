@@ -63,9 +63,8 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   `check-adrs`, `check-go-work` and `check-typecheck`);
   a `test` runs the tests that need no service (the server's runs
   `test:unit` and `test:sqlite`), and Go tests wait for no check. The
-  server's `test:postgres` (Docker), `test:spanner` (the emulator) and
-  `test:pow` (the proof-of-work race run) stay apart; the gate names the
-  first and the last.
+  server's `test:postgres` (Docker) and `test:pow` (the proof-of-work race
+  run) stay apart; the gate names both.
 - The e2e lanes are `@zitadel/e2e`'s
   `console-smoke`, `console-real`, `console-embedded`, `console-platform`,
   `console-deployment`, `demo-next-mock`, `demo-next-real`, `demo-nuxt-mock`,
@@ -218,10 +217,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   console/dist/**`). Framework caches are excluded (`!.next/cache/**`).
 - `cache: false` for anything that is not a pure function of its inputs: the
   journey run by hand (`journey`), the
-  deployment lanes, the database lanes, `install-browsers`, `pack`, the
-  server binaries (the local one stamps Git HEAD and branch, the platform
-  ones the release version and the commit), generation, `//#check-go-work`
-  (its answer depends on every module's imports), and dev servers. Their
+  deployment lanes, the postgres lane (the SQLite lane is cached:
+  [`apps/server/turbo.json`](../../../apps/server/turbo.json) says why),
+  `install-browsers`, `pack`, the server binaries (the local one stamps Git
+  HEAD and branch, the platform ones the release version and the commit),
+  generation, `//#check-go-work` (its answer depends on every module's
+  imports), and dev servers. Their
   inputs still decide when they count as affected, which gates the CI lanes.
 - The console and demo lanes, the CI journeys (`journey:<id>`) and
   `@zitadel/testing#test:integration` are cached: they boot servers and

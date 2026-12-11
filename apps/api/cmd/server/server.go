@@ -35,7 +35,6 @@ import (
 	"go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
-	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/api/client"
@@ -56,7 +55,6 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
-	"github.com/zitadel/nextgen/internal/instrumentation/zsentry"
 	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
@@ -221,37 +219,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	slog.Info("building server")
 
-	// Errors carry the version spans carry: the commit on a deployment, the
-	// release the binary was built as otherwise.
-	release := cfg.Instrumentation.ServiceVersion
-	if release == "" {
-		release = build.Version()
-	}
-	// The reporter comes first: the meter provider reads into it, and the
-	// shutdown funcs run in reverse, so the provider's last export reaches
-	// the reporter before the reporter closes.
-	reporter, err := zsentry.New(cfg.Instrumentation.Sentry, release, cfg.Instrumentation.ServiceName,
-		zsentry.AttributeReplacer(cfg.Instrumentation.Log.Mask.AttributeReplacer()))
-	if err != nil {
-		return fmt.Errorf("failed to create error reporter: %w", err)
-	}
-	sfs.Add(reporter.Shutdown)
-
-	// Sentry takes no OTLP metrics, so the reporter carries them, but only
-	// while no exporter does: one backend gets each point once.
-	var metricReaders []sdkmetric.Reader
-	if !cfg.Instrumentation.Metric.Exporter.ExportsMetrics() {
-		if reader := reporter.MetricReader(); reader != nil {
-			metricReaders = append(metricReaders, reader)
-		}
-	}
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
 		ServiceVersion:  cfg.Instrumentation.ServiceVersion,
 		TraceIdFraction: cfg.Instrumentation.Trace.Fraction,
 		TraceExporter:   cfg.Instrumentation.Trace.Exporter,
 		MetricExporter:  cfg.Instrumentation.Metric.Exporter,
-		MetricReaders:   metricReaders,
 		DropMetrics:     cfg.Instrumentation.Metric.Drop,
 		LogExporter:     cfg.Instrumentation.Log.Exporter,
 	})
@@ -259,7 +232,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to create otel metrics: %w", err)
 	}
 	sfs.Add(telemetry.Shutdown)
-	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider(), reporter)
+	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
 	setMemoryLimit()
 
 	pool, err := startDatabase(ctx, cfg, do.migrate)
@@ -515,7 +488,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
 	// A trusted issuer's discovery document and keys are fetched the same
-	// way, for an issuer an id_jag connection trusts only, within the bounds
+	// way, for an issuer a Cross App Access connection trusts only, within the bounds
 	// of those documents.
 	issuerKeysConfig := clientDocumentConfig
 	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
@@ -574,7 +547,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Default project resolution ──
 	// Console ADR 0004 §2's cutover rule: until a human-usable seed transport
 	// ships, the console's sign-in project is the explicitly pinned one, or
-	// else the project the customer's integration (`zitadel setup`) created
+	// else the project the customer's integration (`zitadel project create`) created
 	// first. This is the transitional fallback, not a one-project ceiling —
 	// §1 is explicit that the data model does not enforce one. The server
 	// never creates it; it validates an explicitly pinned id up front and
@@ -598,7 +571,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
 	} else {
-		slog.Info("no project exists yet; the first project created (e.g. by `zitadel setup`) becomes the default")
+		slog.Info("no project exists yet; the first project created (e.g. by `zitadel project create`) becomes the default")
 	}
 
 	// ── HTTP Server ─────────────────
@@ -746,7 +719,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
-				// An identity assertion (ID-JAG) of an id_jag connection's
+				// An identity assertion (ID-JAG) of a Cross App Access connection's
 				// issuer gets a token for the MCP endpoint alone, with read
 				// scopes.
 				Asserted:       endpointAudience(publicBase),
@@ -799,10 +772,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 
 	// The idle flush wraps the server span, so the span it flushes has ended.
-	flush := func(ctx context.Context) error {
-		return errors.Join(telemetry.ForceFlush(ctx), reporter.Flush(ctx))
-	}
-	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, flush)(
+	handler := middleware.WithIdleFlush(cfg.Instrumentation.IdleFlush, telemetry.ForceFlush)(
 		withTracing(cfg.Instrumentation.Trace, telemetry.TextMapPropagator(), telemetry.TracerProvider(), mux))
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Address,
@@ -1253,13 +1223,6 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// Zero: no request waits for an export. The cloud launcher sets it on
 	// Vercel, which pauses an idle instance.
 	v.SetDefault("instrumentation.idle_flush", time.Duration(0))
-	// Empty: no error reaches Sentry. The cloud launcher sets it from
-	// SENTRY_DSN.
-	v.SetDefault("instrumentation.sentry.dsn", "")
-	v.SetDefault("instrumentation.sentry.environment", "")
-	// With a DSN, the metric points go to Sentry Metrics this often, as
-	// often as the OTLP exporter sends them on a deployment; 0 sends none.
-	v.SetDefault("instrumentation.sentry.metric_interval", "10s")
 
 	// AutomaticEnv only resolves nested keys viper already knows about
 	// (via default, config file, fields of config struct or explicit BindEnv).
@@ -1795,7 +1758,7 @@ func setMemoryLimit() {
 
 // ----------------------------- INSTRUMENTATION --------------------------------------
 
-func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider, reporter *zsentry.Reporter) {
+func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider) {
 	cfg := instr.Log
 	errreport.EnableLocation(cfg.Errors.ReportLocation)
 	errreport.EnableStack(cfg.Errors.StackTrace)
@@ -1807,15 +1770,10 @@ func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider,
 	)
 
 	stdErrHandler := cfg.Format.ErrorHandler(cfg.SlogHandlerOptions())
-	sinks := []slog.Handler{otelHandler, stdErrHandler}
-	if reporter != nil {
-		// Error lines become Sentry issues as well (zsentry).
-		sinks = append(sinks, reporter.Handler())
-	}
 	handler := zlog.NewHandler(
 		cfg.Level,
 		cfg.Streams,
-		slog.NewMultiHandler(sinks...),
+		slog.NewMultiHandler(otelHandler, stdErrHandler),
 	)
 	logger := zlog.NewLogger(handler, instr.ServiceName, instr.ServiceVersion)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)

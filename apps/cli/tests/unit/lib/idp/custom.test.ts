@@ -2,17 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { ZitadelError } from "@/lib/errors";
 import AuthMethodSsoEnable from "@/cli/commands/auth-method/sso/enable";
-import Setup from "@/cli/commands/setup";
 import {
   checkGivenCustomFlags,
   customExample,
   ENABLE_FLAG_KEYS,
-  SETUP_FLAG_KEYS,
   customFlagValues,
   ENABLE_FLAG_NAMES,
   givenCustomFlags,
   loopbackIssuerWarning,
-  SETUP_FLAG_NAMES,
   selectionFromFlags,
 } from "@/lib/idp";
 
@@ -102,7 +99,7 @@ describe("selectionFromFlags for a custom connection", () => {
   });
 
   it("names the flag the way the calling command spells it", () => {
-    const setup = {
+    const other = {
       provider: "--sso",
       slug: "--sso-slug",
       displayName: "--sso-display-name",
@@ -110,7 +107,7 @@ describe("selectionFromFlags for a custom connection", () => {
       scopes: "--sso-scopes",
     };
 
-    expect(refusal(() => selectionFromFlags("custom", {}, setup, "e.g.")).message).toContain(
+    expect(refusal(() => selectionFromFlags("custom", {}, other, "e.g.")).message).toContain(
       "--sso-slug, --sso-display-name, --sso-issuer",
     );
   });
@@ -158,53 +155,30 @@ describe("customFlagValues", () => {
       scopes: undefined,
     });
   });
-
-  it("reads setup's own keys, not enable's", () => {
-    expect(
-      customFlagValues(
-        {
-          ssoSlug: "a",
-          ssoScopes: "openid",
-        },
-        SETUP_FLAG_KEYS,
-      ),
-    ).toEqual({
-      slug: "a",
-      displayName: undefined,
-      issuer: undefined,
-      scopes: "openid",
-    });
-  });
 });
 
 describe("the flag keys and the names built from them", () => {
-  it.each([
-    ["enable", ENABLE_FLAG_KEYS, ENABLE_FLAG_NAMES],
-    ["setup", SETUP_FLAG_KEYS, SETUP_FLAG_NAMES],
-  ])("name each %s flag after its key", (_command, keys, names) => {
-    expect(names).toEqual(
-      Object.fromEntries(Object.entries(keys).map(([setting, key]) => [setting, `--${key}`])),
-    );
-  });
+  it.each([["enable", ENABLE_FLAG_KEYS, ENABLE_FLAG_NAMES]])(
+    "name each %s flag after its key",
+    (_command, keys, names) => {
+      expect(names).toEqual(
+        Object.fromEntries(Object.entries(keys).map(([setting, key]) => [setting, `--${key}`])),
+      );
+    },
+  );
 
   it("defines every enable key as a flag of auth-method sso enable", () => {
     expect(Object.keys(AuthMethodSsoEnable.flags)).toEqual(
       expect.arrayContaining(Object.values(ENABLE_FLAG_KEYS)),
     );
   });
-
-  it("defines every setup key as a flag of setup", () => {
-    expect(Object.keys(Setup.flags)).toEqual(
-      expect.arrayContaining(Object.values(SETUP_FLAG_KEYS)),
-    );
-  });
 });
 
 describe("givenCustomFlags", () => {
   it("names the settings that were given, as the command spells them", () => {
-    expect(givenCustomFlags({ slug: "a", scopes: "openid" }, SETUP_FLAG_NAMES)).toEqual([
-      "--sso-slug",
-      "--sso-scopes",
+    expect(givenCustomFlags({ slug: "a", scopes: "openid" }, ENABLE_FLAG_NAMES)).toEqual([
+      "--slug",
+      "--scopes",
     ]);
   });
 });

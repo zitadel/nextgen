@@ -18,8 +18,8 @@ properties:
       - idp_revised
     description: |
       `admin_revoked` when an administrator ended it (`revokeDelegation`).
-      `idp_revised` when a new revision of the `id_jag` identity provider
-      connection it was granted on was published.
+      `idp_revised` when a new revision of the identity provider connection with an
+      `id_jag` block it was granted on was published.
   client_id:
     type: string
     description: The client that acted for the user under the delegation.
@@ -31,4 +31,4 @@ properties:
     description: The issuer of the identity assertion it was given on.
   idp_id:
     type: string
-    description: The `id_jag` identity provider connection whose issuer signed the assertion.
+    description: The identity provider connection with an `id_jag` block whose issuer signed the assertion.

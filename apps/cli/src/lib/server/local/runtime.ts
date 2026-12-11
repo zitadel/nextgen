@@ -562,7 +562,7 @@ async function appendGitignoreEntry(folder: Folder, entry: string): Promise<void
  * project the data directory names; `stop` and `reset` stop and remove it, so a record cannot
  * name another project's container either. A pid of 1 or less is malformed: signalling the group
  * of pid 1 reaches every process. The server's address is `localhost` on the recorded port, as
- * `start` records it, never the host the record names: the console and `setup` send the local
+ * `start` records it, never the host the record names: the console and `project create` send the local
  * admin's password there.
  *
  * @param input - The record as parsed from the file.

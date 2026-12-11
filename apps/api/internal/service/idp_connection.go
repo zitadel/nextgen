@@ -163,10 +163,11 @@ func (s *idpConnectionService) resolveExistingIDP(
 }
 
 // matchingIDPRevision returns the newest revision of connection whose document
-// equals want, or nil when none match. Of an id_jag connection only the
-// newest revision counts: the grant reads the newest, so reusing an older
-// one would leave the connection as the newest says, turned on where want
-// turns it off or open to domains want drops.
+// equals want, or nil when none match. Where the newest revision or want has
+// an `id_jag` block, only the newest revision counts: the grant reads the
+// newest, so reusing an older one would leave Cross App Access as the newest
+// says, turned on where want turns it off, open to domains want drops, or
+// missing where want adds it.
 func matchingIDPRevision(
 	ctx context.Context,
 	stmts AllStatements,
@@ -180,12 +181,14 @@ func matchingIDPRevision(
 	if same {
 		return connection, nil
 	}
-	idjag, err := domain.ParseIDJAGConnection(connection.ID, connection.Document)
-	if err != nil {
-		return nil, err
-	}
-	if idjag != nil {
-		return nil, nil
+	for _, document := range [][]byte{connection.Document, want} {
+		idjag, err := domain.ParseIDJAGConnection(connection.ID, document)
+		if err != nil {
+			return nil, err
+		}
+		if idjag != nil {
+			return nil, nil
+		}
 	}
 	result, err := stmts.ListIDPConnectionRevisions(WithAuthzListUnrestricted(ctx), connection.ProjectID, connection.ID, database.Page[domain.IDPConnectionField]{
 		Limit:   maxHistoricalRevisions,
@@ -212,24 +215,26 @@ var errIDPSlugTaken = errors.New("identity provider connection slug taken")
 
 // validate checks document against the idp-connection.json schema and returns
 // its slug. The request decoder cannot do this alone: its model drops the
-// schema's root allOf, which ties each protocol to its block.
+// schema's root allOf, which ties `protocol` to the `oidc` block and gives a
+// connection without them an `id_jag` block and no sign-in fields.
 //
-// The engine's parse then runs on the document, so a connection the engine
-// would refuse at sign-in is refused here, while the author can still fix it:
-// an oidc block that sets an endpoint without the others. The parse's other
-// rules repeat the schema's, which already passed, so any other refusal is
-// reported as req.invalid. An id_jag connection signs nobody in: its own
-// parse refuses the sign-in fields instead.
+// Each block's parse then runs on the document, so a connection the server
+// would refuse at sign-in or at the token endpoint is refused here, while the
+// author can still fix it: an oidc block that sets an endpoint without the
+// others. The parses' other rules repeat the schema's, which already passed,
+// so any other refusal of the oidc parse is reported as req.invalid.
 func (s *idpConnectionService) validate(document []byte) (string, error) {
 	doc, err := validateBuiltinSchema(s.schemas, domain.SchemaKindIDPConnection, document)
 	if err != nil {
 		return "", err
 	}
 	slug, _ := doc["slug"].(string)
-	if protocol, _ := doc["protocol"].(string); protocol == domain.IDPProtocolIDJAG {
+	if _, ok := doc["id_jag"]; ok {
 		if _, err := domain.ParseIDJAGConnection("", document); err != nil {
 			return "", err
 		}
+	}
+	if _, ok := doc["oidc"]; !ok {
 		return slug, nil
 	}
 	if _, err := idp.ParseConnection("", document); err != nil {
@@ -241,8 +246,8 @@ func (s *idpConnectionService) validate(document []byte) (string, error) {
 	return slug, nil
 }
 
-// create inserts entity and emits its created event on stmts. An id_jag
-// connection's issuer must be one no other connection of the project trusts.
+// create inserts entity and emits its created event on stmts. The issuer of
+// an `id_jag` block must be one no other connection of the project trusts.
 func (s *idpConnectionService) create(ctx context.Context, stmts AllStatements, entity *domain.IDPConnection) error {
 	if err := idjagIssuerFree(ctx, stmts, entity); err != nil {
 		return err
@@ -324,12 +329,27 @@ func (s *idpConnectionService) revise(ctx context.Context, stmts AllStatements, 
 	if len(changed) > 0 {
 		return nil, domain.ErrIDPConnectionFieldImmutable(map[string][]string{"fields": changed})
 	}
+	previous, err := domain.ParseIDJAGConnection(current.ID, current.Document)
+	if err != nil {
+		return nil, err
+	}
 	entity := &domain.IDPConnection{
 		ProjectID: current.ProjectID,
 		ID:        current.ID,
 		Slug:      current.Slug,
 		Document:  document,
 		CreatedAt: current.CreatedAt,
+	}
+	// A revision that adds an `id_jag` block takes its issuer as a create
+	// would. One that keeps the block keeps its issuer, which is fixed.
+	if previous == nil {
+		if err := idjagIssuerFree(ctx, stmts, entity); err != nil {
+			return nil, err
+		}
+	}
+	next, err := domain.ParseIDJAGConnection(current.ID, document)
+	if err != nil {
+		return nil, err
 	}
 	if err := stmts.ReviseIDPConnection(ctx, entity); err != nil {
 		return nil, err
@@ -341,14 +361,14 @@ func (s *idpConnectionService) revise(ctx context.Context, stmts AllStatements, 
 	if err := emitIDPConnectionEvent(ctx, stmts, domain.EventTypeIDPUpdated, entity, payload); err != nil {
 		return nil, err
 	}
-	// The delegations granted on an id_jag connection end with the revision
-	// they were granted under: a narrower domain list or a connection turned
-	// off takes effect at once, and the client asks for a new assertion.
+	// The delegations granted on a connection's assertions end with the
+	// Cross App Access settings they were granted under: a narrower domain
+	// list, a connection turned off or a dropped block takes effect at once,
+	// and the client asks for a new assertion. A revision that changes only
+	// the sign-in settings, such as a rotated client secret, leaves them.
 	// The lock taken before current was read makes a grant under way finish
 	// first, so its delegation is revoked here too.
-	if previous, err := domain.ParseIDJAGConnection(current.ID, current.Document); err != nil {
-		return nil, err
-	} else if previous != nil {
+	if previous != nil && !previous.Same(next) {
 		if err := revokeIDPDelegations(ctx, stmts, current.ProjectID, current.ID, time.Now().UTC(), domain.DelegationRevokedReasonIDPRevised); err != nil {
 			return nil, err
 		}
@@ -356,7 +376,7 @@ func (s *idpConnectionService) revise(ctx context.Context, stmts AllStatements, 
 	return entity, nil
 }
 
-// idjagIssuerFree refuses a new id_jag connection whose issuer another
+// idjagIssuerFree refuses an `id_jag` block on entity whose issuer another
 // connection of the project trusts, turned off or not, with
 // [domain.ErrIDPIssuerTaken]: an assertion's issuer leads to one connection.
 // Two creates that race past it both land; the grant then trusts neither
@@ -371,15 +391,15 @@ func idjagIssuerFree(ctx context.Context, stmts AllStatements, entity *domain.ID
 		return err
 	}
 	for _, connection := range existing {
-		if connection.Issuer == created.Issuer {
+		if connection.ID != entity.ID && connection.Issuer == created.Issuer {
 			return domain.ErrIDPIssuerTaken()
 		}
 	}
 	return nil
 }
 
-// idjagConnections are the project's id_jag connections at their newest
-// revisions, read whatever the caller may see: the server decides on them.
+// idjagConnections are the `id_jag` blocks of the project's connections at
+// their newest revisions, read whatever the caller may see: the server decides on them.
 func idjagConnections(ctx context.Context, stmts AllStatements, projectID string) ([]*domain.IDJAGConnection, error) {
 	ctx = WithAuthzListUnrestricted(ctx)
 	var (

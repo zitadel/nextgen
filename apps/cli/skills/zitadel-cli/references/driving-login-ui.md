@@ -31,7 +31,7 @@ form key. Enter inside a field submits the step's primary action, but only for
 key events that carry `key: "Enter"` — drivers whose synthesized key events
 omit it (some CDP wrappers) should click `zitadel-action-submit` instead.
 
-For sign-out, the profile page that setup generates renders `<zitadel-session>`:
+For sign-out, a profile page that renders `<zitadel-session>` offers it:
 click its `zitadel-session-logout` host, or the native button inside it,
 `zitadel-session-logout-button`. An app that renders `<zitadel-logout>` instead
 hides sign-out behind an avatar menu: click the "Open user menu" button, then
@@ -42,8 +42,7 @@ component hook list lives in `packages/components/README.md`.
 
 The checked-in automated regression path is
 `turbo run journey --filter=@zitadel/e2e`, which
-exercises fresh-app setup plus registration, logout, and login across the
-supported frameworks.
+exercises registration, logout, and login across the supported frameworks.
 
 Repo config is authoritative: edit `zitadel.json` or files under `.zitadel/`,
 then re-run `deploy` (or `deploy --dry-run` to validate and preview the diff
@@ -54,7 +53,7 @@ applications from `.zitadel/applications/<slug>.json`. Login templates
 descriptor (layout, asset URLs) plus a sibling `login.liquid` LiquidJS
 template referenced as `"liquid_template": { "$file": "./login.liquid" }`. Scaffold them with the
 `branding eject` command (`--design centered|minimal`,
-interactive picker on a TTY); setup never scaffolds them. Branding is
+interactive picker on a TTY); `project create` never writes them. Branding is
 revisioned and immutable: every edit — including a `.liquid`-only edit —
 is published as part of the next release when you `deploy`, and the login
 serves the release deployed to its origin. `deploy` validates templates with the authoritative
@@ -65,9 +64,7 @@ where the login adds any required field and the primary action the template
 left out). Asset URLs must be absolute `https://`; during development, images
 may use `http://` on `localhost`, `127.x.x.x`, or `[::1]` (not `*.localhost`).
 `typography.font_url` needs a `typography.font_family`, is always `https://`,
-and is loaded only when the login runs as `variant="page"`, which setup
-generates only when it creates a Next.js or Nuxt app itself, in an empty
-directory. Keep exactly one descriptor in
+and is loaded only when the login runs as `variant="page"`. Keep exactly one descriptor in
 `.zitadel/branding/` — extra `*.json` files there fail the scan.
 A project created outside the CLI can start from server-provisioned defaults,
 which serve nothing until a deployed release pins them. CLI-created projects are
@@ -111,19 +108,7 @@ release pins; a missing policy is tested as none. It fails with `E_VALIDATION`
 `policies[].cases[]` (`name`, `passed`, `expected`, `actual`), `passed` and
 `failed`; with no test files it is `skipped` (`no-policy-tests`). `deploy`
 never carries test files. Write cases from
-what the user wants enforced; never invent expectations for them. `setup` writes and publishes
-the password policy with a `min_length` of 15; pass `--password-min-length <n>`
-only when the user asks for another value (`0` sets none). Managed files carry
-a marker comment; `eject` removes only
-files that still carry it, preserving anything the user replaced. It leaves the
-SDK installed: `next_commands` holds its removal, in the project's own package
-manager (`pnpm remove @zitadel/sdk-next`), for the user to run. For app-local
+what the user wants enforced; never invent expectations for them. `project create` writes
+the password policy and the first `deploy` publishes it. For app-local
 development, `--server local` resolves through `.zitadel/local/runtime.json` and
-requires a healthy
-`npx @zitadel/cli@latest start` runtime. The `.zitadel/local/` that `start`
-writes into the directory still counts as empty, so a same-directory `setup`
-scaffolds without `--force` (this is exactly what the golden path does).
-`setup` installs dependencies
-with the detected package manager by default (an app in a workspace uses the
-one its repository's root names); pass `--skip-install` when the
-agent or host workflow will install dependencies separately.
+requires a healthy `npx @zitadel/cli@latest start` runtime.

@@ -1,4 +1,5 @@
 import { basename, join } from "node:path";
+import { parseEnv } from "node:util";
 
 import { Flags } from "@oclif/core";
 import {
@@ -12,7 +13,8 @@ import { z } from "zod";
 
 import { type CreatedProject, createZitadelClient, Origins, ProjectService } from "@/lib/backend";
 import { AdminClaim } from "@/lib/claim";
-import { isCancellation, toZitadelError } from "@/lib/errors";
+import { isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
+import { File } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { Project } from "@/lib/project";
 import { Runtime } from "@/lib/runtime";
@@ -59,6 +61,14 @@ const STARTER_FILE_REFUSAL = {
   message: "{file} already exists",
   hint: "A new project starts from the default configuration, and this command replaces no file. Move the file aside and run the command again.",
   details: { file: "{file}" },
+} as const satisfies Refusal;
+
+/** How env files that already name a project are refused. */
+const ENV_CONFLICT_REFUSAL = {
+  code: "E_CONFLICT",
+  message: "{file} already sets {keys}, which the new project would replace",
+  hint: "They name another project. Move them out of the file, or pass --force to replace them.",
+  details: { file: "{file}", keys: "{keys}" },
 } as const satisfies Refusal;
 
 /** The env file the app reads in development. */
@@ -119,6 +129,10 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
           "Also write the project's id and publishable key, which a browser may hold, into .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js, NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.",
         options: PUBLIC_PREFIXES,
       })(),
+      force: Flags.boolean({
+        description:
+          "Replace the ZITADEL_ values the env files already hold, which name another project.",
+      }),
     },
     { origin: { required: true } },
   );
@@ -134,7 +148,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   protected async preview({ flags }: Admitted<typeof ProjectCreate>): Promise<CommandResult> {
     const project = Project.at(this.folder);
     await this.refuseLinked(project);
-    await this.planned(project, flags);
+    await this.preflight(await this.planned(project, flags), flags);
     return dryRunResult({
       verb: "create",
       topic: "project",
@@ -154,9 +168,11 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
   /**
    * Creates the project and writes the files that link the folder to it.
    *
-   * The `.gitignore` rules go first and the secret right after the project is
-   * made, so a run that fails later still leaves the credential on disk, where
-   * nothing commits it, rather than lost. The sign-up policy is left out of the
+   * Every file it writes is checked first and the `.gitignore` rules are
+   * written before the project is made, so a folder it cannot write to is
+   * refused while nothing exists on the server. The secret goes to disk right
+   * after, and a failure past that point names the project, so its credential
+   * is never lost unnoticed. The sign-up policy is left out of the
    * configuration on a server that does not take it yet, which would refuse
    * every deploy that carries it.
    *
@@ -167,7 +183,8 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     const project = Project.at(this.folder);
     const server = this.meta.source ?? "";
     await this.refuseLinked(project);
-    await this.planned(project, flags);
+    await this.preflight(await this.planned(project, flags), flags);
+    const ignored = await project.ignoreSecrets();
 
     const baseUrl = await LocalRuntime.addressFor(this.folder.rootDir, server);
     const created = await new ProjectService(
@@ -185,37 +202,16 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
     });
     this.debug(`Created project ${escapeControlCharacters(created.id)}`);
 
-    const ignored = await project.ignoreSecrets();
-    await this.writeCredentials(project, created, {
+    const { signupPolicy, configuration, meta } = await this.linkFolder(project, created, flags, {
       server,
-      issuer: flags.origin[0] ?? "",
-      publicPrefix: flags.publicPrefix,
+      baseUrl,
+    }).catch((error: unknown) => {
+      if (isCancellation(error) || this.signal.aborted) {
+        throw error;
+      }
+      throw ProjectCreate.namingTheProject(error, created.id);
     });
-    await project.writeConfig({
-      $schema: PROJECT_FILE_SCHEMA_REF,
-      project: created.id,
-      ...(URL.canParse(server) ? { server: new URL(server).origin } : {}),
-      preset: flags.preset,
-      useCase: flags.useCase,
-    });
-    const signupPolicy = await Project.takesSignupPolicy(
-      createZitadelClient({
-        userAgent: Runtime.current().userAgent(),
-        baseUrl,
-        token: created.project_secret,
-        signal: this.signal,
-      }),
-      created.id,
-      this.signal,
-    );
-    const configuration = await project.writeStarterConfig(
-      await this.planned(project, flags, signupPolicy),
-      (text) => {
-        return Spelling.at(this.cliVersion).normalizeProse(text);
-      },
-    );
-    const meta = await MetaSchemas.of(this.cliVersion).write(this.folder, { dryRun: false });
-    const mcp = await project.connectMcpClient(server);
+    const mcp = await this.connectMcpClient(project, server);
     const ownership = await this.attachToLocalAdmin(project, created, server);
 
     const files = [
@@ -228,7 +224,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       ...meta.written.map((artifact) => {
         return artifact.path;
       }),
-      ...(mcp ? [".mcp.json"] : []),
+      ...(mcp.written ? [".mcp.json"] : []),
     ];
     const title = `Created project ${escapeControlCharacters(created.id)}`;
 
@@ -236,6 +232,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       ...(signupPolicy
         ? []
         : ["The server does not take a sign-up policy yet, so the default configuration has none"]),
+      ...(mcp.warning === undefined ? [] : [mcp.warning]),
       ...(ownership.warning === undefined ? [] : [ownership.warning]),
     ];
 
@@ -266,6 +263,209 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         ],
       },
     };
+  }
+
+  /**
+   * Writes the files that link the folder to a project just created: its
+   * credential, `zitadel.json`, the default configuration and the meta-schemas.
+   *
+   * @param project - The folder's project.
+   * @param created - The project the server made.
+   * @param flags - The choices the run was given.
+   * @param where - The server it is on, and the address the CLI reaches it at.
+   * @returns Whether the configuration holds the sign-up policy, and what was written.
+   */
+  private async linkFolder(
+    project: Project,
+    created: CreatedProject,
+    flags: Admitted<typeof ProjectCreate>["flags"],
+    where: { server: string; baseUrl: string },
+  ) {
+    const { server, baseUrl } = where;
+    await this.writeCredentials(project, created, {
+      server,
+      issuer: flags.origin[0] ?? "",
+      publicPrefix: flags.publicPrefix,
+    });
+    await project.writeConfig({
+      $schema: PROJECT_FILE_SCHEMA_REF,
+      project: created.id,
+      ...(URL.canParse(server) ? { server: new URL(server).origin } : {}),
+      preset: flags.preset,
+      useCase: flags.useCase,
+    });
+    const signupPolicy = await Project.takesSignupPolicy(
+      createZitadelClient({
+        userAgent: Runtime.current().userAgent(),
+        baseUrl,
+        token: created.project_secret,
+        signal: this.signal,
+      }),
+      created.id,
+      this.signal,
+    );
+    const configuration = await project.writeStarterConfig(
+      await this.planned(project, flags, signupPolicy),
+      (text) => {
+        return Spelling.at(this.cliVersion).normalizeProse(text);
+      },
+    );
+    const meta = await MetaSchemas.of(this.cliVersion).write(this.folder, { dryRun: false });
+    return { signupPolicy, configuration, meta };
+  }
+
+  /**
+   * A failure after the project was made, saying which project it is: it
+   * exists on the server, and whatever of its credential reached the disk is
+   * all there is of it.
+   *
+   * @param error - What failed.
+   * @param projectId - The project the server made.
+   * @returns The error to end the run with, with the project's id in its message and details.
+   */
+  private static namingTheProject(error: unknown, projectId: string): ZitadelError {
+    const cause = toZitadelError(error);
+    const id = escapeControlCharacters(projectId);
+    return new ZitadelError(
+      cause.code,
+      `Created project ${id}, but linking this folder to it failed: ${cause.message}`,
+      {
+        hint: `The project exists on the server, and its secret is in .zitadel/secret if that was written. Fix what failed, then write the missing files by hand, or remove .zitadel/secret and zitadel.json and run the command again, which creates another project.${cause.hint === undefined ? "" : ` ${cause.hint}`}`,
+        details: {
+          project_id: projectId,
+          ...(cause.details === undefined ? {} : { cause: cause.details }),
+        },
+      },
+    );
+  }
+
+  /**
+   * Names the server's MCP endpoint in `.mcp.json`. The project and its files
+   * are there already, and an agent can be connected by hand, so a failure,
+   * or a file that names another endpoint, is a warning.
+   *
+   * @param project - The folder's project.
+   * @param server - The server it is on.
+   * @returns Whether the file was written, and the warning, if any.
+   */
+  private async connectMcpClient(
+    project: Project,
+    server: string,
+  ): Promise<{ written: boolean; warning?: string }> {
+    try {
+      const written = await project.connectMcpClient(server);
+      const other = await project.otherMcpEndpoint(server);
+      return other === undefined
+        ? { written }
+        : {
+            written,
+            warning: escapeControlCharacters(
+              `.mcp.json already points its "zitadel" server at ${other}, so an agent started here talks to that endpoint rather than ${server}'s. Change its url if that is not meant.`,
+            ),
+          };
+    } catch (error) {
+      if (isCancellation(error) || this.signal.aborted) {
+        throw error;
+      }
+      return {
+        written: false,
+        warning: `Could not write .mcp.json, so no agent is connected to the server's MCP endpoint: ${toZitadelError(error).message}`,
+      };
+    }
+  }
+
+  /**
+   * Checks, before the project is made, that the run can write every file it
+   * writes after: each is writable, a secret is not on a link, and the env
+   * files hold no other project's `ZITADEL_` values unless `--force` says to
+   * replace them. A run refused here leaves nothing on the server.
+   *
+   * @param plan - The default configuration, as {@link planned} planned it.
+   * @param flags - The choices the run was given.
+   * @throws {@link ZitadelError} For the first file it could not write, or an
+   *   env file that already names a project.
+   */
+  private async preflight(
+    plan: Awaited<ReturnType<ProjectCreate["planned"]>>,
+    flags: Admitted<typeof ProjectCreate>["flags"],
+  ): Promise<void> {
+    const developmentEnv = Project.envFileName("development");
+    const meta = await MetaSchemas.of(this.cliVersion).write(this.folder, { dryRun: true });
+    const targets: ReadonlyArray<{ path: string; sensitive?: boolean }> = [
+      { path: ".gitignore" },
+      { path: ".zitadel/secret", sensitive: true },
+      { path: developmentEnv, sensitive: true },
+      { path: APP_ENV_FILE, sensitive: true },
+      { path: "zitadel.json" },
+      ...plan.change.changedPaths.map((path) => {
+        return { path };
+      }),
+      ...meta.written.map((artifact) => {
+        return { path: artifact.path };
+      }),
+    ];
+    for (const target of targets) {
+      await this.folder
+        .checkWritable(target.path, { sensitive: target.sensitive === true })
+        .catch((error: unknown) => {
+          const cause = toZitadelError(error);
+          throw new ZitadelError(cause.code, `Cannot write ${target.path}: ${cause.message}`, {
+            hint: `Nothing was created. ${cause.hint ?? "Make the file writable, then run the command again."}`,
+            ...(cause.details === undefined ? {} : { details: cause.details }),
+          });
+        });
+    }
+    if (flags.force) {
+      return;
+    }
+    const server = this.meta.source ?? "";
+    const issuer = flags.origin[0] ?? "";
+    const shared = { ZITADEL_URL: server, ZITADEL_ISSUER: issuer };
+    const fresh = ["ZITADEL_PROJECT_ID", "ZITADEL_PROJECT_SECRET", "ZITADEL_PUBLISHABLE_KEY"];
+    const publicKeys =
+      flags.publicPrefix === undefined
+        ? []
+        : [
+            `${flags.publicPrefix}ZITADEL_PROJECT_ID`,
+            `${flags.publicPrefix}ZITADEL_PUBLISHABLE_KEY`,
+          ];
+    for (const [file, expected] of [
+      [developmentEnv, { ...shared }],
+      [APP_ENV_FILE, { ...shared, ZITADEL_ENVIRONMENT: "development" }],
+    ] as const) {
+      const keys = await this.otherProjectKeys(file, expected, [
+        ...fresh,
+        ...(file === APP_ENV_FILE ? publicKeys : []),
+      ]);
+      if (keys.length > 0) {
+        throw refusalError(ENV_CONFLICT_REFUSAL, { file, keys: keys.join(", ") });
+      }
+    }
+  }
+
+  /**
+   * The keys an env file already sets to a value the new project's would
+   * replace: a known one to another value, a fresh one to any value.
+   *
+   * @param file - The env file, in the project's root.
+   * @param known - The keys whose new value is known before the project is made, and it.
+   * @param fresh - The keys the new project gives a value nothing can hold yet.
+   * @returns The keys, in the order the run writes them.
+   */
+  private async otherProjectKeys(
+    file: string,
+    known: Readonly<Record<string, string>>,
+    fresh: ReadonlyArray<string>,
+  ): Promise<string[]> {
+    const text = await File.of(join(this.folder.rootDir, file)).readIfExists();
+    if (text === undefined) {
+      return [];
+    }
+    const held = parseEnv(text);
+    return [...Object.keys(known), ...fresh].filter((key) => {
+      const value = held[key];
+      return value !== undefined && value !== "" && value !== known[key];
+    });
   }
 
   /**
@@ -359,7 +559,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
 
   /**
    * On a local server that hosts the platform, attaches the project to the
-   * local admin's team, as setup does, so the local console lists it and no
+   * local admin's team, as `project create` does, so the local console lists it and no
    * claim is left to do. It is best-effort: the project and its files are
    * already there, so a failure is a warning and the claim stays the way to
    * own it.

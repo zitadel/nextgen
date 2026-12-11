@@ -3,7 +3,7 @@ description: |
   Field to filter delegations by.
   - `user_id`: the user the client acts for. `equals`.
   - `client_id`: the client that acts. `equals`.
-  - `idp_id`: the `id_jag` identity provider connection whose issuer signed
+  - `idp_id`: the identity provider connection with an `id_jag` block whose issuer signed
     the assertion. `equals`.
   - `resource`: the API's identifier. `equals`.
   - `type`: `id_jag`. `equals`.

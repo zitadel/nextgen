@@ -9,7 +9,7 @@
   // Through `go-sources`, every task here is keyed on the Go toolchain and
   // target (`go version` and the effective `go env`), so the checks and the
   // service-free tests are cached. `build` is not: the binary stamps the Git
-  // HEAD and branch. Nor are the database lanes or generation (below).
+  // HEAD and branch. Nor are the postgres lane or generation (below).
   "tasks": {
     // No Go task reads the npm launcher (bin/) or its knip config: they are
     // lint:js's inputs, and this task and the Go checks and tests that keep
@@ -49,8 +49,7 @@
         "$TURBO_ROOT$/apps/cloud/go-import/**",
         "$TURBO_ROOT$/apps/console/index.html",
         "$TURBO_ROOT$/packages/api/scripts/docs-links.ts",
-        "$TURBO_ROOT$/apps/console/src/lib/docs.ts",
-        "$TURBO_ROOT$/apps/cli/src/lib/orca/patchers/rule/guidance.ts"
+        "$TURBO_ROOT$/apps/console/src/lib/docs.ts"
       ]
     },
     "openapi": {
@@ -178,19 +177,29 @@
     // (-count=1 in the script): the drift tests read files outside the module,
     // which turbo's key holds (`go-tests`). A hit prints its hash, not the
     // replayed -v log. The script's coverage profile is the output, so a hit
-    // restores it and CI uploads it.
+    // restores it and CI uploads it. Only its own: the database lanes write
+    // theirs beside it.
     "test:unit": {
       "outputLogs": "new-only",
-      "outputs": ["test-output/go/**"],
+      "outputs": ["test-output/go/unit.out"],
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"]
     },
-    // The database lanes talk to a database whose state no hash sees, so
-    // neither turbo's cache nor Go's (-count=1 in the scripts) may replay
-    // them. They see the Docker and test-database variables. Their inputs
-    // still matter: they decide when a change marks the lane affected, which
-    // selects it in CI (`--affected`).
+    // The postgres lane talks to a database whose state no hash sees, so
+    // neither turbo's cache nor Go's (-count=1 in the scripts) may replay it.
+    // It sees the Docker and test-database variables. Its inputs still
+    // matter: they decide when a change marks the lane affected, which
+    // selects it in CI (`--affected`). The SQLite lane is cached: each test
+    // process creates its database in a fresh temporary directory, so it
+    // reads no state outside what the hash sees.
+    // The postgres and SQLite lanes write a coverage profile of the code they
+    // reach (-coverpkg: the module's packages but the generated ogen API,
+    // which codecov.yml ignores and which would be 80% of the profile and of
+    // the instrumented compile). The list is `../api/...`: the module path
+    // would match go.work's other modules too, and lanes_test.go reads a
+    // `./` field as a tested package. Each passing run of this lane writes it
+    // anew.
     "test:postgres": {
       "cache": false,
       "dependsOn": ["go-sources", "go-tests"],
@@ -203,8 +212,11 @@
     "test": {
       "dependsOn": ["test:unit", "test:sqlite"]
     },
+    // A hit restores the lane's coverage profile (test:postgres says what it
+    // holds).
     "test:sqlite": {
       "outputLogs": "new-only",
+      "outputs": ["test-output/go/sqlite.out"],
       "dependsOn": ["go-sources", "go-tests"],
       "env": ["GOFLAGS", "CGO_ENABLED", "GOOS", "GOARCH"],
       "inputs": ["$TURBO_DEFAULT$", "!bin/**", "!knip.config.js"],

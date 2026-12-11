@@ -1,33 +1,33 @@
 ---
 title: Agent setup
-description: Install the Zitadel Agent Skills, drive the CLI with JSON envelopes, and prove sign-in in a browser.
+description: Connect a coding agent to Zitadel's MCP endpoint for its skills, drive the CLI with JSON envelopes, and prove sign-in in a browser.
 ---
 
-A coding agent can drive the Zitadel CLI end to end. It reads one JSON object per command, instead of prose hints, and proves the generated app in a browser. This page covers the skills to install, the JSON contract, and the browser proof.
+A coding agent can add Zitadel to an app end to end. It reads its instructions from skills that Zitadel's MCP endpoint serves, runs the Zitadel CLI for the steps that touch your files, reads one JSON object per command instead of prose hints, and proves the result in a browser. This page covers where the skills come from, the JSON contract, and the browser proof.
 
 Before an agent starts, it needs Node.js 24 or newer, a package manager and browser automation. [Quickstart](/docs/get-started/quickstart#prerequisites) shows how to check Node.js and the package manager. The browser automation is the agent's own tool, such as Playwright; the [UI proof](#stable-ui-proof) uses it.
 
-## Install the Agent Skills
+## Get the skills from the MCP endpoint
 
-The CLI ships [Agent Skills](https://agentskills.io) so a coding agent can
-drive it and the SDKs with guidance that matches the version you run: the
-`zitadel` router skill, the CLI skill, and the per-framework SDK and component
-skills. Add them to your project for any skills-compatible agent (Claude Code,
-Cursor, Copilot, Codex, and more):
+The Zitadel server answers the Model Context Protocol (MCP) at `/api/v1/mcp`, and serves [Agent Skills](https://agentskills.io) there beside its tools. The server's version decides what they say:
+
+- `zitadel-add-login` adds sign-up and sign-in to an app: it asks how your users sign in, creates the project with the CLI, wires the app with the SDK skill, deploys and checks the result.
+- `zitadel-sdk-<framework>`, such as `zitadel-sdk-next`, says how to add the SDK to an app in that framework.
+- `zitadel-project` says how to work with a project through the endpoint's tools.
+
+Add Zitadel's cloud endpoint, `https://preview.zitadel.com/api/v1/mcp`, to your agent and sign in with your Zitadel account when the client asks. Agents that read MCP's Skills extension, such as Claude Code and VS Code, offer the skills with the server's tools. [Connect an AI agent](/docs/guides/connect-an-agent#connect-as-yourself) shows how. A [local server](/docs/guides/local-runtime) signs no one in this way, so with one, install the skills from the repository as below; once `project create` has run, the `.mcp.json` it writes connects the agent to the local endpoint.
+
+For an agent that reads skills from files instead, install them from the repository:
 
 ```sh
-npx @zitadel/cli@latest skills add
+npx skills add zitadel/nextgen --full-depth
 ```
 
-They land in `.agents/skills/`, and in `.claude/skills/` for Claude Code. Run it
-again after updating the CLI to keep them in step. To install them from the
-repository's `main` instead, run `npx skills add zitadel/nextgen --full-depth`.
-
-An agent connected to the server's MCP endpoint gets skills from the server too: `zitadel-project` says how to work with the project through the endpoint's tools, and `zitadel-sdk-<framework>` (such as `zitadel-sdk-next`) how to add sign-in to an app in that framework. Agents that read MCP's Skills extension, such as Claude Code and VS Code, offer it with the server's other tools; the server's version decides what it says.
+They land in `.agents/skills/`, and in `.claude/skills/` for Claude Code: the `zitadel` router skill, the CLI skill, and the per-framework SDK and component skills.
 
 ## Ask your agent
 
-With the skills installed, ask in plain words. Each ask below is one the CLI can carry out today; the linked guide shows the commands the agent runs, so you can check its work or run them yourself.
+With the skills in reach, ask in plain words. Each ask below is one the agent can carry out today; the linked guide shows the commands it runs, so you can check its work or run them yourself.
 
 | Ask | Guide |
 | --- | --- |
@@ -46,9 +46,11 @@ With the skills installed, ask in plain words. Each ask below is one the CLI can
 
 A change to sign-in is a file under `.zitadel/`, so it reaches users only when it is deployed. Ask the agent to show you `deploy --dry-run` and to commit the change before it deploys; the diff is your review.
 
-## Connect an agent through MCP
+## Keep the secret out of the conversation
 
-`setup` also writes `.mcp.json`, which connects Claude Code and the Copilot agent in VS Code to the server's MCP endpoint. There, each API operation is a tool, for an agent that works without a shell. [Connect an AI agent](/docs/guides/connect-an-agent) explains the file and how to connect other clients.
+`project create` writes the project secret into `.zitadel/secret`, `.env.development.local` and `.env.local`, and answers with the project's ID only. The CLI and the app read the secret from those files, so the agent never needs to see it. `zitadel-add-login` tells the agent to create the project with the CLI, not with a tool of the MCP endpoint, whose answer would carry the secret.
+
+`project create` also writes `.mcp.json`, which connects Claude Code and the Copilot agent in VS Code to the endpoint with the project secret, read from those files. [Connect an AI agent](/docs/guides/connect-an-agent) explains the file.
 
 ## Invocation contract
 
@@ -64,7 +66,7 @@ When operating outside the current directory, also pass:
 --cwd <path>
 ```
 
-The CLI prints one parseable JSON object on stdout, the envelope. Installer, audit, and package-manager progress goes to stderr. Capture stdout and stderr separately when scripting, into files outside the app directory: setup scaffolds a new app only into an empty directory. The contract covers the Zitadel commands. The built-in `help`, `version`, and `commands` print no envelope.
+The CLI prints one parseable JSON object on stdout, the envelope. Installer, audit, and package-manager progress goes to stderr. Capture stdout and stderr separately when scripting, into files outside the app directory. The contract covers the Zitadel commands. The built-in `help`, `version`, and `commands` print no envelope.
 
 ## Envelope shape
 
@@ -83,30 +85,36 @@ Each command in the prompt below reports its outcome in the envelope:
 
 - `doctor`: `data.ok` is `true` when every check passed. A failed check returns an `error` envelope instead, and its `next_commands` name the fix.
 - `start`: `data.urls.api` and `data.urls.console` are the server's URLs. `start` returns no console sign-in link.
-- `setup`: `status` is `ok`, `data.project.project_id` is the project ID, `data.files_written` lists the files setup wrote, and `next_commands` holds the next steps. Setup does not return the project secret: it is in `.env.local` as `ZITADEL_PROJECT_SECRET` ([Quickstart](/docs/get-started/quickstart#where-the-project-id-and-secret-are)).
+- `project create`: `status` is `ok`, `data.project_id` is the project ID, `data.files` lists the files it wrote, and `next_commands` holds the next steps. It does not return the project secret: that is in `.env.local` as `ZITADEL_PROJECT_SECRET` ([Quickstart](/docs/get-started/quickstart#where-the-project-id-and-secret-are)). On a local server, `data.team_id` names the local admin's team the project was attached to.
+- `deploy`: `status` is `ok` once the login configuration is live; until then the project refuses every sign-in.
 - `console`: `data.sign_in_url` is the one-time link.
 
 ## Agent prompt
 
 ```text
-Create a new, empty local app directory with a lowercase name, such as my-app, and run these in it:
+Create a Next.js app with npx create-next-app@latest my-app --yes, and run these in my-app:
 
 1. npx @zitadel/cli@latest doctor --non-interactive --json
 2. npx @zitadel/cli@latest start --non-interactive --json
-3. npx @zitadel/cli@latest setup --framework next --server local --non-interactive --json
-4. npm run dev
+3. npx @zitadel/cli@latest project create --origin http://localhost:3000 --public-prefix NEXT_PUBLIC_ --server local --non-interactive --json
+4. npx @zitadel/cli@latest deploy --message "Default configuration" --non-interactive --json
 
-Use the available browser automation to open the generated app. Register a unique user, verify the signed-in profile state, log out, log back in with the same user, and finish on the signed-in page.
+Then follow the zitadel-sdk-next skill to add the SDK, a sign-in and sign-up page, a protected
+page and sign-out. Never open or print .zitadel/secret or the .env files: use the variable names.
+Run npm run dev.
+
+Use the available browser automation to open the app. Register a unique user, verify the signed-in
+profile state, log out, log back in with the same user, and finish on the signed-in page.
 
 To reach the management console, run
 npx @zitadel/cli@latest console --non-interactive --json and open data.sign_in_url
 right away. Each link signs in the local admin once and expires after a minute, so
-get a new one per visit. The link step 2 returns usually expires before setup finishes.
+get a new one per visit.
 
-Summarize commands run, JSON statuses, files changed, browser steps completed, and any setup or UI friction.
+Summarize commands run, JSON statuses, files changed, browser steps completed, and any friction.
 ```
 
-The run worked when `setup` returned `status: ok` and the browser loop ends on the signed-in page, with the profile showing the user you registered.
+The run worked when `project create` and `deploy` returned `status: ok` and the browser loop ends on the signed-in page, with the profile showing the user you registered.
 
 To keep that proof as a test in the app, write it with `@zitadel/testing`, which boots its own Zitadel server and seeds the users ([Test your app's sign-in](/docs/guides/test-your-app)).
 
@@ -121,4 +129,4 @@ The hooks are `data-testid` values. Useful ones include:
 - `zitadel-action-submit` (the submit button element)
 - `zitadel-action-submit-button` (the native button inside it)
 
-For sign-out, the generated profile page renders `<zitadel-session>`: target `[data-testid="zitadel-session-logout"]`. An app that renders `<zitadel-logout>` instead, as the React, Vue, Solid, Svelte, and Qwik manual samples do, has no test id there: click its "Open user menu" button, then target the `.signout-btn` button.
+For sign-out, an app that renders `<zitadel-session>` exposes `[data-testid="zitadel-session-logout"]`. An app that renders `<zitadel-logout>` instead, as the React, Vue, Solid, Svelte, and Qwik samples do, has no test id there: click its "Open user menu" button, then target the `.signout-btn` button.

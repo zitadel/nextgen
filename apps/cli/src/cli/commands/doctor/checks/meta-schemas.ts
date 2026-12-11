@@ -18,7 +18,7 @@ type MetaSchemaDrift = {
 
 /**
  * Verifies the editor meta-schemas in `.zitadel/meta/` match this CLI. Only
- * `setup` writes them, so a project set up by an older CLI lacks the dialects
+ * `project create` writes them, so a project set up by an older CLI lacks the dialects
  * added since and holds the ones that changed in their old version: a file's
  * `$schema` points at nothing, or editors and agents read outdated rules.
  *

@@ -20,6 +20,8 @@
 > [ADR 095](095-personal-access-tokens.md),
 > [ADR 097](097-authentication-requirements.md)
 
+> **Amendment (2026-12-11, proposed):** [ADR 099](099-roles-at-every-level.md): a deployment without a root account has no platform admins and nobody stands in for one (§4).
+
 ## Context
 
 Three facts on main (f54bf368) shape this decision.
@@ -47,7 +49,7 @@ whether that email was verified, and the match does not exclude the root
 account. The token is the matched user's, with read scopes only, and it
 reaches the platform admin path (`PlatformOperatorEligible` needs only a user homed
 in the platform project). A platform admin signed in through Claude reads every
-customer project today.
+customer project, as they do in the Console, and that stays so (§5).
 
 The owner decided on 2026-12-11:
 
@@ -57,7 +59,10 @@ The owner decided on 2026-12-11:
 - The bootstrapped **root account is separate** from platform admins.
 - **No connection grants roles automatically**: not Claude, not any other
   source. Whatever a connection creates, links or grants is a setting someone
-  turned on.
+  turned on. A connection does not take roles away either: a platform admin
+  acting through Claude is still a platform admin.
+- What needs more than the role, such as a write from Claude, asks for a
+  **decision** (approvals, the decision API), not a connection setting.
 
 ## Decision
 
@@ -77,7 +82,7 @@ The owner decided on 2026-12-11:
 admin* everywhere: the catalog relation `platform.operator` becomes
 `platform.admin`, the authorization path `platform_operator` becomes
 `platform_admin`, and the code's operator names follow (`PlatformOperatorEligible`,
-`operatorNamed()` and the rest) when step 3 lands. It is not the `admin` role on
+`operatorNamed()` and the rest) when step 2 lands. It is not the `admin` role on
 the platform project: that role is granted like any project role and reaches
 no other project (ADR 053 §9). Its closure to `project.admin` on every project
 and the resolver's path are unchanged.
@@ -213,7 +218,6 @@ below reuse its names where they overlap.
 | `provisioning.creation` | `disabled`, `enabled` | JIT: when no user in any status holds the asserted email or the connection's link, create a self-owned platform user (ADR 024) with that email, linked to the connection. Capped per connection per day; reaching the cap is an event. |
 | `link_existing` | `none`, `by_email` | `by_email` links an existing user whose email matches. It waits for a verified-email state on users, which main does not have; until then only `none` is offered. |
 | `inactive_users` | `refuse` | A deactivated matched or linked user is refused, never replaced by a second user. Reactivation through a connection waits until a connection can deactivate (deprovisioning), and then reactivates only what that connection deactivated. |
-| `platform_admin_reach` | `false`, `true` | Whether a token the connection issues reaches the platform admin path. Off: the token is the user's, without `PlatformProjectID`, so it reaches only what the user holds on each project. |
 | `mappings` | none | §6. |
 
 - **A link is (issuer, `sub`).** A revision that changes the issuer drops the
@@ -231,6 +235,12 @@ below reuse its names where they overlap.
   link; the email is no longer the key.
 - **Today's email match stays** for users who are not linked: read-only, as
   that user, and no mapped roles.
+- **A token is its user's, whole.** A token the connection issues reaches
+  what its user reaches, the platform admin path included, within the
+  token's scopes. A connection has no setting that narrows a role its user
+  holds: whether someone may act as a platform admin through Claude is
+  decided by who is a platform admin (§3), and what an action through Claude
+  needs beyond the role is decided per call (§7).
 
 ### 6. Mappings
 
@@ -258,41 +268,38 @@ below reuse its names where they overlap.
 
 ### 7. Writes from Claude
 
-Tokens from an `id_jag` assertion stay read-only until approvals ship
-(decided 2026-12-10). Nothing here changes that.
+Tokens from an `id_jag` assertion stay read-only until the decision API
+(approvals) is on main (decided 2026-12-10). Then a call through Claude that
+needs more than a read asks for a decision: the person approves it in their
+own session, and the call goes through once. That, not a connection setting,
+is where an action through Claude that is riskier than its role is bounded.
 
 ## Order of work
 
 Each step leaves the system no less safe on its own, so the guards land
 before the powers they bound. Reviewed by Fable on 2026-12-11.
 
-1. **Connections grant nothing by default.** `platform_admin_reach` on the
-   connection, off; `platform.read` out of assertion scopes. The smallest
-   change, and it closes the only exposure live today. A revision revokes
-   the connection's delegations, so flipping the switch ends live tokens.
-   Turning it on for Zitadel's own Claude connection is how its platform admins
-   see every project through Claude.
-2. **Protect the root account.** `platform.root_user_id` and its checks; the
+1. **Protect the root account.** `platform.root_user_id` and its checks; the
    chokepoints of §2 with their contract test; the root session check; no
    recovery flow for root; root sign-in events; `seed --reset-root`; the
    bootstrap document drops its team; connections never match root. Root
    keeps its `config` platform admin row and `operatorNamed()` is unchanged until
-   step 4.
-3. **Platform admins through the API.** `getPlatform`, the platform admin list and
-   writes, the own-session class with the one-hop operations, `platform_root`
-   in the events enum, the Console page and CLI commands, and the rename
+   step 3.
+2. **Platform admins through the API.** `getPlatform`, the platform admin list and
+   writes, the own-session class with the one-hop operations, `platform.read`
+   kept out of assertion scopes, `platform_root` in the events enum, the Console page and CLI commands, and the rename
    from operator to platform admin in the catalog, events and code.
-4. **Configuration stops granting platform admins.** Once step 3 is usable: remove
+3. **Configuration stops granting platform admins.** Once step 2 is usable: remove
    `platform.operators` and its reconcile, switch `operatorNamed()`, revoke
    the `config` rows (reset).
-5. **JIT and links.** `provisioning.creation` off by default with its cap,
+4. **JIT and links.** `provisioning.creation` off by default with its cap,
    `inactive_users`, links as (issuer, `sub`), self-link, domain
    reservation.
-6. **Mappings.** Membership expiry and grantor columns first, then rules,
+5. **Mappings.** Membership expiry and grantor columns first, then rules,
    the team checks at both ends, and their events.
-7. **Later.** `link_existing: by_email` once users have a verified-email
+6. **Later.** `link_existing: by_email` once users have a verified-email
    state; group rules once the issuer sends groups; reactivation with
-   deprovisioning; writes from Claude with approvals; passkey-only root
+   deprovisioning; writes from Claude through the decision API (§7); passkey-only root
    sign-in; ADR 097's step-up for the own-session class.
 
 ## Consequences
@@ -302,8 +309,6 @@ before the powers they bound. Reviewed by Fable on 2026-12-11.
 - Who runs a deployment is an API answer with a history of who granted whom.
 - No platform admin can become the root account, and the root account is the
   way back when every admin is lost.
-- An outside issuer cannot read every customer project unless someone chose
-  that, visibly, on its connection.
 - JIT and mapping cannot hand an existing account roles on an email match.
 
 ### Negative / Risks
@@ -315,10 +320,11 @@ before the powers they bound. Reviewed by Fable on 2026-12-11.
 - The chokepoint list must grow with every new way to change a user; the
   contract test is what keeps it honest.
 - Removing a platform admin does not undo what they did.
-- With `platform_admin_reach` on, whoever holds the issuer's signing keys, or
-  administers its organization, reads every customer project's users through
-  a matched platform admin. The switch's event is in the platform project only;
-  customers see platform admin reads no more than they do today (ADR 075 §5).
+- Whoever holds the issuer's signing keys, or administers its organization,
+  reads every customer project through a matched platform admin, read-only.
+  Links by (issuer, `sub`) and the reserved domains (§5) narrow who can be
+  matched; the decision API (§7) bounds anything beyond a read. Customers see
+  platform admin reads no more than they do today (ADR 075 §5).
 - A JIT account outlives the person's membership of the issuer's
   organization: mapped memberships expire, but the account, its own
   credentials and what others granted it stay until someone deactivates it.
@@ -352,6 +358,15 @@ used for every staff change.
 
 Whoever administers the issuer's organization would decide who runs the
 deployment, outside Zitadel's own events.
+
+### A connection switch for platform admin reach
+
+A `platform_admin_reach` setting on the connection, off by default, would
+have kept a platform admin's token from Claude to the projects their own
+roles cover (proposed as step 1, withdrawn the same day). It takes away a
+role the person holds, so a platform admin is not one through Claude, and it
+bounds the wrong thing: who may be a platform admin is §3's question, and
+an action riskier than its role is the decision API's (§7).
 
 ### Mapping on an email match
 

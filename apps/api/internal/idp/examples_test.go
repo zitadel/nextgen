@@ -19,9 +19,9 @@ import (
 // An example connection is the first thing a reader copies, and the OpenAPI
 // lint checks it only against the mirror the spec exposes. This runs every
 // connection document in the idps endpoint examples through what a create
-// runs: the connection schema, then the engine's parse, or for an id_jag
-// connection, which signs nobody in, its own. An example the server would
-// refuse fails here instead of shipping.
+// runs: the connection schema, then the parse of each block it has, the
+// engine's for `oidc` and the grant's for `id_jag`. An example the server
+// would refuse fails here instead of shipping.
 func TestIDPEndpointExamplesAreAccepted(t *testing.T) {
 	validator, err := domain.NewSchemaValidator("https://example.com/api/schemas")
 	require.NoError(t, err)
@@ -54,14 +54,15 @@ func TestIDPEndpointExamplesAreAccepted(t *testing.T) {
 			require.NoError(t, schema.Validate(connection.document), "the connection schema refuses an example")
 			body, err := json.Marshal(connection.document)
 			require.NoError(t, err)
-			if connection.document["protocol"] == domain.IDPProtocolIDJAG {
+			if _, ok := connection.document["id_jag"]; ok {
 				parsed, err := domain.ParseIDJAGConnection("", body)
 				require.NoError(t, err, "the grant refuses an example")
 				require.NotNil(t, parsed)
-				return
 			}
-			_, err = idp.ParseConnection("", body)
-			require.NoError(t, err, "the engine refuses an example")
+			if _, ok := connection.document["oidc"]; ok {
+				_, err = idp.ParseConnection("", body)
+				require.NoError(t, err, "the engine refuses an example")
+			}
 		})
 	}
 }
@@ -72,15 +73,16 @@ type example struct {
 }
 
 // collectConnections appends every connection document under doc: an object
-// carrying slug, protocol, and display_name. Each is named by its file and
-// slug, so a failure names both.
+// carrying slug and display_name, and protocol or id_jag. Each is named by
+// its file and slug, so a failure names both.
 func collectConnections(path string, doc any, into []example) []example {
 	switch v := doc.(type) {
 	case map[string]any:
 		_, hasSlug := v["slug"]
 		_, hasProtocol := v["protocol"]
+		_, hasIDJAG := v["id_jag"]
 		_, hasDisplayName := v["display_name"]
-		if hasSlug && hasProtocol && hasDisplayName {
+		if hasSlug && (hasProtocol || hasIDJAG) && hasDisplayName {
 			// A round trip through JSON gives the validator the types it
 			// expects, the same as a decoded request body.
 			raw, _ := json.Marshal(v)

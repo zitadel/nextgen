@@ -7,7 +7,7 @@ import { addon } from "@/addon";
  * Go server embeds included, has none that takes them, so they go nowhere.
  */
 type Events = {
-  copied_command: { page: "projects"; snippet: "setup" };
+  copied_command: { page: "projects"; snippet: "project_create" };
   // Root ADR 086 §9. Never the token, the link, the metadata or the
   // invitation's id: the journey id is random and names no resource.
   invitation_created: InvitationEvent;

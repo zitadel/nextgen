@@ -14,21 +14,21 @@ const files = sessions
 
 const body = `# Zitadel (developer preview)
 
-> Your login in one minute. Zitadel is open-source auth for users, services, and AI agents that lives in the app's repo: one terminal session gives an app a local Zitadel with login, registration, and profile pages, and the user model, the login flow, and the styling are files in the repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
+> Your login in one minute. Zitadel is open-source auth for users, services, and AI agents that lives in the app's repo: one terminal session gives an app a local Zitadel and a project, the app's SDK renders the login, registration, and profile pages, and the user model, the login flow, and the styling are files in the repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
 
-Run it locally with the published CLI (Node.js 24 or newer), in a new folder for a Next.js app. Every Zitadel command takes \`--non-interactive --json\` and prints one JSON envelope on stdout:
+Run it locally with the published CLI (Node.js 24 or newer), in a new Next.js app. Every Zitadel command takes \`--non-interactive --json\` and prints one JSON envelope on stdout:
 
 \`\`\`sh
 ${[folderCommand, ...commands].join("\n")}
 \`\`\`
 
-\`start\` runs Zitadel on the machine; users, passwords and sessions live there, not in the app. \`setup\` writes these files into the app, and \`npm run dev\` serves the login:
+\`start\` runs Zitadel on the machine; users, passwords and sessions live there, not in the app. \`project create\` creates the project for the app's URL and writes these files into the app, and \`deploy\` makes its login configuration live:
 
 ${files}
 
 To change the user model or the login flow, edit those files and commit \`.zitadel/\` (a release records the commit it was built from, and the commit's subject is its message), then publish the change: \`${dryRunCommand}\` shows what changes, \`${deployCommand}\` makes it live. To match a brand, set the login's \`--zl-*\` design tokens on \`zitadel-login\` in the app's own stylesheet, and restyle its card, fields and buttons with \`::part()\`.
 
-Install the Zitadel skills into a skills-compatible agent: \`${skillsCommand}\`.
+The CLI adds no code to the app. To add the login, follow the SDK page for the framework, or have an agent do it with the \`zitadel-add-login\` skill: a Zitadel server's MCP endpoint (\`/api/v1/mcp\`) serves it with the SDK skills, and \`${skillsCommand}\` installs the same skills into a skills-compatible agent. \`npm run dev\` then serves the login.
 
 ## Not supported yet
 
@@ -40,7 +40,8 @@ Install the Zitadel skills into a skills-compatible agent: \`${skillsCommand}\`.
 - [Docs index](/docs/llms.txt): every page of the docs, with its Markdown URL
 - [Full docs](/docs/llms-full.txt): every page except the API operations, in one file
 - [Quickstart](/docs/get-started/quickstart.md): from an empty folder to working local auth
-- [Agent setup](/docs/get-started/agents.md): the CLI's JSON contract and the browser proof
+- [Agent setup](/docs/get-started/agents.md): the skills over MCP, the CLI's JSON contract and the browser proof
+- [SDKs](/docs/sdks.md): add the login to an app, one page per framework
 - [Flows and schemas](/docs/concepts/flows-and-schemas.md): how login flows, user schemas and the generated UI relate
 - [Edit the login flow](/docs/guides/edit-login-flow.md): change what the login asks for and which flow an app runs
 - [Deploy](/docs/guides/deploy.md): edit the local configuration, preview it and deploy it as a release

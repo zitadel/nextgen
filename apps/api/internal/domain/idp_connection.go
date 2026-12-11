@@ -67,6 +67,9 @@ func ParseIDPConnectionDocument(document []byte) (IDPConnectionDocument, error) 
 // fields that next changes against stored (see ErrIDPConnectionFieldImmutable),
 // in the order protocol, subject_claim, oidc.issuer, id_jag.issuer. An absent subject_claim
 // counts as "sub", because the engine resolves it to that claim (internal/idp).
+// protocol is fixed, absent included: a connection signs people in, or not,
+// for its whole life, so no identity link loses its provider. The `id_jag`
+// block may come and go, but while it stays its issuer is fixed.
 func IDPConnectionImmutableFieldsChanged(stored, next []byte) ([]string, error) {
 	before, err := ParseIDPConnectionDocument(stored)
 	if err != nil {
@@ -86,6 +89,9 @@ func IDPConnectionImmutableFieldsChanged(stored, next []byte) ([]string, error) 
 		{"oidc.issuer", before.OIDC.Issuer, after.OIDC.Issuer},
 		{"id_jag.issuer", before.IDJAG.Issuer, after.IDJAG.Issuer},
 	} {
+		if field.path == "id_jag.issuer" && (field.before == nil || field.after == nil) {
+			continue
+		}
 		if !sameString(field.before, field.after) {
 			changed = append(changed, field.path)
 		}
