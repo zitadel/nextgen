@@ -18,6 +18,9 @@
  * - `PUT    /users/me/password` — `updateMyPassword`
  * - `GET    /users/me/identity_links` — `listMyIdentityLinks`
  * - `DELETE /users/me/identity_links/{id}` — `deleteMyIdentityLink`
+ * - `GET    /users/me/consents`      — `listMyConsents`
+ * - `DELETE /users/me/consents`      — `revokeMyConsents`
+ * - `DELETE /users/me/consents/{id}` — `revokeMyConsent`
  *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
@@ -44,8 +47,11 @@ import {
   getMySessionCsrfToken,
   getMyUser,
   getMyUserSchema,
+  listMyConsents,
   listMyIdentityLinks,
   listMySessions,
+  revokeMyConsent,
+  revokeMyConsents,
   revokeMySession,
   revokeSession as revokeSessionById,
   submitFlowStep,
@@ -62,6 +68,7 @@ import type {
   GetMySession200,
   GetMyUser200,
   GetMyUserSchema200,
+  ListMyConsents200ConsentsItem,
   ListMyIdentityLinks200IdentityLinksItem,
   ListMySessions200SessionsItem,
   SubmitFlowStepBody,
@@ -423,4 +430,68 @@ export async function unlinkIdentity(
       throw error;
     }
   }
+}
+
+/**
+ * Reads every consent the signed-in user gave an app (`GET /users/me/consents`), the last
+ * answered first.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options each request is sent with.
+ * @returns The consents.
+ * @throws ApiError when the server refuses a read.
+ */
+export async function listConsents(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<ListMyConsents200ConsentsItem[]> {
+  return readAllPages(async (pageToken) => {
+    const params = { ...projectParams(projectId), page_token: pageToken };
+    const page = await listMyConsents(client, params, init);
+    return { items: page.consents, next: page.next_page_token };
+  });
+}
+
+/**
+ * Revokes one consent and ends its app's refresh tokens
+ * (`DELETE /users/me/consents/{consent_id}`). A consent that is already gone resolves.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param consentId - The consent to revoke.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the server refuses for any other reason.
+ */
+export async function revokeConsent(
+  client: ZitadelClient,
+  projectId: string,
+  consentId: string,
+  init: RequestInit,
+): Promise<void> {
+  try {
+    await revokeMyConsent(client, consentId, projectParams(projectId), init);
+  } catch (error) {
+    if (apiErrorCode(error) !== "consent.not_found") {
+      throw error;
+    }
+  }
+}
+
+/**
+ * Disconnects every app at once: revokes all consents and ends every refresh token any client
+ * holds for the user (`DELETE /users/me/consents`).
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the server refuses.
+ */
+export async function revokeAllConsents(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<void> {
+  await revokeMyConsents(client, projectParams(projectId), init);
 }

@@ -7151,6 +7151,31 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/account/connected-apps.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "connectedAppsSection",
+          "type": {
+            "text": "AccountSection<readonly ListMyConsents200ConsentsItem[]>"
+          },
+          "default": "{ id: \"connected-apps\", title: \"Connected apps\", emptyMessage: \"No apps are connected.\", styles: css` ${listStyles} .connected-apps { display: flex; flex-direction: column; align-items: flex-start; gap: ${t.spacing[\"4\"]}; } .connected-apps > .account-list { align-self: stretch; } `, load(context) { return context.read((client, init) => { return listConsents(client, context.projectId, init); }); }, isEmpty(consents) { return consents.length === 0; }, render(consents, context) { return html` <div class=\"connected-apps\"> <ul class=\"account-list\"> ${consents.map((consent) => { return renderConsent(consent, context); })} </ul> ${renderConfirmed(context, { key: ALL, label: \"Revoke all\", question: \"Disconnect every app? Each one has to sign you in again.\", run: () => { void context.write((client, init) => { return revokeAllConsents(client, context.projectId, init); }); }, })} </div> `; }, }",
+          "description": "The apps the signed-in user let act for them."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "connectedAppsSection",
+          "declaration": {
+            "name": "connectedAppsSection",
+            "module": "src/orchestrator/account/connected-apps.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/account/errors.ts",
       "declarations": [
         {
@@ -7396,7 +7421,7 @@
           "type": {
             "text": "readonly AccountSection[]"
           },
-          "default": "[ profileSection, sessionsSection, passwordSection, linkedAccountsSection, ]",
+          "default": "[ profileSection, sessionsSection, passwordSection, linkedAccountsSection, connectedAppsSection, ]",
           "description": "The sections of `<zitadel-account>`, in the order the navigation lists them. The first one is\nshown until the visitor picks another. With none, the element shows who is signed in and nothing\nelse."
         }
       ],
@@ -7951,6 +7976,112 @@
             }
           ],
           "description": "Removes one provider account from the signed-in user\n(`DELETE /users/me/identity_links/{link_id}`). A link that is already gone resolves."
+        },
+        {
+          "kind": "function",
+          "name": "listConsents",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options each request is sent with."
+            }
+          ],
+          "description": "Reads every consent the signed-in user gave an app (`GET /users/me/consents`), the last\nanswered first."
+        },
+        {
+          "kind": "function",
+          "name": "revokeConsent",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "consentId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The consent to revoke."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Revokes one consent and ends its app's refresh tokens\n(`DELETE /users/me/consents/{consent_id}`). A consent that is already gone resolves."
+        },
+        {
+          "kind": "function",
+          "name": "revokeAllConsents",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Disconnects every app at once: revokes all consents and ends every refresh token any client\nholds for the user (`DELETE /users/me/consents`)."
         }
       ],
       "exports": [
@@ -8087,6 +8218,30 @@
           "name": "unlinkIdentity",
           "declaration": {
             "name": "unlinkIdentity",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "listConsents",
+          "declaration": {
+            "name": "listConsents",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "revokeConsent",
+          "declaration": {
+            "name": "revokeConsent",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "revokeAllConsents",
+          "declaration": {
+            "name": "revokeAllConsents",
             "module": "src/orchestrator/api-client.ts"
           }
         }

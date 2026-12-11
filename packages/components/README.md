@@ -394,6 +394,8 @@ The sections, by id:
 - `linked-accounts`: the identity provider accounts linked to the user, each
   with an Unlink button that asks first. The user's only way to sign in cannot
   be unlinked.
+- `connected-apps`: the apps the user consented to and the scopes each was
+  granted, with buttons that revoke one or all of them. Both ask first.
 
 Set `section` to the id of one section to show only that one, without the
 navigation. The element takes `project`, `variant`, `theme` and

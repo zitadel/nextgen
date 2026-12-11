@@ -54,6 +54,21 @@ const accountHandlers = [
       metadata: {},
     });
   }),
+  http.get("*/users/me/consents", () => {
+    return HttpResponse.json({
+      consents: [
+        {
+          id: "consent_story",
+          client_id: "https://notes.example.com/client.json",
+          scopes: ["openid", "profile", "user.read"],
+          declined_scopes: [],
+          created_at: "2026-11-20T10:00:00Z",
+          updated_at: "2026-11-20T10:00:00Z",
+          expires_at: "2027-02-18T10:00:00Z",
+        },
+      ],
+    });
+  }),
   http.get("*/users/me/identity_links", () => {
     return HttpResponse.json({
       identity_links: [
@@ -128,4 +143,9 @@ export const Password: Story = {
 /** The linked accounts section on its own. */
 export const LinkedAccounts: Story = {
   render: () => html`<zitadel-account variant="page" section="linked-accounts"></zitadel-account>`,
+};
+
+/** The connected apps section on its own. */
+export const ConnectedApps: Story = {
+  render: () => html`<zitadel-account variant="page" section="connected-apps"></zitadel-account>`,
 };
