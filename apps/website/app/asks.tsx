@@ -38,7 +38,7 @@ function Panel({ ask }: { ask: (typeof ASKS)[number] }) {
     <div className="flex min-w-0 flex-col">
       <div
         className={`relative rounded-[1.25rem] border border-border-primary bg-tint/[0.02] px-3 pt-5 sm:px-8 sm:pt-6 ${
-          done ? "pb-12 sm:pb-14" : "pb-6 sm:pb-8"
+          done ? "pb-20 sm:pb-16" : "pb-6 sm:pb-8"
         }`}
       >
         <p className="flex font-mono text-text-primary text-xs leading-5 md:text-[0.8125rem]">
@@ -58,7 +58,7 @@ function Panel({ ask }: { ask: (typeof ASKS)[number] }) {
         {done && (
           <div
             aria-hidden="true"
-            className="absolute right-4 -bottom-6 max-w-[calc(100%-2rem)] sm:right-8"
+            className="absolute right-3 -bottom-8 max-w-[calc(100%-1.5rem)] sm:right-8"
           >
             {done}
           </div>

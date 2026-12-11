@@ -1,5 +1,5 @@
 import { featurePath } from "./platform";
-import { keyword } from "./zitadel-does";
+import { keyword, SEARCHED } from "./zitadel-does";
 
 // The front page's keywords (zitadel-does.ts' chips): the words a developer
 // searches for, ID-JAG, OIDC, FGA, set as small pills in code type, as the
@@ -10,7 +10,10 @@ import { keyword } from "./zitadel-does";
 const PILL =
   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-[0.6875rem] leading-4";
 
-/** One keyword as a pill: a link where its part has a page, dashed where it is planned. */
+/**
+ * One keyword as a pill: a link where its part has a page, brighter where
+ * it is a most-searched word, dashed where it is planned.
+ */
 export function Keyword({ name }: { name: string }) {
   const { part } = keyword(name);
   if (part.planned) {
@@ -23,19 +26,20 @@ export function Keyword({ name }: { name: string }) {
       </span>
     );
   }
+  const ink = SEARCHED.has(name)
+    ? "border-border-secondary bg-tint/[0.08] font-medium text-text-primary"
+    : "border-window-border bg-window text-text-secondary";
   if (part.page) {
     return (
       <a
         href={featurePath(part.page)}
-        className={`${PILL} border-window-border bg-window text-text-secondary transition-colors hover:border-border-secondary hover:text-text-primary`}
+        className={`${PILL} ${ink} transition-colors hover:border-text-muted hover:text-text-primary`}
       >
         {name}
       </a>
     );
   }
-  return (
-    <span className={`${PILL} border-window-border bg-window text-text-secondary`}>{name}</span>
-  );
+  return <span className={`${PILL} ${ink}`}>{name}</span>;
 }
 
 /** Keywords in a row that wraps, as a list. */

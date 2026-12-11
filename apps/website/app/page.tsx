@@ -270,7 +270,7 @@ export default function Home() {
         <Part
           id="what-zitadel-does"
           title="Everything in one project."
-          line="Zitadel trusts your connections, and your applications trust Zitadel. Your agent sets up each part and keeps it in order."
+          line="Your customers' identity providers come in, your apps and agents sign in through it, and your agent keeps every part in order."
           wide
           divider={<Divider number="03" tag="What Zitadel does" shape="slats" />}
         >

@@ -203,6 +203,21 @@ export const ZITADEL_DOES: readonly PartGroup[] = [
   },
 ];
 
+/**
+ * The keywords developers search for most, set brighter wherever the front
+ * page shows them, so a skimming eye lands on them first (Fable's review,
+ * 2026-12-11).
+ */
+export const SEARCHED: ReadonlySet<string> = new Set([
+  "Passkeys",
+  "OIDC",
+  "ID-JAG",
+  "OAuth 2.1",
+  "MCP authorization",
+  "MCP server",
+  "FGA",
+]);
+
 /** A keyword the front page shows: the part it names, and whether it is built. */
 export type Keyword = { name: string; part: Part };
 

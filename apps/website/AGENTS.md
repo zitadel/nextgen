@@ -45,8 +45,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   and one quiet line with the existing-project connection link; on the right the agent session,
   `app/agent-session.tsx`, on the fan; under both, the MCP clients it works
   with as words); 01 Ask your agent (the session's five asks, each at the
-  moment it worked, `app/asks.tsx`); 02 You stay in control (four done
-  states with their receipts, `app/in-control.tsx`); 03 What Zitadel does
+  moment it worked, `app/asks.tsx`); 02 You stay in control (one window
+  of receipts, a row per done state, `app/in-control.tsx`); 03 What Zitadel does
   (the map of trust, `app/trust-map.tsx`, over a card of keywords per group,
   `app/keyword-index.tsx`); 04 Pricing (`app/pricing.ts`); 05 For your agent
   (the MCP server with its skills, `/llms.txt`, the docs, `/pricing.md`); and a

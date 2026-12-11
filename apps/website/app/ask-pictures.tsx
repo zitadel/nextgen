@@ -1,15 +1,16 @@
+import type { ReactNode } from "react";
 import { Avatar, DoneCard, Tick } from "./done";
 import { ENTRY_SCREENS, loginWithAcmeSso } from "./showcase/sessions";
 import { CARD, LoginStill } from "./stills";
 import { Window } from "./window";
 
 // What each of the five asks (asks.tsx) ends in, as stills on the sample
-// product Shop (session.ts): the login your agent added, a user's consent
-// as they allowed it, the answer in your chat, a customer's sign-in and a
-// partner portal signed in. Each caught at the moment it worked (the
-// founder, 2026-12-11). The logins are the login's own atoms
-// (showcase/login-preview.tsx); the rest is drawn here. Nothing in them is
-// to be operated.
+// product Shop (session.ts): the login your agent added and the account it
+// led to, a user's consent as they allowed it, the answer in your chat, a
+// customer's sign-in and the account it led to, and a partner portal
+// signed in. Each caught at the moment it worked (the founder, 2026-12-11).
+// The logins are the login's own atoms (showcase/login-preview.tsx); the
+// rest is drawn here. Nothing in them is to be operated.
 
 const SMALL_BUTTON =
   "inline-flex h-8 items-center gap-1.5 rounded-md px-3 font-semibold text-xs leading-4 whitespace-nowrap";
@@ -28,26 +29,154 @@ function LoginWindow({ label, which }: { label: string; which: "passkey" | "acme
   // customer signs in.
   const address = which === "passkey" ? "localhost:3000/sign-in" : "shop.com/sign-in";
   return (
-    <Window title={address} className="w-full max-w-md">
-      <div className="px-2 py-5 sm:px-8 sm:py-6">
+    <Window title={address} className="w-full">
+      <div className="px-2 py-5 sm:px-6 sm:py-6">
         {screen && <LoginStill screen={screen} label={label} />}
       </div>
     </Window>
   );
 }
 
-/** Ask 1: Shop's login, passkeys first, Google under it. */
+/**
+ * An app signed in: its address, its bar with its mark and name and the
+ * person signed in, and under it the line that says how, in the success
+ * ink, over what the app shows them.
+ */
+function AppWindow({
+  address,
+  mark,
+  name,
+  badge,
+  me,
+  how,
+  children,
+}: {
+  address: string;
+  mark: string;
+  name: string;
+  /** Beside the name, such as the team the person signed in to. */
+  badge?: string;
+  me: string;
+  how: string;
+  children: ReactNode;
+}) {
+  return (
+    <Window title={address} className="w-full">
+      <div className="flex items-center gap-3 border-window-border border-b px-4 py-3">
+        <span
+          aria-hidden="true"
+          className="flex size-6 items-center justify-center rounded-md bg-tint/[0.1] font-semibold text-[0.625rem] text-text-primary"
+        >
+          {mark}
+        </span>
+        <span className="font-medium text-sm text-text-primary leading-5">{name}</span>
+        {badge && (
+          <span className="rounded-full border border-window-border px-2 text-[0.6875rem] text-text-secondary leading-5">
+            {badge}
+          </span>
+        )}
+        <span className="ml-auto">
+          <Avatar letter={me} small />
+        </span>
+      </div>
+      <div className="flex flex-col gap-3 px-4 pt-5 pb-6 sm:px-5">
+        <span className="flex items-center gap-2 font-medium text-success text-xs leading-4">
+          <Tick small />
+          {how}
+        </span>
+        {children}
+      </div>
+    </Window>
+  );
+}
+
+/** A welcome in the display face, as an app greets someone signed in. */
+function Welcome({ children }: { children: ReactNode }) {
+  return (
+    <p className="font-heading text-text-primary text-xl leading-7 tracking-[-0.01em]">
+      {children}
+    </p>
+  );
+}
+
+/** An account's facts, a term beside its value. */
+function Facts({ rows }: { rows: readonly (readonly [string, ReactNode])[] }) {
+  return (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 border-window-border border-t pt-3 text-xs leading-5">
+      {rows.map(([term, value]) => (
+        <div key={term} className="contents">
+          <dt className="text-text-muted">{term}</dt>
+          <dd className="min-w-0 truncate text-text-primary">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * The way in and where it led: the login behind, and in front, lower and
+ * to the right, the app it signed the person in to. It covers only the
+ * login's foot, so the way in the ask added stays in view: `deep` where
+ * that way is the login's first button, shallow where it is further down.
+ */
+function AfterSignIn({
+  login,
+  app,
+  deep = false,
+}: {
+  login: ReactNode;
+  app: ReactNode;
+  deep?: boolean;
+}) {
+  return (
+    <div className="flex w-full max-w-xl flex-col">
+      <div className="w-[92%] sm:w-[80%]">{login}</div>
+      <div
+        className={`relative z-10 ml-auto w-[88%] sm:w-[68%] ${
+          deep ? "-mt-28 sm:-mt-36" : "-mt-16 sm:-mt-20"
+        }`}
+      >
+        {app}
+      </div>
+    </div>
+  );
+}
+
+/** Ask 1: Shop's login, passkeys first, and Dana's account it led to. */
 export function SignInPicture() {
   return (
-    <LoginWindow
-      which="passkey"
-      label="Shop's login: Continue with passkey, Sign in another way, and Google."
+    <AfterSignIn
+      deep
+      login={
+        <LoginWindow
+          which="passkey"
+          label="Shop's login: Continue with passkey, Sign in another way, and Google."
+        />
+      }
+      app={
+        <AppWindow
+          address="localhost:3000/account"
+          mark="S"
+          name="Shop"
+          me="D"
+          how="Signed in with a passkey"
+        >
+          <Welcome>Welcome back, Dana</Welcome>
+          <Facts
+            rows={[
+              ["Email", "dana@example.com"],
+              ["Passkey", "This Mac, added just now"],
+              ["Password", "None"],
+            ]}
+          />
+        </AppWindow>
+      }
     />
   );
 }
 
 export const SIGN_IN_DONE = (
-  <DoneCard title="Welcome, Dana" note="Signed in with a passkey, no password" />
+  <DoneCard large title="Passkey saved" note="Dana signs in without a password" />
 );
 
 /** Ask 2: Dana allowed Claude into her Shop account, in Shop's own sign-in. */
@@ -85,7 +214,8 @@ export function ConsentPicture() {
 
 export const CONSENT_DONE = (
   <DoneCard
-    mark={<Avatar letter="C" />}
+    large
+    mark={<Avatar letter="C" large />}
     title="Shop is connected"
     note={
       <span className="mt-0.5 flex flex-wrap gap-1">
@@ -167,48 +297,59 @@ export function WhoAllowedPicture() {
   );
 }
 
-/** Ask 4: Shop's login with Acme's provider under its action. */
+/** Ask 4: Shop's login with Acme's provider, and Sam's account it led to. */
 export function CustomerSsoPicture() {
   return (
-    <LoginWindow
-      which="acme"
-      label="Shop's login with a button to continue with Acme SSO under Continue."
+    <AfterSignIn
+      login={
+        <LoginWindow
+          which="acme"
+          label="Shop's login with a button to continue with Acme SSO under Continue."
+        />
+      }
+      app={
+        <AppWindow
+          address="shop.com/account"
+          mark="S"
+          name="Shop"
+          badge="Acme"
+          me="S"
+          how="Signed in with Acme's Okta"
+        >
+          <Welcome>Welcome, Sam</Welcome>
+          <Facts
+            rows={[
+              ["Email", "sam@acme.com"],
+              ["Team", "Acme"],
+              ["Role", "Buyer"],
+            ]}
+          />
+        </AppWindow>
+      }
     />
   );
 }
 
 export const WHO_ALLOWED_DONE = (
-  <DoneCard title="Every step was allowed" note="Nobody went around the limit" />
+  <DoneCard large title="Every step was allowed" note="Nobody went around the limit" />
 );
 
 export const CUSTOMER_SSO_DONE = (
-  <DoneCard title="Signed in as sam@acme.com" note="Team Acme, with Acme's Okta" />
+  <DoneCard large title="Acme is connected" note="Everyone at acme.com signs in with Okta" />
 );
 
 /** Ask 5: the partner portal, signed in through Shop's project. */
 export function PortalPicture() {
   return (
-    <Window title="partners.shop.com" className="w-full max-w-md">
-      <div className="flex items-center gap-3 border-window-border border-b px-4 py-3">
-        <span
-          aria-hidden="true"
-          className="flex size-6 items-center justify-center rounded-md bg-tint/[0.1] font-semibold text-[0.625rem] text-text-primary"
-        >
-          P
-        </span>
-        <span className="font-medium text-sm text-text-primary leading-5">Partner portal</span>
-        <span className="ml-auto">
-          <Avatar letter="D" small />
-        </span>
-      </div>
-      <div className="flex flex-col gap-3 px-4 pt-5 pb-10 sm:px-5">
-        <span className="flex items-center gap-2 font-medium text-success text-xs leading-4">
-          <Tick small />
-          Signed in with Shop
-        </span>
-        <p className="font-heading text-text-primary text-xl leading-7 tracking-[-0.01em]">
-          Welcome, Dana
-        </p>
+    <div className="w-full max-w-md">
+      <AppWindow
+        address="partners.shop.com"
+        mark="P"
+        name="Partner portal"
+        me="D"
+        how="Signed in with Shop"
+      >
+        <Welcome>Welcome, Dana</Welcome>
         <ul className="grid grid-cols-3 gap-2">
           {[
             ["12", "open orders"],
@@ -224,14 +365,15 @@ export function PortalPicture() {
             </li>
           ))}
         </ul>
-      </div>
-    </Window>
+      </AppWindow>
+    </div>
   );
 }
 
 export const PORTAL_DONE = (
   <DoneCard
-    mark={<Avatar letter="A" />}
+    large
+    mark={<Avatar letter="A" large />}
     title="Support agent"
     note="acts for Dana · refunds only"
   />
