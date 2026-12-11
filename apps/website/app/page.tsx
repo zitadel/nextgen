@@ -249,8 +249,8 @@ export default function Home() {
 
         <Part
           id="asks"
-          title="Say what you need. Your agent does the rest."
-          line="Here's what people ask for, and what they see once it's done."
+          title="Say what you need. See it work."
+          line="Here's what people ask for, and where each one lands."
           wide
           divider={<Divider number="01" tag="Ask your agent" shape="sphere" />}
         >
