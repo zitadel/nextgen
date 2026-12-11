@@ -39,11 +39,11 @@ import {
 /**
  * Where on its page a copy button or a call to action sits: `header` is the
  * bar over every page, `feature` the ways to start at the foot of a feature
- * page (feature-story.tsx), on the page the event's `page` names, `decide`
- * the change history under the front page's You stay in charge, and
- * `closing` the front page's closing band.
+ * page (feature-story.tsx), on the page the event's `page` names, `pricing`
+ * the front page's Pricing section, and `closing` the front page's closing
+ * band.
  */
-export type Placement = "header" | "hero" | "decide" | "closing" | "feature" | "footer";
+export type Placement = "header" | "hero" | "pricing" | "closing" | "feature" | "footer";
 
 /**
  * Where a call to action leads, as a stable name, never a URL: `quickstart`

@@ -1,11 +1,16 @@
 import { commands, deployCommand, dryRunCommand, folderCommand, skillsCommand } from "../commands";
+import { links, mcpServer } from "../links";
 import { QUESTIONS, SENTENCE } from "../message";
 import { FEATURES, featurePath } from "../platform";
+import { PRICING_TITLE } from "../pricing";
 import { sessions } from "../showcase/sessions";
+import { ZITADEL_DOES } from "../zitadel-does";
 
-// The host's llms.txt (llmstxt.org): what the preview is, the commands, what
-// they leave behind and how to change it, the questions about it, the site's
-// platform pages, then where an agent reads on. The files come
+// The host's llms.txt (llmstxt.org): what the preview is, the MCP server,
+// everything Zitadel does (zitadel-does.ts, as the front page says it), the
+// way to its pricing (/pricing.md), the commands, what they leave behind and
+// how to change it, the questions about it, the site's feature pages, then
+// where an agent reads on. The files come
 // from the recorded session (showcase/sessions.ts) and the pages from
 // platform.ts, so the pages and this file never disagree. The docs keep the index of their
 // own pages at /docs/llms.txt. Served at /llms.txt through a rewrite of its
@@ -22,12 +27,35 @@ const featurePages = FEATURES.map(
     `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
 );
 
+// Everything Zitadel does, as the front page's section 01 says it
+// (zitadel-does.ts): a heading per group, a line per part.
+const does = ZITADEL_DOES.map(
+  (group) =>
+    `### ${group.heading}\n\n${group.line}\n\n${group.parts
+      .map(({ term, line, planned }) => `- **${term}**${planned ? " (planned)" : ""}: ${line}`)
+      .join("\n")}`,
+).join("\n\n");
+
 // The questions about Zitadel Next as a whole, word for word (message.ts).
 const questions = QUESTIONS.map(({ question, answer }) => `- **${question}** ${answer}`);
 
 const body = `# Zitadel (developer preview)
 
 > ${SENTENCE} One terminal session gives an app a local Zitadel with login, registration, and profile pages, and the user model, the login flow, and the styling are files in the app's repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
+
+Your agent sets up and runs a project through Zitadel's MCP server, \`${mcpServer}\` ([how to connect](${links.connectAgent}.md)). Its skills come with it.
+
+## What Zitadel does
+
+Applications are what trust Zitadel: your app, your APIs and MCP servers, and the agents around them. Connections are what Zitadel trusts, such as a customer's Okta. A business customer is a team in your project.
+
+${does}
+
+## Pricing
+
+${PRICING_TITLE} What is free and what is paid: [pricing.md](${links.pricingMd}).
+
+## Run it locally
 
 Run it locally with the published CLI (Node.js 24 or newer), in a new folder for a Next.js app. Every Zitadel command takes \`--non-interactive --json\` and prints one JSON envelope on stdout:
 
@@ -53,7 +81,7 @@ Install the Zitadel skills into a skills-compatible agent: \`${skillsCommand}\`.
 
 ${questions.join("\n")}
 
-## Platform
+## Feature pages
 
 ${featurePages.join("\n")}
 

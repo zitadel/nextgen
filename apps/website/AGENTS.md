@@ -1,19 +1,19 @@
 # Agent Instructions — `apps/website`
 
 The hosted cloud's front page at `/`, the platform's pages (`/platform/*`;
-`/platform` itself redirects to the front page's section 02), its changelog
-at `/changelog`, with a page
-per entry and a feed under it, and the guide to choosing it or Zitadel v4 at
-`/choose-version`.
+`/platform` itself redirects to the front page's What Zitadel does), its
+changelog at `/changelog`, with a page per entry and a feed under it, the
+guide to choosing it or Zitadel v4 at `/choose-version`, and what agents
+read: `/llms.txt` and `/pricing.md`.
 Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
 - The website says what Zitadel is and why; the docs say how. Never list
   commands to follow: link the feature's docs guide.
-- The header is Platform ▾, Docs and Changelog (`app/nav.ts`), in the shape
-  the agency gave zitadel.com's bar: few items, and a menu's panel hanging
-  from the bar's left edge with its groups side by side, each a quiet
-  heading over plain names. No Solutions menu, no second row and no row of
-  six top-level items: the founder tried each and dropped it.
+- The header is Docs, Pricing and Changelog (`app/nav.ts`), in the shape the
+  agency gave zitadel.com's bar. No Platform menu: the front page explains
+  Zitadel to people, and the docs, `/llms.txt` and `/pricing.md` give agents
+  the details (the founder, 2026-12-11). No Solutions menu, no second row
+  and no row of six top-level items: the founder tried each and dropped it.
 - The platform's pages are in four groups named for who they are about
   (`app/platform.ts`): Your users, Your customers, Your apps & agents, Your
   project. A group is a heading in the menu, never a page: the founder found
@@ -27,55 +27,52 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Under Your apps & agents, "agents" are the ones you build into your
   product, as Agent identity's page says; everywhere else "your agent" runs
   Zitadel for you.
-- A page's `name` is its one name in the menu, section 02, its page, the
-  footer and `/llms.txt`. Search words go only in its `metaTitle` and
+- A page's `name` is its one name on its page, the sitemap and `/llms.txt`. Search words go only in its `metaTitle` and
   `description`.
 - A feature that is not built keeps its place with `status: "planned"`: a
   quiet Planned tag (`PlannedTag`, `app/sections.tsx`) beside its name, and
   "(planned)" in `/llms.txt`. Claim nothing else for it.
 - Claim only what ships today; check `apps/cli`, the OpenAPI source and
-  `apps/docs`. Shared copy (`app/message.ts`, `commands.ts`' `agentAsks`,
-  section 02's heading) names no planned feature.
-- The front page says your agent can do the auth work and shows how, in
-  this order and nothing else: the hero (on the left only "The open-source
-  auth platform", the title, one line, the ways to start and an existing-project connection link; on the right the start window, your
-  agent's tab first with its ask typing through the asks, and the frameworks
-  setup scaffolds at its foot, from `app/frameworks.ts`, never floating over
-  the fan), How it works (three
-  moments as stills side by side, `app/stories.tsx`, each linking its
-  feature's page), What you get ("Auth for your users, your customers and
-  your apps.", as the boxes under it are named; the whole platform at a
-  glance, a box per group, `app/capabilities.tsx`, and the way to Choose
-  a version's table), You stay in charge (a recorded change as its diff
-  beside the deployment history that lists it, then Review, Audit and Roll
-  back, each over its command, and quiet links to Releases and Events),
-  and a closing band with the ways to start, Talk to us, and one line on who
-  it fits today that links Choose a version. No questions: `/llms.txt`
-  answers those. No licence names: the footer's Licensing link has them. No
-  line of what shipped last: the header's Changelog menu shows the newest
-  entries on every page, and the founder found the line lost between the
-  sections.
-- Keep the hero's promise static; let only the start window cycle through
-  concrete asks from `app/commands.ts`.
-- Use the hero to name outcomes; explain the CLI and MCP connection in
-  How it works, with connection instructions in the docs.
+  `apps/docs`. Shared copy (`app/message.ts`, `commands.ts`' `agentAsks`)
+  names no planned feature.
+- The front page, `/llms.txt`'s What Zitadel does and `/pricing.md` are
+  written for the MVP release (the founder's "Nextgen MVP: cut, keep,
+  build"; PR #3836): what the MVP builds is shown, what it leaves for later
+  is tagged Planned.
+- The front page tells a person what Zitadel is, fast, and hands their
+  agent the details, in this order and nothing else: the hero (on the left
+  "The open-source auth platform", the title, one line, the ways to start,
+  and one quiet line with the side door, Auth0 or Clerk, and the
+  existing-project connection link; on the right the agent session,
+  `app/agent-session.tsx`, on the fan); 01 What Zitadel does (the map of
+  trust, `app/trust-map.tsx`, over a card per group of parts,
+  `app/zitadel-does.ts`); 02 You stay in control (the three screens a person
+  sees, `app/people-screens.tsx`); 03 Pricing (`app/pricing.ts`); 04 For
+  your agent (the MCP server, skills, `/llms.txt`, `/pricing.md`); and a
+  closing band with the ways to start, Talk to us, and one line on who it
+  fits today that links Choose a version. No questions: `/llms.txt` answers
+  those. No licence names: the footer's Licensing link has them. No line of
+  what shipped last: the header's Changelog menu shows the newest entries on
+  every page, and the founder found the line lost between the sections.
+- Name every part in the glossary's words: applications are what trust
+  Zitadel, connections what Zitadel trusts, a business customer a team.
+- Say "control", Guardrails and Receipts on the page, never "authority" or
+  "governance": Guardrails are the positioning paper's Rules, Receipts its
+  Proof (the founder, 2026-12-11).
+- Keep the hero's promise static; let only the agent session cycle, through
+  the founder's five asks in his order (`app/session.ts`).
+- The session tells the MVP's test on its sample product, Shop, with the MCP
+  server's own tool and skill names; it is no recording, so it shows no CLI
+  output. Replace it with a recorded run once the MVP runs end to end.
+- Use the hero to name outcomes; For your agent gives the MCP server's
+  address, the docs how to connect.
 - A front-page section opens on a bold statement (`Part`, `app/sections.tsx`),
-  a step under the hero's title; the diff is the page's one picture of a
-  file in your repo.
+  a step under the hero's title.
 - Nothing on the front page below the hero types, plays or hides behind a
   tab: the founder found the looping stories noisy and the tabs hid most
-  features. A moment in How it works reads top to bottom in three parts and
-  no more: the moment as the heading over its frame; in the frame the ask,
-  plain, over what came of it, drawn from its recorded run; and under the
-  frame its feature's page. No box around the ask, no commands under it and
-  no sentence retelling the picture: the founder found the tiles crowded
-  and the text under them too much.
+  features.
 - Lead the support picture with a finding and a suggested next step, then
   recorded evidence; never infer missing credentials from failed checks.
-- The second moment's picture is the first's login again, whole, with the
-  customer's button under its action and no ring: the founder found a
-  ringed close-up of the button out of place. The three cards are one width
-  and start on one line.
 - A story (`Story`, `app/stories.tsx`) leads a feature page on
   `FeatureStoryPage`: the moment as its heading, a strip that types the ask
   and ticks in what your agent ran (`app/agent-story.tsx`), played once, with
@@ -217,7 +214,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Never put "agent-native" directly before "auth" or "identity".
 - The header's links and menus of groups come from `app/nav.ts`: add a menu,
   a group or a link there, never in `site-header.tsx`.
-- The footer's menu columns, the sitemap and `/llms.txt` read the same data.
+- The sitemap and `/llms.txt` list the feature pages from `app/platform.ts`;
+  the footer's menu columns follow the header's menus.
 - A removed page redirects permanently in `next.config.ts`' `redirects()`.
 - It ports `zitadel/new-website`'s narrative redesign
   (`docs/narrative-ia-proposal.md` on that repo's

@@ -5,10 +5,20 @@
 // feed, the sitemap); a preview deployment's link there as well.
 export const origin = "https://preview.zitadel.com";
 
+// Zitadel's MCP server, as the docs' Connect your agent gives it: the
+// public cloud's, on preview deployments too.
+export const mcpServer = `${origin}/api/v1/mcp`;
+
 export const links = {
   docs: "/docs",
   quickstart: "/docs/get-started/quickstart",
   connectAgent: "/docs/guides/connect-your-agent",
+  // Setting up sign-in with a coding agent, and the skills it uses.
+  agentSetup: "/docs/get-started/agents",
+  // What is free and what is paid, for agents (app/pricing.md/route.ts),
+  // and the front page's section that says it to people.
+  pricing: "/#pricing",
+  pricingMd: "/pricing.md",
   // The cloud's sign-up, the console's unlisted page for it
   // (docs/runbooks/cloud.md, apps/cloud-console/src/screens/sign-up.tsx).
   signUp: "/console/signup",

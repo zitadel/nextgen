@@ -227,7 +227,9 @@ export function SiteHeader({ current }: { current?: "changelog" | FeatureSlug })
                     ))}
                   </div>
                 ))}
-                <ul className="flex flex-col border-window-border border-t pt-2">
+                <ul
+                  className={`flex flex-col ${menus.length > 0 ? "border-window-border border-t pt-2" : ""}`}
+                >
                   {navLinks.map((item) => (
                     <li key={item.label}>
                       <a

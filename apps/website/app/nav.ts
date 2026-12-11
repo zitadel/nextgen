@@ -1,12 +1,12 @@
 import { links } from "./links";
-import { FEATURE_GROUPS, FEATURES, featurePath } from "./platform";
 
 // The header's top level after the logo, left to right (site-header.tsx):
 // each item a link, or a menu whose panel sets its groups side by side and
 // whose groups a phone's menu lists one under another, each under its
-// heading. The footer lists a menu's groups as columns (site-footer.tsx). A
-// Pricing link is one more item here, and another group one more entry in a
-// menu's groups: data, not layout.
+// heading. The footer lists a menu's groups as columns (site-footer.tsx).
+// The front page explains every part of Zitadel to a person, and the docs,
+// /llms.txt and /pricing.md give an agent the details, so the header has no
+// Platform menu (the founder, 2026-12-11): Docs, Pricing and Changelog.
 
 /**
  * A page in a menu's group; `id` is the page's, which marks it as the current
@@ -28,22 +28,7 @@ export type NavItem =
   | { kind: "menu"; label: string; groups: readonly NavGroup[] };
 
 export const NAV: readonly NavItem[] = [
-  {
-    kind: "menu",
-    label: "Platform",
-    // The platform's groups (platform.ts), each named for who it is about.
-    groups: FEATURE_GROUPS.map((group) => ({
-      heading: group,
-      entries: FEATURES.filter((feature) => feature.group === group).map(
-        ({ slug, name, status }) => ({
-          label: name,
-          href: featurePath(slug),
-          id: slug,
-          planned: status === "planned",
-        }),
-      ),
-    })),
-  },
   { kind: "link", label: "Docs", href: links.docs },
+  { kind: "link", label: "Pricing", href: links.pricing },
   { kind: "link", label: "Changelog", href: links.changelog, id: "changelog" },
 ];

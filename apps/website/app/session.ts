@@ -1,0 +1,83 @@
+// The front page's agent session (agent-session.tsx): five asks a person
+// types to the agent they already use, the calls it makes to Zitadel's MCP
+// server, and what came of each. The asks follow the founder's five beats,
+// in his order: add a login, let your users' agents in, investigate, connect
+// a customer, attach applications. The story is the MVP's test (a sample
+// product, Shop, with an MCP server and a support agent that issues
+// refunds), so it shows what the MVP ships, not a recording: the tool and
+// skill names are the MCP server's on the MVP branch (operation IDs in
+// apps/api/api/openapi, skills in apps/api/internal/mcp/skills). Replace it
+// with a recorded run once the MVP runs end to end (AGENTS.md).
+
+export type SessionCall = {
+  /** A tool or skill on Zitadel's MCP server, or, with `local`, what the agent did in the repo. */
+  name: string;
+  /** What came back, in a few words. */
+  note: string;
+  local?: boolean;
+};
+
+export type SessionBeat = {
+  /** The tab's name. */
+  label: string;
+  ask: string;
+  calls: readonly SessionCall[];
+  result: string;
+};
+
+export const SESSION_TITLE = "~/shop · your agent";
+
+export const SESSION: readonly SessionBeat[] = [
+  {
+    label: "Add sign-in",
+    ask: "Add sign-in to Shop. Passkeys first.",
+    calls: [
+      { name: "createProject", note: "project shop, not claimed yet" },
+      { name: "applyLoginConfig", note: "passkeys, then passwords: live" },
+      { name: "skill zitadel-nextjs", note: "the login added to app/sign-in" },
+    ],
+    result:
+      "Sign-in works on localhost:3000, passkeys first. Claim the project when you want it in your account.",
+  },
+  {
+    label: "Let agents in",
+    ask: "Let my users connect their own agents to Shop's MCP server.",
+    calls: [
+      { name: "skill zitadel-mcp-server", note: "protect an MCP server" },
+      { name: "applyLoginConfig", note: "API shop-mcp: read orders, refund orders" },
+      { name: "edit mcp/server.ts", note: "every tool call checks its token", local: true },
+    ],
+    result:
+      "Your users' agents can sign in to Shop's MCP server now. Each user sees what an agent asks for and allows it.",
+  },
+  {
+    label: "Investigate",
+    ask: "Who let the support agent refund $900 for Dana?",
+    calls: [
+      { name: "listEvents", note: "Dana's refund: decision asked, then approved" },
+      { name: "getDelegation", note: "Dana → support agent, refunds, since 2 Dec" },
+    ],
+    result:
+      "Dana let the support agent handle refunds on 2 Dec. $900 is over Shop's $500 limit, so it asked a person, and Priya approved it with a passkey at 02:14.",
+  },
+  {
+    label: "Connect Okta",
+    ask: "Acme wants to sign in with their Okta.",
+    calls: [
+      { name: "skill zitadel-team-sso", note: "connect a customer's Okta" },
+      { name: "setTeamConnection", note: "team acme: Acme's Okta, waits for approval" },
+      { name: "approved", note: "by you, with a passkey" },
+    ],
+    result: "People with an @acme.com address see Continue with Acme now. Nobody else does.",
+  },
+  {
+    label: "Attach apps",
+    ask: "Our partner portal and the support agent should sign in through Shop.",
+    calls: [
+      { name: "applyLoginConfig", note: "applications partner-portal and support-agent" },
+      { name: "queryApplications", note: "4 applications trust Shop's project" },
+    ],
+    result:
+      "The partner portal signs people in through Shop. The support agent acts for a user only when that user allowed it.",
+  },
+];
