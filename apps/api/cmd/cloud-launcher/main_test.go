@@ -169,6 +169,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"VERCEL_ENV",
 		"VERCEL_GIT_COMMIT_REF",
 		"VERCEL_PROJECT_PRODUCTION_URL",
+		"VERCEL_REGION",
 		"VERCEL_URL",
 		"WEBHOOK_WAKE_SECRET",
 		"WEBHOOK_WAKE_URL",
@@ -728,7 +729,9 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 // its path is the server's trigger, and nothing routes it anywhere but the
 // server: a redirect would end the run, which a cron job does not follow, and
 // another service would answer 404. The same holds for the hourly round of
-// webhook delivery, which makes up for a wake-up that was lost (ADR 098 §4).
+// webhook delivery, which makes up for a wake-up that was lost (ADR 101 §4).
+// The database metrics cron is the cloud functions' own, under their
+// `/cloud/` prefix.
 func TestVercelJSONSchedulesTheServersTriggers(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -748,17 +751,24 @@ func TestVercelJSONSchedulesTheServersTriggers(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 3)
+	require.Len(t, config.Crons, 4)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
 	assert.Equal(t, audit.WebhookTriggerPath, config.Crons[1].Path, "no query: the round is every project's")
 	assert.Equal(t, "47 * * * *", config.Crons[1].Schedule, "hourly, away from the purge")
 	assert.Equal(t, jobs.TriggerPath, config.Crons[2].Path)
 	assert.Equal(t, "*/1 * * * *", config.Crons[2].Schedule, "every minute for sessions.gc")
+	assert.Equal(t, "/cloud/cron/planetscale-metrics", config.Crons[3].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[3].Schedule, "every minute, one point per series")
 
-	for _, trigger := range []string{audit.RetentionTriggerPath, audit.WebhookTriggerPath, jobs.TriggerPath} {
+	for path, want := range map[string]string{
+		audit.RetentionTriggerPath:        "server",
+		audit.WebhookTriggerPath:          "server",
+		jobs.TriggerPath:                  "server",
+		"/cloud/cron/planetscale-metrics": "cloud-functions",
+	} {
 		for _, redirect := range config.Redirects {
-			assert.False(t, routeMatches(redirect.Source, trigger), "%s is redirected by %s", trigger, redirect.Source)
+			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
 		var service string
 		for _, rewrite := range config.Rewrites {
@@ -767,14 +777,14 @@ func TestVercelJSONSchedulesTheServersTriggers(t *testing.T) {
 			if forGoImportHost(rewrite.Has) {
 				continue
 			}
-			if routeMatches(rewrite.Source, trigger) {
+			if routeMatches(rewrite.Source, path) {
 				var destination struct{ Service string }
 				require.NoError(t, json.Unmarshal(rewrite.Destination, &destination))
 				service = destination.Service
 				break
 			}
 		}
-		assert.Equal(t, "server", service, "the first rewrite that matches %s", trigger)
+		assert.Equal(t, want, service, "the first rewrite that matches %s", path)
 	}
 }
 
@@ -870,7 +880,6 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/docs/reference/api":               "docs",
 		"/cloud/zitadel/api/v1/flows":       "cloud-functions",
 		"/telemetry/mixpanel/track":         "cloud-functions",
-		"/telemetry/datadog/api/v2/rum":     "cloud-functions",
 	}
 	for path, want := range others {
 		assert.Equal(t, want, serviceFor(path), path)
@@ -1075,7 +1084,7 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, "stderr", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "a configured exporter wins")
 		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
-		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "the backend chooses the temporality")
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
 		assert.Equal(t, "db.client.operation.duration,ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), "spans carry the same latency")
@@ -1118,13 +1127,21 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
 		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
 	})
+	t.Run("the resource names the environment and the region", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_REGION", "fra1")
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production,cloud.region=fra1", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
+	t.Run("attributes of its own win", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_REGION", "fra1", "OTEL_RESOURCE_ATTRIBUTES", "deployment.environment.name=staging,cloud.region=eu")
+		assert.Equal(t, "deployment.environment.name=staging,cloud.region=eu", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
 	t.Run("an export timeout of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "OTEL_EXPORTER_OTLP_TIMEOUT", "5000")
 		assert.Equal(t, "5000", os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
 	})
 }
 
-func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
+func TestPrepareServerExportsOnlyToANamedEndpoint(t *testing.T) {
 	prepare := func(t *testing.T, env map[string]string) {
 		t.Helper()
 		setLauncherEnv(t, t.TempDir())
@@ -1138,29 +1155,6 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	t.Run("integration", func(t *testing.T) {
-		prepare(t, map[string]string{
-			"DD_API_KEY": " key123 ", "DD_SITE": "datadoghq.eu",
-			"OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Basic%20stale",
-		})
-		assert.Equal(t, "https://vercel.integrations.otlp.datadoghq.eu", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "headers for another backend are replaced")
-		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
-		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
-		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "the log drain carries the logs")
-		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
-	})
-	for name, key := range map[string]string{
-		"an endpoint of its own wins":             "OTEL_EXPORTER_OTLP_ENDPOINT",
-		"a signal's own endpoint wins too":        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-		"the server's exporter endpoint wins too": "NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
-	} {
-		t.Run(name, func(t *testing.T) {
-			prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu", key: "https://otlp.example.com/otlp"})
-			assert.Equal(t, "https://otlp.example.com/otlp", os.Getenv(key))
-			assert.NotContains(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "key123", "the key goes only to Datadog")
-		})
-	}
 	t.Run("a signal's own endpoint turns on only that signal", func(t *testing.T) {
 		prepare(t, map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "https://otlp.example.com/v1/traces"})
 		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
@@ -1169,19 +1163,11 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
 		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 	})
-	t.Run("no site exports nothing and still serves", func(t *testing.T) {
-		prepare(t, map[string]string{"DD_API_KEY": "key123"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	t.Run("no endpoint exports nothing and still serves", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), "no vendor key picks a backend")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "the log drain carries error lines without an exporter")
-	})
-	t.Run("a blank key exports nothing", func(t *testing.T) {
-		prepare(t, map[string]string{"DD_API_KEY": "  ", "DD_SITE": "datadoghq.eu"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-	})
-	t.Run("a local run never exports to Datadog", func(t *testing.T) {
-		prepare(t, map[string]string{"VERCEL_ENV": "", "CLOUD_DATABASE_URL": "", "DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 	})
 }
 

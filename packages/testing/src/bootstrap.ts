@@ -31,7 +31,7 @@ export interface BootstrappedProject {
 const DEFAULT_PROJECT_NAME = "zitadel-testing";
 
 /**
- * Server-side half of `zitadel setup`, without any file scaffolding:
+ * Server-side half of `zitadel project create`, without writing any file:
  * `POST /projects` is unauthenticated and mints the projectSecret used as the
  * bearer for everything else; the schema is uploaded without `$id` so the
  * server assigns an opaque id, which the flow must then reference.

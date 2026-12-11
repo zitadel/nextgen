@@ -3,10 +3,9 @@
  */
 export { Schemas } from "@/lib/zitadel/resources/schemas/collection";
 export { UserSchema } from "@/lib/zitadel/resources/schemas/schema";
-export {
-  TOGGLEABLE_METHODS,
-  type EnabledMethods,
-  type ForceOptions,
-  type SchemaEdit,
-  type ToggleableMethod,
+export type {
+  EnabledMethods,
+  ForceOptions,
+  SchemaEdit,
+  ToggleableMethod,
 } from "@/lib/zitadel/resources/schemas/types";

@@ -10,6 +10,7 @@ import { parseFlag } from "@tests/helpers/inputs";
 import { pressCtrlC, runCliForTest } from "@tests/helpers/run-cli";
 import { aBinaryRecord } from "@tests/helpers/runtime-record";
 import { LocalRuntime } from "@/lib/server";
+import { Folder } from "@/lib/folder";
 
 const config = {
   version: "0.0.0-test",
@@ -95,7 +96,7 @@ describe("--follow off a terminal", () => {
     const logPath = LocalRuntime.paths(dir).logFile;
     await writeFile(logPath, "level=INFO msg=first\nlevel=INFO msg=last\n");
     await LocalRuntime.write(
-      dir,
+      Folder.of(dir),
       aBinaryRecord({
         pid: 2_147_483_000,
         command: "nextgen --migrate",

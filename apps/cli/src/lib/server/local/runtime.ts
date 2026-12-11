@@ -3,10 +3,11 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 
-import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "./local-server-error";
 
+import { errorMessage } from "@/lib/errors";
 import { File, Folder } from "@/lib/folder";
+import { sameLocalServer } from "@/lib/host";
 import { parseJsonObject } from "@/lib/json";
 import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
@@ -228,14 +229,14 @@ export function defaultLocalServerImageForCliVersion(cliVersion: string): string
 /**
  * Creates the server's data directory, owner-only, and ignores the runtime directory in git.
  *
- * @param cwd - The directory the server runs from.
+ * @param folder - The folder the server runs from.
  * @returns Where the server keeps its state.
  * @throws When the data directory cannot be created.
  */
-export async function ensureLocalState(cwd: string): Promise<LocalRuntimePaths> {
-  const paths = localRuntimePaths(cwd);
-  await Folder.of(cwd).mkdir(LOCAL_DATA_DIR, { private: true });
-  await appendGitignoreEntry(cwd, `${LOCAL_RUNTIME_DIR}/`);
+export async function ensureLocalState(folder: Folder): Promise<LocalRuntimePaths> {
+  const paths = localRuntimePaths(folder.rootDir);
+  await folder.mkdir(LOCAL_DATA_DIR, { private: true });
+  await appendGitignoreEntry(folder, `${LOCAL_RUNTIME_DIR}/`);
   return paths;
 }
 
@@ -256,24 +257,23 @@ export async function assertLocalStateWritable(cwd: string): Promise<WritablePat
 
 /**
  * Writes the passwd and group files that give a container the caller's user and group. They
- * are written as credentials, never through a link, so a link a repository planted under their
+ * are written as shared files, never through a link, so a link a repository planted under their
  * fixed names cannot make the CLI overwrite another file, such as `.env.local`.
  *
- * @param cwd - The directory the server runs from.
+ * @param folder - The folder the server runs from.
  * @param user - The user and group ids to give the container.
  * @returns The identity and the files that hold it, or `undefined` for root or an unknown user.
  * @throws When the files cannot be written.
  */
 export async function ensureContainerIdentity(
-  cwd: string,
+  folder: Folder,
   user: { uid?: number; gid?: number },
 ): Promise<ContainerIdentity | undefined> {
   if (user.uid === undefined || user.uid <= 0) {
     return undefined;
   }
   const gid = user.gid ?? user.uid;
-  const paths = localRuntimePaths(cwd);
-  const folder = await Folder.create(cwd);
+  const paths = localRuntimePaths(folder.rootDir);
   await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
   await folder.writeText(
     LOCAL_CONTAINER_PASSWD_FILE,
@@ -283,12 +283,12 @@ export async function ensureContainerIdentity(
       `zitadel-local:x:${String(user.uid)}:${String(gid)}:Zitadel local user:/tmp:/usr/sbin/nologin`,
       "",
     ].join("\n"),
-    { mode: 0o644, credential: true },
+    { shared: true },
   );
   await folder.writeText(
     LOCAL_CONTAINER_GROUP_FILE,
     ["root:x:0:", "nonroot:x:65532:", `zitadel-local:x:${String(gid)}:`, ""].join("\n"),
-    { mode: 0o644, credential: true },
+    { shared: true },
   );
   return {
     uid: user.uid,
@@ -348,33 +348,6 @@ async function isOwnFile(path: string): Promise<boolean> {
 }
 
 /**
- * The names a local server answers on: `start` records `localhost`, which is one of these.
- */
-const LOCAL_SERVER_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-/**
- * Whether two URLs name the same local server. `localhost`, `127.0.0.1` and `[::1]` are one host
- * here: `start` records `localhost`, and a developer may pass `--server http://127.0.0.1:8080` for
- * the same process. Any other loopback address, such as `127.0.0.2`, is another listener, which a
- * local admin's password must never be sent to.
- *
- * @param a - One URL.
- * @param b - The other URL.
- * @returns Whether both name the same host, protocol and port.
- */
-export function sameLocalServer(a: string, b: string): boolean {
-  try {
-    const [left, right] = [new URL(a), new URL(b)];
-    const sameHost =
-      left.hostname === right.hostname ||
-      (LOCAL_SERVER_HOSTS.has(left.hostname) && LOCAL_SERVER_HOSTS.has(right.hostname));
-    return sameHost && left.protocol === right.protocol && left.port === right.port;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * How the server at `serverUrl` reaches this machine's loopback, judged by the
  * nearest runtime record: `allowed` when that record's process server got the
  * loopback allow list, `container` when it runs in Docker (its localhost is
@@ -411,7 +384,7 @@ export async function readNearestRuntimeMetadata(
   if (!dir) {
     return undefined;
   }
-  const runtime = await readRuntimeMetadata(dir);
+  const runtime = await readRuntimeMetadata(Folder.of(dir));
   if (runtime) {
     return { dir, runtime };
   } else {
@@ -424,9 +397,9 @@ export async function readNearestRuntimeMetadata(
  * malformed. For commands that only want a hint from it (the port a directory
  * had) before they report a malformed record themselves, with the fix.
  */
-export async function peekRuntimeMetadata(cwd: string): Promise<RuntimeMetadata | undefined> {
+export async function peekRuntimeMetadata(folder: Folder): Promise<RuntimeMetadata | undefined> {
   try {
-    return await readRuntimeMetadata(cwd);
+    return await readRuntimeMetadata(folder);
   } catch {
     return undefined;
   }
@@ -435,35 +408,53 @@ export async function peekRuntimeMetadata(cwd: string): Promise<RuntimeMetadata 
 /**
  * Reads the record of the server started in a directory.
  *
- * @param cwd - The directory the server was started in.
+ * @param folder - The folder the server was started in.
  * @returns The record, or `undefined` when there is none.
  * @throws When the record cannot be read or is malformed.
  */
-export async function readRuntimeMetadata(cwd: string): Promise<RuntimeMetadata | undefined> {
-  const raw = await Folder.of(cwd).readIfExists(LOCAL_RUNTIME_FILE);
+export async function readRuntimeMetadata(folder: Folder): Promise<RuntimeMetadata | undefined> {
+  const raw = await folder.readIfExists(LOCAL_RUNTIME_FILE);
   if (raw === undefined) {
     return undefined;
   }
 
   const parsed = parseJsonObject(raw, LOCAL_RUNTIME_FILE);
-  return normalizeRuntimeMetadata(parsed, cwd);
+  return normalizeRuntimeMetadata(parsed, folder.rootDir);
 }
 
-export async function writeRuntimeMetadata(cwd: string, metadata: RuntimeMetadata): Promise<void> {
-  const folder = await Folder.create(cwd);
+/**
+ * Writes the record of the server started in a folder, owner-only.
+ *
+ * @param folder - The folder the server was started in.
+ * @param metadata - The record to write.
+ * @throws When the record cannot be written.
+ */
+export async function writeRuntimeMetadata(
+  folder: Folder,
+  metadata: RuntimeMetadata,
+): Promise<void> {
   await folder.mkdir(LOCAL_RUNTIME_DIR, { private: true });
   await folder.writeText(LOCAL_RUNTIME_FILE, `${JSON.stringify(metadata, null, 2)}\n`, {
-    mode: 0o600,
-    credential: true,
+    sensitive: true,
   });
 }
 
-export async function removeRuntimeMetadata(cwd: string): Promise<void> {
-  await Folder.of(cwd).remove(LOCAL_RUNTIME_FILE, { force: true });
+/**
+ * Removes the record of the server started in a folder, when there is one.
+ *
+ * @param folder - The folder the server was started in.
+ */
+export async function removeRuntimeMetadata(folder: Folder): Promise<void> {
+  await folder.remove(LOCAL_RUNTIME_FILE, { force: true });
 }
 
-export async function removeLocalData(cwd: string): Promise<void> {
-  await Folder.of(cwd).remove(LOCAL_DATA_DIR, { recursive: true, force: true });
+/**
+ * Removes the server's data directory, when there is one.
+ *
+ * @param folder - The folder the server was started in.
+ */
+export async function removeLocalData(folder: Folder): Promise<void> {
+  await folder.remove(LOCAL_DATA_DIR, { recursive: true, force: true });
 }
 
 /**
@@ -539,11 +530,10 @@ export function localServerNotRunning(
 /**
  * Adds a line to the directory's `.gitignore` unless it is already there.
  *
- * @param cwd - The directory that holds the `.gitignore`.
+ * @param folder - The folder that holds the `.gitignore`.
  * @param entry - The line to add.
  */
-async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
-  const folder = Folder.of(cwd);
+async function appendGitignoreEntry(folder: Folder, entry: string): Promise<void> {
   const existing = (await folder.readIfExists(".gitignore")) ?? "";
 
   const lines = existing.split(/\r?\n/).map((line) => {
@@ -572,7 +562,7 @@ async function appendGitignoreEntry(cwd: string, entry: string): Promise<void> {
  * project the data directory names; `stop` and `reset` stop and remove it, so a record cannot
  * name another project's container either. A pid of 1 or less is malformed: signalling the group
  * of pid 1 reaches every process. The server's address is `localhost` on the recorded port, as
- * `start` records it, never the host the record names: the console and `setup` send the local
+ * `start` records it, never the host the record names: the console and `project create` send the local
  * admin's password there.
  *
  * @param input - The record as parsed from the file.

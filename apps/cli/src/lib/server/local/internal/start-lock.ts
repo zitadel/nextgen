@@ -1,8 +1,8 @@
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { LocalServerError } from "../local-server-error";
 import { isErrno } from "@/lib/errno";
+import { File, Folder } from "@/lib/folder";
 import { type Clock, SystemClock } from "@/lib/clock";
 
 type LockOptions = Readonly<{
@@ -43,7 +43,7 @@ export async function withStartLock<T>(
  * (see `TcpPorts.reserve`).
  */
 export async function tryLock(lockFile: string): Promise<(() => Promise<void>) | undefined> {
-  await mkdir(dirname(lockFile), { recursive: true, mode: 0o700 });
+  await Folder.create(dirname(lockFile), { private: true });
   for (;;) {
     try {
       await createOwned(lockFile);
@@ -51,7 +51,7 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
         // Only the owner's own lock is removed, so a release that comes after
         // someone else has taken the lock over cannot remove theirs.
         if ((await readOwner(lockFile)) === process.pid) {
-          await rm(lockFile, { force: true });
+          await File.of(lockFile).remove({ force: true });
         }
       };
     } catch (error) {
@@ -69,16 +69,16 @@ export async function tryLock(lockFile: string): Promise<(() => Promise<void>) |
   }
 }
 
-/** Creates the file exclusively and writes the owner into it; a file that could not be written is not left behind empty. */
+/**
+ * Creates the file exclusively and writes the owner into it. The file is a sensitive write: it
+ * is private to the user, never written through a link, and put in place whole, so a file that
+ * could not be written is not left behind empty.
+ *
+ * @param file - The lock's path.
+ * @throws `EEXIST` when the file exists.
+ */
 async function createOwned(file: string): Promise<void> {
-  try {
-    await writeFile(file, String(process.pid), { flag: "wx", mode: 0o600 });
-  } catch (error) {
-    if (!isErrno(error, "EEXIST")) {
-      await rm(file, { force: true });
-    }
-    throw error;
-  }
+  await File.of(file).writeText(String(process.pid), { exclusive: true, sensitive: true });
 }
 
 /** How long a lock may stay without an owner in it before it is taken to be abandoned: far longer than writing a pid takes. */
@@ -91,7 +91,8 @@ export const UNWRITTEN_LOCK_MS = 10_000;
  */
 async function isUnwritten(lockFile: string): Promise<boolean> {
   try {
-    return Date.now() - (await stat(lockFile)).mtimeMs > UNWRITTEN_LOCK_MS;
+    const entry = await File.of(lockFile).stat();
+    return entry !== undefined && Date.now() - entry.mtimeMs > UNWRITTEN_LOCK_MS;
   } catch {
     return false;
   }
@@ -115,7 +116,7 @@ export async function clearStale(
   }
   try {
     if ((await readOwner(lockFile)) === staleOwner) {
-      await rm(lockFile, { force: true });
+      await File.of(lockFile).remove({ force: true });
     }
   } finally {
     await release();
@@ -149,7 +150,7 @@ async function takeGuard(guardFile: string): Promise<(() => Promise<void>) | und
     try {
       await createOwned(file);
       return async () => {
-        await rm(file, { force: true });
+        await File.of(file).remove({ force: true });
       };
     } catch (error) {
       if (!isErrno(error, "EEXIST")) {
@@ -195,7 +196,10 @@ async function acquireLock(lockFile: string, options: LockOptions): Promise<() =
  */
 async function readOwner(lockFile: string): Promise<number | undefined> {
   try {
-    const pid = Number.parseInt(await readFile(lockFile, "utf8"), 10);
+    const pid = Number.parseInt(
+      (await File.of(lockFile).readIfExists({ sensitive: true })) ?? "",
+      10,
+    );
     if (Number.isInteger(pid) && pid > 0) {
       return pid;
     } else {

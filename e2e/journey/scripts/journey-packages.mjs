@@ -9,17 +9,15 @@ const RUNTIME_DEPENDENCY_FIELDS = ["dependencies", "optionalDependencies", "peer
 
 /**
  * The public release packages the given journeys install: the CLI (and
- * through it the server and every platform package), each framework's SDK,
- * and the test kit for the testkit suite, with every public package those
- * depend on at runtime. A journey's registry serves only these, and it never
+ * through it the server and every platform package) and each framework's
+ * SDK, with every public package those depend on at runtime. A journey's registry serves only these, and it never
  * proxies `@zitadel/*` to npmjs, so one missing here fails the install.
  */
 export function journeyPackageDirs(repoRoot, runs, read = readFileSync) {
   const dirByName = new Map(PUBLIC_RELEASE_PACKAGES.map((pkg) => [pkg.name, pkg.dir]));
   const pending = ["apps/cli"];
-  for (const { variant, framework } of runs) {
+  for (const { framework } of runs) {
     pending.push(framework.sdkPackageDir);
-    if (variant.suite === "testkit") pending.push("packages/testing");
   }
   const dirs = new Set();
   while (pending.length > 0) {

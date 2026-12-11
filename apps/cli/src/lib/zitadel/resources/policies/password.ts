@@ -23,7 +23,7 @@ import { objectAt, withoutKey } from "@/lib/zitadel/utils/json";
 
 /**
  * The password policy under `.zitadel/policies/`: the policy a password set
- * is checked against, which `setup` writes and keeps, and whose minimum length it sets.
+ * is checked against, which `project create` writes and keeps, and whose minimum length it sets.
  */
 export class PasswordPolicy extends Policy {
   /**
@@ -97,12 +97,12 @@ export class PasswordPolicy extends Policy {
   }
 
   /**
-   * The password policy `setup` writes for a new project.
+   * The password policy `project create` writes for a new project.
    *
    * @remarks
    * Not `create`, which every document takes a file to.
    *
-   * @param minLength - The minimum setup was given: a length, `null` for an
+   * @param minLength - The minimum `project create` was given: a length, `null` for an
    *   explicit "none", or `undefined` when none was given.
    * @returns A new policy at {@link PATH} with the given minimum,
    *   {@link RECOMMENDED_PASSWORD_MIN_LENGTH} when none was given, and an
@@ -120,7 +120,7 @@ export class PasswordPolicy extends Policy {
   }
 
   /**
-   * The `config` keys a minimum given to `setup` writes.
+   * The `config` keys a minimum given to `project create` writes.
    *
    * @param minLength - The minimum: a length, `null` for an explicit "none",
    *   or `undefined` when none was given.
@@ -138,7 +138,7 @@ export class PasswordPolicy extends Policy {
   }
 
   /**
-   * Read a minimum password length the way `setup` takes one, from its flag
+   * Read a minimum password length the way `project create` takes one, from its flag
    * or its prompt.
    *
    * @remarks
@@ -181,7 +181,7 @@ export class PasswordPolicy extends Policy {
   }
 
   /**
-   * The policy with the minimum password length `setup` was given.
+   * The policy with the minimum password length `project create` was given.
    *
    * @remarks
    * Its other settings stay as the project chose them.

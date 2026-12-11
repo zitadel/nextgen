@@ -238,8 +238,7 @@ milliseconds when it is sent them.
 
 **OPEN: order inside one request.** The list sorts by `created_at`, then ID,
 and shows `occurred_at`. On Postgres and SQLite the events of one transaction
-are stamped apart, so they sort as written. On Spanner they share the commit
-timestamp and their IDs are random. A probe at machine speed also saw a
+are stamped apart, so they sort as written. A probe at machine speed also saw a
 `request.api` event's `occurred_at` land after the changes its request made,
 where the catalog says it sorts first; that needs a test before anything is
 built on it. A sequence number per request would settle both, and it is a

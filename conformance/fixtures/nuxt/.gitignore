@@ -22,4 +22,4 @@ logs
 .env
 .env.*
 !.env.example
-.zitadel/secret
+.zitadel/secret*

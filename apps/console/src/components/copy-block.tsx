@@ -16,7 +16,7 @@ export function CopyBlock({
   onCopied,
 }: {
   value: string;
-  /** The copy button's accessible name, e.g. `Copy the setup command`. */
+  /** The copy button's accessible name, e.g. `Copy the project create command`. */
   label: string;
   prompt?: boolean;
   /** Runs once the value is on the clipboard, such as to report the copy. */

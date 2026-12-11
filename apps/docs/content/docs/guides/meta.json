@@ -6,6 +6,7 @@
     "deploy",
     "investigate-with-events",
     "connect-an-agent",
+    "claude-connection",
     "verify-webhook-signatures",
     "troubleshooting",
     "---Sign-in---",

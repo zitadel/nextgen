@@ -5,6 +5,7 @@ import { describe, expect } from "vitest";
 
 import { MetaSchemas, type ProjectMetaSchema } from "@/lib/meta-schemas";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 /**
  * The CLI version whose meta-schemas the tests write.
@@ -57,7 +58,7 @@ describe("MetaSchemas.write", () => {
   it("writes every missing file byte for byte as MetaSchemas.of gives it", async ({ dir }) => {
     const files = MetaSchemas.of(CLI_VERSION).files;
 
-    await MetaSchemas.from(files).write(dir, { dryRun: false });
+    await MetaSchemas.from(files).write(Folder.of(dir), { dryRun: false });
 
     expect(
       await Promise.all(
@@ -73,7 +74,9 @@ describe("MetaSchemas.write", () => {
   });
 
   it("reports the directory it created and each file it created", async ({ dir }) => {
-    const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+    const result = await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), {
+      dryRun: false,
+    });
 
     expect(result.written).toEqual([
       { path: META, kind: "dir", action: "create" },
@@ -86,7 +89,9 @@ describe("MetaSchemas.write", () => {
       await mkdir(join(dir, META), { recursive: true });
       await writeFile(join(dir, BRANDING), '{"title": "an older dialect"}\n');
 
-      const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      const result = await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), {
+        dryRun: false,
+      });
 
       expect(result.written).toEqual([{ path: BRANDING, kind: "file", action: "update" }]);
     });
@@ -110,7 +115,9 @@ describe("MetaSchemas.write", () => {
       await writeFile(join(dir, BRANDING), '{"title": "a newer dialect"}\n');
       await pinNewer(dir);
 
-      const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      const result = await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), {
+        dryRun: false,
+      });
 
       expect(result.written).toEqual([]);
       expect(result.newerPin).toEqual({ name: "@zitadel/config", version: "99.0.0" });
@@ -120,7 +127,9 @@ describe("MetaSchemas.write", () => {
     it("writes no missing file either", async ({ dir }) => {
       await pinNewer(dir);
 
-      const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      const result = await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), {
+        dryRun: false,
+      });
 
       expect(result.written).toEqual([]);
       expect(await readdir(dir)).not.toContain(".zitadel");
@@ -129,9 +138,11 @@ describe("MetaSchemas.write", () => {
 
   describe("with a current file", () => {
     it("leaves it alone and reports it unchanged", async ({ dir }) => {
-      await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), { dryRun: false });
 
-      const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      const result = await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), {
+        dryRun: false,
+      });
 
       expect(result).toEqual({
         written: [],
@@ -147,9 +158,9 @@ describe("MetaSchemas.write", () => {
     it("reports it unchanged, since only the version in its command mentions differs", async ({
       dir,
     }) => {
-      await MetaSchemas.of("1.2.0").write(dir, { dryRun: false });
+      await MetaSchemas.of("1.2.0").write(Folder.of(dir), { dryRun: false });
 
-      const result = await MetaSchemas.of("1.3.0").write(dir, { dryRun: false });
+      const result = await MetaSchemas.of("1.3.0").write(Folder.of(dir), { dryRun: false });
 
       expect(result.written).toEqual([]);
     });
@@ -159,7 +170,9 @@ describe("MetaSchemas.write", () => {
     it("reports the file as linked", async ({ dir }) => {
       await linkBrandingToTheSecret(dir);
 
-      const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      const result = await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), {
+        dryRun: false,
+      });
 
       expect(result.linked).toEqual([BRANDING]);
     });
@@ -167,7 +180,7 @@ describe("MetaSchemas.write", () => {
     it("writes nothing through it", async ({ dir }) => {
       await linkBrandingToTheSecret(dir);
 
-      await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), { dryRun: false });
 
       expect(await readFile(join(dir, ".zitadel/secret"), "utf8")).toBe(SECRET);
     });
@@ -175,7 +188,7 @@ describe("MetaSchemas.write", () => {
     it("leaves the symlink in place", async ({ dir }) => {
       await linkBrandingToTheSecret(dir);
 
-      await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), { dryRun: false });
 
       expect((await lstat(join(dir, BRANDING))).isSymbolicLink()).toBe(true);
     });
@@ -185,7 +198,9 @@ describe("MetaSchemas.write", () => {
     it("reports it as unreadable", async ({ dir }) => {
       await mkdir(join(dir, BRANDING), { recursive: true });
 
-      const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      const result = await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), {
+        dryRun: false,
+      });
 
       expect(result.unreadable).toEqual([{ path: BRANDING, reason: "EISDIR" }]);
     });
@@ -193,7 +208,7 @@ describe("MetaSchemas.write", () => {
     it("leaves it in place", async ({ dir }) => {
       await mkdir(join(dir, BRANDING), { recursive: true });
 
-      await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: false });
+      await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), { dryRun: false });
 
       expect((await lstat(join(dir, BRANDING))).isDirectory()).toBe(true);
     });
@@ -201,7 +216,9 @@ describe("MetaSchemas.write", () => {
 
   describe("with a dry run", () => {
     it("reports what it would write", async ({ dir }) => {
-      const result = await MetaSchemas.from([brandingMetaSchema()]).write(dir, { dryRun: true });
+      const result = await MetaSchemas.from([brandingMetaSchema()]).write(Folder.of(dir), {
+        dryRun: true,
+      });
 
       expect(result.written).toEqual([
         { path: META, kind: "dir", action: "create" },
@@ -210,7 +227,7 @@ describe("MetaSchemas.write", () => {
     });
 
     it("writes nothing", async ({ dir }) => {
-      await MetaSchemas.of(CLI_VERSION).write(dir, { dryRun: true });
+      await MetaSchemas.of(CLI_VERSION).write(Folder.of(dir), { dryRun: true });
 
       expect(await readdir(dir)).toEqual([]);
     });

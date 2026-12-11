@@ -42,6 +42,8 @@ type AllStatements interface {
 	PreviewStatements
 	TeamStatements
 	TeamMembershipStatements
+	AssertionJTIStatements
+	DelegationStatements
 	TokenStatements
 	SessionStatements
 	AuthAttemptStatements
@@ -69,6 +71,41 @@ type AllStatements interface {
 	JobStatements
 	WebhookStatements
 	Statements
+}
+
+// AssertionJTIStatements remember the identity assertions (ID-JAG) used:
+// one is used once.
+type AssertionJTIStatements interface {
+	Statements
+	// UseAssertionJTI records the hash of an identity assertion's jti for
+	// its issuer until expiresAt, deleting the issuer's records that expired
+	// before now, and reports whether it was new: false is a replay.
+	UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error)
+}
+
+// DelegationStatements persists delegations: which client acts for which
+// user, on which identity assertion.
+type DelegationStatements interface {
+	Statements
+	// CreateDelegation inserts delegation, generates its id when empty, and
+	// sets created_at.
+	CreateDelegation(ctx context.Context, delegation *domain.Delegation) error
+	// GetDelegation returns the delegation, revoked, expired or not, or a
+	// [database.NoRowFoundError].
+	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// ListDelegations returns a page of the delegations that match opts.
+	// The caller scopes it to a project with a project_id filter.
+	ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)
+	// RevokeDelegation revokes the delegation at now with reason and returns
+	// it as it is afterwards, and whether this call revoked it: one already
+	// revoked keeps its revocation. One the project does not have returns a
+	// [database.NoRowFoundError].
+	RevokeDelegation(ctx context.Context, projectID, id string, now time.Time, reason string) (*domain.Delegation, bool, error)
+	// RevokeIDPDelegations revokes the delegations granted on the id_jag
+	// connection that are active at now (not revoked, not expired), at now
+	// with reason, and returns them. An expired one ended on its own and is
+	// left as it is.
+	RevokeIDPDelegations(ctx context.Context, projectID, connectionID string, now time.Time, reason string) ([]*domain.Delegation, error)
 }
 
 // SignupProtectionStatements are infrastructure state for the signup gate.
@@ -288,6 +325,14 @@ type IDPConnectionStatements interface {
 	// must be called inside a transaction. An unknown id returns
 	// *database.NoRowFoundError.
 	LockIDPConnection(ctx context.Context, projectID, id string) error
+	// ShareIDPConnection holds the connection row for the rest of the
+	// transaction against a [IDPConnectionStatements.LockIDPConnection],
+	// which then waits: a grant on a Cross App Access connection holds it while it
+	// creates a delegation, so a new revision revokes that delegation too.
+	// Postgres takes FOR SHARE; SQLite holds the write lock from BEGIN
+	// IMMEDIATE, so its statement is a plain read. An unknown id returns
+	// *database.NoRowFoundError.
+	ShareIDPConnection(ctx context.Context, projectID, id string) error
 	// GetIDPConnection returns the connection matching filter at its newest
 	// revision. No match returns *database.NoRowFoundError.
 	GetIDPConnection(ctx context.Context, filter database.Filter[domain.IDPConnectionField]) (*domain.IDPConnection, error)
@@ -1321,7 +1366,7 @@ type EventStatements interface {
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
 }
 
-// WebhookStatements persists a project's webhooks (ADR 098). A method that
+// WebhookStatements persists a project's webhooks (ADR 101). A method that
 // names a webhook returns *database.NoRowFoundError for an unknown id and for
 // another project's.
 //

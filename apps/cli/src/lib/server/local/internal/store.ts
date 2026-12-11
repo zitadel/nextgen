@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import {
   type RuntimeBackend,
   type RuntimeMetadata,
@@ -23,16 +24,22 @@ function isRecordOf<B extends RuntimeBackend>(
  * explicitly instead of by one backend mistaking the other's record for its own.
  */
 export class RuntimeFileStore<B extends RuntimeBackend> implements ServerStore<RecordOf<B>> {
-  private readonly cwd: string;
+  private readonly folder: Folder;
   private readonly backend: B;
 
-  constructor(cwd: string, backend: B) {
-    this.cwd = cwd;
+  /**
+   * A store over the record of one backend.
+   *
+   * @param folder - The folder the server runs from.
+   * @param backend - The backend whose record this store reads and writes.
+   */
+  constructor(folder: Folder, backend: B) {
+    this.folder = folder;
     this.backend = backend;
   }
 
   async read(): Promise<RecordOf<B> | undefined> {
-    const runtime = await readRuntimeMetadata(this.cwd);
+    const runtime = await readRuntimeMetadata(this.folder);
     if (runtime && isRecordOf(runtime, this.backend)) {
       return runtime;
     } else {
@@ -41,6 +48,6 @@ export class RuntimeFileStore<B extends RuntimeBackend> implements ServerStore<R
   }
 
   write(record: RecordOf<B>): Promise<void> {
-    return writeRuntimeMetadata(this.cwd, record);
+    return writeRuntimeMetadata(this.folder, record);
   }
 }
