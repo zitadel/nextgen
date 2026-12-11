@@ -3,7 +3,7 @@
 > **Status:** Planning notes  
 > **Area:** 1 of 4 (see [`README.md`](README.md))
 >
-> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 098](../../adrs/098-team-connections.md) holds the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 098](../../adrs/098-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 An Identity Provider (IdP) connection is a tenant-owned configuration file that
 defines how Zitadel interacts with external authentication providers (such as
