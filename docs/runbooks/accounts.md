@@ -1,6 +1,6 @@
 # Runbook: accounts and access for the hosted cloud
 
-> **Decision:** [ADR 099](../adrs/099-hosted-cloud-platform.md)
+> **Decision:** [ADR 100](../adrs/100-hosted-cloud-platform.md)
 > **Infrastructure:** [cloud runbook](cloud.md)
 
 Google Workspace is the list of people. Every tool that offers Google sign-in

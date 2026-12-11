@@ -1,4 +1,4 @@
-# ADR 099: The Hosted Cloud Runs on Six Managed Services
+# ADR 100: The Hosted Cloud Runs on Six Managed Services
 
 > **Status:** Accepted
 > **Date:** 2026-12-11

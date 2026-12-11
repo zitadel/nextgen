@@ -1001,7 +1001,7 @@ the root admin.
 
 Every signal goes to Axiom, organization `zitadel-rsru` in the EU
 (`eu-central-1`); Vercel's Observability tab, on its free tier, is the first
-look and keeps a day ([ADR 099](../adrs/099-hosted-cloud-platform.md)).
+look and keeps a day ([ADR 100](../adrs/100-hosted-cloud-platform.md)).
 Datasets, drains, dashboards and monitors are made by hand, in Axiom and in
 the Vercel team's **Drains** settings; this section is their record.
 

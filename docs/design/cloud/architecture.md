@@ -5,7 +5,7 @@ PlanetScale, Stripe and HubSpot hold the records. Axiom holds a copy of
 everything that happens, keyed by the same ids, so one query can follow a
 customer from their bill to their errors. Nothing runs on servers we operate.
 The decisions behind this are in
-[ADR 099](../../adrs/099-hosted-cloud-platform.md); how to operate it is in
+[ADR 100](../../adrs/100-hosted-cloud-platform.md); how to operate it is in
 the [cloud runbook](../../runbooks/cloud.md).
 
 ## What each tool does
