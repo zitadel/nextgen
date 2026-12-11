@@ -5,7 +5,8 @@ post:
   description: |
     Evaluates a policy config against one request, without side effects, and
     answers the decision the operation would reach. A policy holds a
-    project's rules for one operation, such as setting a password.
+    project's rules for the operations that evaluate it, such as setting a
+    password.
 
     Nothing is read from or written to the project. The config is the one in
     the body, checked exactly as a publish checks it, so an invalid config
@@ -16,7 +17,10 @@ post:
     terms (a password, not its length). The server derives what the policy
     checks with the code the live operation runs, guards included. `facts`
     states what the operation would look up at runtime, such as whether the
-    candidate matches one of the user's kept passwords.
+    candidate matches one of the user's kept passwords. The `authentication`
+    policy has no `input`: the request names the operation in `operation` and
+    states the completed checks in `facts`. Its refusal has `violations` and
+    no `code`.
 
     The decision and the names of the failed rules hold wherever the
     operation runs. `code` and `violations` are what an API call answers. A
@@ -78,6 +82,21 @@ post:
                 document_hosts: [client.example.com]
               input:
                 client_id: https://client.example.com/oauth/client-metadata.json
+          mfa:
+            summary: A handoff after a passkey with user verification
+            value:
+              policy: authentication
+              config:
+                mfa_enabled: true
+              operation: auth.attempt.hand_off
+              facts:
+                completed_factors:
+                  - method: passkey
+                    verified_at: '2026-04-28T15:32:00Z'
+                    payload:
+                      method: passkey
+                      credential_id: 'Y3JlZGVudGlhbDE='
+                      user_verified: true
   responses:
     '200':
       description: The decision the operation would reach.
@@ -102,5 +121,11 @@ post:
               value:
                 allowed: false
                 code: user.password_empty
+            mfa:
+              summary: The checks prove one factor type
+              value:
+                allowed: false
+                violations:
+                  mfa: true
     default:
       $ref: evaluatePolicy-error-response.yaml

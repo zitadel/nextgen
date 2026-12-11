@@ -188,7 +188,7 @@ type FlagValues<Class> = {
 export type FlagsOf<Class> = FlagValues<Class> & Exclusions<Class> & Dependencies<Class>;
 
 /** The flags a suggestion of `Id` may carry, by the names code reads them. */
-export type SuggestFlags<Id> = FlagsOf<Target<Id>>;
+type SuggestFlags<Id> = FlagsOf<Target<Id>>;
 
 type ArgValues<Class> = Class extends { args: infer Args }
   ? Args extends Interfaces.ArgInput
@@ -544,7 +544,7 @@ export function readingFrom(command: SuggestedCommand, file: string): SuggestedC
 
 /**
  * `command` with ` ...` after it, for a retry that stands for the run again
- * with everything else it was given: `setup --sso-client-id '<id>' ...`.
+ * with everything else it was given: `project create --origin '<url>' ...`.
  *
  * @param command - The command.
  * @returns The command, followed by the ellipsis.
@@ -638,7 +638,7 @@ function wordsOf(value: unknown): string[] {
  * The scope a target is given. A command that resolves an environment
  * (it declares `--env-file`) takes all of it; any other command takes only the
  * directory, since it chooses no environment and its `--server`, where it
- * takes one, means something of its own (`setup --server local`). A scope flag
+ * takes one, means something of its own (`project create --server local`). A scope flag
  * the suggestion sets itself is left as the suggestion set it, and setting
  * either half of the environment selection replaces both.
  */

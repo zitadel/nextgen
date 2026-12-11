@@ -327,7 +327,12 @@ describe("user schema detail", () => {
     const table = () => within(screen.getByRole("table"));
     expect(table().getByRole("columnheader", { name: "Field" })).toBeInTheDocument();
     expect(table().getByRole("columnheader", { name: "Req." })).toBeInTheDocument();
-    expect(table().getByRole("cell", { name: "Required" })).toBeInTheDocument();
+    // One property is required; the rest say so in words, not with a cross.
+    expect(table().getByRole("cell", { name: "Yes" })).toHaveClass("text-foreground");
+    for (const optional of table().getAllByRole("cell", { name: "No" })) {
+      expect(optional).toHaveClass("text-muted-foreground");
+    }
+    expect(screen.getByRole("table").querySelector("td:last-child svg")).toBeNull();
 
     // Drilling in replaces the table with the object's own properties and
     // extends the path, which walks back up.
@@ -634,7 +639,11 @@ describe("user schema detail", () => {
     await renderAt("/schemas/sch_business");
     await screen.findByRole("heading", { name: "Business" });
 
-    expect(screen.getByText(/Deploying creates a new revision/)).toBeInTheDocument();
+    expect(screen.getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
+    expect(screen.queryByText(/creates a new revision/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy npx @zitadel/cli@latest deploy" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("npx @zitadel/cli@latest deploy")).toBeInTheDocument();
   });
 });

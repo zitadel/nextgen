@@ -307,6 +307,48 @@ func TestPolicies(t *testing.T) {
 		require.IsType(t, &api.ListPoliciesResponse{}, list, helpers.MustMarshal(t, list))
 		assert.Empty(t, list.(*api.ListPoliciesResponse).Policies)
 	})
+
+	// The earlier subtests count this project's policies, so these publish
+	// last.
+	t.Run("the authentication and factor enrollment policies publish and read back", func(t *testing.T) {
+		readBack := func(t *testing.T, id api.PolicyID) *api.Policy {
+			t.Helper()
+			resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(project.ID), PolicyID: id})
+			require.NoError(t, err)
+			require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+			return resp.(*api.Policy)
+		}
+		params := api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)}
+
+		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
+		resp, err := client.PublishPolicy(t.Context(), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+			Policy: api.AuthenticationPolicyNameAuthentication,
+			Config: authenticationConfig,
+		}), params)
+		require.NoError(t, err)
+		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		authentication, ok := resp.(*api.Policy).GetAuthenticationPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		readAuthentication, ok := readBack(t, authentication.ID).GetAuthenticationPolicy()
+		require.True(t, ok)
+		assert.Equal(t, authenticationConfig, readAuthentication.Config)
+
+		enrollmentConfig := api.FactorEnrollmentConfig{
+			FirstEnrollment:             api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+			FactorEnrollmentLinkSeconds: api.NewOptInt(86400),
+		}
+		resp, err = client.PublishPolicy(t.Context(), api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+			Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+			Config: enrollmentConfig,
+		}), params)
+		require.NoError(t, err)
+		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		enrollment, ok := resp.(*api.Policy).GetFactorEnrollmentPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		readEnrollment, ok := readBack(t, enrollment.ID).GetFactorEnrollmentPolicy()
+		require.True(t, ok)
+		assert.Equal(t, enrollmentConfig, readEnrollment.Config)
+	})
 }
 
 // TestPasswordPolicyEnforced publishes a password policy over the API and
@@ -678,6 +720,38 @@ func TestEvaluatePolicy(t *testing.T) {
 		denied := resp.(*api.EvaluatePolicyErrorResponseStatusCode)
 		assert.Equal(t, http.StatusBadRequest, denied.StatusCode)
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
+	})
+
+	t.Run("the authentication policy answers for the stated checks", func(t *testing.T) {
+		evaluate := func(t *testing.T, factor api.CompletedFactor) *api.EvaluatePolicyResponse {
+			t.Helper()
+			factor.VerifiedAt = time.Now()
+			resp, err := client.EvaluatePolicy(t.Context(), api.NewAuthenticationEvaluateRequestEvaluatePolicyRequest(api.AuthenticationEvaluateRequest{
+				Policy:    api.AuthenticationPolicyNameAuthentication,
+				Config:    api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+				Operation: api.AuthenticationEvaluateOperationAuthAttemptHandOff,
+				Facts:     api.NewOptAuthenticationEvaluateFacts(api.AuthenticationEvaluateFacts{CompletedFactors: []api.CompletedFactor{factor}}),
+			}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
+			require.NoError(t, err)
+			return decision(t, resp)
+		}
+
+		got := evaluate(t, api.CompletedFactor{Method: api.FactorMethodPassword})
+		assert.False(t, got.Allowed)
+		assert.False(t, got.Code.IsSet())
+		violations, _ := got.Violations.Get()
+		assert.JSONEq(t, `true`, string(violations["mfa"]))
+
+		got = evaluate(t, api.CompletedFactor{Method: api.FactorMethodPasskey, Payload: api.NewOptCompletedFactorPayload(api.CompletedFactorPayload{
+			Type: api.PasskeyFactorPayloadCompletedFactorPayload,
+			PasskeyFactorPayload: api.PasskeyFactorPayload{
+				Method:       api.PasskeyFactorPayloadMethodPasskey,
+				CredentialID: "Y3JlZGVudGlhbDE",
+				UserVerified: true,
+			},
+		})})
+		assert.True(t, got.Allowed)
+		assert.False(t, got.Violations.IsSet())
 	})
 
 	t.Run("an oversized body is refused before evaluating", func(t *testing.T) {

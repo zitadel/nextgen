@@ -21,6 +21,12 @@ const (
 	// not wait at READ COMMITTED. After a wait the status is read again, so a
 	// team deactivated meanwhile matches no row.
 	lockActiveTeamStmt = `SELECT id FROM zitadel_nextgen.teams WHERE project_id = $1 AND id = $2 AND status = $3 FOR SHARE`
+	// The project row is locked before the team, the order a project delete
+	// takes them in, so the delete waits here instead of on the team while
+	// this transaction waits on the project at its foreign key check (a
+	// deadlock). FOR KEY SHARE is the lock that check takes, and only a
+	// delete of the project conflicts with it.
+	lockTeamProjectStmt = `SELECT id FROM zitadel_nextgen.projects WHERE id = $1 FOR KEY SHARE`
 
 	deactivateTeamStmt = `
 UPDATE zitadel_nextgen.teams
@@ -90,6 +96,9 @@ func (ts teamStatements) GetTeamByID(ctx context.Context, projectID, id string) 
 // LockActiveTeam implements [service.TeamStatements].
 func (ts teamStatements) LockActiveTeam(ctx context.Context, projectID, id string) error {
 	var locked string
+	if err := ts.client.QueryRow(ctx, lockTeamProjectStmt, projectID).Scan(&locked); err != nil {
+		return wrapError(err)
+	}
 	return wrapError(ts.client.QueryRow(ctx, lockActiveTeamStmt, projectID, id, domain.TeamStatusActive.String()).Scan(&locked))
 }
 
@@ -205,9 +214,10 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 			result.RemovedMemberships = append(result.RemovedMemberships, removed...)
 			return nil
 		}
-		// Users before memberships: LockUserAccess locks a deleted user's row
-		// then their memberships, so locking owned users here first keeps the
-		// two cascades from deadlocking on Postgres.
+		// Users before memberships: a user's delete locks the user's row
+		// (LockUserForDelete) then their memberships (LockUserAccess), so
+		// locking owned users here first keeps the two cascades from
+		// deadlocking on Postgres.
 		rows, err := tx.Query(ctx, deactivateTeamOwnedUsersStmt, userDeactivated, projectID, id)
 		if err != nil {
 			return wrapError(err)

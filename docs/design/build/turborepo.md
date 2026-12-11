@@ -64,9 +64,8 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   `check-adrs`, `check-go-work` and `check-typecheck`);
   a `test` runs the tests that need no service (the server's runs
   `test:unit` and `test:sqlite`), and Go tests wait for no check. The
-  server's `test:postgres` (Docker), `test:spanner` (the emulator) and
-  `test:pow` (the proof-of-work race run) stay apart; the gate names the
-  first and the last.
+  server's `test:postgres` (Docker) and `test:pow` (the proof-of-work race
+  run) stay apart; the gate names both.
 - The e2e lanes are `@zitadel/e2e`'s
   `console-smoke`, `console-real`, `console-embedded`, `console-platform`,
   `console-deployment`, `demo-next-mock`, `demo-next-real`, `demo-nuxt-mock`,
@@ -219,10 +218,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   console/dist/**`). Framework caches are excluded (`!.next/cache/**`).
 - `cache: false` for anything that is not a pure function of its inputs: the
   journey run by hand (`journey`), the
-  deployment lanes, the database lanes, `install-browsers`, `pack`, the
-  server binaries (the local one stamps Git HEAD and branch, the platform
-  ones the release version and the commit), generation, `//#check-go-work`
-  (its answer depends on every module's imports), and dev servers. Their
+  deployment lanes, the postgres lane (the SQLite lane is cached:
+  [`apps/server/turbo.json`](../../../apps/server/turbo.json) says why),
+  `install-browsers`, `pack`, the server binaries (the local one stamps Git
+  HEAD and branch, the platform ones the release version and the commit),
+  generation, `//#check-go-work` (its answer depends on every module's
+  imports), and dev servers. Their
   inputs still decide when they count as affected, which gates the CI lanes.
 - The console and demo lanes, the CI journeys (`journey:<id>`) and
   `@zitadel/testing#test:integration` are cached: they boot servers and
@@ -314,6 +315,38 @@ block each other and a dead holder is reclaimed. The guard acts only when turbo
 runs the task (turbo sets `TURBO_HASH` for every task); run by hand it runs the
 command once, unchanged. The one name in use is `demo-next-app`: the two
 demo-next e2e lanes both run `next dev` in the demo's folder on :3002.
+
+## Metrics
+
+Turbo's experimental observability (`experimentalObservability` in the root
+`turbo.json`) sends each run's duration, attempted, cached and failed task
+counts and each task's duration and cache result over OTLP to Axiom's
+`ci-turbo-metrics` dataset. It is off in `turbo.json`, so a checkout sends
+nothing. CI's `ci` script step turns it on through environment variables,
+which win over `turbo.json`:
+
+| Variable | Value |
+| --- | --- |
+| `TURBO_EXPERIMENTAL_OTEL_ENABLED` | `1` when the `AXIOM_CI_TOKEN` secret is set |
+| `TURBO_EXPERIMENTAL_OTEL_HEADERS` | `Authorization=Bearer <AXIOM_CI_TOKEN>,X-Axiom-Metrics-Dataset=ci-turbo-metrics` |
+| `TURBO_EXPERIMENTAL_OTEL_RESOURCE` | `build.host=github-actions,github.workflow=…,github.event_name=…` |
+
+Never set a `TURBO_EXPERIMENTAL_OTEL_*` variable where a checkout without
+`futureFlags.experimentalObservability` runs turbo, such as a Vercel project
+variable: turbo then refuses to start (exit 1) on every such branch. Set them
+in the same commit as the flag, as `ci.yml` does.
+
+A malformed value stops turbo too: the headers must be comma-separated
+`key=value` pairs, so a token with a comma in it fails every CI run. Strict
+mode passes every `TURBO_*` variable to every task, so each task (and each
+package script it installs) can read the token: `AXIOM_CI_TOKEN` must be an
+ingest-only token limited to `ci-turbo-metrics` and `ci-github-traces`.
+
+Each variable replaces its whole field in `turbo.json`, so the headers carry
+the dataset as well as the token, and `turbo.json` sets no headers or
+resource. Turbo names the service `turborepo`. A failed export is logged and
+never fails the run. The whole GitHub Actions run, job by job and step by step,
+is a trace in `ci-github-traces` (`.github/workflows/ci-traces.yml`).
 
 ## Check the graph
 

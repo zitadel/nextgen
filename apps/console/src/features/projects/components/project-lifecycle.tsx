@@ -29,15 +29,15 @@ interface Stage {
 /**
  * The stages a project goes through, as the CLI drives them
  * (`apps/cli/skills/zitadel-cli/SKILL.md`, "Golden path"). Each environment is
- * a project of its own (`env add` creates one), which is why one app shows up
- * in the Projects list more than once.
+ * a project of its own, bound to the app by its `.env.<name>.local`, which is
+ * why one app shows up in the Projects list more than once.
  */
 const STAGES: Stage[] = [
   {
     icon: SquareTerminal,
-    title: "Set up",
-    command: "setup",
-    body: "Creates the project and connects your app: sign-in, a user schema and a login flow, written to your app’s .zitadel/ folder.",
+    title: "Create",
+    command: "project create --origin …",
+    body: "Creates the project for your app’s URL and writes its keys and a starter user schema, login flow and policies to your app’s folder.",
   },
   {
     icon: MonitorCog,
@@ -54,8 +54,7 @@ const STAGES: Stage[] = [
   {
     icon: Layers,
     title: "Add environments",
-    command: "env add production",
-    body: "Each environment is a project of its own: preview, staging or production, each serving the release deployed to it.",
+    body: "Each environment is a project of its own: preview, staging or production, bound to your app by its .env.<name>.local and serving the release deployed to it.",
   },
   {
     icon: Users,

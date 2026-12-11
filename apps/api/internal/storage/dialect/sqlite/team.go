@@ -208,7 +208,7 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 			return nil
 		}
 		// Users before memberships: keep the step order in step with Postgres
-		// (LockUserAccess locks users then memberships). SQLite itself cannot
+		// (a delete locks the user, then LockUserAccess the memberships). SQLite itself cannot
 		// deadlock here with one writer.
 		if err := query(deactivateTeamOwnedUsersStmt, user, userDeactivated, now, projectID, id, userDeactivated); err != nil {
 			return err

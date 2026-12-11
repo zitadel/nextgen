@@ -2,14 +2,25 @@ import { join } from "node:path";
 import { parseEnv } from "node:util";
 
 import { SERVER } from "@/constants";
+import type { Scaffold } from "@/lib/zitadel";
 import { ZitadelError } from "@/lib/errors";
-import { File } from "@/lib/folder";
+import type { ZitadelClient } from "@/lib/backend";
+import { File, type Folder } from "@/lib/folder";
+import { sameLocalServer } from "@/lib/host";
+import { stableStringify } from "@/lib/json";
 
 import { EnvFile } from "./env-file";
 import { Gitignore, type GitignoreRule } from "./gitignore";
+import { configuredMcpUrl, MCP_CONFIG_FILE, mcpEndpointOf, upsertMcpServer } from "./mcp-client";
 import { ProjectConfig } from "./project-config";
 import { ProjectSecret, type ProjectSecretData } from "./project-secret";
 import { SecretFile } from "./secret-file";
+import {
+  planStarterConfig,
+  type StarterChoices,
+  takesSignupPolicy,
+  writeStarterConfig,
+} from "./starter-config";
 import { SecretPath } from "./secret-path";
 
 /**
@@ -22,24 +33,33 @@ import { SecretPath } from "./secret-path";
  * is on an instance, made with {@link Project.at}.
  */
 export class Project {
-  /** The project's directory. */
-  readonly cwd: string;
+  /** The project's folder, which every file the CLI keeps in the project is confined to. */
+  readonly folder: Folder;
 
   /**
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    */
-  private constructor(cwd: string) {
-    this.cwd = cwd;
+  private constructor(folder: Folder) {
+    this.folder = folder;
   }
 
   /**
-   * The project in a directory.
+   * The project's directory, for what needs the path itself: a printed path, a spawned process.
    *
-   * @param cwd - The project's directory.
+   * @returns The folder's root path.
+   */
+  get cwd(): string {
+    return this.folder.rootDir;
+  }
+
+  /**
+   * The project in a folder.
+   *
+   * @param folder - The project's folder.
    * @returns The project.
    */
-  static at(cwd: string): Project {
-    return new Project(cwd);
+  static at(folder: Folder): Project {
+    return new Project(folder);
   }
 
   /**
@@ -68,7 +88,7 @@ export class Project {
 
   /**
    * The file an environment's project id and secrets live in:
-   * `.env.<name>.local`, which `env add` writes and a prompt's answer is saved
+   * `.env.<name>.local`, which a person writes and a prompt's answer is saved
    * to.
    *
    * @param name - The environment.
@@ -140,12 +160,12 @@ export class Project {
 
   /**
    * Whether the project has been initialized, that is, a committed
-   * `zitadel.json` exists. Decides whether setup should run or skip.
+   * `zitadel.json` exists. Decides whether `project create` should run or skip.
    *
    * @returns `true` when the file exists.
    */
   hasConfig(): Promise<boolean> {
-    return ProjectConfig.exists(this.cwd);
+    return ProjectConfig.exists(this.folder);
   }
 
   /**
@@ -155,7 +175,7 @@ export class Project {
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
    */
   config(): Promise<ProjectConfig> {
-    return ProjectConfig.read(this.cwd);
+    return ProjectConfig.read(this.folder);
   }
 
   /**
@@ -174,7 +194,9 @@ export class Project {
    * The server the project's credential is sent to: `zitadel.json`'s `server`, else the default.
    * Setup records the server beside the credential in `.env.development.local`, which is never
    * committed, so when that file names another server the committed `zitadel.json` is not trusted
-   * with the credential. A project whose file records no server reads as before.
+   * with the credential. `localhost`, `127.0.0.1` and `[::1]` count as one server, and the address
+   * the file records is the one returned: another spelling can reach a different program on this
+   * machine. A project whose file records no server reads as before.
    *
    * @returns The server's origin.
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
@@ -183,9 +205,9 @@ export class Project {
   async server(): Promise<string> {
     const configured = (await this.config()).server ?? SERVER;
     const file = EnvFile.nameFor("development");
-    const text = await File.of(join(this.cwd, file)).readIfExists();
+    const text = await File.of(join(this.folder.rootDir, file)).readIfExists();
     const recorded = text === undefined ? undefined : parseEnv(text).ZITADEL_URL || undefined;
-    if (recorded !== undefined && URL.parse(recorded)?.origin !== URL.parse(configured)?.origin) {
+    if (recorded !== undefined && !sameLocalServer(recorded, configured)) {
       throw new ZitadelError(
         "E_VALIDATION",
         `zitadel.json names server ${configured} but ${file} records ${recorded}, so the project's credential is not sent`,
@@ -194,7 +216,7 @@ export class Project {
         },
       );
     }
-    return configured;
+    return recorded?.replace(/\/+$/, "") ?? configured;
   }
 
   /**
@@ -204,7 +226,7 @@ export class Project {
    * @returns `true` when `.zitadel/secret` exists.
    */
   hasSecret(): Promise<boolean> {
-    return ProjectSecret.exists(this.cwd);
+    return ProjectSecret.exists(this.folder);
   }
 
   /**
@@ -215,7 +237,7 @@ export class Project {
    * @throws {Error} When it lacks a required field.
    */
   secret(): Promise<ProjectSecret> {
-    return ProjectSecret.read(this.cwd);
+    return ProjectSecret.read(this.folder);
   }
 
   /**
@@ -224,6 +246,124 @@ export class Project {
    * @param data - What the file should hold.
    */
   writeSecret(data: ProjectSecretData): Promise<void> {
-    return new ProjectSecret(this.cwd, data).write();
+    return new ProjectSecret(this.folder, data).write();
+  }
+
+  /**
+   * Writes `zitadel.json`, the committed record of the project, refusing to
+   * replace one that is there.
+   *
+   * @param data - What the file holds.
+   * @throws `EEXIST` when there is a `zitadel.json` already.
+   */
+  async writeConfig(data: Readonly<Record<string, unknown>>): Promise<void> {
+    await this.folder.writeText("zitadel.json", `${stableStringify(data)}\n`, {
+      exclusive: true,
+    });
+  }
+
+  /**
+   * Appends to the root `.gitignore` what keeps the files the CLI writes out of
+   * version control, creating the file when there is none. Nothing already
+   * there is moved or removed.
+   *
+   * @returns The entries appended; empty when the file already kept them out.
+   */
+  async ignoreSecrets(): Promise<ReadonlyArray<string>> {
+    const existing = (await this.folder.readIfExists(".gitignore")) ?? "";
+    const missing = Project.gitignore().entriesToAppend(existing);
+    if (missing.length > 0) {
+      const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
+      await this.folder.writeText(".gitignore", `${existing}${prefix}${missing.join("\n")}\n`);
+    }
+    return missing;
+  }
+
+  /**
+   * Names the server's MCP endpoint in the root `.mcp.json`, so a coding agent
+   * started in the project is connected to it. The file holds no secret: the
+   * client reads the bearer from `.zitadel/secret`. A file that already names
+   * the endpoint, or that is no JSON object, stays as it is.
+   *
+   * @param server - The server the project is on.
+   * @returns Whether the file was written; `false` for a server with no
+   *   endpoint, or a file that stays as it is.
+   */
+  async connectMcpClient(server: string): Promise<boolean> {
+    const url = mcpEndpointOf(server);
+    if (url === undefined) {
+      return false;
+    }
+    const existing = await this.folder.readIfExists(MCP_CONFIG_FILE);
+    const updated = upsertMcpServer(existing, url);
+    if (updated === existing) {
+      return false;
+    }
+    await this.folder.writeText(MCP_CONFIG_FILE, updated);
+    return true;
+  }
+
+  /**
+   * The other endpoint the root `.mcp.json` connects an agent to, when its
+   * `zitadel` server names one that is not this server's, which
+   * {@link connectMcpClient} leaves as it is.
+   *
+   * @param server - The server the project is on.
+   * @returns The URL the file names instead, or `undefined` when it names this
+   *   server's endpoint, none, or the server has no endpoint.
+   */
+  async otherMcpEndpoint(server: string): Promise<string | undefined> {
+    const url = mcpEndpointOf(server);
+    if (url === undefined) {
+      return undefined;
+    }
+    const configured = configuredMcpUrl(await this.folder.readIfExists(MCP_CONFIG_FILE));
+    return configured === undefined || configured === url ? undefined : configured;
+  }
+
+  /**
+   * Plans the configuration a new project starts from under `.zitadel/`
+   * against what the folder already has, writing nothing, so a file it would
+   * replace is refused before anything is created on a server.
+   *
+   * @param choices - What to scaffold.
+   * @param signupPolicy - Whether the project gets the default sign-up
+   *   policy; false for a server that does not take the policy yet.
+   * @returns The configuration, and the change that writes it.
+   * @throws `FileExistsError` For the first file it would replace.
+   */
+  planStarterConfig(choices: StarterChoices, signupPolicy = true): Promise<Scaffold> {
+    return planStarterConfig(this.cwd, choices, signupPolicy);
+  }
+
+  /**
+   * Writes a planned starter configuration and the README of each directory,
+   * replacing nothing.
+   *
+   * @param scaffold - What {@link planStarterConfig} planned.
+   * @param prose - Spells the commands a README names for the running CLI.
+   * @returns The project-relative paths written.
+   */
+  writeStarterConfig(
+    scaffold: Scaffold,
+    prose: (text: string) => string,
+  ): Promise<ReadonlyArray<string>> {
+    return writeStarterConfig(this.cwd, scaffold, prose);
+  }
+
+  /**
+   * Whether a server takes the sign-up policy the starter configuration holds.
+   *
+   * @param client - A client holding the project's secret.
+   * @param projectId - The project.
+   * @param signal - Aborts the request.
+   * @returns `false` only for a server that does not know the policy.
+   */
+  static takesSignupPolicy(
+    client: ZitadelClient,
+    projectId: string,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return takesSignupPolicy(client, projectId, signal);
   }
 }

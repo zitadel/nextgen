@@ -42,6 +42,8 @@ type AllStatements interface {
 	PreviewStatements
 	TeamStatements
 	TeamMembershipStatements
+	AssertionJTIStatements
+	DelegationStatements
 	TokenStatements
 	SessionStatements
 	AuthAttemptStatements
@@ -68,6 +70,41 @@ type AllStatements interface {
 	EventStatements
 	JobStatements
 	Statements
+}
+
+// AssertionJTIStatements remember the identity assertions (ID-JAG) used:
+// one is used once.
+type AssertionJTIStatements interface {
+	Statements
+	// UseAssertionJTI records the hash of an identity assertion's jti for
+	// its issuer until expiresAt, deleting the issuer's records that expired
+	// before now, and reports whether it was new: false is a replay.
+	UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error)
+}
+
+// DelegationStatements persists delegations: which client acts for which
+// user, on which identity assertion.
+type DelegationStatements interface {
+	Statements
+	// CreateDelegation inserts delegation, generates its id when empty, and
+	// sets created_at.
+	CreateDelegation(ctx context.Context, delegation *domain.Delegation) error
+	// GetDelegation returns the delegation, revoked, expired or not, or a
+	// [database.NoRowFoundError].
+	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// ListDelegations returns a page of the delegations that match opts.
+	// The caller scopes it to a project with a project_id filter.
+	ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)
+	// RevokeDelegation revokes the delegation at now with reason and returns
+	// it as it is afterwards, and whether this call revoked it: one already
+	// revoked keeps its revocation. One the project does not have returns a
+	// [database.NoRowFoundError].
+	RevokeDelegation(ctx context.Context, projectID, id string, now time.Time, reason string) (*domain.Delegation, bool, error)
+	// RevokeIDPDelegations revokes the delegations granted on the id_jag
+	// connection that are active at now (not revoked, not expired), at now
+	// with reason, and returns them. An expired one ended on its own and is
+	// left as it is.
+	RevokeIDPDelegations(ctx context.Context, projectID, connectionID string, now time.Time, reason string) ([]*domain.Delegation, error)
 }
 
 // SignupProtectionStatements are infrastructure state for the signup gate.
@@ -287,6 +324,14 @@ type IDPConnectionStatements interface {
 	// must be called inside a transaction. An unknown id returns
 	// *database.NoRowFoundError.
 	LockIDPConnection(ctx context.Context, projectID, id string) error
+	// ShareIDPConnection holds the connection row for the rest of the
+	// transaction against a [IDPConnectionStatements.LockIDPConnection],
+	// which then waits: a grant on a Cross App Access connection holds it while it
+	// creates a delegation, so a new revision revokes that delegation too.
+	// Postgres takes FOR SHARE; SQLite holds the write lock from BEGIN
+	// IMMEDIATE, so its statement is a plain read. An unknown id returns
+	// *database.NoRowFoundError.
+	ShareIDPConnection(ctx context.Context, projectID, id string) error
 	// GetIDPConnection returns the connection matching filter at its newest
 	// revision. No match returns *database.NoRowFoundError.
 	GetIDPConnection(ctx context.Context, filter database.Filter[domain.IDPConnectionField]) (*domain.IDPConnection, error)
@@ -458,9 +503,12 @@ type TeamStatements interface {
 	// LockActiveTeam holds the team active until the transaction ends: a
 	// deactivation waits for the commit, and one already under way is waited
 	// for and then seen. Postgres takes FOR SHARE, so two callers do not wait
-	// for each other; SQLite already holds the write lock from BEGIN
-	// IMMEDIATE, so its statement is a plain read. Returns
-	// [database.NoRowFoundError] when the project has no active team of the id.
+	// for each other. It first takes FOR KEY SHARE on the project row, the
+	// order a project delete locks them in, so a delete that overlaps waits
+	// instead of deadlocking with the caller's next insert. SQLite already
+	// holds the write lock from BEGIN IMMEDIATE, so its statement is a plain
+	// read. Returns [database.NoRowFoundError] when the project has no active
+	// team of the id, or the project does not exist.
 	LockActiveTeam(ctx context.Context, projectID, id string) error
 	UpdateTeam(ctx context.Context, entity *domain.Team) error
 	ListTeams(ctx context.Context, filter *database.ListOptions[domain.TeamField]) (*database.ListResult[*domain.Team], error)
@@ -736,9 +784,24 @@ type UserStatements interface {
 	ListUsers(ctx context.Context, filter *database.ListOptions[domain.UserField], opts UserQueryOptions) (*database.ListResult[*domain.User], error)
 	DeactivateUser(ctx context.Context, projectID, userID string) error
 	DeleteUserByID(ctx context.Context, projectID, userID string) error
+	// LockUser holds the user row until the transaction ends: a deactivation
+	// or a deletion of the user waits for the commit, and one already under
+	// way is waited for and then seen. Postgres takes FOR SHARE, so two
+	// callers do not wait for each other; SQLite already holds the write lock
+	// from BEGIN IMMEDIATE, so its statement is a plain read. Returns
+	// [database.NoRowFoundError] when the project has no user of the id.
+	LockUser(ctx context.Context, projectID, userID string) error
+	// LockUserForDelete holds the user row for a deletion until the
+	// transaction ends: no session or membership naming the user is written,
+	// and [UserStatements.LockUser] waits, until the delete commits. Postgres
+	// takes FOR UPDATE; SQLite's statement is a plain read, as for LockUser.
+	// Returns [database.NoRowFoundError] when the project has no user of the
+	// id.
+	LockUserForDelete(ctx context.Context, projectID, userID string) error
 	// LockUserAccess reads what deleting the user removes with them, their
-	// sessions and active memberships, and holds it until the transaction
-	// ends where the dialect locks rows: no session or membership of the
+	// sessions and active memberships, and holds the rows until the
+	// transaction ends where the dialect locks rows. The caller holds the
+	// user row through LockUserForDelete, so no session or membership of the
 	// user is written, and none of these is removed, before the delete
 	// commits. The events of the delete then name exactly what it removed.
 	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)

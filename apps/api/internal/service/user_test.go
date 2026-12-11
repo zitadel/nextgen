@@ -1081,6 +1081,7 @@ func TestUserService_UniquenessConflictNamesTheAttribute(t *testing.T) {
 	t.Run("create", func(t *testing.T) {
 		t.Parallel()
 		svc, stmts := newTakenAttributesFixture(t, map[domain.AttributeKey]string{"email": "user_2"}, nil)
+		stmts.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(nil)
 		stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).Return(unique)
 
 		_, err := svc.CreateUser(t.Context(), service.CreateUserInput{
@@ -1209,6 +1210,34 @@ func TestCreateUserAction_LifecycleOwner(t *testing.T) {
 	}
 }
 
+// A user created into a team that is not active is refused, as for a
+// lifecycle owner, but the message names team_id.
+func TestCreateUserAction_TeamThatIsNotActive(t *testing.T) {
+	t.Parallel()
+	const schemaURL = "https://example.test/schema.json"
+	ctrl := gomock.NewController(t)
+	schemaStore := domainmock.NewMockJSONSchemaStore(ctrl)
+	schemaStore.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", schemaURL).
+		Return(&domain.JSONSchema{ProjectID: "proj_1", URL: schemaURL, Schema: []byte(`{"type": "object", "properties": {"email": {"type": "string"}}}`)}, nil)
+	action := service.NewCreateUserAction(service.CreateUserInput{
+		ProjectID:  "proj_1",
+		TeamID:     new("team_1"),
+		SchemaURL:  schemaURL,
+		Attributes: map[string]any{"email": "alice@example.com"},
+	}, schemaStore)
+	require.NoError(t, action.Prepare(t.Context()))
+
+	// A refused team writes neither the user nor an event.
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	stmts.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(database.NewNoRowFoundError(nil))
+
+	err := action.Apply(t.Context(), stmts)
+	require.ErrorIs(t, err, domain.ErrUserInvalid())
+	de, ok := errors.AsType[domain.Error](err)
+	require.True(t, ok)
+	assert.Equal(t, "team_id names no active team of this project. Use the id of an active team of the project the user is created in.", de.Message)
+}
+
 func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 	t.Parallel()
 
@@ -1224,7 +1253,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			},
 		).AnyTimes()
 		gomock.InOrder(
-			stmts.EXPECT().UserExists(gomock.Any(), "proj_platform", "user_1").Return(true, nil),
+			stmts.EXPECT().LockUserForDelete(gomock.Any(), "proj_platform", "user_1").Return(nil),
 			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
 			stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_platform", "user_1").Return(&domain.UserAccess{}, nil),
 			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_platform", "user_1"),
@@ -1273,12 +1302,14 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 				return nil
 			},
 		).AnyTimes()
-		stmts.EXPECT().UserExists(gomock.Any(), "proj_1", "user_1").Return(true, nil)
-		stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", "")
-		stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_1", "user_1").Return(&domain.UserAccess{
-			SessionIDs: []string{"sess_1"},
-			TeamIDs:    []string{"team_1"},
-		}, nil)
+		gomock.InOrder(
+			stmts.EXPECT().LockUserForDelete(gomock.Any(), "proj_1", "user_1").Return(nil),
+			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
+			stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_1", "user_1").Return(&domain.UserAccess{
+				SessionIDs: []string{"sess_1"},
+				TeamIDs:    []string{"team_1"},
+			}, nil),
+		)
 		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
 		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
 		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")
@@ -1317,7 +1348,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		t.Parallel()
 		ctrl := gomock.NewController(t)
 		stmts := servicemocks.NewMockAllStatements(ctrl)
-		stmts.EXPECT().UserExists(gomock.Any(), "proj_other", "user_1").Return(false, nil)
+		stmts.EXPECT().LockUserForDelete(gomock.Any(), "proj_other", "user_1").Return(database.NewNoRowFoundError(nil))
 		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_other", "user_1").Return(database.NewNoRowFoundError(nil))
 
 		err := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_other", UserID: "user_1"}).

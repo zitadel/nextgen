@@ -19,8 +19,8 @@ It exposes:
 
 ## Prerequisites
 
-- A Zitadel project from `zitadel setup`. Start the local runtime with `npx @zitadel/cli@latest start`, then run `npx @zitadel/cli@latest setup --server local` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#scaffold-the-app-with-sign-in).
-- The server URL, the project ID and the project secret. Setup writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the secret also to `.zitadel/secret`. [Authentication](/docs/reference/api#authentication) explains the secret. Keep it on a server, out of source control and out of the browser.
+- A Zitadel project, from `npx @zitadel/cli@latest project create --origin <your app's URL>` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#create-the-project).
+- The server URL, the project ID and the project secret. `project create` writes them to `.env.local` as `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the secret also to `.zitadel/secret`. [Authentication](/docs/reference/api#authentication) explains the secret. Keep it on a server, out of source control and out of the browser.
 
 ## Install the package
 

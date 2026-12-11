@@ -20,6 +20,7 @@ func TestFlowStepRendersSSOProvidersFromConnection(t *testing.T) {
 	f := newIdpFixture(t)
 	f.create(t, helpers.OIDCConnection("google"))
 
+	f.enableSSO(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      f.projectID(),
 		FlowDefinition: ssoLoginFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)),
