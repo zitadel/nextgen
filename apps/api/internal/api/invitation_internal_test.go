@@ -25,7 +25,10 @@ func TestInvitationErrorResponse(t *testing.T) {
 		{"pending_limit", domain.ErrInvitationPendingLimit(), http.StatusConflict, domain.ErrInvitationPendingLimit().Code},
 		{"pending_exists", domain.ErrInvitationPendingExists(), http.StatusConflict, domain.ErrInvitationPendingExists().Code},
 		{"platform_required", domain.ErrInvitationPlatformRequired(), http.StatusConflict, domain.ErrInvitationPlatformRequired().Code},
+		{"login_url_required", domain.ErrInvitationLoginURLRequired(), http.StatusConflict, domain.ErrInvitationLoginURLRequired().Code},
+		{"login_url_invalid_is_conflict", domain.ErrInvitationLoginURLInvalid(), http.StatusConflict, domain.ErrInvitationLoginURLInvalid().Code},
 		{"user_already_active", domain.ErrInvitationUserAlreadyActive(), http.StatusConflict, domain.ErrInvitationUserAlreadyActive().Code},
+		{"user_not_active", domain.ErrInvitationUserNotActive(), http.StatusConflict, domain.ErrInvitationUserNotActive().Code},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -41,9 +41,9 @@ func validateInvitationLoginURL(raw string, origins []domain.Origin) (string, er
 	return parsed.String(), nil
 }
 
-// prepareUserActivationUnderLock refuses when the user is missing, already
-// has a durable sign-in method, or already holds a pending activation link.
-// Call it after any replace has deleted the original.
+// prepareUserActivationUnderLock refuses when the user is missing, not
+// active, already has a durable sign-in method, or already holds a pending
+// activation link. Call it after any replace has deleted the original.
 func (s *InvitationService) prepareUserActivationUnderLock(
 	ctx context.Context,
 	stmts AllStatements,
@@ -54,7 +54,7 @@ func (s *InvitationService) prepareUserActivationUnderLock(
 		return domain.ErrInternal(fmt.Errorf("user_activation invitation has no payload"))
 	}
 	userID := entity.UserActivation.UserID
-	_, err := stmts.GetUser(ctx, database.And(
+	user, err := stmts.GetUser(ctx, database.And(
 		database.Equal(database.Col(domain.UserFieldProjectID), entity.ProjectID),
 		database.Equal(database.Col(domain.UserFieldID), userID),
 	), UserQueryOptions{})
@@ -63,6 +63,9 @@ func (s *InvitationService) prepareUserActivationUnderLock(
 			return domain.ErrUserNotFound()
 		}
 		return domain.ErrInternal(err).WithMessage("failed to load user for invitation")
+	}
+	if user.Metadata.Status != domain.UserStatusActive {
+		return domain.ErrInvitationUserNotActive()
 	}
 	active, err := UserHasDurableSignInMethod(ctx, stmts, entity.ProjectID, userID)
 	if err != nil {

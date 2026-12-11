@@ -114,7 +114,10 @@ post:
     '409':
       description: |
         The project cannot accept invitations yet (unclaimed), the pending
-        invitation cap was reached, or the server has no platform project.
+        invitation cap was reached, the server has no platform project, the
+        user is already active or not active, a pending activation already
+        exists, or the stored invitation_login_url is missing or no longer
+        allowed for the project's origins.
       content:
         application/json:
           schema:

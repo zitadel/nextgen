@@ -10804,7 +10804,7 @@
             }
           },
           "409": {
-            "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, or the server has no platform project.\n",
+            "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, the server has no platform project, the\nuser is already active or not active, a pending activation already\nexists, or the stored invitation_login_url is missing or no longer\nallowed for the project's origins.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -20039,8 +20039,8 @@
           }
         }
       },
-      "inv-login_url_invalid": {
-        "description": "The invitation login URL is not allowed for this project\n\nError code: inv.login_url_invalid\n",
+      "proj-invitation_login_url_invalid": {
+        "description": "The invitation login URL is not allowed for this project\n\nError code: proj.invitation_login_url_invalid\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -20050,7 +20050,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "inv.login_url_invalid"
+                "const": "proj.invitation_login_url_invalid"
               }
             },
             "required": [
@@ -26446,9 +26446,7 @@
             "properties": {
               "type": {
                 "type": "string",
-                "enum": [
-                  "user_activation"
-                ]
+                "const": "user_activation"
               },
               "user_activation": {
                 "$ref": "#/components/schemas/invitation-user-activation-payload"
@@ -26592,9 +26590,7 @@
             "properties": {
               "type": {
                 "type": "string",
-                "enum": [
-                  "user_activation"
-                ]
+                "const": "user_activation"
               },
               "user_activation": {
                 "$ref": "#/components/schemas/invitation-user-activation-payload"
@@ -26638,6 +26634,26 @@
               "code": {
                 "type": "string",
                 "const": "inv.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-login_url_invalid": {
+        "description": "The invitation login URL is not allowed for this project\n\nError code: inv.login_url_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.login_url_invalid"
               }
             },
             "required": [
@@ -26758,6 +26774,26 @@
               "code": {
                 "type": "string",
                 "const": "inv.user_already_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-user_not_active": {
+        "description": "The user is not active\n\nError code: inv.user_not_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.user_not_active"
               }
             },
             "required": [
@@ -27027,53 +27063,22 @@
           }
         ]
       },
-      "invitation-lookup-user-activation-response": {
-        "title": "LookupUserActivationInvitationResponse",
-        "description": "Lean view of a user-activation invitation. Redeem happens in the login\nflow, not on the project-member accept page; lookup of this type is for\noperators who already hold the token.\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/invitation-lookup-common"
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "user_activation"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "user_activation"
-                ]
-              },
-              "user_activation": {
-                "$ref": "#/components/schemas/invitation-user-activation-payload"
-              }
-            }
-          }
-        ]
-      },
       "invitation-lookup-response": {
         "title": "LookupInvitationResponse",
-        "description": "Lean invitation view for the signed-in accept page. Discriminate on `type`.\nUnknown and finished tokens answer the same opaque `404`.\n",
+        "description": "Lean invitation view for the signed-in accept page. Discriminate on `type`.\nUnknown and finished tokens answer the same opaque `404`.\n`user_activation` invitations are not returned: redeem them in the login\nflow (`inv.redeem_via_flow`).\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/invitation-lookup-project-member-response"
           },
           {
             "$ref": "#/components/schemas/invitation-lookup-team-member-response"
-          },
-          {
-            "$ref": "#/components/schemas/invitation-lookup-user-activation-response"
           }
         ],
         "discriminator": {
           "propertyName": "type",
           "mapping": {
             "project_member": "#/components/schemas/invitation-lookup-project-member-response",
-            "team_member": "#/components/schemas/invitation-lookup-team-member-response",
-            "user_activation": "#/components/schemas/invitation-lookup-user-activation-response"
+            "team_member": "#/components/schemas/invitation-lookup-team-member-response"
           }
         }
       },
@@ -28884,9 +28889,7 @@
             "properties": {
               "type": {
                 "type": "string",
-                "enum": [
-                  "user_activation"
-                ]
+                "const": "user_activation"
               },
               "user_activation": {
                 "$ref": "#/components/schemas/invitation-user-activation-payload"
@@ -29127,9 +29130,7 @@
             "properties": {
               "type": {
                 "type": "string",
-                "enum": [
-                  "user_activation"
-                ]
+                "const": "user_activation"
               },
               "user_activation": {
                 "$ref": "#/components/schemas/invitation-user-activation-payload"
@@ -32123,10 +32124,10 @@
           "message": "the project management API requires the project secret"
         }
       },
-      "inv-login_url_invalid": {
-        "summary": "inv.login_url_invalid",
+      "proj-invitation_login_url_invalid": {
+        "summary": "proj.invitation_login_url_invalid",
         "value": {
-          "code": "inv.login_url_invalid",
+          "code": "proj.invitation_login_url_invalid",
           "message": "the invitation login URL is not allowed for this project"
         }
       },
@@ -32683,6 +32684,13 @@
           "message": "the invitation request is invalid"
         }
       },
+      "inv-login_url_invalid": {
+        "summary": "inv.login_url_invalid",
+        "value": {
+          "code": "inv.login_url_invalid",
+          "message": "the invitation login URL is not allowed for this project"
+        }
+      },
       "inv-login_url_required": {
         "summary": "inv.login_url_required",
         "value": {
@@ -32723,6 +32731,13 @@
         "value": {
           "code": "inv.user_already_active",
           "message": "the user already has a sign-in method"
+        }
+      },
+      "inv-user_not_active": {
+        "summary": "inv.user_not_active",
+        "value": {
+          "code": "inv.user_not_active",
+          "message": "the user is not active"
         }
       },
       "inv-redeem_via_flow": {
@@ -37232,10 +37247,10 @@
                   "$ref": "#/components/schemas/internal"
                 },
                 {
-                  "$ref": "#/components/schemas/inv-login_url_invalid"
+                  "$ref": "#/components/schemas/not_implemented"
                 },
                 {
-                  "$ref": "#/components/schemas/not_implemented"
+                  "$ref": "#/components/schemas/proj-invitation_login_url_invalid"
                 },
                 {
                   "$ref": "#/components/schemas/proj-missing_id"
@@ -37267,8 +37282,8 @@
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
-                  "inv.login_url_invalid": "#/components/schemas/inv-login_url_invalid",
                   "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.invitation_login_url_invalid": "#/components/schemas/proj-invitation_login_url_invalid",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "proj.not_found": "#/components/schemas/proj-not_found",
@@ -37295,11 +37310,11 @@
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
-              "inv.login_url_invalid": {
-                "$ref": "#/components/examples/inv-login_url_invalid"
-              },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.invitation_login_url_invalid": {
+                "$ref": "#/components/examples/proj-invitation_login_url_invalid"
               },
               "proj.missing_id": {
                 "$ref": "#/components/examples/proj-missing_id"
@@ -43239,6 +43254,9 @@
                   "$ref": "#/components/schemas/inv-user_already_active"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-user_not_active"
+                },
+                {
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
@@ -43249,6 +43267,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/user-not_found"
@@ -43279,10 +43300,12 @@
                   "inv.platform_required": "#/components/schemas/inv-platform_required",
                   "inv.project_unclaimed": "#/components/schemas/inv-project_unclaimed",
                   "inv.user_already_active": "#/components/schemas/inv-user_already_active",
+                  "inv.user_not_active": "#/components/schemas/inv-user_not_active",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
                   "unavailable": "#/components/schemas/unavailable",
+                  "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
                   "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
@@ -43346,6 +43369,9 @@
               "inv.user_already_active": {
                 "$ref": "#/components/examples/inv-user_already_active"
               },
+              "inv.user_not_active": {
+                "$ref": "#/components/examples/inv-user_not_active"
+              },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
               },
@@ -43357,6 +43383,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"

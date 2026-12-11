@@ -49,10 +49,14 @@ func (h *Handler) CreateInvitation(ctx context.Context, req api.CreateInvitation
 		return nil, err
 	}
 	// user_activation mints a credential-establishment link for an existing
-	// user; hold the same cover check as requireCredentialTier (ADR 094 §4).
+	// user; same gate as SetUserPassword (ADR 094 §4).
 	if input.Type == domain.InvitationTypeUserActivation {
-		if err := h.requireUserCover(ctx, userAccess, input.ProjectID, input.UserActivation.UserID); err != nil {
+		userProjectID, err := h.requireCredentialTier(ctx, input.UserActivation.UserID)
+		if err != nil {
 			return nil, err
+		}
+		if userProjectID != input.ProjectID {
+			return nil, domain.ErrUserNotFound()
 		}
 	}
 	if err := requireReplaceScopes(ctx, input); err != nil {
@@ -135,7 +139,7 @@ func createInvitationResponse(created *service.CreatedInvitation, now time.Time)
 			JourneyID:      inv.JourneyID,
 			RespondedBy:    inv.RespondedBy,
 			RespondedAt:    inv.RespondedAt,
-			Type:           api.CreateInvitationUserActivationResponseTypeUserActivation,
+			Type:           "user_activation",
 			UserActivation: inv.UserActivation,
 			Link:           created.Link,
 		})
@@ -343,7 +347,7 @@ func invitationUserActivationResponse(inv *service.Invitation, now time.Time) ap
 		JourneyID: f.journeyID,
 		Metadata:  f.metadata,
 		CreatedBy: f.createdBy,
-		Type:      api.InvitationUserActivationTypeUserActivation,
+		Type: "user_activation",
 		UserActivation: api.InvitationUserActivationPayload{
 			UserID: api.UserID(inv.UserActivation.UserID),
 		},
@@ -456,7 +460,6 @@ func (h *Handler) invitationRedeemer(ctx context.Context) (string, error) {
 func invitationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrInvitationInvalid().Code,
-		domain.ErrInvitationLoginURLInvalid().Code,
 		domain.ErrInvitationRedeemViaFlow().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrInvitationNotPending().Code:
@@ -476,7 +479,11 @@ func invitationErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrInvitationPendingExists().Code,
 		domain.ErrInvitationPlatformRequired().Code,
 		domain.ErrInvitationLoginURLRequired().Code,
-		domain.ErrInvitationUserAlreadyActive().Code:
+		// Stored login URL no longer matches origins is project state, not a
+		// bad create body — same 409 family as login_url_required.
+		domain.ErrInvitationLoginURLInvalid().Code,
+		domain.ErrInvitationUserAlreadyActive().Code,
+		domain.ErrInvitationUserNotActive().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)

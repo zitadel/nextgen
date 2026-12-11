@@ -7767,17 +7767,6 @@ func (s *CreateInvitationUserActivationRequest) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.Type.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "type",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if err := s.UserActivation.Validate(); err != nil {
 			return err
 		}
@@ -7792,15 +7781,6 @@ func (s *CreateInvitationUserActivationRequest) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s CreateInvitationUserActivationRequestType) Validate() error {
-	switch s {
-	case "user_activation":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s *CreateInvitationUserActivationResponse) Validate() error {
@@ -7920,17 +7900,6 @@ func (s *CreateInvitationUserActivationResponse) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.Type.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "type",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if err := s.UserActivation.Validate(); err != nil {
 			return err
 		}
@@ -7956,15 +7925,6 @@ func (s CreateInvitationUserActivationResponseCreatedByType) Validate() error {
 	case "system":
 		return nil
 	case "agent":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s CreateInvitationUserActivationResponseType) Validate() error {
-	switch s {
-	case "user_activation":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -13765,17 +13725,6 @@ func (s *InvitationAcceptedUserActivationPayload) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.Type.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "type",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if err := s.UserActivation.Validate(); err != nil {
 			return err
 		}
@@ -13790,15 +13739,6 @@ func (s *InvitationAcceptedUserActivationPayload) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s InvitationAcceptedUserActivationPayloadType) Validate() error {
-	switch s {
-	case "user_activation":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s *InvitationCancelledByAdministratorPayload) Validate() error {
@@ -14301,17 +14241,6 @@ func (s *InvitationCreatedUserActivationPayload) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.Type.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "type",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if err := s.UserActivation.Validate(); err != nil {
 			return err
 		}
@@ -14326,15 +14255,6 @@ func (s *InvitationCreatedUserActivationPayload) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s InvitationCreatedUserActivationPayloadType) Validate() error {
-	switch s {
-	case "user_activation":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s InvitationExpand) Validate() error {
@@ -14548,11 +14468,6 @@ func (s InvitationLookupResponse) Validate() error {
 			return err
 		}
 		return nil
-	case InvitationLookupUserActivationResponseInvitationLookupResponse:
-		if err := s.InvitationLookupUserActivationResponse.Validate(); err != nil {
-			return err
-		}
-		return nil
 	default:
 		return errors.Errorf("invalid type %q", s.Type)
 	}
@@ -14668,122 +14583,6 @@ func (s InvitationLookupTeamMemberResponseCreatedByType) Validate() error {
 func (s InvitationLookupTeamMemberResponseType) Validate() error {
 	switch s {
 	case "team_member":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s *InvitationLookupUserActivationResponse) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if value, ok := s.CreatedByType.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "created_by_type",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if value, ok := s.Inviter.Get(); ok {
-			if err := func() error {
-				if err := value.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "inviter",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if err := s.Status.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "status",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if err := s.Type.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "type",
-			Error: err,
-		})
-	}
-	if err := func() error {
-		if err := s.UserActivation.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "user_activation",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s InvitationLookupUserActivationResponseCreatedByType) Validate() error {
-	switch s {
-	case "human":
-		return nil
-	case "service":
-		return nil
-	case "system":
-		return nil
-	case "agent":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s InvitationLookupUserActivationResponseType) Validate() error {
-	switch s {
-	case "user_activation":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -15548,17 +15347,6 @@ func (s *InvitationUserActivation) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.Type.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "type",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if err := s.UserActivation.Validate(); err != nil {
 			return err
 		}
@@ -15611,15 +15399,6 @@ func (s *InvitationUserActivationPayload) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
-}
-
-func (s InvitationUserActivationType) Validate() error {
-	switch s {
-	case "user_activation":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
 }
 
 func (s *IssueChallengeRequest) Validate() error {

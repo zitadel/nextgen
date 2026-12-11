@@ -224,7 +224,7 @@ tracked below.
 | Statement / operation | `event_type` | `category` | `entity_type` | Payload properties |
 |----------------------|--------------|------------|---------------|--------------------|
 | `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]` |
-| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default), `invitation_login_url` (when set) |
+| `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default), `invitation_login_url` (when changed; empty when cleared) |
 | `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |

@@ -120,6 +120,12 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	if err != nil {
 		return nil, err
 	}
+	// Build the link before insert so a construction failure cannot leave a
+	// pending row that blocks retry without a usable token.
+	link, err := invitationLink(s.consoleBaseURL, activationLinkBase, input.Type, token)
+	if err != nil {
+		return nil, err
+	}
 	// The invitation is a carrier, and its journey_id the chain it holds: a
 	// replace, a cancel and the link's answer reach the chain through it. A
 	// new invitation takes the chain of the request that creates it; a
@@ -217,10 +223,6 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	})
 	if err != nil {
 		return nil, mapInvitationError(err, "failed to create invitation")
-	}
-	link, err := invitationLink(s.consoleBaseURL, activationLinkBase, created.Type, token)
-	if err != nil {
-		return nil, err
 	}
 	return &CreatedInvitation{
 		Invitation: Invitation{Invitation: created, Metadata: metadata},

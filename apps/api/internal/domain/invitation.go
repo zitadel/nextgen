@@ -95,6 +95,12 @@ func ErrInvitationUserAlreadyActive() Error {
 	return newError(PrefixInvitation.ErrorCodePrefix("user_already_active"), "the user already has a sign-in method", nil, nil)
 }
 
+// ErrInvitationUserNotActive refuses inviting a deactivated, suspended or
+// pending-purge user to establish credentials.
+func ErrInvitationUserNotActive() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("user_not_active"), "the user is not active", nil, nil)
+}
+
 // ErrInvitationPendingExists refuses a second live user_activation link for
 // the same user (one pending, unexpired activation invite per user).
 func ErrInvitationPendingExists() Error {

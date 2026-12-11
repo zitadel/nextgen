@@ -40529,6 +40529,22 @@ func (s CreateInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvUserNotActiveCreateInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.user_not_active")
+		{
+			s := s.InvUserNotActive
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case NotImplementedCreateInvitationErrorResponse:
 		e.FieldStart("code")
 		e.Str("not_implemented")
@@ -40582,6 +40598,22 @@ func (s CreateInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 		e.Str("unavailable")
 		{
 			s := s.Unavailable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case UserInvalidCreateInvitationErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.invalid")
+		{
+			s := s.UserInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -40708,6 +40740,9 @@ func (s *CreateInvitationErrorResponse) Decode(d *jx.Decoder) error {
 				case "inv.user_already_active":
 					s.Type = InvUserAlreadyActiveCreateInvitationErrorResponse
 					found = true
+				case "inv.user_not_active":
+					s.Type = InvUserNotActiveCreateInvitationErrorResponse
+					found = true
 				case "not_implemented":
 					s.Type = NotImplementedCreateInvitationErrorResponse
 					found = true
@@ -40719,6 +40754,9 @@ func (s *CreateInvitationErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "unavailable":
 					s.Type = UnavailableCreateInvitationErrorResponse
+					found = true
+				case "user.invalid":
+					s.Type = UserInvalidCreateInvitationErrorResponse
 					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundCreateInvitationErrorResponse
@@ -40816,6 +40854,10 @@ func (s *CreateInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.InvUserAlreadyActive.Decode(d); err != nil {
 			return err
 		}
+	case InvUserNotActiveCreateInvitationErrorResponse:
+		if err := s.InvUserNotActive.Decode(d); err != nil {
+			return err
+		}
 	case NotImplementedCreateInvitationErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
 			return err
@@ -40830,6 +40872,10 @@ func (s *CreateInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UnavailableCreateInvitationErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
+			return err
+		}
+	case UserInvalidCreateInvitationErrorResponse:
+		if err := s.UserInvalid.Decode(d); err != nil {
 			return err
 		}
 	case UserNotFoundCreateInvitationErrorResponse:
@@ -42638,7 +42684,7 @@ func (s *CreateInvitationUserActivationRequest) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		s.Type.Encode(e)
+		e.Str("user_activation")
 	}
 	{
 		e.FieldStart("user_activation")
@@ -42685,7 +42731,9 @@ func (s *CreateInvitationUserActivationRequest) Decode(d *jx.Decoder) error {
 		case "type":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				if err := s.Type.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Type = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
@@ -42754,44 +42802,6 @@ func (s *CreateInvitationUserActivationRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CreateInvitationUserActivationRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes CreateInvitationUserActivationRequestType as json.
-func (s CreateInvitationUserActivationRequestType) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes CreateInvitationUserActivationRequestType from json.
-func (s *CreateInvitationUserActivationRequestType) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode CreateInvitationUserActivationRequestType to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch CreateInvitationUserActivationRequestType(v) {
-	case CreateInvitationUserActivationRequestTypeUserActivation:
-		*s = CreateInvitationUserActivationRequestTypeUserActivation
-	default:
-		*s = CreateInvitationUserActivationRequestType(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s CreateInvitationUserActivationRequestType) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *CreateInvitationUserActivationRequestType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -42867,7 +42877,7 @@ func (s *CreateInvitationUserActivationResponse) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		s.Type.Encode(e)
+		e.Str("user_activation")
 	}
 	{
 		e.FieldStart("user_activation")
@@ -43035,7 +43045,9 @@ func (s *CreateInvitationUserActivationResponse) Decode(d *jx.Decoder) error {
 		case "type":
 			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
-				if err := s.Type.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Type = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
@@ -43161,44 +43173,6 @@ func (s CreateInvitationUserActivationResponseCreatedByType) MarshalJSON() ([]by
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CreateInvitationUserActivationResponseCreatedByType) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes CreateInvitationUserActivationResponseType as json.
-func (s CreateInvitationUserActivationResponseType) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes CreateInvitationUserActivationResponseType from json.
-func (s *CreateInvitationUserActivationResponseType) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode CreateInvitationUserActivationResponseType to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch CreateInvitationUserActivationResponseType(v) {
-	case CreateInvitationUserActivationResponseTypeUserActivation:
-		*s = CreateInvitationUserActivationResponseTypeUserActivation
-	default:
-		*s = CreateInvitationUserActivationResponseType(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s CreateInvitationUserActivationResponseType) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *CreateInvitationUserActivationResponseType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -103252,6 +103226,194 @@ func (s *InvUserAlreadyActiveDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *InvUserNotActive) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InvUserNotActive) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("inv.user_not_active")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfInvUserNotActive = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes InvUserNotActive from json.
+func (s *InvUserNotActive) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvUserNotActive to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InvUserNotActive")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfInvUserNotActive) {
+					name = jsonFieldsNameOfInvUserNotActive[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InvUserNotActive) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvUserNotActive) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s InvUserNotActiveDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s InvUserNotActiveDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes InvUserNotActiveDetails from json.
+func (s *InvUserNotActiveDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvUserNotActiveDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InvUserNotActiveDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InvUserNotActiveDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvUserNotActiveDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes Invitation as json.
 func (s Invitation) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -104698,7 +104860,7 @@ func (s *InvitationAcceptedUserActivationPayload) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		s.Type.Encode(e)
+		e.Str("user_activation")
 	}
 	{
 		e.FieldStart("user_activation")
@@ -104749,7 +104911,9 @@ func (s *InvitationAcceptedUserActivationPayload) Decode(d *jx.Decoder) error {
 		case "type":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				if err := s.Type.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Type = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
@@ -104818,44 +104982,6 @@ func (s *InvitationAcceptedUserActivationPayload) MarshalJSON() ([]byte, error) 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InvitationAcceptedUserActivationPayload) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes InvitationAcceptedUserActivationPayloadType as json.
-func (s InvitationAcceptedUserActivationPayloadType) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes InvitationAcceptedUserActivationPayloadType from json.
-func (s *InvitationAcceptedUserActivationPayloadType) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode InvitationAcceptedUserActivationPayloadType to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch InvitationAcceptedUserActivationPayloadType(v) {
-	case InvitationAcceptedUserActivationPayloadTypeUserActivation:
-		*s = InvitationAcceptedUserActivationPayloadTypeUserActivation
-	default:
-		*s = InvitationAcceptedUserActivationPayloadType(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s InvitationAcceptedUserActivationPayloadType) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *InvitationAcceptedUserActivationPayloadType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -107109,7 +107235,7 @@ func (s *InvitationCreatedUserActivationPayload) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		s.Type.Encode(e)
+		e.Str("user_activation")
 	}
 	{
 		e.FieldStart("user_activation")
@@ -107171,7 +107297,9 @@ func (s *InvitationCreatedUserActivationPayload) Decode(d *jx.Decoder) error {
 		case "type":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				if err := s.Type.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Type = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
@@ -107240,44 +107368,6 @@ func (s *InvitationCreatedUserActivationPayload) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InvitationCreatedUserActivationPayload) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes InvitationCreatedUserActivationPayloadType as json.
-func (s InvitationCreatedUserActivationPayloadType) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes InvitationCreatedUserActivationPayloadType from json.
-func (s *InvitationCreatedUserActivationPayloadType) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode InvitationCreatedUserActivationPayloadType to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch InvitationCreatedUserActivationPayloadType(v) {
-	case InvitationCreatedUserActivationPayloadTypeUserActivation:
-		*s = InvitationCreatedUserActivationPayloadTypeUserActivation
-	default:
-		*s = InvitationCreatedUserActivationPayloadType(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s InvitationCreatedUserActivationPayloadType) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *InvitationCreatedUserActivationPayloadType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -107885,50 +107975,6 @@ func (s InvitationLookupResponse) encodeFields(e *jx.Encoder) {
 				s.TeamMember.Encode(e)
 			}
 		}
-	case InvitationLookupUserActivationResponseInvitationLookupResponse:
-		e.FieldStart("type")
-		e.Str("user_activation")
-		{
-			s := s.InvitationLookupUserActivationResponse
-			{
-				e.FieldStart("project_id")
-				s.ProjectID.Encode(e)
-			}
-			{
-				e.FieldStart("project_name")
-				e.Str(s.ProjectName)
-			}
-			{
-				if s.CreatedBy.Set {
-					e.FieldStart("created_by")
-					s.CreatedBy.Encode(e)
-				}
-			}
-			{
-				if s.CreatedByType.Set {
-					e.FieldStart("created_by_type")
-					s.CreatedByType.Encode(e)
-				}
-			}
-			{
-				if s.Inviter.Set {
-					e.FieldStart("inviter")
-					s.Inviter.Encode(e)
-				}
-			}
-			{
-				e.FieldStart("expires_at")
-				json.EncodeDateTime(e, s.ExpiresAt)
-			}
-			{
-				e.FieldStart("status")
-				s.Status.Encode(e)
-			}
-			{
-				e.FieldStart("user_activation")
-				s.UserActivation.Encode(e)
-			}
-		}
 	}
 }
 
@@ -107961,9 +108007,6 @@ func (s *InvitationLookupResponse) Decode(d *jx.Decoder) error {
 				case "team_member":
 					s.Type = InvitationLookupTeamMemberResponseInvitationLookupResponse
 					found = true
-				case "user_activation":
-					s.Type = InvitationLookupUserActivationResponseInvitationLookupResponse
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -107984,10 +108027,6 @@ func (s *InvitationLookupResponse) Decode(d *jx.Decoder) error {
 		}
 	case InvitationLookupTeamMemberResponseInvitationLookupResponse:
 		if err := s.InvitationLookupTeamMemberResponse.Decode(d); err != nil {
-			return err
-		}
-	case InvitationLookupUserActivationResponseInvitationLookupResponse:
-		if err := s.InvitationLookupUserActivationResponse.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -108312,313 +108351,6 @@ func (s InvitationLookupTeamMemberResponseType) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InvitationLookupTeamMemberResponseType) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *InvitationLookupUserActivationResponse) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *InvitationLookupUserActivationResponse) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("project_id")
-		s.ProjectID.Encode(e)
-	}
-	{
-		e.FieldStart("project_name")
-		e.Str(s.ProjectName)
-	}
-	{
-		if s.CreatedBy.Set {
-			e.FieldStart("created_by")
-			s.CreatedBy.Encode(e)
-		}
-	}
-	{
-		if s.CreatedByType.Set {
-			e.FieldStart("created_by_type")
-			s.CreatedByType.Encode(e)
-		}
-	}
-	{
-		if s.Inviter.Set {
-			e.FieldStart("inviter")
-			s.Inviter.Encode(e)
-		}
-	}
-	{
-		e.FieldStart("expires_at")
-		json.EncodeDateTime(e, s.ExpiresAt)
-	}
-	{
-		e.FieldStart("status")
-		s.Status.Encode(e)
-	}
-	{
-		e.FieldStart("type")
-		s.Type.Encode(e)
-	}
-	{
-		e.FieldStart("user_activation")
-		s.UserActivation.Encode(e)
-	}
-}
-
-var jsonFieldsNameOfInvitationLookupUserActivationResponse = [9]string{
-	0: "project_id",
-	1: "project_name",
-	2: "created_by",
-	3: "created_by_type",
-	4: "inviter",
-	5: "expires_at",
-	6: "status",
-	7: "type",
-	8: "user_activation",
-}
-
-// Decode decodes InvitationLookupUserActivationResponse from json.
-func (s *InvitationLookupUserActivationResponse) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode InvitationLookupUserActivationResponse to nil")
-	}
-	var requiredBitSet [2]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "project_id":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				if err := s.ProjectID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"project_id\"")
-			}
-		case "project_name":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.ProjectName = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"project_name\"")
-			}
-		case "created_by":
-			if err := func() error {
-				s.CreatedBy.Reset()
-				if err := s.CreatedBy.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"created_by\"")
-			}
-		case "created_by_type":
-			if err := func() error {
-				s.CreatedByType.Reset()
-				if err := s.CreatedByType.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"created_by_type\"")
-			}
-		case "inviter":
-			if err := func() error {
-				s.Inviter.Reset()
-				if err := s.Inviter.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"inviter\"")
-			}
-		case "expires_at":
-			requiredBitSet[0] |= 1 << 5
-			if err := func() error {
-				v, err := json.DecodeDateTime(d)
-				s.ExpiresAt = v
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"expires_at\"")
-			}
-		case "status":
-			requiredBitSet[0] |= 1 << 6
-			if err := func() error {
-				if err := s.Status.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"status\"")
-			}
-		case "type":
-			requiredBitSet[0] |= 1 << 7
-			if err := func() error {
-				if err := s.Type.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"type\"")
-			}
-		case "user_activation":
-			requiredBitSet[1] |= 1 << 0
-			if err := func() error {
-				if err := s.UserActivation.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"user_activation\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode InvitationLookupUserActivationResponse")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
-		0b11100011,
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfInvitationLookupUserActivationResponse) {
-					name = jsonFieldsNameOfInvitationLookupUserActivationResponse[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *InvitationLookupUserActivationResponse) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *InvitationLookupUserActivationResponse) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes InvitationLookupUserActivationResponseCreatedByType as json.
-func (s InvitationLookupUserActivationResponseCreatedByType) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes InvitationLookupUserActivationResponseCreatedByType from json.
-func (s *InvitationLookupUserActivationResponseCreatedByType) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode InvitationLookupUserActivationResponseCreatedByType to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch InvitationLookupUserActivationResponseCreatedByType(v) {
-	case InvitationLookupUserActivationResponseCreatedByTypeHuman:
-		*s = InvitationLookupUserActivationResponseCreatedByTypeHuman
-	case InvitationLookupUserActivationResponseCreatedByTypeService:
-		*s = InvitationLookupUserActivationResponseCreatedByTypeService
-	case InvitationLookupUserActivationResponseCreatedByTypeSystem:
-		*s = InvitationLookupUserActivationResponseCreatedByTypeSystem
-	case InvitationLookupUserActivationResponseCreatedByTypeAgent:
-		*s = InvitationLookupUserActivationResponseCreatedByTypeAgent
-	default:
-		*s = InvitationLookupUserActivationResponseCreatedByType(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s InvitationLookupUserActivationResponseCreatedByType) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *InvitationLookupUserActivationResponseCreatedByType) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes InvitationLookupUserActivationResponseType as json.
-func (s InvitationLookupUserActivationResponseType) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes InvitationLookupUserActivationResponseType from json.
-func (s *InvitationLookupUserActivationResponseType) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode InvitationLookupUserActivationResponseType to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch InvitationLookupUserActivationResponseType(v) {
-	case InvitationLookupUserActivationResponseTypeUserActivation:
-		*s = InvitationLookupUserActivationResponseTypeUserActivation
-	default:
-		*s = InvitationLookupUserActivationResponseType(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s InvitationLookupUserActivationResponseType) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *InvitationLookupUserActivationResponseType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -110729,7 +110461,7 @@ func (s *InvitationUserActivation) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("type")
-		s.Type.Encode(e)
+		e.Str("user_activation")
 	}
 	{
 		e.FieldStart("user_activation")
@@ -110892,7 +110624,9 @@ func (s *InvitationUserActivation) Decode(d *jx.Decoder) error {
 		case "type":
 			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
-				if err := s.Type.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Type = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
@@ -111100,44 +110834,6 @@ func (s *InvitationUserActivationPayload) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InvitationUserActivationPayload) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes InvitationUserActivationType as json.
-func (s InvitationUserActivationType) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes InvitationUserActivationType from json.
-func (s *InvitationUserActivationType) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode InvitationUserActivationType to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch InvitationUserActivationType(v) {
-	case InvitationUserActivationTypeUserActivation:
-		*s = InvitationUserActivationTypeUserActivation
-	default:
-		*s = InvitationUserActivationType(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s InvitationUserActivationType) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *InvitationUserActivationType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -130635,6 +130331,40 @@ func (s *OptInvUserAlreadyActiveDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes InvUserNotActiveDetails as json.
+func (o OptInvUserNotActiveDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes InvUserNotActiveDetails from json.
+func (o *OptInvUserNotActiveDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptInvUserNotActiveDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(InvUserNotActiveDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptInvUserNotActiveDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptInvUserNotActiveDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes InvitationAcceptedEventDelegationType as json.
 func (o OptInvitationAcceptedEventDelegationType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -133282,55 +133012,6 @@ func (s OptNilInvitationLookupTeamMemberResponseCreatedByType) MarshalJSON() ([]
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilInvitationLookupTeamMemberResponseCreatedByType) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes InvitationLookupUserActivationResponseCreatedByType as json.
-func (o OptNilInvitationLookupUserActivationResponseCreatedByType) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	if o.Null {
-		e.Null()
-		return
-	}
-	e.Str(string(o.Value))
-}
-
-// Decode decodes InvitationLookupUserActivationResponseCreatedByType from json.
-func (o *OptNilInvitationLookupUserActivationResponseCreatedByType) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptNilInvitationLookupUserActivationResponseCreatedByType to nil")
-	}
-	if d.Next() == jx.Null {
-		if err := d.Null(); err != nil {
-			return err
-		}
-
-		var v InvitationLookupUserActivationResponseCreatedByType
-		o.Value = v
-		o.Set = true
-		o.Null = true
-		return nil
-	}
-	o.Set = true
-	o.Null = false
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptNilInvitationLookupUserActivationResponseCreatedByType) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptNilInvitationLookupUserActivationResponseCreatedByType) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -136745,6 +136426,40 @@ func (s OptProjClaimWindowExpiredDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptProjClaimWindowExpiredDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ProjInvitationLoginURLInvalidDetails as json.
+func (o OptProjInvitationLoginURLInvalidDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes ProjInvitationLoginURLInvalidDetails from json.
+func (o *OptProjInvitationLoginURLInvalidDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptProjInvitationLoginURLInvalidDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(ProjInvitationLoginURLInvalidDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptProjInvitationLoginURLInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptProjInvitationLoginURLInvalidDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -152069,6 +151784,194 @@ func (s ProjClaimWindowExpiredDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ProjClaimWindowExpiredDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ProjInvitationLoginURLInvalid) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ProjInvitationLoginURLInvalid) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("proj.invitation_login_url_invalid")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfProjInvitationLoginURLInvalid = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes ProjInvitationLoginURLInvalid from json.
+func (s *ProjInvitationLoginURLInvalid) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjInvitationLoginURLInvalid to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjInvitationLoginURLInvalid")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfProjInvitationLoginURLInvalid) {
+					name = jsonFieldsNameOfProjInvitationLoginURLInvalid[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ProjInvitationLoginURLInvalid) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjInvitationLoginURLInvalid) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s ProjInvitationLoginURLInvalidDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s ProjInvitationLoginURLInvalidDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes ProjInvitationLoginURLInvalidDetails from json.
+func (s *ProjInvitationLoginURLInvalidDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ProjInvitationLoginURLInvalidDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ProjInvitationLoginURLInvalidDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ProjInvitationLoginURLInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ProjInvitationLoginURLInvalidDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -197983,11 +197886,11 @@ func (s UpdateProjectErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case InvLoginURLInvalidUpdateProjectErrorResponse:
+	case NotImplementedUpdateProjectErrorResponse:
 		e.FieldStart("code")
-		e.Str("inv.login_url_invalid")
+		e.Str("not_implemented")
 		{
-			s := s.InvLoginURLInvalid
+			s := s.NotImplemented
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -197999,11 +197902,11 @@ func (s UpdateProjectErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case NotImplementedUpdateProjectErrorResponse:
+	case ProjInvitationLoginURLInvalidUpdateProjectErrorResponse:
 		e.FieldStart("code")
-		e.Str("not_implemented")
+		e.Str("proj.invitation_login_url_invalid")
 		{
-			s := s.NotImplemented
+			s := s.ProjInvitationLoginURLInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -198168,11 +198071,11 @@ func (s *UpdateProjectErrorResponse) Decode(d *jx.Decoder) error {
 				case "internal":
 					s.Type = InternalUpdateProjectErrorResponse
 					found = true
-				case "inv.login_url_invalid":
-					s.Type = InvLoginURLInvalidUpdateProjectErrorResponse
-					found = true
 				case "not_implemented":
 					s.Type = NotImplementedUpdateProjectErrorResponse
+					found = true
+				case "proj.invitation_login_url_invalid":
+					s.Type = ProjInvitationLoginURLInvalidUpdateProjectErrorResponse
 					found = true
 				case "proj.missing_id":
 					s.Type = ProjMissingIDUpdateProjectErrorResponse
@@ -198229,12 +198132,12 @@ func (s *UpdateProjectErrorResponse) Decode(d *jx.Decoder) error {
 		if err := s.Internal.Decode(d); err != nil {
 			return err
 		}
-	case InvLoginURLInvalidUpdateProjectErrorResponse:
-		if err := s.InvLoginURLInvalid.Decode(d); err != nil {
-			return err
-		}
 	case NotImplementedUpdateProjectErrorResponse:
 		if err := s.NotImplemented.Decode(d); err != nil {
+			return err
+		}
+	case ProjInvitationLoginURLInvalidUpdateProjectErrorResponse:
+		if err := s.ProjInvitationLoginURLInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ProjMissingIDUpdateProjectErrorResponse:

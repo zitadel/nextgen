@@ -492,7 +492,7 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 	if req.InvitationLoginURL != nil && *req.InvitationLoginURL != "" {
 		trimmed := strings.TrimSpace(*req.InvitationLoginURL)
 		if _, err := httputil.ParseRedirectTarget(trimmed); err != nil {
-			return domain.ErrInvitationLoginURLInvalid().WithParent(err)
+			return domain.ErrProjectInvitationLoginURLInvalid().WithParent(err)
 		}
 		req.InvitationLoginURL = &trimmed
 	}
@@ -523,7 +523,8 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 					return err
 				}
 				if _, err := validateInvitationLoginURL(loginURL, current.Origins); err != nil {
-					return err
+					// PATCH body validation stays 400 via the project code.
+					return domain.ErrProjectInvitationLoginURLInvalid().WithParent(err)
 				}
 			}
 			if err := tx.Statements().SetProjectInvitationLoginURL(ctx, req.ID, loginURL); err != nil {

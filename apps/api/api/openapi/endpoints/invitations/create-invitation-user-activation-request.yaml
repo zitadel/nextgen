@@ -13,7 +13,6 @@ allOf:
     properties:
       type:
         type: string
-        enum:
-          - user_activation
+        const: user_activation
       user_activation:
         $ref: invitation-user-activation-payload.yaml
