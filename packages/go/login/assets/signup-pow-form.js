@@ -20,10 +20,13 @@ if (gate) {
     });
 
   // Submitting before it is answered would only be refused, so the first
-  // submit waits for it rather than making the visitor try again.
+  // submit waits for it rather than making the visitor try again. The button
+  // that was pressed is handed back to the re-submit: it carries the action
+  // the step is being asked for, and a bare requestSubmit() would drop it.
   form.addEventListener("submit", (event) => {
     if (proof.value) return;
     event.preventDefault();
-    solving.then(() => form.requestSubmit());
+    const submitter = event.submitter;
+    solving.then(() => form.requestSubmit(submitter));
   });
 }
