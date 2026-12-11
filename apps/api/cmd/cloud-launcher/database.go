@@ -57,7 +57,10 @@ var notIdentifierChar = regexp.MustCompile(`[^a-z0-9_]+`)
 // renumber that left columns/tables applied under a previous version) so the
 // next deploy gets a fresh empty database. The orphaned name is left for later
 // cleanup. Prefer extending shouldRecreatePreviewOnMigrateError before bumping.
-const previewSchemaEpoch = "3"
+//
+// Epoch 5: after merging main, user_activation invitations moved from
+// postgres 072 / sqlite 059 (taken by trusted_issuers) to 076 / 063.
+const previewSchemaEpoch = "5"
 
 // previewDatabaseName is the database of a preview: one per Git branch, so a
 // branch keeps its data across pushes and from before its pull request
