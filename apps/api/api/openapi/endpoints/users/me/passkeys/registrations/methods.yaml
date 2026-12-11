@@ -44,31 +44,31 @@ post:
           schema:
             $ref: ../../../by_id/passkeys/registrations/begin-user-passkey-registration-response.yaml
     '400':
-      description: The request was not valid, or carried no `Origin`.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
+      $ref: errors/createMyPasskeyRegistration-bad-request.yaml
+      description: |
+        The request was not valid, or carried no `Origin`.
     '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '403':
+      $ref: errors/createMyPasskeyRegistration-forbidden.yaml
       description: |
         `user.sign_in_required`: sign in again. Otherwise the session belongs
         to a different project than `project_id`, the CSRF token is missing,
         or the project does not admit the `Origin`.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '500':
-      description: Something went wrong on the server. This was not your fault.
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    '404':
+      $ref: errors/createMyPasskeyRegistration-not-found.yaml
+    '409':
+      $ref: errors/createMyPasskeyRegistration-conflict.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
-    default:
-      $ref: createMyPasskeyRegistration-error-response.yaml

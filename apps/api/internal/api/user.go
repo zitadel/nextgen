@@ -66,6 +66,10 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 		}
 		return nil, err
 	}
+	// Not even the root account deletes itself: configuration names it.
+	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
+		return nil, err
+	}
 	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
@@ -383,6 +387,9 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
+		return nil, err
+	}
 
 	input := service.PatchUserInput{
 		ProjectID: projectID,
@@ -421,6 +428,9 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.UpdateMyUserParams) (api.UpdateMyUserRes, error) {
 	self, err := requireSelf(ctx, params.ProjectID)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
 
@@ -723,7 +733,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrUserConflict().Code,
 		domain.ErrUserLastSignInMethod().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserPermissionDenied().Code,
+	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code,
 		// The session is still good, so no 401: an SDK clears its cookie on one.
 		domain.ErrUserSignInRequired().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)

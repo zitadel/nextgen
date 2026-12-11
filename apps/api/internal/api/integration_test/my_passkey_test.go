@@ -129,7 +129,7 @@ func TestMyPasskeys(t *testing.T) {
 
 		refused := remove(t, client, second)
 		require.IsType(t, &api.DeleteMyPasskeyConflict{}, refused, helpers.MustMarshal(t, refused))
-		assert.Equal(t, api.ErrorCode(domain.ErrUserLastSignInMethod().Code), refused.(*api.DeleteMyPasskeyConflict).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrUserLastSignInMethod().Code), api.ErrorCode(refused.(*api.DeleteMyPasskeyConflict).Type))
 		assert.Equal(t, []string{second}, remaining(t, client), "the refused removal removed nothing")
 	})
 
@@ -141,11 +141,11 @@ func TestMyPasskeys(t *testing.T) {
 
 		added := begin(t, stale, origin)
 		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, added, helpers.MustMarshal(t, added))
-		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), added.(*api.CreateMyPasskeyRegistrationForbidden).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), api.ErrorCode(added.(*api.CreateMyPasskeyRegistrationForbidden).Type))
 
 		removed := remove(t, stale, mine)
 		require.IsType(t, &api.DeleteMyPasskeyForbidden{}, removed, helpers.MustMarshal(t, removed))
-		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), removed.(*api.DeleteMyPasskeyForbidden).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), api.ErrorCode(removed.(*api.DeleteMyPasskeyForbidden).Type))
 		assert.Equal(t, []string{mine}, remaining(t, stale), "the session stays signed in, and the passkey stays")
 	})
 
@@ -156,7 +156,7 @@ func TestMyPasskeys(t *testing.T) {
 		resp := remove(t, signedIn(t, newUser(t)), theirs)
 
 		require.IsType(t, &api.DeleteMyPasskeyNotFound{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyNotFound().Code), resp.(*api.DeleteMyPasskeyNotFound).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeyNotFound().Code), api.ErrorCode(resp.(*api.DeleteMyPasskeyNotFound).Type))
 	})
 
 	t.Run("a registration needs an origin the project admits", func(t *testing.T) {
@@ -180,6 +180,6 @@ func TestMyPasskeys(t *testing.T) {
 		resp := begin(t, client, origin)
 
 		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), resp.(*api.CreateMyPasskeyRegistrationForbidden).Code)
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationForbidden).Type))
 	})
 }

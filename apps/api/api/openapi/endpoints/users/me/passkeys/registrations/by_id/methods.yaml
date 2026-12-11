@@ -39,48 +39,38 @@ post:
           schema:
             $ref: ../../../../by_id/passkeys/registrations/by_id/finish-user-passkey-registration-response.yaml
     '400':
-      description: The request or the attestation was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/error-details.yaml
+      $ref: errors/completeMyPasskeyRegistration-bad-request.yaml
+      description: |
+        The request or the attestation was not valid.
     '401':
+      $ref: ../../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/error-details.yaml
     '403':
+      $ref: errors/completeMyPasskeyRegistration-forbidden.yaml
       description: |
         `user.sign_in_required`: sign in again. Otherwise the session belongs
         to a different project than `project_id`, or the CSRF token is missing.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/error-details.yaml
     '404':
-      description: The user has no open registration with this ID.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/error-details.yaml
+      $ref: errors/completeMyPasskeyRegistration-not-found.yaml
+      description: |
+        The user has no open registration with this ID.
     '429':
+      $ref: errors/completeMyPasskeyRegistration-too-many-requests.yaml
       description: |
         The server is hashing or checking as many passwords as it allows right
         now and could not take on another within its wait. Nothing was changed;
         retry after the number of seconds in the `Retry-After` header.
-      headers:
-        Retry-After:
-          $ref: ../../../../../../components/headers/retry-after.yaml
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../../components/schemas/too-many-requests.yaml
     '500':
-      description: Something went wrong on the server. This was not your fault.
+      $ref: ../../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../../components/responses/service-unavailable-response.yaml
+    '409':
+      $ref: errors/completeMyPasskeyRegistration-conflict.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../../../components/error-details.yaml
-    default:
-      $ref: completeMyPasskeyRegistration-error-response.yaml
