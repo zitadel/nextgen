@@ -359,8 +359,25 @@ the customer's name, not Zitadel's.
 let one login look right in many applications without a deploy.
 Server-stored Liquid templates are frozen at the default template and
 deleted later if nobody uses them; a structural change is a custom
-renderer on the runner. The override ladder's tier 4 (eject) is dropped
-for the same reason.
+renderer on the runner. The override ladder's tier 4 (eject) stays, but
+copies only the default renderer's markup and styles, never the runner:
+ejected atoms keep calling the runner for the WebAuthn ceremony, the
+gates and form submission, so behaviour fixes still arrive as a version
+bump.
+
+**The agent path.** The skills tell a coding agent to drop in
+`<zitadel-login>` (and, once it exists, the account component); a custom
+renderer is for a person who asks for their own look. The agent's speed
+comes from the packaged behaviour, and the tag is the shortcut on top of
+it. Two gaps remain for "any web application": an account component on
+the same runner (profile, passkeys, sessions, the agents acting for the
+user, later consents), whose operations exist on the API (`getMyUser`,
+`updateMyUser`, `listMyPasskeys`, `listMySessions`, `listMyConsents`)
+but no UI; and skills for frameworks beyond Next.js, where the SDK
+packages exist but the MCP server's skills only cover `zitadel-nextjs`.
+
+The full decision, with what it amends, is
+[ADR 098](../../adrs/098-behaviour-not-pixels.md).
 
 Whatever is published shares design tokens and wording with
 `@zitadel/components`, not its runtime: Lit, liquidjs and dompurify do
@@ -407,8 +424,8 @@ it, so it does not leak the widget's assumptions.
 - ADR 057: §2 and §6, the fully custom model is a renderer on the login
   runner; the embedded model is `<zitadel-login>` on the same runner.
 - Branding docs (`docs/design/branding/`): `templates.md` and ADR 040
-  freeze Liquid at the default template; `override-ladder.md` drops
-  tier 4 (eject).
+  freeze Liquid at the default template; `override-ladder.md` limits
+  tier 4 (eject) to the default renderer's markup.
 - The freeze is a server change too: branding writes and
   `applyLoginConfig` refuse a template other than the default, and the
   `zitadel-login-config` skill stops offering templates.
@@ -421,6 +438,8 @@ it, so it does not leak the widget's assumptions.
 | Extract the login runner from `zitadel-login.ts` (a new package or `sdk-core`), with the widget and its tests green on top | 2 to 3 weeks |
 | The approval step in the runner, its generic fallback and the widget | About a week, after the server work |
 | Build the `demo-shop` login as a second renderer on the runner before freezing its interface | Part of the runner work |
+| The account component on the runner (profile, passkeys, sessions, agents) | Not estimated |
+| Skills for the other framework SDKs, each proven by an agent-e2e lane that adds login, registration and the account page with no person | Not estimated |
 
 ### Fixes on the MVP branch (PR 3836), independent of the above
 
