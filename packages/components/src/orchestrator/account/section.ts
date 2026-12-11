@@ -138,6 +138,12 @@ export interface AccountSectionContext {
    */
   reload(): Promise<void>;
   /**
+   * Signs this browser out as `<zitadel-logout>` does: revokes the current session, fires
+   * `zitadel-signout` and switches the element to its signed-out state. A failure is shown above
+   * the section.
+   */
+  signOut(): Promise<void>;
+  /**
    * Switches the element to its signed-out state, for a write that ended the session itself.
    */
   sessionEnded(): void;

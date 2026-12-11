@@ -12,6 +12,8 @@
  * - `GET    /users/me`          — `getMyUser`
  * - `PATCH  /users/me`          — `updateMyUser`
  * - `GET    /users/me/schema`   — `getMyUserSchema`
+ * - `GET    /users/me/sessions` — `listMySessions`
+ * - `DELETE /sessions/{id}`     — `revokeSession`
  *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
@@ -36,7 +38,9 @@ import {
   getMySessionCsrfToken,
   getMyUser,
   getMyUserSchema,
+  listMySessions,
   revokeMySession,
+  revokeSession as revokeSessionById,
   submitFlowStep,
   updateMyUser,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
@@ -49,6 +53,7 @@ import type {
   GetMySession200,
   GetMyUser200,
   GetMyUserSchema200,
+  ListMySessions200SessionsItem,
   SubmitFlowStepBody,
   UpdateMyUserBodyAttributes,
 } from "@zitadel/api/generated/model";
@@ -254,4 +259,75 @@ export async function patchMyUser(
   init: RequestInit,
 ): Promise<GetMyUser200> {
   return updateMyUser(client, { attributes }, projectParams(projectId), init);
+}
+
+/**
+ * Follows a list's `next_page_token` until the last page.
+ *
+ * @typeParam Item - One entry of the list.
+ * @param read - Reads the page a token names, or the first page without one.
+ * @returns Every entry, in the order the server lists them.
+ * @throws Whatever a read rejects with.
+ */
+async function readAllPages<Item>(
+  read: (pageToken: string | undefined) => Promise<{
+    items: readonly Item[];
+    next: string | null | undefined;
+  }>,
+): Promise<Item[]> {
+  const items: Item[] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await read(pageToken);
+    items.push(...page.items);
+    pageToken = page.next ?? undefined;
+  } while (pageToken);
+  return items;
+}
+
+/**
+ * Reads every session of the signed-in user (`GET /users/me/sessions`), newest first.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options each request is sent with.
+ * @returns The sessions, expired ones included.
+ * @throws ApiError when the server refuses a read.
+ */
+export async function listSessions(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<ListMySessions200SessionsItem[]> {
+  return readAllPages(async (pageToken) => {
+    const params = { ...projectParams(projectId), page_token: pageToken };
+    const page = await listMySessions(client, params, init);
+    return { items: page.sessions, next: page.next_page_token };
+  });
+}
+
+/**
+ * Ends another session of the signed-in user (`DELETE /sessions/{session_id}`). The current one
+ * is ended with {@link revokeSession}, which also clears the cookie.
+ *
+ * A session that is already gone resolves: the server answers `404 sess.not_found`, which must
+ * not be read as the end of the session making the request.
+ *
+ * @param client - The element's API client.
+ * @param sessionId - The session to end.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the server refuses for any other reason.
+ */
+export async function revokeOtherSession(
+  client: ZitadelClient,
+  sessionId: string,
+  init: RequestInit,
+): Promise<void> {
+  try {
+    await revokeSessionById(client, sessionId, init);
+  } catch (error) {
+    if (apiErrorCode(error) !== "sess.not_found") {
+      throw error;
+    }
+  }
 }

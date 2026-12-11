@@ -386,6 +386,9 @@ The sections, by id:
   schema. Properties marked `readOnly`, fixed by `const`, or of a type no input
   can edit are read-only; `writeOnly` ones are left out. Saving sends only what
   changed.
+- `sessions`: where the user is signed in, with the current session marked. Each
+  other session can be signed out; signing out the current one revokes it and
+  fires `zitadel-signout`, as `<zitadel-logout>` does.
 
 Set `section` to the id of one section to show only that one, without the
 navigation. The element takes `project`, `variant`, `theme` and

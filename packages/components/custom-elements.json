@@ -7144,6 +7144,55 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/account/list.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "listStyles",
+          "default": "css` .account-list { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; margin: 0; padding: 0; list-style: none; } .account-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: ${t.spacing[\"2\"]}; border-bottom: 1px solid ${t.theme.border}; padding-bottom: ${t.spacing[\"4\"]}; } .account-item-body { display: flex; flex-direction: column; align-items: flex-start; gap: ${t.spacing[\"0-5\"]}; min-width: 0; flex: 1; overflow-wrap: anywhere; font-family: ${t.font.family.sans}; font-size: ${t.text.sm.size}; line-height: ${t.text.sm.leading}; color: ${t.theme.foreground}; } .account-item-detail { color: ${t.theme.mutedForeground}; } .account-actions { display: flex; flex-wrap: wrap; gap: ${t.spacing[\"2\"]}; } `",
+          "description": "Styles of the lists the account sections show, such as the sessions: one row per entry, with its\ntext on the left and its actions on the right. Every section shares the element's shadow root,\nso one section naming these styles is enough for all of them."
+        },
+        {
+          "kind": "function",
+          "name": "formatTimestamp",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "timestamp",
+              "type": {
+                "text": "string"
+              },
+              "description": "An RFC 3339 timestamp."
+            }
+          ],
+          "description": "A timestamp of the API as the visitor's locale writes it."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "listStyles",
+          "declaration": {
+            "name": "listStyles",
+            "module": "src/orchestrator/account/list.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "formatTimestamp",
+          "declaration": {
+            "name": "formatTimestamp",
+            "module": "src/orchestrator/account/list.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/account/profile.ts",
       "declarations": [
         {
@@ -7255,7 +7304,7 @@
           "type": {
             "text": "readonly AccountSection[]"
           },
-          "default": "[profileSection]",
+          "default": "[profileSection, sessionsSection]",
           "description": "The sections of `<zitadel-account>`, in the order the navigation lists them. The first one is\nshown until the visitor picks another. With none, the element shows who is signed in and nothing\nelse."
         }
       ],
@@ -7275,6 +7324,31 @@
       "path": "src/orchestrator/account/section.ts",
       "declarations": [],
       "exports": []
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/account/sessions.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "sessionsSection",
+          "type": {
+            "text": "AccountSection<SessionsData>"
+          },
+          "default": "{ id: \"sessions\", title: \"Sessions\", emptyMessage: \"You have no sessions.\", styles: listStyles, async load(context) { const [sessions, current] = await Promise.all([ context.read((client, init) => { return listSessions(client, context.projectId, init); }), context.read((client) => { return getSession(client, context.projectId); }), ]); return { currentSessionId: current?.session_id ?? \"\", sessions }; }, isEmpty(data) { return data.sessions.length === 0; }, render(data, context) { return html` <ul class=\"account-list\"> ${data.sessions.map((session) => { return renderSession(session, session.session_id === data.currentSessionId, context); })} </ul> `; }, }",
+          "description": "Where the signed-in user is signed in, with a way to sign each of those sessions out."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "sessionsSection",
+          "declaration": {
+            "name": "sessionsSection",
+            "module": "src/orchestrator/account/sessions.ts"
+          }
+        }
+      ]
     },
     {
       "kind": "javascript-module",
@@ -7573,6 +7647,72 @@
             }
           ],
           "description": "Merges changes into the signed-in user's attributes (`PATCH /users/me`)."
+        },
+        {
+          "kind": "function",
+          "name": "listSessions",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options each request is sent with."
+            }
+          ],
+          "description": "Reads every session of the signed-in user (`GET /users/me/sessions`), newest first."
+        },
+        {
+          "kind": "function",
+          "name": "revokeOtherSession",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "sessionId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The session to end."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Ends another session of the signed-in user (`DELETE /sessions/{session_id}`). The current one\nis ended with revokeSession, which also clears the cookie.\n\nA session that is already gone resolves: the server answers `404 sess.not_found`, which must\nnot be read as the end of the session making the request."
         }
       ],
       "exports": [
@@ -7661,6 +7801,22 @@
           "name": "patchMyUser",
           "declaration": {
             "name": "patchMyUser",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "listSessions",
+          "declaration": {
+            "name": "listSessions",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "revokeOtherSession",
+          "declaration": {
+            "name": "revokeOtherSession",
             "module": "src/orchestrator/api-client.ts"
           }
         }
@@ -11063,6 +11219,24 @@
             },
             {
               "kind": "method",
+              "name": "signOut",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "section",
+                  "type": {
+                    "text": "AccountSection"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
               "name": "sessionEnded",
               "privacy": "private",
               "return": {
@@ -11235,9 +11409,16 @@
           "events": [
             {
               "type": {
+                "text": "CustomEvent<ZitadelSignoutDetail>"
+              },
+              "description": "The visitor signed this browser out in the sessions section; carries the display and identifier.",
+              "name": "zitadel-signout"
+            },
+            {
+              "type": {
                 "text": "CustomEvent<ZitadelSessionErrorDetail>"
               },
-              "description": "Loading the session failed with something other than the backend's no-session answer.",
+              "description": "Loading the session or signing out failed with something other than the backend's no-session answer.",
               "name": "zitadel-session-error"
             }
           ],

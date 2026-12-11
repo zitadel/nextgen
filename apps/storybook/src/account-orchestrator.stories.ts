@@ -9,6 +9,19 @@ import { brandingPresets } from "./branding-presets.js";
 
 const STORY_IDENTIFIER = "qwertz@acme.com";
 
+/** One entry of the signed-in user's session list. */
+function storySession(id: string, userAgent: string, ip: string) {
+  return {
+    session_id: id,
+    project_id: "storybook",
+    state: "active",
+    factors: [],
+    user_agent: { user_agent: userAgent, ip },
+    created_at: "2026-12-01T09:30:00Z",
+    expires_at: "2027-01-01T09:30:00Z",
+  };
+}
+
 /** The account endpoints the sections read, which the api-mock does not serve itself. */
 const accountHandlers = [
   http.get("*/users/me/schema", () => {
@@ -41,6 +54,14 @@ const accountHandlers = [
       metadata: {},
     });
   }),
+  http.get("*/users/me/sessions", () => {
+    return HttpResponse.json({
+      sessions: [
+        storySession("sess_story", "Mozilla/5.0 (Macintosh) Firefox/140.0", "203.0.113.7"),
+        storySession("sess_phone", "Mozilla/5.0 (iPhone) Safari/605.1.15", "198.51.100.23"),
+      ],
+    });
+  }),
 ];
 
 /**
@@ -59,6 +80,7 @@ const meta: Meta = {
   beforeEach: () => {
     clearBranding();
     applySession({
+      session_id: "sess_story",
       project_id: "storybook",
       user_id: "user_story",
       user: {
@@ -81,4 +103,9 @@ export const SignedIn: Story = {};
 /** The profile section on its own. */
 export const Profile: Story = {
   render: () => html`<zitadel-account variant="page" section="profile"></zitadel-account>`,
+};
+
+/** The sessions section on its own. */
+export const Sessions: Story = {
+  render: () => html`<zitadel-account variant="page" section="sessions"></zitadel-account>`,
 };

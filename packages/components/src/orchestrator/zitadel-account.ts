@@ -60,7 +60,8 @@ const INITIAL_SECTION_STATE: SectionState = {
  * @csspart section-title - The heading of the selected section.
  * @csspart state - A loading, signed-out, empty or error message.
  * @csspart retry - The button that reads a failed section again.
- * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session failed with something other than the backend's no-session answer.
+ * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The visitor signed this browser out in the sessions section; carries the display and identifier.
+ * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 @customElement("zitadel-account")
 export class ZitadelAccount extends ZitadelSurface {
@@ -385,6 +386,7 @@ export class ZitadelAccount extends ZitadelSurface {
       read: (request) => this.read(request),
       write: (request, options) => this.write(section, request, options),
       reload: () => this.load(section),
+      signOut: () => this.signOut(section),
       sessionEnded: () => this.sessionEnded(),
     };
   }
@@ -452,6 +454,21 @@ export class ZitadelAccount extends ZitadelSurface {
       await this.load(section);
     }
     return true;
+  }
+
+  private async signOut(section: AccountSection): Promise<void> {
+    if (this.stateOf(section).busy) {
+      return;
+    }
+    this.patchState(section, { busy: true, writeError: "", writeNotice: "" });
+    await this.session.signOut();
+    // The controller keeps the reason it failed; it is empty after a sign-out that went through.
+    if (this.session.errorMessage) {
+      this.patchState(section, { busy: false, writeError: this.session.errorMessage });
+      this.session.clearError();
+      return;
+    }
+    this.sessionEnded();
   }
 
   private sessionEnded(): void {
