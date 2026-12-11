@@ -1,0 +1,16 @@
+{
+  // The specs and config files run in Node (the widget spec in a browser), with module code's types.
+  "extends": "./.nuxt/tsconfig.node.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./.nuxt/tsconfig.test.tsbuildinfo",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vitest/globals", "vitest/importMeta"]
+  },
+  "include": [
+    "./.nuxt/nuxt.d.ts",
+    "./.nuxt/nuxt.node.d.ts",
+    "./src/__tests__",
+    "./src/test-setup.ts",
+    "./*.config.ts"
+  ]
+}

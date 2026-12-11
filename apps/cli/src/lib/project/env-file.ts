@@ -27,7 +27,7 @@ export class EnvFile {
 
   /**
    * The file an environment's project id and secrets live in:
-   * `.env.<name>.local`, which `env add` writes and a prompt's answer is saved
+   * `.env.<name>.local`, which a person writes and a prompt's answer is saved
    * to.
    *
    * @param name - The environment.

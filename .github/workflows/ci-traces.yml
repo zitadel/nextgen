@@ -1,0 +1,65 @@
+name: ci-traces
+
+# Every finished run of the workflows below as one trace in Axiom's
+# `ci-github-traces` dataset: a span for the run, each job and each step, with
+# queue time, conclusion and the run's commit, branch and pull request
+# (dash0hq/otel-cicd-action, which reads the run from the API). Turbo's own
+# per-task metrics come from the runs themselves (turbo.json,
+# `experimentalObservability`).
+#
+# `workflow_run` runs this file as it is on main, in this repository, with its
+# secrets, also for a fork's pull request; that is why it checks out nothing and
+# runs no code of the run it exports. A skipped run, such as most of
+# production-checks', ran none of its jobs and is left out. Without the AXIOM_CI_TOKEN
+# secret the job skips.
+
+on:
+  workflow_run:
+    workflows:
+      - ci
+      - artifacts
+      - deployment-checks
+      - production-checks
+      - infra
+      - release-publish
+      - preview-cleanup
+      - scaffold-advisories
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  export:
+    if: ${{ github.event.workflow_run.conclusion != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      # The run, its jobs and steps.
+      actions: read
+      contents: read
+      # Each job's annotations (the failed tasks turbo reports).
+      checks: read
+      # The pull request's labels.
+      pull-requests: read
+    steps:
+      - name: Check for the Axiom token
+        id: token
+        env:
+          AXIOM_CI_TOKEN: ${{ secrets.AXIOM_CI_TOKEN }}
+        run: |
+          if [ -n "$AXIOM_CI_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::AXIOM_CI_TOKEN is not set; nothing is exported."
+          fi
+
+      - name: Export the run to Axiom
+        if: ${{ steps.token.outputs.present == 'true' }}
+        uses: dash0hq/otel-cicd-action@4826b79d63662fa91657272e7711420cb6aea543 # v4.2.0
+        with:
+          otlpEndpoint: https://eu-central-1.aws.edge.axiom.co/v1/ingest/ci-github-traces/traces
+          otlpHeaders: Authorization=Bearer ${{ secrets.AXIOM_CI_TOKEN }}
+          otelServiceName: github-actions
+          githubToken: ${{ github.token }}
+          runId: ${{ github.event.workflow_run.id }}
+          extraAttributes: build.host=github-actions

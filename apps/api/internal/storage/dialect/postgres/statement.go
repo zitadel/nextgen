@@ -30,6 +30,8 @@ type statements struct {
 	previewStatements
 	teamStatements
 	teamMembershipStatements
+	assertionJTIStatements
+	delegationStatements
 	tokenStatements
 	sessionStatements
 	authAttemptStatements
@@ -83,6 +85,8 @@ func newStatements(client queryExecutor) statements {
 		previewStatements:             newPreviewStatements(client),
 		teamStatements:                newTeamStatements(client),
 		teamMembershipStatements:      newTeamMembershipStatements(client),
+		assertionJTIStatements:        newAssertionJTIStatements(client),
+		delegationStatements:          newDelegationStatements(client),
 		tokenStatements:               newTokenStatements(client),
 		sessionStatements:             newSessionStatements(client),
 		authAttemptStatements:         newAuthAttemptStatements(client),

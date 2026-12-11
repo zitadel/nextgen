@@ -169,6 +169,12 @@ func TestPolicyService_EvaluateCoversEveryTemplate(t *testing.T) {
 				in.UserCreate = &service.UserCreateEvaluation{SolvedChallenge: domain.SignupGateProvider}
 			case domain.PolicyClientAdmission:
 				in.ClientAdmit = &service.ClientAdmitEvaluation{ClientID: "https://client.example.com/oauth/client-metadata.json"}
+			case domain.PolicyAuthentication, domain.PolicyFactorEnrollment:
+				// The evaluate request has no branch for either policy yet.
+				_, err := newEvaluateService(t).Evaluate(context.Background(), in)
+				require.ErrorIs(t, err, domain.ErrPolicyInvalid(nil, nil))
+				assert.ErrorContains(t, err, "no dry run for policy "+operation)
+				return
 			default:
 				t.Fatalf("no dry run input for %s: add its case to Evaluate and here", operation)
 			}

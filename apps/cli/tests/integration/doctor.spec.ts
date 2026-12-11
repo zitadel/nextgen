@@ -21,7 +21,7 @@ const RESET_AND_START_HINT =
 /** Any absolute path, for the checks that name a directory of the app they ran in. */
 const A_PATH = "(?:/[^/]+)+";
 
-/** Every check a project straight out of setup passes, in the order `doctor` runs them. */
+/** Every check a project straight out of `project create` and its first deploy passes, in the order `doctor` runs them. */
 const CHECK = {
   cliVersion: {
     name: "cli-version",
@@ -92,20 +92,6 @@ const CHECK = {
     path: ".gitignore",
     category: "credentials",
   },
-  envExample: {
-    name: "env-example",
-    status: "pass",
-    message: ".env.example references required keys",
-    path: ".env.example",
-    category: "credentials",
-  },
-  framework: {
-    name: "framework",
-    status: "pass",
-    message: "Detected framework matches recorded framework",
-    path: "zitadel.json",
-    category: "app_integration",
-  },
   schema: {
     name: "schema",
     status: "pass",
@@ -113,52 +99,12 @@ const CHECK = {
     path: ".zitadel/schemas",
     category: "project",
   },
-  dependency: {
-    name: "dependency",
-    status: "pass",
-    message: "package.json depends on the Zitadel SDK packages the app imports",
-    path: "package.json",
-    category: "app_integration",
-  },
   dependencyVersion: {
     name: "dependency-version",
     path: "package.json",
     status: "pass",
-    message: "Zitadel package pins match the CLI version (1 compared)",
+    message: "No exactly-pinned Zitadel packages to compare",
     category: "versions",
-  },
-  managedFiles: {
-    name: "managed-files",
-    status: "pass",
-    message: "Scaffolded app files are present (5 tracked, 1 wiring verified)",
-    details: {
-      mode: "manifest",
-      files: [
-        { path: "app/login/page.tsx", class: "presentation", state: "pristine" },
-        { path: "app/register/page.tsx", class: "presentation", state: "pristine" },
-        { path: "app/profile/page.tsx", class: "presentation", state: "pristine" },
-        { path: "proxy.ts", class: "infrastructure", state: "pristine" },
-        { path: "custom-elements.d.ts", class: "infrastructure", state: "pristine" },
-      ],
-      config_wiring: [{ path: "package.json", wiring: "convenience", state: "applied" }],
-    },
-    category: "app_integration",
-  },
-  managedFilesUnwired: {
-    name: "managed-files",
-    status: "pass",
-    message: "Scaffolded app files are present (5 tracked)",
-    details: {
-      mode: "manifest",
-      files: [
-        { path: "app/login/page.tsx", class: "presentation", state: "pristine" },
-        { path: "app/register/page.tsx", class: "presentation", state: "pristine" },
-        { path: "app/profile/page.tsx", class: "presentation", state: "pristine" },
-        { path: "proxy.ts", class: "infrastructure", state: "pristine" },
-        { path: "custom-elements.d.ts", class: "infrastructure", state: "pristine" },
-      ],
-    },
-    category: "app_integration",
   },
   metaSchemas: {
     name: "meta-schemas",
@@ -202,31 +148,21 @@ const HEALTHY = [
   CHECK.secret,
   CHECK.secretPermissions,
   CHECK.gitignore,
-  CHECK.envExample,
-  CHECK.framework,
   CHECK.schema,
-  CHECK.dependency,
   CHECK.dependencyVersion,
-  CHECK.managedFiles,
   CHECK.metaSchemas,
   CHECK.projectMatch,
   CHECK.issuerOrigin,
   CHECK.claim,
 ];
 
-/** Downgrades the app below the version the CLI supports. */
-function downgradeTheFramework(app: ScaffoldedApp): Promise<void> {
-  return app.editPackageJson((pkg) => {
-    pkg.dependencies.next = "^14.2.0";
+/** Binds a `production` environment to a project the server does not have. */
+function bindAMissingProject(app: ScaffoldedApp): Promise<void> {
+  return app.bindEnvironment("production", {
+    ZITADEL_URL: "https://prod.example",
+    ZITADEL_PROJECT_ID: "proj_missing",
+    ZITADEL_PROJECT_SECRET: "sk_prod",
   });
-}
-
-/** Leaves a range the floor accepts, with a release below the floor installed under it. */
-async function installAnOldFrameworkUnderARange(app: ScaffoldedApp): Promise<void> {
-  await app.editPackageJson((pkg) => {
-    pkg.dependencies.next = "^15.0.0";
-  });
-  await app.hasInstalled("next", "15.2.2");
 }
 
 describe("doctor", () => {
@@ -317,7 +253,7 @@ describe("doctor", () => {
     });
 
     describe("--json", () => {
-      it("passes a project straight out of setup, every check under a category", async () => {
+      it("passes a project straight out of project create, every check under a category", async () => {
         const app = await aSetUpApp();
 
         const result = await app.doctor();
@@ -444,11 +380,7 @@ describe("doctor", () => {
 
       it("fails when the resolved environment names a project the server does not have", async () => {
         const app = await aSetUpApp();
-        await app.bindEnvironment("production", {
-          ZITADEL_URL: "https://prod.example",
-          ZITADEL_PROJECT_ID: "proj_missing",
-          ZITADEL_PROJECT_SECRET: "sk_prod",
-        });
+        await bindAMissingProject(app);
 
         const result = await app.doctor(["--env", "production"]);
 
@@ -484,124 +416,6 @@ describe("doctor", () => {
         });
       });
 
-      it("reports an unsupported framework version, pointing at the upgrade and offering no repair", async () => {
-        const app = await aSetUpApp();
-        await downgradeTheFramework(app);
-
-        const result = await app.doctor();
-
-        expect(app.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: CLI_VERSION,
-          command: "doctor",
-          source: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/),
-          code: "E_UNSUPPORTED_PROJECT_SHAPE",
-          message: "Zitadel doctor found issues",
-          hint: "Upgrade the app to Next.js 15.2.3 or later and rerun. Earlier releases let a request skip middleware (CVE-2025-29927).",
-          next_commands: [
-            expectedPublicCliCommand(
-              `doctor --port ${app.doctoredPortOf(result)} --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-            ),
-          ],
-          details: {
-            title: "Zitadel doctor found issues",
-            ok: false,
-            runtime: "binary",
-            port: expect.any(Number),
-            project: { lifecycle: "configured" },
-            checks: [
-              ...HEALTHY.slice(0, 11),
-              {
-                name: "framework",
-                status: "fail",
-                message:
-                  'Next.js "^14.2.0" is below the supported floor — the CLI integrates Next.js 15.2.3 and newer',
-                path: "zitadel.json",
-                code: "E_UNSUPPORTED_PROJECT_SHAPE",
-                hint: "Upgrade the app to Next.js 15.2.3 or later and rerun. Earlier releases let a request skip middleware (CVE-2025-29927).",
-                category: "app_integration",
-              },
-              CHECK.schema,
-              CHECK.dependency,
-              CHECK.dependencyVersion,
-              CHECK.managedFilesUnwired,
-              ...HEALTHY.slice(16),
-            ],
-          },
-        });
-      });
-
-      it("reports an installed framework version below the floor, pointing at the upgrade", async () => {
-        const app = await aSetUpApp();
-        await installAnOldFrameworkUnderARange(app);
-
-        const result = await app.doctor();
-
-        expect(app.envelopeOf(result)).toEqual({
-          status: "error",
-          cli_version: CLI_VERSION,
-          command: "doctor",
-          source: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/),
-          code: "E_UNSUPPORTED_PROJECT_SHAPE",
-          message: "Zitadel doctor found issues",
-          hint: "Upgrade the app to Next.js 15.2.3 or later and rerun. Earlier releases let a request skip middleware (CVE-2025-29927).",
-          next_commands: [
-            expectedPublicCliCommand(
-              `doctor --port ${app.doctoredPortOf(result)} --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
-            ),
-          ],
-          details: {
-            title: "Zitadel doctor found issues",
-            ok: false,
-            runtime: "binary",
-            port: expect.any(Number),
-            project: { lifecycle: "configured" },
-            checks: [
-              ...HEALTHY.slice(0, 11),
-              {
-                name: "framework",
-                status: "fail",
-                message: expect.any(String),
-                path: "zitadel.json",
-                code: "E_UNSUPPORTED_PROJECT_SHAPE",
-                hint: "Upgrade the app to Next.js 15.2.3 or later and rerun. Earlier releases let a request skip middleware (CVE-2025-29927).",
-                category: "app_integration",
-              },
-              CHECK.schema,
-              CHECK.dependency,
-              CHECK.dependencyVersion,
-              CHECK.managedFilesUnwired,
-              ...HEALTHY.slice(16),
-            ],
-          },
-        });
-      });
-
-      it("restores a scaffolded page the developer deleted", async () => {
-        const app = await aSetUpApp();
-        await app.deleteProjectFile("app/login/page.tsx");
-        const before = await app.snapshot();
-
-        const result = await app.doctor(["--fix"]);
-
-        expect(app.envelopeOf(result)).toEqual({
-          status: "ok",
-          cli_version: CLI_VERSION,
-          command: "doctor",
-          source: `http://127.0.0.1:${app.doctoredPortOf(result)}`,
-          data: {
-            title: "All checks passed",
-            ok: true,
-            runtime: "binary",
-            port: app.doctoredPortOf(result),
-            project: { lifecycle: "configured" },
-            checks: HEALTHY,
-          },
-          warnings: [],
-        });
-        expect((await before.changes()).added).toContain("app/login/page.tsx");
-      });
-
       it("restores a project secret the developer deleted", async () => {
         const app = await aSetUpApp();
         await app.losesItsLocalSecret();
@@ -626,15 +440,6 @@ describe("doctor", () => {
           });
         });
 
-        it("lets git commit .env.example once --fix has run", async () => {
-          const app = await aSetUpApp();
-          await app.leftByAnOlderSetup(asAnOlderSetupLeft(SVELTEKIT_GITIGNORE));
-
-          await app.doctor(["--fix"]);
-
-          expect(await app.committableFiles()).toContain(".env.example");
-        });
-
         it.each([".zitadel/secret", ".env.local", ".env.development.local"])(
           "keeps git from committing %s once --fix has run",
           async (name) => {
@@ -650,7 +455,7 @@ describe("doctor", () => {
 
       it("removes nothing while repairing", async () => {
         const app = await aSetUpApp();
-        await app.deleteProjectFile("app/login/page.tsx");
+        await app.losesItsLocalSecret();
         const before = await app.snapshot();
 
         const result = await app.doctor(["--fix"]);
@@ -679,7 +484,7 @@ describe("doctor", () => {
             port: app.doctoredPortOf(result),
             project: { lifecycle: "configured" },
             checks: [
-              ...HEALTHY.slice(0, 16),
+              ...HEALTHY.slice(0, HEALTHY.indexOf(CHECK.metaSchemas)),
               {
                 name: "meta-schemas",
                 path: ".zitadel/meta",
@@ -688,7 +493,7 @@ describe("doctor", () => {
                 details: { missing: [".zitadel/meta/branding.json"], outdated: [] },
                 category: "versions",
               },
-              ...HEALTHY.slice(17),
+              ...HEALTHY.slice(HEALTHY.indexOf(CHECK.metaSchemas) + 1),
             ],
             next_actions: [
               "Write this CLI version's editor schemas into .zitadel/meta/; editors and agents read the dialect from there.",
@@ -747,7 +552,7 @@ describe("doctor", () => {
               port: app.doctoredPortOf(result),
               project: { lifecycle: "configured" },
               checks: [
-                ...HEALTHY.slice(0, 18),
+                ...HEALTHY.slice(0, HEALTHY.indexOf(CHECK.issuerOrigin)),
                 {
                   name: "issuer-origin",
                   status: "warn",
@@ -817,7 +622,7 @@ describe("doctor", () => {
 
       it("repairs nothing in a dry run", async () => {
         const app = await aSetUpApp();
-        await app.deleteProjectFile("app/login/page.tsx");
+        await app.lacksEditorSchema("branding");
         const before = await app.snapshot();
 
         const result = await app.doctor(["--fix", "--dry-run"]);
@@ -850,7 +655,7 @@ describe("doctor", () => {
         const result = await app.doctorRendered();
 
         expect(result).toPrintRow("[✓]", "Versions", `CLI ${CLI_VERSION}`);
-        expect(result).toPrintRow("[✓]", "Credentials", "5 checks passed");
+        expect(result).toPrintRow("[✓]", "Credentials", "4 checks passed");
       });
 
       it("says its verdict once, as the title --json carries", async () => {
@@ -887,24 +692,22 @@ describe("doctor", () => {
 
       it("shows which check failed, not only that one did", async () => {
         const app = await aSetUpApp();
-        await downgradeTheFramework(app);
+        await bindAMissingProject(app);
 
-        const result = await app.doctorRendered();
+        const result = await app.doctorRendered(["--env", "production"]);
 
-        expect(result).toPrint("[✗] App integration");
-        expect(result).toPrint("below the supported floor");
+        expect(result).toPrint("[✗] Environment");
+        expect(result).toPrint("resource not found");
       });
 
       it("says the failure once, on stderr, with the way out", async () => {
         const app = await aSetUpApp();
-        await downgradeTheFramework(app);
+        await bindAMissingProject(app);
 
-        const result = await app.doctorRendered();
+        const result = await app.doctorRendered(["--env", "production"]);
 
-        expect(result.stderr).toContain(
-          "Upgrade the app to Next.js 15.2.3 or later and rerun. Earlier releases let a request skip middleware (CVE-2025-29927).",
-        );
-        expect(result).toSayOnce("Zitadel doctor found issues (E_UNSUPPORTED_PROJECT_SHAPE)");
+        expect(result.stderr).toContain("The resolved environment could not connect.");
+        expect(result).toSayOnce("Zitadel doctor found issues (E_VALIDATION)");
       });
 
       it("says each warning once", async () => {

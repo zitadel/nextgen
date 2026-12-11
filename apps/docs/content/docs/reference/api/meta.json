@@ -27,6 +27,7 @@
     "search",
     "grants",
     "invitations",
+    "delegations",
     "events",
     "webhooks",
     "event-webhooks",

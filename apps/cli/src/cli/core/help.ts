@@ -1,7 +1,6 @@
 import { type Command, Help, type Interfaces, toConfiguredId, ux } from "@oclif/core";
 
-import { Skills } from "@/lib/skills";
-import { Spelling, suggesterFor } from "@/lib/suggestion";
+import { Spelling } from "@/lib/suggestion";
 
 import { compareInGroup } from "@/lib/oclif/groups";
 import { aliasedCommands, aliasedNouns } from "@/lib/oclif/plural-aliases";
@@ -109,15 +108,13 @@ export abstract class GroupedHelp extends Help {
       ),
       this.section(
         "Examples",
-        [`$ ${bin} setup --framework next`, `$ ${bin} start`, `$ ${bin} doctor`].join("\n"),
+        [
+          `$ ${bin} start`,
+          `$ ${bin} project create --origin http://localhost:3000`,
+          `$ ${bin} doctor`,
+        ].join("\n"),
       ),
     ];
-    const isBareInvocation = process.argv.length <= 2;
-    if (isBareInvocation) {
-      await new Skills(process.env, Boolean(process.stdout.isTTY && process.stdin.isTTY)).showHint(
-        suggesterFor(this.config, {}, this.config.version)({ id: "skills:add" }),
-      );
-    }
     this.log(sections.join("\n\n"));
   }
 
