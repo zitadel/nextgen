@@ -29,6 +29,7 @@
     "invitations",
     "delegations",
     "events",
+    "webhooks",
     "event-webhooks",
     "---System---",
     "system",

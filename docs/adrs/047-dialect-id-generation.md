@@ -86,6 +86,7 @@ the dialect generator is the only mint path, not that create always overwrites.
 | invitation | `inv` |
 | event (audit wide-event) | `evt` |
 | event sink | `sink` |
+| project webhook (error codes use `webhook.*`, not the prefix) | `hook` |
 | job row | `job` |
 | job schedule row | `sched` |
 
@@ -98,6 +99,8 @@ the dialect generator is the only mint path, not that create always overwrites.
 > Amended by [ADR 037](037-token-lifecycle.md) (2026-12-01): registers the `refresh` prefix for refresh grant rows (not an HTTP resource).
 >
 > Amended by [ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-02-remembered-consent) (2026-12-02): registers the `consent` prefix for a person's consents, which the me operations name.
+>
+> Amended by [ADR 101](101-project-webhooks.md): registers the `hook` prefix for a project's webhooks. The operator's configured sinks keep `sink`.
 
 Existing style mix (`brnd` / `flowdef` / `enc_key` / `upw`) stays until a
 dedicated rename PR. Do not add more without the selection rules below.

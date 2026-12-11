@@ -53,6 +53,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   // history is that command's to read. Registry CRUD would offer a `create`
   // that skips the release construction the command exists to do.
   deployments: "created and read through `zitadel deploy` orchestration, not registry CRUD (#529)",
+  // The OpenAPI contract lands first (ADR 101); the CLI commands follow.
+  webhooks: "not yet exposed — `zitadel webhook` lands with the webhooks CLI surface",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
   // OAuth settings are written only through a release, so there is nothing to
   // create or update here; reading them is `zitadel oauth`'s, which comes with
@@ -165,6 +167,13 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   lookupInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
   acceptInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
   rejectInvitation: "redeems a link in the browser; no command (ADR 086 §8)",
+  listWebhooks: "not yet exposed — `zitadel webhook list` lands with the webhooks CLI surface",
+  getWebhook: "not yet exposed — `zitadel webhook get` lands with the webhooks CLI surface",
+  createWebhook: "not yet exposed — `zitadel webhook create` lands with the webhooks CLI surface",
+  updateWebhook: "not yet exposed — `zitadel webhook update` lands with the webhooks CLI surface",
+  deleteWebhook: "not yet exposed — `zitadel webhook delete` lands with the webhooks CLI surface",
+  rotateWebhookSecret:
+    "not yet exposed — `zitadel webhook rotate-secret` lands with the webhooks CLI surface",
 };
 
 type ClientOperations = ReadonlyMap<string, string>;
