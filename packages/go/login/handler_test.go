@@ -346,3 +346,16 @@ func TestExpireSurplusFlowCookies(t *testing.T) {
 	set = expired(hold("/login/?flow=flow_1", "a", "b", "c"), "flow_1")
 	assert.Contains(t, set, FlowCookieName("a"))
 }
+
+func TestHandlerStartsCleanWhateverTheURLSays(t *testing.T) {
+	app := newApp(t, testConfig(newFakeAPI(t).URL))
+
+	// A link naming a flow this browser holds no cookie for starts a fresh
+	// one, which cannot have been refused yet: the error and notice in the
+	// URL belong to a submission that never happened here.
+	_, body := app.get("/login/?flow=flow_1&error=error.invalid_credentials&notice=notice.user_not_found")
+	assert.NotContains(t, body, Texts{}.Text("error.invalid_credentials"))
+	assert.NotContains(t, body, `class="error"`)
+	assert.NotContains(t, body, `class="notice"`)
+	assert.Contains(t, body, "<h1>Sign in</h1>", "it is the first step, shown plainly")
+}

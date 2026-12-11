@@ -115,13 +115,23 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 	flow := h.request(r)
 	var res *api.FlowResponse
 	var err error
+	continued := false
 	if id := r.URL.Query().Get("flow"); id != "" && flow.Cookie != "" {
 		res, err = flow.Step(r.Context(), id)
+		continued = true
 	} else {
 		res, err = flow.Start(r.Context())
 	}
 	if err != nil {
 		h.fail(w, r, err)
+		return
+	}
+	// Only a step this browser was already on can carry what the submission
+	// before it said. A flow that starts here was not asked for by the URL
+	// that named one, so a link could otherwise open a brand-new sign-in
+	// already showing "Wrong password."
+	if !continued {
+		h.finish(w, r, flow, res, false)
 		return
 	}
 	// The error of the submission that redirected here: the API reports it
