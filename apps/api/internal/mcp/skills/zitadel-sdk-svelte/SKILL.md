@@ -95,7 +95,11 @@ beside what it already holds:
 import { defineConfig, loadEnv } from "vite";
 
 // The Zitadel server the env files name: `zitadel project create` writes ZITADEL_URL.
-const zitadelUrl = new URL(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL).origin;
+// Only `vite dev` forwards to it, so a build or test run without the env files
+// (CI, a fresh clone, a host) falls back to the local server's address.
+const zitadelUrl = new URL(
+  loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://localhost:8080",
+).origin;
 
 // A plain forward that adds no credential (the browser sends the publishable
 // key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
