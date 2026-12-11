@@ -342,9 +342,9 @@ func TestEnsurePreviewDatabaseWarnsWhenOnlyItsRoleCanDropIt(t *testing.T) {
 }
 
 // A database an older build created as its own role can be dropped by that
-// role only. The sweep names the owner, so the log says whose objects to
-// reassign instead of a bare "must be owner".
-func TestDropPreviewDatabaseNamesAnOwnerItCannotActAs(t *testing.T) {
+// role only. The sweep keeps it with a warning that names the owner, so one
+// such database does not fail every nightly run.
+func TestDropPreviewDatabaseKeepsWhatAnotherRoleOwns(t *testing.T) {
 	ctx := context.Background()
 	dsn, stop, err := testdb.PostgresDSN(ctx)
 	require.NoError(t, err)
@@ -387,13 +387,29 @@ func TestDropPreviewDatabaseNamesAnOwnerItCannotActAs(t *testing.T) {
 	u.User = url.UserPassword(cleanup, "cleanup")
 	u.Path = "/" + base
 
-	err = dropPreviewDatabases(ctx, u.String(), time.Time{}, name)
-	require.Error(t, err)
-	assert.ErrorContains(t, err, "owned by "+legacy)
-	assert.ErrorContains(t, err, "reassign "+legacy+"'s objects")
+	logged := captureStderr(t, func() {
+		require.NoError(t, dropPreviewDatabases(ctx, u.String(), time.Time{}, name))
+	})
+	assert.Contains(t, logged, "warning: keeping preview database "+name+": owned by "+legacy)
+	assert.Contains(t, logged, "reassign its objects to postgres")
 	var exists bool
 	require.NoError(t, admin.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)", name).Scan(&exists))
 	assert.True(t, exists)
+
+	// One the default role owns, the cleanup role should drop: failing to
+	// means it does not inherit that role, and the run fails.
+	if admin.Config().User != adminRole {
+		t.Skipf("the test database's admin is %s, not %s", admin.Config().User, adminRole)
+	}
+	owned := "preview_owned_test_" + hex.EncodeToString(suffix)
+	t.Cleanup(func() {
+		_, _ = admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{owned}.Sanitize()+" WITH (FORCE)")
+	})
+	_, err = admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{owned}.Sanitize())
+	require.NoError(t, err)
+	err = dropPreviewDatabases(ctx, u.String(), time.Time{}, owned)
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "owned by postgres, which "+cleanup+" does not inherit")
 }
 
 // captureStderr returns what run writes to os.Stderr.

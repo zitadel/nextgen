@@ -326,8 +326,18 @@ func dropPreviewDatabase(ctx context.Context, conn *pgx.Conn, name string, idleB
 	if err := dropDatabaseAsConnectingOrAdmin(ctx, conn, identifier); err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "42501" { // insufficient_privilege
-			return fmt.Errorf("drop preview database %s: owned by %s, which neither %s nor %s inherits; reassign %s's objects to %s (docs/runbooks/cloud.md, \"Database\"): %w",
-				name, owner, conn.Config().User, adminRole, owner, adminRole, err)
+			// Owned by adminRole, the connecting role should have dropped it:
+			// it does not inherit adminRole, and every drop would fail alike.
+			if owner == adminRole {
+				return fmt.Errorf("drop preview database %s: owned by %s, which %s does not inherit (docs/runbooks/cloud.md, \"Database\"): %w",
+					name, adminRole, conn.Config().User, err)
+			}
+			// A database an older build made as its own role: only that role,
+			// or a reassign of its objects to adminRole, can remove it. It
+			// is left, and the sweep goes on.
+			fmt.Fprintf(os.Stderr, "launcher: warning: keeping preview database %s: owned by %s, which neither %s nor %s inherits; only %s can drop it, or reassign its objects to %s (docs/runbooks/cloud.md, \"Database\")\n",
+				name, owner, conn.Config().User, adminRole, owner, adminRole)
+			return nil
 		}
 		return fmt.Errorf("drop preview database %s: %w", name, err)
 	}

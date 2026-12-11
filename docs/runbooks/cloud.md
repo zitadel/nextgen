@@ -204,8 +204,12 @@ migrates through, because migrations hold a session advisory lock.
     before the launcher did that, only that role can, until the dashboard's
     *Reassign objects* on it (Settings, Roles) hands its databases to
     `postgres`; the builds keep working, as they inherit `postgres`. The
-    sweep fails on such a database every night and names its owner
-    ("owned by …, which neither … nor postgres inherits").
+    sweep keeps such a database and logs a warning that names its owner
+    ("keeping preview database …: owned by …"). On `preview`, five from
+    October are owned by `pscale_api_tvfejm59x8wj`, and its *Reassign
+    objects* timed out (December 2026). The sweep fails only when a
+    database `postgres` owns cannot be dropped: then the workflow's role
+    does not inherit `postgres`.
   - **One database by hand,** on `preview`:
 
     ```sql
