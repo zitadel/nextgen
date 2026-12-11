@@ -28,3 +28,5 @@ Across the guides: **EXISTING** / **PRESERVE** = current behavior to retain; **A
 - **Implementation conventions:** the existing [Console styling baseline](../../../../apps/console/docs/styling.md). Preserve nonconflicting technical rules. A design-approved target is not evidence that implementation has been completed.
 
 **Implementation follow-up:** D48 supersedes only the specified Users-table provisions of D23. The actual Console implementation and any in-flight code changes must be aligned in their own PRs; see the register for the remaining baseline conflicts.
+
+**Theme refinement (proposal):** [Shared visual foundations](../../foundations/README.md) records the cross-surface Console/Docs theme exploration and accessibility findings for #3697. It is not an approved amendment to D47/D48; follow the existing guides until the decision is approved.
