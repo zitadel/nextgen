@@ -4,21 +4,24 @@ name: preview-cleanup
 # (docs/runbooks/cloud.md, "Database"). A preview keeps one database per Git
 # branch across pushes, and nothing else removes it:
 #
-# - once a pull request merges, its branch's database, by the name the
-#   branch's builds gave it (`launcher drop-preview <branch>`);
-# - every day, every database no deployment stamped for 30 days
-#   (`launcher drop-preview --idle-days 30`): branches closed unmerged or
-#   without a pull request, names from an earlier previewSchemaEpoch, and
-#   open pull requests nobody pushed to, whose next push starts them empty.
-#   A manual run lists them and drops nothing unless told to.
+# - once a pull request closes, merged or not, its branch's database, by the
+#   name the branch's builds gave it (`launcher drop-preview <branch>`);
+# - every day, every database of a branch that heads no open pull request
+#   and no deployment stamped for 3 days (closed pull requests this job
+#   missed, branches without one, Dependabot's, names from an earlier
+#   previewSchemaEpoch), and every database no deployment stamped for 30
+#   days (open pull requests nobody pushed to, whose next push starts them
+#   empty). A manual run lists them and drops nothing unless told to.
 #
-# pull_request_target, so a merge runs this file as it is on main, with the
-# repository secret; it never checks out the pull request's code, and the
-# branch name reaches the launcher only as an argument. Pull requests from
-# forks are skipped: their branch is the fork's, and its name may be one of
-# this repository's branches.
+# pull_request, not pull_request_target: GitHub refuses pull_request_target
+# on public repositories since 2 December 2026, and every run of it here
+# failed at startup. The workflow file is the pull request's, so its author
+# could change it; only this repository's branches get the secret (forks and
+# Dependabot get none and are skipped), and those authors can push a
+# workflow that reads it anyway. The launcher itself is built from the
+# default branch, and the branch name reaches it only as an argument.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
   schedule:
     - cron: "17 4 * * *"
@@ -31,18 +34,19 @@ on:
 
 permissions: {}
 
-# A merge and the sweep may overlap: each skips a database already gone.
+# A close and the sweep may overlap: each skips a database already gone.
 jobs:
   drop-databases:
     if: >-
-      github.event_name != 'pull_request_target' || (
-        github.event.pull_request.merged &&
-        github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name != 'pull_request' || (
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.actor != 'dependabot[bot]'
       )
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
+      pull-requests: read
     env:
       # A role that inherits `postgres` on the PlanetScale database
       # `preview`, its `main` branch (a production branch to PlanetScale,
@@ -53,8 +57,11 @@ jobs:
       # server's schema, which production's does.
       CLOUD_MIGRATOR_DATABASE_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
     steps:
+      # On a closed pull request the default branch's launcher, never the
+      # pull request's code; otherwise the commit the run is for.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.repository.default_branch || github.sha }}
           persist-credentials: false
 
       # No cache: a run is rare enough to compile the launcher from scratch,
@@ -66,14 +73,33 @@ jobs:
 
       # The console stays out of the build, as in build-launcher.sh: its
       # embed directory is empty in a checkout.
-      - name: Drop the merged branch's preview database
-        if: github.event_name == 'pull_request_target'
+      - name: Drop the closed pull request's preview database
+        if: github.event_name == 'pull_request'
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: go -C apps/api run -tags noconsole ./cmd/cloud-launcher drop-preview -- "$BRANCH"
 
-      - name: Drop preview databases idle for 30 days
-        if: github.event_name != 'pull_request_target'
+      # Forks' branch names too: keeping a database too long is the safe
+      # mistake. A failed listing fails the step; the launcher refuses an
+      # empty list.
+      - name: List the open pull requests' branches
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/open-branches"
+          for page in $(seq 1 50); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100&page=$page" --jq '.[].head.ref' \
+              | tee -a "$RUNNER_TEMP/open-branches" | wc -l)
+            if [ "$count" -lt 100 ]; then break; fi
+          done
+          echo "$(sort -u "$RUNNER_TEMP/open-branches" | wc -l) open pull request branches"
+
+      - name: Drop idle preview databases
+        if: github.event_name != 'pull_request'
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.drop && '--dry-run' || '' }}
-        run: go -C apps/api run -tags noconsole ./cmd/cloud-launcher drop-preview $DRY_RUN --idle-days 30
+        run: >-
+          go -C apps/api run -tags noconsole ./cmd/cloud-launcher drop-preview $DRY_RUN
+          --idle-days 30 --open-branches "$RUNNER_TEMP/open-branches" --closed-idle-days 3

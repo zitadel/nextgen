@@ -341,6 +341,61 @@ func TestEnsurePreviewDatabaseWarnsWhenOnlyItsRoleCanDropIt(t *testing.T) {
 	assert.Contains(t, logged, "the preview cleanup cannot")
 }
 
+// A database an older build created as its own role can be dropped by that
+// role only. The sweep names the owner, so the log says whose objects to
+// reassign instead of a bare "must be owner".
+func TestDropPreviewDatabaseNamesAnOwnerItCannotActAs(t *testing.T) {
+	ctx := context.Background()
+	dsn, stop, err := testdb.PostgresDSN(ctx)
+	require.NoError(t, err)
+	t.Cleanup(stop)
+
+	admin, err := pgx.Connect(ctx, dsn)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = admin.Close(context.Background()) })
+
+	suffix := make([]byte, 4)
+	_, err = rand.Read(suffix)
+	require.NoError(t, err)
+	legacy := "launcher_legacy_" + hex.EncodeToString(suffix)
+	cleanup := "launcher_cleanup_" + hex.EncodeToString(suffix)
+	base := "launcher_base_test_" + hex.EncodeToString(suffix)
+	name := "preview_legacy_test_" + hex.EncodeToString(suffix)
+	if _, err := admin.Exec(ctx, "CREATE ROLE "+pgx.Identifier{legacy}.Sanitize()); err != nil {
+		t.Skipf("cannot create roles on this test database: %v", err)
+	}
+	t.Cleanup(func() {
+		bg := context.Background()
+		for _, db := range []string{name, base} {
+			_, _ = admin.Exec(bg, "DROP DATABASE IF EXISTS "+pgx.Identifier{db}.Sanitize()+" WITH (FORCE)")
+		}
+		for _, role := range []string{legacy, cleanup} {
+			_, _ = admin.Exec(bg, "DROP ROLE IF EXISTS "+pgx.Identifier{role}.Sanitize())
+		}
+	})
+	_, err = admin.Exec(ctx, "CREATE ROLE "+pgx.Identifier{cleanup}.Sanitize()+" LOGIN PASSWORD 'cleanup'")
+	require.NoError(t, err)
+	_, err = admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{base}.Sanitize())
+	require.NoError(t, err)
+	_, err = admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()+" OWNER "+pgx.Identifier{legacy}.Sanitize())
+	require.NoError(t, err)
+
+	u, err := url.Parse(dsn)
+	if err != nil || u.Scheme == "" {
+		t.Skip("the test database URL is not a postgres:// URL")
+	}
+	u.User = url.UserPassword(cleanup, "cleanup")
+	u.Path = "/" + base
+
+	err = dropPreviewDatabases(ctx, u.String(), time.Time{}, name)
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "owned by "+legacy)
+	assert.ErrorContains(t, err, "reassign "+legacy+"'s objects")
+	var exists bool
+	require.NoError(t, admin.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)", name).Scan(&exists))
+	assert.True(t, exists)
+}
+
 // captureStderr returns what run writes to os.Stderr.
 func captureStderr(t *testing.T, run func()) string {
 	t.Helper()

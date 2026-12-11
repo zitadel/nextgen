@@ -55,8 +55,8 @@
 // without CLOUD_DATABASE_URL migrates its own database first.
 //
 // `launcher drop-preview` removes preview databases from the preview cluster:
-// a merged branch's, or every one no deployment stamped for a while
-// (.github/workflows/preview-cleanup.yml).
+// a closed pull request's branch's, or every one no deployment stamped for a
+// while (.github/workflows/preview-cleanup.yml).
 package main
 
 import (
@@ -294,18 +294,23 @@ func prepareSeed() (args []string, cleanup func(), err error) {
 	return append([]string{"seed", "--config", r.configPath}, admin...), cleanup, nil
 }
 
-const dropPreviewUsage = "usage: launcher drop-preview [--dry-run] (--idle-days <n> | [--] <branch>...)"
+const dropPreviewUsage = "usage: launcher drop-preview [--dry-run] (--idle-days <n> [--open-branches <file> --closed-idle-days <m>] | [--] <branch>...)"
 
 // runDropPreview drops preview databases for
 // .github/workflows/preview-cleanup.yml: each named branch's, once its pull
-// request has merged, or with --idle-days every one whose stamp is older than
-// that. It connects through the URL a preview build migrates through and
+// request has closed, or with --idle-days every one whose stamp is older than
+// that. With --open-branches, a file naming the head branch of every open
+// pull request one per line, a database whose branch is not named there
+// goes after --closed-idle-days instead: its pull request closed, or it never
+// had one. It connects through the URL a preview build migrates through and
 // computes a branch's name as the build does, so the two never disagree. It
 // only ever drops a preview_* database, which the production cluster has
 // none of. --dry-run lists what it would drop instead.
 func runDropPreview(args []string) error {
 	flags := flag.NewFlagSet("drop-preview", flag.ContinueOnError)
 	idleDays := flags.Int("idle-days", 0, "drop every preview database no deployment stamped for this many days")
+	openBranchesFile := flags.String("open-branches", "", "file naming the head branch of each open pull request, one per line")
+	closedIdleDays := flags.Int("closed-idle-days", 0, "with --open-branches: drop a database of a branch not named there after this many days")
 	dryRun := flags.Bool("dry-run", false, "list what would be dropped and drop nothing")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("%w; %s", err, dropPreviewUsage)
@@ -314,31 +319,23 @@ func runDropPreview(args []string) error {
 	if *idleDays < 0 || (*idleDays > 0) == (len(refs) > 0) {
 		return errors.New(dropPreviewUsage)
 	}
+	if (*openBranchesFile != "") != (*closedIdleDays != 0) || *closedIdleDays < 0 || *closedIdleDays > *idleDays {
+		return fmt.Errorf("--open-branches and --closed-idle-days go together, with an idle sweep, and closed branches wait no longer than open ones; %s", dropPreviewUsage)
+	}
+	var openBranches map[string]bool
+	if *openBranchesFile != "" {
+		var err error
+		if openBranches, err = readOpenBranches(*openBranchesFile); err != nil {
+			return err
+		}
+	}
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if dsn == "" {
 		return fmt.Errorf("%s must name the preview cluster's base database", migratorDatabaseURLVar)
 	}
 
-	var names []string
-	// Zero for named branches, which go whatever their stamp says.
-	var idleBefore time.Time
-	if *idleDays > 0 {
-		databases, err := listDatabases(context.Background(), dsn)
-		if err != nil {
-			return err
-		}
-		idleBefore = time.Now().Add(-time.Duration(*idleDays) * 24 * time.Hour)
-		idle, undated := idlePreviewDatabases(databases, idleBefore)
-		for _, name := range undated {
-			fmt.Fprintf(os.Stderr, "launcher: keeping preview database %s: its stamp says no deployment time\n", name)
-		}
-		for _, db := range idle {
-			fmt.Fprintf(os.Stderr, "launcher: preview database %s of %s last deployed %s\n",
-				db.name, db.branch, db.deployedAt.Format(time.RFC3339))
-			names = append(names, db.name)
-		}
-		fmt.Fprintf(os.Stderr, "launcher: %d of %d preview databases idle for over %d days\n", len(idle), len(databases), *idleDays)
-	} else {
+	if len(refs) > 0 {
+		var names []string
 		for _, ref := range refs {
 			name, err := previewDatabaseName(ref)
 			if err != nil {
@@ -346,16 +343,104 @@ func runDropPreview(args []string) error {
 			}
 			names = append(names, name)
 		}
+		if *dryRun {
+			reportWouldDrop(names)
+			return nil
+		}
+		// Zero cutoff: a closed branch's database goes whatever its stamp says.
+		return dropDatabase(context.Background(), dsn, time.Time{}, names...)
+	}
+
+	databases, err := listDatabases(context.Background(), dsn)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	idleBefore := now.Add(-time.Duration(*idleDays) * 24 * time.Hour)
+	// Each group is dropped against its own cutoff: the drop reads every
+	// stamp again under the lock a deployment holds while it stamps, and
+	// keeps one stamped after this cutoff.
+	type group struct {
+		cutoff time.Time
+		names  []string
+	}
+	groups := []*group{{cutoff: idleBefore}}
+	open, closed := databases, []previewDatabase(nil)
+	if openBranches != nil {
+		open, closed = splitByOpenBranch(databases, openBranches)
+		groups = append(groups, &group{cutoff: now.Add(-time.Duration(*closedIdleDays) * 24 * time.Hour)})
+	}
+	report := func(databases []previewDatabase, g *group, what string, days int) {
+		idle, undated := idlePreviewDatabases(databases, g.cutoff)
+		for _, name := range undated {
+			fmt.Fprintf(os.Stderr, "launcher: keeping preview database %s: its stamp says no deployment time\n", name)
+		}
+		for _, db := range idle {
+			fmt.Fprintf(os.Stderr, "launcher: preview database %s of %s last deployed %s\n",
+				db.name, db.branch, db.deployedAt.Format(time.RFC3339))
+			g.names = append(g.names, db.name)
+		}
+		fmt.Fprintf(os.Stderr, "launcher: %d of %d preview databases %sidle for over %d days\n", len(idle), len(databases), what, days)
+	}
+	if openBranches == nil {
+		report(open, groups[0], "", *idleDays)
+	} else {
+		report(open, groups[0], "of open pull requests ", *idleDays)
+		report(closed, groups[1], "without an open pull request ", *closedIdleDays)
 	}
 	if *dryRun {
-		for _, name := range names {
-			fmt.Fprintf(os.Stderr, "launcher: would drop preview database %s\n", name)
+		for _, g := range groups {
+			reportWouldDrop(g.names)
 		}
 		return nil
 	}
-	// The list above is a snapshot; the drop reads each stamp again under the
-	// lock a deployment holds while it stamps.
-	return dropDatabase(context.Background(), dsn, idleBefore, names...)
+	var errs []error
+	for _, g := range groups {
+		if len(g.names) > 0 {
+			errs = append(errs, dropDatabase(context.Background(), dsn, g.cutoff, g.names...))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func reportWouldDrop(names []string) {
+	for _, name := range names {
+		fmt.Fprintf(os.Stderr, "launcher: would drop preview database %s\n", name)
+	}
+}
+
+// readOpenBranches reads the file --open-branches names. It refuses an empty
+// one: a listing that failed quietly would otherwise count every branch as
+// closed, and the sweep would drop every database after the short wait.
+func readOpenBranches(path string) (map[string]bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read open branches: %w", err)
+	}
+	branches := map[string]bool{}
+	for _, line := range strings.Split(string(data), "\n") {
+		if branch := strings.TrimSpace(line); branch != "" {
+			branches[branch] = true
+		}
+	}
+	if len(branches) == 0 {
+		return nil, fmt.Errorf("%s names no open pull request's branch; refusing to treat every preview database as closed", path)
+	}
+	return branches, nil
+}
+
+// splitByOpenBranch splits databases by whether the branch their stamp names
+// heads an open pull request. One without a readable stamp counts as open:
+// it is never dropped by age anyway.
+func splitByOpenBranch(databases []previewDatabase, openBranches map[string]bool) (open, closed []previewDatabase) {
+	for _, db := range databases {
+		if branch, _, ok := parseStamp(db.stamp); ok && !openBranches[branch] {
+			closed = append(closed, db)
+			continue
+		}
+		open = append(open, db)
+	}
+	return open, closed
 }
 
 // idlePreview is a preview database whose last deployment is older than a
