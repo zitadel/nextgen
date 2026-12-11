@@ -57,7 +57,7 @@ export const ZITADEL_DOES: readonly PartGroup[] = [
     parts: [
       {
         term: "Teams",
-        line: "Each business customer is a team in your project, with its own people.",
+        line: "Each business customer is a team in your project. Invite its people, or let them sign in with their company's SSO.",
       },
       {
         term: "Enterprise SSO",
@@ -65,7 +65,7 @@ export const ZITADEL_DOES: readonly PartGroup[] = [
       },
       {
         term: "Cross App Access",
-        line: "A customer's identity provider vouches for its people's agents, such as Claude, so they reach your app without signing in again.",
+        line: "A customer's people reach your app from their agents, such as Claude, without signing in again: their identity provider vouches for them.",
       },
       {
         term: "Roles and grants",
@@ -83,8 +83,8 @@ export const ZITADEL_DOES: readonly PartGroup[] = [
     line: "Everything that trusts Zitadel, agents included.",
     parts: [
       {
-        term: "OAuth & OIDC server",
-        line: "Your other applications sign people in through your app's own address.",
+        term: "OAuth server",
+        line: "Zitadel is the OAuth server on your app's own domain, so your other applications sign people in through it. OpenID Connect ID tokens come next.",
       },
       {
         term: "APIs and MCP servers",
@@ -95,12 +95,12 @@ export const ZITADEL_DOES: readonly PartGroup[] = [
         line: "Your users see what an agent asks for, allow it, and can take it back at any time.",
       },
       {
-        term: "Delegation",
-        line: "An agent acts for a user under its own name, never as the user, and every event says so.",
+        term: "Agents and delegation",
+        line: "Agents sign in as themselves. One that acts for a user does so under its own name, never as the user, and every event says so.",
       },
       {
         term: "Decisions",
-        line: "Before an agent acts, your API asks Zitadel: yes, no, or ask a person.",
+        line: "Before a risky action, your API asks Zitadel: allowed, denied, or ask a person first.",
       },
     ],
   },
@@ -110,7 +110,7 @@ export const ZITADEL_DOES: readonly PartGroup[] = [
     parts: [
       {
         term: "MCP server",
-        line: "Your agent sets up and runs every part of your project through Zitadel's MCP server.",
+        line: "Your agent sets up and runs your project through Zitadel's MCP server.",
       },
       {
         term: "Claim",
@@ -118,7 +118,7 @@ export const ZITADEL_DOES: readonly PartGroup[] = [
       },
       {
         term: "Approvals",
-        line: "A change that lets people in or locks them out waits until a person approves it with a passkey.",
+        line: "Once you claim your project, a change that lets people in or locks them out waits until a person approves it with a passkey.",
       },
       {
         term: "Undo",
@@ -126,7 +126,7 @@ export const ZITADEL_DOES: readonly PartGroup[] = [
       },
       {
         term: "Events",
-        line: "Every sign-in, change and decision is an event that names who acted and who allowed it, sent to your webhook.",
+        line: "Every sign-in, change and decision is an event that names who acted and who allowed it, sent to your webhook or OpenTelemetry collector.",
       },
       {
         term: "Self-hosting",

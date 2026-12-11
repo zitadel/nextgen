@@ -1,9 +1,9 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { SESSION, SESSION_TITLE, type SessionBeat } from "./session";
+import { type FocusEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { SESSION, SESSION_TITLE, type SessionBeat, type SessionCall } from "./session";
 import { prefersReducedMotion, useInView } from "./showcase/motion";
-import { segment, Window } from "./window";
+import { BAR_BUTTON, segment, Window } from "./window";
 
 // The pace, in milliseconds: a character of the ask, the pause after it, a
 // call showing and then done, the pause between calls, and how long a
@@ -29,15 +29,21 @@ function whole(beat: SessionBeat): Progress {
 
 const START: Progress = { typed: 0, shown: 0, done: 0, result: false };
 
+function finished(beat: SessionBeat, { typed, done, result }: Progress): boolean {
+  return typed === beat.ask.length && done === beat.calls.length && result;
+}
+
 /**
  * The hero's agent session (session.ts): a window on the fan with a tab per
  * ask. The ask types out at the agent's prompt (›), each call to Zitadel's
  * MCP server ticks in, then what came of it; it holds and the next ask
- * plays, only while the window is in view. Choosing a tab stops the round
- * and plays that ask. Every ask stands in one place, the inactive ones
- * hidden, so the window never changes height. The server renders the first
- * ask whole, for crawlers and without script, and every ask's words are in
- * the page; with reduced motion a tab shows its ask whole and nothing plays.
+ * plays, only while the window is in view. The pointer over the window, or
+ * focus in it, keeps the ask it is on; the bar's button pauses the session
+ * and plays it again (WCAG 2.2.2). Choosing a tab stops the round and plays
+ * that ask. Every ask stands in one place, the inactive ones hidden, so the
+ * window never changes height. The server renders the first ask whole, for
+ * crawlers and without script, and every ask's words are in the page; with
+ * reduced motion a tab shows its ask whole and nothing plays.
  */
 export function AgentSession() {
   const root = useRef<HTMLDivElement>(null);
@@ -46,6 +52,10 @@ export function AgentSession() {
   const inView = useInView(root, 0.3);
   const [motion, setMotion] = useState(false);
   const [round, setRound] = useState(true);
+  const [paused, setPaused] = useState(false);
+  const [pointer, setPointer] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [fade, setFade] = useState({ start: false, end: false });
   const [active, setActive] = useState(0);
   const [progress, setProgress] = useState<Progress>(whole(SESSION[0] as SessionBeat));
   const beat = SESSION[active] as SessionBeat;
@@ -63,7 +73,7 @@ export function AgentSession() {
 
   // One step at a time, so leaving the view holds the session where it is.
   useEffect(() => {
-    if (!motion || !inView) {
+    if (!motion || !inView || paused) {
       return;
     }
     const { typed, shown, done, result } = progress;
@@ -79,7 +89,7 @@ export function AgentSession() {
       ];
     } else if (!result) {
       next = [AFTER_WORK, () => setProgress({ ...progress, result: true })];
-    } else if (round) {
+    } else if (round && !pointer && !focus) {
       next = [
         HOLD,
         () => {
@@ -94,7 +104,7 @@ export function AgentSession() {
     const [wait, step] = next;
     const timer = setTimeout(step, wait);
     return () => clearTimeout(timer);
-  }, [motion, inView, round, active, beat, progress]);
+  }, [motion, inView, paused, round, pointer, focus, active, beat, progress]);
 
   // The active tab scrolls into the row's view where the row is narrower
   // than its tabs, without moving the page.
@@ -105,6 +115,45 @@ export function AgentSession() {
       row.scrollTo({ left: tab.offsetLeft - row.offsetLeft - 8, behavior: "smooth" });
     }
   }, [active]);
+
+  // Where tabs run past either end of the row, it fades out there, so a cut
+  // tab reads as more to scroll to.
+  useEffect(() => {
+    const row = tabRow.current;
+    if (!row) {
+      return;
+    }
+    const measure = () =>
+      setFade({
+        start: row.scrollLeft > 1,
+        end: row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+      });
+    measure();
+    row.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => {
+      row.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
+
+  // Playing: the round going, or the chosen ask still typing.
+  const playing = motion && !paused && (round || !finished(beat, progress));
+  const toggle = () => {
+    if (playing) {
+      setPaused(true);
+    } else {
+      setPaused(false);
+      setRound(true);
+    }
+  };
+
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setFocus(false);
+    }
+  };
 
   const choose = (index: number) => {
     setRound(false);
@@ -124,13 +173,39 @@ export function AgentSession() {
   };
 
   return (
-    <div ref={root}>
-      <Window title={SESSION_TITLE}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover and focus only hold the round; the bar's button pauses it
+    <div
+      ref={root}
+      onPointerEnter={(event) => setPointer(event.pointerType === "mouse")}
+      onPointerLeave={() => setPointer(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={onBlur}
+    >
+      <Window
+        title={SESSION_TITLE}
+        end={
+          motion ? (
+            <button type="button" onClick={toggle} className={`${BAR_BUTTON} text-text-secondary`}>
+              {playing ? <PauseIcon /> : <PlayIcon />}
+              <span>{playing ? "Pause" : "Play"}</span>
+            </button>
+          ) : undefined
+        }
+      >
         <div
           ref={tabRow}
           role="tablist"
           aria-label="What you can ask your agent"
           onKeyDown={onKeyDown}
+          style={
+            fade.start || fade.end
+              ? {
+                  maskImage: `linear-gradient(to right, ${fade.start ? "transparent, #000 3rem" : "#000"}, ${
+                    fade.end ? "#000 calc(100% - 3rem), transparent" : "#000"
+                  })`,
+                }
+              : undefined
+          }
           className="flex gap-1 overflow-x-auto border-window-border border-b px-3 py-2 [scrollbar-width:none] sm:px-4"
         >
           {SESSION.map(({ label }, index) => (
@@ -146,7 +221,7 @@ export function AgentSession() {
               aria-controls="session-panel"
               tabIndex={index === active ? 0 : -1}
               onClick={() => choose(index)}
-              className={`shrink-0 whitespace-nowrap ${segment(index === active)}`}
+              className={`min-h-8 shrink-0 whitespace-nowrap ${segment(index === active)}`}
             >
               {label}
             </button>
@@ -222,14 +297,7 @@ function Beat({
             </span>
             <span className="min-w-0">
               <span className="text-text-primary">
-                {call.local ? (
-                  call.name
-                ) : (
-                  <>
-                    <span className="text-text-muted">zitadel · </span>
-                    {call.name}
-                  </>
-                )}
+                <CallName call={call} />
               </span>
               <span className="block text-text-muted">{call.note}</span>
             </span>
@@ -244,5 +312,38 @@ function Beat({
         {beat.result}
       </p>
     </div>
+  );
+}
+
+/**
+ * Who made a call: Zitadel's MCP server (zitadel · name), the agent in the
+ * repo (the name alone) or a person (you · name).
+ */
+function CallName({ call }: { call: SessionCall }) {
+  if (call.by === "repo") {
+    return <>{call.name}</>;
+  }
+  return (
+    <>
+      <span className="text-text-muted">{call.by === "you" ? "you" : "zitadel"} · </span>
+      {call.name}
+    </>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+      <rect x="4" y="3" width="2.5" height="10" rx="0.75" />
+      <rect x="9.5" y="3" width="2.5" height="10" rx="0.75" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+      <path d="M5 3.4v9.2a.75.75 0 0 0 1.14.64l7.4-4.6a.75.75 0 0 0 0-1.28l-7.4-4.6A.75.75 0 0 0 5 3.4Z" />
+    </svg>
   );
 }

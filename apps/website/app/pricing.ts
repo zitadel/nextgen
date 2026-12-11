@@ -6,28 +6,43 @@
 // published yet; the paper's "no price per user and none per connection" is
 // the founder's word. Parts the MVP leaves for later are `planned`.
 
-export type PricePoint = { term?: string; line: string; planned?: boolean };
+export type PricePoint = { term: string; line: string; planned?: boolean };
 
 export const PRICING_TITLE = "Sign-in is free. Guardrails and receipts are what you pay for.";
 
 export const PRICING_LINE =
-  "The server is open source, and what is free stays free, in our cloud or on your own servers. You pay as you hand agents more to do.";
+  "The server is open source. Signing in your users, your customers and their agents costs nothing, in our cloud or on your own servers. You pay for the controls you need as you hand agents more to do.";
+
+/** The free plan's promise, on a line of its own under the free parts. */
+export const PRICING_PROMISE = "No price per user, and none per connection.";
 
 export const FREE: readonly PricePoint[] = [
-  { line: "Sign-in for your users: passkeys, passwords, social login and your own login screens." },
   {
-    line: "Enterprise SSO for every business customer. No price per user, and none per connection.",
+    term: "Sign-in",
+    line: "Passkeys, passwords, social login and your own login screens for your users.",
   },
   {
-    line: "Consent, delegation and decisions for your APIs and MCP servers, with one approver and revocation.",
+    term: "Enterprise SSO",
+    line: "A connection to every business customer's Okta, Entra ID or Google Workspace.",
   },
-  { line: "Every event, sent to your webhook, with a limited history to look back on." },
+  {
+    term: "Agent access",
+    line: "Consent and delegation for your APIs and MCP servers, and revoking them.",
+  },
+  {
+    term: "Decisions",
+    line: "Allowed, denied or ask a person, with one approver.",
+  },
+  {
+    term: "Events",
+    line: "Every event sent to your webhook, with a limited history to look back on.",
+  },
 ];
 
 export const PAID: readonly PricePoint[] = [
   {
     term: "Guardrails",
-    line: "How far an agent goes alone and up to which limit, such as refunds up to $500, and more than one approver.",
+    line: "Limits on what an agent does alone, such as asking a person before any refund over $500, and more than one approver.",
   },
   {
     term: "Receipts",
@@ -41,11 +56,15 @@ export const PAID: readonly PricePoint[] = [
   },
   {
     term: "Support",
-    line: "Support plans, certifications and guarantees from the people who build Zitadel.",
+    line: "Support from the people who build Zitadel.",
+    planned: true,
   },
 ];
 
 // The same line holds for self-hosting (the paper): the paid parts need a
 // license on your own servers too.
 export const PRICING_NOTE =
-  "Paid parts work the same in Zitadel Cloud and on your own servers. Prices are not published yet: talk to us.";
+  "Paid parts need a license on your own servers too. Prices are not published yet: talk to us.";
+
+// When the parts above were last checked against the plan, for pricing.md.
+export const PRICING_AS_OF = "December 2026";

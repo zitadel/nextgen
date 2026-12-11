@@ -10,11 +10,14 @@
 // with a recorded run once the MVP runs end to end (AGENTS.md).
 
 export type SessionCall = {
-  /** A tool or skill on Zitadel's MCP server, or, with `local`, what the agent did in the repo. */
+  /**
+   * A tool or skill on Zitadel's MCP server; with `by: "repo"` what the agent
+   * did in the repo, with `by: "you"` what a person did.
+   */
   name: string;
   /** What came back, in a few words. */
   note: string;
-  local?: boolean;
+  by?: "zitadel" | "repo" | "you";
 };
 
 export type SessionBeat = {
@@ -25,7 +28,8 @@ export type SessionBeat = {
   result: string;
 };
 
-export const SESSION_TITLE = "~/shop · your agent";
+// An example, not a recording, and the title says so.
+export const SESSION_TITLE = "~/shop · example session";
 
 export const SESSION: readonly SessionBeat[] = [
   {
@@ -45,7 +49,7 @@ export const SESSION: readonly SessionBeat[] = [
     calls: [
       { name: "skill zitadel-mcp-server", note: "protect an MCP server" },
       { name: "applyLoginConfig", note: "API shop-mcp: read orders, refund orders" },
-      { name: "edit mcp/server.ts", note: "every tool call checks its token", local: true },
+      { name: "edit mcp/server.ts", note: "every tool call checks its token", by: "repo" },
     ],
     result:
       "Your users' agents can sign in to Shop's MCP server now. Each user sees what an agent asks for and allows it.",
@@ -58,7 +62,7 @@ export const SESSION: readonly SessionBeat[] = [
       { name: "getDelegation", note: "Dana → support agent, refunds, since 2 Dec" },
     ],
     result:
-      "Dana let the support agent handle refunds on 2 Dec. $900 is over Shop's $500 limit, so it asked a person, and Priya approved it with a passkey at 02:14.",
+      "Dana let the support agent handle refunds on 2 Dec. $900 is over Shop's $500 limit, so it asked a person, and Priya approved it with a passkey at 02:14. I can revoke Dana's delegation if it looks wrong.",
   },
   {
     label: "Connect Okta",
@@ -66,12 +70,12 @@ export const SESSION: readonly SessionBeat[] = [
     calls: [
       { name: "skill zitadel-team-sso", note: "connect a customer's Okta" },
       { name: "setTeamConnection", note: "team acme: Acme's Okta, waits for approval" },
-      { name: "approved", note: "by you, with a passkey" },
+      { name: "approved", note: "with a passkey, on Zitadel's page", by: "you" },
     ],
     result: "People with an @acme.com address see Continue with Acme now. Nobody else does.",
   },
   {
-    label: "Attach apps",
+    label: "Add applications",
     ask: "Our partner portal and the support agent should sign in through Shop.",
     calls: [
       { name: "applyLoginConfig", note: "applications partner-portal and support-agent" },

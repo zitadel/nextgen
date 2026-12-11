@@ -8,7 +8,15 @@ import { ConnectAgentLink, StartButtons, TalkLink } from "./cta";
 import { links, mcpServer } from "./links";
 import { SENTENCE } from "./message";
 import { PeopleScreens } from "./people-screens";
-import { FREE, PAID, PRICING_LINE, PRICING_NOTE, PRICING_TITLE } from "./pricing";
+import {
+  FREE,
+  PAID,
+  PRICING_LINE,
+  PRICING_NOTE,
+  PRICING_PROMISE,
+  PRICING_TITLE,
+  type PricePoint,
+} from "./pricing";
 import { Part, PlannedTag, Unbroken } from "./sections";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
@@ -20,7 +28,7 @@ import { ZITADEL_DOES } from "./zitadel-does";
 // The hero names the outcome: your agent does the auth work, you keep the
 // say. The asks themselves play in the session beside it (session.ts).
 const LINE =
-  "Tell the agent you already use what you need. It adds your login, lets your users' agents into your APIs and MCP servers, and shows you who allowed what. Anything risky waits for a person.";
+  "Ask the agent you already use. It adds sign-in, opens your APIs and MCP servers to your users' agents, and tells you who allowed what. Risky changes wait for a person.";
 
 // The front page's display titles in the brand's one highlight: white at
 // the top, orange at the foot, end to end.
@@ -30,22 +38,23 @@ const TITLE_COLORS = {
 } as CSSProperties;
 
 // What an agent reads instead of this page (section 04), each with what it
-// holds. The page tells a person; these give an agent the details.
+// holds. The page tells a person; these give an agent the details. The MCP
+// server hands an agent its skills, so they are one card.
 const FOR_AGENTS: readonly { name: string; line: string; href: string }[] = [
   {
     name: "MCP server",
-    line: "Connect it, and your agent can set up and run everything on this page.",
+    line: "Connect it, and your agent sets up and runs everything on this page, with skills for each task.",
     href: links.connectAgent,
   },
   {
-    name: "Skills",
-    line: "Tasks your agent follows step by step, such as adding sign-in or protecting an MCP server.",
-    href: links.agentSetup,
+    name: "llms.txt",
+    line: "What Zitadel is and does, in plain text, with a link to everything else.",
+    href: links.llms,
   },
   {
-    name: "llms.txt",
-    line: "What Zitadel is and does, and every page of the docs, as plain text.",
-    href: links.llms,
+    name: "Docs",
+    line: "Every part, how to set it up and the API, one Markdown page each.",
+    href: links.docsLlms,
   },
   {
     name: "pricing.md",
@@ -118,39 +127,44 @@ function PartGroups() {
   );
 }
 
+/** A plan's parts, each its name over what it gives. */
+function PricePoints({ points }: { points: readonly PricePoint[] }) {
+  return (
+    <dl className="flex flex-col gap-4">
+      {points.map(({ term, line, planned }) => (
+        <div key={term} className="flex flex-col">
+          <dt className="flex flex-wrap items-center gap-x-2 font-medium text-text-primary leading-7">
+            {term}
+            {planned && <PlannedTag />}
+          </dt>
+          <dd className="text-pretty text-text-secondary leading-7">{line}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /**
- * Free beside paid (pricing.ts), each a notched card: the free parts as
- * plain lines, the paid ones each its name over what it adds. Under them
- * the note, the way to talk to us, and the same in Markdown for your agent.
+ * Free beside paid (pricing.ts), each a notched card of its parts from the
+ * top, the free card's promise at its foot. Under them the note, the way to
+ * talk to us, and the same in Markdown for your agent.
  */
 function Pricing() {
   return (
     <div className="flex flex-col gap-8">
       <div className="grid gap-4 md:grid-cols-2">
         <NotchedCard label="Free">
-          <ul className="flex flex-col gap-4">
-            {FREE.map(({ line }) => (
-              <li key={line} className="flex gap-3 text-pretty text-text-primary leading-7">
-                <span aria-hidden="true" className="select-none text-text-muted">
-                  ✓
-                </span>
-                {line}
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-1 flex-col gap-6">
+            <PricePoints points={FREE} />
+            <p className="mt-auto border-window-border border-t pt-5 font-medium text-text-primary leading-7">
+              {PRICING_PROMISE}
+            </p>
+          </div>
         </NotchedCard>
         <NotchedCard label="Paid">
-          <dl className="flex flex-col gap-4">
-            {PAID.map(({ term, line, planned }) => (
-              <div key={term} className="flex flex-col">
-                <dt className="flex flex-wrap items-center gap-x-2 font-medium text-text-primary leading-7">
-                  {term}
-                  {planned && <PlannedTag />}
-                </dt>
-                <dd className="text-pretty text-text-secondary leading-7">{line}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="flex flex-1 flex-col">
+            <PricePoints points={PAID} />
+          </div>
         </NotchedCard>
       </div>
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
@@ -197,9 +211,9 @@ function ForYourAgent() {
 
 // The front page tells a person what Zitadel is and why, fast, and hands
 // their agent the details (AGENTS.md): the hero, its promise beside the
-// agent session playing the five asks on the blade fan; What Zitadel does,
-// the map of trust over every part in the glossary's words; the three
-// screens a person sees; free beside paid; what your agent reads; and the
+// agent session playing the five asks on the blade fan; the screens where a
+// person steps in; What Zitadel does, the map of trust over every part in
+// the glossary's words; free beside paid; what your agent reads; and the
 // ways to start again over the footer's light.
 export default function Home() {
   return (
@@ -258,26 +272,29 @@ export default function Home() {
         </section>
 
         <Part
-          id="what-zitadel-does"
-          title="One project holds every sign-in around your app."
-          line="Connections are what Zitadel trusts, such as a customer's Okta. Applications are what trust Zitadel: your app, your APIs and MCP servers, and the agents around them. Your agent sets up both sides, and every part below."
+          id="in-control"
+          title="A person steps in only where it matters."
+          line="There is no console to learn. Your agent does the work, and people see a screen only to allow it, to ask about it or to approve it."
           wide
-          divider={<Divider number="01" tag="What Zitadel does" shape="slats" />}
+          divider={<Divider number="01" tag="You stay in control" shape="sphere" />}
         >
-          <div className="flex flex-col gap-14 md:gap-20">
-            <TrustMap />
-            <PartGroups />
-          </div>
+          <PeopleScreens />
         </Part>
 
         <Part
-          id="in-control"
-          title="Your agent does the work. People keep the final word."
-          line="There is no console to learn. A person steps in only where it matters, on one of three screens."
+          id="what-zitadel-does"
+          title="People, customers and agents sign in through one project."
+          line="Your agent sets up every part below and runs it for you, from your sign-in screens to a customer's Okta and the agents that act for your users."
           wide
-          divider={<Divider number="02" tag="You stay in control" shape="sphere" />}
+          divider={<Divider number="02" tag="What Zitadel does" shape="slats" />}
         >
-          <PeopleScreens />
+          <div className="flex flex-col gap-14 md:gap-20">
+            <TrustMap />
+            <div className="flex flex-col gap-8">
+              <PartGroups />
+              <MoreLink href={links.docs}>How each part works, in the docs</MoreLink>
+            </div>
+          </div>
         </Part>
 
         <Part

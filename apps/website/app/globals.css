@@ -154,6 +154,19 @@
   --title-fade: 95%;
 }
 
+/* Azeret Mono joins f and i into one glyph that reads as a dotless i
+   ("fırst", "applyLoginConfıg"): code and mono text show every letter as
+   it is typed. */
+@layer base {
+  code,
+  kbd,
+  pre,
+  samp,
+  .font-mono {
+    font-variant-ligatures: none;
+  }
+}
+
 /* The page's own pieces: the windows' scrollbars, the hero's title
    (page.tsx), the logo (logo.tsx) and the steps' dots. */
 @layer components {

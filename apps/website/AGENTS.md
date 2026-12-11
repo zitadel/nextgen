@@ -44,11 +44,11 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   "The open-source auth platform", the title, one line, the ways to start,
   and one quiet line with the side door, Auth0 or Clerk, and the
   existing-project connection link; on the right the agent session,
-  `app/agent-session.tsx`, on the fan); 01 What Zitadel does (the map of
-  trust, `app/trust-map.tsx`, over a card per group of parts,
-  `app/zitadel-does.ts`); 02 You stay in control (the three screens a person
-  sees, `app/people-screens.tsx`); 03 Pricing (`app/pricing.ts`); 04 For
-  your agent (the MCP server, skills, `/llms.txt`, `/pricing.md`); and a
+  `app/agent-session.tsx`, on the fan); 01 You stay in control (the three
+  screens a person sees, `app/people-screens.tsx`); 02 What Zitadel does
+  (the map of trust, `app/trust-map.tsx`, over a card per group of parts,
+  `app/zitadel-does.ts`); 03 Pricing (`app/pricing.ts`); 04 For your agent
+  (the MCP server with its skills, `/llms.txt`, the docs, `/pricing.md`); and a
   closing band with the ways to start, Talk to us, and one line on who it
   fits today that links Choose a version. No questions: `/llms.txt` answers
   those. No licence names: the footer's Licensing link has them. No line of
@@ -60,7 +60,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   "governance": Guardrails are the positioning paper's Rules, Receipts its
   Proof (the founder, 2026-12-11).
 - Keep the hero's promise static; let only the agent session cycle, through
-  the founder's five asks in his order (`app/session.ts`).
+  the founder's five asks in his order (`app/session.ts`). It plays only in
+  view, holds its ask under the pointer or focus, and its Pause button
+  stops it (WCAG 2.2.2).
+- A paid part the session shows (Shop's $500 refund limit is a Guardrail)
+  stays paid in Pricing, which names it: the free plan has decisions with
+  one approver, not limits.
 - The session tells the MVP's test on its sample product, Shop, with the MCP
   server's own tool and skill names; it is no recording, so it shows no CLI
   output. Replace it with a recorded run once the MVP runs end to end.

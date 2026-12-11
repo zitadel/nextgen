@@ -1,3 +1,5 @@
+import { mcpServer } from "./links";
+
 // The local preview with the published CLI, as the README's quick start runs
 // it and the docs' quickstart without its optional `doctor` (AGENTS.md), in a
 // new folder for the app: start, setup for a Next.js app, the app's dev
@@ -38,10 +40,9 @@ export const skillsCommand = "npx skills add zitadel/nextgen --full-depth";
 // person types it to the agent.
 export const signInAsk = "Add sign-in to my app.";
 
-// The prompt the front page's Copy prompt for your agent copies: the skills,
-// whose router skill is named `zitadel` (skills/zitadel/SKILL.md) and routes
-// setup to the CLI's, then the ask.
-export const agentPrompt = `Set up Zitadel in this app. Run \`${skillsCommand}\`, then use the Zitadel skill to add sign-in.`;
+// The prompt the front page's Copy prompt for your agent copies: Zitadel's
+// MCP server, which hands your agent the skills it needs, then the ask.
+export const agentPrompt = `Connect to Zitadel's MCP server at ${mcpServer} and add sign-in to this app.`;
 
 // What the start window's ask types through, the sign-in first: an ask for
 // each thing your agent can do today, as a person types it; nothing planned

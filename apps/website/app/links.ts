@@ -25,6 +25,8 @@ export const links = {
   // Talking to Zitadel's team, on zitadel.com.
   contact: "https://zitadel.com/contact",
   llms: "/llms.txt",
+  // The docs' own llms.txt: every page, with its Markdown URL.
+  docsLlms: "/docs/llms.txt",
   changelog: "/changelog",
   chooseVersion: "/choose-version",
   github: "https://github.com/zitadel/nextgen",

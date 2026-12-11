@@ -20,24 +20,26 @@ export const ANSWER = `The ${WHAT}`;
 export const DESCRIPTION =
   "Open-source auth that you and your agent set up and run: passkeys, SSO, teams and OAuth for Next.js, Nuxt, SvelteKit and more. Self-host it or use our cloud.";
 
-// The questions about Zitadel Next as a whole, word for word from the message
-// house, which /llms.txt answers. The feature pages keep their own.
+// The questions about Zitadel Next as a whole, which /llms.txt answers. The
+// first and the open-source answer are the message house's, word for word;
+// the others say what the MVP ships (zitadel-does.ts), which the message
+// house's answers predate. The feature pages keep their own.
 export const QUESTIONS: readonly { question: string; answer: string }[] = [
   { question: "What is Zitadel Next?", answer: ANSWER },
   {
     question: "Does Zitadel have its own AI agent?",
     answer:
-      "No. It opens every part of auth to the agent you already use, and that agent acts with your permissions. You can review configuration changes as a diff before deploying them.",
+      "No. It opens every part of auth to the agent you already use, and that agent acts with your permissions. A change that lets people in or locks them out waits for a person to approve it with a passkey, and your agent can undo its last change to your login.",
   },
   {
     question: "Can a coding agent set up sign-in with it?",
     answer:
-      "Yes. Your agent can scaffold the login, configure its methods and show you the configuration diff before deployment.",
+      "Yes. Connect it to Zitadel's MCP server and ask for sign-in: it creates the project, chooses the sign-in methods and adds the login to your app.",
   },
   {
     question: "How do the agents in my product get identity?",
     answer:
-      "That is planned: each will sign in as itself and act for a user only with that user's consent.",
+      "Each signs in as itself. One that acts for a user does so only with that user's consent, under its own name, and every event names both.",
   },
   {
     question: "Is it open source?",
@@ -47,6 +49,6 @@ export const QUESTIONS: readonly { question: string; answer: string }[] = [
   {
     question: "How is it different from Auth0?",
     answer:
-      "It is open source and self-hostable, multi-tenant, and the agent you already use can run every part of it.",
+      "It is open source and self-hostable, gives each business customer a team, and the agent you already use runs every part of it. A product on Auth0 can keep its login and add Zitadel for agents and APIs.",
   },
 ];

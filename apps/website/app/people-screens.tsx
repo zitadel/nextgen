@@ -5,7 +5,7 @@ import { CARD } from "./stills";
 import { Window } from "./window";
 
 // The three screens a person sees while their agent does the work (section
-// 02): a user's consent in your own sign-in, the answer to "who allowed
+// 01): a user's consent in your own sign-in, the answer to "who allowed
 // it?" in your chat, and the approval of a change that lets people in. All
 // three are the MVP's (its cut, keep, build table: consent, the who-allowed
 // view, approval with a passkey on Zitadel's origin), on the sample product
@@ -141,7 +141,7 @@ const SCREENS: readonly { title: string; line: string; label: string; picture: R
   },
   {
     title: "What lets people in waits for a person.",
-    line: "A new connection, or anything that lets people in or locks them out, waits until someone you trust approves it with a passkey.",
+    line: "Once your project is claimed, a new connection or anything else that lets people in or locks them out waits for someone you trust to approve it with a passkey.",
     label:
       "Zitadel's approval page: your agent asks to connect Acme's Okta, with Decline and Approve with passkey.",
     picture: <ApprovalScreen />,
