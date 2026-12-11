@@ -45,6 +45,20 @@ func pendingInvitation(createdBy *string) *domain.Invitation {
 	}
 }
 
+func pendingUserActivation(createdBy *string) *domain.Invitation {
+	return &domain.Invitation{
+		ProjectID:      invitationProjectID,
+		ID:             "inv_activation",
+		Type:           domain.InvitationTypeUserActivation,
+		UserActivation: &domain.InvitationUserActivation{UserID: "user_inactive"},
+		Status:         domain.InvitationStatusPending,
+		CreatedBy:      createdBy,
+		ExpiresAt:      time.Now().Add(time.Hour),
+		JourneyID:      "journey_activation",
+		TokenHash:      domain.HashSecret(invitationToken),
+	}
+}
+
 func expectInvitationByToken(s *servicemocks.MockAllStatements, entity *domain.Invitation) {
 	s.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashSecret(invitationToken)).Return(entity, nil)
 }
@@ -503,6 +517,43 @@ func TestInvitationService_Reject(t *testing.T) {
 
 		_, err := svc.Reject(t.Context(), invitationToken, "user_colleague")
 		require.ErrorIs(t, err, domain.ErrAuthUnauthorized(nil))
+		assert.Empty(t, *events)
+	})
+}
+
+func TestInvitationService_UserActivationRedeemsViaFlow(t *testing.T) {
+	t.Parallel()
+
+	t.Run("lookup refuses without reading the project", func(t *testing.T) {
+		t.Parallel()
+		svc, s, _, events := newMockedInvitationService(t, grantPlatformProjID)
+		expectActiveUserPrincipal(s, "user_colleague")
+		expectInvitationByToken(s, pendingUserActivation(new("user_admin")))
+
+		_, err := svc.Lookup(t.Context(), invitationToken, "user_colleague")
+		require.ErrorIs(t, err, domain.ErrInvitationRedeemViaFlow())
+		assert.Empty(t, *events)
+	})
+
+	t.Run("accept refuses without changing status", func(t *testing.T) {
+		t.Parallel()
+		svc, s, _, events := newMockedInvitationService(t, grantPlatformProjID)
+		expectActiveUserPrincipal(s, "user_colleague")
+		expectInvitationByToken(s, pendingUserActivation(new("user_admin")))
+
+		_, err := svc.Accept(t.Context(), invitationToken, "user_colleague")
+		require.ErrorIs(t, err, domain.ErrInvitationRedeemViaFlow())
+		assert.Empty(t, *events)
+	})
+
+	t.Run("reject refuses without changing status", func(t *testing.T) {
+		t.Parallel()
+		svc, s, _, events := newMockedInvitationService(t, grantPlatformProjID)
+		expectActiveUserPrincipal(s, "user_colleague")
+		expectInvitationByToken(s, pendingUserActivation(new("user_admin")))
+
+		_, err := svc.Reject(t.Context(), invitationToken, "user_colleague")
+		require.ErrorIs(t, err, domain.ErrInvitationRedeemViaFlow())
 		assert.Empty(t, *events)
 	})
 }

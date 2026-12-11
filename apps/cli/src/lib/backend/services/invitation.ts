@@ -46,29 +46,47 @@ export type InvitationInput = Readonly<{
 export type InvitationPageQuery = Omit<ListInvitationsParams, "project_id">;
 
 /**
- * The role an invitation grants, in one word: the project relation, or the
- * team role for a team invitation.
+ * The role an invitation grants, in one word: the project relation, the team
+ * role, or `activation` for a user-activation invite.
  *
  * @param invitation - The invitation.
  * @returns The role.
  */
 export function invitationRole(invitation: Invitation): string {
-  return invitation.type === "project_member"
-    ? invitation.project_member.relation
-    : invitation.team_member.role;
+  switch (invitation.type) {
+    case "project_member":
+      return invitation.project_member.relation;
+    case "team_member":
+      return invitation.team_member.role;
+    case "user_activation":
+      return "activation";
+    default: {
+      const _exhaustive: never = invitation;
+      return _exhaustive;
+    }
+  }
 }
 
 /**
  * What the invitation grants, its type and role in one word: `project_viewer`,
- * `project_editor`, `project_admin`, or `team_member`.
+ * `project_editor`, `project_admin`, `team_member`, or `user_activation`.
  *
  * @param invitation - The invitation.
  * @returns The type and role combined.
  */
 export function invitationGrant(invitation: Invitation): string {
-  return invitation.type === "project_member"
-    ? `project_${invitation.project_member.relation}`
-    : "team_member";
+  switch (invitation.type) {
+    case "project_member":
+      return `project_${invitation.project_member.relation}`;
+    case "team_member":
+      return "team_member";
+    case "user_activation":
+      return "user_activation";
+    default: {
+      const _exhaustive: never = invitation;
+      return _exhaustive;
+    }
+  }
 }
 
 /** The invitations of one project: create or replace, list, read and cancel (ADR 086). */

@@ -110,6 +110,15 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 		}
 		update.PasswordHashPolicy = &policy
 	}
+	if req.InvitationLoginURL.IsSet() {
+		if req.InvitationLoginURL.IsNull() {
+			empty := ""
+			update.InvitationLoginURL = &empty
+		} else if u, ok := req.InvitationLoginURL.Get(); ok {
+			s := u.String()
+			update.InvitationLoginURL = &s
+		}
+	}
 
 	project, err := h.projectService.Update(ctx, update)
 	if err != nil {
@@ -362,12 +371,13 @@ func mapQueryProjectsToService(projectID string, req *api.QueryProjectsRequest) 
 // projectDetailResponse, which carries the same fields.
 func projectResponse(project *domain.Project) *api.ProjectResponse {
 	return &api.ProjectResponse{
-		ID:           project.ID,
-		Name:         project.Name,
-		Origins:      domainOriginsToAPI(project.Origins),
-		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		CreatedAt:    project.CreatedAt,
-		UpdatedAt:    project.UpdatedAt,
+		ID:                 project.ID,
+		Name:               project.Name,
+		Origins:            domainOriginsToAPI(project.Origins),
+		PasswordHash:       passwordHashPolicyResponse(project.PasswordHashPolicy),
+		InvitationLoginURL: invitationLoginURLResponse(project.InvitationLoginURL),
+		CreatedAt:          project.CreatedAt,
+		UpdatedAt:          project.UpdatedAt,
 	}
 }
 
@@ -376,12 +386,13 @@ func projectResponse(project *domain.Project) *api.ProjectResponse {
 // row. TestProjectDetailResponseCarriesProjectResponse keeps the two in step.
 func projectDetailResponse(project *domain.Project) *api.ProjectDetailResponse {
 	resp := &api.ProjectDetailResponse{
-		ID:           project.ID,
-		Name:         project.Name,
-		Origins:      domainOriginsToAPI(project.Origins),
-		PasswordHash: passwordHashPolicyResponse(project.PasswordHashPolicy),
-		CreatedAt:    project.CreatedAt,
-		UpdatedAt:    project.UpdatedAt,
+		ID:                 project.ID,
+		Name:               project.Name,
+		Origins:            domainOriginsToAPI(project.Origins),
+		PasswordHash:       passwordHashPolicyResponse(project.PasswordHashPolicy),
+		InvitationLoginURL: invitationLoginURLResponse(project.InvitationLoginURL),
+		CreatedAt:          project.CreatedAt,
+		UpdatedAt:          project.UpdatedAt,
 	}
 	if project.OwningTeamID != "" {
 		resp.OwningTeamID = api.NewNilTeamID(api.TeamID(project.OwningTeamID))
@@ -403,7 +414,8 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code,
+		domain.ErrProjectInvitationLoginURLInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:

@@ -77,12 +77,49 @@ func ErrInvitationPlatformRequired() Error {
 	return newError(PrefixInvitation.ErrorCodePrefix("platform_required"), "invitations require a platform project", nil, nil)
 }
 
+// ErrInvitationLoginURLRequired refuses minting a user_activation link when
+// the project has no invitation_login_url.
+func ErrInvitationLoginURLRequired() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("login_url_required"), "set the project's invitation_login_url before inviting a user to activate", nil, nil)
+}
+
+// ErrInvitationLoginURLInvalid refuses an invitation_login_url that is not a
+// safe redirect target or whose origin the project does not admit.
+func ErrInvitationLoginURLInvalid() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("login_url_invalid"), "the invitation login URL is not allowed for this project", nil, nil)
+}
+
+// ErrInvitationUserAlreadyActive refuses inviting a user who already has a
+// durable sign-in method (password, passkey or SSO).
+func ErrInvitationUserAlreadyActive() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("user_already_active"), "the user already has a sign-in method", nil, nil)
+}
+
+// ErrInvitationUserNotActive refuses inviting a deactivated, suspended or
+// pending-purge user to establish credentials.
+func ErrInvitationUserNotActive() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("user_not_active"), "the user is not active", nil, nil)
+}
+
+// ErrInvitationPendingExists refuses a second live user_activation link for
+// the same user (one pending, unexpired activation invite per user).
+func ErrInvitationPendingExists() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("pending_exists"), "a pending user_activation invitation already exists for this user", nil, nil)
+}
+
+// ErrInvitationRedeemViaFlow refuses accept/reject for user_activation: those
+// invitations are redeemed in the login flow, not on the accept page.
+func ErrInvitationRedeemViaFlow() Error {
+	return newError(PrefixInvitation.ErrorCodePrefix("redeem_via_flow"), "redeem this invitation in the login flow with purpose invite", nil, nil)
+}
+
 // InvitationType names what accepting an invitation grants. Each type keeps
 // its own fields in the object named after it.
 type InvitationType string
 
 const (
-	InvitationTypeProjectMember InvitationType = "project_member"
+	InvitationTypeProjectMember  InvitationType = "project_member"
+	InvitationTypeUserActivation InvitationType = "user_activation"
 )
 
 // InvitationStatus is an invitation's lifecycle status. Storage keeps pending,
@@ -103,6 +140,12 @@ type InvitationProjectMember struct {
 	Relation string `json:"relation"`
 }
 
+// InvitationUserActivation is the user_activation type's object: the existing
+// user who may redeem the link to establish a credential.
+type InvitationUserActivation struct {
+	UserID string `json:"user_id"`
+}
+
 // InvitationMetadata is what the administrator entered so other
 // administrators know who the link is for. It is displayed, never matched.
 type InvitationMetadata struct {
@@ -116,6 +159,8 @@ type Invitation struct {
 	ID            string
 	Type          InvitationType
 	ProjectMember *InvitationProjectMember
+	// UserActivation is set when Type is user_activation.
+	UserActivation *InvitationUserActivation
 	// EncryptedMetadata is the metadata JSON encrypted with the project's key,
 	// opaque to storage, so validate it before encrypting. Nil once
 	// accepted; a decline keeps it.

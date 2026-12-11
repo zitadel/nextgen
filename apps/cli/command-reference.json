@@ -2007,7 +2007,8 @@
           "type": "option",
           "options": [
             "project_member",
-            "team_member"
+            "team_member",
+            "user_activation"
           ]
         },
         {
@@ -4042,6 +4043,12 @@
             "sha512"
           ],
           "helpGroup": "PASSWORD HASH FIELD"
+        },
+        {
+          "name": "invitation-login-url",
+          "description": "Absolute URL of the app login page for `user_activation` invitation links.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
         },
         {
           "name": "data",

@@ -140,6 +140,9 @@ type ProjectStatements interface {
 	// the project to the deployment default. Returns a [database.NoRowFoundError]
 	// when no project carries the id.
 	SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error
+	// SetProjectInvitationLoginURL writes the app login page used for
+	// user_activation invitation links. An empty string clears it.
+	SetProjectInvitationLoginURL(ctx context.Context, projectID string, loginURL string) error
 	ListProjects(ctx context.Context, filter *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error)
 	// DeleteProjectByID removes the project. changed is false when no row matched.
 	DeleteProjectByID(ctx context.Context, id string) (changed bool, err error)
@@ -1059,6 +1062,10 @@ type InvitationStatements interface {
 	// invitations. The cap holds only when the count and the create run in
 	// one transaction under LockProject.
 	CountPendingInvitations(ctx context.Context, projectID string, now time.Time) (int64, error)
+	// HasPendingUserActivation reports whether the project already has a
+	// pending, unexpired user_activation invitation for userID. Call it under
+	// LockProject with the create so the one-per-user rule holds.
+	HasPendingUserActivation(ctx context.Context, projectID, userID string, now time.Time) (bool, error)
 }
 
 type ClaimStatements interface {

@@ -1,0 +1,18 @@
+title: CreateUserActivationInvitationRequest
+description: |
+  Creates a user-activation invitation for an existing user who has no
+  durable sign-in method yet. The one-shot link opens the project's
+  `invitation_login_url` with `purpose=invite` and the redeem token in the
+  fragment.
+allOf:
+  - $ref: create-invitation-common.yaml
+  - type: object
+    required:
+      - type
+      - user_activation
+    properties:
+      type:
+        type: string
+        const: user_activation
+      user_activation:
+        $ref: invitation-user-activation-payload.yaml

@@ -16,3 +16,8 @@ properties:
       The password hashing algorithm the project switched to. The empty string
       means it was handed back to the server default. Absent when the update
       did not touch hashing.
+  invitation_login_url:
+    type: string
+    description: |
+      The app login page used for user_activation invitation links. The empty
+      string clears it. Absent when the update did not touch the URL.

@@ -11,6 +11,7 @@ content:
         - $ref: '../../../components/schemas/errors/internal.yaml'
         - $ref: '../../../components/schemas/errors/inv-already_member.yaml'
         - $ref: '../../../components/schemas/errors/inv-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/inv-redeem_via_flow.yaml'
         - $ref: '../../../components/schemas/errors/inv-self_reject.yaml'
         - $ref: '../../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
@@ -25,6 +26,7 @@ content:
           internal: '../../../components/schemas/errors/internal.yaml'
           inv.already_member: '../../../components/schemas/errors/inv-already_member.yaml'
           inv.not_found: '../../../components/schemas/errors/inv-not_found.yaml'
+          inv.redeem_via_flow: '../../../components/schemas/errors/inv-redeem_via_flow.yaml'
           inv.self_reject: '../../../components/schemas/errors/inv-self_reject.yaml'
           not_implemented: '../../../components/schemas/errors/not_implemented.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
@@ -44,6 +46,8 @@ content:
         $ref: '../../../components/examples/errors/inv-already_member.yaml'
       inv.not_found:
         $ref: '../../../components/examples/errors/inv-not_found.yaml'
+      inv.redeem_via_flow:
+        $ref: '../../../components/examples/errors/inv-redeem_via_flow.yaml'
       inv.self_reject:
         $ref: '../../../components/examples/errors/inv-self_reject.yaml'
       not_implemented:

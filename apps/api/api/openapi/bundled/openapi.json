@@ -10677,7 +10677,7 @@
         "x-zitadel-cli": "invitation create",
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
-        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /grants`), and of a token its scope, `grant.create`:\nan invitation ends in a grant. A replace also needs `grant.delete` of an\naccess token issued for a person, since it deletes the original, and\n`grant.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
+        "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. `user_activation` takes `user_id` for an existing user with no\ndurable sign-in method yet, and needs the project's `invitation_login_url`.\nOptional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself. A `project_member` link is redeemed by a signed-in user on the\nconsole accept page. A `user_activation` link opens the project's\ninvitation login URL with `purpose=invite` so the invited user can set a\npassword or passkey. It expires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createGrant` (`POST /grants`), and of a token its scope, `grant.create`:\nan invitation ends in a grant. A replace also needs `grant.delete` of an\naccess token issued for a person, since it deletes the original, and\n`grant.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
           "Invitations"
         ],
@@ -10738,6 +10738,15 @@
                       "role": "member"
                     }
                   }
+                },
+                "user_activation": {
+                  "summary": "Invite a pre-created user to set a password or passkey",
+                  "value": {
+                    "type": "user_activation",
+                    "user_activation": {
+                      "user_id": "user_01JCQK5R7T9V1X3Z5B7D9F1H3J"
+                    }
+                  }
                 }
               }
             }
@@ -10795,7 +10804,7 @@
             }
           },
           "409": {
-            "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, or the server has no platform project.\n",
+            "description": "The project cannot accept invitations yet (unclaimed), the pending\ninvitation cap was reached, the server has no platform project, the\nuser is already active or not active, a pending activation already\nexists, or the stored invitation_login_url is missing or no longer\nallowed for the project's origins.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -10871,7 +10880,8 @@
               "type": "string",
               "enum": [
                 "project_member",
-                "team_member"
+                "team_member",
+                "user_activation"
               ]
             }
           },
@@ -16789,6 +16799,20 @@
                 "type": "null"
               }
             ]
+          },
+          "invitation_login_url": {
+            "description": "Absolute URL of the app login page used when minting `user_activation`\ninvitation links (for example `http://localhost:3000/login`). Null until\nset. The link adds `purpose=invite` and puts the redeem token in the\nfragment.\n",
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 2048,
+                "example": "http://localhost:3000/login"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -19998,8 +20022,42 @@
                 "type": "null"
               }
             ]
+          },
+          "invitation_login_url": {
+            "description": "Absolute URL of the app login page for `user_activation` invitation\nlinks. Send `null` to clear it. Leave the field out to keep whatever the\nproject has. The host must match a project origin pattern, or be\nloopback.\n",
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 2048,
+                "example": "http://localhost:3000/login"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
+      },
+      "proj-invitation_login_url_invalid": {
+        "description": "The invitation login URL is not allowed for this project\n\nError code: proj.invitation_login_url_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.invitation_login_url_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "proj-password_hash_invalid": {
         "description": "The password hashing method is invalid\n\nError code: proj.password_hash_invalid\n",
@@ -26359,6 +26417,44 @@
           }
         ]
       },
+      "invitation-user-activation-payload": {
+        "title": "UserActivationInvitationPayload",
+        "description": "Type-specific input for a `user_activation` invitation: the existing user\nwho may redeem the link to set a password or passkey.\n",
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "$ref": "#/components/schemas/user-id"
+          }
+        }
+      },
+      "invitation-user-activation": {
+        "title": "UserActivationInvitation",
+        "description": "An invitation that lets a pre-created user redeem a link in the project's\nlogin flow (`purpose=invite`) and establish a password or passkey. The\nlink does not grant a project role.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/invitation-common"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "user_activation"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "user_activation"
+              },
+              "user_activation": {
+                "$ref": "#/components/schemas/invitation-user-activation-payload"
+              }
+            }
+          }
+        ]
+      },
       "invitation": {
         "title": "Invitation",
         "description": "An invitation is a link, valid for 72 hours, that grants a role to whoever\nredeems it. Discriminate on `type`; the object named after the type holds\neverything specific to that type.\n",
@@ -26368,13 +26464,17 @@
           },
           {
             "$ref": "#/components/schemas/invitation-team-member"
+          },
+          {
+            "$ref": "#/components/schemas/invitation-user-activation"
           }
         ],
         "discriminator": {
           "propertyName": "type",
           "mapping": {
             "project_member": "#/components/schemas/invitation-project-member",
-            "team_member": "#/components/schemas/invitation-team-member"
+            "team_member": "#/components/schemas/invitation-team-member",
+            "user_activation": "#/components/schemas/invitation-user-activation"
           }
         }
       },
@@ -26474,6 +26574,31 @@
           }
         ]
       },
+      "create-invitation-user-activation-request": {
+        "title": "CreateUserActivationInvitationRequest",
+        "description": "Creates a user-activation invitation for an existing user who has no\ndurable sign-in method yet. The one-shot link opens the project's\n`invitation_login_url` with `purpose=invite` and the redeem token in the\nfragment.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/create-invitation-common"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "user_activation"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "user_activation"
+              },
+              "user_activation": {
+                "$ref": "#/components/schemas/invitation-user-activation-payload"
+              }
+            }
+          }
+        ]
+      },
       "create-invitation-request": {
         "title": "CreateInvitationRequest",
         "description": "Creates an invitation. Discriminate on `type`. Optional `metadata` labels who\nthe link is for. Optional `replaces_invitation_id` replaces an existing\ninvitation in the same create.\n",
@@ -26483,13 +26608,17 @@
           },
           {
             "$ref": "#/components/schemas/create-invitation-team-member-request"
+          },
+          {
+            "$ref": "#/components/schemas/create-invitation-user-activation-request"
           }
         ],
         "discriminator": {
           "propertyName": "type",
           "mapping": {
             "project_member": "#/components/schemas/create-invitation-project-member-request",
-            "team_member": "#/components/schemas/create-invitation-team-member-request"
+            "team_member": "#/components/schemas/create-invitation-team-member-request",
+            "user_activation": "#/components/schemas/create-invitation-user-activation-request"
           }
         }
       },
@@ -26505,6 +26634,66 @@
               "code": {
                 "type": "string",
                 "const": "inv.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-login_url_invalid": {
+        "description": "The invitation login URL is not allowed for this project\n\nError code: inv.login_url_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.login_url_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-login_url_required": {
+        "description": "Set the project's invitation_login_url before inviting a user to activate\n\nError code: inv.login_url_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.login_url_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-pending_exists": {
+        "description": "A pending user_activation invitation already exists for this user\n\nError code: inv.pending_exists\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.pending_exists"
               }
             },
             "required": [
@@ -26573,6 +26762,46 @@
           }
         ]
       },
+      "inv-user_already_active": {
+        "description": "The user already has a sign-in method\n\nError code: inv.user_already_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.user_already_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-user_not_active": {
+        "description": "The user is not active\n\nError code: inv.user_not_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.user_not_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "create-invitation-project-member-response": {
         "title": "CreateProjectMemberInvitationResponse",
         "description": "The created project-member invitation and its one-shot link. Only this\nresponse returns the link; later reads never include it.\n",
@@ -26616,6 +26845,28 @@
           }
         ]
       },
+      "create-invitation-user-activation-response": {
+        "title": "CreateUserActivationInvitationResponse",
+        "description": "The created user-activation invitation and its one-shot link. Only this\nresponse returns the link; later reads never include it.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/invitation-user-activation"
+          },
+          {
+            "type": "object",
+            "required": [
+              "link"
+            ],
+            "properties": {
+              "link": {
+                "type": "string",
+                "description": "The browser URL to share. It opens the project's invitation login\npage with `purpose=invite` and carries the redeem token in the\nfragment. Only this create or replace response returns it.\n",
+                "example": "http://localhost:3000/login?purpose=invite#token=dGhpc2lzYXRva2Vu"
+              }
+            }
+          }
+        ]
+      },
       "create-invitation-response": {
         "title": "CreateInvitationResponse",
         "description": "The created invitation and its one-shot `link`. Discriminate on `type`.\n",
@@ -26625,13 +26876,17 @@
           },
           {
             "$ref": "#/components/schemas/create-invitation-team-member-response"
+          },
+          {
+            "$ref": "#/components/schemas/create-invitation-user-activation-response"
           }
         ],
         "discriminator": {
           "propertyName": "type",
           "mapping": {
             "project_member": "#/components/schemas/create-invitation-project-member-response",
-            "team_member": "#/components/schemas/create-invitation-team-member-response"
+            "team_member": "#/components/schemas/create-invitation-team-member-response",
+            "user_activation": "#/components/schemas/create-invitation-user-activation-response"
           }
         }
       },
@@ -26649,6 +26904,26 @@
             "description": "The plaintext token from the invitation link fragment. It never appears in\na URL query. Every unknown or finished token gets the same `404`.\n"
           }
         }
+      },
+      "inv-redeem_via_flow": {
+        "description": "Redeem this invitation in the login flow with purpose invite\n\nError code: inv.redeem_via_flow\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.redeem_via_flow"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "invitation-lookup-common": {
         "title": "LookupInvitationCommon",
@@ -26790,7 +27065,7 @@
       },
       "invitation-lookup-response": {
         "title": "LookupInvitationResponse",
-        "description": "Lean invitation view for the signed-in accept page. Discriminate on `type`.\nUnknown and finished tokens answer the same opaque `404`.\n",
+        "description": "Lean invitation view for the signed-in accept page. Discriminate on `type`.\nUnknown and finished tokens answer the same opaque `404`.\n`user_activation` invitations are not returned: redeem them in the login\nflow (`inv.redeem_via_flow`).\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/invitation-lookup-project-member-response"
@@ -28598,6 +28873,31 @@
           }
         ]
       },
+      "invitation-accepted-user-activation-payload": {
+        "title": "InvitationAcceptedUserActivationPayload",
+        "description": "An `invitation.accepted` payload for a `user_activation` invitation.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/invitation-accepted-common-payload"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "user_activation"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "user_activation"
+              },
+              "user_activation": {
+                "$ref": "#/components/schemas/invitation-user-activation-payload"
+              }
+            }
+          }
+        ]
+      },
       "invitation-accepted-payload": {
         "title": "InvitationAcceptedPayload",
         "description": "Payload for `invitation.accepted`. The invitation ID is the event's\n`entity_id`, and `user_id` is the user who redeemed the link. Discriminate\non `type`; the object named after it says what the invitation granted. Grant\nevents the acceptance writes, such as `authz.granted`, carry this event's\n`request_id`. There are none when the user already holds an identical\nactive grant.\n",
@@ -28607,13 +28907,17 @@
           },
           {
             "$ref": "#/components/schemas/invitation-accepted-team-member-payload"
+          },
+          {
+            "$ref": "#/components/schemas/invitation-accepted-user-activation-payload"
           }
         ],
         "discriminator": {
           "propertyName": "type",
           "mapping": {
             "project_member": "#/components/schemas/invitation-accepted-project-member-payload",
-            "team_member": "#/components/schemas/invitation-accepted-team-member-payload"
+            "team_member": "#/components/schemas/invitation-accepted-team-member-payload",
+            "user_activation": "#/components/schemas/invitation-accepted-user-activation-payload"
           }
         }
       },
@@ -28810,6 +29114,31 @@
           }
         ]
       },
+      "invitation-created-user-activation-payload": {
+        "title": "InvitationCreatedUserActivationPayload",
+        "description": "An `invitation.created` payload for a `user_activation` invitation.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/invitation-created-common-payload"
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "user_activation"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "user_activation"
+              },
+              "user_activation": {
+                "$ref": "#/components/schemas/invitation-user-activation-payload"
+              }
+            }
+          }
+        ]
+      },
       "invitation-created-payload": {
         "title": "InvitationCreatedPayload",
         "description": "Payload for `invitation.created`. The invitation ID is the event's\n`entity_id`. Discriminate on `type`; the object named after it says what\nthe invitation's link grants. The metadata entered at creation and the\nlink's token never appear.\n",
@@ -28819,13 +29148,17 @@
           },
           {
             "$ref": "#/components/schemas/invitation-created-team-member-payload"
+          },
+          {
+            "$ref": "#/components/schemas/invitation-created-user-activation-payload"
           }
         ],
         "discriminator": {
           "propertyName": "type",
           "mapping": {
             "project_member": "#/components/schemas/invitation-created-project-member-payload",
-            "team_member": "#/components/schemas/invitation-created-team-member-payload"
+            "team_member": "#/components/schemas/invitation-created-team-member-payload",
+            "user_activation": "#/components/schemas/invitation-created-user-activation-payload"
           }
         }
       },
@@ -29198,6 +29531,10 @@
           "password_hash_algorithm": {
             "type": "string",
             "description": "The password hashing algorithm the project switched to. The empty string\nmeans it was handed back to the server default. Absent when the update\ndid not touch hashing.\n"
+          },
+          "invitation_login_url": {
+            "type": "string",
+            "description": "The app login page used for user_activation invitation links. The empty\nstring clears it. Absent when the update did not touch the URL.\n"
           }
         }
       },
@@ -31787,6 +32124,13 @@
           "message": "the project management API requires the project secret"
         }
       },
+      "proj-invitation_login_url_invalid": {
+        "summary": "proj.invitation_login_url_invalid",
+        "value": {
+          "code": "proj.invitation_login_url_invalid",
+          "message": "the invitation login URL is not allowed for this project"
+        }
+      },
       "proj-password_hash_invalid": {
         "summary": "proj.password_hash_invalid",
         "value": {
@@ -32340,6 +32684,27 @@
           "message": "the invitation request is invalid"
         }
       },
+      "inv-login_url_invalid": {
+        "summary": "inv.login_url_invalid",
+        "value": {
+          "code": "inv.login_url_invalid",
+          "message": "the invitation login URL is not allowed for this project"
+        }
+      },
+      "inv-login_url_required": {
+        "summary": "inv.login_url_required",
+        "value": {
+          "code": "inv.login_url_required",
+          "message": "set the project's invitation_login_url before inviting a user to activate"
+        }
+      },
+      "inv-pending_exists": {
+        "summary": "inv.pending_exists",
+        "value": {
+          "code": "inv.pending_exists",
+          "message": "a pending user_activation invitation already exists for this user"
+        }
+      },
       "inv-pending_limit": {
         "summary": "inv.pending_limit",
         "value": {
@@ -32359,6 +32724,27 @@
         "value": {
           "code": "inv.project_unclaimed",
           "message": "claim the project before inviting into it"
+        }
+      },
+      "inv-user_already_active": {
+        "summary": "inv.user_already_active",
+        "value": {
+          "code": "inv.user_already_active",
+          "message": "the user already has a sign-in method"
+        }
+      },
+      "inv-user_not_active": {
+        "summary": "inv.user_not_active",
+        "value": {
+          "code": "inv.user_not_active",
+          "message": "the user is not active"
+        }
+      },
+      "inv-redeem_via_flow": {
+        "summary": "inv.redeem_via_flow",
+        "value": {
+          "code": "inv.redeem_via_flow",
+          "message": "redeem this invitation in the login flow with purpose invite"
         }
       },
       "inv-already_member": {
@@ -36864,6 +37250,9 @@
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-invitation_login_url_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/proj-missing_id"
                 },
                 {
@@ -36894,6 +37283,7 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.invitation_login_url_invalid": "#/components/schemas/proj-invitation_login_url_invalid",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "proj.not_found": "#/components/schemas/proj-not_found",
@@ -36922,6 +37312,9 @@
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.invitation_login_url_invalid": {
+                "$ref": "#/components/examples/proj-invitation_login_url_invalid"
               },
               "proj.missing_id": {
                 "$ref": "#/components/examples/proj-missing_id"
@@ -42834,7 +43227,16 @@
                   "$ref": "#/components/schemas/inv-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-login_url_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/inv-login_url_required"
+                },
+                {
                   "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/inv-pending_exists"
                 },
                 {
                   "$ref": "#/components/schemas/inv-pending_limit"
@@ -42849,6 +43251,12 @@
                   "$ref": "#/components/schemas/inv-project_unclaimed"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-user_already_active"
+                },
+                {
+                  "$ref": "#/components/schemas/inv-user_not_active"
+                },
+                {
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
@@ -42859,6 +43267,15 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-permission_denied"
                 }
               ],
               "discriminator": {
@@ -42874,15 +43291,23 @@
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "inv.invalid": "#/components/schemas/inv-invalid",
+                  "inv.login_url_invalid": "#/components/schemas/inv-login_url_invalid",
+                  "inv.login_url_required": "#/components/schemas/inv-login_url_required",
                   "inv.not_found": "#/components/schemas/inv-not_found",
+                  "inv.pending_exists": "#/components/schemas/inv-pending_exists",
                   "inv.pending_limit": "#/components/schemas/inv-pending_limit",
                   "inv.permission_denied": "#/components/schemas/inv-permission_denied",
                   "inv.platform_required": "#/components/schemas/inv-platform_required",
                   "inv.project_unclaimed": "#/components/schemas/inv-project_unclaimed",
+                  "inv.user_already_active": "#/components/schemas/inv-user_already_active",
+                  "inv.user_not_active": "#/components/schemas/inv-user_not_active",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg",
-                  "unavailable": "#/components/schemas/unavailable"
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
               }
             },
@@ -42917,8 +43342,17 @@
               "inv.invalid": {
                 "$ref": "#/components/examples/inv-invalid"
               },
+              "inv.login_url_invalid": {
+                "$ref": "#/components/examples/inv-login_url_invalid"
+              },
+              "inv.login_url_required": {
+                "$ref": "#/components/examples/inv-login_url_required"
+              },
               "inv.not_found": {
                 "$ref": "#/components/examples/inv-not_found"
+              },
+              "inv.pending_exists": {
+                "$ref": "#/components/examples/inv-pending_exists"
               },
               "inv.pending_limit": {
                 "$ref": "#/components/examples/inv-pending_limit"
@@ -42932,6 +43366,12 @@
               "inv.project_unclaimed": {
                 "$ref": "#/components/examples/inv-project_unclaimed"
               },
+              "inv.user_already_active": {
+                "$ref": "#/components/examples/inv-user_already_active"
+              },
+              "inv.user_not_active": {
+                "$ref": "#/components/examples/inv-user_not_active"
+              },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
               },
@@ -42943,6 +43383,15 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              },
+              "user.permission_denied": {
+                "$ref": "#/components/examples/user-permission_denied"
               }
             }
           }
@@ -42970,6 +43419,9 @@
                   "$ref": "#/components/schemas/inv-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-redeem_via_flow"
+                },
+                {
                   "$ref": "#/components/schemas/not_implemented"
                 },
                 {
@@ -42987,6 +43439,7 @@
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "internal": "#/components/schemas/internal",
                   "inv.not_found": "#/components/schemas/inv-not_found",
+                  "inv.redeem_via_flow": "#/components/schemas/inv-redeem_via_flow",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable"
@@ -43008,6 +43461,9 @@
               },
               "inv.not_found": {
                 "$ref": "#/components/examples/inv-not_found"
+              },
+              "inv.redeem_via_flow": {
+                "$ref": "#/components/examples/inv-redeem_via_flow"
               },
               "not_implemented": {
                 "$ref": "#/components/examples/not_implemented"
@@ -43059,6 +43515,9 @@
                   "$ref": "#/components/schemas/inv-project_unclaimed"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-redeem_via_flow"
+                },
+                {
                   "$ref": "#/components/schemas/inv-self_accept"
                 },
                 {
@@ -43084,6 +43543,7 @@
                   "inv.not_found": "#/components/schemas/inv-not_found",
                   "inv.platform_required": "#/components/schemas/inv-platform_required",
                   "inv.project_unclaimed": "#/components/schemas/inv-project_unclaimed",
+                  "inv.redeem_via_flow": "#/components/schemas/inv-redeem_via_flow",
                   "inv.self_accept": "#/components/schemas/inv-self_accept",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -43121,6 +43581,9 @@
               },
               "inv.project_unclaimed": {
                 "$ref": "#/components/examples/inv-project_unclaimed"
+              },
+              "inv.redeem_via_flow": {
+                "$ref": "#/components/examples/inv-redeem_via_flow"
               },
               "inv.self_accept": {
                 "$ref": "#/components/examples/inv-self_accept"
@@ -43166,6 +43629,9 @@
                   "$ref": "#/components/schemas/inv-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-redeem_via_flow"
+                },
+                {
                   "$ref": "#/components/schemas/inv-self_reject"
                 },
                 {
@@ -43188,6 +43654,7 @@
                   "internal": "#/components/schemas/internal",
                   "inv.already_member": "#/components/schemas/inv-already_member",
                   "inv.not_found": "#/components/schemas/inv-not_found",
+                  "inv.redeem_via_flow": "#/components/schemas/inv-redeem_via_flow",
                   "inv.self_reject": "#/components/schemas/inv-self_reject",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -43216,6 +43683,9 @@
               },
               "inv.not_found": {
                 "$ref": "#/components/examples/inv-not_found"
+              },
+              "inv.redeem_via_flow": {
+                "$ref": "#/components/examples/inv-redeem_via_flow"
               },
               "inv.self_reject": {
                 "$ref": "#/components/examples/inv-self_reject"

@@ -35,3 +35,15 @@ properties:
     oneOf:
       - $ref: password-hash-policy.yaml
       - type: 'null'
+  invitation_login_url:
+    description: |
+      Absolute URL of the app login page used when minting `user_activation`
+      invitation links (for example `http://localhost:3000/login`). Null until
+      set. The link adds `purpose=invite` and puts the redeem token in the
+      fragment.
+    oneOf:
+      - type: string
+        format: uri
+        maxLength: 2048
+        example: http://localhost:3000/login
+      - type: 'null'

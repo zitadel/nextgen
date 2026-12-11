@@ -2264,7 +2264,8 @@ List the project's invitations, newest first.
 USAGE
   $ zitadel invitation list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
     <value>] [--env-file <value>] [--telemetry] [--status pending|accepted|rejected|expired...] [--type
-    project_member|team_member] [--limit <value>] [-a | --page-token <value>] [--fields <value>] [--plain]
+    project_member|team_member|user_activation] [--limit <value>] [-a | --page-token <value>] [--fields <value>]
+    [--plain]
 
 FLAGS
   -a, --all                 Fetch every page instead of one.
@@ -2290,7 +2291,7 @@ FLAGS
                             <options: pending|accepted|rejected|expired>
       --[no-]telemetry      Send anonymous usage analytics. Disable with --no-telemetry.
       --type=<option>       Only invitations of this type.
-                            <options: project_member|team_member>
+                            <options: project_member|team_member|user_activation>
 
 GLOBAL FLAGS
   --json  Format output as json.
@@ -3098,7 +3099,7 @@ USAGE
     [--password-hash-algorithm argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>]
     [--password-hash-params-memory <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost
     <value>] [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
-    [--data <value> | --file <value>] [--set <value>...]
+    [--invitation-login-url <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3131,11 +3132,12 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
+OPTIONAL FIELD FLAGS
+  --invitation-login-url=<value>  Absolute URL of the app login page for `user_activation` invitation links.
+  --name=<value>                  The name of the project.
+
 GLOBAL FLAGS
   --json  Format output as json.
-
-OPTIONAL FIELD FLAGS
-  --name=<value>  The name of the project.
 
 PASSWORD HASH FIELD FLAGS
   --password-hash-algorithm=<option>      (required with password_hash.*) The hashing algorithm.

@@ -63,10 +63,11 @@ type CreatedInvitation struct {
 }
 
 type CreateInvitationInput struct {
-	ProjectID     string
-	Type          domain.InvitationType
-	ProjectMember *domain.InvitationProjectMember
-	Metadata      *domain.InvitationMetadata
+	ProjectID      string
+	Type           domain.InvitationType
+	ProjectMember  *domain.InvitationProjectMember
+	UserActivation *domain.InvitationUserActivation
+	Metadata       *domain.InvitationMetadata
 	// ReplacesInvitationID makes this create a replace.
 	ReplacesInvitationID string
 }
@@ -93,8 +94,8 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	if err := validateCreateInvitation(&input); err != nil {
 		return nil, err
 	}
-	// Without a platform project nobody can sign in to redeem the link.
-	if s.platformProjectID == "" {
+	// project_member redeem needs a console sign-in on the platform project.
+	if input.Type == domain.InvitationTypeProjectMember && s.platformProjectID == "" {
 		return nil, domain.ErrInvitationPlatformRequired()
 	}
 	claimed, err := projectIsClaimedOrExempt(ctx, s.db.Statements(), s.platformProjectID, input.ProjectID)
@@ -105,8 +106,23 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 		return nil, domain.ErrInvitationProjectUnclaimed()
 	}
 
+	// Fail-fast login URL validation; user eligibility runs under the lock.
+	var activationLinkBase string
+	if input.Type == domain.InvitationTypeUserActivation {
+		activationLinkBase, err = s.activationLoginURL(ctx, input.ProjectID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	// Minted before the transaction, so a retried callback reuses them.
 	token, tokenHash, err := domain.NewInvitationToken()
+	if err != nil {
+		return nil, err
+	}
+	// Build the link before insert so a construction failure cannot leave a
+	// pending row that blocks retry without a usable token.
+	link, err := invitationLink(s.consoleBaseURL, activationLinkBase, input.Type, token)
 	if err != nil {
 		return nil, err
 	}
@@ -154,6 +170,7 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 			ProjectID:         input.ProjectID,
 			Type:              input.Type,
 			ProjectMember:     input.ProjectMember,
+			UserActivation:    input.UserActivation,
 			EncryptedMetadata: encryptedMetadata,
 			ExpiresAt:         now.Add(domain.InvitationExpiration),
 			JourneyID:         journeyID,
@@ -166,7 +183,7 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 		var replaced *domain.Invitation
 		if input.ReplacesInvitationID != "" {
 			var err error
-			replaced, err = s.releaseReplaced(ctx, stmts, input.ProjectID, input.ReplacesInvitationID)
+			replaced, err = s.releaseReplaced(ctx, stmts, entity, input.ReplacesInvitationID)
 			if err != nil {
 				return err
 			}
@@ -176,6 +193,11 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 				entity.EncryptedMetadata = replaced.EncryptedMetadata
 				metadata = moved.Metadata
 			}
+		}
+		// Type prep runs after replace so a renew of the same user's link
+		// still succeeds, and under the lock with the insert.
+		if err := s.prepareInvitationType(ctx, stmts, entity, now); err != nil {
+			return err
 		}
 
 		pending, err := stmts.CountPendingInvitations(ctx, input.ProjectID, now)
@@ -204,13 +226,40 @@ func (s *InvitationService) Create(ctx context.Context, input CreateInvitationIn
 	}
 	return &CreatedInvitation{
 		Invitation: Invitation{Invitation: created, Metadata: metadata},
-		Link:       s.consoleBaseURL + "/invitations/accept#token=" + token,
+		Link:       link,
 	}, nil
 }
 
+// prepareInvitationType is the Create type-prep hook: lock → replace → here →
+// count → insert. project_member needs nothing; user_activation checks the
+// user under the same lock as the insert.
+func (s *InvitationService) prepareInvitationType(
+	ctx context.Context,
+	stmts AllStatements,
+	entity *domain.Invitation,
+	now time.Time,
+) error {
+	switch entity.Type {
+	case domain.InvitationTypeProjectMember:
+		return nil
+	case domain.InvitationTypeUserActivation:
+		return s.prepareUserActivationUnderLock(ctx, stmts, entity, now)
+	default:
+		return domain.ErrNotImplemented()
+	}
+}
+
 // releaseReplaced deletes the original a replace names, unless it was accepted.
-func (s *InvitationService) releaseReplaced(ctx context.Context, stmts AllStatements, projectID, id string) (*domain.Invitation, error) {
-	original, err := stmts.GetInvitationByID(ctx, projectID, id)
+// The replacement must keep the original's type, and for user_activation the
+// same user: otherwise a member invite's journey can be reused for an
+// activation link, or one user's link can move to another.
+func (s *InvitationService) releaseReplaced(
+	ctx context.Context,
+	stmts AllStatements,
+	replacement *domain.Invitation,
+	id string,
+) (*domain.Invitation, error) {
+	original, err := stmts.GetInvitationByID(ctx, replacement.ProjectID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -218,8 +267,11 @@ func (s *InvitationService) releaseReplaced(ctx context.Context, stmts AllStatem
 	if original.Status == domain.InvitationStatusAccepted {
 		return nil, domain.ErrInvitationNotPending()
 	}
+	if err := matchInvitationReplacement(original, replacement); err != nil {
+		return nil, err
+	}
 	// A miss here means it was accepted after the read.
-	if err := stmts.DeleteUnacceptedInvitation(ctx, projectID, id); err != nil {
+	if err := stmts.DeleteUnacceptedInvitation(ctx, replacement.ProjectID, id); err != nil {
 		return nil, notPendingOnMiss(err)
 	}
 	return original, nil
@@ -378,6 +430,9 @@ func (s *InvitationService) Lookup(ctx context.Context, token, userID string) (_
 	if err != nil {
 		return nil, mapInvitationError(err, "failed to look up invitation")
 	}
+	if err := refuseAPIRedeem(entity); err != nil {
+		return nil, err
+	}
 	project, err := stmts.GetProjectByID(ctx, entity.ProjectID)
 	if err != nil {
 		return nil, mapInvitationError(err, "failed to look up invitation")
@@ -413,6 +468,9 @@ func (s *InvitationService) Accept(ctx context.Context, token, userID string) (_
 		now := time.Now().UTC()
 		entity, err := redeemable(ctx, stmts, token, userID, now)
 		if err != nil {
+			return err
+		}
+		if err := refuseAPIRedeem(entity); err != nil {
 			return err
 		}
 		if entity.CreatedBy != nil && *entity.CreatedBy == userID {
@@ -522,6 +580,9 @@ func (s *InvitationService) Reject(ctx context.Context, token, userID string) (_
 		if err != nil {
 			return err
 		}
+		if err := refuseAPIRedeem(entity); err != nil {
+			return err
+		}
 		// An administrator cancels their own invitation instead.
 		if entity.CreatedBy != nil && *entity.CreatedBy == userID {
 			return domain.ErrInvitationSelfReject()
@@ -601,14 +662,23 @@ func validateCreateInvitation(input *CreateInvitationInput) error {
 	if input.ProjectID == "" {
 		return domain.ErrInvitationInvalid().WithDetails("project_id is required")
 	}
-	if input.Type != domain.InvitationTypeProjectMember {
+	switch input.Type {
+	case domain.InvitationTypeProjectMember:
+		if input.ProjectMember == nil {
+			return domain.ErrInvitationInvalid().WithDetails("project_member is required")
+		}
+		if _, ok := allowedGrantRelations[input.ProjectMember.Relation]; !ok {
+			return domain.ErrInvitationInvalid().WithDetails("relation must be viewer, editor or admin")
+		}
+		input.UserActivation = nil
+	case domain.InvitationTypeUserActivation:
+		if input.UserActivation == nil || strings.TrimSpace(input.UserActivation.UserID) == "" {
+			return domain.ErrInvitationInvalid().WithDetails("user_activation.user_id is required")
+		}
+		input.UserActivation.UserID = strings.TrimSpace(input.UserActivation.UserID)
+		input.ProjectMember = nil
+	default:
 		return domain.ErrNotImplemented()
-	}
-	if input.ProjectMember == nil {
-		return domain.ErrInvitationInvalid().WithDetails("project_member is required")
-	}
-	if _, ok := allowedGrantRelations[input.ProjectMember.Relation]; !ok {
-		return domain.ErrInvitationInvalid().WithDetails("relation must be viewer, editor or admin")
 	}
 	input.ReplacesInvitationID = strings.TrimSpace(input.ReplacesInvitationID)
 	if input.Metadata != nil {
@@ -680,6 +750,9 @@ func emitInvitationCreated(ctx context.Context, stmts EventStatements, entity *d
 	if entity.ProjectMember != nil {
 		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Relation: entity.ProjectMember.Relation}
 	}
+	if entity.UserActivation != nil {
+		payload.UserActivation = &domain.InvitationUserActivationPayload{UserID: entity.UserActivation.UserID}
+	}
 	return audit.Emit(ctx, stmts, audit.EmitSpec{
 		Type:       domain.EventTypeInvitationCreated,
 		Category:   domain.EventCategoryAdmin,
@@ -695,6 +768,9 @@ func emitInvitationAccepted(ctx context.Context, stmts EventStatements, entity *
 		Type:      string(entity.Type),
 		JourneyID: entity.JourneyID,
 		UserID:    userID,
+	}
+	if entity.UserActivation != nil {
+		payload.UserActivation = &domain.InvitationUserActivationPayload{UserID: entity.UserActivation.UserID}
 	}
 	if entity.ProjectMember != nil {
 		payload.ProjectMember = &domain.InvitationProjectMemberPayload{Relation: entity.ProjectMember.Relation}

@@ -136,6 +136,15 @@ describe("invitationRole", () => {
       },
       "member",
     ],
+    [
+      "a user-activation invitation",
+      {
+        ...projectInvitation(),
+        type: "user_activation" as const,
+        user_activation: { user_id: "user_1" },
+      },
+      "activation",
+    ],
   ])("names %s", (_, invitation, role) => {
     expect(invitationRole(invitation)).toBe(role);
   });

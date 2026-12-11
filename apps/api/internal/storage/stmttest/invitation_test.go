@@ -327,6 +327,51 @@ func TestInvitationStatements_CountPending(t *testing.T) {
 	})
 }
 
+func newTestUserActivationInvitation(projectID, userID string, expiresAt time.Time) *domain.Invitation {
+	return &domain.Invitation{
+		ProjectID:      projectID,
+		Type:           domain.InvitationTypeUserActivation,
+		UserActivation: &domain.InvitationUserActivation{UserID: userID},
+		ExpiresAt:      expiresAt,
+		JourneyID:      rand.Text(),
+		TokenHash:      domain.HashSecret(rand.Text()),
+	}
+}
+
+func TestInvitationStatements_HasPendingUserActivation(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		otherProject := ensureProject(t, d.stmts)
+		now := invitationNow()
+		userID := "user_activation_target"
+
+		has, err := d.stmts.HasPendingUserActivation(t.Context(), projectID, userID, now)
+		require.NoError(t, err)
+		assert.False(t, has)
+
+		pending := newTestUserActivationInvitation(projectID, userID, now.Add(time.Hour))
+		require.NoError(t, d.stmts.CreateInvitation(t.Context(), pending))
+		otherUser := newTestUserActivationInvitation(projectID, "user_other", now.Add(time.Hour))
+		require.NoError(t, d.stmts.CreateInvitation(t.Context(), otherUser))
+		expired := newTestUserActivationInvitation(projectID, userID, now.Add(-time.Hour))
+		require.NoError(t, d.stmts.CreateInvitation(t.Context(), expired))
+		// project_member rows must not match the activation EXISTS.
+		createInvitation(t, d.stmts, projectID, now.Add(time.Hour))
+		elsewhere := newTestUserActivationInvitation(otherProject, userID, now.Add(time.Hour))
+		require.NoError(t, d.stmts.CreateInvitation(t.Context(), elsewhere))
+
+		has, err = d.stmts.HasPendingUserActivation(t.Context(), projectID, userID, now)
+		require.NoError(t, err)
+		assert.True(t, has)
+
+		_, err = d.stmts.ChangeInvitationStatus(t.Context(), projectID, pending.ID, domain.InvitationStatusAccepted, userID, now)
+		require.NoError(t, err)
+		has, err = d.stmts.HasPendingUserActivation(t.Context(), projectID, userID, now)
+		require.NoError(t, err)
+		assert.False(t, has, "accepted activation is no longer pending")
+	})
+}
+
 // The project FK cascades, so deleting a project takes its invitations with
 // it (ADR 086 §10).
 func TestInvitationStatements_ProjectDeleteCascades(t *testing.T) {

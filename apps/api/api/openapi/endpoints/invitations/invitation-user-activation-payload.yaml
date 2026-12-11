@@ -1,0 +1,10 @@
+title: UserActivationInvitationPayload
+description: |
+  Type-specific input for a `user_activation` invitation: the existing user
+  who may redeem the link to set a password or passkey.
+type: object
+required:
+  - user_id
+properties:
+  user_id:
+    $ref: ../../components/schemas/user-id.yaml

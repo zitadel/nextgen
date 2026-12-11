@@ -46,13 +46,23 @@ const ROLE_LABEL = Object.fromEntries(
 /** What the type-specific part of an invitation grants, whichever type it is. */
 type Grants =
   | { type: "project_member"; project_member: { relation: ProjectRelation } }
-  | { type: "team_member"; team_member: { role: string } };
+  | { type: "team_member"; team_member: { role: string } }
+  | { type: "user_activation"; user_activation: { user_id: string } };
 
 /** The role an invitation grants, as its row and its page label it. */
 export function roleLabel(invitation: Grants): string {
-  return invitation.type === "project_member"
-    ? ROLE_LABEL[invitation.project_member.relation]
-    : "Team member";
+  switch (invitation.type) {
+    case "project_member":
+      return ROLE_LABEL[invitation.project_member.relation];
+    case "team_member":
+      return "Team member";
+    case "user_activation":
+      return "Activation";
+    default: {
+      const _exhaustive: never = invitation;
+      return _exhaustive;
+    }
+  }
 }
 
 /** The label with its article, lower-cased for running text: `an editor`. */
@@ -66,9 +76,18 @@ export function roleInProse(invitation: Grants): string {
  * its role combined.
  */
 export function analyticsRole(invitation: Grants): string {
-  return invitation.type === "project_member"
-    ? `project_${invitation.project_member.relation}`
-    : "team_member";
+  switch (invitation.type) {
+    case "project_member":
+      return `project_${invitation.project_member.relation}`;
+    case "team_member":
+      return "team_member";
+    case "user_activation":
+      return "user_activation";
+    default: {
+      const _exhaustive: never = invitation;
+      return _exhaustive;
+    }
+  }
 }
 
 /**
@@ -112,6 +131,16 @@ export function describeExpiry(expiresAt: string, now: Date = new Date()): strin
  * what it is for and how long it lasts beside it.
  */
 export function invitationMessage(projectName: string, invitation: Grants, link: string): string {
+  if (invitation.type === "user_activation") {
+    return [
+      `You're invited to activate your account for ${projectName} on Zitadel.`,
+      "",
+      "Open the link to set a password or passkey:",
+      link,
+      "",
+      "This link expires in 72 hours.",
+    ].join("\n");
+  }
   return [
     `You're invited to join ${projectName} on Zitadel as ${roleInProse(invitation)}.`,
     "",

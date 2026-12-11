@@ -34,6 +34,7 @@ type AcceptInvitationErrorResponse struct {
 	InvNotFound           InvNotFound
 	InvPlatformRequired   InvPlatformRequired
 	InvProjectUnclaimed   InvProjectUnclaimed
+	InvRedeemViaFlow      InvRedeemViaFlow
 	InvSelfAccept         InvSelfAccept
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -55,6 +56,7 @@ const (
 	InvNotFoundAcceptInvitationErrorResponse           AcceptInvitationErrorResponseType = "inv.not_found"
 	InvPlatformRequiredAcceptInvitationErrorResponse   AcceptInvitationErrorResponseType = "inv.platform_required"
 	InvProjectUnclaimedAcceptInvitationErrorResponse   AcceptInvitationErrorResponseType = "inv.project_unclaimed"
+	InvRedeemViaFlowAcceptInvitationErrorResponse      AcceptInvitationErrorResponseType = "inv.redeem_via_flow"
 	InvSelfAcceptAcceptInvitationErrorResponse         AcceptInvitationErrorResponseType = "inv.self_accept"
 	NotImplementedAcceptInvitationErrorResponse        AcceptInvitationErrorResponseType = "not_implemented"
 	ReqInvalidAcceptInvitationErrorResponse            AcceptInvitationErrorResponseType = "req.invalid"
@@ -109,6 +111,11 @@ func (s AcceptInvitationErrorResponse) IsInvPlatformRequired() bool {
 // IsInvProjectUnclaimed reports whether AcceptInvitationErrorResponse is InvProjectUnclaimed.
 func (s AcceptInvitationErrorResponse) IsInvProjectUnclaimed() bool {
 	return s.Type == InvProjectUnclaimedAcceptInvitationErrorResponse
+}
+
+// IsInvRedeemViaFlow reports whether AcceptInvitationErrorResponse is InvRedeemViaFlow.
+func (s AcceptInvitationErrorResponse) IsInvRedeemViaFlow() bool {
+	return s.Type == InvRedeemViaFlowAcceptInvitationErrorResponse
 }
 
 // IsInvSelfAccept reports whether AcceptInvitationErrorResponse is InvSelfAccept.
@@ -338,6 +345,27 @@ func (s AcceptInvitationErrorResponse) GetInvProjectUnclaimed() (v InvProjectUnc
 func NewInvProjectUnclaimedAcceptInvitationErrorResponse(v InvProjectUnclaimed) AcceptInvitationErrorResponse {
 	var s AcceptInvitationErrorResponse
 	s.SetInvProjectUnclaimed(v)
+	return s
+}
+
+// SetInvRedeemViaFlow sets AcceptInvitationErrorResponse to InvRedeemViaFlow.
+func (s *AcceptInvitationErrorResponse) SetInvRedeemViaFlow(v InvRedeemViaFlow) {
+	s.Type = InvRedeemViaFlowAcceptInvitationErrorResponse
+	s.InvRedeemViaFlow = v
+}
+
+// GetInvRedeemViaFlow returns InvRedeemViaFlow and true boolean if AcceptInvitationErrorResponse is InvRedeemViaFlow.
+func (s AcceptInvitationErrorResponse) GetInvRedeemViaFlow() (v InvRedeemViaFlow, ok bool) {
+	if !s.IsInvRedeemViaFlow() {
+		return v, false
+	}
+	return s.InvRedeemViaFlow, true
+}
+
+// NewInvRedeemViaFlowAcceptInvitationErrorResponse returns new AcceptInvitationErrorResponse from InvRedeemViaFlow.
+func NewInvRedeemViaFlowAcceptInvitationErrorResponse(v InvRedeemViaFlow) AcceptInvitationErrorResponse {
+	var s AcceptInvitationErrorResponse
+	s.SetInvRedeemViaFlow(v)
 	return s
 }
 
@@ -26192,15 +26220,23 @@ type CreateInvitationErrorResponse struct {
 	Internal              Internal
 	TknInvalid            TknInvalid
 	InvInvalid            InvInvalid
+	InvLoginURLInvalid    InvLoginURLInvalid
+	InvLoginURLRequired   InvLoginURLRequired
 	InvNotFound           InvNotFound
+	InvPendingExists      InvPendingExists
 	InvPendingLimit       InvPendingLimit
 	InvPermissionDenied   InvPermissionDenied
 	InvPlatformRequired   InvPlatformRequired
 	InvProjectUnclaimed   InvProjectUnclaimed
+	InvUserAlreadyActive  InvUserAlreadyActive
+	InvUserNotActive      InvUserNotActive
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
 	EncKeyUnknownAlg      EncKeyUnknownAlg
 	Unavailable           Unavailable
+	UserInvalid           UserInvalid
+	UserNotFound          UserNotFound
+	UserPermissionDenied  UserPermissionDenied
 }
 
 // CreateInvitationErrorResponseType is oneOf type of CreateInvitationErrorResponse.
@@ -26218,15 +26254,23 @@ const (
 	InternalCreateInvitationErrorResponse              CreateInvitationErrorResponseType = "internal"
 	TknInvalidCreateInvitationErrorResponse            CreateInvitationErrorResponseType = "tkn.invalid"
 	InvInvalidCreateInvitationErrorResponse            CreateInvitationErrorResponseType = "inv.invalid"
+	InvLoginURLInvalidCreateInvitationErrorResponse    CreateInvitationErrorResponseType = "inv.login_url_invalid"
+	InvLoginURLRequiredCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "inv.login_url_required"
 	InvNotFoundCreateInvitationErrorResponse           CreateInvitationErrorResponseType = "inv.not_found"
+	InvPendingExistsCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "inv.pending_exists"
 	InvPendingLimitCreateInvitationErrorResponse       CreateInvitationErrorResponseType = "inv.pending_limit"
 	InvPermissionDeniedCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "inv.permission_denied"
 	InvPlatformRequiredCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "inv.platform_required"
 	InvProjectUnclaimedCreateInvitationErrorResponse   CreateInvitationErrorResponseType = "inv.project_unclaimed"
+	InvUserAlreadyActiveCreateInvitationErrorResponse  CreateInvitationErrorResponseType = "inv.user_already_active"
+	InvUserNotActiveCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "inv.user_not_active"
 	NotImplementedCreateInvitationErrorResponse        CreateInvitationErrorResponseType = "not_implemented"
 	ReqInvalidCreateInvitationErrorResponse            CreateInvitationErrorResponseType = "req.invalid"
 	EncKeyUnknownAlgCreateInvitationErrorResponse      CreateInvitationErrorResponseType = "enc_key.unknown_alg"
 	UnavailableCreateInvitationErrorResponse           CreateInvitationErrorResponseType = "unavailable"
+	UserInvalidCreateInvitationErrorResponse           CreateInvitationErrorResponseType = "user.invalid"
+	UserNotFoundCreateInvitationErrorResponse          CreateInvitationErrorResponseType = "user.not_found"
+	UserPermissionDeniedCreateInvitationErrorResponse  CreateInvitationErrorResponseType = "user.permission_denied"
 )
 
 // IsAuthCsrfInvalid reports whether CreateInvitationErrorResponse is AuthCsrfInvalid.
@@ -26279,9 +26323,24 @@ func (s CreateInvitationErrorResponse) IsInvInvalid() bool {
 	return s.Type == InvInvalidCreateInvitationErrorResponse
 }
 
+// IsInvLoginURLInvalid reports whether CreateInvitationErrorResponse is InvLoginURLInvalid.
+func (s CreateInvitationErrorResponse) IsInvLoginURLInvalid() bool {
+	return s.Type == InvLoginURLInvalidCreateInvitationErrorResponse
+}
+
+// IsInvLoginURLRequired reports whether CreateInvitationErrorResponse is InvLoginURLRequired.
+func (s CreateInvitationErrorResponse) IsInvLoginURLRequired() bool {
+	return s.Type == InvLoginURLRequiredCreateInvitationErrorResponse
+}
+
 // IsInvNotFound reports whether CreateInvitationErrorResponse is InvNotFound.
 func (s CreateInvitationErrorResponse) IsInvNotFound() bool {
 	return s.Type == InvNotFoundCreateInvitationErrorResponse
+}
+
+// IsInvPendingExists reports whether CreateInvitationErrorResponse is InvPendingExists.
+func (s CreateInvitationErrorResponse) IsInvPendingExists() bool {
+	return s.Type == InvPendingExistsCreateInvitationErrorResponse
 }
 
 // IsInvPendingLimit reports whether CreateInvitationErrorResponse is InvPendingLimit.
@@ -26304,6 +26363,16 @@ func (s CreateInvitationErrorResponse) IsInvProjectUnclaimed() bool {
 	return s.Type == InvProjectUnclaimedCreateInvitationErrorResponse
 }
 
+// IsInvUserAlreadyActive reports whether CreateInvitationErrorResponse is InvUserAlreadyActive.
+func (s CreateInvitationErrorResponse) IsInvUserAlreadyActive() bool {
+	return s.Type == InvUserAlreadyActiveCreateInvitationErrorResponse
+}
+
+// IsInvUserNotActive reports whether CreateInvitationErrorResponse is InvUserNotActive.
+func (s CreateInvitationErrorResponse) IsInvUserNotActive() bool {
+	return s.Type == InvUserNotActiveCreateInvitationErrorResponse
+}
+
 // IsNotImplemented reports whether CreateInvitationErrorResponse is NotImplemented.
 func (s CreateInvitationErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedCreateInvitationErrorResponse
@@ -26322,6 +26391,21 @@ func (s CreateInvitationErrorResponse) IsEncKeyUnknownAlg() bool {
 // IsUnavailable reports whether CreateInvitationErrorResponse is Unavailable.
 func (s CreateInvitationErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableCreateInvitationErrorResponse
+}
+
+// IsUserInvalid reports whether CreateInvitationErrorResponse is UserInvalid.
+func (s CreateInvitationErrorResponse) IsUserInvalid() bool {
+	return s.Type == UserInvalidCreateInvitationErrorResponse
+}
+
+// IsUserNotFound reports whether CreateInvitationErrorResponse is UserNotFound.
+func (s CreateInvitationErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundCreateInvitationErrorResponse
+}
+
+// IsUserPermissionDenied reports whether CreateInvitationErrorResponse is UserPermissionDenied.
+func (s CreateInvitationErrorResponse) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedCreateInvitationErrorResponse
 }
 
 // SetAuthCsrfInvalid sets CreateInvitationErrorResponse to AuthCsrfInvalid.
@@ -26534,6 +26618,48 @@ func NewInvInvalidCreateInvitationErrorResponse(v InvInvalid) CreateInvitationEr
 	return s
 }
 
+// SetInvLoginURLInvalid sets CreateInvitationErrorResponse to InvLoginURLInvalid.
+func (s *CreateInvitationErrorResponse) SetInvLoginURLInvalid(v InvLoginURLInvalid) {
+	s.Type = InvLoginURLInvalidCreateInvitationErrorResponse
+	s.InvLoginURLInvalid = v
+}
+
+// GetInvLoginURLInvalid returns InvLoginURLInvalid and true boolean if CreateInvitationErrorResponse is InvLoginURLInvalid.
+func (s CreateInvitationErrorResponse) GetInvLoginURLInvalid() (v InvLoginURLInvalid, ok bool) {
+	if !s.IsInvLoginURLInvalid() {
+		return v, false
+	}
+	return s.InvLoginURLInvalid, true
+}
+
+// NewInvLoginURLInvalidCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from InvLoginURLInvalid.
+func NewInvLoginURLInvalidCreateInvitationErrorResponse(v InvLoginURLInvalid) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetInvLoginURLInvalid(v)
+	return s
+}
+
+// SetInvLoginURLRequired sets CreateInvitationErrorResponse to InvLoginURLRequired.
+func (s *CreateInvitationErrorResponse) SetInvLoginURLRequired(v InvLoginURLRequired) {
+	s.Type = InvLoginURLRequiredCreateInvitationErrorResponse
+	s.InvLoginURLRequired = v
+}
+
+// GetInvLoginURLRequired returns InvLoginURLRequired and true boolean if CreateInvitationErrorResponse is InvLoginURLRequired.
+func (s CreateInvitationErrorResponse) GetInvLoginURLRequired() (v InvLoginURLRequired, ok bool) {
+	if !s.IsInvLoginURLRequired() {
+		return v, false
+	}
+	return s.InvLoginURLRequired, true
+}
+
+// NewInvLoginURLRequiredCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from InvLoginURLRequired.
+func NewInvLoginURLRequiredCreateInvitationErrorResponse(v InvLoginURLRequired) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetInvLoginURLRequired(v)
+	return s
+}
+
 // SetInvNotFound sets CreateInvitationErrorResponse to InvNotFound.
 func (s *CreateInvitationErrorResponse) SetInvNotFound(v InvNotFound) {
 	s.Type = InvNotFoundCreateInvitationErrorResponse
@@ -26552,6 +26678,27 @@ func (s CreateInvitationErrorResponse) GetInvNotFound() (v InvNotFound, ok bool)
 func NewInvNotFoundCreateInvitationErrorResponse(v InvNotFound) CreateInvitationErrorResponse {
 	var s CreateInvitationErrorResponse
 	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvPendingExists sets CreateInvitationErrorResponse to InvPendingExists.
+func (s *CreateInvitationErrorResponse) SetInvPendingExists(v InvPendingExists) {
+	s.Type = InvPendingExistsCreateInvitationErrorResponse
+	s.InvPendingExists = v
+}
+
+// GetInvPendingExists returns InvPendingExists and true boolean if CreateInvitationErrorResponse is InvPendingExists.
+func (s CreateInvitationErrorResponse) GetInvPendingExists() (v InvPendingExists, ok bool) {
+	if !s.IsInvPendingExists() {
+		return v, false
+	}
+	return s.InvPendingExists, true
+}
+
+// NewInvPendingExistsCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from InvPendingExists.
+func NewInvPendingExistsCreateInvitationErrorResponse(v InvPendingExists) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetInvPendingExists(v)
 	return s
 }
 
@@ -26639,6 +26786,48 @@ func NewInvProjectUnclaimedCreateInvitationErrorResponse(v InvProjectUnclaimed) 
 	return s
 }
 
+// SetInvUserAlreadyActive sets CreateInvitationErrorResponse to InvUserAlreadyActive.
+func (s *CreateInvitationErrorResponse) SetInvUserAlreadyActive(v InvUserAlreadyActive) {
+	s.Type = InvUserAlreadyActiveCreateInvitationErrorResponse
+	s.InvUserAlreadyActive = v
+}
+
+// GetInvUserAlreadyActive returns InvUserAlreadyActive and true boolean if CreateInvitationErrorResponse is InvUserAlreadyActive.
+func (s CreateInvitationErrorResponse) GetInvUserAlreadyActive() (v InvUserAlreadyActive, ok bool) {
+	if !s.IsInvUserAlreadyActive() {
+		return v, false
+	}
+	return s.InvUserAlreadyActive, true
+}
+
+// NewInvUserAlreadyActiveCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from InvUserAlreadyActive.
+func NewInvUserAlreadyActiveCreateInvitationErrorResponse(v InvUserAlreadyActive) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetInvUserAlreadyActive(v)
+	return s
+}
+
+// SetInvUserNotActive sets CreateInvitationErrorResponse to InvUserNotActive.
+func (s *CreateInvitationErrorResponse) SetInvUserNotActive(v InvUserNotActive) {
+	s.Type = InvUserNotActiveCreateInvitationErrorResponse
+	s.InvUserNotActive = v
+}
+
+// GetInvUserNotActive returns InvUserNotActive and true boolean if CreateInvitationErrorResponse is InvUserNotActive.
+func (s CreateInvitationErrorResponse) GetInvUserNotActive() (v InvUserNotActive, ok bool) {
+	if !s.IsInvUserNotActive() {
+		return v, false
+	}
+	return s.InvUserNotActive, true
+}
+
+// NewInvUserNotActiveCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from InvUserNotActive.
+func NewInvUserNotActiveCreateInvitationErrorResponse(v InvUserNotActive) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetInvUserNotActive(v)
+	return s
+}
+
 // SetNotImplemented sets CreateInvitationErrorResponse to NotImplemented.
 func (s *CreateInvitationErrorResponse) SetNotImplemented(v NotImplemented) {
 	s.Type = NotImplementedCreateInvitationErrorResponse
@@ -26720,6 +26909,69 @@ func (s CreateInvitationErrorResponse) GetUnavailable() (v Unavailable, ok bool)
 func NewUnavailableCreateInvitationErrorResponse(v Unavailable) CreateInvitationErrorResponse {
 	var s CreateInvitationErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserInvalid sets CreateInvitationErrorResponse to UserInvalid.
+func (s *CreateInvitationErrorResponse) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidCreateInvitationErrorResponse
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if CreateInvitationErrorResponse is UserInvalid.
+func (s CreateInvitationErrorResponse) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from UserInvalid.
+func NewUserInvalidCreateInvitationErrorResponse(v UserInvalid) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetUserNotFound sets CreateInvitationErrorResponse to UserNotFound.
+func (s *CreateInvitationErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundCreateInvitationErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if CreateInvitationErrorResponse is UserNotFound.
+func (s CreateInvitationErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from UserNotFound.
+func NewUserNotFoundCreateInvitationErrorResponse(v UserNotFound) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserPermissionDenied sets CreateInvitationErrorResponse to UserPermissionDenied.
+func (s *CreateInvitationErrorResponse) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedCreateInvitationErrorResponse
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if CreateInvitationErrorResponse is UserPermissionDenied.
+func (s CreateInvitationErrorResponse) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedCreateInvitationErrorResponse returns new CreateInvitationErrorResponse from UserPermissionDenied.
+func NewUserPermissionDeniedCreateInvitationErrorResponse(v UserPermissionDenied) CreateInvitationErrorResponse {
+	var s CreateInvitationErrorResponse
+	s.SetUserPermissionDenied(v)
 	return s
 }
 
@@ -27128,9 +27380,10 @@ func (s *CreateInvitationProjectMemberResponseType) UnmarshalText(data []byte) e
 // CreateInvitationRequest represents sum type.
 type CreateInvitationRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                                 CreateInvitationRequestType
-	CreateInvitationProjectMemberRequest CreateInvitationProjectMemberRequest
-	CreateInvitationTeamMemberRequest    CreateInvitationTeamMemberRequest
+	Type                                  CreateInvitationRequestType
+	CreateInvitationProjectMemberRequest  CreateInvitationProjectMemberRequest
+	CreateInvitationTeamMemberRequest     CreateInvitationTeamMemberRequest
+	CreateInvitationUserActivationRequest CreateInvitationUserActivationRequest
 }
 
 // CreateInvitationRequestType is oneOf type of CreateInvitationRequest.
@@ -27138,8 +27391,9 @@ type CreateInvitationRequestType string
 
 // Possible values for CreateInvitationRequestType.
 const (
-	CreateInvitationProjectMemberRequestCreateInvitationRequest CreateInvitationRequestType = "project_member"
-	CreateInvitationTeamMemberRequestCreateInvitationRequest    CreateInvitationRequestType = "team_member"
+	CreateInvitationProjectMemberRequestCreateInvitationRequest  CreateInvitationRequestType = "project_member"
+	CreateInvitationTeamMemberRequestCreateInvitationRequest     CreateInvitationRequestType = "team_member"
+	CreateInvitationUserActivationRequestCreateInvitationRequest CreateInvitationRequestType = "user_activation"
 )
 
 // IsCreateInvitationProjectMemberRequest reports whether CreateInvitationRequest is CreateInvitationProjectMemberRequest.
@@ -27150,6 +27404,11 @@ func (s CreateInvitationRequest) IsCreateInvitationProjectMemberRequest() bool {
 // IsCreateInvitationTeamMemberRequest reports whether CreateInvitationRequest is CreateInvitationTeamMemberRequest.
 func (s CreateInvitationRequest) IsCreateInvitationTeamMemberRequest() bool {
 	return s.Type == CreateInvitationTeamMemberRequestCreateInvitationRequest
+}
+
+// IsCreateInvitationUserActivationRequest reports whether CreateInvitationRequest is CreateInvitationUserActivationRequest.
+func (s CreateInvitationRequest) IsCreateInvitationUserActivationRequest() bool {
+	return s.Type == CreateInvitationUserActivationRequestCreateInvitationRequest
 }
 
 // SetCreateInvitationProjectMemberRequest sets CreateInvitationRequest to CreateInvitationProjectMemberRequest.
@@ -27194,14 +27453,36 @@ func NewCreateInvitationTeamMemberRequestCreateInvitationRequest(v CreateInvitat
 	return s
 }
 
+// SetCreateInvitationUserActivationRequest sets CreateInvitationRequest to CreateInvitationUserActivationRequest.
+func (s *CreateInvitationRequest) SetCreateInvitationUserActivationRequest(v CreateInvitationUserActivationRequest) {
+	s.Type = CreateInvitationUserActivationRequestCreateInvitationRequest
+	s.CreateInvitationUserActivationRequest = v
+}
+
+// GetCreateInvitationUserActivationRequest returns CreateInvitationUserActivationRequest and true boolean if CreateInvitationRequest is CreateInvitationUserActivationRequest.
+func (s CreateInvitationRequest) GetCreateInvitationUserActivationRequest() (v CreateInvitationUserActivationRequest, ok bool) {
+	if !s.IsCreateInvitationUserActivationRequest() {
+		return v, false
+	}
+	return s.CreateInvitationUserActivationRequest, true
+}
+
+// NewCreateInvitationUserActivationRequestCreateInvitationRequest returns new CreateInvitationRequest from CreateInvitationUserActivationRequest.
+func NewCreateInvitationUserActivationRequestCreateInvitationRequest(v CreateInvitationUserActivationRequest) CreateInvitationRequest {
+	var s CreateInvitationRequest
+	s.SetCreateInvitationUserActivationRequest(v)
+	return s
+}
+
 // The created invitation and its one-shot `link`. Discriminate on `type`.
 // Ref: #
 // CreateInvitationResponse represents sum type.
 type CreateInvitationResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                                  CreateInvitationResponseType
-	CreateInvitationProjectMemberResponse CreateInvitationProjectMemberResponse
-	CreateInvitationTeamMemberResponse    CreateInvitationTeamMemberResponse
+	Type                                   CreateInvitationResponseType
+	CreateInvitationProjectMemberResponse  CreateInvitationProjectMemberResponse
+	CreateInvitationTeamMemberResponse     CreateInvitationTeamMemberResponse
+	CreateInvitationUserActivationResponse CreateInvitationUserActivationResponse
 }
 
 // CreateInvitationResponseType is oneOf type of CreateInvitationResponse.
@@ -27209,8 +27490,9 @@ type CreateInvitationResponseType string
 
 // Possible values for CreateInvitationResponseType.
 const (
-	CreateInvitationProjectMemberResponseCreateInvitationResponse CreateInvitationResponseType = "project_member"
-	CreateInvitationTeamMemberResponseCreateInvitationResponse    CreateInvitationResponseType = "team_member"
+	CreateInvitationProjectMemberResponseCreateInvitationResponse  CreateInvitationResponseType = "project_member"
+	CreateInvitationTeamMemberResponseCreateInvitationResponse     CreateInvitationResponseType = "team_member"
+	CreateInvitationUserActivationResponseCreateInvitationResponse CreateInvitationResponseType = "user_activation"
 )
 
 // IsCreateInvitationProjectMemberResponse reports whether CreateInvitationResponse is CreateInvitationProjectMemberResponse.
@@ -27221,6 +27503,11 @@ func (s CreateInvitationResponse) IsCreateInvitationProjectMemberResponse() bool
 // IsCreateInvitationTeamMemberResponse reports whether CreateInvitationResponse is CreateInvitationTeamMemberResponse.
 func (s CreateInvitationResponse) IsCreateInvitationTeamMemberResponse() bool {
 	return s.Type == CreateInvitationTeamMemberResponseCreateInvitationResponse
+}
+
+// IsCreateInvitationUserActivationResponse reports whether CreateInvitationResponse is CreateInvitationUserActivationResponse.
+func (s CreateInvitationResponse) IsCreateInvitationUserActivationResponse() bool {
+	return s.Type == CreateInvitationUserActivationResponseCreateInvitationResponse
 }
 
 // SetCreateInvitationProjectMemberResponse sets CreateInvitationResponse to CreateInvitationProjectMemberResponse.
@@ -27262,6 +27549,27 @@ func (s CreateInvitationResponse) GetCreateInvitationTeamMemberResponse() (v Cre
 func NewCreateInvitationTeamMemberResponseCreateInvitationResponse(v CreateInvitationTeamMemberResponse) CreateInvitationResponse {
 	var s CreateInvitationResponse
 	s.SetCreateInvitationTeamMemberResponse(v)
+	return s
+}
+
+// SetCreateInvitationUserActivationResponse sets CreateInvitationResponse to CreateInvitationUserActivationResponse.
+func (s *CreateInvitationResponse) SetCreateInvitationUserActivationResponse(v CreateInvitationUserActivationResponse) {
+	s.Type = CreateInvitationUserActivationResponseCreateInvitationResponse
+	s.CreateInvitationUserActivationResponse = v
+}
+
+// GetCreateInvitationUserActivationResponse returns CreateInvitationUserActivationResponse and true boolean if CreateInvitationResponse is CreateInvitationUserActivationResponse.
+func (s CreateInvitationResponse) GetCreateInvitationUserActivationResponse() (v CreateInvitationUserActivationResponse, ok bool) {
+	if !s.IsCreateInvitationUserActivationResponse() {
+		return v, false
+	}
+	return s.CreateInvitationUserActivationResponse, true
+}
+
+// NewCreateInvitationUserActivationResponseCreateInvitationResponse returns new CreateInvitationResponse from CreateInvitationUserActivationResponse.
+func NewCreateInvitationUserActivationResponseCreateInvitationResponse(v CreateInvitationUserActivationResponse) CreateInvitationResponse {
+	var s CreateInvitationResponse
+	s.SetCreateInvitationUserActivationResponse(v)
 	return s
 }
 
@@ -27633,6 +27941,301 @@ func (s *CreateInvitationTeamMemberResponseType) UnmarshalText(data []byte) erro
 type CreateInvitationUnauthorized ErrorDetails
 
 func (*CreateInvitationUnauthorized) createInvitationRes() {}
+
+// Merged schema.
+// Ref: #
+type CreateInvitationUserActivationRequest struct {
+	// Optional label for who the link is for. Displayed only; never matched.
+	Metadata OptInvitationMetadata `json:"metadata"`
+	// When set, this create replaces that invitation: the new invitation keeps the original's `journey_id`
+	// and, without `metadata` of its own, the original's metadata. The original is deleted in the same
+	// transaction. An accepted invitation cannot be replaced. Use the `id` that `createInvitation`
+	// (`POST /invitations`) or `listInvitations` (`GET /invitations`) returns.
+	ReplacesInvitationID OptInvitationID                 `json:"replaces_invitation_id"`
+	Type                 string                          `json:"type"`
+	UserActivation       InvitationUserActivationPayload `json:"user_activation"`
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *CreateInvitationUserActivationRequest) GetMetadata() OptInvitationMetadata {
+	return s.Metadata
+}
+
+// GetReplacesInvitationID returns the value of ReplacesInvitationID.
+func (s *CreateInvitationUserActivationRequest) GetReplacesInvitationID() OptInvitationID {
+	return s.ReplacesInvitationID
+}
+
+// GetType returns the value of Type.
+func (s *CreateInvitationUserActivationRequest) GetType() string {
+	return s.Type
+}
+
+// GetUserActivation returns the value of UserActivation.
+func (s *CreateInvitationUserActivationRequest) GetUserActivation() InvitationUserActivationPayload {
+	return s.UserActivation
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *CreateInvitationUserActivationRequest) SetMetadata(val OptInvitationMetadata) {
+	s.Metadata = val
+}
+
+// SetReplacesInvitationID sets the value of ReplacesInvitationID.
+func (s *CreateInvitationUserActivationRequest) SetReplacesInvitationID(val OptInvitationID) {
+	s.ReplacesInvitationID = val
+}
+
+// SetType sets the value of Type.
+func (s *CreateInvitationUserActivationRequest) SetType(val string) {
+	s.Type = val
+}
+
+// SetUserActivation sets the value of UserActivation.
+func (s *CreateInvitationUserActivationRequest) SetUserActivation(val InvitationUserActivationPayload) {
+	s.UserActivation = val
+}
+
+// Merged schema.
+// Ref: #
+type CreateInvitationUserActivationResponse struct {
+	ID        InvitationID `json:"id"`
+	ProjectID ProjectID    `json:"project_id"`
+	// Who the administrator said the link is for. Null after accept; a decline keeps it. Cancel and
+	// replace delete the row.
+	Metadata OptNilInvitationMetadata `json:"metadata"`
+	Status   InvitationStatus         `json:"status"`
+	// The user who created the invitation. Null when a project secret created it (`created_by_type` is
+	// then `service`).
+	CreatedBy     OptNilString                                              `json:"created_by"`
+	CreatedByType OptNilCreateInvitationUserActivationResponseCreatedByType `json:"created_by_type"`
+	// When the invitation was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When the invitation expires (72 hours after create).
+	ExpiresAt time.Time `json:"expires_at"`
+	// Correlates this invitation with its replacements. A replacement keeps the original's `journey_id`.
+	// It is a random correlation id, not a resource id.
+	JourneyID string `json:"journey_id"`
+	// The user who accepted or declined the link; `status` says which. Null while the invitation is
+	// pending or expired.
+	RespondedBy OptNilString `json:"responded_by"`
+	// When the invitation was accepted or declined. Null while it is pending or expired.
+	RespondedAt OptNilDateTime `json:"responded_at"`
+	// The user who created the invitation, resolved for display: render `display`, falling back to
+	// `identifier`, then `user_id`. Present only when `listInvitations` is called with `expand=inviter`;
+	// null when a project secret created the invitation.
+	Inviter        OptNilUserRef                   `json:"inviter"`
+	Type           string                          `json:"type"`
+	UserActivation InvitationUserActivationPayload `json:"user_activation"`
+	// The browser URL to share. It opens the project's invitation login page with `purpose=invite` and
+	// carries the redeem token in the fragment. Only this create or replace response returns it.
+	Link string `json:"link"`
+}
+
+// GetID returns the value of ID.
+func (s *CreateInvitationUserActivationResponse) GetID() InvitationID {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *CreateInvitationUserActivationResponse) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *CreateInvitationUserActivationResponse) GetMetadata() OptNilInvitationMetadata {
+	return s.Metadata
+}
+
+// GetStatus returns the value of Status.
+func (s *CreateInvitationUserActivationResponse) GetStatus() InvitationStatus {
+	return s.Status
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *CreateInvitationUserActivationResponse) GetCreatedBy() OptNilString {
+	return s.CreatedBy
+}
+
+// GetCreatedByType returns the value of CreatedByType.
+func (s *CreateInvitationUserActivationResponse) GetCreatedByType() OptNilCreateInvitationUserActivationResponseCreatedByType {
+	return s.CreatedByType
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CreateInvitationUserActivationResponse) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CreateInvitationUserActivationResponse) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetJourneyID returns the value of JourneyID.
+func (s *CreateInvitationUserActivationResponse) GetJourneyID() string {
+	return s.JourneyID
+}
+
+// GetRespondedBy returns the value of RespondedBy.
+func (s *CreateInvitationUserActivationResponse) GetRespondedBy() OptNilString {
+	return s.RespondedBy
+}
+
+// GetRespondedAt returns the value of RespondedAt.
+func (s *CreateInvitationUserActivationResponse) GetRespondedAt() OptNilDateTime {
+	return s.RespondedAt
+}
+
+// GetInviter returns the value of Inviter.
+func (s *CreateInvitationUserActivationResponse) GetInviter() OptNilUserRef {
+	return s.Inviter
+}
+
+// GetType returns the value of Type.
+func (s *CreateInvitationUserActivationResponse) GetType() string {
+	return s.Type
+}
+
+// GetUserActivation returns the value of UserActivation.
+func (s *CreateInvitationUserActivationResponse) GetUserActivation() InvitationUserActivationPayload {
+	return s.UserActivation
+}
+
+// GetLink returns the value of Link.
+func (s *CreateInvitationUserActivationResponse) GetLink() string {
+	return s.Link
+}
+
+// SetID sets the value of ID.
+func (s *CreateInvitationUserActivationResponse) SetID(val InvitationID) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *CreateInvitationUserActivationResponse) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *CreateInvitationUserActivationResponse) SetMetadata(val OptNilInvitationMetadata) {
+	s.Metadata = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CreateInvitationUserActivationResponse) SetStatus(val InvitationStatus) {
+	s.Status = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *CreateInvitationUserActivationResponse) SetCreatedBy(val OptNilString) {
+	s.CreatedBy = val
+}
+
+// SetCreatedByType sets the value of CreatedByType.
+func (s *CreateInvitationUserActivationResponse) SetCreatedByType(val OptNilCreateInvitationUserActivationResponseCreatedByType) {
+	s.CreatedByType = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CreateInvitationUserActivationResponse) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CreateInvitationUserActivationResponse) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetJourneyID sets the value of JourneyID.
+func (s *CreateInvitationUserActivationResponse) SetJourneyID(val string) {
+	s.JourneyID = val
+}
+
+// SetRespondedBy sets the value of RespondedBy.
+func (s *CreateInvitationUserActivationResponse) SetRespondedBy(val OptNilString) {
+	s.RespondedBy = val
+}
+
+// SetRespondedAt sets the value of RespondedAt.
+func (s *CreateInvitationUserActivationResponse) SetRespondedAt(val OptNilDateTime) {
+	s.RespondedAt = val
+}
+
+// SetInviter sets the value of Inviter.
+func (s *CreateInvitationUserActivationResponse) SetInviter(val OptNilUserRef) {
+	s.Inviter = val
+}
+
+// SetType sets the value of Type.
+func (s *CreateInvitationUserActivationResponse) SetType(val string) {
+	s.Type = val
+}
+
+// SetUserActivation sets the value of UserActivation.
+func (s *CreateInvitationUserActivationResponse) SetUserActivation(val InvitationUserActivationPayload) {
+	s.UserActivation = val
+}
+
+// SetLink sets the value of Link.
+func (s *CreateInvitationUserActivationResponse) SetLink(val string) {
+	s.Link = val
+}
+
+type CreateInvitationUserActivationResponseCreatedByType string
+
+const (
+	CreateInvitationUserActivationResponseCreatedByTypeHuman   CreateInvitationUserActivationResponseCreatedByType = "human"
+	CreateInvitationUserActivationResponseCreatedByTypeService CreateInvitationUserActivationResponseCreatedByType = "service"
+	CreateInvitationUserActivationResponseCreatedByTypeSystem  CreateInvitationUserActivationResponseCreatedByType = "system"
+	CreateInvitationUserActivationResponseCreatedByTypeAgent   CreateInvitationUserActivationResponseCreatedByType = "agent"
+)
+
+// AllValues returns all CreateInvitationUserActivationResponseCreatedByType values.
+func (CreateInvitationUserActivationResponseCreatedByType) AllValues() []CreateInvitationUserActivationResponseCreatedByType {
+	return []CreateInvitationUserActivationResponseCreatedByType{
+		CreateInvitationUserActivationResponseCreatedByTypeHuman,
+		CreateInvitationUserActivationResponseCreatedByTypeService,
+		CreateInvitationUserActivationResponseCreatedByTypeSystem,
+		CreateInvitationUserActivationResponseCreatedByTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateInvitationUserActivationResponseCreatedByType) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateInvitationUserActivationResponseCreatedByTypeHuman:
+		return []byte(s), nil
+	case CreateInvitationUserActivationResponseCreatedByTypeService:
+		return []byte(s), nil
+	case CreateInvitationUserActivationResponseCreatedByTypeSystem:
+		return []byte(s), nil
+	case CreateInvitationUserActivationResponseCreatedByTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateInvitationUserActivationResponseCreatedByType) UnmarshalText(data []byte) error {
+	switch CreateInvitationUserActivationResponseCreatedByType(data) {
+	case CreateInvitationUserActivationResponseCreatedByTypeHuman:
+		*s = CreateInvitationUserActivationResponseCreatedByTypeHuman
+		return nil
+	case CreateInvitationUserActivationResponseCreatedByTypeService:
+		*s = CreateInvitationUserActivationResponseCreatedByTypeService
+		return nil
+	case CreateInvitationUserActivationResponseCreatedByTypeSystem:
+		*s = CreateInvitationUserActivationResponseCreatedByTypeSystem
+		return nil
+	case CreateInvitationUserActivationResponseCreatedByTypeAgent:
+		*s = CreateInvitationUserActivationResponseCreatedByTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type CreateMyPersonalAccessTokenBadRequest ErrorDetails
 
@@ -60583,6 +61186,112 @@ func (s *InvInviterNotAdminDetails) init() InvInviterNotAdminDetails {
 
 // Merged schema.
 // Ref: #
+type InvLoginURLInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptInvLoginURLInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvLoginURLInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *InvLoginURLInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *InvLoginURLInvalid) GetDetails() OptInvLoginURLInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *InvLoginURLInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *InvLoginURLInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *InvLoginURLInvalid) SetDetails(val OptInvLoginURLInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type InvLoginURLInvalidDetails map[string]jx.Raw
+
+func (s *InvLoginURLInvalidDetails) init() InvLoginURLInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type InvLoginURLRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptInvLoginURLRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvLoginURLRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *InvLoginURLRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *InvLoginURLRequired) GetDetails() OptInvLoginURLRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *InvLoginURLRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *InvLoginURLRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *InvLoginURLRequired) SetDetails(val OptInvLoginURLRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type InvLoginURLRequiredDetails map[string]jx.Raw
+
+func (s *InvLoginURLRequiredDetails) init() InvLoginURLRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type InvNotFound struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -60626,6 +61335,59 @@ func (s *InvNotFound) SetDetails(val OptInvNotFoundDetails) {
 type InvNotFoundDetails map[string]jx.Raw
 
 func (s *InvNotFoundDetails) init() InvNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type InvPendingExists struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptInvPendingExistsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvPendingExists) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *InvPendingExists) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *InvPendingExists) GetDetails() OptInvPendingExistsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *InvPendingExists) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *InvPendingExists) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *InvPendingExists) SetDetails(val OptInvPendingExistsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type InvPendingExistsDetails map[string]jx.Raw
+
+func (s *InvPendingExistsDetails) init() InvPendingExistsDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -60848,6 +61610,59 @@ func (s *InvProjectUnclaimedDetails) init() InvProjectUnclaimedDetails {
 
 // Merged schema.
 // Ref: #
+type InvRedeemViaFlow struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptInvRedeemViaFlowDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvRedeemViaFlow) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *InvRedeemViaFlow) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *InvRedeemViaFlow) GetDetails() OptInvRedeemViaFlowDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *InvRedeemViaFlow) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *InvRedeemViaFlow) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *InvRedeemViaFlow) SetDetails(val OptInvRedeemViaFlowDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type InvRedeemViaFlowDetails map[string]jx.Raw
+
+func (s *InvRedeemViaFlowDetails) init() InvRedeemViaFlowDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type InvSelfAccept struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -60952,15 +61767,122 @@ func (s *InvSelfRejectDetails) init() InvSelfRejectDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type InvUserAlreadyActive struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptInvUserAlreadyActiveDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvUserAlreadyActive) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *InvUserAlreadyActive) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *InvUserAlreadyActive) GetDetails() OptInvUserAlreadyActiveDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *InvUserAlreadyActive) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *InvUserAlreadyActive) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *InvUserAlreadyActive) SetDetails(val OptInvUserAlreadyActiveDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type InvUserAlreadyActiveDetails map[string]jx.Raw
+
+func (s *InvUserAlreadyActiveDetails) init() InvUserAlreadyActiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type InvUserNotActive struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptInvUserNotActiveDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *InvUserNotActive) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *InvUserNotActive) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *InvUserNotActive) GetDetails() OptInvUserNotActiveDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *InvUserNotActive) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *InvUserNotActive) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *InvUserNotActive) SetDetails(val OptInvUserNotActiveDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type InvUserNotActiveDetails map[string]jx.Raw
+
+func (s *InvUserNotActiveDetails) init() InvUserNotActiveDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // An invitation is a link, valid for 72 hours, that grants a role to whoever redeems it. Discriminate
 // on `type`; the object named after the type holds everything specific to that type.
 // Ref: #
 // Invitation represents sum type.
 type Invitation struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                    InvitationType
-	InvitationProjectMember InvitationProjectMember
-	InvitationTeamMember    InvitationTeamMember
+	Type                     InvitationType
+	InvitationProjectMember  InvitationProjectMember
+	InvitationTeamMember     InvitationTeamMember
+	InvitationUserActivation InvitationUserActivation
 }
 
 // InvitationType is oneOf type of Invitation.
@@ -60968,8 +61890,9 @@ type InvitationType string
 
 // Possible values for InvitationType.
 const (
-	InvitationProjectMemberInvitation InvitationType = "project_member"
-	InvitationTeamMemberInvitation    InvitationType = "team_member"
+	InvitationProjectMemberInvitation  InvitationType = "project_member"
+	InvitationTeamMemberInvitation     InvitationType = "team_member"
+	InvitationUserActivationInvitation InvitationType = "user_activation"
 )
 
 // IsInvitationProjectMember reports whether Invitation is InvitationProjectMember.
@@ -60979,6 +61902,11 @@ func (s Invitation) IsInvitationProjectMember() bool {
 
 // IsInvitationTeamMember reports whether Invitation is InvitationTeamMember.
 func (s Invitation) IsInvitationTeamMember() bool { return s.Type == InvitationTeamMemberInvitation }
+
+// IsInvitationUserActivation reports whether Invitation is InvitationUserActivation.
+func (s Invitation) IsInvitationUserActivation() bool {
+	return s.Type == InvitationUserActivationInvitation
+}
 
 // SetInvitationProjectMember sets Invitation to InvitationProjectMember.
 func (s *Invitation) SetInvitationProjectMember(v InvitationProjectMember) {
@@ -61019,6 +61947,27 @@ func (s Invitation) GetInvitationTeamMember() (v InvitationTeamMember, ok bool) 
 func NewInvitationTeamMemberInvitation(v InvitationTeamMember) Invitation {
 	var s Invitation
 	s.SetInvitationTeamMember(v)
+	return s
+}
+
+// SetInvitationUserActivation sets Invitation to InvitationUserActivation.
+func (s *Invitation) SetInvitationUserActivation(v InvitationUserActivation) {
+	s.Type = InvitationUserActivationInvitation
+	s.InvitationUserActivation = v
+}
+
+// GetInvitationUserActivation returns InvitationUserActivation and true boolean if Invitation is InvitationUserActivation.
+func (s Invitation) GetInvitationUserActivation() (v InvitationUserActivation, ok bool) {
+	if !s.IsInvitationUserActivation() {
+		return v, false
+	}
+	return s.InvitationUserActivation, true
+}
+
+// NewInvitationUserActivationInvitation returns new Invitation from InvitationUserActivation.
+func NewInvitationUserActivationInvitation(v InvitationUserActivation) Invitation {
+	var s Invitation
+	s.SetInvitationUserActivation(v)
 	return s
 }
 
@@ -61525,9 +62474,10 @@ func (s *InvitationAcceptedEventDelegationType) UnmarshalText(data []byte) error
 // InvitationAcceptedPayload represents sum type.
 type InvitationAcceptedPayload struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                                   InvitationAcceptedPayloadType
-	InvitationAcceptedProjectMemberPayload InvitationAcceptedProjectMemberPayload
-	InvitationAcceptedTeamMemberPayload    InvitationAcceptedTeamMemberPayload
+	Type                                    InvitationAcceptedPayloadType
+	InvitationAcceptedProjectMemberPayload  InvitationAcceptedProjectMemberPayload
+	InvitationAcceptedTeamMemberPayload     InvitationAcceptedTeamMemberPayload
+	InvitationAcceptedUserActivationPayload InvitationAcceptedUserActivationPayload
 }
 
 // InvitationAcceptedPayloadType is oneOf type of InvitationAcceptedPayload.
@@ -61535,8 +62485,9 @@ type InvitationAcceptedPayloadType string
 
 // Possible values for InvitationAcceptedPayloadType.
 const (
-	InvitationAcceptedProjectMemberPayloadInvitationAcceptedPayload InvitationAcceptedPayloadType = "project_member"
-	InvitationAcceptedTeamMemberPayloadInvitationAcceptedPayload    InvitationAcceptedPayloadType = "team_member"
+	InvitationAcceptedProjectMemberPayloadInvitationAcceptedPayload  InvitationAcceptedPayloadType = "project_member"
+	InvitationAcceptedTeamMemberPayloadInvitationAcceptedPayload     InvitationAcceptedPayloadType = "team_member"
+	InvitationAcceptedUserActivationPayloadInvitationAcceptedPayload InvitationAcceptedPayloadType = "user_activation"
 )
 
 // IsInvitationAcceptedProjectMemberPayload reports whether InvitationAcceptedPayload is InvitationAcceptedProjectMemberPayload.
@@ -61547,6 +62498,11 @@ func (s InvitationAcceptedPayload) IsInvitationAcceptedProjectMemberPayload() bo
 // IsInvitationAcceptedTeamMemberPayload reports whether InvitationAcceptedPayload is InvitationAcceptedTeamMemberPayload.
 func (s InvitationAcceptedPayload) IsInvitationAcceptedTeamMemberPayload() bool {
 	return s.Type == InvitationAcceptedTeamMemberPayloadInvitationAcceptedPayload
+}
+
+// IsInvitationAcceptedUserActivationPayload reports whether InvitationAcceptedPayload is InvitationAcceptedUserActivationPayload.
+func (s InvitationAcceptedPayload) IsInvitationAcceptedUserActivationPayload() bool {
+	return s.Type == InvitationAcceptedUserActivationPayloadInvitationAcceptedPayload
 }
 
 // SetInvitationAcceptedProjectMemberPayload sets InvitationAcceptedPayload to InvitationAcceptedProjectMemberPayload.
@@ -61588,6 +62544,27 @@ func (s InvitationAcceptedPayload) GetInvitationAcceptedTeamMemberPayload() (v I
 func NewInvitationAcceptedTeamMemberPayloadInvitationAcceptedPayload(v InvitationAcceptedTeamMemberPayload) InvitationAcceptedPayload {
 	var s InvitationAcceptedPayload
 	s.SetInvitationAcceptedTeamMemberPayload(v)
+	return s
+}
+
+// SetInvitationAcceptedUserActivationPayload sets InvitationAcceptedPayload to InvitationAcceptedUserActivationPayload.
+func (s *InvitationAcceptedPayload) SetInvitationAcceptedUserActivationPayload(v InvitationAcceptedUserActivationPayload) {
+	s.Type = InvitationAcceptedUserActivationPayloadInvitationAcceptedPayload
+	s.InvitationAcceptedUserActivationPayload = v
+}
+
+// GetInvitationAcceptedUserActivationPayload returns InvitationAcceptedUserActivationPayload and true boolean if InvitationAcceptedPayload is InvitationAcceptedUserActivationPayload.
+func (s InvitationAcceptedPayload) GetInvitationAcceptedUserActivationPayload() (v InvitationAcceptedUserActivationPayload, ok bool) {
+	if !s.IsInvitationAcceptedUserActivationPayload() {
+		return v, false
+	}
+	return s.InvitationAcceptedUserActivationPayload, true
+}
+
+// NewInvitationAcceptedUserActivationPayloadInvitationAcceptedPayload returns new InvitationAcceptedPayload from InvitationAcceptedUserActivationPayload.
+func NewInvitationAcceptedUserActivationPayloadInvitationAcceptedPayload(v InvitationAcceptedUserActivationPayload) InvitationAcceptedPayload {
+	var s InvitationAcceptedPayload
+	s.SetInvitationAcceptedUserActivationPayload(v)
 	return s
 }
 
@@ -61757,6 +62734,56 @@ func (s *InvitationAcceptedTeamMemberPayloadType) UnmarshalText(data []byte) err
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Merged schema.
+// Ref: #
+type InvitationAcceptedUserActivationPayload struct {
+	// Shared by an invitation and every invitation that replaces it.
+	JourneyID      string                          `json:"journey_id"`
+	UserID         string                          `json:"user_id"`
+	Type           string                          `json:"type"`
+	UserActivation InvitationUserActivationPayload `json:"user_activation"`
+}
+
+// GetJourneyID returns the value of JourneyID.
+func (s *InvitationAcceptedUserActivationPayload) GetJourneyID() string {
+	return s.JourneyID
+}
+
+// GetUserID returns the value of UserID.
+func (s *InvitationAcceptedUserActivationPayload) GetUserID() string {
+	return s.UserID
+}
+
+// GetType returns the value of Type.
+func (s *InvitationAcceptedUserActivationPayload) GetType() string {
+	return s.Type
+}
+
+// GetUserActivation returns the value of UserActivation.
+func (s *InvitationAcceptedUserActivationPayload) GetUserActivation() InvitationUserActivationPayload {
+	return s.UserActivation
+}
+
+// SetJourneyID sets the value of JourneyID.
+func (s *InvitationAcceptedUserActivationPayload) SetJourneyID(val string) {
+	s.JourneyID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *InvitationAcceptedUserActivationPayload) SetUserID(val string) {
+	s.UserID = val
+}
+
+// SetType sets the value of Type.
+func (s *InvitationAcceptedUserActivationPayload) SetType(val string) {
+	s.Type = val
+}
+
+// SetUserActivation sets the value of UserActivation.
+func (s *InvitationAcceptedUserActivationPayload) SetUserActivation(val InvitationUserActivationPayload) {
+	s.UserActivation = val
 }
 
 // An `invitation.cancelled` payload for an invitation an administrator cancelled.
@@ -62957,9 +63984,10 @@ func (s *InvitationCreatedEventDelegationType) UnmarshalText(data []byte) error 
 // InvitationCreatedPayload represents sum type.
 type InvitationCreatedPayload struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                                  InvitationCreatedPayloadType
-	InvitationCreatedProjectMemberPayload InvitationCreatedProjectMemberPayload
-	InvitationCreatedTeamMemberPayload    InvitationCreatedTeamMemberPayload
+	Type                                   InvitationCreatedPayloadType
+	InvitationCreatedProjectMemberPayload  InvitationCreatedProjectMemberPayload
+	InvitationCreatedTeamMemberPayload     InvitationCreatedTeamMemberPayload
+	InvitationCreatedUserActivationPayload InvitationCreatedUserActivationPayload
 }
 
 // InvitationCreatedPayloadType is oneOf type of InvitationCreatedPayload.
@@ -62967,8 +63995,9 @@ type InvitationCreatedPayloadType string
 
 // Possible values for InvitationCreatedPayloadType.
 const (
-	InvitationCreatedProjectMemberPayloadInvitationCreatedPayload InvitationCreatedPayloadType = "project_member"
-	InvitationCreatedTeamMemberPayloadInvitationCreatedPayload    InvitationCreatedPayloadType = "team_member"
+	InvitationCreatedProjectMemberPayloadInvitationCreatedPayload  InvitationCreatedPayloadType = "project_member"
+	InvitationCreatedTeamMemberPayloadInvitationCreatedPayload     InvitationCreatedPayloadType = "team_member"
+	InvitationCreatedUserActivationPayloadInvitationCreatedPayload InvitationCreatedPayloadType = "user_activation"
 )
 
 // IsInvitationCreatedProjectMemberPayload reports whether InvitationCreatedPayload is InvitationCreatedProjectMemberPayload.
@@ -62979,6 +64008,11 @@ func (s InvitationCreatedPayload) IsInvitationCreatedProjectMemberPayload() bool
 // IsInvitationCreatedTeamMemberPayload reports whether InvitationCreatedPayload is InvitationCreatedTeamMemberPayload.
 func (s InvitationCreatedPayload) IsInvitationCreatedTeamMemberPayload() bool {
 	return s.Type == InvitationCreatedTeamMemberPayloadInvitationCreatedPayload
+}
+
+// IsInvitationCreatedUserActivationPayload reports whether InvitationCreatedPayload is InvitationCreatedUserActivationPayload.
+func (s InvitationCreatedPayload) IsInvitationCreatedUserActivationPayload() bool {
+	return s.Type == InvitationCreatedUserActivationPayloadInvitationCreatedPayload
 }
 
 // SetInvitationCreatedProjectMemberPayload sets InvitationCreatedPayload to InvitationCreatedProjectMemberPayload.
@@ -63020,6 +64054,27 @@ func (s InvitationCreatedPayload) GetInvitationCreatedTeamMemberPayload() (v Inv
 func NewInvitationCreatedTeamMemberPayloadInvitationCreatedPayload(v InvitationCreatedTeamMemberPayload) InvitationCreatedPayload {
 	var s InvitationCreatedPayload
 	s.SetInvitationCreatedTeamMemberPayload(v)
+	return s
+}
+
+// SetInvitationCreatedUserActivationPayload sets InvitationCreatedPayload to InvitationCreatedUserActivationPayload.
+func (s *InvitationCreatedPayload) SetInvitationCreatedUserActivationPayload(v InvitationCreatedUserActivationPayload) {
+	s.Type = InvitationCreatedUserActivationPayloadInvitationCreatedPayload
+	s.InvitationCreatedUserActivationPayload = v
+}
+
+// GetInvitationCreatedUserActivationPayload returns InvitationCreatedUserActivationPayload and true boolean if InvitationCreatedPayload is InvitationCreatedUserActivationPayload.
+func (s InvitationCreatedPayload) GetInvitationCreatedUserActivationPayload() (v InvitationCreatedUserActivationPayload, ok bool) {
+	if !s.IsInvitationCreatedUserActivationPayload() {
+		return v, false
+	}
+	return s.InvitationCreatedUserActivationPayload, true
+}
+
+// NewInvitationCreatedUserActivationPayloadInvitationCreatedPayload returns new InvitationCreatedPayload from InvitationCreatedUserActivationPayload.
+func NewInvitationCreatedUserActivationPayloadInvitationCreatedPayload(v InvitationCreatedUserActivationPayload) InvitationCreatedPayload {
+	var s InvitationCreatedPayload
+	s.SetInvitationCreatedUserActivationPayload(v)
 	return s
 }
 
@@ -63213,6 +64268,68 @@ func (s *InvitationCreatedTeamMemberPayloadType) UnmarshalText(data []byte) erro
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Merged schema.
+// Ref: #
+type InvitationCreatedUserActivationPayload struct {
+	// Shared by an invitation and every invitation that replaces it.
+	JourneyID string `json:"journey_id"`
+	// The invitation this one replaces, when it was created as a replacement.
+	ReplacesInvitationID OptString                       `json:"replaces_invitation_id"`
+	ExpiresAt            time.Time                       `json:"expires_at"`
+	Type                 string                          `json:"type"`
+	UserActivation       InvitationUserActivationPayload `json:"user_activation"`
+}
+
+// GetJourneyID returns the value of JourneyID.
+func (s *InvitationCreatedUserActivationPayload) GetJourneyID() string {
+	return s.JourneyID
+}
+
+// GetReplacesInvitationID returns the value of ReplacesInvitationID.
+func (s *InvitationCreatedUserActivationPayload) GetReplacesInvitationID() OptString {
+	return s.ReplacesInvitationID
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *InvitationCreatedUserActivationPayload) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetType returns the value of Type.
+func (s *InvitationCreatedUserActivationPayload) GetType() string {
+	return s.Type
+}
+
+// GetUserActivation returns the value of UserActivation.
+func (s *InvitationCreatedUserActivationPayload) GetUserActivation() InvitationUserActivationPayload {
+	return s.UserActivation
+}
+
+// SetJourneyID sets the value of JourneyID.
+func (s *InvitationCreatedUserActivationPayload) SetJourneyID(val string) {
+	s.JourneyID = val
+}
+
+// SetReplacesInvitationID sets the value of ReplacesInvitationID.
+func (s *InvitationCreatedUserActivationPayload) SetReplacesInvitationID(val OptString) {
+	s.ReplacesInvitationID = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *InvitationCreatedUserActivationPayload) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetType sets the value of Type.
+func (s *InvitationCreatedUserActivationPayload) SetType(val string) {
+	s.Type = val
+}
+
+// SetUserActivation sets the value of UserActivation.
+func (s *InvitationCreatedUserActivationPayload) SetUserActivation(val InvitationUserActivationPayload) {
+	s.UserActivation = val
 }
 
 // A related object to embed on each returned invitation.
@@ -63541,7 +64658,8 @@ func (s *InvitationLookupProjectMemberResponseType) UnmarshalText(data []byte) e
 }
 
 // Lean invitation view for the signed-in accept page. Discriminate on `type`. Unknown and finished
-// tokens answer the same opaque `404`.
+// tokens answer the same opaque `404`. `user_activation` invitations are not returned: redeem them in
+// the login flow (`inv.redeem_via_flow`).
 // Ref: #
 // InvitationLookupResponse represents sum type.
 type InvitationLookupResponse struct {
@@ -65078,6 +66196,251 @@ func (s *InvitationTokenRequest) GetToken() string {
 // SetToken sets the value of Token.
 func (s *InvitationTokenRequest) SetToken(val string) {
 	s.Token = val
+}
+
+// Merged schema.
+// Ref: #
+type InvitationUserActivation struct {
+	ID        InvitationID `json:"id"`
+	ProjectID ProjectID    `json:"project_id"`
+	// Who the administrator said the link is for. Null after accept; a decline keeps it. Cancel and
+	// replace delete the row.
+	Metadata OptNilInvitationMetadata `json:"metadata"`
+	Status   InvitationStatus         `json:"status"`
+	// The user who created the invitation. Null when a project secret created it (`created_by_type` is
+	// then `service`).
+	CreatedBy     OptNilString                                `json:"created_by"`
+	CreatedByType OptNilInvitationUserActivationCreatedByType `json:"created_by_type"`
+	// When the invitation was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When the invitation expires (72 hours after create).
+	ExpiresAt time.Time `json:"expires_at"`
+	// Correlates this invitation with its replacements. A replacement keeps the original's `journey_id`.
+	// It is a random correlation id, not a resource id.
+	JourneyID string `json:"journey_id"`
+	// The user who accepted or declined the link; `status` says which. Null while the invitation is
+	// pending or expired.
+	RespondedBy OptNilString `json:"responded_by"`
+	// When the invitation was accepted or declined. Null while it is pending or expired.
+	RespondedAt OptNilDateTime `json:"responded_at"`
+	// The user who created the invitation, resolved for display: render `display`, falling back to
+	// `identifier`, then `user_id`. Present only when `listInvitations` is called with `expand=inviter`;
+	// null when a project secret created the invitation.
+	Inviter        OptNilUserRef                   `json:"inviter"`
+	Type           string                          `json:"type"`
+	UserActivation InvitationUserActivationPayload `json:"user_activation"`
+}
+
+// GetID returns the value of ID.
+func (s *InvitationUserActivation) GetID() InvitationID {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *InvitationUserActivation) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *InvitationUserActivation) GetMetadata() OptNilInvitationMetadata {
+	return s.Metadata
+}
+
+// GetStatus returns the value of Status.
+func (s *InvitationUserActivation) GetStatus() InvitationStatus {
+	return s.Status
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *InvitationUserActivation) GetCreatedBy() OptNilString {
+	return s.CreatedBy
+}
+
+// GetCreatedByType returns the value of CreatedByType.
+func (s *InvitationUserActivation) GetCreatedByType() OptNilInvitationUserActivationCreatedByType {
+	return s.CreatedByType
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *InvitationUserActivation) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *InvitationUserActivation) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetJourneyID returns the value of JourneyID.
+func (s *InvitationUserActivation) GetJourneyID() string {
+	return s.JourneyID
+}
+
+// GetRespondedBy returns the value of RespondedBy.
+func (s *InvitationUserActivation) GetRespondedBy() OptNilString {
+	return s.RespondedBy
+}
+
+// GetRespondedAt returns the value of RespondedAt.
+func (s *InvitationUserActivation) GetRespondedAt() OptNilDateTime {
+	return s.RespondedAt
+}
+
+// GetInviter returns the value of Inviter.
+func (s *InvitationUserActivation) GetInviter() OptNilUserRef {
+	return s.Inviter
+}
+
+// GetType returns the value of Type.
+func (s *InvitationUserActivation) GetType() string {
+	return s.Type
+}
+
+// GetUserActivation returns the value of UserActivation.
+func (s *InvitationUserActivation) GetUserActivation() InvitationUserActivationPayload {
+	return s.UserActivation
+}
+
+// SetID sets the value of ID.
+func (s *InvitationUserActivation) SetID(val InvitationID) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *InvitationUserActivation) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *InvitationUserActivation) SetMetadata(val OptNilInvitationMetadata) {
+	s.Metadata = val
+}
+
+// SetStatus sets the value of Status.
+func (s *InvitationUserActivation) SetStatus(val InvitationStatus) {
+	s.Status = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *InvitationUserActivation) SetCreatedBy(val OptNilString) {
+	s.CreatedBy = val
+}
+
+// SetCreatedByType sets the value of CreatedByType.
+func (s *InvitationUserActivation) SetCreatedByType(val OptNilInvitationUserActivationCreatedByType) {
+	s.CreatedByType = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *InvitationUserActivation) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *InvitationUserActivation) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetJourneyID sets the value of JourneyID.
+func (s *InvitationUserActivation) SetJourneyID(val string) {
+	s.JourneyID = val
+}
+
+// SetRespondedBy sets the value of RespondedBy.
+func (s *InvitationUserActivation) SetRespondedBy(val OptNilString) {
+	s.RespondedBy = val
+}
+
+// SetRespondedAt sets the value of RespondedAt.
+func (s *InvitationUserActivation) SetRespondedAt(val OptNilDateTime) {
+	s.RespondedAt = val
+}
+
+// SetInviter sets the value of Inviter.
+func (s *InvitationUserActivation) SetInviter(val OptNilUserRef) {
+	s.Inviter = val
+}
+
+// SetType sets the value of Type.
+func (s *InvitationUserActivation) SetType(val string) {
+	s.Type = val
+}
+
+// SetUserActivation sets the value of UserActivation.
+func (s *InvitationUserActivation) SetUserActivation(val InvitationUserActivationPayload) {
+	s.UserActivation = val
+}
+
+type InvitationUserActivationCreatedByType string
+
+const (
+	InvitationUserActivationCreatedByTypeHuman   InvitationUserActivationCreatedByType = "human"
+	InvitationUserActivationCreatedByTypeService InvitationUserActivationCreatedByType = "service"
+	InvitationUserActivationCreatedByTypeSystem  InvitationUserActivationCreatedByType = "system"
+	InvitationUserActivationCreatedByTypeAgent   InvitationUserActivationCreatedByType = "agent"
+)
+
+// AllValues returns all InvitationUserActivationCreatedByType values.
+func (InvitationUserActivationCreatedByType) AllValues() []InvitationUserActivationCreatedByType {
+	return []InvitationUserActivationCreatedByType{
+		InvitationUserActivationCreatedByTypeHuman,
+		InvitationUserActivationCreatedByTypeService,
+		InvitationUserActivationCreatedByTypeSystem,
+		InvitationUserActivationCreatedByTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvitationUserActivationCreatedByType) MarshalText() ([]byte, error) {
+	switch s {
+	case InvitationUserActivationCreatedByTypeHuman:
+		return []byte(s), nil
+	case InvitationUserActivationCreatedByTypeService:
+		return []byte(s), nil
+	case InvitationUserActivationCreatedByTypeSystem:
+		return []byte(s), nil
+	case InvitationUserActivationCreatedByTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvitationUserActivationCreatedByType) UnmarshalText(data []byte) error {
+	switch InvitationUserActivationCreatedByType(data) {
+	case InvitationUserActivationCreatedByTypeHuman:
+		*s = InvitationUserActivationCreatedByTypeHuman
+		return nil
+	case InvitationUserActivationCreatedByTypeService:
+		*s = InvitationUserActivationCreatedByTypeService
+		return nil
+	case InvitationUserActivationCreatedByTypeSystem:
+		*s = InvitationUserActivationCreatedByTypeSystem
+		return nil
+	case InvitationUserActivationCreatedByTypeAgent:
+		*s = InvitationUserActivationCreatedByTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Type-specific input for a `user_activation` invitation: the existing user who may redeem the link to
+// set a password or passkey.
+// Ref: #
+type InvitationUserActivationPayload struct {
+	UserID UserID `json:"user_id"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *InvitationUserActivationPayload) GetUserID() UserID {
+	return s.UserID
+}
+
+// SetUserID sets the value of UserID.
+func (s *InvitationUserActivationPayload) SetUserID(val UserID) {
+	s.UserID = val
 }
 
 // Request to issue a challenge for one factor.
@@ -67759,8 +69122,9 @@ func (*ListInvitationsResponse) listInvitationsRes() {}
 type ListInvitationsType string
 
 const (
-	ListInvitationsTypeProjectMember ListInvitationsType = "project_member"
-	ListInvitationsTypeTeamMember    ListInvitationsType = "team_member"
+	ListInvitationsTypeProjectMember  ListInvitationsType = "project_member"
+	ListInvitationsTypeTeamMember     ListInvitationsType = "team_member"
+	ListInvitationsTypeUserActivation ListInvitationsType = "user_activation"
 )
 
 // AllValues returns all ListInvitationsType values.
@@ -67768,6 +69132,7 @@ func (ListInvitationsType) AllValues() []ListInvitationsType {
 	return []ListInvitationsType{
 		ListInvitationsTypeProjectMember,
 		ListInvitationsTypeTeamMember,
+		ListInvitationsTypeUserActivation,
 	}
 }
 
@@ -67777,6 +69142,8 @@ func (s ListInvitationsType) MarshalText() ([]byte, error) {
 	case ListInvitationsTypeProjectMember:
 		return []byte(s), nil
 	case ListInvitationsTypeTeamMember:
+		return []byte(s), nil
+	case ListInvitationsTypeUserActivation:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -67791,6 +69158,9 @@ func (s *ListInvitationsType) UnmarshalText(data []byte) error {
 		return nil
 	case ListInvitationsTypeTeamMember:
 		*s = ListInvitationsTypeTeamMember
+		return nil
+	case ListInvitationsTypeUserActivation:
+		*s = ListInvitationsTypeUserActivation
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -73127,6 +74497,7 @@ type LookupInvitationErrorResponse struct {
 	AuthUnauthorized      AuthUnauthorized
 	Internal              Internal
 	InvNotFound           InvNotFound
+	InvRedeemViaFlow      InvRedeemViaFlow
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
 	Unavailable           Unavailable
@@ -73142,6 +74513,7 @@ const (
 	AuthUnauthorizedLookupInvitationErrorResponse      LookupInvitationErrorResponseType = "auth.unauthorized"
 	InternalLookupInvitationErrorResponse              LookupInvitationErrorResponseType = "internal"
 	InvNotFoundLookupInvitationErrorResponse           LookupInvitationErrorResponseType = "inv.not_found"
+	InvRedeemViaFlowLookupInvitationErrorResponse      LookupInvitationErrorResponseType = "inv.redeem_via_flow"
 	NotImplementedLookupInvitationErrorResponse        LookupInvitationErrorResponseType = "not_implemented"
 	ReqInvalidLookupInvitationErrorResponse            LookupInvitationErrorResponseType = "req.invalid"
 	UnavailableLookupInvitationErrorResponse           LookupInvitationErrorResponseType = "unavailable"
@@ -73170,6 +74542,11 @@ func (s LookupInvitationErrorResponse) IsInternal() bool {
 // IsInvNotFound reports whether LookupInvitationErrorResponse is InvNotFound.
 func (s LookupInvitationErrorResponse) IsInvNotFound() bool {
 	return s.Type == InvNotFoundLookupInvitationErrorResponse
+}
+
+// IsInvRedeemViaFlow reports whether LookupInvitationErrorResponse is InvRedeemViaFlow.
+func (s LookupInvitationErrorResponse) IsInvRedeemViaFlow() bool {
+	return s.Type == InvRedeemViaFlowLookupInvitationErrorResponse
 }
 
 // IsNotImplemented reports whether LookupInvitationErrorResponse is NotImplemented.
@@ -73289,6 +74666,27 @@ func (s LookupInvitationErrorResponse) GetInvNotFound() (v InvNotFound, ok bool)
 func NewInvNotFoundLookupInvitationErrorResponse(v InvNotFound) LookupInvitationErrorResponse {
 	var s LookupInvitationErrorResponse
 	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvRedeemViaFlow sets LookupInvitationErrorResponse to InvRedeemViaFlow.
+func (s *LookupInvitationErrorResponse) SetInvRedeemViaFlow(v InvRedeemViaFlow) {
+	s.Type = InvRedeemViaFlowLookupInvitationErrorResponse
+	s.InvRedeemViaFlow = v
+}
+
+// GetInvRedeemViaFlow returns InvRedeemViaFlow and true boolean if LookupInvitationErrorResponse is InvRedeemViaFlow.
+func (s LookupInvitationErrorResponse) GetInvRedeemViaFlow() (v InvRedeemViaFlow, ok bool) {
+	if !s.IsInvRedeemViaFlow() {
+		return v, false
+	}
+	return s.InvRedeemViaFlow, true
+}
+
+// NewInvRedeemViaFlowLookupInvitationErrorResponse returns new LookupInvitationErrorResponse from InvRedeemViaFlow.
+func NewInvRedeemViaFlowLookupInvitationErrorResponse(v InvRedeemViaFlow) LookupInvitationErrorResponse {
+	var s LookupInvitationErrorResponse
+	s.SetInvRedeemViaFlow(v)
 	return s
 }
 
@@ -83365,6 +84763,98 @@ func (o OptInvInviterNotAdminDetails) Or(d InvInviterNotAdminDetails) InvInviter
 	return d
 }
 
+// NewOptInvLoginURLInvalidDetails returns new OptInvLoginURLInvalidDetails with value set to v.
+func NewOptInvLoginURLInvalidDetails(v InvLoginURLInvalidDetails) OptInvLoginURLInvalidDetails {
+	return OptInvLoginURLInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvLoginURLInvalidDetails is optional InvLoginURLInvalidDetails.
+type OptInvLoginURLInvalidDetails struct {
+	Value InvLoginURLInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptInvLoginURLInvalidDetails was set.
+func (o OptInvLoginURLInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvLoginURLInvalidDetails) Reset() {
+	var v InvLoginURLInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvLoginURLInvalidDetails) SetTo(v InvLoginURLInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvLoginURLInvalidDetails) Get() (v InvLoginURLInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvLoginURLInvalidDetails) Or(d InvLoginURLInvalidDetails) InvLoginURLInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInvLoginURLRequiredDetails returns new OptInvLoginURLRequiredDetails with value set to v.
+func NewOptInvLoginURLRequiredDetails(v InvLoginURLRequiredDetails) OptInvLoginURLRequiredDetails {
+	return OptInvLoginURLRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvLoginURLRequiredDetails is optional InvLoginURLRequiredDetails.
+type OptInvLoginURLRequiredDetails struct {
+	Value InvLoginURLRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptInvLoginURLRequiredDetails was set.
+func (o OptInvLoginURLRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvLoginURLRequiredDetails) Reset() {
+	var v InvLoginURLRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvLoginURLRequiredDetails) SetTo(v InvLoginURLRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvLoginURLRequiredDetails) Get() (v InvLoginURLRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvLoginURLRequiredDetails) Or(d InvLoginURLRequiredDetails) InvLoginURLRequiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInvNotFoundDetails returns new OptInvNotFoundDetails with value set to v.
 func NewOptInvNotFoundDetails(v InvNotFoundDetails) OptInvNotFoundDetails {
 	return OptInvNotFoundDetails{
@@ -83405,6 +84895,52 @@ func (o OptInvNotFoundDetails) Get() (v InvNotFoundDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInvNotFoundDetails) Or(d InvNotFoundDetails) InvNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInvPendingExistsDetails returns new OptInvPendingExistsDetails with value set to v.
+func NewOptInvPendingExistsDetails(v InvPendingExistsDetails) OptInvPendingExistsDetails {
+	return OptInvPendingExistsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvPendingExistsDetails is optional InvPendingExistsDetails.
+type OptInvPendingExistsDetails struct {
+	Value InvPendingExistsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptInvPendingExistsDetails was set.
+func (o OptInvPendingExistsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvPendingExistsDetails) Reset() {
+	var v InvPendingExistsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvPendingExistsDetails) SetTo(v InvPendingExistsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvPendingExistsDetails) Get() (v InvPendingExistsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvPendingExistsDetails) Or(d InvPendingExistsDetails) InvPendingExistsDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -83595,6 +85131,52 @@ func (o OptInvProjectUnclaimedDetails) Or(d InvProjectUnclaimedDetails) InvProje
 	return d
 }
 
+// NewOptInvRedeemViaFlowDetails returns new OptInvRedeemViaFlowDetails with value set to v.
+func NewOptInvRedeemViaFlowDetails(v InvRedeemViaFlowDetails) OptInvRedeemViaFlowDetails {
+	return OptInvRedeemViaFlowDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvRedeemViaFlowDetails is optional InvRedeemViaFlowDetails.
+type OptInvRedeemViaFlowDetails struct {
+	Value InvRedeemViaFlowDetails
+	Set   bool
+}
+
+// IsSet returns true if OptInvRedeemViaFlowDetails was set.
+func (o OptInvRedeemViaFlowDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvRedeemViaFlowDetails) Reset() {
+	var v InvRedeemViaFlowDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvRedeemViaFlowDetails) SetTo(v InvRedeemViaFlowDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvRedeemViaFlowDetails) Get() (v InvRedeemViaFlowDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvRedeemViaFlowDetails) Or(d InvRedeemViaFlowDetails) InvRedeemViaFlowDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInvSelfAcceptDetails returns new OptInvSelfAcceptDetails with value set to v.
 func NewOptInvSelfAcceptDetails(v InvSelfAcceptDetails) OptInvSelfAcceptDetails {
 	return OptInvSelfAcceptDetails{
@@ -83681,6 +85263,98 @@ func (o OptInvSelfRejectDetails) Get() (v InvSelfRejectDetails, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInvSelfRejectDetails) Or(d InvSelfRejectDetails) InvSelfRejectDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInvUserAlreadyActiveDetails returns new OptInvUserAlreadyActiveDetails with value set to v.
+func NewOptInvUserAlreadyActiveDetails(v InvUserAlreadyActiveDetails) OptInvUserAlreadyActiveDetails {
+	return OptInvUserAlreadyActiveDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvUserAlreadyActiveDetails is optional InvUserAlreadyActiveDetails.
+type OptInvUserAlreadyActiveDetails struct {
+	Value InvUserAlreadyActiveDetails
+	Set   bool
+}
+
+// IsSet returns true if OptInvUserAlreadyActiveDetails was set.
+func (o OptInvUserAlreadyActiveDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvUserAlreadyActiveDetails) Reset() {
+	var v InvUserAlreadyActiveDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvUserAlreadyActiveDetails) SetTo(v InvUserAlreadyActiveDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvUserAlreadyActiveDetails) Get() (v InvUserAlreadyActiveDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvUserAlreadyActiveDetails) Or(d InvUserAlreadyActiveDetails) InvUserAlreadyActiveDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInvUserNotActiveDetails returns new OptInvUserNotActiveDetails with value set to v.
+func NewOptInvUserNotActiveDetails(v InvUserNotActiveDetails) OptInvUserNotActiveDetails {
+	return OptInvUserNotActiveDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvUserNotActiveDetails is optional InvUserNotActiveDetails.
+type OptInvUserNotActiveDetails struct {
+	Value InvUserNotActiveDetails
+	Set   bool
+}
+
+// IsSet returns true if OptInvUserNotActiveDetails was set.
+func (o OptInvUserNotActiveDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvUserNotActiveDetails) Reset() {
+	var v InvUserNotActiveDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvUserNotActiveDetails) SetTo(v InvUserNotActiveDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvUserNotActiveDetails) Get() (v InvUserNotActiveDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvUserNotActiveDetails) Or(d InvUserNotActiveDetails) InvUserNotActiveDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -86259,6 +87933,74 @@ func (o OptNilCreateInvitationTeamMemberResponseCreatedByType) Or(d CreateInvita
 	return d
 }
 
+// NewOptNilCreateInvitationUserActivationResponseCreatedByType returns new OptNilCreateInvitationUserActivationResponseCreatedByType with value set to v.
+func NewOptNilCreateInvitationUserActivationResponseCreatedByType(v CreateInvitationUserActivationResponseCreatedByType) OptNilCreateInvitationUserActivationResponseCreatedByType {
+	return OptNilCreateInvitationUserActivationResponseCreatedByType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCreateInvitationUserActivationResponseCreatedByType is optional nullable CreateInvitationUserActivationResponseCreatedByType.
+type OptNilCreateInvitationUserActivationResponseCreatedByType struct {
+	Value CreateInvitationUserActivationResponseCreatedByType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCreateInvitationUserActivationResponseCreatedByType was set.
+func (o OptNilCreateInvitationUserActivationResponseCreatedByType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCreateInvitationUserActivationResponseCreatedByType) Reset() {
+	var v CreateInvitationUserActivationResponseCreatedByType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCreateInvitationUserActivationResponseCreatedByType) SetTo(v CreateInvitationUserActivationResponseCreatedByType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCreateInvitationUserActivationResponseCreatedByType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCreateInvitationUserActivationResponseCreatedByType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CreateInvitationUserActivationResponseCreatedByType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCreateInvitationUserActivationResponseCreatedByType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCreateInvitationUserActivationResponseCreatedByType) Get() (v CreateInvitationUserActivationResponseCreatedByType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCreateInvitationUserActivationResponseCreatedByType) Or(d CreateInvitationUserActivationResponseCreatedByType) CreateInvitationUserActivationResponseCreatedByType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilDateTime returns new OptNilDateTime with value set to v.
 func NewOptNilDateTime(v time.Time) OptNilDateTime {
 	return OptNilDateTime{
@@ -87885,6 +89627,74 @@ func (o OptNilInvitationTeamMemberCreatedByType) Get() (v InvitationTeamMemberCr
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilInvitationTeamMemberCreatedByType) Or(d InvitationTeamMemberCreatedByType) InvitationTeamMemberCreatedByType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilInvitationUserActivationCreatedByType returns new OptNilInvitationUserActivationCreatedByType with value set to v.
+func NewOptNilInvitationUserActivationCreatedByType(v InvitationUserActivationCreatedByType) OptNilInvitationUserActivationCreatedByType {
+	return OptNilInvitationUserActivationCreatedByType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInvitationUserActivationCreatedByType is optional nullable InvitationUserActivationCreatedByType.
+type OptNilInvitationUserActivationCreatedByType struct {
+	Value InvitationUserActivationCreatedByType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInvitationUserActivationCreatedByType was set.
+func (o OptNilInvitationUserActivationCreatedByType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInvitationUserActivationCreatedByType) Reset() {
+	var v InvitationUserActivationCreatedByType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInvitationUserActivationCreatedByType) SetTo(v InvitationUserActivationCreatedByType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInvitationUserActivationCreatedByType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInvitationUserActivationCreatedByType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v InvitationUserActivationCreatedByType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInvitationUserActivationCreatedByType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInvitationUserActivationCreatedByType) Get() (v InvitationUserActivationCreatedByType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInvitationUserActivationCreatedByType) Or(d InvitationUserActivationCreatedByType) InvitationUserActivationCreatedByType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -89993,6 +91803,74 @@ func (o OptNilTeamUpdatedEventActorType) Get() (v TeamUpdatedEventActorType, ok 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilTeamUpdatedEventActorType) Or(d TeamUpdatedEventActorType) TeamUpdatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilURI returns new OptNilURI with value set to v.
+func NewOptNilURI(v url.URL) OptNilURI {
+	return OptNilURI{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilURI is optional nullable url.URL.
+type OptNilURI struct {
+	Value url.URL
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilURI was set.
+func (o OptNilURI) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilURI) Reset() {
+	var v url.URL
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilURI) SetTo(v url.URL) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilURI) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilURI) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v url.URL
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilURI) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilURI) Get() (v url.URL, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilURI) Or(d url.URL) url.URL {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -92283,6 +94161,52 @@ func (o OptProjClaimWindowExpiredDetails) Get() (v ProjClaimWindowExpiredDetails
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProjClaimWindowExpiredDetails) Or(d ProjClaimWindowExpiredDetails) ProjClaimWindowExpiredDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProjInvitationLoginURLInvalidDetails returns new OptProjInvitationLoginURLInvalidDetails with value set to v.
+func NewOptProjInvitationLoginURLInvalidDetails(v ProjInvitationLoginURLInvalidDetails) OptProjInvitationLoginURLInvalidDetails {
+	return OptProjInvitationLoginURLInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProjInvitationLoginURLInvalidDetails is optional ProjInvitationLoginURLInvalidDetails.
+type OptProjInvitationLoginURLInvalidDetails struct {
+	Value ProjInvitationLoginURLInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptProjInvitationLoginURLInvalidDetails was set.
+func (o OptProjInvitationLoginURLInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProjInvitationLoginURLInvalidDetails) Reset() {
+	var v ProjInvitationLoginURLInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProjInvitationLoginURLInvalidDetails) SetTo(v ProjInvitationLoginURLInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProjInvitationLoginURLInvalidDetails) Get() (v ProjInvitationLoginURLInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProjInvitationLoginURLInvalidDetails) Or(d ProjInvitationLoginURLInvalidDetails) ProjInvitationLoginURLInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -100742,6 +102666,10 @@ type PatchProjectRequest struct {
 	// The method this project's passwords are hashed with. Send `null` to drop the project's own method
 	// and go back to the server default. Leave the field out to keep whatever the project has.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// Absolute URL of the app login page for `user_activation` invitation links. Send `null` to clear it.
+	// Leave the field out to keep whatever the project has. The host must match a project origin pattern,
+	// or be loopback.
+	InvitationLoginURL OptNilURI `json:"invitation_login_url"`
 }
 
 // GetName returns the value of Name.
@@ -100754,6 +102682,11 @@ func (s *PatchProjectRequest) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetInvitationLoginURL returns the value of InvitationLoginURL.
+func (s *PatchProjectRequest) GetInvitationLoginURL() OptNilURI {
+	return s.InvitationLoginURL
+}
+
 // SetName sets the value of Name.
 func (s *PatchProjectRequest) SetName(val OptNilString) {
 	s.Name = val
@@ -100762,6 +102695,11 @@ func (s *PatchProjectRequest) SetName(val OptNilString) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *PatchProjectRequest) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetInvitationLoginURL sets the value of InvitationLoginURL.
+func (s *PatchProjectRequest) SetInvitationLoginURL(val OptNilURI) {
+	s.InvitationLoginURL = val
 }
 
 // A partial update, merged into the user's current state. At least one of `schema` and `attributes`
@@ -104212,6 +106150,59 @@ func (s *ProjClaimWindowExpiredDetails) init() ProjClaimWindowExpiredDetails {
 
 // Merged schema.
 // Ref: #
+type ProjInvitationLoginURLInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptProjInvitationLoginURLInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ProjInvitationLoginURLInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ProjInvitationLoginURLInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ProjInvitationLoginURLInvalid) GetDetails() OptProjInvitationLoginURLInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ProjInvitationLoginURLInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ProjInvitationLoginURLInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ProjInvitationLoginURLInvalid) SetDetails(val OptProjInvitationLoginURLInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ProjInvitationLoginURLInvalidDetails map[string]jx.Raw
+
+func (s *ProjInvitationLoginURLInvalidDetails) init() ProjInvitationLoginURLInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type ProjLastOwner struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -105689,6 +107680,10 @@ type ProjectDetailResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// Absolute URL of the app login page used when minting `user_activation` invitation links (for example
+	// `http://localhost:3000/login`). Null until set. The link adds `purpose=invite` and puts the redeem
+	// token in the fragment.
+	InvitationLoginURL OptNilURI `json:"invitation_login_url"`
 	// The team that owns the project, which is how its members administer it. Null when no team owns the
 	// project, for example before it is claimed.
 	//
@@ -105728,6 +107723,11 @@ func (s *ProjectDetailResponse) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetInvitationLoginURL returns the value of InvitationLoginURL.
+func (s *ProjectDetailResponse) GetInvitationLoginURL() OptNilURI {
+	return s.InvitationLoginURL
+}
+
 // GetOwningTeamID returns the value of OwningTeamID.
 func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
@@ -105761,6 +107761,11 @@ func (s *ProjectDetailResponse) SetUpdatedAt(val time.Time) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetInvitationLoginURL sets the value of InvitationLoginURL.
+func (s *ProjectDetailResponse) SetInvitationLoginURL(val OptNilURI) {
+	s.InvitationLoginURL = val
 }
 
 // SetOwningTeamID sets the value of OwningTeamID.
@@ -106167,6 +108172,9 @@ type ProjectPayload struct {
 	// The password hashing algorithm the project switched to. The empty string means it was handed back to
 	// the server default. Absent when the update did not touch hashing.
 	PasswordHashAlgorithm OptString `json:"password_hash_algorithm"`
+	// The app login page used for user_activation invitation links. The empty string clears it. Absent
+	// when the update did not touch the URL.
+	InvitationLoginURL OptString `json:"invitation_login_url"`
 }
 
 // GetName returns the value of Name.
@@ -106184,6 +108192,11 @@ func (s *ProjectPayload) GetPasswordHashAlgorithm() OptString {
 	return s.PasswordHashAlgorithm
 }
 
+// GetInvitationLoginURL returns the value of InvitationLoginURL.
+func (s *ProjectPayload) GetInvitationLoginURL() OptString {
+	return s.InvitationLoginURL
+}
+
 // SetName sets the value of Name.
 func (s *ProjectPayload) SetName(val OptString) {
 	s.Name = val
@@ -106197,6 +108210,11 @@ func (s *ProjectPayload) SetOrigins(val []ProjectOrigin) {
 // SetPasswordHashAlgorithm sets the value of PasswordHashAlgorithm.
 func (s *ProjectPayload) SetPasswordHashAlgorithm(val OptString) {
 	s.PasswordHashAlgorithm = val
+}
+
+// SetInvitationLoginURL sets the value of InvitationLoginURL.
+func (s *ProjectPayload) SetInvitationLoginURL(val OptString) {
+	s.InvitationLoginURL = val
 }
 
 // The current state of a project.
@@ -106215,6 +108233,10 @@ type ProjectResponse struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	// The method this project's passwords are hashed with. Null when the project uses the server default.
 	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	// Absolute URL of the app login page used when minting `user_activation` invitation links (for example
+	// `http://localhost:3000/login`). Null until set. The link adds `purpose=invite` and puts the redeem
+	// token in the fragment.
+	InvitationLoginURL OptNilURI `json:"invitation_login_url"`
 }
 
 // GetID returns the value of ID.
@@ -106247,6 +108269,11 @@ func (s *ProjectResponse) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetInvitationLoginURL returns the value of InvitationLoginURL.
+func (s *ProjectResponse) GetInvitationLoginURL() OptNilURI {
+	return s.InvitationLoginURL
+}
+
 // SetID sets the value of ID.
 func (s *ProjectResponse) SetID(val string) {
 	s.ID = val
@@ -106275,6 +108302,11 @@ func (s *ProjectResponse) SetUpdatedAt(val time.Time) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *ProjectResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetInvitationLoginURL sets the value of InvitationLoginURL.
+func (s *ProjectResponse) SetInvitationLoginURL(val OptNilURI) {
+	s.InvitationLoginURL = val
 }
 
 // Merged schema.
@@ -113274,6 +115306,7 @@ type RejectInvitationErrorResponse struct {
 	Internal              Internal
 	InvAlreadyMember      InvAlreadyMember
 	InvNotFound           InvNotFound
+	InvRedeemViaFlow      InvRedeemViaFlow
 	InvSelfReject         InvSelfReject
 	NotImplemented        NotImplemented
 	ReqInvalid            ReqInvalid
@@ -113292,6 +115325,7 @@ const (
 	InternalRejectInvitationErrorResponse              RejectInvitationErrorResponseType = "internal"
 	InvAlreadyMemberRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "inv.already_member"
 	InvNotFoundRejectInvitationErrorResponse           RejectInvitationErrorResponseType = "inv.not_found"
+	InvRedeemViaFlowRejectInvitationErrorResponse      RejectInvitationErrorResponseType = "inv.redeem_via_flow"
 	InvSelfRejectRejectInvitationErrorResponse         RejectInvitationErrorResponseType = "inv.self_reject"
 	NotImplementedRejectInvitationErrorResponse        RejectInvitationErrorResponseType = "not_implemented"
 	ReqInvalidRejectInvitationErrorResponse            RejectInvitationErrorResponseType = "req.invalid"
@@ -113331,6 +115365,11 @@ func (s RejectInvitationErrorResponse) IsInvAlreadyMember() bool {
 // IsInvNotFound reports whether RejectInvitationErrorResponse is InvNotFound.
 func (s RejectInvitationErrorResponse) IsInvNotFound() bool {
 	return s.Type == InvNotFoundRejectInvitationErrorResponse
+}
+
+// IsInvRedeemViaFlow reports whether RejectInvitationErrorResponse is InvRedeemViaFlow.
+func (s RejectInvitationErrorResponse) IsInvRedeemViaFlow() bool {
+	return s.Type == InvRedeemViaFlowRejectInvitationErrorResponse
 }
 
 // IsInvSelfReject reports whether RejectInvitationErrorResponse is InvSelfReject.
@@ -113497,6 +115536,27 @@ func (s RejectInvitationErrorResponse) GetInvNotFound() (v InvNotFound, ok bool)
 func NewInvNotFoundRejectInvitationErrorResponse(v InvNotFound) RejectInvitationErrorResponse {
 	var s RejectInvitationErrorResponse
 	s.SetInvNotFound(v)
+	return s
+}
+
+// SetInvRedeemViaFlow sets RejectInvitationErrorResponse to InvRedeemViaFlow.
+func (s *RejectInvitationErrorResponse) SetInvRedeemViaFlow(v InvRedeemViaFlow) {
+	s.Type = InvRedeemViaFlowRejectInvitationErrorResponse
+	s.InvRedeemViaFlow = v
+}
+
+// GetInvRedeemViaFlow returns InvRedeemViaFlow and true boolean if RejectInvitationErrorResponse is InvRedeemViaFlow.
+func (s RejectInvitationErrorResponse) GetInvRedeemViaFlow() (v InvRedeemViaFlow, ok bool) {
+	if !s.IsInvRedeemViaFlow() {
+		return v, false
+	}
+	return s.InvRedeemViaFlow, true
+}
+
+// NewInvRedeemViaFlowRejectInvitationErrorResponse returns new RejectInvitationErrorResponse from InvRedeemViaFlow.
+func NewInvRedeemViaFlowRejectInvitationErrorResponse(v InvRedeemViaFlow) RejectInvitationErrorResponse {
+	var s RejectInvitationErrorResponse
+	s.SetInvRedeemViaFlow(v)
 	return s
 }
 
@@ -132522,20 +134582,21 @@ func (*UpdateProjectBadRequest) updateProjectRes() {}
 // UpdateProjectErrorResponse represents sum type.
 type UpdateProjectErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                    UpdateProjectErrorResponseType
-	AuthCsrfInvalid         AuthCsrfInvalid
-	AuthScopeInsufficient   AuthScopeInsufficient
-	AuthUnauthorized        AuthUnauthorized
-	EvtInvalid              EvtInvalid
-	Internal                Internal
-	NotImplemented          NotImplemented
-	ProjMissingID           ProjMissingID
-	ProjNameInvalid         ProjNameInvalid
-	ProjNotFound            ProjNotFound
-	ProjPasswordHashInvalid ProjPasswordHashInvalid
-	ProjPermissionDenied    ProjPermissionDenied
-	ReqInvalid              ReqInvalid
-	Unavailable             Unavailable
+	Type                          UpdateProjectErrorResponseType
+	AuthCsrfInvalid               AuthCsrfInvalid
+	AuthScopeInsufficient         AuthScopeInsufficient
+	AuthUnauthorized              AuthUnauthorized
+	EvtInvalid                    EvtInvalid
+	Internal                      Internal
+	NotImplemented                NotImplemented
+	ProjInvitationLoginURLInvalid ProjInvitationLoginURLInvalid
+	ProjMissingID                 ProjMissingID
+	ProjNameInvalid               ProjNameInvalid
+	ProjNotFound                  ProjNotFound
+	ProjPasswordHashInvalid       ProjPasswordHashInvalid
+	ProjPermissionDenied          ProjPermissionDenied
+	ReqInvalid                    ReqInvalid
+	Unavailable                   Unavailable
 }
 
 // UpdateProjectErrorResponseType is oneOf type of UpdateProjectErrorResponse.
@@ -132543,19 +134604,20 @@ type UpdateProjectErrorResponseType string
 
 // Possible values for UpdateProjectErrorResponseType.
 const (
-	AuthCsrfInvalidUpdateProjectErrorResponse         UpdateProjectErrorResponseType = "auth.csrf_invalid"
-	AuthScopeInsufficientUpdateProjectErrorResponse   UpdateProjectErrorResponseType = "auth.scope_insufficient"
-	AuthUnauthorizedUpdateProjectErrorResponse        UpdateProjectErrorResponseType = "auth.unauthorized"
-	EvtInvalidUpdateProjectErrorResponse              UpdateProjectErrorResponseType = "evt.invalid"
-	InternalUpdateProjectErrorResponse                UpdateProjectErrorResponseType = "internal"
-	NotImplementedUpdateProjectErrorResponse          UpdateProjectErrorResponseType = "not_implemented"
-	ProjMissingIDUpdateProjectErrorResponse           UpdateProjectErrorResponseType = "proj.missing_id"
-	ProjNameInvalidUpdateProjectErrorResponse         UpdateProjectErrorResponseType = "proj.name_invalid"
-	ProjNotFoundUpdateProjectErrorResponse            UpdateProjectErrorResponseType = "proj.not_found"
-	ProjPasswordHashInvalidUpdateProjectErrorResponse UpdateProjectErrorResponseType = "proj.password_hash_invalid"
-	ProjPermissionDeniedUpdateProjectErrorResponse    UpdateProjectErrorResponseType = "proj.permission_denied"
-	ReqInvalidUpdateProjectErrorResponse              UpdateProjectErrorResponseType = "req.invalid"
-	UnavailableUpdateProjectErrorResponse             UpdateProjectErrorResponseType = "unavailable"
+	AuthCsrfInvalidUpdateProjectErrorResponse               UpdateProjectErrorResponseType = "auth.csrf_invalid"
+	AuthScopeInsufficientUpdateProjectErrorResponse         UpdateProjectErrorResponseType = "auth.scope_insufficient"
+	AuthUnauthorizedUpdateProjectErrorResponse              UpdateProjectErrorResponseType = "auth.unauthorized"
+	EvtInvalidUpdateProjectErrorResponse                    UpdateProjectErrorResponseType = "evt.invalid"
+	InternalUpdateProjectErrorResponse                      UpdateProjectErrorResponseType = "internal"
+	NotImplementedUpdateProjectErrorResponse                UpdateProjectErrorResponseType = "not_implemented"
+	ProjInvitationLoginURLInvalidUpdateProjectErrorResponse UpdateProjectErrorResponseType = "proj.invitation_login_url_invalid"
+	ProjMissingIDUpdateProjectErrorResponse                 UpdateProjectErrorResponseType = "proj.missing_id"
+	ProjNameInvalidUpdateProjectErrorResponse               UpdateProjectErrorResponseType = "proj.name_invalid"
+	ProjNotFoundUpdateProjectErrorResponse                  UpdateProjectErrorResponseType = "proj.not_found"
+	ProjPasswordHashInvalidUpdateProjectErrorResponse       UpdateProjectErrorResponseType = "proj.password_hash_invalid"
+	ProjPermissionDeniedUpdateProjectErrorResponse          UpdateProjectErrorResponseType = "proj.permission_denied"
+	ReqInvalidUpdateProjectErrorResponse                    UpdateProjectErrorResponseType = "req.invalid"
+	UnavailableUpdateProjectErrorResponse                   UpdateProjectErrorResponseType = "unavailable"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateProjectErrorResponse is AuthCsrfInvalid.
@@ -132586,6 +134648,11 @@ func (s UpdateProjectErrorResponse) IsInternal() bool {
 // IsNotImplemented reports whether UpdateProjectErrorResponse is NotImplemented.
 func (s UpdateProjectErrorResponse) IsNotImplemented() bool {
 	return s.Type == NotImplementedUpdateProjectErrorResponse
+}
+
+// IsProjInvitationLoginURLInvalid reports whether UpdateProjectErrorResponse is ProjInvitationLoginURLInvalid.
+func (s UpdateProjectErrorResponse) IsProjInvitationLoginURLInvalid() bool {
+	return s.Type == ProjInvitationLoginURLInvalidUpdateProjectErrorResponse
 }
 
 // IsProjMissingID reports whether UpdateProjectErrorResponse is ProjMissingID.
@@ -132746,6 +134813,27 @@ func (s UpdateProjectErrorResponse) GetNotImplemented() (v NotImplemented, ok bo
 func NewNotImplementedUpdateProjectErrorResponse(v NotImplemented) UpdateProjectErrorResponse {
 	var s UpdateProjectErrorResponse
 	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjInvitationLoginURLInvalid sets UpdateProjectErrorResponse to ProjInvitationLoginURLInvalid.
+func (s *UpdateProjectErrorResponse) SetProjInvitationLoginURLInvalid(v ProjInvitationLoginURLInvalid) {
+	s.Type = ProjInvitationLoginURLInvalidUpdateProjectErrorResponse
+	s.ProjInvitationLoginURLInvalid = v
+}
+
+// GetProjInvitationLoginURLInvalid returns ProjInvitationLoginURLInvalid and true boolean if UpdateProjectErrorResponse is ProjInvitationLoginURLInvalid.
+func (s UpdateProjectErrorResponse) GetProjInvitationLoginURLInvalid() (v ProjInvitationLoginURLInvalid, ok bool) {
+	if !s.IsProjInvitationLoginURLInvalid() {
+		return v, false
+	}
+	return s.ProjInvitationLoginURLInvalid, true
+}
+
+// NewProjInvitationLoginURLInvalidUpdateProjectErrorResponse returns new UpdateProjectErrorResponse from ProjInvitationLoginURLInvalid.
+func NewProjInvitationLoginURLInvalidUpdateProjectErrorResponse(v ProjInvitationLoginURLInvalid) UpdateProjectErrorResponse {
+	var s UpdateProjectErrorResponse
+	s.SetProjInvitationLoginURLInvalid(v)
 	return s
 }
 
