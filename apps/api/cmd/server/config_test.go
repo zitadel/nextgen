@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -107,6 +108,26 @@ func TestPlatformConfigValidate(t *testing.T) {
 		require.ErrorContains(t, err, "platform.operators needs a platform project")
 	})
 
+	t.Run("a root account names a user of the platform project", func(t *testing.T) {
+		t.Parallel()
+		c := PlatformConfig{BootstrapProject: true, RootUserID: "user_platformadmin"}
+		require.NoError(t, c.Validate())
+		assert.Equal(t, domain.RootAccount{ProjectID: domain.PlatformProjectID, UserID: "user_platformadmin"}, c.RootAccount())
+		assert.Equal(t, domain.RootAccount{}, PlatformConfig{BootstrapProject: true}.RootAccount(), "none configured")
+		assert.Equal(t, []string{"user_ops", "user_platformadmin"},
+			PlatformConfig{BootstrapProject: true, Operators: []string{"user_ops"}, RootUserID: "user_platformadmin"}.Admins(),
+			"configuration makes the root account a platform admin")
+		assert.Equal(t, []string{"user_platformadmin"},
+			PlatformConfig{BootstrapProject: true, Operators: []string{"user_platformadmin"}, RootUserID: "user_platformadmin"}.Admins(), "once")
+
+		err := PlatformConfig{RootUserID: "user_platformadmin"}.Validate()
+		require.ErrorContains(t, err, "platform.root_user_id needs a platform project")
+		for _, id := range []string{"team_ops", "ffo@zitadel.com", " user_platformadmin"} {
+			err := PlatformConfig{BootstrapProject: true, RootUserID: id}.Validate()
+			require.ErrorContains(t, err, "platform.root_user_id", "%q", id)
+		}
+	})
+
 	t.Run("an operator that is not a user id errors", func(t *testing.T) {
 		t.Parallel()
 		for _, id := range []string{"team_ops", "ffo@zitadel.com", " user_platformadmin", ""} {
@@ -182,6 +203,8 @@ func TestServerConfigValidate(t *testing.T) {
 		// The hosted cloud serves the console apart from the server, so its
 		// origins are checked with the embedded console off.
 		{name: "a console origin with no scheme errors", cfg: ServerConfig{ConsoleOrigins: []string{"console.example.com"}}, wantKey: "server.console_origins"},
+		{name: "trusted proxy hops validate", cfg: ServerConfig{TrustedProxyHops: 2}},
+		{name: "negative trusted proxy hops error", cfg: ServerConfig{TrustedProxyHops: -1}, wantKey: "server.trusted_proxy_hops"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

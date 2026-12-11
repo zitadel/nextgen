@@ -58,13 +58,28 @@ post:
           schema:
             $ref: ../../components/flows/flow-definition-response.yaml
     '400':
+      $ref: errors/publishFlowDefinition-bad-request.yaml
       description: The request is invalid, for example because required fields are missing or a step configuration is invalid.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/publishFlowDefinition-forbidden.yaml
+    '404':
+      $ref: errors/publishFlowDefinition-not-found.yaml
+    '409':
+      $ref: errors/publishFlowDefinition-conflict.yaml
+    '500':
+      $ref: errors/publishFlowDefinition-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: publishFlowDefinition-error-response.yaml
 
 get:
   operationId: listFlowDefinitions
@@ -140,10 +155,23 @@ get:
           schema:
             $ref: ../../components/flows/flow-definition-list-response.yaml
     '400':
+      $ref: errors/listFlowDefinitions-bad-request.yaml
       description: A query parameter or the page token is invalid.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/listFlowDefinitions-forbidden.yaml
+    '404':
+      $ref: errors/listFlowDefinitions-not-found.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: listFlowDefinitions-error-response.yaml
