@@ -48,6 +48,34 @@ account, no build and no deploy. What it leaves open:
 `main` answers these, at the cost of a release engine and a CLI that also
 scaffolds apps, runs the local server and wraps resources.
 
+### Why a person needs more than an agent's answer
+
+Each gap above has the same reply: ask the agent. The agent can describe the
+login config, list what changed and say what a change would do. That is not
+enough, for reasons that do not depend on how good the agent is:
+
+- **An answer is not a state.** A reply is made for one question, by a model,
+  and is gone when the conversation ends. Two people who ask get two
+  wordings and cannot point at the same thing. A file is the same for
+  everyone who opens it, today and in a year.
+- **Review needs something that holds still.** To approve a change, a person
+  compares before with after and leaves a record of what they approved. A
+  diff in a pull request is that. A summary by the agent that made the
+  change is the author describing its own work.
+- **A person cannot ask about what they do not know to ask.** A directory of
+  files, or a list, shows the thing nobody expected. A conversation answers
+  the question that was put.
+- **Sign-in is security configuration, and a person answers for it.** Whoever
+  is responsible has to be able to check it without trusting a paraphrase:
+  which providers are allowed, how long a session lasts, what a password
+  must be.
+- **A team agrees on what it can all see.** A change one person made in a
+  conversation with their agent is invisible to the rest until it is live.
+
+None of this takes anything from the agent. It stays the fastest way to make
+a change, and it makes the change by editing the same files. The files are
+how people check, agree and remember.
+
 ## Decision
 
 ### 1. The server model is the MVP's, unchanged
