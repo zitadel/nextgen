@@ -70,6 +70,7 @@ Core nouns used across the API. Full endpoint map in [`api/resource-map.md`](api
 | **app_group** | A bundle of related apps that share a role/grant container. **LOCKED rename** from today's "project" (the authz container — not the tenant). |
 | **idp** | External identity provider the project federates **to**. Zitadel acts as OIDC/SAML client downstream. |
 | **user** | See §1. Identity inside a project. |
+| **destination** | A project's own resource that sends its events to the customer's systems: a `webhook` (signed `POST`s, verified with `verifyEvents`) or an `otlp` endpoint, at least once and in order, retried with backoff and paused after 24 hours of failure (`createDestination`, `dst_…`). See [agent-authority §6](api/agent-authority.md#6-destinations). Distinct from an operator's **sink** ([ADR 049](../adrs/049-events-api-retention-export.md)), which the server's configuration sets and which stays for the platform; never call a destination a sink or a webhook endpoint. |
 | **session** | Durable post-auth container, carries verified factors and every currently satisfied `assurance_levels[]` value. Produced by a completed auth_attempt. Detail in [`flowengine/session-api.md`](flowengine/session-api.md). |
 | **grant** | Explicit access record binding a principal to a permission/relation at a scope (user ↔ app, team ↔ project, member ↔ role, or a raw permission/relation assignment). Long-form in [ADR 032](../adrs/032-permission-catalogs.md). |
 | **role** | Named permission bundle inside an app_group. |

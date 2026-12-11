@@ -22,6 +22,10 @@
 > **Amendment (2026-11-10):** §4's gate lets platform operators read every
 > project, and §3's deployment sinks ship every project, claimed or not. See
 > [the amendment](#amendment-2026-11-10-platform-operators-see-every-project).
+>
+> **Amendment (2026-12-11):** the project-scoped sinks §3 and the 2026-11-10
+> amendment anticipate are called **destinations**. See
+> [the amendment](#amendment-2026-12-11-a-projects-own-sink-is-a-destination).
 
 ## Context
 
@@ -577,3 +581,19 @@ not, and the deployment's sinks ship them.
 - Each shipper tick now reads a cursor and a page for every project and sink,
   unclaimed projects included. A project's retained history ships from the
   start (§3), without waiting for the claim.
+
+---
+
+## Amendment (2026-12-11): a project's own sink is a destination
+
+§3's sinks are set in the server's configuration and belong to the
+deployment's operators. The project-scoped sinks the 2026-11-10 amendment
+anticipates are a project's own resource, created through the API, and they
+get their own name so the two are never confused.
+
+**Decision.** A project's own export is a **destination**
+(`createDestination`, `dst_…`): a `webhook` or an `otlp` endpoint the
+project's admin creates and deletes, described in
+[agent-authority §6](../design/api/agent-authority.md#6-destinations).
+"Sink" keeps meaning the operator's configured export of §3, which stays for
+the platform. The [glossary](../design/glossary.md) defines both.
