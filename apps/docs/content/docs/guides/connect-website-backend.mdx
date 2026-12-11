@@ -141,7 +141,7 @@ Use the login/issuer origin in place of `http://localhost:3000`. A compact answe
   "authorization_endpoint": "http://localhost:3000/__nextgen/oauth/<project-id>/authorize",
   "token_endpoint": "<zitadel-url>/oauth/<project-id>/token",
   "jwks_uri": "<zitadel-url>/oauth/<project-id>/jwks",
-  "scopes_supported": ["offline_access"],
+  "scopes_supported": ["offline_access", "profile", "email", "address", "phone"],
   "response_types_supported": ["code"],
   "response_modes_supported": ["query"],
   "grant_types_supported": ["authorization_code", "refresh_token"],
@@ -182,7 +182,23 @@ To ask Zitadel instead, send the access token from your own code exchange to
 the metadata's `userinfo_endpoint` as `Authorization: Bearer <access-token>`.
 It answers `{"sub": "<user-id>"}`. Userinfo takes the token of any client of
 the project, so do not use it to vet tokens other clients send you; check
-their `aud` as above. It releases no other claim yet.
+their `aud` as above.
+
+To get the user's name or email address as well, add `scope=profile email`
+to the authorize request. The token response then names the scopes it was
+granted in `scope`. Userinfo answers each claim of those scopes that the user
+has a value for:
+
+```json
+{"sub": "<user-id>", "given_name": "Ada", "family_name": "Lovelace", "email": "ada@example.com"}
+```
+
+The `address` and `phone` scopes work the same way. A claim is a named piece
+of user data. Userinfo takes it from the user property whose `x-claim`
+annotation names it in your user schema, for example
+`"givenName": {"type": "string", "x-claim": "given_name"}`. A property
+without `x-claim` is never released. Userinfo releases only the standard
+claims of OpenID Connect Core §5.4, and never `email_verified`.
 
 Userinfo answers `401` with `invalid_token` once the token is no longer
 valid. That happens when the token expires, 5 minutes after it was issued.

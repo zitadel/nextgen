@@ -48,20 +48,15 @@ func TestOAuthToken(t *testing.T) {
 		verifier    = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 	)
 
-	// issue starts a sign-in at the authorization endpoint, with PKCE when
-	// pkce is set, and gives the stored request a code for a new user.
-	issue := func(t *testing.T, pkce bool) (code, userID string) {
+	// codeFor starts a sign-in at the authorization endpoint for web, with
+	// the parameters in query beside its own, and gives the stored request a
+	// code for userID.
+	codeFor := func(t *testing.T, query url.Values, userID string) string {
 		t.Helper()
-		query := url.Values{
-			"client_id":     {web.ClientID},
-			"redirect_uri":  {redirectURI},
-			"response_type": {"code"},
-			"state":         {"xyz"},
-		}
-		if pkce {
-			query.Set("code_challenge", oidc.NewSHACodeChallenge(verifier))
-			query.Set("code_challenge_method", "S256")
-		}
+		query.Set("client_id", web.ClientID)
+		query.Set("redirect_uri", redirectURI)
+		query.Set("response_type", "code")
+		query.Set("state", "xyz")
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.EnsureTestServer(t).URL+"/oauth/"+project.ID+"/authorize?"+query.Encode(), nil)
 		require.NoError(t, err)
 		for k, v := range forwarded(t, oauthAppOrigin, "") {
@@ -75,11 +70,22 @@ func TestOAuthToken(t *testing.T) {
 		location, err := resp.Location()
 		require.NoError(t, err)
 
-		userID = harness.CreateUserWithTeam(t, project.ID)
 		session := harness.CreateActiveSession(t, project.ID, userID)
-		code, err = requests.IssueCode(t.Context(), project.ID, location.Query().Get("auth_request"), userID, session.ID, nil)
+		code, err := requests.IssueCode(t.Context(), project.ID, location.Query().Get("auth_request"), userID, session.ID, nil)
 		require.NoError(t, err)
-		return code, userID
+		return code
+	}
+	// issue starts a sign-in at the authorization endpoint, with PKCE when
+	// pkce is set, and gives the stored request a code for a new user.
+	issue := func(t *testing.T, pkce bool) (code, userID string) {
+		t.Helper()
+		query := url.Values{}
+		if pkce {
+			query.Set("code_challenge", oidc.NewSHACodeChallenge(verifier))
+			query.Set("code_challenge_method", "S256")
+		}
+		userID = harness.CreateUserWithTeam(t, project.ID)
+		return codeFor(t, query, userID), userID
 	}
 	// exchange posts form to the token endpoint, as the client's backend
 	// does, with HTTP Basic authentication when basic is set. The client is
@@ -181,6 +187,130 @@ func TestOAuthToken(t *testing.T) {
 		require.Equal(t, http.StatusOK, resp.StatusCode, body)
 		assert.Equal(t, map[string]any{"sub": userID}, body)
 	})
+
+	// A user of a schema whose x-claim names a claim of every scope that
+	// releases claims, email_verified, which nothing verified, and
+	// department, which is no standard claim. nickname names none.
+	claimingSchema := harness.CreateUserSchema(t, project, `{
+		"title": "ClaimingUser",
+		"metaSchema": "`+helpers.BuiltinSchemaBaseURL+`/user-schema.json",
+		"kind": "user-schema",
+		"objectType": "claiming-user",
+		"type": "object",
+		"x-auth-methods": {"password": {"enabled": false}, "passkey": {"enabled": true}},
+		"properties": {
+			"email":         {"type": "string", "format": "email", "x-claim": "email"},
+			"emailVerified": {"type": "boolean", "x-claim": "email_verified"},
+			"givenName":     {"type": "string", "x-claim": "given_name"},
+			"familyName":    {"type": "string", "x-claim": "family_name"},
+			"nickname":      {"type": "string"},
+			"phone":         {"type": "string", "x-claim": "phone_number"},
+			"department":    {"type": "string", "x-claim": "department"},
+			"home": {
+				"type": "object",
+				"x-claim": "address",
+				"properties": {"street_address": {"type": "string"}, "locality": {"type": "string"}}
+			}
+		}
+	}`)
+	// claimingUser creates a user of claimingSchema with a value for each
+	// of its properties.
+	claimingUser := func(t *testing.T) (userID, email string) {
+		t.Helper()
+		email = helpers.RandString(8) + "@example.com"
+		var attributes domain.CreateAttributes
+		for key, value := range map[domain.AttributeKey]any{
+			"email":               email,
+			"emailVerified":       true,
+			"givenName":           "Ada",
+			"familyName":          "Lovelace",
+			"nickname":            "ada",
+			"phone":               "+41 44 000 00 00",
+			"department":          "Research",
+			"home.street_address": "1 Analytical Way",
+			"home.locality":       "London",
+		} {
+			attribute, err := domain.NewCreateAttribute(key, value, domain.AttributeUniquenessUnspecified)
+			require.NoError(t, err)
+			attributes = append(attributes, *attribute)
+		}
+		userID = "user_" + helpers.RandString(8)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:  project.ID,
+			SchemaURL:  claimingSchema,
+			ID:         userID,
+			Attributes: attributes,
+		}))
+		return userID, email
+	}
+
+	// The token carries the standard scopes the request named, and userinfo
+	// releases their claims from the user's schema (ADR 082 §6): no
+	// email_verified, no claim the schema invents, and nothing from a scope
+	// the token does not carry or a schema without x-claim. openid waits for
+	// the ID token.
+	for _, tc := range []struct {
+		name string
+		// defaultSchema signs in a user of the default schema, which
+		// annotates no property, rather than of claimingSchema.
+		defaultSchema bool
+		scope         string
+		wantScope     any
+		wantClaims    func(userID, email string) map[string]any
+	}{
+		{
+			name:      "profile and email",
+			scope:     "openid profile email",
+			wantScope: "profile email",
+			wantClaims: func(userID, email string) map[string]any {
+				return map[string]any{"sub": userID, "given_name": "Ada", "family_name": "Lovelace", "email": email}
+			},
+		},
+		{
+			name:      "address and phone",
+			scope:     "address phone",
+			wantScope: "address phone",
+			wantClaims: func(userID, _ string) map[string]any {
+				return map[string]any{
+					"sub":          userID,
+					"phone_number": "+41 44 000 00 00",
+					"address":      map[string]any{"street_address": "1 Analytical Way", "locality": "London"},
+				}
+			},
+		},
+		{
+			name:       "no scope that releases claims",
+			scope:      "openid",
+			wantClaims: func(userID, _ string) map[string]any { return map[string]any{"sub": userID} },
+		},
+		{
+			name:          "a schema without x-claim",
+			defaultSchema: true,
+			scope:         "profile email",
+			wantScope:     "profile email",
+			wantClaims:    func(userID, _ string) map[string]any { return map[string]any{"sub": userID} },
+		},
+	} {
+		t.Run("userinfo for "+tc.name, func(t *testing.T) {
+			var userID, email string
+			if tc.defaultSchema {
+				userID = harness.CreateUserWithTeam(t, project.ID)
+			} else {
+				userID, email = claimingUser(t)
+			}
+			code := codeFor(t, url.Values{"scope": {tc.scope}}, userID)
+			resp, body := exchange(t, url.Values{"code": {code}, "redirect_uri": {redirectURI}}, true, web.Secret)
+			require.Equal(t, http.StatusOK, resp.StatusCode, body)
+			assert.Equal(t, tc.wantScope, body["scope"])
+			token, ok := body["access_token"].(string)
+			require.True(t, ok, body)
+
+			resp, body = userinfo(t, token)
+
+			require.Equal(t, http.StatusOK, resp.StatusCode, body)
+			assert.Equal(t, tc.wantClaims(userID, email), body)
+		})
+	}
 
 	t.Run("a wrong secret is refused without using up the code", func(t *testing.T) {
 		code, _ := issue(t, false)

@@ -308,6 +308,8 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			assert.Equal(t, "token_1", got.TokenID)
 			assert.Equal(t, []string{"user.read", "team.read"}, got.Scopes)
 			assert.Equal(t, []string{"https://zitadel.example/api/v1"}, got.Audience)
+			require.NotNil(t, got.User, "the active user it read, for userinfo to release claims from")
+			assert.Equal(t, user, got.User.ID)
 
 			session := got.SessionToken()
 			require.NoError(t, domain.ValidateSessionToken(session))

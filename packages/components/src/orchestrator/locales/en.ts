@@ -116,7 +116,7 @@ export const en: Record<string, string> = {
   // is `consent.scope.<scope>`, and its group's name `consent.group.<group>`;
   // without one the scope or the group itself is shown. Each API defines its
   // own scopes, so their lines come from the app that asks for consent to it
-  // (its `locales`), not from here.
+  // (its `locales`), not from here; the standard scopes' lines are here.
   // ═══════════════════════════════════════════════════════════════════════════
   "consent.title": "Authorize {client}",
   "consent.description":
@@ -137,6 +137,10 @@ export const en: Record<string, string> = {
   "consent.required": "Tick at least one permission to allow, or deny.",
   "consent.offline_hint": "Untick it to sign in again each time access runs out.",
   "consent.scope.offline_access": "Stay connected until your session ends",
+  "consent.scope.profile": "Your name and profile details",
+  "consent.scope.email": "Your email address",
+  "consent.scope.address": "Your postal address",
+  "consent.scope.phone": "Your phone number",
   "consent.action.accept": "Allow",
   "consent.action.deny": "Deny",
   // Shown when the sign-in page was opened for an OAuth request that has

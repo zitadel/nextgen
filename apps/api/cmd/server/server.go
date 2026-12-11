@@ -700,6 +700,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			AccessTokens: func(projectID, issuer string) service.AccessTokenVerifier {
 				return service.NewAccessTokenVerifier(keyService, serviceDBPool, projectID, issuer)
 			},
+			UserSchemas: schemaService,
 			SigningKeys: keyService,
 			JWKSMaxAge:  cfg.OAuth.JWKSMaxAge,
 			// The platform project's login is the Console's sign-in page.

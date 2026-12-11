@@ -83,9 +83,10 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		return nil, noMetadata()
 	}
 	// offline_access is listed because a client asks for it only when it is
-	// (it is what gives a grant its refresh token), and an issuer's API
-	// scopes because some clients ask for exactly this list.
-	scopes := []string{oidc.ScopeOfflineAccess}
+	// (it is what gives a grant its refresh token), the standard scopes that
+	// release claims from userinfo, and an issuer's API scopes because some
+	// clients ask for exactly this list. openid waits for the ID token.
+	scopes := append([]string{oidc.ScopeOfflineAccess}, domain.ClaimScopes...)
 	if issuer.Platform && m.platformAPI != nil {
 		defined, err := m.platformAPI.Scopes()
 		if err != nil {

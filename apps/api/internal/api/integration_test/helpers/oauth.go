@@ -52,6 +52,7 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			AccessTokens: func(projectID, issuer string) service.AccessTokenVerifier {
 				return service.NewAccessTokenVerifier(keys, db, projectID, issuer)
 			},
+			UserSchemas: h.EnsureSchemaService(t),
 			SigningKeys: h.EnsureKeyService(t),
 			JWKSMaxAge:  5 * time.Minute,
 		})

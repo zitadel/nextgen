@@ -14,7 +14,7 @@ What matters here is the contract: which schema annotations exist, how the flow 
 | `writeOnly: true` | Field | Read API | Reserved for a value that may be written but is never returned. Nothing enforces it yet — responses currently include write-only properties |
 | `x-audit: true` | Field | Audit emitter | Field value may appear in audit event payloads (allowlist; deny-by-default) |
 | `x-unique: "<scope>"` | Field | Flow Engine | Server validates uniqueness on form submit at the given scope (`project` or `team`); a non-empty scope also marks the field as an identifier used for user resolution |
-| `x-claim: "claims.email"` | Field | Flow Engine | Outbound only: the claim Zitadel emits for this property. Earlier drafts read it as inbound auto-population; that job belongs to IdP connections' `claim_mapping` ([`1-resource-model.md`](../idp/1-resource-model.md#claim-mapping)) |
+| `x-claim: "email"` | Field | OAuth server | Outbound only: the bare name of the claim Zitadel releases for this property. Userinfo releases a standard claim under the scope that has it ([ADR 082 §6](../../adrs/082-oauth-and-oidc-server.md#6-claims)). Earlier drafts read it as inbound auto-population; that job belongs to IdP connections' `claim_mapping` ([`1-resource-model.md`](../idp/1-resource-model.md#claim-mapping)) |
 | `x-auth-methods` | Schema | Policy Engine | Which auth methods this user type supports (narrows what policy can require) |
 
 `writeOnly` is native JSON Schema, so the dialect does not declare it; the `x-*`
@@ -70,7 +70,7 @@ The following is an example user schema showing the annotations that the flow en
       "format": "email",
       "title": "Email address",
       "x-unique": "project",
-      "x-claim": "claims.email",
+      "x-claim": "email",
       "x-audit": true
     },
     "phone": {
@@ -82,14 +82,14 @@ The following is an example user schema showing the annotations that the flow en
       "title": "First name",
       "minLength": 1,
       "maxLength": 200,
-      "x-claim": "claims.given_name"
+      "x-claim": "given_name"
     },
     "family_name": {
       "type": "string",
       "title": "Last name",
       "minLength": 1,
       "maxLength": 200,
-      "x-claim": "claims.family_name"
+      "x-claim": "family_name"
     },
     "address": {
       "type": "object",

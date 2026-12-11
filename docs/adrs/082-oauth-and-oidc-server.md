@@ -125,6 +125,24 @@
 > issuer and refuses the token once OAuth is off there or its client is
 > gone. The RFC 8414 metadata names `userinfo_endpoint`;
 > `openid-configuration` still answers 404.
+>
+> **Amended 2026-12-10** (§2, §5, §6, §8): the standard scopes are granted
+> and their claims released from userinfo before step 3. The scopes that
+> release claims are `profile`, `email`, `address` and `phone`. A request
+> without `resource` is granted those it names, and a refresh keeps them; a
+> request for an API is not, since userinfo refuses its token. `openid` is
+> not granted, and userinfo does not require it, until the ID token ships
+> in step 3. A claim comes from the property whose `x-claim` names it, in
+> the schema revision the user was written under, and is released under the
+> scope [OpenID Connect Core §5.4](https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims)
+> assigns it: a non-empty string, a number for `updated_at`, and for
+> `address` an object of the members §5.1.1 names. A value of another type
+> is left out, never sent as null. `email_verified` and
+> `phone_number_verified` are never released, since a property holds no
+> verification state. An `x-claim` that names no standard claim releases
+> nothing until scope claim rules (§6, layer 2) ship. The metadata lists the
+> four scopes in `scopes_supported`, and the consent step shows them as
+> reading the person's data.
 
 ## TL;DR
 
@@ -230,12 +248,15 @@ writes. Each path has one writer: a declared resource is read-only outside
 [Recommended sequence](#recommended-sequence)), the server is an OAuth server
 only:
 
-- It issues no ID token, and userinfo answers `sub` alone (amendment of
-  2026-12-08). `/.well-known/openid-configuration` stays reserved
+- It issues no ID token. Userinfo answers `sub` and the claims of the
+  standard scopes the token carries (amendments of 2026-12-08 and
+  2026-12-10). `/.well-known/openid-configuration` stays reserved
   (ADR 081 §7) and answers 404, while `/.well-known/oauth-authorization-server`
   ([RFC 8414](https://www.rfc-editor.org/rfc/rfc8414)) answers from step 2.
-- `openid` is not in `scopes_supported`. A standard scope the server does not
-  serve yet is ignored. The token response returns the granted `scope`
+- `openid` is not in `scopes_supported`, and a request that names it is not
+  granted it. The standard scopes that release claims are granted to a
+  request without `resource` (amendment of 2026-12-10); a request for an API
+  is not granted them. The token response returns the granted `scope`
   ([RFC 6749 §3.3](https://www.rfc-editor.org/rfc/rfc6749#section-3.3)) once
   the server grants one. Until then it grants none, and the response has no
   `scope` member, because RFC 6749 cannot express an empty scope. An
@@ -405,7 +426,8 @@ layers:
    ([`user-property.json`](../../apps/api/api/openapi/endpoints/schemas/user-property.json)),
    beside `x-identifier` and `x-unique`, and the default schema gains them
    (`givenName` → `given_name`, and so on). Each scope the token carries
-   releases its claims (OpenID Connect Core §5.4).
+   releases its claims (OpenID Connect Core §5.4); userinfo releases them
+   before step 3 (amendment of 2026-12-10).
 2. **Claim rules** add claims for a scope or an API, from a user property or
    a constant: a scope's rules in the project's OAuth settings (§12), an
    API's in its entry of the application's document (§5).

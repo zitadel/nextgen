@@ -35,7 +35,10 @@ type Config struct {
 	// AccessTokens verifies the access tokens userinfo is called with. Nil,
 	// userinfo is not served.
 	AccessTokens AccessTokenVerifiers
-	SigningKeys  SigningKeys
+	// UserSchemas reads the user schemas whose x-claim annotations userinfo
+	// releases claims by. Userinfo needs it beside AccessTokens.
+	UserSchemas UserSchemaReader
+	SigningKeys SigningKeys
 	// JWKSMaxAge is how long a verifier may cache a project's JWKS: the
 	// propagation window of ADR 039 §1.
 	JWKSMaxAge time.Duration
@@ -79,6 +82,7 @@ type opServer struct {
 	authRequests    AuthRequestStore
 	refreshTokens   RefreshStore
 	accessTokens    AccessTokenVerifiers
+	userSchemas     UserSchemaReader
 	// platformIssuer is the `iss` of the platform project's tokens; empty
 	// without a public base.
 	platformIssuer string
@@ -121,6 +125,7 @@ func New(cfg Config) *Handlers {
 		authRequests:    cfg.AuthRequests,
 		refreshTokens:   cfg.RefreshTokens,
 		accessTokens:    cfg.AccessTokens,
+		userSchemas:     cfg.UserSchemas,
 		platformIssuer:  platformIssuer,
 		signingKeys:     cfg.SigningKeys,
 		jwksMaxAge:      cfg.JWKSMaxAge,

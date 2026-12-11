@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -25,10 +26,17 @@ const invalidToken = "invalid_token"
 // issuers.
 type AccessTokenVerifiers func(projectID, issuer string) service.AccessTokenVerifier
 
-// UserInfo answers who an access token was issued for: `sub`, and no other
-// claim, since the server releases none from the user schema yet.
-// TODO(ADR 082 step 3): require `openid`, and release the claims of the
-// token's scopes, once the server grants them.
+// UserSchemaReader reads one of a project's schemas by its id: the revision
+// a user was written under ([domain.User.SchemaURL]). teamID is unused.
+type UserSchemaReader interface {
+	GetSchema(ctx context.Context, projectID, teamID, schemaID string) (*domain.JSONSchema, error)
+}
+
+// UserInfo answers who an access token was issued for: `sub`, and the
+// standard claims the token's scopes release from the user's schema
+// (ADR 082 §6, [domain.StandardClaims]). The claims come from the schema
+// revision the user was written under, as the user's values do.
+// TODO(ADR 082 step 3): require `openid` once the server issues ID tokens.
 //
 // The token is one an issuer of the tenant's project signed without a
 // `resource`, so its audience is its client (ADR 082 §5). A token for an
@@ -123,5 +131,18 @@ func (s opServer) UserInfo(ctx context.Context, r *op.Request[oidc.UserInfoReque
 	if err != nil {
 		return nil, refused(err)
 	}
-	return op.NewResponse(&oidc.UserInfo{Subject: token.UserID}), nil
+	info := &oidc.UserInfo{Subject: token.UserID}
+	// A token without a scope that releases claims needs no schema.
+	if !slices.ContainsFunc(token.Scopes, func(scope string) bool { return slices.Contains(domain.ClaimScopes, scope) }) {
+		return op.NewResponse(info), nil
+	}
+	schema, err := s.userSchemas.GetSchema(ctx, projectID, "", token.User.SchemaURL)
+	switch {
+	case errors.Is(err, domain.ErrUnavailable()):
+		return nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+	case err != nil:
+		return nil, op.NewStatusError(oidc.ErrServerError().WithParent(fmt.Errorf("the user's schema: %w", err)), http.StatusInternalServerError)
+	}
+	info.Claims = domain.StandardClaims(schema.Schema, token.User.Attributes, token.Scopes)
+	return op.NewResponse(info), nil
 }

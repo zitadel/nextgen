@@ -52,6 +52,9 @@ type AccessToken struct {
 	// Session is the session the token was issued in while it is active. It
 	// is nil for a token from a grant whose session has ended.
 	Session *domain.Session
+	// User is the token's subject as the verifier read it: active, with all
+	// its attributes.
+	User *domain.User
 }
 
 // SessionToken is the token of the session the access token was issued in,
@@ -177,11 +180,14 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 
 	revocation := metrics.RevocationError
 	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
-	var session *domain.Session
+	var (
+		session *domain.Session
+		user    *domain.User
+	)
 	if claims.GrantID != "" {
-		session, err = v.grantSession(ctx, claims, now)
+		session, user, err = v.grantSession(ctx, claims, now)
 	} else {
-		session, err = v.session(ctx, claims, now)
+		session, user, err = v.session(ctx, claims, now)
 	}
 	// err is checked first: building the sentinel captures a stack where
 	// stack traces are on, and a valid token must not pay for one (ADR 030).
@@ -204,76 +210,77 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 		Scopes:    strings.Fields(claims.Scope),
 		GrantID:   claims.GrantID,
 		Session:   session,
+		User:      user,
 	}, nil
 }
 
 // session checks the session a token issued without a grant names: it ends
 // the token when it ends. Its user must be active too, since deactivating a
-// user ends none of their sessions.
-func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, error) {
+// user ends none of their sessions. It returns the session and the user.
+func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, *domain.User, error) {
 	stmts := v.db.Statements()
 	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)
 	if err != nil && errors.Is(err, domain.ErrSessionNotFound()) {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's session")
+		return nil, nil, verifierFault(err, "failed to read the token's session")
 	}
 	if !sessionLasts(session, claims.Subject, now) {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
 	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's user")
+		return nil, nil, verifierFault(err, "failed to read the token's user")
 	}
 	if user == nil {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
-	return session, nil
+	return session, user, nil
 }
 
 // grantSession checks the grant a token names: it still stands, is the
 // token's, has not expired, and its user is active (ADR 082, amendment of
 // 2026-12-03). The session the token was issued in ends nothing; it is
 // returned while it is active, so the token stands in it as before, and nil
-// once it has ended.
-func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, error) {
+// once it has ended. The user is returned beside it.
+func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, *domain.User, error) {
 	stmts := v.db.Statements()
 	grant, err := stmts.GetRefreshGrant(ctx, v.projectID, claims.GrantID)
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's grant")
+		return nil, nil, verifierFault(err, "failed to read the token's grant")
 	}
 	if grant.UserID != claims.Subject || grant.ClientID != claims.ClientID || grant.SessionID != claims.SessionID ||
 		!now.Before(grant.ExpiresAt) {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
 	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's user")
+		return nil, nil, verifierFault(err, "failed to read the token's user")
 	}
 	if user == nil {
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)
 	if err != nil && errors.Is(err, domain.ErrSessionNotFound()) {
-		return nil, nil
+		return nil, user, nil
 	}
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, nil
+		return nil, user, nil
 	}
 	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's session")
+		return nil, nil, verifierFault(err, "failed to read the token's session")
 	}
 	if !sessionLasts(session, claims.Subject, now) {
-		return nil, nil
+		return nil, user, nil
 	}
-	return session, nil
+	return session, user, nil
 }
 
 // sessionLasts reports whether session is an active session of userID at now.
