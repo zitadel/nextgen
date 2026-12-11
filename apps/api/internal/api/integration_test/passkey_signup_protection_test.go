@@ -99,8 +99,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 
 	missing, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)
-	require.IsType(t, &api.SubmitFlowStepErrorResponseStatusCode{}, missing, helpers.MustMarshal(t, missing))
-	require.Equal(t, 403, missing.(*api.SubmitFlowStepErrorResponseStatusCode).StatusCode)
+	require.IsType(t, &api.SubmitFlowStepForbidden{}, missing, helpers.MustMarshal(t, missing))
 	users := harness.EnsureUserFixture(t)
 	_, err = users.GetByID(t.Context(), project.ID, attestOpts.UserID)
 	require.ErrorAs(t, err, new(*database.NoRowFoundError), "a refused proof creates no user")

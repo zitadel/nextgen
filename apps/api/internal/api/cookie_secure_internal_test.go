@@ -32,7 +32,7 @@ func TestCookieSecureFromContext(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			if tc.origin != "" {
-				ctx = context.WithValue(ctx, requestHostKey{}, tc.origin)
+				ctx = context.WithValue(ctx, requestHostKey{}, vouchedHost(tc.origin))
 			}
 			if got := cookieSecureFromContext(ctx); got != tc.secure {
 				t.Fatalf("cookieSecureFromContext(%q) = %v, want %v", tc.origin, got, tc.secure)
@@ -70,8 +70,8 @@ func TestIsLoopbackHost(t *testing.T) {
 func TestFlowSetCookie_SecureFollowsScheme(t *testing.T) {
 	t.Parallel()
 
-	httpCtx := context.WithValue(context.Background(), requestHostKey{}, "http://localhost:3000")
-	httpsCtx := context.WithValue(context.Background(), requestHostKey{}, "https://app.example.com")
+	httpCtx := context.WithValue(context.Background(), requestHostKey{}, vouchedHost("http://localhost:3000"))
+	httpsCtx := context.WithValue(context.Background(), requestHostKey{}, vouchedHost("https://app.example.com"))
 
 	httpCookie, err := http.ParseSetCookie(flowSetCookie(httpCtx, "flow_1", "payload", false))
 	if err != nil {
@@ -113,7 +113,7 @@ func TestSessionCookie_NameAndSecureFollowScheme(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.origin, func(t *testing.T) {
 			t.Parallel()
-			ctx := context.WithValue(context.Background(), requestHostKey{}, tc.origin)
+			ctx := context.WithValue(context.Background(), requestHostKey{}, vouchedHost(tc.origin))
 			for kind, setCookie := range map[string]string{
 				"set":     sessionCookie(ctx, "tok", 60),
 				"cleared": deleteSessionCookie(ctx),
@@ -306,17 +306,21 @@ func TestWithRequestHostMiddleware_ForwardedLists(t *testing.T) {
 	req.Header.Set("X-Forwarded-Host", "app.example.com, lb.internal")
 
 	var got string
+	var vouched bool
 	WithRequestHostMiddleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		got, _ = requestOriginFromContext(r.Context())
+		got, vouched, _ = claimedOriginFromContext(r.Context())
 	})).ServeHTTP(httptest.NewRecorder(), req)
 
 	assert.Equal(t, "https://app.example.com", got)
+	// Past a load balancer any caller names its own forwarded host, so one
+	// that neither repeats Host nor names a configured origin is a claim.
+	assert.False(t, vouched)
 }
 
 func TestCookies_HaveNoComma(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.WithValue(context.Background(), requestHostKey{}, "https://app.example.com")
+	ctx := context.WithValue(context.Background(), requestHostKey{}, vouchedHost("https://app.example.com"))
 	for name, cookie := range map[string]string{
 		"flow":          flowSetCookie(ctx, "flow_1", "payload", false),
 		"flow cleared":  flowSetCookie(ctx, "flow_1", "", true),
@@ -326,4 +330,10 @@ func TestCookies_HaveNoComma(t *testing.T) {
 	} {
 		assert.NotContains(t, cookie, ",", "%s cookie", name)
 	}
+}
+
+// vouchedHost is what WithRequestHostMiddleware stores for a request at
+// origin with no forwarded host, or one the server vouches for.
+func vouchedHost(origin string) requestHost {
+	return requestHost{claimed: origin, vouched: true}
 }

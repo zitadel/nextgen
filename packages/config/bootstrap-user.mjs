@@ -20,7 +20,9 @@ export function bootstrapUserDocument({
   // passlib's adapted base64: `+` becomes `.` and padding is dropped.
   const ab64 = (bytes) => bytes.toString("base64").replace(/=+$/, "").replaceAll("+", ".");
   return {
-    header: { project_id, team_id, schema_url, id: user_id },
+    // Without a team the header names none: the server's import adds the
+    // user to no team.
+    header: { project_id, ...(team_id === undefined ? {} : { team_id }), schema_url, id: user_id },
     attributes: {
       username: email,
       email,

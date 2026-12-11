@@ -235,6 +235,22 @@ post:
                     handle: default
                     revision_id: oauthset_01KWHG3M5QZ27F0N9WD3P2E4YM
     '400':
+      x-zitadel-error-codes:
+        - app.field_immutable
+        - app.invalid
+        - evt.invalid
+        - flowdef.invalid
+        - idp.field_immutable
+        - pol.invalid
+        - rel.invalid
+        - rel.revision_unpinnable
+        - rel.unresolved_reference
+        - req.invalid
+        - sch.fetch_denied
+        - sch.fetch_downgrade
+        - sch.fetch_timeout
+        - sch.fetch_too_large
+        - sch.fetch_too_many_redirects
       description: |
         The bundle cannot build a release. A bundle whose resources fail
         validation answers `rel.invalid` with every failing resource in
@@ -267,5 +283,23 @@ post:
                       message: 'flow definition: invalid'
                       details:
                         details: no purposes defined
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/buildRelease-forbidden.yaml
+    '404':
+      $ref: errors/buildRelease-not-found.yaml
+    '409':
+      $ref: errors/buildRelease-conflict.yaml
+    '500':
+      $ref: errors/buildRelease-internal-server-error.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: buildRelease-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
