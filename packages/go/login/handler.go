@@ -201,6 +201,7 @@ func (h *handler) finish(w http.ResponseWriter, r *http.Request, flow *Flow, res
 	// turn it into a cookie that dies with the browser.
 	if name := h.flowCookieName(res.ID); flow.Cookie != "" && flow.Cookie != browserCookie(r, name) {
 		h.setFlowCookie(w, name, flow.Cookie, flow.CookieMaxAge)
+		h.expireSurplusFlowCookies(w, r, name)
 	}
 	if to := optURL(res.Step.RedirectURL); to != "" {
 		http.Redirect(w, r, to, http.StatusSeeOther)
@@ -244,11 +245,11 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	// often it is sent: answer in kind, and keep it out of the error log,
 	// which anyone could otherwise fill one malformed POST at a time.
 	if e, ok := errors.AsType[*APIError](err); ok && ClientError(err) {
-		h.log.InfoContext(r.Context(), "login: request refused", "err", err, "path", r.URL.Path)
+		h.log.InfoContext(r.Context(), "login: request refused", "err", err, "route", r.Pattern)
 		http.Error(w, h.texts.Errors("", string(e.Code))[0], e.Status)
 		return
 	}
-	h.log.ErrorContext(r.Context(), "login: request failed", "err", err, "path", r.URL.Path)
+	h.log.ErrorContext(r.Context(), "login: request failed", "err", err, "route", r.Pattern)
 	http.Error(w, h.texts.Text("error.sign_in_server.title")+" "+h.texts.Text("error.sign_in_server.body"), http.StatusBadGateway)
 }
 
@@ -266,6 +267,29 @@ func browserCookie(r *http.Request, name string) string {
 		return c.Value
 	}
 	return ""
+}
+
+// maxFlowCookies is how many flow cookies one browser may hold, as the API
+// caps them (maxFlowCookies in its flow_cookie.go). The API cannot hold the
+// line here: it is told about one flow cookie per request, and only the
+// first Set-Cookie of its answer reaches the driver, so its deletions would
+// not arrive. The host counts them instead.
+const maxFlowCookies = 3
+
+// expireSurplusFlowCookies clears the oldest flow cookies the browser holds,
+// so that adding keep leaves it with no more than the cap. A browser sends
+// its cookies oldest first (RFC 6265 §5.4), and re-sealing one keeps its
+// age, so the oldest is the flow that started first.
+func (h *handler) expireSurplusFlowCookies(w http.ResponseWriter, r *http.Request, keep string) {
+	var held []string
+	for _, c := range r.Cookies() {
+		if strings.HasPrefix(c.Name, h.cookiePrefix+flowCookiePrefix) && c.Name != keep {
+			held = append(held, c.Name)
+		}
+	}
+	for _, name := range held[:max(len(held)+1-maxFlowCookies, 0)] {
+		h.setFlowCookie(w, name, "", 0)
+	}
 }
 
 // setFlowCookie hands the browser its copy of the flow cookie, expiring

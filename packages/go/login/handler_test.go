@@ -258,3 +258,25 @@ func TestHandlerTerminalWithoutHandoff(t *testing.T) {
 	assert.Less(t, cookiesByName(res)[FlowCookieName("flow_1")].MaxAge, 0)
 	assert.Nil(t, cookiesByName(res)["zitadel_session_proj_1"])
 }
+
+func TestHandlerCapsTheFlowCookiesABrowserHolds(t *testing.T) {
+	app := newApp(t, testConfig(newFakeAPI(t).URL))
+
+	// The browser arrives holding the cap already, oldest first, and starts
+	// one more flow. The API cannot cap them from here, so the host does.
+	req, err := http.NewRequest(http.MethodGet, app.URL+"/login/", nil)
+	require.NoError(t, err)
+	for _, id := range []string{"old_1", "old_2", "old_3"} {
+		req.AddCookie(&http.Cookie{Name: FlowCookieName(id), Value: "sealed"})
+	}
+	res, err := app.client.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, res.Body.Close())
+
+	set := cookiesByName(res)
+	assert.Equal(t, "sealed-1", set[FlowCookieName("flow_1")].Value, "the new flow's cookie is set")
+	require.Contains(t, set, FlowCookieName("old_1"), "the oldest is expired to make room")
+	assert.Negative(t, set[FlowCookieName("old_1")].MaxAge)
+	assert.NotContains(t, set, FlowCookieName("old_2"), "the rest are left alone")
+	assert.NotContains(t, set, FlowCookieName("old_3"))
+}
