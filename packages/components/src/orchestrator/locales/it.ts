@@ -269,7 +269,7 @@ export const it: Locale = {
   "error.outcome_unhandled": "Non è stato possibile proseguire questo passaggio. Riprova.",
   "error.sign_in_first": "Accedi prima al tuo account.",
   "error.unmet_authentication_requirements":
-    "Per continuare serve un'ulteriore verifica. Usa un altro metodo, oppure la tua passkey con PIN o controllo biometrico.",
+    "Per continuare serve un'ulteriore verifica. Usa un altro metodo, oppure una passkey con PIN o controllo biometrico.",
   "error.signup_check_failed": "Non è stato possibile creare il tuo account. Riprova.",
   "error.signup_rate_limited": "Troppi tentativi. Attendi un minuto e riprova.",
   "error.signup_secure_connection":
