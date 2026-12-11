@@ -5,7 +5,7 @@
 > **Epic:** Enterprise SSO
 > ([#3354](https://github.com/zitadel/nextgen/issues/3354)), design ticket
 > [#3408](https://github.com/zitadel/nextgen/issues/3408)  
-> **Decisions:** [ADR 098](../../adrs/098-team-connections.md). This page
+> **Decisions:** [ADR 101](../../adrs/101-team-connections.md). This page
 > explains the model and the reasons. The ADR holds the rules. If the two
 > disagree, the ADR is right.
 
@@ -88,7 +88,7 @@ in from Acme's page.
 [ADR 081](../../adrs/081-customer-hosted-login-and-oidc-provider.md) §11
 already describes the mechanism: the engine adds the connections of the
 request's Team to a step. It leaves the connection and the field on the step
-to the IdP design. ADR 098 decides both.
+to the IdP design. ADR 101 decides both.
 
 ## How it is configured
 
@@ -336,17 +336,17 @@ lifecycle table lists "JIT provisioning" as a typical source of a team-owned
 user. [ADR 060](../../adrs/060-session-team-lifecycle-join.md) reads this as
 covering that tenant's SSO too. A sign-up through a team connection is such a
 case, and it still gives a self-owned user. The server has no way today to
-make a Team the owner of a user, and ADR 098 does not add one. This is why
-ADR 098 amends ADR 024.
+make a Team the owner of a user, and ADR 101 does not add one. This is why
+ADR 101 amends ADR 024.
 
 Self-owned means that the Team does not own the user's lifecycle.
 Deactivating the Team does not deactivate the user. "Directory" in the quote
 is the company's user directory, such as Entra ID or Okta. Through SCIM, a
 directory creates and removes users in an app by itself. The server has no
-SCIM today, and ADR 098 changes nothing about that case.
+SCIM today, and ADR 101 changes nothing about that case.
 
 This is also one more way to a membership, next to the two that ADR 094 §7
-lists. This is why ADR 098 amends ADR 094 §7.
+lists. This is why ADR 101 amends ADR 094 §7.
 
 ## Who can join a Team
 
@@ -642,7 +642,7 @@ For the people who build the stories. Paths are relative to `apps/api`.
 
 ## What changes in the other notes
 
-- Each IdP note has an amendment banner that points to ADR 098 and to this
+- Each IdP note has an amendment banner that points to ADR 101 and to this
   page.
 - Small changes were made where a note said the opposite: the `enabled` row
   and the "imperative runtime disable" open point of
@@ -671,7 +671,7 @@ it.
 
 ## Open Points
 
-[ADR 098](../../adrs/098-team-connections.md#open-questions) holds the open
+[ADR 101](../../adrs/101-team-connections.md#open-questions) holds the open
 questions. In short:
 
 - **Runtime switch-off:** how to switch a connection off at once, without a
@@ -694,7 +694,7 @@ questions. In short:
 - [`README.md`](README.md) and areas
   [1](1-resource-model.md), [2](2-auth-method-selection.md),
   [3](3-social-login-flow.md) and [4](4-cli-provider-setup.md)
-- [ADR 098](../../adrs/098-team-connections.md) (the decisions, the open
+- [ADR 101](../../adrs/101-team-connections.md) (the decisions, the open
   questions and the rejected alternatives)
 - [Glossary](../glossary.md) (team connection, team context)
 - [ADR 081](../../adrs/081-customer-hosted-login-and-oidc-provider.md) §11
