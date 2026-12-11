@@ -4,6 +4,7 @@ import "./features/invitations/capture-token";
 import { RouterProvider } from "@tanstack/react-router";
 import ReactDOM, { type Root } from "react-dom/client";
 
+import { watchActions } from "./analytics/actions";
 import { watchPageViews } from "./analytics/page-views";
 import { watchProjectSelection } from "./analytics/project-selection";
 import { RuntimeUnavailable } from "./components/runtime-unavailable";
@@ -15,6 +16,7 @@ const router = createAppRouter();
 // (Console ADR 0008).
 watchPageViews(router);
 watchProjectSelection(router);
+watchActions(router);
 
 /** Drop stale MSW service workers from when the console embedded the orchestrator. */
 async function clearStaleServiceWorkers(): Promise<void> {

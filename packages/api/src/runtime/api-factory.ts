@@ -93,8 +93,12 @@ export type ZitadelApiHooks = Readonly<{
    * before the caller sees it. A paged function reads its cursor from the
    * page as the server sent it, and its items from what this returns under
    * the same field. Left out, responses are returned as they came.
+   *
+   * `operation` is the function that was answered, such as `deleteUser`, as a
+   * client's `onRequest` names it: with the spec's operation table it says
+   * what the server just did, for a log or a count of changes made.
    */
-  onResponse?: (body: unknown) => unknown;
+  onResponse?: (body: unknown, operation: string) => unknown;
   /**
    * Applied to every failure of a call: the request's, `onResponse`'s, and a
    * paged function's own. It throws what the caller sees. Left out, failures
@@ -120,7 +124,8 @@ export type ZitadelApiHooks = Readonly<{
  * for await (const deployment of api.listDeployments.items({ project_id })) { … }
  */
 export function createZitadelApi(client: ZitadelClient, hooks: ZitadelApiHooks = {}): ZitadelApi {
-  const respond = (body: unknown) => (hooks.onResponse ? hooks.onResponse(body) : body);
+  const respondTo = (operation: string) => (body: unknown) =>
+    hooks.onResponse ? hooks.onResponse(body, operation) : body;
   const fail = (error: unknown): never => {
     hooks.onError?.(error);
     throw error;
@@ -133,6 +138,7 @@ export function createZitadelApi(client: ZitadelClient, hooks: ZitadelApiHooks =
       continue;
     }
     const operation = value as (...args: unknown[]) => Promise<unknown>;
+    const respond = respondTo(name);
     const send = (...args: unknown[]) => operation(...args);
     const call = (...args: unknown[]) => {
       const result = operation(client, ...args);

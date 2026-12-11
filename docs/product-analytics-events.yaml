@@ -453,7 +453,9 @@ properties:
       acceptance (ADR 086 §9). Never the token, the link or the invitation id.
   operation:
     type: string
-    description: The `operationId` `zitadel api` called, never a path, an id or a field.
+    description: >-
+      An API operation's `operationId`, never a path, an id or a field: the
+      one `zitadel api` called, or the one the Console's change was made with.
   is_paginated:
     type: boolean
     description: Whether `zitadel api` followed pagination.
@@ -703,6 +705,18 @@ components:
           up to the root's own screens sends nothing. Sent like `viewed_page`.
         destinations: [mixpanel]
         properties: [page, environment, user_hash, distinct_id, $insert_id, $screen_width, $screen_height]
+      completed_action:
+        status: emitted
+        plan: "#2233"
+        trigger: >-
+          The API confirmed a change made from the Console: any operation that
+          is not read-only in the API's operation table, such as `createUser`,
+          `updateTeam`, `deleteUser`, `createDeployment` or `rollbackDeployment`.
+          A read sends nothing, and neither does a call the server refused.
+          `page` and `view` are the page it was made on. Sent like
+          `viewed_page`, from the API client, so no screen has code for it.
+        destinations: [mixpanel]
+        properties: [operation, page, view, environment, user_hash, distinct_id, $insert_id, $screen_width, $screen_height]
       clicked_create_button:
         status: planned
         plan: "#2233"
