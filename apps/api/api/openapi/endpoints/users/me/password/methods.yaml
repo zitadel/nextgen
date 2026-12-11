@@ -38,18 +38,29 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
+      $ref: errors/getMyPasswordState-forbidden.yaml
       description: |
         `sess.project_mismatch`: the session or the token belongs to a
         different project than `project_id`.
 
         `auth.scope_insufficient`: the token was not issued with `user.read`.
         Ask the person for it.
+    '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
+    '404':
+      $ref: errors/getMyPasswordState-not-found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: getMyPasswordState-error-response.yaml
 put:
   operationId: updateMyPassword
   x-zitadel-self: true
@@ -106,44 +117,28 @@ put:
   responses:
     '204':
       description: The password was changed.
-    '400':
-      description: |
-        The request was not valid, the current password is wrong
-        (`user.password_invalid`), or the new password breaks the password
-        policy (`user.password_policy_violation`).
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
-    '403':
-      description: The session belongs to a different project than `project_id`.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
-    '429':
-      description: |
-        The server is hashing as many passwords as it allows right now.
-        Nothing was changed; retry after the number of seconds in the
-        `Retry-After` header.
-      headers:
-        Retry-After:
-          $ref: ../../../../components/headers/retry-after.yaml
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/schemas/too-many-requests.yaml
     '500':
-      description: Something went wrong on the server. This was not your fault.
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: errors/updateMyPassword-bad-request.yaml
+    '403':
+      $ref: errors/updateMyPassword-forbidden.yaml
+    '404':
+      $ref: errors/updateMyPassword-not-found.yaml
+    '409':
+      $ref: errors/updateMyPassword-conflict.yaml
+    '429':
+      $ref: errors/updateMyPassword-too-many-requests.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: updateMyPassword-error-response.yaml
