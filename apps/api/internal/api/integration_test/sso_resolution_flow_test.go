@@ -307,8 +307,8 @@ func TestSSOResolutionSubmitAfterHandoffReturns409(t *testing.T) {
 		}),
 	}, api.SubmitFlowStepParams{FlowID: flow.id})
 	require.NoError(t, err)
-	require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
-	assert.Equal(t, "flow.restart_required", string(resp.(*api.ErrorDetails).Code))
+	require.IsType(t, &api.SubmitFlowStepConflict{}, resp, helpers.MustMarshal(t, resp))
+	assert.Equal(t, "flow.restart_required", string(resp.(*api.SubmitFlowStepConflict).Type))
 }
 
 func TestSSOResolutionLaterRevisionResolvesSameLink(t *testing.T) {

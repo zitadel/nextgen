@@ -239,6 +239,6 @@ func TestProjectMembers(t *testing.T) {
 		require.NoError(t, err)
 		notFound, ok := resp.(*api.ListProjectMembersNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrProjectNotFound().Code), notFound.Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrProjectNotFound().Code), api.ErrorCode(notFound.Type))
 	})
 }

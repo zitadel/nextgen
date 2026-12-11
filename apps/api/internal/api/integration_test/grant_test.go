@@ -379,8 +379,8 @@ func TestGrantCreateLocators(t *testing.T) {
 		require.NoError(t, err)
 		bad, ok := resp.(*api.CreateGrantBadRequest)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("grant.invalid"), bad.Code)
-		assert.Equal(t, "you cannot grant access to yourself", bad.Message)
+		assert.Equal(t, api.ErrorCode("grant.invalid"), api.ErrorCode(bad.Type))
+		assert.Equal(t, "you cannot grant access to yourself", bad.GrantInvalid.Message)
 	})
 
 	// A hit and a miss, each repeated, are the whole existence oracle: the
@@ -415,8 +415,8 @@ func TestGrantCreateLocators(t *testing.T) {
 		require.NoError(t, err)
 		bad, ok := resp.(*api.CreateGrantBadRequest)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("grant.invalid"), bad.Code)
-		assert.Equal(t, "you cannot grant access to yourself", bad.Message)
+		assert.Equal(t, api.ErrorCode("grant.invalid"), api.ErrorCode(bad.Type))
+		assert.Equal(t, "you cannot grant access to yourself", bad.GrantInvalid.Message)
 	})
 
 	t.Run("unknown user_id is principal not found", func(t *testing.T) {
@@ -449,7 +449,7 @@ func TestGrantCreateLocators(t *testing.T) {
 		require.NoError(t, err)
 		bad, ok := resp.(*api.CreateGrantBadRequest)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("grant.invalid"), bad.Code)
+		assert.Equal(t, api.ErrorCode("grant.invalid"), api.ErrorCode(bad.Type))
 	})
 
 	t.Run("extra user locator field is req.invalid", func(t *testing.T) {
@@ -689,7 +689,7 @@ func TestGrantQuery(t *testing.T) {
 		require.NoError(t, err)
 		resp, err := anon.QueryGrants(t.Context(), &api.QueryGrantsRequest{}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.QueryGrantsUnauthorized{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.UnauthorizedResponse{}, resp, helpers.MustMarshal(t, resp))
 	})
 
 	t.Run("403 without operator project.write", func(t *testing.T) {
@@ -699,7 +699,7 @@ func TestGrantQuery(t *testing.T) {
 		resp, err := denied.QueryGrants(t.Context(), &api.QueryGrantsRequest{}, params)
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryGrantsForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("grant.permission_denied"), resp.(*api.QueryGrantsForbidden).Code)
+		assert.Equal(t, api.ErrorCode("grant.permission_denied"), api.ErrorCode(resp.(*api.QueryGrantsForbidden).Type))
 	})
 }
 
@@ -859,14 +859,14 @@ func TestGrantQueryExpand(t *testing.T) {
 		resp, err := denied.QueryGrants(t.Context(), &api.QueryGrantsRequest{Expand: expandPrincipal}, params)
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryGrantsForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("grant.permission_denied"), resp.(*api.QueryGrantsForbidden).Code)
+		assert.Equal(t, api.ErrorCode("grant.permission_denied"), api.ErrorCode(resp.(*api.QueryGrantsForbidden).Type))
 	})
 
 	t.Run("project secret expand is 403", func(t *testing.T) {
 		resp, err := client.QueryGrants(t.Context(), &api.QueryGrantsRequest{Expand: expandPrincipal}, params)
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryGrantsForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("user.permission_denied"), resp.(*api.QueryGrantsForbidden).Code)
+		assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(resp.(*api.QueryGrantsForbidden).Type))
 
 		getResp, err := client.GetGrant(t.Context(), api.GetGrantParams{
 			GrantID:   userGrant.ID,
@@ -875,7 +875,7 @@ func TestGrantQueryExpand(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetGrantForbidden{}, getResp, helpers.MustMarshal(t, getResp))
-		assert.Equal(t, api.ErrorCode("user.permission_denied"), getResp.(*api.GetGrantForbidden).Code)
+		assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(getResp.(*api.GetGrantForbidden).Type))
 	})
 
 	t.Run("GET expand inlines extras", func(t *testing.T) {
@@ -908,15 +908,14 @@ func assertGrantNotFound(t *testing.T, resp any) {
 	t.Helper()
 	switch v := resp.(type) {
 	case *api.CreateGrantNotFound:
-		assert.Equal(t, api.ErrorCode("grant.not_found"), v.Code)
+		assert.Equal(t, api.ErrorCode("grant.not_found"), api.ErrorCode(v.Type))
 	case *api.GetGrantNotFound:
-		assert.Equal(t, api.ErrorCode("grant.not_found"), v.Code)
+		assert.Equal(t, api.ErrorCode("grant.not_found"), api.ErrorCode(v.Type))
 	case *api.DeleteGrantNotFound:
-		assert.Equal(t, api.ErrorCode("grant.not_found"), v.Code)
-	case *api.QueryGrantsErrorResponseStatusCode:
-		assert.Equal(t, http.StatusNotFound, v.StatusCode)
-		require.True(t, v.Response.IsGrantNotFound(), helpers.MustMarshal(t, resp))
-		assert.Equal(t, "grant.not_found", v.Response.GrantNotFound.Code)
+		assert.Equal(t, api.ErrorCode("grant.not_found"), api.ErrorCode(v.Type))
+	case *api.QueryGrantsNotFound:
+		require.True(t, v.IsGrantNotFound(), helpers.MustMarshal(t, resp))
+		assert.Equal(t, "grant.not_found", v.GrantNotFound.Code)
 	default:
 		t.Fatalf("want grant.not_found, got %T %s", resp, helpers.MustMarshal(t, resp))
 	}
@@ -945,14 +944,14 @@ func assertGrantPrincipalNotFound(t *testing.T, resp any) {
 	t.Helper()
 	nf, ok := resp.(*api.CreateGrantNotFound)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
-	assert.Equal(t, api.ErrorCode("grant.principal_not_found"), nf.Code)
+	assert.Equal(t, api.ErrorCode("grant.principal_not_found"), api.ErrorCode(nf.Type))
 }
 
 func assertGrantAlreadyExists(t *testing.T, resp any) {
 	t.Helper()
 	conflict, ok := resp.(*api.CreateGrantConflict)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
-	assert.Equal(t, api.ErrorCode("grant.already_exists"), conflict.Code)
+	assert.Equal(t, api.ErrorCode("grant.already_exists"), api.ErrorCode(conflict.Type))
 }
 
 func TestGrantSessionCaller(t *testing.T) {
@@ -1005,7 +1004,7 @@ func TestGrantSessionCaller(t *testing.T) {
 	}, queryParams)
 	require.NoError(t, err)
 	require.IsType(t, &api.QueryGrantsForbidden{}, expandResp, helpers.MustMarshal(t, expandResp))
-	assert.Equal(t, api.ErrorCode("user.permission_denied"), expandResp.(*api.QueryGrantsForbidden).Code)
+	assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(expandResp.(*api.QueryGrantsForbidden).Type))
 
 	delResp, err := client.DeleteGrant(t.Context(), api.DeleteGrantParams{
 		GrantID:   created.ID,
@@ -1031,7 +1030,7 @@ func TestGrantSessionCaller(t *testing.T) {
 		require.NoError(t, err)
 		forbidden, ok := resp.(*api.CreateGrantForbidden)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode(domain.ErrGrantPermissionDenied().Code), forbidden.Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrGrantPermissionDenied().Code), api.ErrorCode(forbidden.Type))
 
 		// Reading grants stays open to an editor.
 		queryResp, err := editor.QueryGrants(t.Context(), &api.QueryGrantsRequest{}, api.QueryGrantsParams{ProjectID: api.ProjectID(project.ID)})
@@ -1156,7 +1155,7 @@ func TestGrantAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 			require.NoError(t, err)
 			forbidden, ok := resp.(*api.CreateGrantForbidden)
 			if assert.True(t, ok, "%s: %s", name, helpers.MustMarshal(t, resp)) {
-				assert.Equal(t, api.ErrorCode("grant.project_unclaimed"), forbidden.Code, name)
+				assert.Equal(t, api.ErrorCode("grant.project_unclaimed"), api.ErrorCode(forbidden.Type), name)
 			}
 		}
 	})
@@ -1199,14 +1198,14 @@ func TestGrantAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 		require.NoError(t, err)
 		forbidden, ok := getResp.(*api.GetGrantForbidden)
 		if assert.True(t, ok, helpers.MustMarshal(t, getResp)) {
-			assert.Equal(t, api.ErrorCode("user.permission_denied"), forbidden.Code)
+			assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(forbidden.Type))
 		}
 
 		queryResp, err := attacker.QueryGrants(t.Context(), &api.QueryGrantsRequest{Expand: expandPrincipal}, queryParams)
 		require.NoError(t, err)
 		queryForbidden, ok := queryResp.(*api.QueryGrantsForbidden)
 		if assert.True(t, ok, helpers.MustMarshal(t, queryResp)) {
-			assert.Equal(t, api.ErrorCode("user.permission_denied"), queryForbidden.Code)
+			assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(queryForbidden.Type))
 		}
 	})
 
@@ -1215,7 +1214,7 @@ func TestGrantAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 		require.NoError(t, err)
 		notFound, ok := userResp.(*api.GetUserNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, userResp))
-		assert.Equal(t, api.ErrorCode("user.not_found"), notFound.Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(notFound.Type))
 
 		queryResp, err := attacker.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
 		require.NoError(t, err)
@@ -1247,7 +1246,7 @@ func TestGrantAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 		require.NoError(t, err)
 		forbidden, ok := getResp.(*api.GetGrantForbidden)
 		if assert.True(t, ok, helpers.MustMarshal(t, getResp)) {
-			assert.Equal(t, api.ErrorCode("user.permission_denied"), forbidden.Code)
+			assert.Equal(t, api.ErrorCode("user.permission_denied"), api.ErrorCode(forbidden.Type))
 		}
 
 		listed := grantsForUser(t, operator, project.ID, targetID)

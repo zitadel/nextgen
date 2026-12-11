@@ -173,10 +173,9 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		// The project has no deployment, so the password policy the write
 		// reads next is not found: that answer comes from the service, past
 		// every permission check.
-		answered, ok := reset.(*api.SetUserPasswordErrorResponseStatusCode)
+		answered, ok := reset.(*api.SetUserPasswordConflict)
 		require.True(t, ok, helpers.MustMarshal(t, reset))
-		assert.Equal(t, http.StatusConflict, answered.StatusCode, helpers.MustMarshal(t, reset))
-		assert.Contains(t, string(helpers.MustMarshal(t, answered.Response)), `"code":"rel.no_default"`)
+		assert.Equal(t, "rel.no_default", answered.RelNoDefault.Code, helpers.MustMarshal(t, reset))
 
 		status, body = reservedCall(t, h, admin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
 		assert.Equal(t, http.StatusNoContent, status, body)

@@ -110,30 +110,30 @@ func TestCreateFlowDefinition(t *testing.T) {
 		{
 			name: "unknown user schema objectType",
 			req:  newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("login-flow-3", "unknown-user")),
-			wantResp: &api.ErrorDetails{
+			wantResp: &api.PublishFlowDefinitionBadRequest{Type: api.FlowdefInvalidPublishFlowDefinitionBadRequest, FlowdefInvalid: api.FlowdefInvalid{
 				Code:    "flowdef.invalid",
 				Message: "flow definition: invalid",
-				Details: api.OptErrorDetailsDetails{
-					Value: api.ErrorDetailsDetails{
+				Details: api.OptFlowdefInvalidDetails{
+					Value: api.FlowdefInvalidDetails{
 						"details": jx.Raw(`"user schema \"unknown-user\" not found"`),
 					},
 					Set: true,
 				},
-			},
+			}},
 		},
 		{
 			name: "unknown user schema",
 			req:  newCreateFlowDefinitionRequest(api.ProjectID(project.ID), newFlowDefinitionFixture("login-flow-2", unknownUserSchemaURI)),
-			wantResp: &api.ErrorDetails{
+			wantResp: &api.PublishFlowDefinitionBadRequest{Type: api.FlowdefInvalidPublishFlowDefinitionBadRequest, FlowdefInvalid: api.FlowdefInvalid{
 				Code:    "flowdef.invalid",
 				Message: "flow definition: invalid",
-				Details: api.OptErrorDetailsDetails{
-					Value: api.ErrorDetailsDetails{
+				Details: api.OptFlowdefInvalidDetails{
+					Value: api.FlowdefInvalidDetails{
 						"details": jx.Raw(`"user schema \"https://some-tenant.com/schemas/unknown-user-schema.yaml\" not found"`),
 					},
 					Set: true,
 				},
-			},
+			}},
 		},
 		{
 			name: "same name publishes a new revision",
@@ -178,16 +178,16 @@ func TestCreateFlowDefinition(t *testing.T) {
 					},
 				},
 			},
-			wantResp: &api.ErrorDetails{
+			wantResp: &api.PublishFlowDefinitionBadRequest{Type: api.FlowdefInvalidPublishFlowDefinitionBadRequest, FlowdefInvalid: api.FlowdefInvalid{
 				Code:    "flowdef.invalid",
 				Message: "flow definition: invalid",
-				Details: api.OptErrorDetailsDetails{
-					Value: api.ErrorDetailsDetails{
+				Details: api.OptFlowdefInvalidDetails{
+					Value: api.FlowdefInvalidDetails{
 						"details": jx.Raw(`"purpose \"login\" targets unknown entry-point step \"collect_identifier\""`),
 					},
 					Set: true,
 				},
-			},
+			}},
 		},
 		{
 			name: "invalid flow definition - user fields not defined in user schema",
@@ -224,16 +224,16 @@ func TestCreateFlowDefinition(t *testing.T) {
 					},
 				},
 			},
-			wantResp: &api.ErrorDetails{
+			wantResp: &api.PublishFlowDefinitionBadRequest{Type: api.FlowdefInvalidPublishFlowDefinitionBadRequest, FlowdefInvalid: api.FlowdefInvalid{
 				Code:    "flowdef.invalid",
 				Message: "flow definition: invalid",
-				Details: api.OptErrorDetailsDetails{
-					Value: api.ErrorDetailsDetails{
+				Details: api.OptFlowdefInvalidDetails{
+					Value: api.FlowdefInvalidDetails{
 						"details": jx.Raw(`"step \"step_1\": flow field: not a property in the user schema: \"username\""`),
 					},
 					Set: true,
 				},
-			},
+			}},
 		},
 		{
 			name: "invalid flow definition - missing required fields per user schema",
@@ -270,16 +270,16 @@ func TestCreateFlowDefinition(t *testing.T) {
 					},
 				},
 			},
-			wantResp: &api.ErrorDetails{
+			wantResp: &api.PublishFlowDefinitionBadRequest{Type: api.FlowdefInvalidPublishFlowDefinitionBadRequest, FlowdefInvalid: api.FlowdefInvalid{
 				Code:    "flowdef.invalid",
 				Message: "flow definition: invalid",
-				Details: api.OptErrorDetailsDetails{
-					Value: api.ErrorDetailsDetails{
+				Details: api.OptFlowdefInvalidDetails{
+					Value: api.FlowdefInvalidDetails{
 						"details": jx.Raw(`"required fields [email] in user schema are missing in the flow definition steps"`),
 					},
 					Set: true,
 				},
-			},
+			}},
 		},
 	}
 	for _, tt := range tests {
@@ -350,13 +350,11 @@ func assertFlowDefinitionResponse(t *testing.T, want, got any) {
 		assert.Equal(t, expected.FlowDefinition, actual.FlowDefinition)
 		assert.False(t, actual.CreatedAt.IsZero())
 		assert.False(t, actual.UpdatedAt.IsZero())
-	case *api.ErrorDetails:
-		require.IsType(t, &api.ErrorDetails{}, got, helpers.MustMarshal(t, got))
-		actual := got.(*api.ErrorDetails)
+	case *api.PublishFlowDefinitionBadRequest:
+		require.IsType(t, &api.PublishFlowDefinitionBadRequest{}, got, helpers.MustMarshal(t, got))
+		actual := got.(*api.PublishFlowDefinitionBadRequest)
 
-		assert.Equal(t, expected.Code, actual.Code)
-		assert.Equal(t, expected.Message, actual.Message)
-		assert.Equal(t, expected.Details, actual.Details)
+		assert.Equal(t, expected, actual)
 	case *api.ErrorDetailsStatusCode:
 		require.IsType(t, &api.ErrorDetailsStatusCode{}, got, helpers.MustMarshal(t, got))
 		actual := got.(*api.ErrorDetailsStatusCode)
@@ -368,13 +366,12 @@ func assertFlowDefinitionResponse(t *testing.T, want, got any) {
 	// variant is the assertion: matching on Type proves the server sent the
 	// code this case expects, and the payload compare covers message and
 	// details.
-	case *api.GetFlowDefinitionErrorResponseStatusCode:
-		require.IsType(t, &api.GetFlowDefinitionErrorResponseStatusCode{}, got, helpers.MustMarshal(t, got))
-		actual := got.(*api.GetFlowDefinitionErrorResponseStatusCode)
+	case *api.GetFlowDefinitionNotFound:
+		require.IsType(t, &api.GetFlowDefinitionNotFound{}, got, helpers.MustMarshal(t, got))
+		actual := got.(*api.GetFlowDefinitionNotFound)
 
-		assert.Equal(t, expected.StatusCode, actual.StatusCode)
-		assert.Equal(t, expected.Response.Type, actual.Response.Type)
-		assert.Equal(t, expected.Response, actual.Response)
+		assert.Equal(t, expected.Type, actual.Type)
+		assert.Equal(t, expected, actual)
 	default:
 		assert.Fail(t, "unexpected response type", helpers.MustMarshal(t, got))
 	}
@@ -485,12 +482,12 @@ func TestGetFlowDefinition(t *testing.T) {
 			req: api.GetFlowDefinitionParams{
 				FlowDefinitionID: "non-existing-id",
 			},
-			wantResp: &api.GetFlowDefinitionErrorResponseStatusCode{
-				StatusCode: http.StatusNotFound,
-				Response: api.NewFlowdefNotFoundGetFlowDefinitionErrorResponse(api.FlowdefNotFound{
+			wantResp: &api.GetFlowDefinitionNotFound{
+				Type: api.FlowdefNotFoundGetFlowDefinitionNotFound,
+				FlowdefNotFound: api.FlowdefNotFound{
 					Code:    "flowdef.not_found",
 					Message: "flow definition: not found",
-				}),
+				},
 			},
 		},
 	}
@@ -619,13 +616,13 @@ func TestListFlowDefinitionsPagination(t *testing.T) {
 			PageToken: api.NewOptPageToken("not-a-cursor"),
 		})
 		require.NoError(t, err)
-		// The operation declares its own 400, so the client hands back a bare
-		// ErrorDetails: the decoded variant is what carries the status here.
-		require.IsType(t, &api.ErrorDetails{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.ErrorDetails)
+		// The operation declares its own 400, so the client hands back that
+		// status's type: the decoded variant is what carries the status here.
+		require.IsType(t, &api.ListFlowDefinitionsBadRequest{}, res, helpers.MustMarshal(t, res))
+		errRes := res.(*api.ListFlowDefinitionsBadRequest)
 		invalid := domain.ErrRequestInvalid()
-		assert.Equal(t, api.ErrorCode(invalid.Code), errRes.Code)
-		assert.Equal(t, invalid.Message, errRes.Message)
+		assert.Equal(t, api.ErrorCode(invalid.Code), api.ErrorCode(errRes.Type))
+		assert.Equal(t, invalid.Message, errRes.ReqInvalid.Message)
 	})
 }
 
@@ -744,11 +741,11 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 			PageToken: api.NewOptPageToken(token),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.ErrorDetails)
+		require.IsType(t, &api.ListFlowDefinitionsBadRequest{}, res, helpers.MustMarshal(t, res))
+		errRes := res.(*api.ListFlowDefinitionsBadRequest)
 		invalid := domain.ErrRequestInvalid()
-		assert.Equal(t, api.ErrorCode(invalid.Code), errRes.Code)
-		assert.Equal(t, invalid.Message, errRes.Message)
+		assert.Equal(t, api.ErrorCode(invalid.Code), api.ErrorCode(errRes.Type))
+		assert.Equal(t, invalid.Message, errRes.ReqInvalid.Message)
 	})
 }
 
@@ -1057,12 +1054,12 @@ func TestListFlowDefinitionsExpandUserSchema(t *testing.T) {
 			Expand:    []api.FlowDefinitionExpand{"teams"},
 		})
 		require.NoError(t, err)
-		// The endpoint's 400 response is the bare error details; the matched
+		// The endpoint's 400 response is its own type; the matched
 		// status branch implies the code path, so there is no wrapper to read
 		// a StatusCode from.
-		require.IsType(t, &api.ErrorDetails{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.ErrorDetails)
-		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), errRes.Code)
+		require.IsType(t, &api.ListFlowDefinitionsBadRequest{}, res, helpers.MustMarshal(t, res))
+		errRes := res.(*api.ListFlowDefinitionsBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), api.ErrorCode(errRes.Type))
 	})
 
 	// The single hydrate query in expandUserSchemas is complete only while a
@@ -1076,8 +1073,8 @@ func TestListFlowDefinitionsExpandUserSchema(t *testing.T) {
 			Expand:    []api.FlowDefinitionExpand{api.FlowDefinitionExpandUserSchema},
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, res, helpers.MustMarshal(t, res))
-		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), res.(*api.ErrorDetails).Code)
+		require.IsType(t, &api.ListFlowDefinitionsBadRequest{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), api.ErrorCode(res.(*api.ListFlowDefinitionsBadRequest).Type))
 	})
 
 	t.Run("page token means the same with and without expand", func(t *testing.T) {

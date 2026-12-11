@@ -212,22 +212,25 @@ get:
           schema:
             $ref: list-events-response.yaml
     '400':
+      $ref: errors/listEvents-bad-request.yaml
       description: A query parameter or the page token is invalid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/listEvents-forbidden.yaml
       description: Insufficient permissions.
+    '404':
+      $ref: errors/listEvents-not-found.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: listEvents-error-response.yaml

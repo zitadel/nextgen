@@ -78,7 +78,7 @@ func TestTeamMembershipRefusals(t *testing.T) {
 		require.NoError(t, err)
 		notFound, ok := resp.(*api.CreateTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.team_not_found"), notFound.Code)
+		assert.Equal(t, api.ErrorCode("team.team_not_found"), api.ErrorCode(notFound.Type))
 
 		removeTeamMember(t, f.platformClient, team.ID, userID)
 	})
@@ -96,13 +96,13 @@ func TestTeamMembershipRefusals(t *testing.T) {
 		require.NoError(t, err)
 		addNotFound, ok := added.(*api.CreateTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, added))
-		assert.Equal(t, api.ErrorCode("user.not_found"), addNotFound.Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(addNotFound.Type))
 
 		removed, err := f.platformClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		removeNotFound, ok := removed.(*api.DeleteTeamMembershipNotFound)
 		require.True(t, ok, helpers.MustMarshal(t, removed))
-		assert.Equal(t, api.ErrorCode("user.not_found"), removeNotFound.Code)
+		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(removeNotFound.Type))
 	})
 
 	t.Run("a user who is not active is refused", func(t *testing.T) {
@@ -119,7 +119,7 @@ func TestTeamMembershipRefusals(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.CreateTeamMembershipConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.user_not_active"), conflict.Code)
+		assert.Equal(t, api.ErrorCode("team.user_not_active"), api.ErrorCode(conflict.Type))
 	})
 }
 

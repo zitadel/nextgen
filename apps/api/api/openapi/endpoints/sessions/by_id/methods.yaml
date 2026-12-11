@@ -28,25 +28,28 @@ get:
           schema:
             $ref: ../session-response.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/getSession-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/getSession-not-found.yaml
       description: Session not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getSession-error-response.yaml
 
 delete:
   operationId: revokeSession
@@ -75,16 +78,24 @@ delete:
     '204':
       description: The session was revoked. Also returned when the session was already absent.
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/revokeSession-forbidden.yaml
       description: Insufficient permissions.
+    '400':
+      $ref: errors/revokeSession-bad-request.yaml
+    '404':
+      $ref: errors/revokeSession-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: revokeSession-error-response.yaml

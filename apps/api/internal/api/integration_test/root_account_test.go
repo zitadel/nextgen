@@ -90,9 +90,9 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		reset, err := secret.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
 			api.SetUserPasswordParams{UserID: api.UserID(rootID)})
 		require.NoError(t, err)
-		answered, ok := reset.(*api.SetUserPasswordErrorResponseStatusCode)
+		answered, ok := reset.(*api.SetUserPasswordForbidden)
 		require.True(t, ok, helpers.MustMarshal(t, reset))
-		rootProtected(t, answered.StatusCode, string(helpers.MustMarshal(t, answered.Response)))
+		rootProtected(t, http.StatusForbidden, string(helpers.MustMarshal(t, answered)))
 	})
 
 	t.Run("it does not change itself", func(t *testing.T) {

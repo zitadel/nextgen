@@ -88,7 +88,7 @@ func (d *providerData) tokenIsPersonal(ctx context.Context) (bool, error) {
 	switch res.(type) {
 	case *api.User, *api.GetMyUserForbidden:
 		d.personal = true
-	case *api.GetMyUserUnauthorized:
+	case *api.UnauthorizedResponse:
 		if d.personShaped {
 			return false, fmt.Errorf("the API refused the provider's token (%w): it has the shape of a personal "+
 				"access token or a person's access token, which may have expired or been revoked", responseError(res))

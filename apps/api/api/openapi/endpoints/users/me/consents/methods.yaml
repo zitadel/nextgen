@@ -39,11 +39,8 @@ get:
           schema:
             $ref: list-my-consents-response.yaml
     '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
       description: The page token or limit was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
       description: Missing or invalid session token.
       content:
@@ -51,18 +48,25 @@ get:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
+      $ref: errors/listMyConsents-forbidden.yaml
       description: |
         `sess.project_mismatch`: the session or the token belongs to a
         different project than `project_id`.
 
         `auth.scope_insufficient`: the token was not issued with `user.read`.
         Ask the person for it.
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: listMyConsents-error-response.yaml
 delete:
   operationId: revokeMyConsents
   x-zitadel-self: true
@@ -100,12 +104,21 @@ delete:
           schema:
             $ref: ../../../../components/schemas/errors/auth-unauthorized.yaml
     '403':
+      $ref: errors/revokeMyConsents-forbidden.yaml
       description: |
         The session belongs to a different project than `project_id`, or the
         request did not carry the session's CSRF token.
+    '400':
+      $ref: errors/revokeMyConsents-bad-request.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: revokeMyConsents-error-response.yaml

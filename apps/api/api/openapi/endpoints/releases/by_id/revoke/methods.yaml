@@ -73,6 +73,8 @@ post:
                     handle: default
                     revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
     '409':
+      x-zitadel-error-codes:
+        - rel.in_use
       description: |
         At least one origin still serves the release. `details.origins`
         names each such origin, the newest deployment to it and whether it
@@ -98,5 +100,23 @@ post:
                     - origin: https://acme-git-sso-acmeinc.vercel.app
                       deployment_id: dep_01KX4SD2F7H3F0N9WD3P2E4YM5
                       kind: preview
+    '400':
+      $ref: errors/revokeRelease-bad-request.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/revokeRelease-forbidden.yaml
+    '404':
+      $ref: errors/revokeRelease-not-found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: revokeRelease-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

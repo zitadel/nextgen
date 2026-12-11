@@ -20,6 +20,24 @@ get:
         application/json:
           schema:
             $ref: ../../../components/flows/flow-definition-response.yaml
+    '400':
+      $ref: errors/getFlowDefinition-bad-request.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/getFlowDefinition-forbidden.yaml
+    '404':
+      $ref: errors/getFlowDefinition-not-found.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: getFlowDefinition-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
 

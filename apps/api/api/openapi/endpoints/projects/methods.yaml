@@ -54,5 +54,23 @@ post:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
+    '400':
+      $ref: errors/createProject-bad-request.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/createProject-forbidden.yaml
+    '409':
+      $ref: errors/createProject-conflict.yaml
+    '500':
+      $ref: errors/createProject-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: createProject-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

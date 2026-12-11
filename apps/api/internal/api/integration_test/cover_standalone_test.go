@@ -3,7 +3,6 @@
 package integration_test
 
 import (
-	"net/http"
 	"sync"
 	"testing"
 
@@ -74,10 +73,10 @@ func TestCoverCheckLeavesAProjectItsOwnUsers(t *testing.T) {
 	set, err := homeClient.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
 		api.SetUserPasswordParams{UserID: api.UserID(userID)})
 	require.NoError(t, err)
-	if answered, ok := set.(*api.SetUserPasswordErrorResponseStatusCode); ok {
+	if _, forbidden := set.(*api.SetUserPasswordForbidden); forbidden {
 		// The project has no deployment, so the password policy is not
 		// found: what this pins is that no permission check refused it.
-		assert.NotEqual(t, http.StatusForbidden, answered.StatusCode, "the home project resets its user's password: %s", helpers.MustMarshal(t, set))
+		assert.Fail(t, "the home project resets its user's password", helpers.MustMarshal(t, set))
 	}
 
 	deleted, err := homeClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})

@@ -36,7 +36,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, api.ErrorCode(conflict.Type), conflict.ProjLastOwner.Message, conflict.ProjLastOwner.Details, f.customer.ID)
 
 		got, err := f.platformClient.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(userID)})
 		require.NoError(t, err)
@@ -62,7 +62,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteUserConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, api.ErrorCode(conflict.Type), conflict.ProjLastOwner.Message, conflict.ProjLastOwner.Details, f.customer.ID)
 	})
 
 	t.Run("the last admin grant stays revocable", func(t *testing.T) {
@@ -107,7 +107,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteTeamMembershipConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assertLastOwner(t, conflict.Code, conflict.Message, conflict.Details, f.customer.ID)
+		assertLastOwner(t, api.ErrorCode(conflict.Type), conflict.ProjLastOwner.Message, conflict.ProjLastOwner.Details, f.customer.ID)
 
 		membership, err := harness.EnsureServiceDB(t).Statements().GetTeamMembership(t.Context(), f.platform.ID, team.ID, userID)
 		require.NoError(t, err)
@@ -213,7 +213,7 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeactivateTeamConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("team.owns_project"), conflict.Code)
+		assert.Equal(t, api.ErrorCode("team.owns_project"), api.ErrorCode(conflict.Type))
 	})
 }
 
@@ -285,7 +285,7 @@ func createLastOwnerGrant(t *testing.T, client *helpers.ApiClient, projectID str
 	return grant.ID
 }
 
-func assertLastOwner(t *testing.T, code api.ErrorCode, message string, details api.OptErrorDetailsDetails, projectIDs ...string) {
+func assertLastOwner(t *testing.T, code api.ErrorCode, message string, details api.OptProjLastOwnerDetails, projectIDs ...string) {
 	t.Helper()
 	assert.Equal(t, api.ErrorCode("proj.last_owner"), code)
 	assert.Contains(t, message, "Add another member to that team")

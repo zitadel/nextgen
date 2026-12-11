@@ -18,19 +18,16 @@ func TestResponseError(t *testing.T) {
 	}{
 		{
 			name:         "status named by the type",
-			res:          &api.GetProjectNotFound{Code: "proj.not_found", Message: "project: not found"},
+			res:          &api.GetProjectNotFound{Type: api.ProjNotFoundGetProjectNotFound, ProjNotFound: api.ProjNotFound{Code: "proj.not_found", Message: "project: not found"}},
 			wantStatus:   http.StatusNotFound,
 			wantCode:     "proj.not_found",
 			wantNotFound: true,
 		},
 		{
 			name: "status held by a wrapper",
-			res: &api.GetVariableErrorResponseStatusCode{
+			res: &api.ErrorDetailsStatusCode{
 				StatusCode: http.StatusNotFound,
-				Response: api.GetVariableErrorResponse{
-					Type:        api.VarNotFoundGetVariableErrorResponse,
-					VarNotFound: api.VarNotFound{Code: "var.not_found", Message: "variable: not found"},
-				},
+				Response:   api.ErrorDetails{Code: "var.not_found", Message: "variable: not found"},
 			},
 			wantStatus:   http.StatusNotFound,
 			wantCode:     "var.not_found",
@@ -40,13 +37,13 @@ func TestResponseError(t *testing.T) {
 			// A request to no operation, as a wrong url makes, says nothing
 			// about the object.
 			name:       "no operation at the path",
-			res:        &api.GetProjectNotFound{Code: "req.not_found", Message: "No API operation matches this path."},
+			res:        &api.ErrorDetailsStatusCode{StatusCode: http.StatusNotFound, Response: api.ErrorDetails{Code: "req.not_found", Message: "No API operation matches this path."}},
 			wantStatus: http.StatusNotFound,
 			wantCode:   "req.not_found",
 		},
 		{
 			name:       "an error that is not a miss",
-			res:        &api.CreateTeamConflict{Code: "team.already_exists", Message: "team: already exists"},
+			res:        &api.CreateTeamConflict{Type: api.TeamAlreadyExistsCreateTeamConflict, TeamAlreadyExists: api.TeamAlreadyExists{Code: "team.already_exists", Message: "team: already exists"}},
 			wantStatus: http.StatusConflict,
 			wantCode:   "team.already_exists",
 		},
@@ -75,7 +72,7 @@ func TestSuccessResponse(t *testing.T) {
 		t.Fatalf("successResponse() = %v, %v, want the team", got, err)
 	}
 
-	_, err = successResponse[*api.TeamResponse](&api.GetTeamNotFound{Code: "team.not_found"}, nil)
+	_, err = successResponse[*api.TeamResponse](&api.GetTeamNotFound{Type: api.TeamTeamNotFoundGetTeamNotFound, TeamTeamNotFound: api.TeamTeamNotFound{Code: "team.not_found"}}, nil)
 	if !isNotFound(err) {
 		t.Fatalf("successResponse() error = %v, want a not found error", err)
 	}

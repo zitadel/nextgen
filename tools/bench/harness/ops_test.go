@@ -95,10 +95,10 @@ func TestClassifyTransport(t *testing.T) {
 	}
 }
 
-// TestClassifiesDefaultErrorResponse: a status the spec documents only
-// through the default error response — 403 on GET /users/{id}, 500 on POST
-// /flows — keeps the server's code instead of collapsing to
-// unexpected_response.
+// TestClassifiesDefaultErrorResponse: an error response keeps the server's
+// code instead of collapsing to unexpected_response, whether the spec lists
+// its status (403 on GET /users/{id}, 500 on POST /flows) or not (429, which
+// the client returns as its error).
 func TestClassifiesDefaultErrorResponse(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -115,6 +115,10 @@ func TestClassifiesDefaultErrorResponse(t *testing.T) {
 			_, err := Login(t.Context(), c, Target{ProjectID: "p"})
 			return err
 		}, OpCreateFlow},
+		{"get_user 429, a status the spec does not list", 429, "req.rate_limited", func(c *api.Client) error {
+			_, err := GetUser(t.Context(), c, Target{UserID: "user_1"})
+			return err
+		}, OpGetUser},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

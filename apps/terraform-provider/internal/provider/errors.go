@@ -49,14 +49,20 @@ var statusBySuffix = []struct {
 	{"Conflict", http.StatusConflict},
 	{"TooManyRequests", http.StatusTooManyRequests},
 	{"InternalServerError", http.StatusInternalServerError},
+	{"BadRequestResponse", http.StatusBadRequest},
+	{"UnauthorizedResponse", http.StatusUnauthorized},
+	{"InternalServerErrorResponse", http.StatusInternalServerError},
+	{"NotImplementedResponse", http.StatusNotImplemented},
+	{"ServiceUnavailableResponse", http.StatusServiceUnavailable},
 }
 
 // responseError is the error an operation's response stands for when it is
 // not the success type the caller expected.
 //
 // ogen answers every operation with a type of its own per documented error
-// status (*api.GetProjectNotFound), or with a wrapper that holds the status
-// and the body (*api.GetReleaseErrorResponseStatusCode). Both encode to the
+// status (*api.GetProjectNotFound), with a type every operation shares for a
+// status (*api.UnauthorizedResponse), or with a wrapper that holds the status
+// and the body (*api.ErrorDetailsStatusCode). Both encode to the
 // error body the API sent, which is decoded here.
 func responseError(res any) error {
 	e := &apiError{}

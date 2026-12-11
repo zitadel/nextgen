@@ -194,34 +194,23 @@ post:
                     client_id: client_01KWH3B72K7M7F0N9WD3P2E4YP
                     secret: sk_client_7Kp2mQx9vR4tL8nB3wZ5yH6jF1dS0aE2
     '400':
+      $ref: errors/publishApplication-bad-request.yaml
       description: |
         The document failed schema validation, breaks a rule of the
         authorization server, or revises an existing application and changes
         a field that is fixed for its life. The details identify the setting.
         Fix the document and send it again.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/publishApplication-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '404':
+      $ref: errors/publishApplication-not-found.yaml
       description: Project not found.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '409':
+      $ref: errors/publishApplication-conflict.yaml
       description: |
         A `client_id` in the document is held, or was once held, by another
         client of the project (`app.client_id_taken`). Pick another
@@ -232,18 +221,21 @@ post:
 
         Or a release declares the application (`app.declared`). Change its
         file under `.zitadel/applications/` and deploy.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '422':
+      $ref: errors/publishApplication-unprocessable-entity.yaml
       description: |
         The `Idempotency-Key` was sent before with another body
         (`app.idempotency_key_reused`). Send the first body again, or use a
         new key.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: publishApplication-error-response.yaml

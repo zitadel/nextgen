@@ -96,56 +96,32 @@ post:
           schema:
             $ref: ../../components/flows/flow-response.yaml
     '400':
+      $ref: errors/createFlow-bad-request.yaml
       description: The request was not valid, for example it names an unknown purpose.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/createFlow-forbidden.yaml
       description: |
         The `Origin` is not admitted: `proj.origin_not_allowed` when it matches
         no pattern of the project, or `proj.preview_not_live` when it matches a
         preview pattern with no live preview for that exact URL.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
-          examples:
-            origin_not_allowed:
-              summary: Origin matches no project pattern
-              value:
-                code: proj.origin_not_allowed
-                message: 'https://evil.example is not an origin of this project'
-            preview_not_live:
-              summary: Preview pattern matched but no live preview
-              value:
-                code: proj.preview_not_live
-                message: 'no live preview for https://acme-k3x9v2-acmeinc.vercel.app; run zitadel preview on this branch'
     '409':
+      $ref: errors/createFlow-conflict.yaml
       description: |
         Nothing is deployed to the resolved target (`rel.not_deployed`), the
         request needs a primary deployment and the project has none
         (`rel.no_default`), or the release of that deployment is revoked
         (`rel.revoked`).
+    '404':
+      $ref: errors/createFlow-not-found.yaml
+    '500':
+      $ref: errors/createFlow-internal-server-error.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-          examples:
-            not_deployed:
-              summary: No deployment for this origin
-              value:
-                code: rel.not_deployed
-                message: 'nothing is deployed to https://www.acme.com'
-            no_default:
-              summary: No primary deployment
-              value:
-                code: rel.no_default
-                message: 'the project has no primary deployment'
-            revoked:
-              summary: The release is revoked
-              value:
-                code: rel.revoked
-                message: 'the release this attempt runs on was revoked'
-    default:
-      $ref: createFlow-error-response.yaml

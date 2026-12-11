@@ -68,23 +68,18 @@ post:
           schema:
             $ref: create-personal-access-token-response.yaml
     '400':
+      $ref: errors/createMyPersonalAccessToken-bad-request.yaml
       description: |
         The name, a scope or `expires_at` was not acceptable: a scope no
         access token for a person can use, one the creating token lacks, or
         an expiry in the past or more than 90 days away.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
       description: |
         Missing or invalid credentials, or a personal access token, which
         never creates another.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '403':
+      $ref: errors/createMyPersonalAccessToken-forbidden.yaml
       description: |
         `auth.scope_insufficient`: the token was not issued with
         `personal_access_token.create`. `auth.csrf_invalid`: the request did
@@ -96,12 +91,18 @@ post:
         `max_age_seconds`; or `password_set_after_sign_in`, the session the
         cookie or the access token belongs to signed in before the person's
         current password was set.
+    '500':
+      $ref: errors/createMyPersonalAccessToken-internal-server-error.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: createMyPersonalAccessToken-error-response.yaml
 
 get:
   operationId: listMyPersonalAccessTokens
@@ -137,24 +138,25 @@ get:
           schema:
             $ref: list-personal-access-tokens-response.yaml
     '400':
+      $ref: ../../../../components/responses/bad-request-response.yaml
       description: The page token or limit was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '403':
+      $ref: errors/listMyPersonalAccessTokens-forbidden.yaml
       description: |
         The token was not issued with `personal_access_token.read`, or the
         credential belongs to no person who can hold one.
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: listMyPersonalAccessTokens-error-response.yaml
