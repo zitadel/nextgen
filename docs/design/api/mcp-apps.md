@@ -40,15 +40,21 @@ browser. Three reasons, none of which a host can change:
 So styling is free: a card proves nothing. The one rule for a card is that
 its link must be the URL the server issued.
 
-**RECOMMENDED.** Zitadel owns the API, not the UI. What Zitadel ships for
-customers is the contract a UI needs: the operations, the login step
-payloads, the structured tool results, the words that must be right, and
-the enforcement behind them. Every pixel a customer's user sees is the
-customer's: their cards, their login steps, their pages. The only UI
+**LOCKED.** Zitadel owns behaviour, not pixels. What Zitadel ships for
+customers is the contract a UI needs and the code that runs it: the
+operations, the login step payloads, the structured tool results, the
+words that must be right, the enforcement behind them, and the packages
+that drive a login (the state machine, gates, the passkey ceremony, CSRF).
+Behaviour always ships as a package, so a fix reaches every customer as a
+version bump. Pixels are the customer's: their cards, their pages, and,
+when they want it, every pixel of their login. Zitadel ships default
+pixels only where they sit on the trust path, the login on the issuer
+(`<zitadel-login>`), and there only as one renderer on the same runner a
+customer's own login uses. A card is not on the trust path, so the cards
+Zitadel publishes for customers are references to copy. The only other UI
 Zitadel owns is its own application, the console, and its own MCP
 server's cards, built on that same contract the way a customer would.
-Anything else Zitadel publishes as UI (a card, a component) is a
-reference, not the product. How far that goes is open (section 7).
+Section 7 has the packaging.
 
 The words are part of the API, not of a card. The server writes the
 sentences a person must read correctly (what an approval does, why the
@@ -107,8 +113,8 @@ These stay in Go.
 
 `@zitadel/sdk-resource/mcp` gives a customer's server the data for these
 cards (section 7); the cards themselves are the customer's. The MVP
-branch ships one as a view in the package today; section 7 asks whether
-it stays there.
+branch ships one as a view in the package today; section 7 moves it to
+`apps/demo-shop` as a reference.
 
 - **Approval status** (exists as `ui://zitadel/approval`). Shows a pending decision in plain words, the rule and
   `given`/`required`, who may approve, and a button that opens the
@@ -310,23 +316,49 @@ customer's MCP server what a card needs and no card:
 
 Zitadel's own MCP server builds its cards on the same results.
 
-**OPEN: does Zitadel publish UI for customers at all, and in what form?**
-The same question applies to the login steps (`@zitadel/components`,
-`<zitadel-login>`), so it should be answered once for both.
+**LOCKED (2026-12-11): behaviour ships as packages; pixels ship as a
+default only on the issuer's login.** The question was answered once for
+MCP cards and login steps. Three options were weighed: A, contract only;
+B, contract plus reference code to copy; C, contract plus a themable
+default package (what the MVP branch has). The answer is C for the
+login's behaviour and its default look, and B for cards.
 
-| Option | What we publish | For | Against |
-|---|---|---|---|
-| A. Contract only | API, headless SDK, schemas, server-written text | Clear line: we own correctness, customers own the look. Nothing of ours to retheme or fork. | Every customer builds every card and step before their first approval works. Slower time to a working demo. |
-| B. Contract plus reference | A, plus reference cards and steps as source in the docs and `demo-shop`, copied into the customer's code | Fast start without a dependency. The reference shows the contract in use. | Copied code does not get fixes; the server-written text limits what can drift. |
-| C. Contract plus default package | A, plus a themable default view package (what the MVP branch has) | Works out of the box; fixes ship as releases. | We own UI in every customer's product, and its look and its bugs. Theming becomes an API we must keep. |
+**Login steps.** The behaviour in `<zitadel-login>` moves into a headless
+login runner package: start, submit and restart, the mandatory gates,
+signup proof of work, the WebAuthn ceremony, the return path, the CSRF
+header and `X-Zitadel-Client`, plus a schema-driven description of a step
+the runner does not know. `<zitadel-login>` becomes the default renderer
+on that runner and stays the one-tag start. ADR 057's fully custom model
+means a renderer on the runner, not a reimplementation of the flow API.
+The reason the login is not B: the approval step (section 5) is a
+user-verifying passkey assertion bound to a nonce, the approval id and
+the context hash, on the issuer. Copied login code made before a step
+existed would dead-end on it, and ADR 081 §13 already keeps flow logic
+out of code the customer owns.
 
-B fits "we own the API, not the UI" best while keeping time to a working
-login short: the reference is documentation that happens to run. If B,
-the MVP branch's approval view moves from the package to `demo-shop`.
+**Cards.** Cards are B. A card proves nothing (section 1), so a stale
+copy is cosmetic, not a security problem. Hosts also dictate the look:
+Claude's MCP Apps guidelines require the host's style variables for
+structure and allow brand only in accents, and ChatGPT forbids custom
+fonts. The MVP branch's approval view moves from the package to
+`apps/demo-shop` as a reference. View URIs on a customer's server carry
+the customer's name, not Zitadel's.
+
+**Customization.** Tokens, copy overlays, CSS parts and slots stay: they
+let one login look right in many applications without a deploy.
+Server-stored Liquid templates are frozen at the default template and
+deleted later if nobody uses them; a structural change is a custom
+renderer on the runner. The override ladder's tier 4 (eject) is dropped
+for the same reason.
+
 Whatever is published shares design tokens and wording with
 `@zitadel/components`, not its runtime: Lit, liquidjs and dompurify do
-not belong in a one-file view. View URIs on a customer's server carry the
-customer's name, not Zitadel's.
+not belong in a one-file view. Web components stay the format of the
+default renderer, since they run in every framework the SDKs wrap.
+
+The runner's interface is a second public contract beside the wire API.
+Before it is frozen, a second renderer (the `demo-shop` login) is built on
+it, so it does not leak the widget's assumptions.
 
 ## 8. Changes this needs
 
@@ -346,8 +378,8 @@ customer's name, not Zitadel's.
 - §8: `ZitadelApprovalPending.url` is on the application's origin and its
   tool result carries `retry_after`, the typed facts and the
   server-written text; `./mcp` is headless, with a schema per result.
-- §11: the approval view is the customer's (or a reference, section 7),
-  not part of the SDK.
+- §11: the approval view is the customer's, with a reference in
+  `apps/demo-shop` (section 7), not part of the SDK.
 - "Not in the MVP": remove "approval inside the customer's product".
 
 ### To ADRs
@@ -356,10 +388,25 @@ customer's name, not Zitadel's.
   approval handle (navigation only, cookie-bound); §11 approval as a third
   reserved step, with a documented payload and a passkey assertion per
   approval; §13 and §14 the step is flow logic that generated code never
-  owns and ships by package release; risks: page code on the issuer can
-  accept consent and misrender an approval.
+  owns and ships by package release; §13 names the login runner as where
+  flow logic lives; risks: page code on the issuer can accept consent and
+  misrender an approval.
 - ADR 082: §3 no built-in approval client; §8 consent points to ADR 081
   §11; §10 the MCP approval URL is the approval step on the issuer.
+- ADR 057: §2 and §6, the fully custom model is a renderer on the login
+  runner; the embedded model is `<zitadel-login>` on the same runner.
+- Branding docs (`docs/design/branding/`): `templates.md` and ADR 040
+  freeze Liquid at the default template; `override-ladder.md` drops
+  tier 4 (eject).
+
+### Packaging on the MVP branch (section 7)
+
+| Change | Effort |
+|---|---|
+| Move `approval-view.ts` to `apps/demo-shop`. `./mcp` keeps `structuredContent.approval`, a status tool the customer names and `readDecision`, adds a JSON Schema per result, and stops hard-coding `ui://zitadel/approval` | 2 to 3 days |
+| Extract the login runner from `zitadel-login.ts` (a new package or `sdk-core`), with the widget and its tests green on top | 2 to 3 weeks |
+| The approval step in the runner, its generic fallback and the widget | About a week, after the server work |
+| Build the `demo-shop` login as a second renderer on the runner before freezing its interface | Part of the runner work |
 
 ### Fixes on the MVP branch (PR 3836), independent of the above
 
@@ -411,8 +458,9 @@ not ask for secrets, and a view cannot run a passkey for the issuer.
   customer API's decisions.
 - A2UI next to MCP Apps for native rendering in Gemini, or wait for the
   MCP Apps working group's interop work.
-- Whether Zitadel publishes UI for customers at all (section 7), decided
-  once for MCP cards and login steps.
+- Where the login runner lives (a new package or `sdk-core`) and its
+  name.
+- When to delete server-stored Liquid templates, from usage after GA.
 - Which sentences the server writes and returns (section 1), and how a
   customer translates them: keys only, or keys plus a default text per
   locale.
