@@ -168,13 +168,21 @@ migrates through, because migrations hold a session advisory lock.
   serves from it. Previews start empty and never see production data.
 - **Cleanup:** [`preview-cleanup.yml`](../../.github/workflows/preview-cleanup.yml)
   drops a branch's database once its pull request from this repository
-  merges (`launcher drop-preview <branch>`), and every day each database
-  whose stamp is older than 30 days (`launcher drop-preview --idle-days
-  30`). That sweep also takes an open pull request nobody pushed to for
-  30 days; its next push starts it empty. A database without a stamp's
-  deployment time is kept and logged, and so is one a deployment stamps
-  while the sweep runs. The branch's preview deployments
-  stay up, without a database.
+  closes, merged or not (`launcher drop-preview <branch>`). Every day it
+  also drops each database whose branch heads no open pull request and
+  whose stamp is older than 3 days, and each database whose stamp is older
+  than 30 days (`launcher drop-preview --idle-days 30 --open-branches <file>
+  --closed-idle-days 3`). The 3-day sweep catches what the close missed:
+  Dependabot's branches (their runs get no secret), branches that never had
+  a pull request, and closes GitHub ran no workflow for (a pull request with
+  a merge conflict). The 30-day sweep also takes an open pull request
+  nobody pushed to; its next push starts it empty, and so does a reopened
+  pull request's. A database without a stamp's deployment time is kept and
+  logged, and so is one a deployment stamps while the sweep runs. The
+  branch's preview deployments stay up, without a database.
+  - **Trigger:** `pull_request`, not `pull_request_target`, which GitHub
+    refuses on public repositories since 2 December 2026 (every close
+    failed at startup from then on).
   - **By hand:** run the workflow from the Actions tab. It lists what the
     sweep would drop; tick *Drop* to drop it.
   - **The secret:** the workflow expects the repository secret
@@ -185,13 +193,19 @@ migrates through, because migrations hold a session advisory lock.
     production's: the launcher refuses a URL whose database holds the
     server's schema, as production's does. Set it with `gh secret set
     CLOUD_PREVIEW_MIGRATOR_DATABASE_URL --repo zitadel/nextgen`, which
-    prompts for the value.
+    prompts for the value. The cells' preview servers `preview-eu1` and
+    `preview-us1`, where they exist, take the same kind of URL as
+    `CLOUD_PREVIEW_EU1_MIGRATOR_DATABASE_URL` and
+    `CLOUD_PREVIEW_US1_MIGRATOR_DATABASE_URL`; the workflow sweeps every
+    server whose secret is set.
   - **Ownership:** only a database's owner, or a role that inherits it, may
     drop it. The launcher creates preview databases as `postgres`, so any
     role inheriting `postgres` can. One the builds' role created as itself,
     before the launcher did that, only that role can, until the dashboard's
     *Reassign objects* on it (Settings, Roles) hands its databases to
-    `postgres`; the builds keep working, as they inherit `postgres`.
+    `postgres`; the builds keep working, as they inherit `postgres`. The
+    sweep fails on such a database every night and names its owner
+    ("owned by …, which neither … nor postgres inherits").
   - **One database by hand,** on `preview`:
 
     ```sql

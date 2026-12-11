@@ -1706,6 +1706,43 @@ func TestRunDropPreviewDryRunDropsNothing(t *testing.T) {
 	assert.Empty(t, *dropped)
 }
 
+func TestRunDropPreviewDropsClosedBranchesSooner(t *testing.T) {
+	dsns, dropped, idleBefore := stubDropDatabase(t)
+	now := time.Now()
+	stubListDatabases(t,
+		stamped(t, "preview_open_recent", "feature/open", now.Add(-10*24*time.Hour)),
+		stamped(t, "preview_open_idle", "feature/open-idle", now.Add(-40*24*time.Hour)),
+		stamped(t, "preview_closed_recent", "feature/closed-today", now.Add(-time.Hour)),
+		stamped(t, "preview_closed", "feature/closed", now.Add(-5*24*time.Hour)),
+		stamped(t, "preview_closed_old", "feature/closed-old", now.Add(-50*24*time.Hour)),
+		previewDatabase{name: "preview_unstamped"},
+	)
+	open := filepath.Join(t.TempDir(), "open")
+	require.NoError(t, os.WriteFile(open, []byte("feature/open\nfeature/open-idle\n\n"), 0o600))
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	require.NoError(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", open, "--closed-idle-days", "3"}))
+	assert.Equal(t, []string{"preview_open_idle", "preview_closed_old", "preview_closed"}, *dropped,
+		"an open pull request's database after 30 days, any other after 3; recent and undated ones kept")
+	assert.Equal(t, []string{migratorURL, migratorURL}, *dsns, "one drop per cutoff")
+	require.Len(t, *idleBefore, 2)
+	assert.WithinDuration(t, now.Add(-30*24*time.Hour), (*idleBefore)[0], time.Minute)
+	assert.WithinDuration(t, now.Add(-3*24*time.Hour), (*idleBefore)[1], time.Minute,
+		"the drop rechecks a closed branch's stamp against the shorter cutoff")
+}
+
+func TestRunDropPreviewRefusesAnEmptyOpenBranchList(t *testing.T) {
+	_, dropped, _ := stubDropDatabase(t)
+	stubListDatabases(t, stamped(t, "preview_closed", "feature/closed", time.Now().Add(-5*24*time.Hour)))
+	empty := filepath.Join(t.TempDir(), "open")
+	require.NoError(t, os.WriteFile(empty, []byte("\n"), 0o600))
+	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", migratorURL)
+
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", empty, "--closed-idle-days", "3"}), "names no open pull request")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", filepath.Join(t.TempDir(), "missing"), "--closed-idle-days", "3"}), "read open branches")
+	assert.Empty(t, *dropped)
+}
+
 func TestIdlePreviewDatabases(t *testing.T) {
 	cutoff := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	idle, undated := idlePreviewDatabases([]previewDatabase{
@@ -1733,6 +1770,10 @@ func TestRunDropPreviewRefusesBadInput(t *testing.T) {
 	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "-1"}), "usage")
 	assert.ErrorContains(t, runDropPreview([]string{"--idle", "30"}), "usage")
 	assert.ErrorContains(t, runDropPreview([]string{""}), "Git branch")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--closed-idle-days", "3"}), "go together")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "30", "--open-branches", "f"}), "go together")
+	assert.ErrorContains(t, runDropPreview([]string{"--idle-days", "3", "--open-branches", "f", "--closed-idle-days", "30"}), "no longer than open ones")
+	assert.ErrorContains(t, runDropPreview([]string{"--open-branches", "f", "--closed-idle-days", "3", branch}), "go together", "only with an idle sweep")
 
 	t.Setenv("CLOUD_MIGRATOR_DATABASE_URL", "")
 	assert.ErrorContains(t, runDropPreview([]string{branch}), "CLOUD_MIGRATOR_DATABASE_URL")
