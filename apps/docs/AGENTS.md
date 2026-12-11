@@ -215,3 +215,5 @@ CLOUD_URL=https://cloud-….vercel.app turbo run e2e-deployment --filter=@zitade
 - Against a deployment, record no traces and no HTML report: the repository is
   public, and both would hold the bypass secret
   ([runbook](../../docs/runbooks/cloud.md#deployment-checks)).
+
+The [shared visual foundations proposal](../../docs/design/foundations/README.md) tracks the Console/Docs theme refinement (#3697). It is a review proposal, not an instruction to implement candidate colors or change the existing layout before approval.
