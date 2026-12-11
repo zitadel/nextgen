@@ -1,0 +1,129 @@
+package view
+
+import (
+	"encoding/json"
+	"strings"
+
+	"go.zitadel.com/zitadel/v5/api"
+)
+
+// Texts resolves the text keys the API sends to one locale's copy; the login
+// package's Texts is one.
+type Texts interface {
+	Text(key string) string
+	// Errors is a step's error payload as sentences, one per key, named for
+	// the step they belong to so a rule can use its field labels.
+	Errors(step, raw string) []string
+	// DescriptionKey and NoticeKey pick the wording a step's fields call for:
+	// one collecting an identifier that is not an email needs a sentence that
+	// does not name the email.
+	DescriptionKey(key string, fields []api.Field) string
+	NoticeKey(notice string, fields []api.Field) string
+}
+
+// inputType is the native input type for a field type; the two differ only
+// where HTML spells the kind otherwise.
+func inputType(t api.FieldType) string {
+	if t == api.FieldTypeDateTime {
+		// shortcut: a date_time value is RFC 3339 both ways, which this input
+		// neither shows nor produces, so a prefill is dropped and a submission
+		// refused; convert in both directions once the submit path knows the
+		// step's field types. Only a custom schema has one.
+		return "datetime-local"
+	}
+	return string(t)
+}
+
+// fieldValue is the field's prefilled value as a form value: a JSON string
+// unquoted, any other JSON as written, nothing for null or none.
+func fieldValue(f api.Field) string {
+	var s string
+	if json.Unmarshal(f.Value, &s) == nil {
+		return s
+	}
+	if v := string(f.Value); v != "null" {
+		return v
+	}
+	return ""
+}
+
+// controlAttrs is what every control carries. The attributes are a map so an
+// absent autocomplete renders no attribute, as the API asks, rather than an
+// empty one.
+func controlAttrs(f api.Field, kind string) templ.Attributes {
+	attrs := templ.Attributes{
+		"name":        f.Name,
+		"required":    f.Required.Or(false),
+		"data-testid": "zitadel-" + kind + "-" + hookName(f.Name),
+	}
+	// A browser ignores readonly on a checkbox and on a select, so those two
+	// are disabled instead and Field submits their value beside them.
+	if kind == "checkbox" || kind == "select" {
+		attrs["disabled"] = readOnly(f)
+	} else {
+		attrs["readonly"] = readOnly(f)
+	}
+	if ac, ok := f.Autocomplete.Get(); ok {
+		attrs["autocomplete"] = ac
+	}
+	return attrs
+}
+
+// authMethodPrefix is the reserved prefix the flow engine gives an auth
+// method's credential field. Mirrors AUTH_METHOD_PREFIX in @zitadel/config,
+// as packages/components/src/internal/hook-name.ts does.
+const authMethodPrefix = "x-auth-methods#"
+
+// hookName is a field name as the documented automation hooks spell it: the
+// credential prefix is stripped, so the password input is zitadel-input-
+// password and not zitadel-input-x-auth-methods#password. Only that reserved
+// prefix goes; a tenant's own property name is used as it came, and the
+// control's name attribute always keeps the raw wire key. Mirrors hookName
+// in the widget.
+func hookName(field string) string {
+	if after, ok := strings.CutPrefix(field, authMethodPrefix); ok && after != "" {
+		return after
+	}
+	return field
+}
+
+// readOnly reports whether the API asks for the field's value to be submitted
+// unchanged.
+func readOnly(f api.Field) bool { return f.ReadOnly.Or(false) }
+
+// Field is one native control for an API field, labelled with its text key.
+// A hidden field is only its input. A read-only checkbox or select is
+// disabled, which stops it being submitted, so its value goes in a hidden
+// input beside it — an unchecked box sends nothing, as a live one would.
+templ Field(f api.Field, t Texts) {
+	switch f.Type {
+		case api.FieldTypeHidden:
+			<input type="hidden" name={ f.Name } value={ fieldValue(f) }/>
+		case api.FieldTypeCheckbox:
+			<label class="checkbox">
+				<input type="checkbox" value="true" checked?={ fieldValue(f) == "true" } { controlAttrs(f, "checkbox")... }/>
+				{ t.Text(f.TextKey) }
+			</label>
+			if readOnly(f) && fieldValue(f) == "true" {
+				<input type="hidden" name={ f.Name } value="true"/>
+			}
+		case api.FieldTypeSelect:
+			<label>
+				{ t.Text(f.TextKey) }
+				<select { controlAttrs(f, "select")... }>
+					<option value=""></option>
+					for _, option := range f.Validation.Value.Enum {
+						<option value={ option } selected?={ option == fieldValue(f) }>{ option }</option>
+					}
+				</select>
+			</label>
+			if readOnly(f) {
+				<input type="hidden" name={ f.Name } value={ fieldValue(f) }/>
+			}
+		default:
+			<label>
+				{ t.Text(f.TextKey) }
+				<input type={ inputType(f.Type) } value={ fieldValue(f) } { controlAttrs(f, "input")... }/>
+			</label>
+	}
+}

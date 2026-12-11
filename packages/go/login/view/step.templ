@@ -1,0 +1,72 @@
+package view
+
+import (
+	"strings"
+
+	"go.zitadel.com/zitadel/v5/api"
+)
+
+// Step is one step of a flow as a form that posts to action: the heading and
+// description, the notice and error of the previous submission, the fields,
+// a button per action and a button per sign-in provider. Each button names
+// what it submits, so the whole step works without JavaScript. A passkey
+// button does too: it posts its action, and the step comes back with the
+// challenge, the one thing that needs a script.
+templ Step(step api.FlowStep, t Texts, action string) {
+	// novalidate: native validation would refuse a button that does not submit
+	// the fields — a back or navigate action — while a required field is empty,
+	// and the password field of every auth method is required. The API
+	// validates each submission anyway, and reports it as the step's error.
+	<form method="post" action={ templ.SafeURL(action) } class="step" data-step={ step.Name } novalidate>
+		if key, ok := step.Texts.Value.TitleKey.Get(); ok {
+			<h1>{ t.Text(key) }</h1>
+		}
+		if key, ok := step.Texts.Value.DescriptionKey.Get(); ok && key != "" {
+			<p class="description">{ t.Text(t.DescriptionKey(shownDescription(key), step.Fields)) }</p>
+		}
+		if key, ok := step.Notice.Get(); ok {
+			<p class="notice" role="status">{ t.Text(t.NoticeKey(key, step.Fields)) }</p>
+		}
+		if raw, ok := step.Error.Get(); ok {
+			for _, msg := range t.Errors(step.Name, raw) {
+				<p class="error" role="alert">{ msg }</p>
+			}
+		}
+		for _, f := range step.Fields {
+			@Field(f, t)
+		}
+		if id, ok := step.Identifier.Get(); ok {
+			// The identifier of an earlier step, for a password manager to pair
+			// with the password: no name, so it is never submitted; hidden by
+			// CSS rather than type, so a manager still finds it. The id is the
+			// only handle it has left, and Chrome reports a control with
+			// neither (the widget carries the same one).
+			<input id="zl-paired-identifier" class="identifier" type="text" value={ id.Value } autocomplete={ id.Autocomplete } readonly tabindex="-1" aria-hidden="true"/>
+		}
+		for _, a := range step.Actions {
+			<button
+				type="submit"
+				name="action"
+				value={ a.Name }
+				class={ "action", templ.KV("primary", a.Primary.Or(false)), templ.KV("back", a.Kind == api.FlowStepActionKindBack) }
+				data-testid={ "zitadel-action-" + a.Name }
+			>
+				{ t.Text(a.TextKey.Or(a.Name)) }
+			</button>
+		}
+	</form>
+	// A step's sign-in providers are deliberately not rendered. The redirect
+	// to the provider works, but the provider sends the browser back to a
+	// callback path this host does not serve, so the visible end of a
+	// successful external sign-in is a 404. Render them with the same-origin
+	// callback proxy, not before.
+}
+
+// shownDescription is the description key for a step as this renderer draws
+// it. The API appends ".sso" whenever the step has sign-in providers, and
+// that wording offers to continue with one ("Enter your password or continue
+// with your sign-in provider"); the providers are deliberately not rendered,
+// so the plain sentence is the honest one.
+func shownDescription(key string) string {
+	return strings.TrimSuffix(key, ".sso")
+}
