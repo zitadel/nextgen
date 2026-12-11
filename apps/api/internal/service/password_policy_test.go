@@ -167,10 +167,10 @@ func newHistoryFixture(t *testing.T, depth int) *historyFixture {
 // history read and the verifications must happen exactly as often as given:
 // each verification is a deliberately slow hash.
 func (f *historyFixture) kept(historyReads, verifications int, current string, previous ...string) {
-	f.stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{ID: "upw_current", EncodedHash: current}, nil)
+	f.stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{ID: "upw_current", EncodedHash: domain.NewHashed(current)}, nil)
 	rows := make([]*domain.UserPassword, len(previous))
 	for i, h := range previous {
-		rows[i] = &domain.UserPassword{EncodedHash: h}
+		rows[i] = &domain.UserPassword{EncodedHash: domain.NewHashed(h)}
 	}
 	f.stmts.EXPECT().GetUserPasswordHistory(gomock.Any(), "p", "u").Return(rows, nil).Times(historyReads)
 	f.verifier.EXPECT().VerifyHash(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, hash, _ string) error {

@@ -19,7 +19,7 @@ func newTestChallenge(t *testing.T, projectID string) *domain.ClaimChallenge {
 	challenge, err := domain.NewClaimChallenge(
 		"chal-"+uniqueSuffix(t),
 		projectID,
-		"secret-"+uniqueSuffix(t),
+		domain.NewHashed("secret-"+uniqueSuffix(t)),
 		time.Now().Add(time.Hour),
 	)
 	require.NoError(t, err)

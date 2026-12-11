@@ -43,7 +43,7 @@ func TestPublishApplication(t *testing.T) {
 		secrets, err := stmts.ListApplicationClientSecrets(t.Context(), f.project.ID, client.ID)
 		require.NoError(t, err)
 		require.Len(t, secrets, 1)
-		assert.Equal(t, domain.HashSecret(web.Secret), secrets[0].SecretHash)
+		assert.Equal(t, domain.HashOf(web.Secret), secrets[0].SecretHash)
 	})
 
 	// The stored client is sent back without its client_id: it keeps the one it has.
@@ -254,7 +254,7 @@ func TestPublishApplicationIdempotencyKey(t *testing.T) {
 		require.NoError(t, err)
 		hashes := make([]string, len(secrets))
 		for i, secret := range secrets {
-			hashes[i] = secret.SecretHash
+			hashes[i] = rawHash(secret.SecretHash)
 		}
 		return hashes
 	}
@@ -365,7 +365,7 @@ func TestPublishApplicationIdempotencyKey(t *testing.T) {
 		firstRequest := time.Now().Add(-domain.ApplicationIdempotencyKeyTTL - time.Hour)
 		require.NoError(t, stmts.CreateApplicationIdempotencyKey(t.Context(), &domain.ApplicationIdempotencyKey{
 			ProjectID:     f.project.ID,
-			KeyHash:       domain.HashSecret("expired"),
+			KeyHash:       domain.HashOf("expired"),
 			RequestHash:   domain.HashSecret(string(document)),
 			ApplicationID: first.ID,
 			Created:       true,

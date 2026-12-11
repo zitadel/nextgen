@@ -60,7 +60,7 @@ func TestPasswordResult(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, passwordResult(tt.updated, tt.err))
+			assert.Equal(t, tt.want, passwordResult(domain.NewHashed(tt.updated), tt.err))
 		})
 	}
 }

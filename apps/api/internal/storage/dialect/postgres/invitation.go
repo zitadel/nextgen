@@ -80,7 +80,7 @@ func (s invitationStatements) GetInvitationByID(ctx context.Context, projectID, 
 }
 
 // GetInvitationByTokenHash implements [service.InvitationStatements].
-func (s invitationStatements) GetInvitationByTokenHash(ctx context.Context, tokenHash string) (*domain.Invitation, error) {
+func (s invitationStatements) GetInvitationByTokenHash(ctx context.Context, tokenHash domain.Hashed) (*domain.Invitation, error) {
 	return s.queryOne(ctx, getInvitationByTokenHashStmt, tokenHash)
 }
 

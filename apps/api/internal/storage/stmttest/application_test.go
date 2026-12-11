@@ -56,11 +56,11 @@ func TestApplicationStatements_CreateAndGet(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []*domain.ApplicationClient{supplied, generated}, clients, "ordered by slug")
 
-		first := &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: generated.ID, SecretHash: domain.HashSecret("one")}
+		first := &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: generated.ID, SecretHash: domain.HashOf("one")}
 		require.NoError(t, d.stmts.CreateApplicationClientSecret(t.Context(), first))
 		assert.True(t, domain.PrefixApplicationClientSecret.Matches(first.ID), "id %q is not csec_-prefixed", first.ID)
 		assert.WithinDuration(t, time.Now(), first.CreatedAt, 5*time.Second)
-		second := &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: generated.ID, SecretHash: domain.HashSecret("two")}
+		second := &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: generated.ID, SecretHash: domain.HashOf("two")}
 		require.NoError(t, d.stmts.CreateApplicationClientSecret(t.Context(), second))
 
 		secrets, err := d.stmts.ListApplicationClientSecrets(t.Context(), projectID, generated.ID)
@@ -357,7 +357,7 @@ func TestApplicationStatements_UnknownApplication(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, clients)
 
-		err = d.stmts.CreateApplicationClientSecret(t.Context(), &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: "client_unknown", SecretHash: domain.HashSecret("one")})
+		err = d.stmts.CreateApplicationClientSecret(t.Context(), &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: "client_unknown", SecretHash: domain.HashOf("one")})
 		assert.ErrorIs(t, err, new(database.ForeignKeyError))
 		secrets, err := d.stmts.ListApplicationClientSecrets(t.Context(), projectID, "client_unknown")
 		require.NoError(t, err)
@@ -370,11 +370,11 @@ func TestApplicationStatements_ProjectDeleteCascades(t *testing.T) {
 		projectID := ensureProject(t, d.stmts)
 		client := &domain.ApplicationClient{Slug: "web"}
 		application := createApplication(t, d.stmts, projectID, "shop-"+uniqueSuffix(t), client)
-		require.NoError(t, d.stmts.CreateApplicationClientSecret(t.Context(), &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: client.ID, SecretHash: domain.HashSecret("one")}))
+		require.NoError(t, d.stmts.CreateApplicationClientSecret(t.Context(), &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: client.ID, SecretHash: domain.HashOf("one")}))
 		now := time.Now().UTC()
 		key := &domain.ApplicationIdempotencyKey{
 			ProjectID:     projectID,
-			KeyHash:       domain.HashSecret("key"),
+			KeyHash:       domain.HashOf("key"),
 			RequestHash:   domain.HashSecret("document"),
 			ApplicationID: application.ID,
 			ClientIDs:     []string{client.ID},
@@ -404,7 +404,7 @@ func TestApplicationStatements_IdempotencyKeys(t *testing.T) {
 		web, admin := &domain.ApplicationClient{Slug: "web"}, &domain.ApplicationClient{Slug: "admin"}
 		application := createApplication(t, d.stmts, projectID, "shop-"+uniqueSuffix(t), web, admin)
 		now := time.Now().UTC().Truncate(time.Microsecond)
-		newKey := func(projectID, keyHash string, createdAt, expiresAt time.Time) *domain.ApplicationIdempotencyKey {
+		newKey := func(projectID string, keyHash domain.Hashed, createdAt, expiresAt time.Time) *domain.ApplicationIdempotencyKey {
 			return &domain.ApplicationIdempotencyKey{
 				ProjectID:     projectID,
 				KeyHash:       keyHash,
@@ -418,7 +418,7 @@ func TestApplicationStatements_IdempotencyKeys(t *testing.T) {
 		}
 
 		t.Run("a record round trips with its client ids in order", func(t *testing.T) {
-			key := newKey(projectID, domain.HashSecret("round-trip"), now, now.Add(time.Hour))
+			key := newKey(projectID, domain.HashOf("round-trip"), now, now.Add(time.Hour))
 			require.NoError(t, d.stmts.CreateApplicationIdempotencyKey(t.Context(), key))
 
 			got, err := d.stmts.GetApplicationIdempotencyKey(t.Context(), projectID, key.KeyHash, now)
@@ -435,7 +435,7 @@ func TestApplicationStatements_IdempotencyKeys(t *testing.T) {
 		})
 
 		t.Run("an expired record is not returned and a create replaces it", func(t *testing.T) {
-			keyHash := domain.HashSecret("expired")
+			keyHash := domain.HashOf("expired")
 			expiresAt := now.Add(-time.Minute)
 			require.NoError(t, d.stmts.CreateApplicationIdempotencyKey(t.Context(), newKey(projectID, keyHash, expiresAt.Add(-time.Hour), expiresAt)))
 
@@ -452,7 +452,7 @@ func TestApplicationStatements_IdempotencyKeys(t *testing.T) {
 		})
 
 		t.Run("the same key in another project is its own record", func(t *testing.T) {
-			keyHash := domain.HashSecret("shared")
+			keyHash := domain.HashOf("shared")
 			require.NoError(t, d.stmts.CreateApplicationIdempotencyKey(t.Context(), newKey(projectID, keyHash, now, now.Add(time.Hour))))
 
 			other := ensureProject(t, d.stmts)
@@ -466,7 +466,7 @@ func TestApplicationStatements_IdempotencyKeys(t *testing.T) {
 
 		t.Run("deleting a client's secrets leaves the other client's", func(t *testing.T) {
 			for _, client := range []*domain.ApplicationClient{web, web, admin} {
-				require.NoError(t, d.stmts.CreateApplicationClientSecret(t.Context(), &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: client.ID, SecretHash: domain.HashSecret(client.Slug)}))
+				require.NoError(t, d.stmts.CreateApplicationClientSecret(t.Context(), &domain.ApplicationClientSecret{ProjectID: projectID, ApplicationClientID: client.ID, SecretHash: domain.HashOf(client.Slug)}))
 			}
 
 			require.NoError(t, d.stmts.DeleteApplicationClientSecrets(t.Context(), projectID, web.ID))

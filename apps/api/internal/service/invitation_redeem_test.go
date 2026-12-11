@@ -41,12 +41,12 @@ func pendingInvitation(createdBy *string) *domain.Invitation {
 		CreatedBy:     createdBy,
 		ExpiresAt:     time.Now().Add(time.Hour),
 		JourneyID:     "journey_1",
-		TokenHash:     domain.HashSecret(invitationToken),
+		TokenHash:     domain.HashOf(invitationToken),
 	}
 }
 
 func expectInvitationByToken(s *servicemocks.MockAllStatements, entity *domain.Invitation) {
-	s.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashSecret(invitationToken)).Return(entity, nil)
+	s.EXPECT().GetInvitationByTokenHash(gomock.Any(), domain.HashOf(invitationToken)).Return(entity, nil)
 }
 
 // expectStatusChange expects the guarded write and returns its row as storage would.

@@ -124,7 +124,7 @@ func (s *authRequestService) IssueCode(ctx context.Context, projectID, authReque
 	audit.JoinCorrelation(ctx, request.CorrelationID)
 	// A request gets one code: once it has one, its scopes are the ones that
 	// code was issued for, and no grant is checked against them.
-	if request.CodeHash != "" {
+	if !request.CodeHash.IsZero() {
 		return "", domain.ErrAuthCodeNotIssued()
 	}
 	granted := request.Scopes
@@ -175,7 +175,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 	if err != nil {
 		return IssuedTokens{}, err
 	}
-	codeHash := domain.HashSecret(input.Code)
+	codeHash := domain.HashOf(input.Code)
 	var (
 		issued  IssuedTokens
 		refusal error

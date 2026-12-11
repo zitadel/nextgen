@@ -328,7 +328,7 @@ func (s applicationStatements) DeleteApplicationClientSecrets(ctx context.Contex
 }
 
 // GetApplicationIdempotencyKey implements [service.ApplicationStatements].
-func (s applicationStatements) GetApplicationIdempotencyKey(ctx context.Context, projectID, keyHash string, now time.Time) (*domain.ApplicationIdempotencyKey, error) {
+func (s applicationStatements) GetApplicationIdempotencyKey(ctx context.Context, projectID string, keyHash domain.Hashed, now time.Time) (*domain.ApplicationIdempotencyKey, error) {
 	key := new(domain.ApplicationIdempotencyKey)
 	if err := s.client.QueryRow(ctx, getApplicationIdempotencyKeyStmt, projectID, keyHash, now).Scan(
 		&key.ProjectID, &key.KeyHash, &key.RequestHash, &key.ApplicationID, &key.Created, &key.ClientIDs, &key.CreatedAt, &key.ExpiresAt,

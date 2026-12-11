@@ -91,7 +91,7 @@ type UserPassword struct {
 	ID          string
 	ProjectID   string
 	UserID      string
-	EncodedHash string
+	EncodedHash Hashed
 	CreatedAt   time.Time
 }
 
@@ -104,21 +104,21 @@ type UserPassword struct {
 // hashing as much as it allows or the caller gave up waiting, is reported as
 // what it is: a caller that counted it as a wrong password would lock the
 // user out for the server's load.
-func (u *UserPassword) Verify(ctx context.Context, password string, verifier crypto.RehashingVerifier) (updated string, err error) {
+func (u *UserPassword) Verify(ctx context.Context, password string, verifier crypto.RehashingVerifier) (updated Hashed, err error) {
 	normalized := NormalizePassword(password)
-	updated, err = verifier.VerifyAndRehash(ctx, u.EncodedHash, normalized)
+	rehashed, err := verifier.VerifyAndRehash(ctx, u.EncodedHash.hash, normalized)
 	switch {
 	case err == nil:
-		return updated, nil
+		return NewHashed(rehashed), nil
 	case errors.Is(err, crypto.ErrRehashFailed):
-		return "", err
+		return Hashed{}, err
 	case errors.Is(err, crypto.ErrHashingBusy):
-		return "", ErrUserPasswordHashingBusy().WithParent(err)
+		return Hashed{}, ErrUserPasswordHashingBusy().WithParent(err)
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-		return "", err
+		return Hashed{}, err
 	default:
 		// Keep the cause: it tells a wrong password from a hash that could not be read.
-		return "", ErrUserPasswordInvalid().WithParent(err)
+		return Hashed{}, ErrUserPasswordInvalid().WithParent(err)
 	}
 }
 
@@ -129,7 +129,7 @@ type SetUserPassword struct {
 	ID          string
 	ProjectID   string
 	UserID      string
-	EncodedHash string
+	EncodedHash Hashed
 }
 
 // UserPasswordField enumerates the fields of UserPassword which can be used for

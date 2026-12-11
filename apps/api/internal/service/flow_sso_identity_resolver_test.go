@@ -828,7 +828,7 @@ func TestFlowSSOIdentityResolver_CreateLinked_AppliesActionsInOneTransaction(t *
 				&domain.AuthFactorSSO{ConnectionID: "idp-1", LinkID: "idplink-new", AttemptID: ssoAttemptID},
 			}, written, "the sso factor carries the link id the insert minted")
 			if password != "" {
-				assert.Equal(t, &domain.SetUserPassword{ProjectID: ssoProjectID, UserID: "user_new", EncodedHash: "hash-s3cret"}, stored)
+				assert.Equal(t, &domain.SetUserPassword{ProjectID: ssoProjectID, UserID: "user_new", EncodedHash: domain.NewHashed("hash-s3cret")}, stored)
 			}
 		})
 	}

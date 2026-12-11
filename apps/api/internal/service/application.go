@@ -144,7 +144,7 @@ func (s *applicationService) CreateOrReviseRegistered(ctx context.Context, proje
 	now := time.Now().UTC()
 	key := &domain.ApplicationIdempotencyKey{
 		ProjectID:   projectID,
-		KeyHash:     domain.HashSecret(idempotencyKey),
+		KeyHash:     domain.HashOf(idempotencyKey),
 		RequestHash: domain.HashSecret(string(document)),
 		CreatedAt:   now,
 		ExpiresAt:   now.Add(domain.ApplicationIdempotencyKeyTTL),
@@ -479,7 +479,7 @@ func (s *applicationService) reviseRegistered(ctx context.Context, projectID str
 func storeClientSecrets(ctx context.Context, stmts AllStatements, clients []*domain.ApplicationClient, plain []string) ([]*domain.ApplicationClientSecret, error) {
 	stored := make([]*domain.ApplicationClientSecret, len(clients))
 	for i, client := range clients {
-		secret := &domain.ApplicationClientSecret{ProjectID: client.ProjectID, ApplicationClientID: client.ID, SecretHash: domain.HashSecret(plain[i])}
+		secret := &domain.ApplicationClientSecret{ProjectID: client.ProjectID, ApplicationClientID: client.ID, SecretHash: domain.HashOf(plain[i])}
 		if err := stmts.CreateApplicationClientSecret(ctx, secret); err != nil {
 			return nil, err
 		}
@@ -921,9 +921,8 @@ func (s *applicationService) AuthenticateClient(ctx context.Context, projectID, 
 	if err != nil {
 		return nil, applicationReadError(err)
 	}
-	presented := domain.HashSecret(secret)
 	for _, hash := range domain.LiveApplicationClientSecrets(hashes, time.Now()) {
-		if subtle.ConstantTimeCompare([]byte(hash.SecretHash), []byte(presented)) == 1 {
+		if hash.SecretHash.Matches(secret) {
 			return served, nil
 		}
 	}

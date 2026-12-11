@@ -84,11 +84,11 @@ func TestSetPasswordAction_StaleHistoryCheck_integration(t *testing.T) {
 	)
 	current, err := pool.Statements().GetUserPassword(t.Context(), byUser)
 	require.NoError(t, err)
-	assert.Equal(t, "plain$new password", current.EncodedHash)
+	assert.Equal(t, domain.NewHashed("plain$new password"), current.EncodedHash)
 	history, err := pool.Statements().GetUserPasswordHistory(t.Context(), projectID, userID)
 	require.NoError(t, err)
 	require.Len(t, history, 1, "the rejected change left nothing behind")
-	assert.Equal(t, "plain$initial password", history[0].EncodedHash)
+	assert.Equal(t, domain.NewHashed("plain$initial password"), history[0].EncodedHash)
 
 	assert.Equal(t, map[string]any{"history_depth": int64(1)}, violations(t, change("new password").Prepare(t.Context())),
 		"retried, the check compares against the password the first change set")

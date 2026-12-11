@@ -443,7 +443,7 @@ func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestI
 // started for in: it has no code yet, has not expired, is bound to the
 // browser that sent in, and was sent to the origin in came from.
 func authRequestOpenFor(request *domain.AuthRequest, in AdmitAuthRequestInput, now time.Time) bool {
-	if request.CodeHash != "" || !now.Before(request.ExpiresAt) {
+	if !request.CodeHash.IsZero() || !now.Before(request.ExpiresAt) {
 		return false
 	}
 	if in.Binding == "" || request.BindingHash == "" ||

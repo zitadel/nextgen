@@ -129,7 +129,7 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			if tt.userID != "" && tt.sessionID != "" {
 				pool.EXPECT().Statements().Return(stmts).AnyTimes()
 				stmts.EXPECT().GetAuthRequest(gomock.Any(), "proj_1", "authreq_1").
-					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID, Scopes: []string{"user.read", "user.write", "offline_access"}, CodeHash: tt.codeHash}, tt.getErr)
+					Return(&domain.AuthRequest{ProjectID: "proj_1", ID: "authreq_1", DeploymentID: tt.deploymentID, Scopes: []string{"user.read", "user.write", "offline_access"}, CodeHash: domain.NewHashed(tt.codeHash)}, tt.getErr)
 			}
 			refused := errors.Is(tt.wantErr, domain.ErrFlowConsentScopesInvalid()) || tt.codeHash != ""
 			if tt.userID != "" && tt.sessionID != "" && tt.getErr == nil && !refused {
@@ -151,7 +151,7 @@ func TestAuthRequestService_IssueCode(t *testing.T) {
 			assert.Equal(t, tt.deploymentID, domain.AuthCodeDeploymentID(code), "the code names the request's deployment")
 			assert.Equal(t, "proj_1", stored.ProjectID)
 			assert.Equal(t, "authreq_1", stored.ID)
-			assert.Equal(t, domain.HashSecret(code), stored.CodeHash)
+			assert.Equal(t, domain.HashOf(code), stored.CodeHash)
 			assert.Equal(t, "user_1", stored.UserID)
 			assert.Equal(t, "sess_1", stored.SessionID)
 			assert.Equal(t, tt.wantScopes, stored.Scopes, "in the request's order")
@@ -456,7 +456,7 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 				CodeChallenge: oidc.NewSHACodeChallenge(redeemVerifier),
 				Issuer:        "https://shop.example.com/oauth/proj_1",
 				ReleaseID:     "rel_1",
-				CodeHash:      domain.HashSecret(redeemCode),
+				CodeHash:      domain.HashOf(redeemCode),
 				UserID:        "user_1",
 				SessionID:     "sess_1",
 				CodeExpiresAt: new(time.Now().Add(domain.AuthCodeTTL)),
@@ -492,9 +492,9 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 			)
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 			if tt.retried {
-				stmts.EXPECT().RedeemAuthRequestCode(gomock.Any(), "proj_1", domain.HashSecret(redeemCode)).Return(nil, database.NewNoRowFoundError(nil))
+				stmts.EXPECT().RedeemAuthRequestCode(gomock.Any(), "proj_1", domain.HashOf(redeemCode)).Return(nil, database.NewNoRowFoundError(nil))
 			}
-			stmts.EXPECT().RedeemAuthRequestCode(gomock.Any(), "proj_1", domain.HashSecret(redeemCode)).Return(request, tt.redeemErr)
+			stmts.EXPECT().RedeemAuthRequestCode(gomock.Any(), "proj_1", domain.HashOf(redeemCode)).Return(request, tt.redeemErr)
 			if request.ReleaseID != "" && tt.reach >= reachRelease {
 				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(release, tt.releaseErr)
 			}

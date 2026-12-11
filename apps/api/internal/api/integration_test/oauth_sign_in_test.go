@@ -83,7 +83,7 @@ func newSignInFixture(t *testing.T) signInFixture {
 	hash, err := harness.EnsureHasher(t).Hash(t.Context(), f.password)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
-		ProjectID: project.ID, UserID: f.userID, EncodedHash: hash,
+		ProjectID: project.ID, UserID: f.userID, EncodedHash: domain.NewHashed(hash),
 	}))
 
 	f.client, err = helpers.NewApiClient(harness.EnsureTestServer(t).URL)

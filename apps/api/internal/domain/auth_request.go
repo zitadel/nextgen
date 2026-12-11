@@ -105,7 +105,7 @@ type AuthRequest struct {
 	// CodeHash is the HashSecret of the authorization code the login issued,
 	// empty until it issues one. UserID and SessionID are who the code signs
 	// in, and CodeExpiresAt ends it.
-	CodeHash      string
+	CodeHash      Hashed
 	UserID        string
 	SessionID     string
 	CodeExpiresAt *time.Time
@@ -153,15 +153,15 @@ func NewAuthRequestBinding() (nonce, hash string, err error) {
 // request. The prefix tells the token endpoint which deployment serves the
 // client; it is not a secret. Neither part can hold a `.`: the random part
 // is base64url, and a deployment ID is `dep_` and a ULID or UUID.
-func NewAuthCode(deploymentID string) (code, hash string, err error) {
+func NewAuthCode(deploymentID string) (code string, hash Hashed, err error) {
 	code, err = randomSecret(32)
 	if err != nil {
-		return "", "", err
+		return "", Hashed{}, err
 	}
 	if deploymentID != "" {
 		code = deploymentID + "." + code
 	}
-	return code, HashSecret(code), nil
+	return code, HashOf(code), nil
 }
 
 // AuthCodeDeploymentID is the deployment a code names, the text before its

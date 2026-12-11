@@ -115,7 +115,7 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 		PrincipalID: payload.ProjectID,
 	}
 	if secretHashOperations[operationName] {
-		scope.SecretHash = domain.HashSecret(t.Token)
+		scope.SecretHash = domain.HashOf(t.Token)
 	}
 
 	ctx = WithScopeContext(ctx, scope)
@@ -845,11 +845,11 @@ type ScopeContext struct {
 	// session of a user homed there (ADR 075), which adds the platform operator
 	// path to every Check. Empty for every other credential.
 	PlatformProjectID string
-	// SecretHash is domain.HashSecret of the presented bearer string: the
+	// SecretHash is domain.HashOf the presented bearer string: the
 	// proof-of-possession seam for the claim flow (ADR 046 §3). The claim
 	// service stores it on init and compares it on status; it is set only on
 	// those two operations.
-	SecretHash string
+	SecretHash domain.Hashed
 	// Ceiling holds the scopes of a token issued for a person, when Limited:
 	// what the token may be used for at most. It never grants: the person's
 	// own grants decide, as for their session. Without Limited the credential

@@ -1577,7 +1577,7 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	pw := &domain.SetUserPassword{
 		ProjectID:   o.ProjectID,
 		UserID:      o.UserID,
-		EncodedHash: o.hash,
+		EncodedHash: domain.NewHashed(o.hash),
 	}
 	err := stmts.SetUserPassword(ctx, pw)
 	if err != nil {

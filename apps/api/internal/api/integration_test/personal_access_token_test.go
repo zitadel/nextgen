@@ -171,8 +171,8 @@ func TestPersonalAccessTokenOnTheAPI(t *testing.T) {
 		require.NoError(t, err)
 		_, secret, err := domain.ParsePersonalAccessToken(pat.Token)
 		require.NoError(t, err)
-		assert.Equal(t, domain.HashSecret(secret), record.SecretHash)
-		for _, stored := range []string{record.SecretHash, record.Name, record.ClientID, strings.Join(record.Scope, " ")} {
+		assert.Equal(t, domain.HashOf(secret), record.SecretHash)
+		for _, stored := range []string{rawHash(record.SecretHash), record.Name, record.ClientID, strings.Join(record.Scope, " ")} {
 			assert.NotContains(t, stored, secret)
 		}
 		assert.Equal(t, pat.Name, record.Name)
@@ -380,7 +380,7 @@ func expiredPAT(t *testing.T, userID string) string {
 		Name:       "expired",
 		Scope:      []string{"user.read"},
 		ExpiresAt:  &expired,
-		SecretHash: domain.HashSecret(secret),
+		SecretHash: domain.HashOf(secret),
 	}
 	require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateToken(t.Context(), record))
 	t.Cleanup(func() {
@@ -668,7 +668,7 @@ func TestASignInWrittenWithItsPasswordCreatesAPersonalAccessToken(t *testing.T) 
 
 	// As the create_user step does: the password, then the factors.
 	require.NoError(t, pool.Transaction(t.Context(), func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{ProjectID: platform.ID, UserID: userID, EncodedHash: "not-a-real-hash"}); err != nil {
+		if err := tx.Statements().SetUserPassword(ctx, &domain.SetUserPassword{ProjectID: platform.ID, UserID: userID, EncodedHash: domain.NewHashed("not-a-real-hash")}); err != nil {
 			return err
 		}
 		for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}} {

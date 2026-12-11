@@ -1024,7 +1024,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		case verifyErr != nil:
 			// The caller gave up while the check waited for its slot.
 			return nil, nil, nil, domain.ErrInternal(verifyErr)
-		case updated != "":
+		case !updated.IsZero():
 			// Best-effort: the password already matched, and the next sign-in
 			// rehashes again.
 			if err := s.stmts.Statements().UpdateUserPasswordHash(ctx, password, updated); err != nil {

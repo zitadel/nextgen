@@ -23,9 +23,10 @@ var Schema = database.NewSchema(map[domain.UserPasswordField]database.FieldBindi
 		Coerce:   database.CoerceString,
 	},
 	domain.UserPasswordFieldEncodedHash: {
-		SQLName:  "encoded_hash",
-		Accessor: func(p *domain.UserPassword) any { return p.EncodedHash },
-		Coerce:   database.CoerceString,
+		SQLName: "encoded_hash",
+		// No accessor: a cursor is JSON a client holds, and a hash never goes
+		// into it, so the column cannot back an order (EnsureOrderable).
+		Coerce: database.CoerceString,
 	},
 	domain.UserPasswordFieldCreatedAt: {
 		SQLName:  "created_at",

@@ -109,7 +109,7 @@ func TestUserPassword_Verify(t *testing.T) {
 		t.Parallel()
 		hash, err := HashPassword(t.Context(), composed, plainHasher{})
 		require.NoError(t, err)
-		pw := &UserPassword{EncodedHash: hash}
+		pw := &UserPassword{EncodedHash: NewHashed(hash)}
 		_, err = pw.Verify(t.Context(), composed, plainHasher{})
 		assert.NoError(t, err)
 		_, err = pw.Verify(t.Context(), decomposed, plainHasher{})
@@ -121,7 +121,7 @@ func TestUserPassword_Verify(t *testing.T) {
 	t.Run("applies no length limit", func(t *testing.T) {
 		t.Parallel()
 		long := strings.Repeat("a", MaxPasswordLength+1)
-		pw := &UserPassword{EncodedHash: "plain$" + long}
+		pw := &UserPassword{EncodedHash: NewHashed("plain$" + long)}
 		_, err := pw.Verify(t.Context(), long, plainHasher{})
 		assert.NoError(t, err)
 	})
@@ -140,8 +140,8 @@ func TestUserPassword_Verify(t *testing.T) {
 			t.Parallel()
 			verifier := cryptomock.NewMockRehashingVerifier(gomock.NewController(t))
 			verifier.EXPECT().VerifyAndRehash(gomock.Any(), "old", "secret").Return(tt.updated, tt.err)
-			updated, err := (&UserPassword{EncodedHash: "old"}).Verify(t.Context(), "secret", verifier)
-			assert.Equal(t, tt.updated, updated)
+			updated, err := (&UserPassword{EncodedHash: NewHashed("old")}).Verify(t.Context(), "secret", verifier)
+			assert.Equal(t, NewHashed(tt.updated), updated)
 			assert.ErrorIs(t, err, tt.err)
 			assert.NotErrorIs(t, err, ErrUserPasswordInvalid())
 		})
@@ -178,7 +178,7 @@ func TestHashPassword_busy(t *testing.T) {
 func TestUserPassword_Verify_checkDidNotRun(t *testing.T) {
 	t.Parallel()
 
-	pw := &UserPassword{EncodedHash: "plain$" + composed}
+	pw := &UserPassword{EncodedHash: NewHashed("plain$" + composed)}
 
 	t.Run("busy is reported as busy", func(t *testing.T) {
 		t.Parallel()

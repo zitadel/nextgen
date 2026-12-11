@@ -25,7 +25,7 @@ type Row struct {
 	JourneyID         string
 	RespondedBy       *string
 	RespondedAt       *time.Time
-	TokenHash         string
+	TokenHash         domain.Hashed
 }
 
 // MarshalPayload encodes the object of the invitation's type for the payload

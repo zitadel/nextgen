@@ -494,7 +494,7 @@ func battleTokens(t *testing.T, d dialect) {
 			ProjectID:  projectID,
 			UserID:     userID,
 			Type:       domain.TokenTypePersonalAccessToken,
-			SecretHash: domain.HashSecret(uniqueSuffix(t)),
+			SecretHash: domain.HashOf(uniqueSuffix(t)),
 		}
 		require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 		tokenID := tok.TokenID
