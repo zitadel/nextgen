@@ -1,11 +1,19 @@
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+
+/** The Save that belongs to the project-name card, not the invitation login URL. */
+function renameSave() {
+  const heading = screen.getByRole("heading", { name: "Project details" });
+  const card = heading.closest("[data-slot='card']") ?? heading.parentElement;
+  if (!card) throw new Error("Project details card not found");
+  return within(card as HTMLElement).getByRole("button", { name: "Save" });
+}
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -101,7 +109,7 @@ describe("project detail", () => {
     await renderDetail();
 
     const field = await screen.findByLabelText("Project name");
-    const save = screen.getByRole("button", { name: "Save" });
+    const save = renameSave();
     expect(save).toBeDisabled();
 
     await userEvent.type(field, " Delta");
@@ -122,7 +130,7 @@ describe("project detail", () => {
     const field = await screen.findByLabelText("Project name");
     await userEvent.clear(field);
     await userEvent.type(field, "Delta");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(renameSave());
 
     // `name` is the property `PATCH /projects/{project_id}` accepts.
     expect(patched).toEqual([{ name: "Delta" }]);
@@ -141,7 +149,7 @@ describe("project detail", () => {
     const field = await screen.findByLabelText("Project name");
     await userEvent.clear(field);
     await userEvent.type(field, "Taken");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(renameSave());
 
     expect(await screen.findByText("That name is already taken.")).toBeInTheDocument();
   });

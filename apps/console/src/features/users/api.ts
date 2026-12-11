@@ -1,5 +1,6 @@
 import { api } from "@/api/zitadel";
 import { fetchAllIdps, fetchUserIdentityLinks } from "@/features/authentication/api";
+import { readPendingUserActivation } from "@/features/invitations/api";
 import { fetchLatestSchemaId, fetchSchemaRevisions } from "@/features/schemas/api";
 import type { UserSchema } from "@/features/schemas/model";
 import { field, isPresent } from "@/lib/record";
@@ -180,32 +181,47 @@ export async function fetchUserDetail(userId: string, projectId: string) {
     : Promise.resolve(undefined);
   const objectTypeOf = (read: Awaited<typeof readingSchema>) =>
     read && field(read.schema, "objectType");
-  const [own, latestSchemaId, revisions, passkeys, identityLinks, passwordSetAt] =
-    await Promise.all([
-      readingSchema,
-      // The schema's name opens the schema at its newest revision; the user
-      // may be on an older one, which the revision box opens. Unreadable, the
-      // name opens the user's own revision.
-      readingSchema.then((value) => {
-        const objectType = objectTypeOf(value);
-        return objectType
-          ? fetchLatestSchemaId(projectId, objectType).catch(() => undefined)
-          : undefined;
-      }),
-      // What the user can be moved to. A schema stored without an `objectType` is a
-      // revision of nothing, so it has no history and the server refuses any move.
-      readingSchema.then((value) => {
-        const objectType = objectTypeOf(value);
-        return objectType ? fetchSchemaRevisions(projectId, objectType).catch(() => []) : [];
-      }),
-      api.listUserPasskeys.all(userId, { limit: 100 }).catch(() => undefined),
-      fetchUserIdentityLinks(userId).catch(() => undefined),
-      // `null`: the user has no password; `undefined`: it could not be read.
-      api
-        .getUserPasswordState(userId)
-        .then((result) => result.set_at ?? null)
-        .catch(() => undefined),
-    ]);
+  const [
+    own,
+    latestSchemaId,
+    revisions,
+    passkeys,
+    identityLinks,
+    passwordSetAt,
+    pendingActivation,
+    project,
+  ] = await Promise.all([
+    readingSchema,
+    // The schema's name opens the schema at its newest revision; the user
+    // may be on an older one, which the revision box opens. Unreadable, the
+    // name opens the user's own revision.
+    readingSchema.then((value) => {
+      const objectType = objectTypeOf(value);
+      return objectType
+        ? fetchLatestSchemaId(projectId, objectType).catch(() => undefined)
+        : undefined;
+    }),
+    // What the user can be moved to. A schema stored without an `objectType` is a
+    // revision of nothing, so it has no history and the server refuses any move.
+    readingSchema.then((value) => {
+      const objectType = objectTypeOf(value);
+      return objectType ? fetchSchemaRevisions(projectId, objectType).catch(() => []) : [];
+    }),
+    api.listUserPasskeys.all(userId, { limit: 100 }).catch(() => undefined),
+    fetchUserIdentityLinks(userId).catch(() => undefined),
+    // `null`: the user has no password; `undefined`: it could not be read.
+    api
+      .getUserPasswordState(userId)
+      .then((result) => result.set_at ?? null)
+      .catch(() => undefined),
+    // Pending activation invite for the Authentication tab. Unreadable costs
+    // the invite row its pending state, not the screen.
+    readPendingUserActivation(projectId, userId).catch(() => undefined),
+    // Name and invitation_login_url for the activation-invite copy UX. The
+    // project id is already known from the scope; a failed read costs the
+    // invite row its URL check and a fallback name, not the screen.
+    api.getProject(projectId).catch(() => undefined),
+  ]);
 
   // A link names its connection by id; the connections give it a name. Only
   // read them when there is something to name, and fall back to the id when
@@ -226,6 +242,10 @@ export async function fetchUserDetail(userId: string, projectId: string) {
     identityLinks,
     idps,
     passwordSetAt,
+    pendingActivation,
+    projectId,
+    projectName: project?.name ?? projectId,
+    invitationLoginUrl: project?.invitation_login_url,
   };
 }
 

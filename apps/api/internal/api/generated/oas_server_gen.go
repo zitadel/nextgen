@@ -1251,12 +1251,12 @@ type Handler interface {
 	//
 	// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
 	//
-	// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
-	// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
-	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-	// (`POST /grants`).
+	// Optional `status`, `type` and `user_id` filters narrow the page. Repeat `status` to match any of
+	// several statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived
+	// on read from `expires_at`. `user_id` matches `user_activation.user_id` (and is empty for other
+	// types). `expand=inviter` adds `inviter` to each invitation; an access token issued for a person
+	// needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session cookie
+	// (`sessionCookie`). Listing needs the same project `admin` check as `createGrant` (`POST /grants`).
 	//
 	// GET /invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)

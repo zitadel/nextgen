@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { formatDate, formatDateTime } from "@/lib/date";
 import { TEST_PROJECT_ID, scopedPath } from "@/test/project-scope.fixture";
-import { server } from "@/test/msw";
+import { server, stubProjectRead } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -89,6 +89,9 @@ function stub({
 }
 
 async function renderDetail(project?: string) {
+  // Every detail load reads the selected project; stub here so tests that
+  // bypass `stub()` still get a handler (and forgotten mocks elsewhere fail).
+  stubProjectRead();
   const router = createAppRouter({
     history: createMemoryHistory({ initialEntries: [scopedPath(`/users/${USER_ID}`, project)] }),
   });

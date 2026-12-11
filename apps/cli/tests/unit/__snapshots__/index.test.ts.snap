@@ -697,6 +697,8 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "replaces",
     "server",
     "telemetry",
+    "type",
+    "user",
     "verbose",
   ],
   "invitation:get": [

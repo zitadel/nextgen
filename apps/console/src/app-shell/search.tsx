@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { CircleUser, Copy, type LucideIcon, Plus, Search } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -201,6 +201,7 @@ export function SearchDialog({
   // The drawer an action opened. It outlives the palette, which closes first.
   const [adding, setAdding] = useState<"user" | "team" | null>(null);
   const navigate = useNavigate();
+  const router = useRouter();
   const projectId = useProjectScope();
   // Counts the openings, to key the palette by. The dialog keeps its content
   // mounted while it animates out, so reopening it in that moment would
@@ -236,7 +237,10 @@ export function SearchDialog({
           <AddUserSheet
             open={adding === "user"}
             onOpenChange={(next) => setAdding(next ? "user" : null)}
-            onCreated={(user) => navigate({ to: "/users/$userId", params: { userId: user.id } })}
+            onCreated={async (user) => {
+              await navigate({ to: "/users/$userId", params: { userId: user.id } });
+              await router.invalidate();
+            }}
           />
           <AddTeamSheet
             open={adding === "team"}

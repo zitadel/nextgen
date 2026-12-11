@@ -3,18 +3,13 @@ import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
 import { FormSheet, FormSheetForm, SHEET_SECTION } from "@/components/form-sheet";
-import { SchemaFields, type SchemaFieldsLayout } from "@/features/schemas/components/schema-fields";
-import { type SchemaOption, SchemaPicker } from "@/features/schemas/components/schema-picker";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { useSchemaForm } from "@/features/schemas/use-schema-form";
-import { useSubmit } from "@/hooks/use-submit";
-import { userIdentity } from "@/features/users/model";
-import { describeError } from "@/lib/api-error";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { fetchAllSchemas } from "@/features/schemas/api";
-import { TEAM_RELATION_FIELD, type TeamUserRelation } from "@/features/users/api";
+import { SchemaFields, type SchemaFieldsLayout } from "@/features/schemas/components/schema-fields";
+import { type SchemaOption, SchemaPicker } from "@/features/schemas/components/schema-picker";
 import { schemaDisplayName, schemaFields, schemaPropertyNames } from "@/features/schemas/model";
 import {
   draftValue,
@@ -23,6 +18,11 @@ import {
   unwritableMessage,
   unwritableRequired,
 } from "@/features/schemas/schema-form";
+import { useSchemaForm } from "@/features/schemas/use-schema-form";
+import { useSubmit } from "@/hooks/use-submit";
+import { TEAM_RELATION_FIELD, type TeamUserRelation } from "@/features/users/api";
+import { userIdentity } from "@/features/users/model";
+import { describeError } from "@/lib/api-error";
 
 // The design wraps the label in a row so a marker can sit beside it, rather
 // than appending to the label text itself.
@@ -38,6 +38,10 @@ const SHEET_LAYOUT: SchemaFieldsLayout = { orientation: "vertical", labelRow: LA
  * built from the chosen schema's `properties` rather than hardcoded. That is the
  * whole point of the screen — a project with a `minimal` schema asks only for an
  * email, a `business` one also asks for names and a company.
+ *
+ * After a successful create the sheet closes and reports the new user; activation
+ * invites are minted from the user's Authentication tab (`UserActivationInvite`),
+ * not here (root ADR 086).
  *
  * The design also specifies a "Projects (optional)" block granting the new user
  * project roles. It is deliberately omitted rather than mocked: design removed

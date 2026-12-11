@@ -1020,7 +1020,7 @@ export const RESOURCES = {
     idField: "id",
     columns: ["id", "name", "created_at"],
     heading: "name",
-    detail: ["id", "origins", "created_at", "updated_at"],
+    detail: ["id", "origins", "invitation_login_url", "created_at", "updated_at"],
     list: list({
       body: QueryProjectsBody,
       item: QueryProjectsResponse.shape.projects.element,

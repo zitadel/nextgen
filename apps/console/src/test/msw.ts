@@ -20,6 +20,18 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  * relative `/api/v1` of the empty default.
  */
 
+/** The default project body for `GET /projects/{id}` in console specs. */
+export function testProject(id: string = TEST_PROJECT_ID) {
+  return {
+    id,
+    name: "Test project",
+    origins: [] as string[],
+    owning_team_id: null,
+    created_at: "2026-07-01T00:00:00Z",
+    updated_at: "2026-07-01T00:00:00Z",
+  };
+}
+
 /**
  * The reads every `_authed` screen makes for its chrome rather than for the
  * screen under test: the context switcher and the `_authed` guard both list the
@@ -29,15 +41,18 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  * through the account menu. A spec about the switcher or
  * the guard overrides it with `server.use(...)`.
  *
- * `GET /projects/{id}` is deliberately not defaulted: the switcher reads it only
- * for a selection the list does not carry, which is a spec opening under another
- * project, and a catch-all there would answer a forgotten mock with made-up data
- * instead of erroring. The two specs that do this (`app-shell`, `branding`) add
- * the handler themselves.
+ * `GET /projects/{id}` is defaulted because user detail's Authentication tab
+ * always reads the project for activation-invite copy. The default has no
+ * `invitation_login_url`, so specs about a set URL or a failed read still
+ * override with `server.use(...)`. The switcher also hits this for a selection
+ * the list does not carry (`app-shell`, `branding`).
  */
 const shellHandlers = [
   http.get("*/api/v1/users/me/projects", () =>
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
+  ),
+  http.get("*/api/v1/projects/:projectId", ({ params }) =>
+    HttpResponse.json(testProject(String(params.projectId))),
   ),
   // The signed-in person's own schema (account settings' profile): the shipped
   // default, email only, nothing designated for display.
@@ -66,6 +81,24 @@ const shellHandlers = [
   // lineages for its filter (#1669). None by default: the filter stays off
   // the title row, and a spec about it serves its own list.
   http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
+  // User detail's Authentication tab looks up a pending user_activation invite
+  // for the open user. Empty by default: a spec about invites serves its own.
+  http.get("*/api/v1/invitations", () =>
+    HttpResponse.json({ invitations: [], next_page_token: null }),
+  ),
 ];
 
 export const server = setupServer(...shellHandlers);
+
+/**
+ * Re-applies the default `GET /projects/{id}` answer after a spec's
+ * `server.use(...)` overrides. Prefer overriding when the test cares about
+ * name, origins or `invitation_login_url`.
+ */
+export function stubProjectRead() {
+  server.use(
+    http.get("*/api/v1/projects/:projectId", ({ params }) =>
+      HttpResponse.json(testProject(String(params.projectId))),
+    ),
+  );
+}
