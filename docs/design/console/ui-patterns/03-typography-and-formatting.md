@@ -28,7 +28,7 @@ Full values remain available through UI-02 Copy as needed; timestamps and labels
 
 ## 5. Variants & Exceptions
 
-**Current code vs approved target:** `ResourceIdCell` already renders `IdText`, which middle-truncates constrained identifiers and retains the full value for Copy and tooltip. The remaining approved typography change is **12px monospace** instead of the current `text-sm`; preserve the existing layout-aware middle elision. Resource IDs, timestamps, short labels, headings, descriptive copy and table head labels have distinct roles. Use field semantics for date-only vs date-time presentation; **any bespoke screen exception is decided and documented in that screen's polishing ticket**, not in the generic pattern.
+**Shipped:** `ResourceIdCell` renders `IdText` in **12px monospace** (`MONO_VALUE`), which middle-truncates constrained identifiers and retains the full value for Copy and tooltip. Resource IDs, timestamps, short labels, headings, descriptive copy and table head labels have distinct roles. Use field semantics for date-only vs date-time presentation; **any bespoke screen exception is decided and documented in that screen's polishing ticket**, not in the generic pattern.
 
 ## 6. States & Responsive Behavior
 

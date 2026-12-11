@@ -14,7 +14,7 @@ Use genuine anchors/router links for destinations and buttons for actions. Reuse
 
 **APPROVED:** Secondary referenced-configuration links show **`muted-foreground` at rest → `foreground` on hover**, with **no underline** at rest or hover, and clear focus-visible styling. **APPROVED:** Primary resource-name links are **not underlined on hover**; the navigable table row supplies a row-hover cue (UI-01) while the real link retains keyboard focus. These are separate semantic categories.
 
-**EXISTING TECHNICAL CONFLICT:** `RESOURCE_ROW_LINK` currently includes `hover:underline`; a later shared change must reconcile it. Existing `Button variant="link"` styling and help/documentation link styles **do not automatically inherit** resource-name rules. Keep all styles token-based and variant-specific; do not globally restyle every anchor or invent an interactive status-badge variant.
+`RESOURCE_ROW_LINK` has no hover underline. Existing `Button variant="link"` styling and help/documentation link styles **do not automatically inherit** resource-name rules. Keep all styles token-based and variant-specific; do not globally restyle every anchor or invent an interactive status-badge variant.
 
 ## 4. Interaction Rules
 
@@ -22,7 +22,7 @@ Use genuine anchors/router links for destinations and buttons for actions. Reuse
 
 **Copy:** Copy the **full original value**, even when the displayed text is truncated; announce confirmed success truthfully. Preserve current accessible Copy label, hover/focus reveal, touch access, and **2-second Copy→Check** confirmation. Failed clipboard writes must not claim success.
 
-**Row actions:** Use an accessible ghost-icon action control displaying a **vertical ellipsis**, opening the existing DropdownMenu. **TECHNICAL CONFLICT:** `RowMenu` currently defaults to horizontal `Ellipsis`; reconcile the shared primitive at implementation time, preserving accessible names and supported size variants.
+**Row actions:** Use an accessible ghost-icon action control displaying a **vertical ellipsis**, opening the existing DropdownMenu. `RowMenu` always draws the vertical ellipsis, keeps its accessible name (`Actions for <row name>`) and takes the `icon` and `icon-xs` sizes.
 
 **`+N` overflow:** An actionable `+N` opens an accessible **Popover** containing individual linked resources **when valid destinations exist**. Values without a destination remain non-link text. The `+N` control is not a passive status Badge; its interactions do not activate the parent row.
 
