@@ -19,8 +19,13 @@ post:
     states what the operation would look up at runtime, such as whether the
     candidate matches one of the user's kept passwords. The `authentication`
     policy has no `input`: the request names the operation in `operation` and
-    states the completed checks in `facts`. Its refusal has `violations` and
-    no `code`.
+    states the completed checks in `facts`. Its refusal has `violations`. It
+    has the `code` `att.unmet_authentication_requirements` for the operation
+    `auth.attempt.hand_off` only, and only when `facts` has a password, a
+    passkey or an external sign-in: a token refresh and a session read are
+    not refused yet, and a handoff without one of these checks returns
+    `att.not_completed`, whatever the policy decides. `allowed` is the
+    decision of the policy alone, so it can be `true` for such a handoff.
 
     The decision and the names of the failed rules hold wherever the
     operation runs. `code` and `violations` are what an API call answers. A
@@ -122,9 +127,10 @@ post:
                 allowed: false
                 code: user.password_empty
             mfa:
-              summary: The checks prove one factor type
+              summary: The checks of a handoff prove one factor type
               value:
                 allowed: false
+                code: att.unmet_authentication_requirements
                 violations:
                   mfa: true
     default:

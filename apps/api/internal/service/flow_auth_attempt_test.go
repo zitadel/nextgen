@@ -58,6 +58,10 @@ func (f *fakeAuthAttempts) GetByID(_ context.Context, projectID, attemptID strin
 	return f.createAttempt, nil
 }
 
+func (f *fakeAuthAttempts) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
+	return nil
+}
+
 func (f *fakeAuthAttempts) IssueChallenge(_ context.Context, in service.IssueChallengeInput) (*domain.AuthAttempt, error) {
 	f.issueIn = in
 	return f.issueAttempt, f.issueErr

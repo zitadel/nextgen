@@ -738,7 +738,7 @@ func TestEvaluatePolicy(t *testing.T) {
 
 		got := evaluate(t, api.CompletedFactor{Method: api.FactorMethodPassword})
 		assert.False(t, got.Allowed)
-		assert.False(t, got.Code.IsSet())
+		assert.Equal(t, domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code, got.Code.Or(""))
 		violations, _ := got.Violations.Get()
 		assert.JSONEq(t, `true`, string(violations["mfa"]))
 

@@ -1797,6 +1797,13 @@ func (s *Server) handleCreateAuthAttemptChallengeRequest(args [1]string, argsEsc
 // exchange. Call this after every required factor is verified and the attempt is in `completed` state.
 // Otherwise it answers `409` with `att.not_completed`: verify the remaining factors, then call again.
 //
+// The release the attempt was created under can hold an `authentication` policy, for example with
+// `mfa_enabled`. When the verified factors do not meet that policy, the attempt stays `in_progress`
+// and this call returns `409` with `att.unmet_authentication_requirements`: verify another factor,
+// such as a passkey after a password, then call again. The refusal is recorded as a
+// `policy.evaluate.denied` event, which the webhook of the same name delivers. The event is
+// best-effort, and it is not recorded when the server records no denied decisions.
+//
 // Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`))
 // within 60 seconds to receive the session and its `session_token`. The handoff token is:
 //
@@ -6042,7 +6049,11 @@ func (s *Server) handleDeleteVariableRequest(args [1]string, argsEscaped bool, w
 // included. `facts` states what the operation would look up at runtime, such as whether the candidate
 // matches one of the user's kept passwords. The `authentication` policy has no `input`: the request
 // names the operation in `operation` and states the completed checks in `facts`. Its refusal has
-// `violations` and no `code`.
+// `violations`. It has the `code` `att.unmet_authentication_requirements` for the operation
+// `auth.attempt.hand_off` only, and only when `facts` has a password, a passkey or an external
+// sign-in: a token refresh and a session read are not refused yet, and a handoff without one of these
+// checks returns `att.not_completed`, whatever the policy decides. `allowed` is the decision of the
+// policy alone, so it can be `true` for such a handoff.
 //
 // The decision and the names of the failed rules hold wherever the operation runs. `code` and
 // `violations` are what an API call answers. A login flow shows the same rules as field errors on the

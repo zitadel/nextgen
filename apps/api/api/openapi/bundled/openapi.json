@@ -3172,7 +3172,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token",
-        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
+        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify another factor,\nsuch as a passkey after a password, then call again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -8901,7 +8901,7 @@
         "operationId": "evaluatePolicy",
         "x-zitadel-read-only": true,
         "summary": "Evaluate a policy",
-        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords. The `authentication`\npolicy has no `input`: the request names the operation in `operation` and\nstates the completed checks in `facts`. Its refusal has `violations` and\nno `code`.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
+        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords. The `authentication`\npolicy has no `input`: the request names the operation in `operation` and\nstates the completed checks in `facts`. Its refusal has `violations`. It\nhas the `code` `att.unmet_authentication_requirements` for the operation\n`auth.attempt.hand_off` only, and only when `facts` has a password, a\npasskey or an external sign-in: a token refresh and a session read are\nnot refused yet, and a handoff without one of these checks returns\n`att.not_completed`, whatever the policy decides. `allowed` is the\ndecision of the policy alone, so it can be `true` for such a handoff.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -9046,9 +9046,10 @@
                     }
                   },
                   "mfa": {
-                    "summary": "The checks prove one factor type",
+                    "summary": "The checks of a handoff prove one factor type",
                     "value": {
                       "allowed": false,
+                      "code": "att.unmet_authentication_requirements",
                       "violations": {
                         "mfa": true
                       }
@@ -18813,6 +18814,26 @@
           }
         ]
       },
+      "att-unmet_authentication_requirements": {
+        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.unmet_authentication_requirements"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "flow-completed": {
         "description": "Flow has already completed\n\nError code: flow.completed\n",
         "allOf": [
@@ -19416,7 +19437,7 @@
           },
           "state": {
             "type": "string",
-            "description": "Overall state of the authentication attempt:\n- `in_progress`: factors are still being collected; continue issuing challenges.\n- `completed`: all required factors have been verified; the attempt is ready for handoff.\n- `failed`: the attempt has failed, for example after too many failed proofs, and cannot be continued.\n- `expired`: the attempt's 15-minute lifetime has passed.\n",
+            "description": "Overall state of the authentication attempt:\n- `in_progress`: factors are still being collected; continue issuing challenges.\n  An attempt also stays `in_progress` while its verified factors do not meet the\n  `authentication` policy of the release it was created under.\n- `completed`: all required factors have been verified; the attempt is ready for handoff.\n- `failed`: the attempt has failed, for example after too many failed proofs, and cannot be continued.\n- `expired`: the attempt's 15-minute lifetime has passed.\n",
             "enum": [
               "in_progress",
               "completed",
@@ -24618,7 +24639,7 @@
           "violations": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. With\n`user.password_policy_violation` it matches the live error's\n`details.violations`. The `authentication` policy sets it without a\n`code`, for example `{\"mfa\": true}`.\n"
+            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. With\n`user.password_policy_violation` it matches the live error's\n`details.violations`. For the `authentication` policy it is\n`{\"mfa\": true}`, with a `code` only for the operation\n`auth.attempt.hand_off` and only when `facts` has a password, a\npasskey or an external sign-in.\n"
           }
         }
       },
@@ -31619,6 +31640,13 @@
           "message": "The auth attempt must be completed for any further action."
         }
       },
+      "att-unmet_authentication_requirements": {
+        "summary": "att.unmet_authentication_requirements",
+        "value": {
+          "code": "att.unmet_authentication_requirements",
+          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
+        }
+      },
       "flow-completed": {
         "summary": "flow.completed",
         "value": {
@@ -35284,6 +35312,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
@@ -35425,6 +35456,7 @@
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.not_completed": "#/components/schemas/att-not_completed",
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
                   "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
@@ -35490,6 +35522,9 @@
               },
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
@@ -35658,6 +35693,9 @@
                   "$ref": "#/components/schemas/att-stale_challenge"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/authreq-code_not_issued"
                 },
                 {
@@ -35804,6 +35842,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "authreq.code_not_issued": "#/components/schemas/authreq-code_not_issued",
                   "clientdoc.invalid": "#/components/schemas/clientdoc-invalid",
                   "clientdoc.not_admitted": "#/components/schemas/clientdoc-not_admitted",
@@ -35876,6 +35915,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "authreq.code_not_issued": {
                 "$ref": "#/components/examples/authreq-code_not_issued"
@@ -36471,6 +36513,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/auth-unauthorized"
                 },
                 {
@@ -36496,6 +36541,7 @@
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.not_completed": "#/components/schemas/att-not_completed",
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "auth.unauthorized": "#/components/schemas/auth-unauthorized",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "internal": "#/components/schemas/internal",
@@ -36517,6 +36563,9 @@
               },
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "auth.unauthorized": {
                 "$ref": "#/components/examples/auth-unauthorized"

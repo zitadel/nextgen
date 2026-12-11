@@ -37,6 +37,13 @@ func ErrAuthAttemptNotCompleted() Error {
 	return newError(PrefixAuthAttempt.ErrorCodePrefix("not_completed"), "The auth attempt must be completed for any further action.", nil, nil)
 }
 
+// ErrAuthAttemptUnmetAuthenticationRequirements returns an error indicating
+// that the verified checks do not meet the authentication policy of the
+// release the attempt was created under (ADR 097 §4.1).
+func ErrAuthAttemptUnmetAuthenticationRequirements() Error {
+	return newError(PrefixAuthAttempt.ErrorCodePrefix("unmet_authentication_requirements"), "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.", nil, nil)
+}
+
 // ErrAuthAttemptAlreadyHandedOff returns an error indicating that the attempt is already handed off.
 func ErrAuthAttemptAlreadyHandedOff() Error {
 	return newError(PrefixAuthAttempt.ErrorCodePrefix("already_handed_off"), "The auth attempt was already handed off. No new handoff can be created and the previous token will only be returned if the same Idempotency-Key header is provided.", nil, nil)
@@ -102,6 +109,12 @@ type AuthAttempt struct {
 	// attempt ops; empty when create did not resolve a deployment.
 	DeploymentID string
 	ReleaseID    string
+
+	// RequirementsUnmet reports that the authentication policy denied the
+	// verified checks. It is not stored: the service sets it on an attempt it
+	// evaluated. The zero value is "not denied", so a path that does not
+	// evaluate relies on the handoff, which always does.
+	RequirementsUnmet bool
 
 	// FlowID is the login flow that created the attempt, so the handoff
 	// exchange can stamp it on the events it writes; empty outside a flow.
@@ -212,7 +225,7 @@ func (a *AuthAttempt) IsCompleted() bool {
 			return false
 		}
 	}
-	return a.hasVerifiedCredential()
+	return !a.RequirementsUnmet && a.hasVerifiedCredential()
 }
 
 // hasVerifiedCredential reports whether a verified credential-class factor
@@ -607,6 +620,9 @@ func (a *AuthAttempt) PrepareHandoff() error {
 	}
 	if a.IsExpired() {
 		return ErrAuthAttemptInvalidState()
+	}
+	if a.RequirementsUnmet {
+		return ErrAuthAttemptUnmetAuthenticationRequirements()
 	}
 	if !a.IsCompleted() {
 		return ErrAuthAttemptNotCompleted()

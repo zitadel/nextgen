@@ -58,6 +58,9 @@ func (s *runtimeAuthAttemptStub) BeginPasskeyEnrollment(context.Context, service
 func (s *runtimeAuthAttemptStub) FinishPasskeyEnrollment(context.Context, service.FinishPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
 	return nil, domain.ErrAuthAttemptNotFound()
 }
+func (s *runtimeAuthAttemptStub) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
+	return nil
+}
 
 var _ service.AuthAttemptService = (*runtimeAuthAttemptStub)(nil)
 

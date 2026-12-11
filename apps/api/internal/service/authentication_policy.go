@@ -25,14 +25,20 @@ func NewAuthenticationPolicy(gates *PolicyGates, operation string) (*Authenticat
 	return &AuthenticationPolicy{gate}, nil
 }
 
-// Check evaluates the policy over the checks of a sign-in. It records no
-// event: no operation refuses on the decision yet.
-func (p *AuthenticationPolicy) Check(ctx context.Context, projectID string, checks []domain.AuthCheck) (policy.Decision, error) {
+// Check evaluates the policy over the checks of a sign-in. refusing reports
+// that the caller refuses its operation on a denial: only then is the denial
+// recorded, for userID. An evaluation that only reports state runs on every
+// read, so it records no event.
+func (p *AuthenticationPolicy) Check(ctx context.Context, projectID, userID string, checks []domain.AuthCheck, refusing bool) (policy.Decision, error) {
 	bound, err := p.bind(ctx, projectID)
 	if err != nil {
 		return policy.Decision{}, err
 	}
-	return bound.evaluate(ctx, decisionSubject{}, recordNothing, map[string]any{
+	recording := recordNothing
+	if refusing {
+		recording = recordDenial
+	}
+	return bound.evaluate(ctx, decisionSubject{userID: userID}, recording, map[string]any{
 		"proof": map[string]any{"factor_types": domain.FactorTypes(checks)},
 	})
 }

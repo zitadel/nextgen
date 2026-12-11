@@ -33,8 +33,12 @@ const PolicyClientAdmission = "client_admission"
 const OperationClientAdmit = "auth.client.admit"
 
 // PolicyAuthentication is the policy that sets what every session in the
-// project has to prove (ADR 097). Sign-in does not read it yet.
+// project has to prove (ADR 097).
 const PolicyAuthentication = "authentication"
+
+// OperationAuthAttemptHandOff is the operation the handoff of an auth attempt
+// is: the one the authentication policy refuses at sign-in.
+const OperationAuthAttemptHandOff = "auth.attempt.hand_off"
 
 // PolicyFactorEnrollment is the policy a method enrollment is evaluated
 // against (ADR 097). Enrollment does not read it yet.

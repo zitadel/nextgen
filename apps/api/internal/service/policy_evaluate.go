@@ -121,12 +121,20 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 		if err != nil {
 			return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the authentication policy")
 		}
-		decision, err := gate.Check(ctx, "", in.Authentication.Checks)
+		decision, err := gate.Check(ctx, "", "", in.Authentication.Checks, false)
 		if err != nil {
 			return nil, err
 		}
-		// No code: no operation refuses on the decision yet.
-		return &PolicyDecision{Allowed: decision.Allow, Violations: decision.Violations}, nil
+		result := &PolicyDecision{Allowed: decision.Allow, Violations: decision.Violations}
+		// Only the handoff refuses on the decision; a token refresh and a
+		// session read have no refusal yet, so no code. Without a verified
+		// credential the handoff returns att.not_completed, which is not the
+		// policy's refusal.
+		credential := (&domain.AuthAttempt{Checks: in.Authentication.Checks}).IsCompleted()
+		if !decision.Allow && credential && in.Authentication.Operation == domain.OperationAuthAttemptHandOff {
+			result.Code = domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code
+		}
+		return result, nil
 	default:
 		// The config passed its template, so the policy exists; it only has
 		// no dry run yet. TestPolicyService_EvaluateCoversEveryTemplate fails

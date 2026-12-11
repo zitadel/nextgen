@@ -4088,6 +4088,59 @@ func (s *AttStaleChallengeDetails) init() AttStaleChallengeDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type AttUnmetAuthenticationRequirements struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAttUnmetAuthenticationRequirementsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AttUnmetAuthenticationRequirements) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AttUnmetAuthenticationRequirements) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AttUnmetAuthenticationRequirements) GetDetails() OptAttUnmetAuthenticationRequirementsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AttUnmetAuthenticationRequirements) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AttUnmetAuthenticationRequirements) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AttUnmetAuthenticationRequirements) SetDetails(val OptAttUnmetAuthenticationRequirementsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AttUnmetAuthenticationRequirementsDetails map[string]jx.Raw
+
+func (s *AttUnmetAuthenticationRequirementsDetails) init() AttUnmetAuthenticationRequirementsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 type AttemptID string
 
 // Merged schema.
@@ -5086,7 +5139,9 @@ type AuthAttemptResponse struct {
 	ProjectID ProjectID `json:"project_id"`
 	// Overall state of the authentication attempt:
 	//
-	//  - `in_progress`: factors are still being collected; continue issuing challenges.
+	//  - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
+	//    stays `in_progress` while its verified factors do not meet the `authentication` policy of the
+	//    release it was created under.
 	//  - `completed`: all required factors have been verified; the attempt is ready for handoff.
 	//  - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 	//    continued.
@@ -5226,7 +5281,9 @@ func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes() {}
 
 // Overall state of the authentication attempt:
 //
-//   - `in_progress`: factors are still being collected; continue issuing challenges.
+//   - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
+//     stays `in_progress` while its verified factors do not meet the `authentication` policy of the
+//     release it was created under.
 //   - `completed`: all required factors have been verified; the attempt is ready for handoff.
 //   - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 //     continued.
@@ -23137,17 +23194,18 @@ func (*CreateAuthAttemptErrorResponseStatusCode) createAuthAttemptRes() {}
 // CreateAuthAttemptHandoffErrorResponse represents sum type.
 type CreateAuthAttemptHandoffErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                CreateAuthAttemptHandoffErrorResponseType
-	AttAlreadyHandedOff AttAlreadyHandedOff
-	AttInvalidState     AttInvalidState
-	AttNotCompleted     AttNotCompleted
-	AttNotFound         AttNotFound
-	AuthUnauthorized    AuthUnauthorized
-	EvtInvalid          EvtInvalid
-	Internal            Internal
-	NotImplemented      NotImplemented
-	ReqInvalid          ReqInvalid
-	Unavailable         Unavailable
+	Type                               CreateAuthAttemptHandoffErrorResponseType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttNotFound                        AttNotFound
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	AuthUnauthorized                   AuthUnauthorized
+	EvtInvalid                         EvtInvalid
+	Internal                           Internal
+	NotImplemented                     NotImplemented
+	ReqInvalid                         ReqInvalid
+	Unavailable                        Unavailable
 }
 
 // CreateAuthAttemptHandoffErrorResponseType is oneOf type of CreateAuthAttemptHandoffErrorResponse.
@@ -23155,16 +23213,17 @@ type CreateAuthAttemptHandoffErrorResponseType string
 
 // Possible values for CreateAuthAttemptHandoffErrorResponseType.
 const (
-	AttAlreadyHandedOffCreateAuthAttemptHandoffErrorResponse CreateAuthAttemptHandoffErrorResponseType = "att.already_handed_off"
-	AttInvalidStateCreateAuthAttemptHandoffErrorResponse     CreateAuthAttemptHandoffErrorResponseType = "att.invalid_state"
-	AttNotCompletedCreateAuthAttemptHandoffErrorResponse     CreateAuthAttemptHandoffErrorResponseType = "att.not_completed"
-	AttNotFoundCreateAuthAttemptHandoffErrorResponse         CreateAuthAttemptHandoffErrorResponseType = "att.not_found"
-	AuthUnauthorizedCreateAuthAttemptHandoffErrorResponse    CreateAuthAttemptHandoffErrorResponseType = "auth.unauthorized"
-	EvtInvalidCreateAuthAttemptHandoffErrorResponse          CreateAuthAttemptHandoffErrorResponseType = "evt.invalid"
-	InternalCreateAuthAttemptHandoffErrorResponse            CreateAuthAttemptHandoffErrorResponseType = "internal"
-	NotImplementedCreateAuthAttemptHandoffErrorResponse      CreateAuthAttemptHandoffErrorResponseType = "not_implemented"
-	ReqInvalidCreateAuthAttemptHandoffErrorResponse          CreateAuthAttemptHandoffErrorResponseType = "req.invalid"
-	UnavailableCreateAuthAttemptHandoffErrorResponse         CreateAuthAttemptHandoffErrorResponseType = "unavailable"
+	AttAlreadyHandedOffCreateAuthAttemptHandoffErrorResponse                CreateAuthAttemptHandoffErrorResponseType = "att.already_handed_off"
+	AttInvalidStateCreateAuthAttemptHandoffErrorResponse                    CreateAuthAttemptHandoffErrorResponseType = "att.invalid_state"
+	AttNotCompletedCreateAuthAttemptHandoffErrorResponse                    CreateAuthAttemptHandoffErrorResponseType = "att.not_completed"
+	AttNotFoundCreateAuthAttemptHandoffErrorResponse                        CreateAuthAttemptHandoffErrorResponseType = "att.not_found"
+	AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffErrorResponse CreateAuthAttemptHandoffErrorResponseType = "att.unmet_authentication_requirements"
+	AuthUnauthorizedCreateAuthAttemptHandoffErrorResponse                   CreateAuthAttemptHandoffErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateAuthAttemptHandoffErrorResponse                         CreateAuthAttemptHandoffErrorResponseType = "evt.invalid"
+	InternalCreateAuthAttemptHandoffErrorResponse                           CreateAuthAttemptHandoffErrorResponseType = "internal"
+	NotImplementedCreateAuthAttemptHandoffErrorResponse                     CreateAuthAttemptHandoffErrorResponseType = "not_implemented"
+	ReqInvalidCreateAuthAttemptHandoffErrorResponse                         CreateAuthAttemptHandoffErrorResponseType = "req.invalid"
+	UnavailableCreateAuthAttemptHandoffErrorResponse                        CreateAuthAttemptHandoffErrorResponseType = "unavailable"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateAuthAttemptHandoffErrorResponse is AttAlreadyHandedOff.
@@ -23185,6 +23244,11 @@ func (s CreateAuthAttemptHandoffErrorResponse) IsAttNotCompleted() bool {
 // IsAttNotFound reports whether CreateAuthAttemptHandoffErrorResponse is AttNotFound.
 func (s CreateAuthAttemptHandoffErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundCreateAuthAttemptHandoffErrorResponse
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether CreateAuthAttemptHandoffErrorResponse is AttUnmetAuthenticationRequirements.
+func (s CreateAuthAttemptHandoffErrorResponse) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffErrorResponse
 }
 
 // IsAuthUnauthorized reports whether CreateAuthAttemptHandoffErrorResponse is AuthUnauthorized.
@@ -23298,6 +23362,27 @@ func (s CreateAuthAttemptHandoffErrorResponse) GetAttNotFound() (v AttNotFound, 
 func NewAttNotFoundCreateAuthAttemptHandoffErrorResponse(v AttNotFound) CreateAuthAttemptHandoffErrorResponse {
 	var s CreateAuthAttemptHandoffErrorResponse
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets CreateAuthAttemptHandoffErrorResponse to AttUnmetAuthenticationRequirements.
+func (s *CreateAuthAttemptHandoffErrorResponse) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffErrorResponse
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if CreateAuthAttemptHandoffErrorResponse is AttUnmetAuthenticationRequirements.
+func (s CreateAuthAttemptHandoffErrorResponse) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffErrorResponse returns new CreateAuthAttemptHandoffErrorResponse from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsCreateAuthAttemptHandoffErrorResponse(v AttUnmetAuthenticationRequirements) CreateAuthAttemptHandoffErrorResponse {
+	var s CreateAuthAttemptHandoffErrorResponse
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 
@@ -36889,8 +36974,9 @@ type EvaluatePolicyResponse struct {
 	Code OptString `json:"code"`
 	// Every failed rule keyed by name, with the value of the setting it reads, for example
 	// `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
-	// `details.violations`. The `authentication` policy sets it without a `code`, for example
-	// `{"mfa": true}`.
+	// `details.violations`. For the `authentication` policy it is `{"mfa": true}`, with a `code` only for
+	// the operation `auth.attempt.hand_off` and only when `facts` has a password, a passkey or an external
+	// sign-in.
 	Violations OptEvaluatePolicyResponseViolations `json:"violations"`
 }
 
@@ -36928,8 +37014,9 @@ func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
 
 // Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
-// `details.violations`. The `authentication` policy sets it without a `code`, for example
-// `{"mfa": true}`.
+// `details.violations`. For the `authentication` policy it is `{"mfa": true}`, with a `code` only for
+// the operation `auth.attempt.hand_off` and only when `facts` has a password, a passkey or an external
+// sign-in.
 type EvaluatePolicyResponseViolations map[string]jx.Raw
 
 func (s *EvaluatePolicyResponseViolations) init() EvaluatePolicyResponseViolations {
@@ -48964,57 +49051,58 @@ func (*GetFlowStepConflict) getFlowStepRes() {}
 // GetFlowStepErrorResponse represents sum type.
 type GetFlowStepErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                        GetFlowStepErrorResponseType
-	AppClientNotFound           AppClientNotFound
-	AttAlreadyHandedOff         AttAlreadyHandedOff
-	AttInvalidRequest           AttInvalidRequest
-	AttInvalidState             AttInvalidState
-	AttNotCompleted             AttNotCompleted
-	AttNotFound                 AttNotFound
-	AuthreqCodeNotIssued        AuthreqCodeNotIssued
-	ClientdocInvalid            ClientdocInvalid
-	ClientdocNotAdmitted        ClientdocNotAdmitted
-	ClientdocUnavailable        ClientdocUnavailable
-	EncKeyDecryptFailed         EncKeyDecryptFailed
-	DepNotFound                 DepNotFound
-	EncKeyEncryptFailed         EncKeyEncryptFailed
-	EncKeyNotFound              EncKeyNotFound
-	EvtInvalid                  EvtInvalid
-	FlowAuthRequestInvalid      FlowAuthRequestInvalid
-	FlowCompleted               FlowCompleted
-	FlowConsentScopesInvalid    FlowConsentScopesInvalid
-	FlowCookieExpired           FlowCookieExpired
-	FlowCookieInvalid           FlowCookieInvalid
-	FlowIntegrity               FlowIntegrity
-	FlowInvalidAction           FlowInvalidAction
-	FlowNotFound                FlowNotFound
-	FlowRateLimited             FlowRateLimited
-	FlowRestartRequired         FlowRestartRequired
-	FlowSSOUserSchemaMismatch   FlowSSOUserSchemaMismatch
-	FlowUnsupported             FlowUnsupported
-	IdpNotFound                 IdpNotFound
-	IdpEndpointCleartext        IdpEndpointCleartext
-	IdpEndpointsPartial         IdpEndpointsPartial
-	IdpProtocolBlockMissing     IdpProtocolBlockMissing
-	IdpScopesMissingOpenid      IdpScopesMissingOpenid
-	Internal                    Internal
-	TknInvalid                  TknInvalid
-	NotImplemented              NotImplemented
-	ProjLastOwner               ProjLastOwner
-	RelNotDeployed              RelNotDeployed
-	RelNotFound                 RelNotFound
-	RelRevoked                  RelRevoked
-	ReqInvalid                  ReqInvalid
-	EncKeyUnknownAlg            EncKeyUnknownAlg
-	Unavailable                 Unavailable
-	UserAlreadyExists           UserAlreadyExists
-	UserConflict                UserConflict
-	UserInvalid                 UserInvalid
-	UserNotFound                UserNotFound
-	UserPasswordEmpty           UserPasswordEmpty
-	UserPasswordHashingBusy     UserPasswordHashingBusy
-	UserPasswordPolicyViolation UserPasswordPolicyViolation
-	UserPasswordTooLong         UserPasswordTooLong
+	Type                               GetFlowStepErrorResponseType
+	AppClientNotFound                  AppClientNotFound
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidRequest                  AttInvalidRequest
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttNotFound                        AttNotFound
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	AuthreqCodeNotIssued               AuthreqCodeNotIssued
+	ClientdocInvalid                   ClientdocInvalid
+	ClientdocNotAdmitted               ClientdocNotAdmitted
+	ClientdocUnavailable               ClientdocUnavailable
+	EncKeyDecryptFailed                EncKeyDecryptFailed
+	DepNotFound                        DepNotFound
+	EncKeyEncryptFailed                EncKeyEncryptFailed
+	EncKeyNotFound                     EncKeyNotFound
+	EvtInvalid                         EvtInvalid
+	FlowAuthRequestInvalid             FlowAuthRequestInvalid
+	FlowCompleted                      FlowCompleted
+	FlowConsentScopesInvalid           FlowConsentScopesInvalid
+	FlowCookieExpired                  FlowCookieExpired
+	FlowCookieInvalid                  FlowCookieInvalid
+	FlowIntegrity                      FlowIntegrity
+	FlowInvalidAction                  FlowInvalidAction
+	FlowNotFound                       FlowNotFound
+	FlowRateLimited                    FlowRateLimited
+	FlowRestartRequired                FlowRestartRequired
+	FlowSSOUserSchemaMismatch          FlowSSOUserSchemaMismatch
+	FlowUnsupported                    FlowUnsupported
+	IdpNotFound                        IdpNotFound
+	IdpEndpointCleartext               IdpEndpointCleartext
+	IdpEndpointsPartial                IdpEndpointsPartial
+	IdpProtocolBlockMissing            IdpProtocolBlockMissing
+	IdpScopesMissingOpenid             IdpScopesMissingOpenid
+	Internal                           Internal
+	TknInvalid                         TknInvalid
+	NotImplemented                     NotImplemented
+	ProjLastOwner                      ProjLastOwner
+	RelNotDeployed                     RelNotDeployed
+	RelNotFound                        RelNotFound
+	RelRevoked                         RelRevoked
+	ReqInvalid                         ReqInvalid
+	EncKeyUnknownAlg                   EncKeyUnknownAlg
+	Unavailable                        Unavailable
+	UserAlreadyExists                  UserAlreadyExists
+	UserConflict                       UserConflict
+	UserInvalid                        UserInvalid
+	UserNotFound                       UserNotFound
+	UserPasswordEmpty                  UserPasswordEmpty
+	UserPasswordHashingBusy            UserPasswordHashingBusy
+	UserPasswordPolicyViolation        UserPasswordPolicyViolation
+	UserPasswordTooLong                UserPasswordTooLong
 }
 
 // GetFlowStepErrorResponseType is oneOf type of GetFlowStepErrorResponse.
@@ -49022,56 +49110,57 @@ type GetFlowStepErrorResponseType string
 
 // Possible values for GetFlowStepErrorResponseType.
 const (
-	AppClientNotFoundGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "app.client_not_found"
-	AttAlreadyHandedOffGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "att.already_handed_off"
-	AttInvalidRequestGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "att.invalid_request"
-	AttInvalidStateGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.invalid_state"
-	AttNotCompletedGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "att.not_completed"
-	AttNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "att.not_found"
-	AuthreqCodeNotIssuedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "authreq.code_not_issued"
-	ClientdocInvalidGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "clientdoc.invalid"
-	ClientdocNotAdmittedGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "clientdoc.not_admitted"
-	ClientdocUnavailableGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "clientdoc.unavailable"
-	EncKeyDecryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.decrypt_failed"
-	DepNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "dep.not_found"
-	EncKeyEncryptFailedGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "enc_key.encrypt_failed"
-	EncKeyNotFoundGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "enc_key.not_found"
-	EvtInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "evt.invalid"
-	FlowAuthRequestInvalidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "flow.auth_request_invalid"
-	FlowCompletedGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "flow.completed"
-	FlowConsentScopesInvalidGetFlowStepErrorResponse    GetFlowStepErrorResponseType = "flow.consent_scopes_invalid"
-	FlowCookieExpiredGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.cookie_expired"
-	FlowCookieInvalidGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.cookie_invalid"
-	FlowIntegrityGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "flow.integrity"
-	FlowInvalidActionGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.invalid_action"
-	FlowNotFoundGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "flow.not_found"
-	FlowRateLimitedGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "flow.rate_limited"
-	FlowRestartRequiredGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "flow.restart_required"
-	FlowSSOUserSchemaMismatchGetFlowStepErrorResponse   GetFlowStepErrorResponseType = "flow.sso_user_schema_mismatch"
-	FlowUnsupportedGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "flow.unsupported"
-	IdpNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "idp.not_found"
-	IdpEndpointCleartextGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "idp.endpoint_cleartext"
-	IdpEndpointsPartialGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "idp.endpoints_partial"
-	IdpProtocolBlockMissingGetFlowStepErrorResponse     GetFlowStepErrorResponseType = "idp.protocol_block_missing"
-	IdpScopesMissingOpenidGetFlowStepErrorResponse      GetFlowStepErrorResponseType = "idp.scopes_missing_openid"
-	InternalGetFlowStepErrorResponse                    GetFlowStepErrorResponseType = "internal"
-	TknInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "tkn.invalid"
-	NotImplementedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "not_implemented"
-	ProjLastOwnerGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "proj.last_owner"
-	RelNotDeployedGetFlowStepErrorResponse              GetFlowStepErrorResponseType = "rel.not_deployed"
-	RelNotFoundGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "rel.not_found"
-	RelRevokedGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "rel.revoked"
-	ReqInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "req.invalid"
-	EncKeyUnknownAlgGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "enc_key.unknown_alg"
-	UnavailableGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "unavailable"
-	UserAlreadyExistsGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "user.already_exists"
-	UserConflictGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "user.conflict"
-	UserInvalidGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "user.invalid"
-	UserNotFoundGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "user.not_found"
-	UserPasswordEmptyGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "user.password_empty"
-	UserPasswordHashingBusyGetFlowStepErrorResponse     GetFlowStepErrorResponseType = "user.password_hashing_busy"
-	UserPasswordPolicyViolationGetFlowStepErrorResponse GetFlowStepErrorResponseType = "user.password_policy_violation"
-	UserPasswordTooLongGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "user.password_too_long"
+	AppClientNotFoundGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "app.client_not_found"
+	AttAlreadyHandedOffGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "att.already_handed_off"
+	AttInvalidRequestGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "att.invalid_request"
+	AttInvalidStateGetFlowStepErrorResponse                    GetFlowStepErrorResponseType = "att.invalid_state"
+	AttNotCompletedGetFlowStepErrorResponse                    GetFlowStepErrorResponseType = "att.not_completed"
+	AttNotFoundGetFlowStepErrorResponse                        GetFlowStepErrorResponseType = "att.not_found"
+	AttUnmetAuthenticationRequirementsGetFlowStepErrorResponse GetFlowStepErrorResponseType = "att.unmet_authentication_requirements"
+	AuthreqCodeNotIssuedGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "authreq.code_not_issued"
+	ClientdocInvalidGetFlowStepErrorResponse                   GetFlowStepErrorResponseType = "clientdoc.invalid"
+	ClientdocNotAdmittedGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "clientdoc.not_admitted"
+	ClientdocUnavailableGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "clientdoc.unavailable"
+	EncKeyDecryptFailedGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "enc_key.decrypt_failed"
+	DepNotFoundGetFlowStepErrorResponse                        GetFlowStepErrorResponseType = "dep.not_found"
+	EncKeyEncryptFailedGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundGetFlowStepErrorResponse                     GetFlowStepErrorResponseType = "enc_key.not_found"
+	EvtInvalidGetFlowStepErrorResponse                         GetFlowStepErrorResponseType = "evt.invalid"
+	FlowAuthRequestInvalidGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "flow.auth_request_invalid"
+	FlowCompletedGetFlowStepErrorResponse                      GetFlowStepErrorResponseType = "flow.completed"
+	FlowConsentScopesInvalidGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "flow.consent_scopes_invalid"
+	FlowCookieExpiredGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "flow.cookie_expired"
+	FlowCookieInvalidGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "flow.cookie_invalid"
+	FlowIntegrityGetFlowStepErrorResponse                      GetFlowStepErrorResponseType = "flow.integrity"
+	FlowInvalidActionGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "flow.invalid_action"
+	FlowNotFoundGetFlowStepErrorResponse                       GetFlowStepErrorResponseType = "flow.not_found"
+	FlowRateLimitedGetFlowStepErrorResponse                    GetFlowStepErrorResponseType = "flow.rate_limited"
+	FlowRestartRequiredGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "flow.restart_required"
+	FlowSSOUserSchemaMismatchGetFlowStepErrorResponse          GetFlowStepErrorResponseType = "flow.sso_user_schema_mismatch"
+	FlowUnsupportedGetFlowStepErrorResponse                    GetFlowStepErrorResponseType = "flow.unsupported"
+	IdpNotFoundGetFlowStepErrorResponse                        GetFlowStepErrorResponseType = "idp.not_found"
+	IdpEndpointCleartextGetFlowStepErrorResponse               GetFlowStepErrorResponseType = "idp.endpoint_cleartext"
+	IdpEndpointsPartialGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "idp.endpoints_partial"
+	IdpProtocolBlockMissingGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "idp.protocol_block_missing"
+	IdpScopesMissingOpenidGetFlowStepErrorResponse             GetFlowStepErrorResponseType = "idp.scopes_missing_openid"
+	InternalGetFlowStepErrorResponse                           GetFlowStepErrorResponseType = "internal"
+	TknInvalidGetFlowStepErrorResponse                         GetFlowStepErrorResponseType = "tkn.invalid"
+	NotImplementedGetFlowStepErrorResponse                     GetFlowStepErrorResponseType = "not_implemented"
+	ProjLastOwnerGetFlowStepErrorResponse                      GetFlowStepErrorResponseType = "proj.last_owner"
+	RelNotDeployedGetFlowStepErrorResponse                     GetFlowStepErrorResponseType = "rel.not_deployed"
+	RelNotFoundGetFlowStepErrorResponse                        GetFlowStepErrorResponseType = "rel.not_found"
+	RelRevokedGetFlowStepErrorResponse                         GetFlowStepErrorResponseType = "rel.revoked"
+	ReqInvalidGetFlowStepErrorResponse                         GetFlowStepErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgGetFlowStepErrorResponse                   GetFlowStepErrorResponseType = "enc_key.unknown_alg"
+	UnavailableGetFlowStepErrorResponse                        GetFlowStepErrorResponseType = "unavailable"
+	UserAlreadyExistsGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "user.already_exists"
+	UserConflictGetFlowStepErrorResponse                       GetFlowStepErrorResponseType = "user.conflict"
+	UserInvalidGetFlowStepErrorResponse                        GetFlowStepErrorResponseType = "user.invalid"
+	UserNotFoundGetFlowStepErrorResponse                       GetFlowStepErrorResponseType = "user.not_found"
+	UserPasswordEmptyGetFlowStepErrorResponse                  GetFlowStepErrorResponseType = "user.password_empty"
+	UserPasswordHashingBusyGetFlowStepErrorResponse            GetFlowStepErrorResponseType = "user.password_hashing_busy"
+	UserPasswordPolicyViolationGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "user.password_policy_violation"
+	UserPasswordTooLongGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "user.password_too_long"
 )
 
 // IsAppClientNotFound reports whether GetFlowStepErrorResponse is AppClientNotFound.
@@ -49102,6 +49191,11 @@ func (s GetFlowStepErrorResponse) IsAttNotCompleted() bool {
 // IsAttNotFound reports whether GetFlowStepErrorResponse is AttNotFound.
 func (s GetFlowStepErrorResponse) IsAttNotFound() bool {
 	return s.Type == AttNotFoundGetFlowStepErrorResponse
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether GetFlowStepErrorResponse is AttUnmetAuthenticationRequirements.
+func (s GetFlowStepErrorResponse) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsGetFlowStepErrorResponse
 }
 
 // IsAuthreqCodeNotIssued reports whether GetFlowStepErrorResponse is AuthreqCodeNotIssued.
@@ -49447,6 +49541,27 @@ func (s GetFlowStepErrorResponse) GetAttNotFound() (v AttNotFound, ok bool) {
 func NewAttNotFoundGetFlowStepErrorResponse(v AttNotFound) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets GetFlowStepErrorResponse to AttUnmetAuthenticationRequirements.
+func (s *GetFlowStepErrorResponse) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsGetFlowStepErrorResponse
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if GetFlowStepErrorResponse is AttUnmetAuthenticationRequirements.
+func (s GetFlowStepErrorResponse) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsGetFlowStepErrorResponse(v AttUnmetAuthenticationRequirements) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 
@@ -75263,6 +75378,52 @@ func (o OptAttStaleChallengeDetails) Get() (v AttStaleChallengeDetails, ok bool)
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAttStaleChallengeDetails) Or(d AttStaleChallengeDetails) AttStaleChallengeDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAttUnmetAuthenticationRequirementsDetails returns new OptAttUnmetAuthenticationRequirementsDetails with value set to v.
+func NewOptAttUnmetAuthenticationRequirementsDetails(v AttUnmetAuthenticationRequirementsDetails) OptAttUnmetAuthenticationRequirementsDetails {
+	return OptAttUnmetAuthenticationRequirementsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAttUnmetAuthenticationRequirementsDetails is optional AttUnmetAuthenticationRequirementsDetails.
+type OptAttUnmetAuthenticationRequirementsDetails struct {
+	Value AttUnmetAuthenticationRequirementsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAttUnmetAuthenticationRequirementsDetails was set.
+func (o OptAttUnmetAuthenticationRequirementsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAttUnmetAuthenticationRequirementsDetails) Reset() {
+	var v AttUnmetAuthenticationRequirementsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAttUnmetAuthenticationRequirementsDetails) SetTo(v AttUnmetAuthenticationRequirementsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAttUnmetAuthenticationRequirementsDetails) Get() (v AttUnmetAuthenticationRequirementsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAttUnmetAuthenticationRequirementsDetails) Or(d AttUnmetAuthenticationRequirementsDetails) AttUnmetAuthenticationRequirementsDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -127330,60 +127491,61 @@ func (*SubmitFlowStepBadRequestHeaders) submitFlowStepRes() {}
 // SubmitFlowStepErrorResponse represents sum type.
 type SubmitFlowStepErrorResponse struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                        SubmitFlowStepErrorResponseType
-	AppClientNotFound           AppClientNotFound
-	AttAlreadyHandedOff         AttAlreadyHandedOff
-	AttInvalidRequest           AttInvalidRequest
-	AttInvalidState             AttInvalidState
-	AttNotCompleted             AttNotCompleted
-	AttNotFound                 AttNotFound
-	AttProofRejected            AttProofRejected
-	AttStaleChallenge           AttStaleChallenge
-	AuthreqCodeNotIssued        AuthreqCodeNotIssued
-	ClientdocInvalid            ClientdocInvalid
-	ClientdocNotAdmitted        ClientdocNotAdmitted
-	ClientdocUnavailable        ClientdocUnavailable
-	EncKeyDecryptFailed         EncKeyDecryptFailed
-	DepNotFound                 DepNotFound
-	EncKeyEncryptFailed         EncKeyEncryptFailed
-	EncKeyNotFound              EncKeyNotFound
-	EvtInvalid                  EvtInvalid
-	FlowAuthRequestInvalid      FlowAuthRequestInvalid
-	FlowConsentScopesInvalid    FlowConsentScopesInvalid
-	FlowCookieExpired           FlowCookieExpired
-	FlowCookieInvalid           FlowCookieInvalid
-	FlowIntegrity               FlowIntegrity
-	FlowInvalidAction           FlowInvalidAction
-	FlowNotFound                FlowNotFound
-	FlowProofInvalid            FlowProofInvalid
-	FlowRateLimited             FlowRateLimited
-	FlowRestartRequired         FlowRestartRequired
-	FlowSSOUserSchemaMismatch   FlowSSOUserSchemaMismatch
-	FlowUnsupported             FlowUnsupported
-	IdpEndpointCleartext        IdpEndpointCleartext
-	IdpEndpointsPartial         IdpEndpointsPartial
-	IdpProtocolBlockMissing     IdpProtocolBlockMissing
-	IdpScopesMissingOpenid      IdpScopesMissingOpenid
-	Internal                    Internal
-	TknInvalid                  TknInvalid
-	NotImplemented              NotImplemented
-	ProjLastOwner               ProjLastOwner
-	ProjOriginNotAllowed        ProjOriginNotAllowed
-	ProjPreviewNotLive          ProjPreviewNotLive
-	RelNotDeployed              RelNotDeployed
-	RelNotFound                 RelNotFound
-	RelRevoked                  RelRevoked
-	ReqInvalid                  ReqInvalid
-	EncKeyUnknownAlg            EncKeyUnknownAlg
-	Unavailable                 Unavailable
-	UserAlreadyExists           UserAlreadyExists
-	UserConflict                UserConflict
-	UserInvalid                 UserInvalid
-	UserNotFound                UserNotFound
-	UserPasswordEmpty           UserPasswordEmpty
-	UserPasswordHashingBusy     UserPasswordHashingBusy
-	UserPasswordPolicyViolation UserPasswordPolicyViolation
-	UserPasswordTooLong         UserPasswordTooLong
+	Type                               SubmitFlowStepErrorResponseType
+	AppClientNotFound                  AppClientNotFound
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidRequest                  AttInvalidRequest
+	AttInvalidState                    AttInvalidState
+	AttNotCompleted                    AttNotCompleted
+	AttNotFound                        AttNotFound
+	AttProofRejected                   AttProofRejected
+	AttStaleChallenge                  AttStaleChallenge
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	AuthreqCodeNotIssued               AuthreqCodeNotIssued
+	ClientdocInvalid                   ClientdocInvalid
+	ClientdocNotAdmitted               ClientdocNotAdmitted
+	ClientdocUnavailable               ClientdocUnavailable
+	EncKeyDecryptFailed                EncKeyDecryptFailed
+	DepNotFound                        DepNotFound
+	EncKeyEncryptFailed                EncKeyEncryptFailed
+	EncKeyNotFound                     EncKeyNotFound
+	EvtInvalid                         EvtInvalid
+	FlowAuthRequestInvalid             FlowAuthRequestInvalid
+	FlowConsentScopesInvalid           FlowConsentScopesInvalid
+	FlowCookieExpired                  FlowCookieExpired
+	FlowCookieInvalid                  FlowCookieInvalid
+	FlowIntegrity                      FlowIntegrity
+	FlowInvalidAction                  FlowInvalidAction
+	FlowNotFound                       FlowNotFound
+	FlowProofInvalid                   FlowProofInvalid
+	FlowRateLimited                    FlowRateLimited
+	FlowRestartRequired                FlowRestartRequired
+	FlowSSOUserSchemaMismatch          FlowSSOUserSchemaMismatch
+	FlowUnsupported                    FlowUnsupported
+	IdpEndpointCleartext               IdpEndpointCleartext
+	IdpEndpointsPartial                IdpEndpointsPartial
+	IdpProtocolBlockMissing            IdpProtocolBlockMissing
+	IdpScopesMissingOpenid             IdpScopesMissingOpenid
+	Internal                           Internal
+	TknInvalid                         TknInvalid
+	NotImplemented                     NotImplemented
+	ProjLastOwner                      ProjLastOwner
+	ProjOriginNotAllowed               ProjOriginNotAllowed
+	ProjPreviewNotLive                 ProjPreviewNotLive
+	RelNotDeployed                     RelNotDeployed
+	RelNotFound                        RelNotFound
+	RelRevoked                         RelRevoked
+	ReqInvalid                         ReqInvalid
+	EncKeyUnknownAlg                   EncKeyUnknownAlg
+	Unavailable                        Unavailable
+	UserAlreadyExists                  UserAlreadyExists
+	UserConflict                       UserConflict
+	UserInvalid                        UserInvalid
+	UserNotFound                       UserNotFound
+	UserPasswordEmpty                  UserPasswordEmpty
+	UserPasswordHashingBusy            UserPasswordHashingBusy
+	UserPasswordPolicyViolation        UserPasswordPolicyViolation
+	UserPasswordTooLong                UserPasswordTooLong
 }
 
 // SubmitFlowStepErrorResponseType is oneOf type of SubmitFlowStepErrorResponse.
@@ -127391,59 +127553,60 @@ type SubmitFlowStepErrorResponseType string
 
 // Possible values for SubmitFlowStepErrorResponseType.
 const (
-	AppClientNotFoundSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "app.client_not_found"
-	AttAlreadyHandedOffSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "att.already_handed_off"
-	AttInvalidRequestSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "att.invalid_request"
-	AttInvalidStateSubmitFlowStepErrorResponse             SubmitFlowStepErrorResponseType = "att.invalid_state"
-	AttNotCompletedSubmitFlowStepErrorResponse             SubmitFlowStepErrorResponseType = "att.not_completed"
-	AttNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "att.not_found"
-	AttProofRejectedSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "att.proof_rejected"
-	AttStaleChallengeSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "att.stale_challenge"
-	AuthreqCodeNotIssuedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "authreq.code_not_issued"
-	ClientdocInvalidSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "clientdoc.invalid"
-	ClientdocNotAdmittedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "clientdoc.not_admitted"
-	ClientdocUnavailableSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "clientdoc.unavailable"
-	EncKeyDecryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.decrypt_failed"
-	DepNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "dep.not_found"
-	EncKeyEncryptFailedSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "enc_key.encrypt_failed"
-	EncKeyNotFoundSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "enc_key.not_found"
-	EvtInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "evt.invalid"
-	FlowAuthRequestInvalidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "flow.auth_request_invalid"
-	FlowConsentScopesInvalidSubmitFlowStepErrorResponse    SubmitFlowStepErrorResponseType = "flow.consent_scopes_invalid"
-	FlowCookieExpiredSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_expired"
-	FlowCookieInvalidSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.cookie_invalid"
-	FlowIntegritySubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "flow.integrity"
-	FlowInvalidActionSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.invalid_action"
-	FlowNotFoundSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "flow.not_found"
-	FlowProofInvalidSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "flow.proof_invalid"
-	FlowRateLimitedSubmitFlowStepErrorResponse             SubmitFlowStepErrorResponseType = "flow.rate_limited"
-	FlowRestartRequiredSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "flow.restart_required"
-	FlowSSOUserSchemaMismatchSubmitFlowStepErrorResponse   SubmitFlowStepErrorResponseType = "flow.sso_user_schema_mismatch"
-	FlowUnsupportedSubmitFlowStepErrorResponse             SubmitFlowStepErrorResponseType = "flow.unsupported"
-	IdpEndpointCleartextSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "idp.endpoint_cleartext"
-	IdpEndpointsPartialSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "idp.endpoints_partial"
-	IdpProtocolBlockMissingSubmitFlowStepErrorResponse     SubmitFlowStepErrorResponseType = "idp.protocol_block_missing"
-	IdpScopesMissingOpenidSubmitFlowStepErrorResponse      SubmitFlowStepErrorResponseType = "idp.scopes_missing_openid"
-	InternalSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "internal"
-	TknInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "tkn.invalid"
-	NotImplementedSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "not_implemented"
-	ProjLastOwnerSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "proj.last_owner"
-	ProjOriginNotAllowedSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "proj.origin_not_allowed"
-	ProjPreviewNotLiveSubmitFlowStepErrorResponse          SubmitFlowStepErrorResponseType = "proj.preview_not_live"
-	RelNotDeployedSubmitFlowStepErrorResponse              SubmitFlowStepErrorResponseType = "rel.not_deployed"
-	RelNotFoundSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "rel.not_found"
-	RelRevokedSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "rel.revoked"
-	ReqInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "req.invalid"
-	EncKeyUnknownAlgSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "enc_key.unknown_alg"
-	UnavailableSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "unavailable"
-	UserAlreadyExistsSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "user.already_exists"
-	UserConflictSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "user.conflict"
-	UserInvalidSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "user.invalid"
-	UserNotFoundSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "user.not_found"
-	UserPasswordEmptySubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "user.password_empty"
-	UserPasswordHashingBusySubmitFlowStepErrorResponse     SubmitFlowStepErrorResponseType = "user.password_hashing_busy"
-	UserPasswordPolicyViolationSubmitFlowStepErrorResponse SubmitFlowStepErrorResponseType = "user.password_policy_violation"
-	UserPasswordTooLongSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "user.password_too_long"
+	AppClientNotFoundSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "app.client_not_found"
+	AttAlreadyHandedOffSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "att.already_handed_off"
+	AttInvalidRequestSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "att.invalid_request"
+	AttInvalidStateSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "att.invalid_state"
+	AttNotCompletedSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "att.not_completed"
+	AttNotFoundSubmitFlowStepErrorResponse                        SubmitFlowStepErrorResponseType = "att.not_found"
+	AttProofRejectedSubmitFlowStepErrorResponse                   SubmitFlowStepErrorResponseType = "att.proof_rejected"
+	AttStaleChallengeSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "att.stale_challenge"
+	AttUnmetAuthenticationRequirementsSubmitFlowStepErrorResponse SubmitFlowStepErrorResponseType = "att.unmet_authentication_requirements"
+	AuthreqCodeNotIssuedSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "authreq.code_not_issued"
+	ClientdocInvalidSubmitFlowStepErrorResponse                   SubmitFlowStepErrorResponseType = "clientdoc.invalid"
+	ClientdocNotAdmittedSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "clientdoc.not_admitted"
+	ClientdocUnavailableSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "clientdoc.unavailable"
+	EncKeyDecryptFailedSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "enc_key.decrypt_failed"
+	DepNotFoundSubmitFlowStepErrorResponse                        SubmitFlowStepErrorResponseType = "dep.not_found"
+	EncKeyEncryptFailedSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "enc_key.encrypt_failed"
+	EncKeyNotFoundSubmitFlowStepErrorResponse                     SubmitFlowStepErrorResponseType = "enc_key.not_found"
+	EvtInvalidSubmitFlowStepErrorResponse                         SubmitFlowStepErrorResponseType = "evt.invalid"
+	FlowAuthRequestInvalidSubmitFlowStepErrorResponse             SubmitFlowStepErrorResponseType = "flow.auth_request_invalid"
+	FlowConsentScopesInvalidSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "flow.consent_scopes_invalid"
+	FlowCookieExpiredSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "flow.cookie_expired"
+	FlowCookieInvalidSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "flow.cookie_invalid"
+	FlowIntegritySubmitFlowStepErrorResponse                      SubmitFlowStepErrorResponseType = "flow.integrity"
+	FlowInvalidActionSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "flow.invalid_action"
+	FlowNotFoundSubmitFlowStepErrorResponse                       SubmitFlowStepErrorResponseType = "flow.not_found"
+	FlowProofInvalidSubmitFlowStepErrorResponse                   SubmitFlowStepErrorResponseType = "flow.proof_invalid"
+	FlowRateLimitedSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "flow.rate_limited"
+	FlowRestartRequiredSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "flow.restart_required"
+	FlowSSOUserSchemaMismatchSubmitFlowStepErrorResponse          SubmitFlowStepErrorResponseType = "flow.sso_user_schema_mismatch"
+	FlowUnsupportedSubmitFlowStepErrorResponse                    SubmitFlowStepErrorResponseType = "flow.unsupported"
+	IdpEndpointCleartextSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "idp.endpoint_cleartext"
+	IdpEndpointsPartialSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "idp.endpoints_partial"
+	IdpProtocolBlockMissingSubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "idp.protocol_block_missing"
+	IdpScopesMissingOpenidSubmitFlowStepErrorResponse             SubmitFlowStepErrorResponseType = "idp.scopes_missing_openid"
+	InternalSubmitFlowStepErrorResponse                           SubmitFlowStepErrorResponseType = "internal"
+	TknInvalidSubmitFlowStepErrorResponse                         SubmitFlowStepErrorResponseType = "tkn.invalid"
+	NotImplementedSubmitFlowStepErrorResponse                     SubmitFlowStepErrorResponseType = "not_implemented"
+	ProjLastOwnerSubmitFlowStepErrorResponse                      SubmitFlowStepErrorResponseType = "proj.last_owner"
+	ProjOriginNotAllowedSubmitFlowStepErrorResponse               SubmitFlowStepErrorResponseType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "proj.preview_not_live"
+	RelNotDeployedSubmitFlowStepErrorResponse                     SubmitFlowStepErrorResponseType = "rel.not_deployed"
+	RelNotFoundSubmitFlowStepErrorResponse                        SubmitFlowStepErrorResponseType = "rel.not_found"
+	RelRevokedSubmitFlowStepErrorResponse                         SubmitFlowStepErrorResponseType = "rel.revoked"
+	ReqInvalidSubmitFlowStepErrorResponse                         SubmitFlowStepErrorResponseType = "req.invalid"
+	EncKeyUnknownAlgSubmitFlowStepErrorResponse                   SubmitFlowStepErrorResponseType = "enc_key.unknown_alg"
+	UnavailableSubmitFlowStepErrorResponse                        SubmitFlowStepErrorResponseType = "unavailable"
+	UserAlreadyExistsSubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "user.already_exists"
+	UserConflictSubmitFlowStepErrorResponse                       SubmitFlowStepErrorResponseType = "user.conflict"
+	UserInvalidSubmitFlowStepErrorResponse                        SubmitFlowStepErrorResponseType = "user.invalid"
+	UserNotFoundSubmitFlowStepErrorResponse                       SubmitFlowStepErrorResponseType = "user.not_found"
+	UserPasswordEmptySubmitFlowStepErrorResponse                  SubmitFlowStepErrorResponseType = "user.password_empty"
+	UserPasswordHashingBusySubmitFlowStepErrorResponse            SubmitFlowStepErrorResponseType = "user.password_hashing_busy"
+	UserPasswordPolicyViolationSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "user.password_policy_violation"
+	UserPasswordTooLongSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "user.password_too_long"
 )
 
 // IsAppClientNotFound reports whether SubmitFlowStepErrorResponse is AppClientNotFound.
@@ -127484,6 +127647,11 @@ func (s SubmitFlowStepErrorResponse) IsAttProofRejected() bool {
 // IsAttStaleChallenge reports whether SubmitFlowStepErrorResponse is AttStaleChallenge.
 func (s SubmitFlowStepErrorResponse) IsAttStaleChallenge() bool {
 	return s.Type == AttStaleChallengeSubmitFlowStepErrorResponse
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether SubmitFlowStepErrorResponse is AttUnmetAuthenticationRequirements.
+func (s SubmitFlowStepErrorResponse) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsSubmitFlowStepErrorResponse
 }
 
 // IsAuthreqCodeNotIssued reports whether SubmitFlowStepErrorResponse is AuthreqCodeNotIssued.
@@ -127876,6 +128044,27 @@ func (s SubmitFlowStepErrorResponse) GetAttStaleChallenge() (v AttStaleChallenge
 func NewAttStaleChallengeSubmitFlowStepErrorResponse(v AttStaleChallenge) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets SubmitFlowStepErrorResponse to AttUnmetAuthenticationRequirements.
+func (s *SubmitFlowStepErrorResponse) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsSubmitFlowStepErrorResponse
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if SubmitFlowStepErrorResponse is AttUnmetAuthenticationRequirements.
+func (s SubmitFlowStepErrorResponse) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsSubmitFlowStepErrorResponse(v AttUnmetAuthenticationRequirements) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 

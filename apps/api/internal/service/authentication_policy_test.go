@@ -37,7 +37,7 @@ func TestAuthenticationPolicy_Check(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gate, err := service.NewAuthenticationPolicy(service.NewPolicyGates(mustPolicyEngine(t), tt.resolver, nil), "auth.attempt.hand_off")
 			require.NoError(t, err)
-			decision, err := gate.Check(t.Context(), "project", tt.checks)
+			decision, err := gate.Check(t.Context(), "project", "", tt.checks, false)
 			require.NoError(t, err)
 			assert.Equal(t, tt.allow, decision.Allow)
 			if tt.allow {
@@ -52,6 +52,6 @@ func TestAuthenticationPolicy_Check(t *testing.T) {
 func TestAuthenticationPolicy_FailsClosed(t *testing.T) {
 	gate, err := service.NewAuthenticationPolicy(service.NewPolicyGates(mustPolicyEngine(t), failingPolicy{}, nil), "auth.attempt.hand_off")
 	require.NoError(t, err)
-	_, err = gate.Check(t.Context(), "project", nil)
+	_, err = gate.Check(t.Context(), "project", "", nil, false)
 	require.ErrorIs(t, err, domain.ErrInternal(nil))
 }

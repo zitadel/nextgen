@@ -137,8 +137,9 @@ func TestPolicyService_EvaluateClientAdmit(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrPolicyInvalid(nil, nil))
 }
 
-// A dry run of the authentication policy answers for the operation it names,
-// with the failed rule and no code: no operation refuses on the decision yet.
+// A dry run of the authentication policy returns the failed rule for the
+// operation in the request, and the code only for the handoff: a token
+// refresh and a session read have no refusal yet.
 func TestPolicyService_EvaluateAuthentication(t *testing.T) {
 	ctx := context.Background()
 	evaluate := func(config map[string]any, operation string, checks ...domain.AuthCheck) service.EvaluatePolicyInput {
@@ -156,7 +157,19 @@ func TestPolicyService_EvaluateAuthentication(t *testing.T) {
 	}{
 		"a password alone at a handoff": {
 			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorPassword{}),
+			want: service.PolicyDecision{Code: domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code, Violations: denied.Violations},
+		},
+		"an identifier alone at a handoff": {
+			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorUser{}),
 			want: denied,
+		},
+		"no checks at a handoff": {
+			in:   evaluate(required, "auth.attempt.hand_off"),
+			want: denied,
+		},
+		"an external sign-in alone at a handoff": {
+			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorSSO{}),
+			want: service.PolicyDecision{Code: domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code, Violations: denied.Violations},
 		},
 		"a password alone at a token refresh": {
 			in:   evaluate(required, "token.refresh", &domain.AuthFactorPassword{}),

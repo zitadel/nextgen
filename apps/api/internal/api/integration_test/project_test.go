@@ -65,6 +65,11 @@ func (s *stubAuthAttemptService) Create(ctx context.Context, input service.Creat
 	return nil, nil
 }
 
+// CheckRequirements implements [service.AuthAttemptService].
+func (s *stubAuthAttemptService) CheckRequirements(context.Context, *domain.AuthAttempt, bool) error {
+	return nil
+}
+
 // GetByID implements [service.AuthAttemptService].
 func (s *stubAuthAttemptService) GetByID(ctx context.Context, projectID string, attemptID string) (*domain.AuthAttempt, error) {
 	return nil, nil

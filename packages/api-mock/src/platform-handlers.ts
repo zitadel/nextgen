@@ -1075,18 +1075,20 @@ const EvaluatePolicyStrictBody = z.discriminatedUnion("policy", [
  * server's `fromAPICompletedFactors` (internal/api/policy.go) and
  * `domain.FactorTypes` (internal/domain/auth_check.go). A password and a
  * passkey's user verification are knowledge, a passkey is possession, and
- * `mfa_enabled` asks for both.
+ * `mfa_enabled` asks for both. A refusal has the server's code for the handoff
+ * only, as in `PolicyService.Evaluate` (internal/service/policy_evaluate.go).
  *
  * @returns The decision, or `null` for a check the server refuses with
  *   `req.invalid`: a passkey without a payload, or a payload of another method.
  */
 function evaluateAuthentication(
   config: { mfa_enabled?: boolean | undefined },
+  operation: string,
   factors: readonly {
     method: string;
     payload?: { method: string; user_verified?: boolean | undefined } | undefined;
   }[],
-): { allowed: boolean; violations?: Record<string, unknown> } | null {
+): { allowed: boolean; code?: string; violations?: Record<string, unknown> } | null {
   let knowledge = false;
   let possession = false;
   for (const factor of factors) {
@@ -1106,6 +1108,18 @@ function evaluateAuthentication(
   }
   if (config.mfa_enabled !== true || (knowledge && possession)) {
     return { allowed: true };
+  }
+  // Only the handoff refuses on the decision, so only it has a code. Without
+  // a credential the server's handoff returns att.not_completed instead.
+  const credential = factors.some((factor) =>
+    ["password", "passkey", "sso"].includes(factor.method),
+  );
+  if (operation === "auth.attempt.hand_off" && credential) {
+    return {
+      allowed: false,
+      code: "att.unmet_authentication_requirements",
+      violations: { mfa: true },
+    };
   }
   return { allowed: false, violations: { mfa: true } };
 }
@@ -4364,6 +4378,7 @@ export function setupPlatformHandlers() {
           case "authentication":
             return evaluateAuthentication(
               evaluation.config,
+              evaluation.operation,
               evaluation.facts?.completed_factors ?? [],
             );
           case "client_admission":
