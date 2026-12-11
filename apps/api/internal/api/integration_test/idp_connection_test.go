@@ -621,9 +621,9 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		t.Helper()
 		switch refused := resp.(type) {
 		case *api.DeleteMyIdentityLinkConflict:
-			return http.StatusConflict, string(refused.Code)
+			return http.StatusConflict, string(refused.Type)
 		case *api.DeleteMyIdentityLinkNotFound:
-			return http.StatusNotFound, string(refused.Code)
+			return http.StatusNotFound, string(refused.Type)
 		}
 		require.Fail(t, "not a refusal", helpers.MustMarshal(t, resp))
 		return 0, ""
@@ -690,7 +690,7 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		noCSRF.SetOmitCSRF(true)
 		refused := unlink(t, noCSRF, mine.ID)
 		require.IsType(t, &api.DeleteMyIdentityLinkForbidden{}, refused, helpers.MustMarshal(t, refused))
-		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), refused.(*api.DeleteMyIdentityLinkForbidden).Code)
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(refused.(*api.DeleteMyIdentityLinkForbidden).Type))
 		assert.Equal(t, []string{mine.ID}, remaining(t, client), "the link stays")
 	})
 
