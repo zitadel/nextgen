@@ -15,11 +15,15 @@ func TestParseIDJAGConnection(t *testing.T) {
 
 	got, err := domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag","id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`))
 	require.NoError(t, err)
-	assert.Equal(t, &domain.IDJAGConnection{ID: "idp_1", Issuer: "https://issuer.example", Domains: []string{"example.com"}, Enabled: true}, got, "on unless turned off")
+	assert.Equal(t, &domain.IDJAGConnection{ID: "idp_1", Issuer: "https://issuer.example", Domains: []string{"example.com"}, Enabled: true}, got, "on unless turned off, with no platform admin reach")
 
 	got, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag","id_jag":{"issuer":"https://issuer.example","domains":["example.com"],"enabled":false}}`))
 	require.NoError(t, err)
 	assert.False(t, got.Enabled)
+
+	got, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag","id_jag":{"issuer":"https://issuer.example","domains":["example.com"],"platform_admin_reach":true}}`))
+	require.NoError(t, err)
+	assert.True(t, got.PlatformAdminReach, "only when the document turns it on")
 
 	got, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"oidc","oidc":{"issuer":"https://issuer.example"}}`))
 	require.NoError(t, err)

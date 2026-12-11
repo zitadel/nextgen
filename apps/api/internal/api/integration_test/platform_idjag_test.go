@@ -77,11 +77,18 @@ func (m trustedPlatformMember) domain() string {
 // domains, and returns its id.
 func (m trustedPlatformMember) trust(t *testing.T, projectID string, enabled bool, domains ...string) string {
 	t.Helper()
+	return m.publish(t, projectID, map[string]any{"issuer": m.issuer, "domains": domains, "enabled": enabled})
+}
+
+// publish publishes the member's id_jag connection with block as its
+// id_jag block, and returns its id.
+func (m trustedPlatformMember) publish(t *testing.T, projectID string, block map[string]any) string {
+	t.Helper()
 	document, err := json.Marshal(map[string]any{
 		"slug":         m.slug,
 		"protocol":     "id_jag",
 		"display_name": "Claude",
-		"id_jag":       map[string]any{"issuer": m.issuer, "domains": domains, "enabled": enabled},
+		"id_jag":       block,
 	})
 	require.NoError(t, err)
 	out, err := harness.EnsureIDPConnectionService(t).CreateOrRevise(middleware.WithCorrelation(t.Context()), projectID, document)
@@ -102,27 +109,11 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 	require.NoError(t, err)
 	harness.SeedProjectViewer(t, project.ID, member.userID)
 
-	grants := service.NewAssertionGrantService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t))
 	scopes, err := internalapi.AssertionScopes()
 	require.NoError(t, err)
 	grant := func(t *testing.T, email, jti string) (service.IssuedTokens, error) {
 		t.Helper()
-		trusted, err := grants.Trusted(t.Context(), platform.ID, member.issuer)
-		require.NoError(t, err)
-		if trusted == nil {
-			return service.IssuedTokens{}, domain.ErrUserNotFound()
-		}
-		return grants.Grant(middleware.WithCorrelation(t.Context()), service.AssertionGrantInput{
-			ProjectID: platform.ID,
-			Issuer:    helpers.AccessTokenIssuer,
-			Trusted:   trusted,
-			Email:     email,
-			JTI:       jti,
-			ExpiresAt: time.Now().Add(4 * time.Minute),
-			ClientID:  claudeClient,
-			Resource:  helpers.EndpointAudience,
-			Scopes:    scopes,
-		})
+		return grantPlatformAssertion(t, member, email, jti)
 	}
 	jti := helpers.RandString(16)
 	issued, err := grant(t, strings.ToUpper(member.email), jti)
@@ -135,19 +126,7 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 		require.NoError(t, err)
 		return ok
 	}
-	server := newMCPServer(t)
-	session, err := sdk.NewClient(&sdk.Implementation{Name: "claude", Version: "0"}, nil).Connect(t.Context(), &sdk.StreamableClientTransport{
-		Endpoint:   server.URL,
-		HTTPClient: &http.Client{Transport: projectSecret{secret: issued.AccessToken}},
-	}, nil)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = session.Close() })
-	call := func(t *testing.T, name string, arguments map[string]any) *sdk.CallToolResult {
-		t.Helper()
-		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: name, Arguments: arguments})
-		require.NoError(t, err)
-		return result
-	}
+	call := claudeMCPSession(t, issued.AccessToken)
 
 	// Sequential: the last steps end the token.
 	t.Run("a read the person may make", func(t *testing.T) {
@@ -210,6 +189,104 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 		assert.False(t, takes(t, again.AccessToken), "the new revision revoked its delegation")
 		_, err = grant(t, member.email, helpers.RandString(16))
 		assert.ErrorIs(t, err, domain.ErrUserNotFound(), "a user outside the domains gets no token")
+	})
+}
+
+// grantPlatformAssertion trades an assertion of the member's issuer for
+// email at the platform issuer, as the token endpoint does after checking
+// the assertion, with every scope an assertion may get.
+func grantPlatformAssertion(t *testing.T, member trustedPlatformMember, email, jti string) (service.IssuedTokens, error) {
+	t.Helper()
+	platform := harness.EnsurePlatformProject(t)
+	scopes, err := internalapi.AssertionScopes()
+	require.NoError(t, err)
+	grants := service.NewAssertionGrantService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t))
+	trusted, err := grants.Trusted(t.Context(), platform.ID, member.issuer)
+	require.NoError(t, err)
+	if trusted == nil {
+		return service.IssuedTokens{}, domain.ErrUserNotFound()
+	}
+	return grants.Grant(middleware.WithCorrelation(t.Context()), service.AssertionGrantInput{
+		ProjectID: platform.ID,
+		Issuer:    helpers.AccessTokenIssuer,
+		Trusted:   trusted,
+		Email:     email,
+		JTI:       jti,
+		ExpiresAt: time.Now().Add(4 * time.Minute),
+		ClientID:  claudeClient,
+		Resource:  helpers.EndpointAudience,
+		Scopes:    scopes,
+	})
+}
+
+// claudeMCPSession connects to Zitadel's MCP endpoint with token, as Claude
+// does, and returns a function that calls a tool there.
+func claudeMCPSession(t *testing.T, token string) func(t *testing.T, name string, arguments map[string]any) *sdk.CallToolResult {
+	t.Helper()
+	server := newMCPServer(t)
+	session, err := sdk.NewClient(&sdk.Implementation{Name: "claude", Version: "0"}, nil).Connect(t.Context(), &sdk.StreamableClientTransport{
+		Endpoint:   server.URL,
+		HTTPClient: &http.Client{Transport: projectSecret{secret: token}},
+	}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+	return func(t *testing.T, name string, arguments map[string]any) *sdk.CallToolResult {
+		t.Helper()
+		result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: name, Arguments: arguments})
+		require.NoError(t, err)
+		return result
+	}
+}
+
+// TestPlatformIDJAGPlatformAdminReach pins ADR 098 §5: a token issued on an
+// assertion for a platform admin reaches only what its user holds on each
+// project, unless the connection's platform_admin_reach says otherwise.
+// Turning it on is a new revision, which ends the tokens issued before.
+func TestPlatformIDJAGPlatformAdminReach(t *testing.T) {
+	t.Parallel()
+	platform := harness.EnsurePlatformProject(t)
+	member := newTrustedPlatformMember(t, platform.ID, apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL))
+	grantPlatformOperator(t, member.userID)
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+
+	reads := func(t *testing.T, token string) bool {
+		t.Helper()
+		result := claudeMCPSession(t, token)(t, "queryUsers", map[string]any{"project_id": customer.ID})
+		return !result.IsError
+	}
+
+	before, err := grantPlatformAssertion(t, member, member.email, helpers.RandString(16))
+	require.NoError(t, err)
+	assert.NotContains(t, accessTokenClaimsOf(t, before.AccessToken), service.AccessTokenPlatformAdminReachClaim)
+	assert.False(t, reads(t, before.AccessToken), "off by default: the platform admin's token reaches no project its user holds nothing on")
+
+	member.publish(t, platform.ID, map[string]any{"issuer": member.issuer, "domains": []string{member.domain()}, "platform_admin_reach": true})
+	after, err := grantPlatformAssertion(t, member, member.email, helpers.RandString(16))
+	require.NoError(t, err)
+	assert.Equal(t, true, accessTokenClaimsOf(t, after.AccessToken)[service.AccessTokenPlatformAdminReachClaim])
+	assert.True(t, reads(t, after.AccessToken), "turned on, it reads as the platform admin would")
+	_, takes, err := harness.EnsureSecurityHandler(t).CredentialOfBearer(internalapi.ThroughEndpointContext(t.Context()), before.AccessToken)
+	require.NoError(t, err)
+	assert.False(t, takes, "the revision ended the token issued before it")
+
+	t.Run("the setting gives nobody else reach", func(t *testing.T) {
+		peerID := "user_" + helpers.RandString(8)
+		peerEmail := strings.ToLower(helpers.RandString(10)) + "@" + member.domain()
+		email, err := domain.NewCreateAttribute("email", peerEmail, domain.AttributeUniquenessProject)
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:  platform.ID,
+			SchemaURL:  apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+			ID:         peerID,
+			Attributes: domain.CreateAttributes{*email},
+		}))
+		t.Cleanup(func() {
+			_ = harness.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, peerID)
+		})
+		issued, err := grantPlatformAssertion(t, member, peerEmail, helpers.RandString(16))
+		require.NoError(t, err)
+		assert.False(t, reads(t, issued.AccessToken), "a platform user who is no platform admin reaches nothing more")
 	})
 }
 

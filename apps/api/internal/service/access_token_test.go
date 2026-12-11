@@ -160,6 +160,12 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			readsKeys: true,
 		},
 		{
+			name:      "platform admin reach without a delegation",
+			fixture:   accessTokenFixture{claims: claims(func(c map[string]any) { c["platform_admin_reach"] = true })},
+			wantErr:   domain.ErrInvalidToken(),
+			readsKeys: true,
+		},
+		{
 			name:      "no subject",
 			fixture:   accessTokenFixture{claims: claims(func(c map[string]any) { delete(c, "sub") })},
 			wantErr:   domain.ErrInvalidToken(),

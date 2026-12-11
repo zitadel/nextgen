@@ -94181,12 +94181,19 @@ func (s *IdpConnectionIDJag) encodeFields(e *jx.Encoder) {
 			s.Enabled.Encode(e)
 		}
 	}
+	{
+		if s.PlatformAdminReach.Set {
+			e.FieldStart("platform_admin_reach")
+			s.PlatformAdminReach.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfIdpConnectionIDJag = [3]string{
+var jsonFieldsNameOfIdpConnectionIDJag = [4]string{
 	0: "issuer",
 	1: "domains",
 	2: "enabled",
+	3: "platform_admin_reach",
 }
 
 // Decode decodes IdpConnectionIDJag from json.
@@ -94240,6 +94247,16 @@ func (s *IdpConnectionIDJag) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"enabled\"")
+			}
+		case "platform_admin_reach":
+			if err := func() error {
+				s.PlatformAdminReach.Reset()
+				if err := s.PlatformAdminReach.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform_admin_reach\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)

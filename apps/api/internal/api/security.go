@@ -168,7 +168,12 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 		Ceiling: token.Scopes,
 		Limited: true,
 	}
-	if s.platformProjectID != "" && token.ProjectID == s.platformProjectID {
+	// The platform admin path (ADR 075) is open to a person's own tokens.
+	// A token issued on an identity assertion reaches it only where its
+	// id_jag connection said so (ADR 098 §5): an outside issuer's word
+	// does not read every customer project unless someone chose that.
+	if s.platformProjectID != "" && token.ProjectID == s.platformProjectID &&
+		(token.DelegationID == "" || token.PlatformAdminReach) {
 		scope.PlatformProjectID = s.platformProjectID
 	}
 	return WithScopeContext(ctx, scope), nil

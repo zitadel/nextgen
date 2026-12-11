@@ -379,6 +379,9 @@ type accessTokenGrant struct {
 	// assertion stands on, in place of a session: such a token names no
 	// session and no grant, and lives as long as its delegation.
 	DelegationID string
+	// PlatformAdminReach is set on a token issued on an identity assertion
+	// whose id_jag connection lets it reach the platform admin path.
+	PlatformAdminReach bool
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
@@ -408,6 +411,9 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	case grant.Resource != "" && grant.DelegationID != "":
 		audience = []string{grant.Resource}
 		private = map[string]any{AccessTokenDelegationClaim: grant.DelegationID}
+		if grant.PlatformAdminReach {
+			private[AccessTokenPlatformAdminReachClaim] = true
+		}
 	case grant.Resource != "":
 		audience = []string{grant.Resource}
 		private = map[string]any{AccessTokenSessionClaim: grant.SessionID}

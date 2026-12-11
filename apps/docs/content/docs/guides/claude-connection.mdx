@@ -49,6 +49,7 @@ The connection is an identity provider like any other: `getIdp` reads it and `li
 ## What a person can do
 
 - **Read what their roles allow.** A token holds the read scopes of a person, such as `project.read` and `user.read`, and never one that reads a secret. If Claude asks for scopes that write, the token leaves them out. A tool that writes, or that the person's roles don't cover, answers `403`.
+- **Not as a platform admin, unless you say so.** A platform admin can act on every project from the console, but their token from Claude reaches only the projects their own roles cover. Set `"platform_admin_reach": true` in `id_jag` to let it read every project, as the platform admin would. Changing it is a new revision, so tokens issued before it end.
 - **Only Zitadel's MCP endpoint.** The token is for the MCP endpoint alone. The HTTP API and other servers refuse it.
 - **No refresh.** A token lives 5 minutes. Claude asks for a new assertion for the next one, and each assertion is used once.
 

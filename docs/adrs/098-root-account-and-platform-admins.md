@@ -267,8 +267,8 @@ Each step leaves the system no less safe on its own, so the guards land
 before the powers they bound. Reviewed by Fable on 2026-12-11.
 
 1. **Connections grant nothing by default.** `platform_admin_reach` on the
-   connection, off; `platform.read` out of assertion scopes. The smallest
-   change, and it closes the only exposure live today. A revision revokes
+   connection, off. The smallest change, and it closes the only exposure
+   live today. A revision revokes
    the connection's delegations, so flipping the switch ends live tokens.
    Turning it on for Zitadel's own Claude connection is how its platform admins
    see every project through Claude.
@@ -279,8 +279,9 @@ before the powers they bound. Reviewed by Fable on 2026-12-11.
    keeps its `config` platform admin row and `operatorNamed()` is unchanged until
    step 4.
 3. **Platform admins through the API.** `getPlatform`, the platform admin list and
-   writes, the own-session class with the one-hop operations, `platform_root`
-   in the events enum, the Console page and CLI commands, and the rename
+   writes, the own-session class with the one-hop operations, `platform.read`
+   (which step 1 found does not exist yet) kept out of assertion scopes,
+   `platform_root` in the events enum, the Console page and CLI commands, and the rename
    from operator to platform admin in the catalog, events and code.
 4. **Configuration stops granting platform admins.** Once step 3 is usable: remove
    `platform.operators` and its reconcile, switch `operatorNamed()`, revoke

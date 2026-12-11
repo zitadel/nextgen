@@ -168,7 +168,11 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 	issued := IssuedTokens{Scopes: scopes}
 	err = s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		if err := s.stillTrusted(ctx, stmts, input); err != nil {
+		// The connection as it stands under its lock decides what the
+		// token reaches: a revision that turned platform admin reach off
+		// before this grant must not be beaten by the read in [Trusted].
+		connection, err := s.stillTrusted(ctx, stmts, input)
+		if err != nil {
 			return err
 		}
 		delegation.ID = ""
@@ -186,6 +190,8 @@ func (s *AssertionGrantService) Grant(ctx context.Context, input AssertionGrantI
 			Resource:     input.Resource,
 			Scopes:       scopes,
 			DelegationID: delegation.ID,
+
+			PlatformAdminReach: connection.PlatformAdminReach,
 		}, nil, now)
 		if err != nil {
 			return err
@@ -245,32 +251,33 @@ func (s *AssertionGrantService) member(ctx context.Context, input AssertionGrant
 // stillTrusted holds the connection for the rest of the transaction
 // ([IDPConnectionStatements.ShareIDPConnection], which a new revision waits
 // for) and reads it again: it is still an id_jag connection turned on, of
-// the same issuer, and covers the assertion's email. Anything changed is
+// the same issuer, and covers the assertion's email. It returns the
+// connection as read under the lock. Anything changed is
 // [domain.ErrUserNotFound]: nobody to act for.
-func (s *AssertionGrantService) stillTrusted(ctx context.Context, stmts AllStatements, input AssertionGrantInput) error {
+func (s *AssertionGrantService) stillTrusted(ctx context.Context, stmts AllStatements, input AssertionGrantInput) (*domain.IDJAGConnection, error) {
 	connectionID := input.Trusted.Connection.ID
 	err := stmts.ShareIDPConnection(ctx, input.ProjectID, connectionID)
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
-		return domain.ErrUserNotFound()
+		return nil, domain.ErrUserNotFound()
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	current, err := stmts.GetIDPConnection(ctx, idpConnectionBy(input.ProjectID, domain.IDPConnectionFieldID, connectionID))
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
-		return domain.ErrUserNotFound()
+		return nil, domain.ErrUserNotFound()
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	connection, err := domain.ParseIDJAGConnection(current.ID, current.Document)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if connection == nil || !connection.Enabled || connection.Issuer != input.Trusted.Issuer || !connection.Covers(input.Email) {
-		return domain.ErrUserNotFound()
+		return nil, domain.ErrUserNotFound()
 	}
-	return nil
+	return connection, nil
 }
 
 // emitDelegationCreated records that a delegation was given.

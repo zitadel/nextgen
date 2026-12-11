@@ -35,6 +35,13 @@ const AccessTokenGrantClaim = "grant_id"
 // ends when its delegation does.
 const AccessTokenDelegationClaim = "delegation_id"
 
+// AccessTokenPlatformAdminReachClaim is true on a token issued on an
+// identity assertion whose id_jag connection lets it reach the platform admin
+// path (ADR 098 §5). It is absent on every other token. A revision of the
+// connection revokes the token's delegation, so the claim never outlives the
+// setting it copies.
+const AccessTokenPlatformAdminReachClaim = "platform_admin_reach"
+
 // AccessToken is a verified access token a client presents for a person.
 type AccessToken struct {
 	// ProjectID is the project whose issuer signed the token: the person's
@@ -56,6 +63,12 @@ type AccessToken struct {
 	// assertion (ID-JAG) stands on, empty for any other token. No person
 	// signed in for such a token: it has no session.
 	DelegationID string
+	// PlatformAdminReach is whether a token issued on an identity assertion
+	// reaches the platform admin path: only when its id_jag connection said
+	// so ([AccessTokenPlatformAdminReachClaim]). It is false on every other
+	// token, which never needs it: those stand on the person's own session
+	// or grant.
+	PlatformAdminReach bool
 	// Session is the session the token was issued in while it is active. It
 	// is nil for a token from a grant whose session has ended, and for one
 	// issued on an identity assertion.
@@ -136,6 +149,8 @@ type accessTokenClaims struct {
 	// DelegationID is set, in place of sid, on a token issued on an
 	// identity assertion.
 	DelegationID string `json:"delegation_id"`
+	// PlatformAdminReach is read only from a token that names a delegation.
+	PlatformAdminReach bool `json:"platform_admin_reach"`
 }
 
 // accessTokenAlgorithms are the algorithms a project's token signing key may
@@ -183,6 +198,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 		// A token stands on a session, or on a delegation, never both.
 		(claims.SessionID == "") == (claims.DelegationID == ""),
 		claims.DelegationID != "" && claims.GrantID != "",
+		claims.DelegationID == "" && claims.PlatformAdminReach,
 		claims.Expiry == nil || !now.Before(claims.Expiry.Time()):
 		return nil, domain.ErrInvalidToken()
 	}
@@ -219,7 +235,8 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 		GrantID:   claims.GrantID,
 		Session:   session,
 
-		DelegationID: claims.DelegationID,
+		DelegationID:       claims.DelegationID,
+		PlatformAdminReach: claims.PlatformAdminReach,
 	}, nil
 }
 

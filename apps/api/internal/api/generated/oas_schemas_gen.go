@@ -57424,11 +57424,11 @@ type IdpConnection struct {
 	// identity assertion JWT authorization grant) get tokens for the project's users with the JWT bearer
 	// grant (RFC 7523), such as a Claude organization's `https://identity.anthropic.com/issuers/<id>`. On
 	// the platform project, it lets that organization's people use Zitadel's MCP endpoint, read-only, as
-	// their own platform users. Such a connection is no sign-in provider: a user schema or flow cannot
-	// name it, it creates no users, and it takes no `subject_claim`, `claim_mapping`, `verified_claims` or
-	// `provisioning`. An assertion names its user by `email`: an active user of the project whose email is
-	// that address, at one of `domains`. Publishing a new revision revokes every delegation granted on the
-	// connection's assertions.
+	// their own platform users, and not as platform admins unless `platform_admin_reach` says so. Such a
+	// connection is no sign-in provider: a user schema or flow cannot name it, it creates no users, and it
+	// takes no `subject_claim`, `claim_mapping`, `verified_claims` or `provisioning`. An assertion names
+	// its user by `email`: an active user of the project whose email is that address, at one of `domains`.
+	// Publishing a new revision revokes every delegation granted on the connection's assertions.
 	IDJag OptIdpConnectionIDJag `json:"id_jag"`
 }
 
@@ -57561,11 +57561,11 @@ func (s *IdpConnectionClaimMapping) init() IdpConnectionClaimMapping {
 // identity assertion JWT authorization grant) get tokens for the project's users with the JWT bearer
 // grant (RFC 7523), such as a Claude organization's `https://identity.anthropic.com/issuers/<id>`. On
 // the platform project, it lets that organization's people use Zitadel's MCP endpoint, read-only, as
-// their own platform users. Such a connection is no sign-in provider: a user schema or flow cannot
-// name it, it creates no users, and it takes no `subject_claim`, `claim_mapping`, `verified_claims` or
-// `provisioning`. An assertion names its user by `email`: an active user of the project whose email is
-// that address, at one of `domains`. Publishing a new revision revokes every delegation granted on the
-// connection's assertions.
+// their own platform users, and not as platform admins unless `platform_admin_reach` says so. Such a
+// connection is no sign-in provider: a user schema or flow cannot name it, it creates no users, and it
+// takes no `subject_claim`, `claim_mapping`, `verified_claims` or `provisioning`. An assertion names
+// its user by `email`: an active user of the project whose email is that address, at one of `domains`.
+// Publishing a new revision revokes every delegation granted on the connection's assertions.
 type IdpConnectionIDJag struct {
 	// The assertions' `iss`, compared as an exact string. Their keys come from the issuer's discovery
 	// document (`.well-known/openid-configuration`). Fixed for the life of the connection; a project
@@ -57578,6 +57578,11 @@ type IdpConnectionIDJag struct {
 	// Whether assertions of the issuer get tokens. `false` turns the connection off; the revision that
 	// does so also revokes its delegations.
 	Enabled OptBool `json:"enabled"`
+	// Whether a token issued on the issuer's assertions for a platform admin reaches every project,
+	// read-only, as that platform admin would. Off, the token reaches only what its user holds on each
+	// project. Meaningful only on the platform project. Turning it on or off is a new revision, which
+	// revokes the connection's delegations, so tokens issued under the old setting end.
+	PlatformAdminReach OptBool `json:"platform_admin_reach"`
 }
 
 // GetIssuer returns the value of Issuer.
@@ -57595,6 +57600,11 @@ func (s *IdpConnectionIDJag) GetEnabled() OptBool {
 	return s.Enabled
 }
 
+// GetPlatformAdminReach returns the value of PlatformAdminReach.
+func (s *IdpConnectionIDJag) GetPlatformAdminReach() OptBool {
+	return s.PlatformAdminReach
+}
+
 // SetIssuer sets the value of Issuer.
 func (s *IdpConnectionIDJag) SetIssuer(val string) {
 	s.Issuer = val
@@ -57608,6 +57618,11 @@ func (s *IdpConnectionIDJag) SetDomains(val []string) {
 // SetEnabled sets the value of Enabled.
 func (s *IdpConnectionIDJag) SetEnabled(val OptBool) {
 	s.Enabled = val
+}
+
+// SetPlatformAdminReach sets the value of PlatformAdminReach.
+func (s *IdpConnectionIDJag) SetPlatformAdminReach(val OptBool) {
+	s.PlatformAdminReach = val
 }
 
 // OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its

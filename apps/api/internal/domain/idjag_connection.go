@@ -39,6 +39,11 @@ type IDJAGConnection struct {
 	Domains []string
 	// Enabled is false for a connection turned off: it trusts nobody.
 	Enabled bool
+	// PlatformAdminReach is whether a token issued on the connection's
+	// assertions reaches the platform admin path (ADR 075, ADR 098 §5): off,
+	// it reaches only what its user holds on each project. A connection
+	// grants nothing it was not told to.
+	PlatformAdminReach bool
 }
 
 // Covers reports whether an assertion's email is at one of the
@@ -63,6 +68,8 @@ type idjagDocument struct {
 		Issuer  string   `json:"issuer"`
 		Domains []string `json:"domains"`
 		Enabled *bool    `json:"enabled"`
+		// PlatformAdminReach is off unless the document turns it on.
+		PlatformAdminReach bool `json:"platform_admin_reach"`
 	} `json:"id_jag"`
 }
 
@@ -105,6 +112,8 @@ func ParseIDJAGConnection(id string, document []byte) (*IDJAGConnection, error) 
 		Issuer:  doc.IDJAG.Issuer,
 		Domains: slices.Clone(doc.IDJAG.Domains),
 		Enabled: doc.IDJAG.Enabled == nil || *doc.IDJAG.Enabled,
+
+		PlatformAdminReach: doc.IDJAG.PlatformAdminReach,
 	}, nil
 }
 
