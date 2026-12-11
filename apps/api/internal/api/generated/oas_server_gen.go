@@ -847,6 +847,10 @@ type Handler interface {
 	// minute remaining; otherwise issues a new one. If this render resolves parked SSO state, it first
 	// returns the updated cookie; fetch the step again to obtain its puzzle.
 	//
+	// A render that resolves an external sign-in can complete the flow. When the release's
+	// `authentication` policy does not allow that, the response is the step with
+	// `error.unmet_authentication_requirements` and no `handoff_token`, as `submitFlowStep` describes.
+	//
 	// The browser sends the flow's cookie, `_zflow_{flow_id}`, which `createFlow` or the last submit set.
 	// A request without it, or whose cookie holds another flow, answers `404` with `flow.not_found`.
 	//
@@ -2199,6 +2203,14 @@ type Handler interface {
 	// reference has it filled from the project's variables. A provider the server cannot start a sign-in
 	// with, including a reference with no variable behind it, re-renders the step with
 	// `error.sso_unavailable`.
+	//
+	// The release the flow started under can hold an `authentication` policy, for example with
+	// `mfa_enabled`. When an action would complete the flow and the verified checks do not meet that
+	// policy, the response is the step of the action with `error.unmet_authentication_requirements` and no
+	// `handoff_token`. The user then verifies another check, such as a passkey after a password, or
+	// repeats a passkey with user verification. A step that asks for the identifier continues on a new
+	// auth attempt, so the user identifies again there. The refusal is recorded as a
+	// `policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.
 	//
 	// Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with

@@ -78,6 +78,10 @@ const (
 	// `error.<field>_<rule>` shape so it cannot read as a field's validation
 	// error.
 	StepErrorSignInFirst = "error.sign_in_first"
+	// StepErrorUnmetAuthenticationRequirements reports an action that would
+	// complete the flow while the verified checks do not meet the
+	// authentication policy. The flow stays on the step of the action.
+	StepErrorUnmetAuthenticationRequirements = "error.unmet_authentication_requirements"
 )
 
 // unwiredOutcomeErrors maps an implicit outcome the current step does not

@@ -368,17 +368,10 @@ func completedMethods(attempt *api.AuthAttemptResponse) []api.FactorMethod {
 // authentication and factor_enrollment policies, and a login flow that offers
 // a passkey, which the release check asks for under mfa_enabled.
 func publishMFAEnabled(t *testing.T, project *domain.Project) {
+	publishPasswordPasskeyFlow(t, project)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	raw, err := os.ReadFile("../../../../../packages/config/defaults/presets/password-passkey/login.json")
-	require.NoError(t, err)
-	var flow api.FlowDefinition
-	require.NoError(t, flow.UnmarshalJSON(raw))
-	flow.UserSchema = defaultSchemaURL()
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: flow})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
 	for _, policy := range []api.PublishPolicyRequest{
 		api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
 			Policy: api.AuthenticationPolicyNameAuthentication,
@@ -395,6 +388,22 @@ func publishMFAEnabled(t *testing.T, project *domain.Project) {
 		require.NoError(t, err)
 		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
 	}
+}
+
+// publishPasswordPasskeyFlow publishes the login flow of the password-passkey
+// preset.
+func publishPasswordPasskeyFlow(t *testing.T, project *domain.Project) {
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+	raw, err := os.ReadFile("../../../../../packages/config/defaults/presets/password-passkey/login.json")
+	require.NoError(t, err)
+	var flow api.FlowDefinition
+	require.NoError(t, flow.UnmarshalJSON(raw))
+	flow.UserSchema = defaultSchemaURL()
+	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: flow})
+	require.NoError(t, err)
+	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
 }
 
 // policyDenials lists the project's policy.evaluate.denied events.

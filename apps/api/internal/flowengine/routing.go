@@ -3,6 +3,7 @@ package flowengine
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -41,6 +42,11 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		return StepResult{}, fmt.Errorf("%w: transition target %q missing from definition", domain.ErrFlowIntegrity(), target)
 	}
 
+	// Kept for a handoff the authentication policy refuses: the flow then
+	// stays on the step of the action. The copy is shallow, which holds
+	// because routing only appends to or replaces the state's slices. What
+	// the action stored stays: a verified check, a created user.
+	before := *pc.state
 	// Snapshot purpose before the flip so back can restore it.
 	prevPurpose := pc.state.CurrentPurpose
 	applyOutcomeFlip(pc.state, outcome)
@@ -87,7 +93,31 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		pc.state.ClearBackStack()
 	}
 	if nextStep.Complete != nil {
-		return r.completeFlow(pc, *nextStep.Complete)
+		result, err := r.completeFlow(pc, *nextStep.Complete)
+		if errors.Is(err, domain.ErrAuthAttemptUnmetAuthenticationRequirements()) {
+			*pc.state = before
+			// The step that created the user offers no back.
+			if irreversible {
+				pc.state.ClearBackStack()
+			}
+			// A navigate action resolves no fields.
+			if resolved.Fields == nil {
+				if resolved, err = r.resolveInputs(pc); err != nil {
+					return StepResult{}, err
+				}
+			}
+			// The attempt takes no second identifier, so a step that asks
+			// for one starts over on a new attempt.
+			if slices.ContainsFunc(resolved.Fields, func(f domain.FlowField) bool {
+				return f.Challenge == domain.FlowFieldChallengeIdentifier
+			}) {
+				if err := r.dropResolvedUser(pc, "unmet authentication requirements"); err != nil {
+					return StepResult{}, err
+				}
+			}
+			return r.renderStepError(pc, resolved, domain.FlowStepFailed(StepErrorUnmetAuthenticationRequirements, nil))
+		}
+		return result, err
 	}
 
 	step, err := r.renderStep(pc.ctx, pc.def, pc.state)
