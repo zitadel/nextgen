@@ -101,7 +101,7 @@ affected.
   on a project connection.
 - It takes effect with a deployment. It is the planned way to retire or
   replace the provider of one Team. It is not an emergency switch.
-- Only one connection per Team has enabled: true in one release.Building a release with two connections with `enabled: true` is refused. A Team may have more connections that are
+- Only one connection per Team has `enabled: true` in one release. Building a release with two connections with `enabled: true` is refused. A Team may have more connections that are
   switched off.
 - This is a limit for the first iteration. Several enabled
   connections per Team is postponed, not rejected.
