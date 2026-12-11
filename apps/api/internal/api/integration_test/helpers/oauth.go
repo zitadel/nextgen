@@ -48,7 +48,7 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			Clients:         h.EnsureClientDirectory(t),
 			ClientDocuments: h.EnsureClientDirectory(t),
 			AuthRequests:    service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
-			RefreshTokens:   service.NewRefreshService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
+			RefreshTokens:   service.NewRefreshService(h.EnsureServiceDB(t), h.EnsureKeyService(t), h.RootAccount(t)),
 			SigningKeys:     h.EnsureKeyService(t),
 			JWKSMaxAge:      5 * time.Minute,
 			// The platform issuer signs for the API and the MCP endpoint,

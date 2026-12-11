@@ -38194,6 +38194,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -38207,7 +38210,8 @@
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.not_found": "#/components/schemas/sess-not_found",
                   "sess.permission_denied": "#/components/schemas/sess-permission_denied",
-                  "unavailable": "#/components/schemas/unavailable"
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -38238,6 +38242,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }

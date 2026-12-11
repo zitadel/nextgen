@@ -76,10 +76,13 @@ const refreshGrantEntity = "refresh_grant"
 type refreshService struct {
 	db   StatementPool
 	keys KeyService
+	root domain.RootAccount
 }
 
-func NewRefreshService(db StatementPool, keys KeyService) RefreshService {
-	return &refreshService{db: db, keys: keys}
+// NewRefreshService builds the service. root is the deployment's root
+// account, whose grants refresh no more (ADR 098 §2); the zero value is none.
+func NewRefreshService(db StatementPool, keys KeyService, root domain.RootAccount) RefreshService {
+	return &refreshService{db: db, keys: keys, root: root}
 }
 
 // Open implements [RefreshService].
@@ -141,7 +144,7 @@ func (s *refreshService) Refresh(ctx context.Context, input RefreshInput) (_ Iss
 	if err := s.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		issued, refusal = IssuedTokens{}, nil
 		var err error
-		issued, refusal, err = refresh(ctx, tx.Statements(), signer, crypter, input, time.Now())
+		issued, refusal, err = refresh(ctx, tx.Statements(), signer, crypter, input, s.root, time.Now())
 		return err
 	}); err != nil {
 		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
@@ -197,7 +200,7 @@ func (s *refreshService) Revoke(ctx context.Context, token *domain.RefreshToken)
 // refresh is one attempt at Refresh, inside its transaction. A refusal
 // returns a nil error, so what it wrote (an ended grant and its event)
 // commits.
-func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encrypter op.Encrypter, input RefreshInput, now time.Time) (IssuedTokens, error, error) {
+func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encrypter op.Encrypter, input RefreshInput, root domain.RootAccount, now time.Time) (IssuedTokens, error, error) {
 	token := input.Token
 	invalid := domain.ErrRefreshTokenInvalid()
 	// A rotation that lost against another request's reads the grant again:
@@ -219,6 +222,11 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		}
 		use := grant.Use(token.TokenID, now)
 		if use == domain.RefreshUseReused || now.After(grant.ExpiresAt) {
+			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant, "")
+		}
+		// The root account holds no token (ADR 098 §2): a grant it was
+		// given before it was named ends at its next use.
+		if root.Is(grant.ProjectID, grant.UserID) {
 			return IssuedTokens{}, invalid, endRefreshGrant(ctx, stmts, grant, "")
 		}
 		// The grant outlives the session it was given in, and ends with its

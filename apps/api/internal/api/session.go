@@ -308,6 +308,9 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 		}
 		return nil, err
 	}
+	if err := h.refuseRootSession(ctx, projectID, string(params.SessionID)); err != nil {
+		return nil, err
+	}
 	input := service.DeleteSessionInput{
 		ProjectID: projectID,
 		SessionID: string(params.SessionID),

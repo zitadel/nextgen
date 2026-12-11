@@ -25,7 +25,10 @@ type FlowEngineDeps struct {
 	SecretScopes SecretScopesOf
 	// NoConsentSkip asks every client for consent, a remembered answer only
 	// ticking the step (ADR 082, amendment of 2026-12-02).
-	NoConsentSkip  bool
+	NoConsentSkip bool
+	// Root is the deployment's root account, which no authorization request
+	// is answered for (ADR 098 §2); the zero value is none.
+	Root           domain.RootAccount
 	Users          UserService
 	IDPConnections IDPConnectionService
 	Keys           KeyService
@@ -43,6 +46,7 @@ func NewFlowEngine(deps FlowEngineDeps) *flowengine.Runtime {
 	if deps.NoConsentSkip {
 		authRequests = authRequests.WithoutConsentSkip()
 	}
+	authRequests = authRequests.WithRootAccount(deps.Root)
 	return flowengine.New(flowengine.Deps{
 		Schemas: deps.Schemas,
 		// The raw statements: the engine only hands this store to the

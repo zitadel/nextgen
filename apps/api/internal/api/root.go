@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"errors"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 )
 
 // The root account's chokepoints in the API (ADR 098 §2). Nothing in the API
@@ -33,6 +35,26 @@ func (h *Handler) refuseRootTarget(ctx context.Context, projectID, userID string
 func (h *Handler) refuseRoot(projectID, userID string) error {
 	if h.root.Is(projectID, userID) {
 		return domain.ErrUserRootProtected()
+	}
+	return nil
+}
+
+// refuseRootSession refuses ending a session of the root account to anyone
+// but the root account: a platform admin who could end them could lock the
+// break-glass account out, again and again (ADR 098 §2).
+func (h *Handler) refuseRootSession(ctx context.Context, projectID, sessionID string) error {
+	if h.root.UserID == "" || projectID != h.root.ProjectID || h.callerIsRoot(ctx) {
+		return nil
+	}
+	session, err := h.sessionService.Get(ctx, service.GetSessionInput{ProjectID: projectID, SessionID: sessionID})
+	if err != nil {
+		if errors.Is(err, domain.ErrSessionNotFound()) {
+			return nil
+		}
+		return err
+	}
+	if session.UserID != nil {
+		return h.refuseRoot(projectID, *session.UserID)
 	}
 	return nil
 }

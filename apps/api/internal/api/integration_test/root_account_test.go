@@ -166,6 +166,17 @@ func TestRootAccountChokepoints(t *testing.T) {
 		rootProtected(t, status, answer)
 	})
 
+	t.Run("no one else ends its sessions", func(t *testing.T) {
+		t.Parallel()
+		session := h.CreateActiveSession(t, platform.ID, rootID)
+		revoker := h.AccessToken(t, h.CreateActiveSession(t, platform.ID, adminID), helpers.APIAudience, "session.delete")
+		status, body := reservedBearerCall(t, h, revoker, http.MethodDelete, "/sessions/"+session.ID, "")
+		rootProtected(t, status, body)
+		// A session of its own, not the one the other subtests share.
+		status, body = reservedCall(t, h, reservedCookie(t, h, rootID), http.MethodDelete, "/sessions/me", "")
+		assert.Less(t, status, 300, "it signs itself out: %s", body)
+	})
+
 	t.Run("it holds no personal access token", func(t *testing.T) {
 		t.Parallel()
 		status, body := reservedCall(t, h, root, http.MethodPost, personalAccessTokens, patBody("root "+helpers.RandString(6), "user.read"))

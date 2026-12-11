@@ -42,6 +42,9 @@ type FlowAuthRequests struct {
 	// noSkip asks every client for consent, with the person's last answer
 	// ticked: no remembered answer skips the step.
 	noSkip bool
+	// root is the deployment's root account (ADR 098 §2): a request it
+	// signs in for is denied, so no client gets a code for it.
+	root domain.RootAccount
 }
 
 // NewFlowAuthRequests builds the engine's view of the authorization requests.
@@ -55,6 +58,14 @@ func NewFlowAuthRequests(requests authCodeIssuer, clients RequestClients, db Sta
 // skips none (ADR 082, amendment of 2026-12-02).
 func (a *FlowAuthRequests) WithoutConsentSkip() *FlowAuthRequests {
 	a.noSkip = true
+	return a
+}
+
+// WithRootAccount names the deployment's root account, which holds no OAuth
+// token of any kind, first-party clients included (ADR 098 §2): a request it
+// signs in for is answered access_denied, as one the person denied.
+func (a *FlowAuthRequests) WithRootAccount(root domain.RootAccount) *FlowAuthRequests {
+	a.root = root
 	return a
 }
 
@@ -274,6 +285,9 @@ func (a *FlowAuthRequests) Answer(ctx context.Context, in flowengine.AuthRequest
 	ctx, end := startSpan(ctx, "FlowAuthRequests.Answer")
 	defer end(&err)
 
+	if a.root.Is(in.ProjectID, in.UserID) {
+		return a.Deny(ctx, in)
+	}
 	request, target, err := a.request(ctx, in)
 	if err != nil {
 		return "", err

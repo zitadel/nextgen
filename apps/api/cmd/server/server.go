@@ -571,6 +571,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Passwords:      passwordPolicy,
 		Protection:     signupProtection,
 		HTTPClient:     egressClient,
+		Root:           cfg.Platform.RootAccount(),
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
@@ -741,7 +742,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			Clients:         clientDirectory,
 			ClientDocuments: clientDirectory,
 			AuthRequests:    authRequestService,
-			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService),
+			RefreshTokens:   service.NewRefreshService(serviceDBPool, keyService, cfg.Platform.RootAccount()),
 			SigningKeys:     keyService,
 			JWKSMaxAge:      cfg.OAuth.JWKSMaxAge,
 			// The platform project's login is the Console's sign-in page.

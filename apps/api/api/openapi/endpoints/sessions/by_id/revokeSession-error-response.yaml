@@ -13,6 +13,7 @@ content:
         - $ref: '../../../components/schemas/errors/sess-not_found.yaml'
         - $ref: '../../../components/schemas/errors/sess-permission_denied.yaml'
         - $ref: '../../../components/schemas/errors/unavailable.yaml'
+        - $ref: '../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -25,6 +26,7 @@ content:
           sess.not_found: '../../../components/schemas/errors/sess-not_found.yaml'
           sess.permission_denied: '../../../components/schemas/errors/sess-permission_denied.yaml'
           unavailable: '../../../components/schemas/errors/unavailable.yaml'
+          user.root_protected: '../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       auth.scope_insufficient:
         $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
@@ -44,3 +46,5 @@ content:
         $ref: '../../../components/examples/errors/sess-permission_denied.yaml'
       unavailable:
         $ref: '../../../components/examples/errors/unavailable.yaml'
+      user.root_protected:
+        $ref: '../../../components/examples/errors/user-root_protected.yaml'

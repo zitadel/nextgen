@@ -119278,6 +119278,7 @@ type RevokeSessionErrorResponse struct {
 	SessNotFound          SessNotFound
 	SessPermissionDenied  SessPermissionDenied
 	Unavailable           Unavailable
+	UserRootProtected     UserRootProtected
 }
 
 // RevokeSessionErrorResponseType is oneOf type of RevokeSessionErrorResponse.
@@ -119294,6 +119295,7 @@ const (
 	SessNotFoundRevokeSessionErrorResponse          RevokeSessionErrorResponseType = "sess.not_found"
 	SessPermissionDeniedRevokeSessionErrorResponse  RevokeSessionErrorResponseType = "sess.permission_denied"
 	UnavailableRevokeSessionErrorResponse           RevokeSessionErrorResponseType = "unavailable"
+	UserRootProtectedRevokeSessionErrorResponse     RevokeSessionErrorResponseType = "user.root_protected"
 )
 
 // IsAuthScopeInsufficient reports whether RevokeSessionErrorResponse is AuthScopeInsufficient.
@@ -119339,6 +119341,11 @@ func (s RevokeSessionErrorResponse) IsSessPermissionDenied() bool {
 // IsUnavailable reports whether RevokeSessionErrorResponse is Unavailable.
 func (s RevokeSessionErrorResponse) IsUnavailable() bool {
 	return s.Type == UnavailableRevokeSessionErrorResponse
+}
+
+// IsUserRootProtected reports whether RevokeSessionErrorResponse is UserRootProtected.
+func (s RevokeSessionErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedRevokeSessionErrorResponse
 }
 
 // SetAuthScopeInsufficient sets RevokeSessionErrorResponse to AuthScopeInsufficient.
@@ -119527,6 +119534,27 @@ func (s RevokeSessionErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
 func NewUnavailableRevokeSessionErrorResponse(v Unavailable) RevokeSessionErrorResponse {
 	var s RevokeSessionErrorResponse
 	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserRootProtected sets RevokeSessionErrorResponse to UserRootProtected.
+func (s *RevokeSessionErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedRevokeSessionErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if RevokeSessionErrorResponse is UserRootProtected.
+func (s RevokeSessionErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedRevokeSessionErrorResponse returns new RevokeSessionErrorResponse from UserRootProtected.
+func NewUserRootProtectedRevokeSessionErrorResponse(v UserRootProtected) RevokeSessionErrorResponse {
+	var s RevokeSessionErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 

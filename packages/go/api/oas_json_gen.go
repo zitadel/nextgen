@@ -172998,6 +172998,22 @@ func (s RevokeSessionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedRevokeSessionErrorResponse:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -173051,6 +173067,9 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 				case "unavailable":
 					s.Type = UnavailableRevokeSessionErrorResponse
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedRevokeSessionErrorResponse
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -173099,6 +173118,10 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UnavailableRevokeSessionErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedRevokeSessionErrorResponse:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:

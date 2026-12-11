@@ -689,6 +689,10 @@ func render() (*rendered, error) {
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
 		// The bootstrap admin administers every project (ADR 075), unless
 		// the deployment names its platform operators itself.
+		// shortcut: makes the root account an operator, which ADR 098 §2
+		// rules out (an anonymous admin of every project on a shared
+		// login); drop this default once platform admins are managed
+		// through the API (ADR 098, order of work step 3).
 		"NEXTGEN_PLATFORM_OPERATORS": s.adminID,
 		// The bootstrap admin is the root account: nothing in the API
 		// changes it but itself, and it holds no token (ADR 098 §2).
