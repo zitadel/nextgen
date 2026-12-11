@@ -20,7 +20,7 @@ import (
 )
 
 // IssuerKeys finds the public keys of the issuers of identity assertions
-// that id_jag connections trust. The caller has checked that the issuer is trusted: nothing is
+// that Cross App Access connections trust. The caller has checked that the issuer is trusted: nothing is
 // fetched for any other.
 type IssuerKeys interface {
 	// Key is the issuer's signing key keyID, for alg. An issuer that does

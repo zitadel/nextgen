@@ -413,7 +413,7 @@ sequenceDiagram
 
 ### Path 4 — Claude for the platform: ID-JAG on the platform issuer
 
-The platform project has an identity provider connection with protocol `id_jag` (`publishIdp`), which trusts a Claude organization's issuer for the platform users at its email domains. Claude trades an identity assertion (RFC 7523 jwt-bearer, `typ` `oauth-id-jag+jwt`) for a read-only token for the MCP endpoint. No session stands behind the token: its `delegation_id` does, and the verifier checks that delegation and the user on every call. Code: `apps/api/internal/oauth/assertion.go`, `apps/api/internal/service/assertion_grant.go`, `apps/api/internal/service/access_token.go`, `apps/api/internal/domain/idjag_connection.go`. Guide: [Let your Claude organization read Zitadel](../../../apps/docs/content/docs/guides/claude-connection.mdx).
+The platform project has an identity provider connection with an `id_jag` block and no `protocol` (`publishIdp`), which trusts a Claude organization's issuer for Cross App Access for the platform users at its email domains. Claude trades an identity assertion (RFC 7523 jwt-bearer, `typ` `oauth-id-jag+jwt`) for a read-only token for the MCP endpoint. No session stands behind the token: its `delegation_id` does, and the verifier checks that delegation and the user on every call. Code: `apps/api/internal/oauth/assertion.go`, `apps/api/internal/service/assertion_grant.go`, `apps/api/internal/service/access_token.go`, `apps/api/internal/domain/idjag_connection.go`. Guide: [Let your Claude organization read Zitadel](../../../apps/docs/content/docs/guides/claude-connection.mdx).
 
 ```mermaid
 sequenceDiagram
@@ -426,7 +426,7 @@ sequenceDiagram
     C->>A: Ask for an assertion for the user and Zitadel
     A-->>C: ID-JAG (iss = organization issuer, aud = Zitadel's issuer, email)
     C->>Z: POST /oauth/token, grant_type=jwt-bearer, assertion
-    Z->>Z: One enabled id_jag connection trusts the issuer; signature, aud, client_id, exp and jti hold
+    Z->>Z: One enabled Cross App Access connection trusts the issuer; signature, aud, client_id, exp and jti hold
     Z->>Z: The email is at one of the connection's domains; find the active user with it
     Z->>Z: Record an id_jag delegation (idp_connection_id = the connection)
     Z-->>C: Read-only token for the MCP endpoint (sub = user, delegation_id)

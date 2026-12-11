@@ -326,7 +326,7 @@ type IDPConnectionStatements interface {
 	LockIDPConnection(ctx context.Context, projectID, id string) error
 	// ShareIDPConnection holds the connection row for the rest of the
 	// transaction against a [IDPConnectionStatements.LockIDPConnection],
-	// which then waits: a grant on an id_jag connection holds it while it
+	// which then waits: a grant on a Cross App Access connection holds it while it
 	// creates a delegation, so a new revision revokes that delegation too.
 	// Postgres takes FOR SHARE; SQLite holds the write lock from BEGIN
 	// IMMEDIATE, so its statement is a plain read. An unknown id returns

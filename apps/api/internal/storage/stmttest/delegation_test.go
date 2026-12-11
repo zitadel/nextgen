@@ -29,7 +29,7 @@ func ensureDelegationConnections(t *testing.T, d dialect) (projectID, connection
 	t.Helper()
 	projectID = ensureConsentUsers(t, d)
 	document := func(issuer string) []byte {
-		return []byte(`{"protocol":"id_jag","id_jag":{"issuer":"` + issuer + `","domains":["example.com"]}}`)
+		return []byte(`{"id_jag":{"issuer":"` + issuer + `","domains":["example.com"]}}`)
 	}
 	connection := createIDPConnection(t, d.stmts, projectID, "claude-"+uniqueTeamID(t), document(delegationIssuer))
 	other := createIDPConnection(t, d.stmts, projectID, "okta-"+uniqueTeamID(t), document("https://acme.okta.com"))

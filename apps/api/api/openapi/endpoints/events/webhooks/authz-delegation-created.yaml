@@ -4,9 +4,9 @@ post:
   summary: authz.delegation.created
   description: |
     A client was given a user's authority: an identity assertion (ID-JAG)
-    from the issuer of an `id_jag` identity provider connection was
-    exchanged for a token for the user. The payload names the client, the
-    issuer, the connection and what the token is for.
+    from the issuer of an identity provider connection with an `id_jag`
+    block was exchanged for a token for the user. The payload names the
+    client, the issuer, the connection and what the token is for.
 
     The body is the event as `GET /events` returns it.
   tags:

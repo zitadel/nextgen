@@ -226,7 +226,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 // assertionStands checks what a token issued on an identity assertion stands
 // on, on every call: its delegation is an id_jag one of its user and client,
 // neither revoked nor expired, and its user is active. A new revision of
-// the id_jag connection it was granted on revokes the delegation.
+// the Cross App Access connection it was granted on revokes the delegation.
 func (v *accessTokenVerifier) assertionStands(ctx context.Context, claims accessTokenClaims, now time.Time) error {
 	stmts := v.db.Statements()
 	delegation, err := stmts.GetDelegation(ctx, v.projectID, claims.DelegationID)
