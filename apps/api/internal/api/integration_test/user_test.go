@@ -1639,7 +1639,7 @@ func TestChangeMyPassword(t *testing.T) {
 		before := passwordSetEvents(t)
 		resp := change("not-the-password", "the-second-password")
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(resp.(*api.UpdateMyPasswordBadRequest).Code))
+		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordBadRequest).Type)))
 		assert.NoError(t, signIn(first))
 		assert.Equal(t, before, passwordSetEvents(t), "no password.set event")
 	})
@@ -1647,7 +1647,7 @@ func TestChangeMyPassword(t *testing.T) {
 	t.Run("a new password the policy refuses changes nothing", func(t *testing.T) {
 		resp := change(first, "short")
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(resp.(*api.UpdateMyPasswordBadRequest).Code))
+		assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordBadRequest).Type)))
 		assert.NoError(t, signIn(first))
 	})
 
@@ -1672,7 +1672,7 @@ func TestChangeMyPassword(t *testing.T) {
 		)
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), resp.(*api.UpdateMyPasswordForbidden).Code)
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type))
 		assert.NoError(t, signIn("the-second-password"))
 	})
 
@@ -1692,15 +1692,15 @@ func TestChangeMyPassword(t *testing.T) {
 		)
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(resp.(*api.UpdateMyPasswordBadRequest).Code))
+		assert.Equal(t, domain.ErrUserPasswordInvalid().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordBadRequest).Type)))
 	})
 
 	t.Run("a password used before is refused by the history", func(t *testing.T) {
 		resp := change("the-second-password", first)
 		require.IsType(t, &api.UpdateMyPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		body := resp.(*api.UpdateMyPasswordBadRequest)
-		assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Code))
-		assert.Contains(t, string(body.Details.Value["details"]), "history_depth")
+		assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Type))
+		assert.Contains(t, string(body.UserPasswordPolicyViolation.Details.Value["details"]), "history_depth")
 	})
 
 	t.Run("a session of another project is refused", func(t *testing.T) {
