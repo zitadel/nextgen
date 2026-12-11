@@ -396,7 +396,7 @@ func (f signInFixture) redeem(t *testing.T, request *domain.AuthRequest, code st
 			Code:        code,
 			RedirectURI: request.RedirectURI,
 		})
-	return issued.AccessToken, err
+	return issued.AccessToken.Reveal(), err
 }
 
 // exchange signs the browser in with the flow's handoff, as the login

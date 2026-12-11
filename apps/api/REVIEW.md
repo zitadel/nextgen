@@ -49,8 +49,15 @@ is a security hole, and no test sees it.
   `domain.Hashed`, never a `string` or `[]byte`. Check it with `Equal`,
   `Matches` or `Verify`; never read its raw value through `Value()` outside
   the storage layer and its tests.
+- Secrets: a value the server holds in plain text because it hands it on (a
+  client secret or token shown to the caller once, a secret sent to an
+  upstream provider, a decrypted secret variable) is a `domain.Secret`.
+  Call `Reveal()` only where the value leaves the server: an API response
+  field, a request to a provider, an encrypter. Flag a `Reveal()` anywhere
+  else, and a `Secret` turned back into a `string` field.
 - New fields: a new field, parameter or column that holds such a hash takes
-  `domain.Hashed`. A plain string for one is Important.
+  `domain.Hashed`, and one that holds such a plain secret takes
+  `domain.Secret`. A plain string for either is Important.
 - Cursors: never give a hash column an `Accessor` in its storage schema. A
   cursor is JSON a client holds, so a column with one can back an order and
   put the hash in it.

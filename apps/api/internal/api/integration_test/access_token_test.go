@@ -604,5 +604,5 @@ func redeemGranted(t *testing.T, requests service.AuthRequestService, platformID
 		RedirectURI: redirectURI,
 	})
 	require.NoError(t, err)
-	return issued.AccessToken
+	return issued.AccessToken.Reveal()
 }

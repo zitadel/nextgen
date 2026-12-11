@@ -95,11 +95,11 @@ func TestNewSSOState(t *testing.T) {
 
 		decrypted, err := sso.Check.Pending.DecryptPKCEVerifier(crypter)
 		require.NoError(t, err)
-		assert.Equal(t, sso.PKCEVerifier, decrypted)
+		assert.Equal(t, sso.PKCEVerifier, decrypted.Reveal())
 
 		// What the submit step sends to the provider is derived from the
 		// plaintext the constructor handed back, never from the record.
-		assert.Equal(t, domain.PKCEChallenge(sso.PKCEVerifier), domain.PKCEChallenge(decrypted))
+		assert.Equal(t, domain.PKCEChallenge(sso.PKCEVerifier), domain.PKCEChallenge(decrypted.Reveal()))
 	})
 
 	t.Run("the binding nonce is stored only as its hash", func(t *testing.T) {
@@ -226,7 +226,7 @@ func TestSSOStatePayload_DecryptPKCEVerifierResolvesTheWritingKey(t *testing.T) 
 	})
 	verifier, err := sso.Check.Pending.DecryptPKCEVerifier(byWritingKey)
 	require.NoError(t, err)
-	assert.Equal(t, sso.PKCEVerifier, verifier)
+	assert.Equal(t, sso.PKCEVerifier, verifier.Reveal())
 }
 
 // TestPKCEChallenge pins the S256 transformation against the worked example in
