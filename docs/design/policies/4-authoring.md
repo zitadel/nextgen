@@ -71,7 +71,7 @@ second evaluator would drift. The server evaluates instead.
   (required, checked exactly as a publish checks it), `input` and `facts`,
   and answers `allowed`, plus on a refusal the live operation's error `code`
   and `violations`. The `authentication` policy takes `operation` and `facts`
-  and no `input`, and its refusal has `violations` and no `code`. The decision and the failed rules hold wherever the
+  and no `input`, and its refusal has `violations`, with a `code` only for `auth.attempt.hand_off` when the facts hold a password, a passkey or an external sign-in. The decision and the failed rules hold wherever the
   operation runs; `code` and `violations` are an API call's answer, while a
   login flow shows the same rules as field errors on the password field
   (`error.x-auth-methods#password_<rule>`, from `PasswordPolicyStepError`).

@@ -25,11 +25,19 @@ policy for the server's own API and MCP endpoint.
 Two more policies are ones that `project create` does not write. `authentication` sets
 what a session has to prove, with the setting `mfa_enabled`.
 `factor_enrollment` sets how a user enrolls an authentication method, with the
-settings `first_enrollment` and `factor_enrollment_link_seconds`. Zitadel
-accepts and deploys both files, but no sign-in and no enrollment evaluates
-them yet. They do not change a sign-in or an enrollment in your project. You
-can already [test](/docs/guides/test-policies#test-the-authentication-policy)
-what the `authentication` policy decides.
+settings `first_enrollment` and `factor_enrollment_link_seconds`. No
+enrollment evaluates `factor_enrollment` yet, so its settings have no effect.
+
+With `"mfa_enabled": true` a sign-in completes only when its checks prove two
+factor types: a password and a passkey, or a passkey that verified the user
+with its PIN or biometric check. A password alone, a passkey without that
+check, and an external sign-in alone do not complete. The login then stays on
+its step and shows that more verification is needed, and a custom login that calls the
+API gets `att.unmet_authentication_requirements` from the handoff. A sign-in
+follows the policy of the release it started under. A token refresh and a
+session read do not evaluate the policy yet. You can
+[test](/docs/guides/test-policies#test-the-authentication-policy) what the
+policy decides.
 
 With `"mfa_enabled": true`, Zitadel refuses a
 [release](/docs/concepts/releases-and-deployments) unless all of these hold:
