@@ -1,6 +1,7 @@
 package view
 
 import (
+	"strings"
 
 	"go.zitadel.com/zitadel/v5/api"
 )
@@ -21,7 +22,7 @@ templ Step(step api.FlowStep, t Texts, action string) {
 			<h1>{ t.Text(key) }</h1>
 		}
 		if key, ok := step.Texts.Value.DescriptionKey.Get(); ok && key != "" {
-			<p class="description">{ t.Text(t.DescriptionKey(key, step.Fields)) }</p>
+			<p class="description">{ t.Text(t.DescriptionKey(shownDescription(key), step.Fields)) }</p>
 		}
 		if key, ok := step.Notice.Get(); ok {
 			<p class="notice" role="status">{ t.Text(t.NoticeKey(key, step.Fields)) }</p>
@@ -48,7 +49,7 @@ templ Step(step api.FlowStep, t Texts, action string) {
 				name="action"
 				value={ a.Name }
 				class={ "action", templ.KV("primary", a.Primary.Or(false)), templ.KV("back", a.Kind == api.FlowStepActionKindBack) }
-				data-testid={ "zitadel-button-" + a.Name }
+				data-testid={ "zitadel-action-" + a.Name }
 			>
 				{ t.Text(a.TextKey.Or(a.Name)) }
 			</button>
@@ -59,4 +60,13 @@ templ Step(step api.FlowStep, t Texts, action string) {
 	// callback path this host does not serve, so the visible end of a
 	// successful external sign-in is a 404. Render them with the same-origin
 	// callback proxy, not before.
+}
+
+// shownDescription is the description key for a step as this renderer draws
+// it. The API appends ".sso" whenever the step has sign-in providers, and
+// that wording offers to continue with one ("Enter your password or continue
+// with your sign-in provider"); the providers are deliberately not rendered,
+// so the plain sentence is the honest one.
+func shownDescription(key string) string {
+	return strings.TrimSuffix(key, ".sso")
 }

@@ -81,6 +81,46 @@ func TestField(t *testing.T) {
 	assert.Contains(t, html, `<input type="text" value="" data-testid="zitadel-input-f" name="f" readonly>`, "no autocomplete attribute when the API sends none")
 	html = render(t, api.FlowStep{Fields: []api.Field{{Name: "f", Type: api.FieldTypeText, Value: jx.Raw(`null`)}}})
 	assert.Contains(t, html, `value=""`, "a null value is no value")
+
+	// A credential field is named for its method in the automation hooks,
+	// while the control keeps the wire key it submits under.
+	html = render(t, api.FlowStep{Fields: []api.Field{{Name: "x-auth-methods#password", Type: api.FieldTypePassword}}})
+	assert.Contains(t, html, `data-testid="zitadel-input-password"`, "the hook drops the credential prefix")
+	assert.Contains(t, html, `name="x-auth-methods#password"`, "the submitted name keeps it")
+}
+
+func TestFieldReadOnlyCheckboxAndSelect(t *testing.T) {
+	// A browser lets a readonly checkbox or select be changed anyway, so the
+	// control is disabled and its value submitted beside it instead.
+	checked := api.Field{Name: "f", Type: api.FieldTypeCheckbox, ReadOnly: api.NewOptBool(true), Value: jx.Raw(`true`)}
+	html := render(t, api.FlowStep{Fields: []api.Field{checked}})
+	assert.Contains(t, html, "disabled")
+	assert.NotContains(t, html, "readonly", "readonly would not hold it")
+	assert.Contains(t, html, `<input type="hidden" name="f" value="true">`, "and the value is still submitted")
+
+	unchecked := api.Field{Name: "f", Type: api.FieldTypeCheckbox, ReadOnly: api.NewOptBool(true), Value: jx.Raw(`false`)}
+	html = render(t, api.FlowStep{Fields: []api.Field{unchecked}})
+	assert.NotContains(t, html, `type="hidden"`, "an unchecked box submits nothing, as a live one would")
+
+	sel := api.Field{
+		Name: "f", Type: api.FieldTypeSelect, ReadOnly: api.NewOptBool(true), Value: jx.Raw(`"b"`),
+		Validation: api.NewOptFieldValidation(api.FieldValidation{Enum: []string{"a", "b"}}),
+	}
+	html = render(t, api.FlowStep{Fields: []api.Field{sel}})
+	assert.Contains(t, html, "disabled")
+	assert.Contains(t, html, `<input type="hidden" name="f" value="b">`)
+}
+
+func TestStepDescriptionDropsTheProviderWording(t *testing.T) {
+	// The API appends .sso whenever the step has providers, and that wording
+	// offers to continue with one; this renderer shows no provider buttons.
+	html := render(t, api.FlowStep{
+		Name:         "password",
+		Texts:        api.NewOptStepTexts(api.StepTexts{DescriptionKey: api.NewOptNilString("password.description.sso")}),
+		SSOProviders: []api.SSOProvider{{ID: "idp_1", Name: "Example IdP", Template: "generic"}},
+	})
+	assert.Contains(t, html, `<p class="description">PASSWORD.DESCRIPTION</p>`, "the plain sentence, not the provider one")
+	assert.NotContains(t, html, "PASSWORD.DESCRIPTION.SSO")
 }
 
 func TestStep(t *testing.T) {
@@ -109,9 +149,9 @@ func TestStep(t *testing.T) {
 	assert.Contains(t, html, `<p class="notice" role="status">NOTICE.USER_ALREADY_EXISTS</p>`)
 	assert.Contains(t, html, `<p class="error" role="alert">password:ERROR.EMAIL_REQUIRED</p><p class="error" role="alert">password:ERROR.PASSWORD_REQUIRED</p>`, "one alert per key, resolved for the step it belongs to")
 	assert.Contains(t, html, `<input id="zl-paired-identifier" class="identifier" type="text" value="a@example.com" autocomplete="username" readonly`)
-	assert.Contains(t, html, `<button type="submit" name="action" value="submit" class="action primary" data-testid="zitadel-button-submit">PASSWORD.ACTION.SIGNIN</button>`)
-	assert.Contains(t, html, `<button type="submit" name="action" value="back" class="action back" data-testid="zitadel-button-back">BACK</button>`)
-	assert.Contains(t, html, `<button type="submit" name="action" value="passkey" class="action" data-testid="zitadel-button-passkey">PASSKEY</button>`, "a passkey action posts like any other")
+	assert.Contains(t, html, `<button type="submit" name="action" value="submit" class="action primary" data-testid="zitadel-action-submit">PASSWORD.ACTION.SIGNIN</button>`)
+	assert.Contains(t, html, `<button type="submit" name="action" value="back" class="action back" data-testid="zitadel-action-back">BACK</button>`)
+	assert.Contains(t, html, `<button type="submit" name="action" value="passkey" class="action" data-testid="zitadel-action-passkey">PASSKEY</button>`, "a passkey action posts like any other")
 	// The step offers a provider and the page offers nothing: external
 	// sign-in ends on a callback path this host does not serve, so a button
 	// would send the visitor to a 404 after a successful provider login.
