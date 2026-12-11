@@ -32,5 +32,14 @@ properties:
         example: [ 'https://example.com' ]
       user_verification:
         type: string
+        description: |
+          The user verification the caller asks for. When the release the auth
+          attempt was created under sets `mfa_enabled: true` in its
+          `authentication` policy, the server raises it. It becomes `required`
+          when the user of the attempt is known and their user schema does not
+          enable `password`. Otherwise it becomes at least `preferred`, also for
+          a challenge issued before a user is known. The response field
+          `payload.public_key.user_verification` holds the value the challenge
+          uses.
         enum: [ required, preferred, discouraged ]
         example: required

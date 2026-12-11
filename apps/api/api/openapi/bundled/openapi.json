@@ -16523,6 +16523,26 @@
           }
         }
       },
+      "user-root_protected": {
+        "description": "The root account is managed by configuration only\n\nError code: user.root_protected\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.root_protected"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "proj-last_owner": {
         "description": "This user is the last active member of the team that owns a project. Add another member to that team, then try again.\n\nError code: proj.last_owner\n",
         "allOf": [
@@ -20430,6 +20450,7 @@
               },
               "user_verification": {
                 "type": "string",
+                "description": "The user verification the caller asks for. When the release the auth\nattempt was created under sets `mfa_enabled: true` in its\n`authentication` policy, the server raises it. It becomes `required`\nwhen the user of the attempt is known and their user schema does not\nenable `password`. Otherwise it becomes at least `preferred`, also for\na challenge issued before a user is known. The response field\n`payload.public_key.user_verification` holds the value the challenge\nuses.\n",
                 "enum": [
                   "required",
                   "preferred",
@@ -32158,6 +32179,13 @@
           "message": "The service could not complete the request right now. Try again."
         }
       },
+      "user-root_protected": {
+        "summary": "user.root_protected",
+        "value": {
+          "code": "user.root_protected",
+          "message": "the root account is managed by configuration only"
+        }
+      },
       "proj-last_owner": {
         "summary": "proj.last_owner",
         "value": {
@@ -33707,6 +33735,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -33714,7 +33745,8 @@
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -33727,6 +33759,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -33835,6 +33870,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -33842,7 +33880,8 @@
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -33855,6 +33894,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -33964,18 +34006,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
             "examples": {
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -34174,18 +34223,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
             "examples": {
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -34337,18 +34393,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
             "examples": {
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -34566,6 +34629,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -34574,7 +34640,8 @@
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -34590,6 +34657,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -34822,6 +34892,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -34829,7 +34902,8 @@
                 "mapping": {
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch"
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -34842,6 +34916,9 @@
               },
               "sess.project_mismatch": {
                 "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -36250,6 +36327,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -36257,7 +36337,8 @@
                 "mapping": {
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
-                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live"
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -36270,6 +36351,9 @@
               },
               "proj.preview_not_live": {
                 "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }

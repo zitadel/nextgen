@@ -33533,6 +33533,22 @@ func (s CompleteUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedCompleteUserPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -33562,6 +33578,9 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedCompleteUserPasskeyRegistrationForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -33578,6 +33597,10 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedCompleteUserPasskeyRegistrationForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -47373,6 +47396,22 @@ func (s CreateUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedCreateUserPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -47402,6 +47441,9 @@ func (s *CreateUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedCreateUserPasskeyRegistrationForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedCreateUserPasskeyRegistrationForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -47418,6 +47460,10 @@ func (s *CreateUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case UserPermissionDeniedCreateUserPasskeyRegistrationForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedCreateUserPasskeyRegistrationForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -49828,6 +49874,22 @@ func (s DeleteUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedDeleteUserForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -49863,6 +49925,9 @@ func (s *DeleteUserForbidden) Decode(d *jx.Decoder) error {
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedDeleteUserForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedDeleteUserForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -49887,6 +49952,10 @@ func (s *DeleteUserForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserPermissionDeniedDeleteUserForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedDeleteUserForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -128580,6 +128649,40 @@ func (s *OptUserRef) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes UserRootProtectedDetails as json.
+func (o OptUserRootProtectedDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes UserRootProtectedDetails from json.
+func (o *OptUserRootProtectedDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptUserRootProtectedDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(UserRootProtectedDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptUserRootProtectedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptUserRootProtectedDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes UserSchemaProperties as json.
 func (o OptUserSchemaProperties) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -163579,6 +163682,22 @@ func (s RevokeUserConsentsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedRevokeUserConsentsForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -163608,6 +163727,9 @@ func (s *RevokeUserConsentsForbidden) Decode(d *jx.Decoder) error {
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedRevokeUserConsentsForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedRevokeUserConsentsForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -163624,6 +163746,10 @@ func (s *RevokeUserConsentsForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case UserPermissionDeniedRevokeUserConsentsForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedRevokeUserConsentsForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -174968,6 +175094,22 @@ func (s SetUserPasswordForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedSetUserPasswordForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -175006,6 +175148,9 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedSetUserPasswordForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedSetUserPasswordForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -175034,6 +175179,10 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserPermissionDeniedSetUserPasswordForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedSetUserPasswordForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -176870,6 +177019,22 @@ func (s SubmitFlowStepForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedSubmitFlowStepForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -176905,6 +177070,9 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 				case "proj.preview_not_live":
 					s.Type = ProjPreviewNotLiveSubmitFlowStepForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedSubmitFlowStepForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -176929,6 +177097,10 @@ func (s *SubmitFlowStepForbidden) Decode(d *jx.Decoder) error {
 		}
 	case ProjPreviewNotLiveSubmitFlowStepForbidden:
 		if err := s.ProjPreviewNotLive.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedSubmitFlowStepForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -184213,6 +184385,22 @@ func (s UpdateMyUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedUpdateMyUserForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -184248,6 +184436,9 @@ func (s *UpdateMyUserForbidden) Decode(d *jx.Decoder) error {
 				case "sess.project_mismatch":
 					s.Type = SessProjectMismatchUpdateMyUserForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedUpdateMyUserForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -184272,6 +184463,10 @@ func (s *UpdateMyUserForbidden) Decode(d *jx.Decoder) error {
 		}
 	case SessProjectMismatchUpdateMyUserForbidden:
 		if err := s.SessProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedUpdateMyUserForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -185554,6 +185749,22 @@ func (s UpdateUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserRootProtectedUpdateUserForbidden:
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+		{
+			s := s.UserRootProtected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -185589,6 +185800,9 @@ func (s *UpdateUserForbidden) Decode(d *jx.Decoder) error {
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedUpdateUserForbidden
 					found = true
+				case "user.root_protected":
+					s.Type = UserRootProtectedUpdateUserForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -185613,6 +185827,10 @@ func (s *UpdateUserForbidden) Decode(d *jx.Decoder) error {
 		}
 	case UserPermissionDeniedUpdateUserForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case UserRootProtectedUpdateUserForbidden:
+		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -192313,6 +192531,194 @@ func (s *UserRef) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *UserRef) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *UserRootProtected) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *UserRootProtected) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("user.root_protected")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfUserRootProtected = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes UserRootProtected from json.
+func (s *UserRootProtected) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UserRootProtected to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UserRootProtected")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUserRootProtected) {
+					name = jsonFieldsNameOfUserRootProtected[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *UserRootProtected) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UserRootProtected) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s UserRootProtectedDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s UserRootProtectedDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes UserRootProtectedDetails from json.
+func (s *UserRootProtectedDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode UserRootProtectedDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode UserRootProtectedDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s UserRootProtectedDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *UserRootProtectedDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

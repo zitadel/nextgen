@@ -168,13 +168,21 @@ migrates through, because migrations hold a session advisory lock.
   serves from it. Previews start empty and never see production data.
 - **Cleanup:** [`preview-cleanup.yml`](../../.github/workflows/preview-cleanup.yml)
   drops a branch's database once its pull request from this repository
-  merges (`launcher drop-preview <branch>`), and every day each database
-  whose stamp is older than 30 days (`launcher drop-preview --idle-days
-  30`). That sweep also takes an open pull request nobody pushed to for
-  30 days; its next push starts it empty. A database without a stamp's
-  deployment time is kept and logged, and so is one a deployment stamps
-  while the sweep runs. The branch's preview deployments
-  stay up, without a database.
+  closes, merged or not (`launcher drop-preview <branch>`). Every day it
+  also drops each database whose branch heads no open pull request and
+  whose stamp is older than 3 days, and each database whose stamp is older
+  than 30 days (`launcher drop-preview --idle-days 30 --open-branches <file>
+  --closed-idle-days 3`). The 3-day sweep catches what the close missed:
+  Dependabot's branches (their runs get no secret), branches that never had
+  a pull request, and closes GitHub ran no workflow for (a pull request with
+  a merge conflict). The 30-day sweep also takes an open pull request
+  nobody pushed to; its next push starts it empty, and so does a reopened
+  pull request's. A database without a stamp's deployment time is kept and
+  logged, and so is one a deployment stamps while the sweep runs. The
+  branch's preview deployments stay up, without a database.
+  - **Trigger:** `pull_request`, not `pull_request_target`, which GitHub
+    refuses on public repositories since 2 December 2026 (every close
+    failed at startup from then on).
   - **By hand:** run the workflow from the Actions tab. It lists what the
     sweep would drop; tick *Drop* to drop it.
   - **The secret:** the workflow expects the repository secret
@@ -185,13 +193,19 @@ migrates through, because migrations hold a session advisory lock.
     production's: the launcher refuses a URL whose database holds the
     server's schema, as production's does. Set it with `gh secret set
     CLOUD_PREVIEW_MIGRATOR_DATABASE_URL --repo zitadel/nextgen`, which
-    prompts for the value.
+    prompts for the value. The cells' preview servers `preview-eu1` and
+    `preview-us1`, where they exist, take the same kind of URL as
+    `CLOUD_PREVIEW_EU1_MIGRATOR_DATABASE_URL` and
+    `CLOUD_PREVIEW_US1_MIGRATOR_DATABASE_URL`; the workflow sweeps every
+    server whose secret is set.
   - **Ownership:** only a database's owner, or a role that inherits it, may
     drop it. The launcher creates preview databases as `postgres`, so any
     role inheriting `postgres` can. One the builds' role created as itself,
     before the launcher did that, only that role can, until the dashboard's
     *Reassign objects* on it (Settings, Roles) hands its databases to
-    `postgres`; the builds keep working, as they inherit `postgres`.
+    `postgres`; the builds keep working, as they inherit `postgres`. The
+    sweep fails on such a database every night and names its owner
+    ("owned by …, which neither … nor postgres inherits").
   - **One database by hand,** on `preview`:
 
     ```sql
@@ -234,8 +248,8 @@ sh apps/cloud/setup-secrets.sh --email admin@zitadel.com production preview
 environment, an AES-256 master key (a JSON Web Key, wrapped with `A256KW`) with the id
 `cloud-<environment>-<year>-<month>`
 and a root admin ([`admin-document.mjs`](../../apps/cloud/admin-document.mjs):
-a random password, the bootstrap document with its PBKDF2 hash, the ids
-`user_platformadmin` and `team_platformadmin` in the platform project), writes
+a random password, the bootstrap document with its PBKDF2 hash, the id
+`user_platformadmin` in the platform project and no team), writes
 them owner-only under `~/.zitadel/cloud/<environment>/`, and replaces the
 three variables below for that environment on Vercel. With the 1Password CLI
 on `PATH` and `OP_VAULT` set, it stores the key as a document item and the
@@ -250,12 +264,19 @@ starts empty and its first build imports the preview root admin: one login
 opens every preview.
 
 The launcher names the root admin (the document's `header.id`) the
-deployment's platform operator, who administers every project
-([ADR 075](../adrs/075-platform-operators.md)), and refuses to start with a
-document that names no user id.
-To name others, such as support staff, set `NEXTGEN_PLATFORM_OPERATORS` to
-their platform-project user ids, comma-separated and the root admin included;
-the server grants and revokes to match at its next start.
+deployment's root account (`NEXTGEN_PLATFORM_ROOT_USER_ID`,
+[ADR 098](../adrs/098-root-account-and-platform-admins.md)): the last-resort
+platform admin, who administers every project
+([ADR 075](../adrs/075-platform-operators.md)). It refuses to start with a
+document that names no user id. Configuration alone manages the root
+account: the API deletes it, changes it or sets its credentials for no
+one, the root account itself included, and every seeding makes it a
+platform admin again.
+Otherwise it signs in and uses the CLI like any platform admin.
+To name other platform admins, such as support staff, set
+`NEXTGEN_PLATFORM_OPERATORS` to their platform-project user ids,
+comma-separated; the server grants and revokes to match at its next start,
+and the root account stays a platform admin either way.
 
 ### 3. Vercel project
 
@@ -295,7 +316,7 @@ Environment variables (add secrets with
 | `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password |
 | `PLANETSCALE_METRICS_OTLP_ENDPOINT` | Production; optional | the full OTLP/HTTP metrics URL the job sends to, for Axiom `https://eu-central-1.aws.edge.axiom.co/v1/metrics`. Without it or the three above, the job answers 503 and sends nothing |
 | `PLANETSCALE_METRICS_OTLP_HEADERS` | Production; sensitive; with the endpoint | its headers, in `OTEL_EXPORTER_OTLP_HEADERS` form: for Axiom `Authorization=Bearer%20<ingest token>,X-Axiom-Metrics-Dataset=planetscale-metrics` |
-| `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
+| `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | further platform admins' user ids, comma-separated; the root account is one whether or not it is listed |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
 | `TURBO_PLATFORM_ENV_DISABLED` | Production, Preview | `1`: stops turbo listing, under every task, each project variable `turbo.json` does not pass; the JS builds are not meant to see them (strict environment mode) |

@@ -7,12 +7,14 @@ content:
         - $ref: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../../components/schemas/errors/sess-project_mismatch.yaml'
+        - $ref: '../../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
           auth.csrf_invalid: '../../../../components/schemas/errors/auth-csrf_invalid.yaml'
           auth.scope_insufficient: '../../../../components/schemas/errors/auth-scope_insufficient.yaml'
           sess.project_mismatch: '../../../../components/schemas/errors/sess-project_mismatch.yaml'
+          user.root_protected: '../../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       auth.csrf_invalid:
         $ref: '../../../../components/examples/errors/auth-csrf_invalid.yaml'
@@ -20,3 +22,5 @@ content:
         $ref: '../../../../components/examples/errors/auth-scope_insufficient.yaml'
       sess.project_mismatch:
         $ref: '../../../../components/examples/errors/sess-project_mismatch.yaml'
+      user.root_protected:
+        $ref: '../../../../components/examples/errors/user-root_protected.yaml'

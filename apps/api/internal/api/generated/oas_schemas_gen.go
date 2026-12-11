@@ -20385,6 +20385,7 @@ type CompleteUserPasskeyRegistrationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CompleteUserPasskeyRegistrationForbiddenType
 	UserPermissionDenied UserPermissionDenied
+	UserRootProtected    UserRootProtected
 }
 
 // CompleteUserPasskeyRegistrationForbiddenType is oneOf type of CompleteUserPasskeyRegistrationForbidden.
@@ -20393,11 +20394,17 @@ type CompleteUserPasskeyRegistrationForbiddenType string
 // Possible values for CompleteUserPasskeyRegistrationForbiddenType.
 const (
 	UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden CompleteUserPasskeyRegistrationForbiddenType = "user.permission_denied"
+	UserRootProtectedCompleteUserPasskeyRegistrationForbidden    CompleteUserPasskeyRegistrationForbiddenType = "user.root_protected"
 )
 
 // IsUserPermissionDenied reports whether CompleteUserPasskeyRegistrationForbidden is UserPermissionDenied.
 func (s CompleteUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden
+}
+
+// IsUserRootProtected reports whether CompleteUserPasskeyRegistrationForbidden is UserRootProtected.
+func (s CompleteUserPasskeyRegistrationForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCompleteUserPasskeyRegistrationForbidden
 }
 
 // SetUserPermissionDenied sets CompleteUserPasskeyRegistrationForbidden to UserPermissionDenied.
@@ -20418,6 +20425,27 @@ func (s CompleteUserPasskeyRegistrationForbidden) GetUserPermissionDenied() (v U
 func NewUserPermissionDeniedCompleteUserPasskeyRegistrationForbidden(v UserPermissionDenied) CompleteUserPasskeyRegistrationForbidden {
 	var s CompleteUserPasskeyRegistrationForbidden
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets CompleteUserPasskeyRegistrationForbidden to UserRootProtected.
+func (s *CompleteUserPasskeyRegistrationForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCompleteUserPasskeyRegistrationForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CompleteUserPasskeyRegistrationForbidden is UserRootProtected.
+func (s CompleteUserPasskeyRegistrationForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCompleteUserPasskeyRegistrationForbidden returns new CompleteUserPasskeyRegistrationForbidden from UserRootProtected.
+func NewUserRootProtectedCompleteUserPasskeyRegistrationForbidden(v UserRootProtected) CompleteUserPasskeyRegistrationForbidden {
+	var s CompleteUserPasskeyRegistrationForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -28909,6 +28937,7 @@ type CreateUserPasskeyRegistrationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CreateUserPasskeyRegistrationForbiddenType
 	UserPermissionDenied UserPermissionDenied
+	UserRootProtected    UserRootProtected
 }
 
 // CreateUserPasskeyRegistrationForbiddenType is oneOf type of CreateUserPasskeyRegistrationForbidden.
@@ -28917,11 +28946,17 @@ type CreateUserPasskeyRegistrationForbiddenType string
 // Possible values for CreateUserPasskeyRegistrationForbiddenType.
 const (
 	UserPermissionDeniedCreateUserPasskeyRegistrationForbidden CreateUserPasskeyRegistrationForbiddenType = "user.permission_denied"
+	UserRootProtectedCreateUserPasskeyRegistrationForbidden    CreateUserPasskeyRegistrationForbiddenType = "user.root_protected"
 )
 
 // IsUserPermissionDenied reports whether CreateUserPasskeyRegistrationForbidden is UserPermissionDenied.
 func (s CreateUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedCreateUserPasskeyRegistrationForbidden
+}
+
+// IsUserRootProtected reports whether CreateUserPasskeyRegistrationForbidden is UserRootProtected.
+func (s CreateUserPasskeyRegistrationForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCreateUserPasskeyRegistrationForbidden
 }
 
 // SetUserPermissionDenied sets CreateUserPasskeyRegistrationForbidden to UserPermissionDenied.
@@ -28942,6 +28977,27 @@ func (s CreateUserPasskeyRegistrationForbidden) GetUserPermissionDenied() (v Use
 func NewUserPermissionDeniedCreateUserPasskeyRegistrationForbidden(v UserPermissionDenied) CreateUserPasskeyRegistrationForbidden {
 	var s CreateUserPasskeyRegistrationForbidden
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets CreateUserPasskeyRegistrationForbidden to UserRootProtected.
+func (s *CreateUserPasskeyRegistrationForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCreateUserPasskeyRegistrationForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CreateUserPasskeyRegistrationForbidden is UserRootProtected.
+func (s CreateUserPasskeyRegistrationForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCreateUserPasskeyRegistrationForbidden returns new CreateUserPasskeyRegistrationForbidden from UserRootProtected.
+func NewUserRootProtectedCreateUserPasskeyRegistrationForbidden(v UserRootProtected) CreateUserPasskeyRegistrationForbidden {
+	var s CreateUserPasskeyRegistrationForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -30383,6 +30439,7 @@ type DeleteUserForbidden struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
+	UserRootProtected     UserRootProtected
 }
 
 // DeleteUserForbiddenType is oneOf type of DeleteUserForbidden.
@@ -30393,6 +30450,7 @@ const (
 	AuthCsrfInvalidDeleteUserForbidden       DeleteUserForbiddenType = "auth.csrf_invalid"
 	AuthScopeInsufficientDeleteUserForbidden DeleteUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedDeleteUserForbidden  DeleteUserForbiddenType = "user.permission_denied"
+	UserRootProtectedDeleteUserForbidden     DeleteUserForbiddenType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether DeleteUserForbidden is AuthCsrfInvalid.
@@ -30408,6 +30466,11 @@ func (s DeleteUserForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether DeleteUserForbidden is UserPermissionDenied.
 func (s DeleteUserForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedDeleteUserForbidden
+}
+
+// IsUserRootProtected reports whether DeleteUserForbidden is UserRootProtected.
+func (s DeleteUserForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedDeleteUserForbidden
 }
 
 // SetAuthCsrfInvalid sets DeleteUserForbidden to AuthCsrfInvalid.
@@ -30470,6 +30533,27 @@ func (s DeleteUserForbidden) GetUserPermissionDenied() (v UserPermissionDenied, 
 func NewUserPermissionDeniedDeleteUserForbidden(v UserPermissionDenied) DeleteUserForbidden {
 	var s DeleteUserForbidden
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets DeleteUserForbidden to UserRootProtected.
+func (s *DeleteUserForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedDeleteUserForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if DeleteUserForbidden is UserRootProtected.
+func (s DeleteUserForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedDeleteUserForbidden returns new DeleteUserForbidden from UserRootProtected.
+func NewUserRootProtectedDeleteUserForbidden(v UserRootProtected) DeleteUserForbidden {
+	var s DeleteUserForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -55783,7 +55867,12 @@ type IssueChallengeRequestPasskeyOptions struct {
 	RpID OptString `json:"rp_id"`
 	// List of allowed origins for this WebAuthn challenge. Optional; if not provided, the server may use a
 	// default value.
-	RpOrigins        []url.URL                                              `json:"rp_origins"`
+	RpOrigins []url.URL `json:"rp_origins"`
+	// The user verification the caller asks for. When the release the auth attempt was created under sets
+	// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
+	// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
+	// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
+	// `payload.public_key.user_verification` holds the value the challenge uses.
 	UserVerification OptIssueChallengeRequestPasskeyOptionsUserVerification `json:"user_verification"`
 }
 
@@ -55817,6 +55906,11 @@ func (s *IssueChallengeRequestPasskeyOptions) SetUserVerification(val OptIssueCh
 	s.UserVerification = val
 }
 
+// The user verification the caller asks for. When the release the auth attempt was created under sets
+// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
+// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
+// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
+// `payload.public_key.user_verification` holds the value the challenge uses.
 type IssueChallengeRequestPasskeyOptionsUserVerification string
 
 const (
@@ -84247,6 +84341,52 @@ func (o OptUserRef) Or(d UserRef) UserRef {
 	return d
 }
 
+// NewOptUserRootProtectedDetails returns new OptUserRootProtectedDetails with value set to v.
+func NewOptUserRootProtectedDetails(v UserRootProtectedDetails) OptUserRootProtectedDetails {
+	return OptUserRootProtectedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserRootProtectedDetails is optional UserRootProtectedDetails.
+type OptUserRootProtectedDetails struct {
+	Value UserRootProtectedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserRootProtectedDetails was set.
+func (o OptUserRootProtectedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserRootProtectedDetails) Reset() {
+	var v UserRootProtectedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserRootProtectedDetails) SetTo(v UserRootProtectedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserRootProtectedDetails) Get() (v UserRootProtectedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserRootProtectedDetails) Or(d UserRootProtectedDetails) UserRootProtectedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUserSchemaProperties returns new OptUserSchemaProperties with value set to v.
 func NewOptUserSchemaProperties(v UserSchemaProperties) OptUserSchemaProperties {
 	return OptUserSchemaProperties{
@@ -103195,6 +103335,7 @@ type RevokeUserConsentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 RevokeUserConsentsForbiddenType
 	UserPermissionDenied UserPermissionDenied
+	UserRootProtected    UserRootProtected
 }
 
 // RevokeUserConsentsForbiddenType is oneOf type of RevokeUserConsentsForbidden.
@@ -103203,11 +103344,17 @@ type RevokeUserConsentsForbiddenType string
 // Possible values for RevokeUserConsentsForbiddenType.
 const (
 	UserPermissionDeniedRevokeUserConsentsForbidden RevokeUserConsentsForbiddenType = "user.permission_denied"
+	UserRootProtectedRevokeUserConsentsForbidden    RevokeUserConsentsForbiddenType = "user.root_protected"
 )
 
 // IsUserPermissionDenied reports whether RevokeUserConsentsForbidden is UserPermissionDenied.
 func (s RevokeUserConsentsForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedRevokeUserConsentsForbidden
+}
+
+// IsUserRootProtected reports whether RevokeUserConsentsForbidden is UserRootProtected.
+func (s RevokeUserConsentsForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedRevokeUserConsentsForbidden
 }
 
 // SetUserPermissionDenied sets RevokeUserConsentsForbidden to UserPermissionDenied.
@@ -103228,6 +103375,27 @@ func (s RevokeUserConsentsForbidden) GetUserPermissionDenied() (v UserPermission
 func NewUserPermissionDeniedRevokeUserConsentsForbidden(v UserPermissionDenied) RevokeUserConsentsForbidden {
 	var s RevokeUserConsentsForbidden
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets RevokeUserConsentsForbidden to UserRootProtected.
+func (s *RevokeUserConsentsForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedRevokeUserConsentsForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if RevokeUserConsentsForbidden is UserRootProtected.
+func (s RevokeUserConsentsForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedRevokeUserConsentsForbidden returns new RevokeUserConsentsForbidden from UserRootProtected.
+func NewUserRootProtectedRevokeUserConsentsForbidden(v UserRootProtected) RevokeUserConsentsForbidden {
+	var s RevokeUserConsentsForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -109334,6 +109502,7 @@ type SetUserPasswordForbidden struct {
 	ProjOriginNotAllowed  ProjOriginNotAllowed
 	ProjPreviewNotLive    ProjPreviewNotLive
 	UserPermissionDenied  UserPermissionDenied
+	UserRootProtected     UserRootProtected
 }
 
 // SetUserPasswordForbiddenType is oneOf type of SetUserPasswordForbidden.
@@ -109345,6 +109514,7 @@ const (
 	ProjOriginNotAllowedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSetUserPasswordForbidden    SetUserPasswordForbiddenType = "proj.preview_not_live"
 	UserPermissionDeniedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "user.permission_denied"
+	UserRootProtectedSetUserPasswordForbidden     SetUserPasswordForbiddenType = "user.root_protected"
 )
 
 // IsAuthScopeInsufficient reports whether SetUserPasswordForbidden is AuthScopeInsufficient.
@@ -109365,6 +109535,11 @@ func (s SetUserPasswordForbidden) IsProjPreviewNotLive() bool {
 // IsUserPermissionDenied reports whether SetUserPasswordForbidden is UserPermissionDenied.
 func (s SetUserPasswordForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedSetUserPasswordForbidden
+}
+
+// IsUserRootProtected reports whether SetUserPasswordForbidden is UserRootProtected.
+func (s SetUserPasswordForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedSetUserPasswordForbidden
 }
 
 // SetAuthScopeInsufficient sets SetUserPasswordForbidden to AuthScopeInsufficient.
@@ -109448,6 +109623,27 @@ func (s SetUserPasswordForbidden) GetUserPermissionDenied() (v UserPermissionDen
 func NewUserPermissionDeniedSetUserPasswordForbidden(v UserPermissionDenied) SetUserPasswordForbidden {
 	var s SetUserPasswordForbidden
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets SetUserPasswordForbidden to UserRootProtected.
+func (s *SetUserPasswordForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedSetUserPasswordForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if SetUserPasswordForbidden is UserRootProtected.
+func (s SetUserPasswordForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedSetUserPasswordForbidden returns new SetUserPasswordForbidden from UserRootProtected.
+func NewUserRootProtectedSetUserPasswordForbidden(v UserRootProtected) SetUserPasswordForbidden {
+	var s SetUserPasswordForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -110761,6 +110957,7 @@ type SubmitFlowStepForbidden struct {
 	FlowProofInvalid     FlowProofInvalid
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
+	UserRootProtected    UserRootProtected
 }
 
 // SubmitFlowStepForbiddenType is oneOf type of SubmitFlowStepForbidden.
@@ -110771,6 +110968,7 @@ const (
 	FlowProofInvalidSubmitFlowStepForbidden     SubmitFlowStepForbiddenType = "flow.proof_invalid"
 	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
+	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
 )
 
 // IsFlowProofInvalid reports whether SubmitFlowStepForbidden is FlowProofInvalid.
@@ -110786,6 +110984,11 @@ func (s SubmitFlowStepForbidden) IsProjOriginNotAllowed() bool {
 // IsProjPreviewNotLive reports whether SubmitFlowStepForbidden is ProjPreviewNotLive.
 func (s SubmitFlowStepForbidden) IsProjPreviewNotLive() bool {
 	return s.Type == ProjPreviewNotLiveSubmitFlowStepForbidden
+}
+
+// IsUserRootProtected reports whether SubmitFlowStepForbidden is UserRootProtected.
+func (s SubmitFlowStepForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedSubmitFlowStepForbidden
 }
 
 // SetFlowProofInvalid sets SubmitFlowStepForbidden to FlowProofInvalid.
@@ -110848,6 +111051,27 @@ func (s SubmitFlowStepForbidden) GetProjPreviewNotLive() (v ProjPreviewNotLive, 
 func NewProjPreviewNotLiveSubmitFlowStepForbidden(v ProjPreviewNotLive) SubmitFlowStepForbidden {
 	var s SubmitFlowStepForbidden
 	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetUserRootProtected sets SubmitFlowStepForbidden to UserRootProtected.
+func (s *SubmitFlowStepForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedSubmitFlowStepForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if SubmitFlowStepForbidden is UserRootProtected.
+func (s SubmitFlowStepForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from UserRootProtected.
+func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlowStepForbidden {
+	var s SubmitFlowStepForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -115105,6 +115329,7 @@ type UpdateMyUserForbidden struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
+	UserRootProtected     UserRootProtected
 }
 
 // UpdateMyUserForbiddenType is oneOf type of UpdateMyUserForbidden.
@@ -115115,6 +115340,7 @@ const (
 	AuthCsrfInvalidUpdateMyUserForbidden       UpdateMyUserForbiddenType = "auth.csrf_invalid"
 	AuthScopeInsufficientUpdateMyUserForbidden UpdateMyUserForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchUpdateMyUserForbidden   UpdateMyUserForbiddenType = "sess.project_mismatch"
+	UserRootProtectedUpdateMyUserForbidden     UpdateMyUserForbiddenType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateMyUserForbidden is AuthCsrfInvalid.
@@ -115130,6 +115356,11 @@ func (s UpdateMyUserForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether UpdateMyUserForbidden is SessProjectMismatch.
 func (s UpdateMyUserForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchUpdateMyUserForbidden
+}
+
+// IsUserRootProtected reports whether UpdateMyUserForbidden is UserRootProtected.
+func (s UpdateMyUserForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedUpdateMyUserForbidden
 }
 
 // SetAuthCsrfInvalid sets UpdateMyUserForbidden to AuthCsrfInvalid.
@@ -115192,6 +115423,27 @@ func (s UpdateMyUserForbidden) GetSessProjectMismatch() (v SessProjectMismatch, 
 func NewSessProjectMismatchUpdateMyUserForbidden(v SessProjectMismatch) UpdateMyUserForbidden {
 	var s UpdateMyUserForbidden
 	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUserRootProtected sets UpdateMyUserForbidden to UserRootProtected.
+func (s *UpdateMyUserForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedUpdateMyUserForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if UpdateMyUserForbidden is UserRootProtected.
+func (s UpdateMyUserForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedUpdateMyUserForbidden returns new UpdateMyUserForbidden from UserRootProtected.
+func NewUserRootProtectedUpdateMyUserForbidden(v UserRootProtected) UpdateMyUserForbidden {
+	var s UpdateMyUserForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -115987,6 +116239,7 @@ type UpdateUserForbidden struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
+	UserRootProtected     UserRootProtected
 }
 
 // UpdateUserForbiddenType is oneOf type of UpdateUserForbidden.
@@ -115997,6 +116250,7 @@ const (
 	AuthCsrfInvalidUpdateUserForbidden       UpdateUserForbiddenType = "auth.csrf_invalid"
 	AuthScopeInsufficientUpdateUserForbidden UpdateUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedUpdateUserForbidden  UpdateUserForbiddenType = "user.permission_denied"
+	UserRootProtectedUpdateUserForbidden     UpdateUserForbiddenType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateUserForbidden is AuthCsrfInvalid.
@@ -116012,6 +116266,11 @@ func (s UpdateUserForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether UpdateUserForbidden is UserPermissionDenied.
 func (s UpdateUserForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedUpdateUserForbidden
+}
+
+// IsUserRootProtected reports whether UpdateUserForbidden is UserRootProtected.
+func (s UpdateUserForbidden) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedUpdateUserForbidden
 }
 
 // SetAuthCsrfInvalid sets UpdateUserForbidden to AuthCsrfInvalid.
@@ -116074,6 +116333,27 @@ func (s UpdateUserForbidden) GetUserPermissionDenied() (v UserPermissionDenied, 
 func NewUserPermissionDeniedUpdateUserForbidden(v UserPermissionDenied) UpdateUserForbidden {
 	var s UpdateUserForbidden
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets UpdateUserForbidden to UserRootProtected.
+func (s *UpdateUserForbidden) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedUpdateUserForbidden
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if UpdateUserForbidden is UserRootProtected.
+func (s UpdateUserForbidden) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedUpdateUserForbidden returns new UpdateUserForbidden from UserRootProtected.
+func NewUserRootProtectedUpdateUserForbidden(v UserRootProtected) UpdateUserForbidden {
+	var s UpdateUserForbidden
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -119799,6 +120079,59 @@ func (s *UserRef) SetIdentifierProperty(val OptString) {
 // SetDisplay sets the value of Display.
 func (s *UserRef) SetDisplay(val OptString) {
 	s.Display = val
+}
+
+// Merged schema.
+// Ref: #
+type UserRootProtected struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserRootProtectedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserRootProtected) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserRootProtected) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserRootProtected) GetDetails() OptUserRootProtectedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserRootProtected) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserRootProtected) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserRootProtected) SetDetails(val OptUserRootProtectedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserRootProtectedDetails map[string]jx.Raw
+
+func (s *UserRootProtectedDetails) init() UserRootProtectedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // The meta-schema that a user schema document is validated against. A user schema is the JSON Schema

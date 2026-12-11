@@ -416,6 +416,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			return err
 		}
 	}
+	// After the seeding, which imports the root account and makes it a
+	// platform admin, and as well on a start that does not seed: no server
+	// serves with a root id that names nobody (ADR 098 §2).
+	if err := platform.CheckRoot(ctx, serviceDBPool, cfg.Platform.RootAccount()); err != nil {
+		return err
+	}
 	if !do.serve {
 		slog.Info("database seeded")
 		return nil
@@ -538,6 +544,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		Passwords:      passwordPolicy,
 		Protection:     signupProtection,
 		HTTPClient:     egressClient,
+		Root:           cfg.Platform.RootAccount(),
 	})
 	ssoCallback := service.NewFlowSSOCallback(idpConnectionService, authAttemptSvc, keyService, variableService, egressClient)
 
@@ -660,7 +667,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
-			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
+			WithPlatformOperatorsNamed(len(cfg.Platform.Admins()) > 0).
+			WithRootAccount(cfg.Platform.RootAccount()).
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithReadinessCheck(pool),
 		securityHandler,
@@ -1160,6 +1168,8 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("platform.bootstrap_project", false)
 	// Empty: nobody is a platform operator (ADR 075).
 	v.SetDefault("platform.operators", []string{})
+	// Empty: the deployment has no root account (ADR 098).
+	v.SetDefault("platform.root_user_id", "")
 	// Zero: a request does not wait for its event to be written.
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
 	// Off: the OAuth authorization server is not mounted (ADR 081).

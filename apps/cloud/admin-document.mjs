@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mints the hosted cloud's root admin: the credential that goes into the team
+// Mints the hosted cloud's root account (platform.root_user_id): the credential that goes into the team
 // password manager and the bootstrap user document the server imports on its
 // first start (BOOTSTRAP_ADMIN_USER_JSON_B64, see ../api/cmd/cloud-launcher/main.go). Called by
 // setup-secrets.sh; usable on its own:
@@ -33,7 +33,6 @@ const { values } = parseArgs({
     out: { type: "string" },
     project: { type: "string", default: "proj_platform" },
     "user-id": { type: "string", default: "user_platformadmin" },
-    "team-id": { type: "string", default: "team_platformadmin" },
     "schema-url": {
       type: "string",
       default: "https://zitadel.com/schemas/v1/default-human-user.json",
@@ -43,7 +42,7 @@ const { values } = parseArgs({
 
 if (!values.email || !values.out) {
   console.error(
-    "usage: admin-document.mjs --email ADDR --out DIR [--project ID] [--user-id ID] [--team-id ID] [--schema-url URL]",
+    "usage: admin-document.mjs --email ADDR --out DIR [--project ID] [--user-id ID] [--schema-url URL]",
   );
   process.exit(64);
 }
@@ -52,7 +51,6 @@ const admin = {
   email: values.email,
   password: randomBytes(24).toString("base64url"),
   user_id: values["user-id"],
-  team_id: values["team-id"],
 };
 
 const document = bootstrapUserDocument({
