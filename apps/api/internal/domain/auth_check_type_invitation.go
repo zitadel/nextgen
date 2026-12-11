@@ -18,12 +18,10 @@ func (a *AuthChallengeInvitation) Payload() any {
 // SetAuthChallengeInvitation reconstructs a stored invitation challenge.
 func SetAuthChallengeInvitation(id string, lastChallengedAt, lastFailedAt time.Time, failureCount uint16) *AuthChallengeInvitation {
 	return &AuthChallengeInvitation{
-		authChallenge: authChallenge{
-			ID:               id,
-			LastChallengedAt: lastChallengedAt,
-			LastFailedAt:     lastFailedAt,
-			FailureCount:     failureCount,
-		},
+		ID:               id,
+		LastChallengedAt: lastChallengedAt,
+		LastFailedAt:     lastFailedAt,
+		FailureCount:     failureCount,
 	}
 }
 
@@ -46,9 +44,7 @@ func (a *AuthFactorInvitation) Payload() any {
 // SetAuthFactorInvitation reconstructs a stored invitation factor.
 func SetAuthFactorInvitation(lastVerifiedAt time.Time) *AuthFactorInvitation {
 	return &AuthFactorInvitation{
-		authFactor: authFactor{
-			LastVerifiedAt: lastVerifiedAt,
-		},
+		LastVerifiedAt: lastVerifiedAt,
 	}
 }
 
