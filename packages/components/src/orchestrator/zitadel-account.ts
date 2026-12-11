@@ -29,6 +29,7 @@ interface SectionState {
   readonly busy: boolean;
   readonly writeError: string;
   readonly writeNotice: string;
+  readonly confirming: string;
 }
 
 const INITIAL_SECTION_STATE: SectionState = {
@@ -36,6 +37,7 @@ const INITIAL_SECTION_STATE: SectionState = {
   busy: false,
   writeError: "",
   writeNotice: "",
+  confirming: "",
 };
 
 /**
@@ -383,6 +385,8 @@ export class ZitadelAccount extends ZitadelSurface {
         identifier: this.session.identifier,
       },
       busy: this.stateOf(section).busy,
+      confirming: this.stateOf(section).confirming,
+      confirm: (key) => this.patchState(section, { confirming: key }),
       read: (request) => this.read(request),
       write: (request, options) => this.write(section, request, options),
       reload: () => this.load(section),
@@ -434,7 +438,7 @@ export class ZitadelAccount extends ZitadelSurface {
     if (this.stateOf(section).busy) {
       return false;
     }
-    this.patchState(section, { busy: true, writeError: "", writeNotice: "" });
+    this.patchState(section, { busy: true, writeError: "", writeNotice: "", confirming: "" });
     try {
       const { client, project } = this.resolve();
       await request(client, await csrfRequestInit(client, project.projectId));

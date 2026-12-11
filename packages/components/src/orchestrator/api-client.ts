@@ -16,6 +16,8 @@
  * - `DELETE /sessions/{id}`     — `revokeSession`
  * - `GET    /users/me/password` — `getMyPasswordState`
  * - `PUT    /users/me/password` — `updateMyPassword`
+ * - `GET    /users/me/identity_links` — `listMyIdentityLinks`
+ * - `DELETE /users/me/identity_links/{id}` — `deleteMyIdentityLink`
  *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
@@ -34,6 +36,7 @@
  */
 import {
   createFlow,
+  deleteMyIdentityLink,
   exchangeHandoff,
   getFlowStep,
   getMyPasswordState,
@@ -41,6 +44,7 @@ import {
   getMySessionCsrfToken,
   getMyUser,
   getMyUserSchema,
+  listMyIdentityLinks,
   listMySessions,
   revokeMySession,
   revokeSession as revokeSessionById,
@@ -58,6 +62,7 @@ import type {
   GetMySession200,
   GetMyUser200,
   GetMyUserSchema200,
+  ListMyIdentityLinks200IdentityLinksItem,
   ListMySessions200SessionsItem,
   SubmitFlowStepBody,
   UpdateMyPasswordBody,
@@ -371,4 +376,51 @@ export async function changeMyPassword(
   init: RequestInit,
 ): Promise<void> {
   await updateMyPassword(client, passwords, projectParams(projectId), init);
+}
+
+/**
+ * Reads every provider account linked to the signed-in user (`GET /users/me/identity_links`),
+ * oldest first.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options each request is sent with.
+ * @returns The links.
+ * @throws ApiError when the server refuses a read.
+ */
+export async function listIdentityLinks(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<ListMyIdentityLinks200IdentityLinksItem[]> {
+  return readAllPages(async (pageToken) => {
+    const params = { ...projectParams(projectId), page_token: pageToken };
+    const page = await listMyIdentityLinks(client, params, init);
+    return { items: page.identity_links, next: page.next_page_token };
+  });
+}
+
+/**
+ * Removes one provider account from the signed-in user
+ * (`DELETE /users/me/identity_links/{link_id}`). A link that is already gone resolves.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param linkId - The link to remove.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the server refuses, such as for the user's only way to sign in.
+ */
+export async function unlinkIdentity(
+  client: ZitadelClient,
+  projectId: string,
+  linkId: string,
+  init: RequestInit,
+): Promise<void> {
+  try {
+    await deleteMyIdentityLink(client, linkId, projectParams(projectId), init);
+  } catch (error) {
+    if (apiErrorCode(error) !== "user.identity_link_not_found") {
+      throw error;
+    }
+  }
 }

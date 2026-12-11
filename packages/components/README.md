@@ -391,6 +391,9 @@ The sections, by id:
   fires `zitadel-signout`, as `<zitadel-logout>` does.
 - `password`: changes the password, given the current one. A user without a
   password is told so; a first password cannot be set here.
+- `linked-accounts`: the identity provider accounts linked to the user, each
+  with an Unlink button that asks first. The user's only way to sign in cannot
+  be unlinked.
 
 Set `section` to the id of one section to show only that one, without the
 navigation. The element takes `project`, `variant`, `theme` and

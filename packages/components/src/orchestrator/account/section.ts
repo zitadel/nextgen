@@ -115,6 +115,17 @@ export interface AccountSectionContext {
    */
   readonly busy: boolean;
   /**
+   * The key of the action the visitor is being asked to confirm, or an empty string. A write of
+   * the section withdraws the question.
+   */
+  readonly confirming: string;
+  /**
+   * Asks the visitor to confirm an action of the section before it runs.
+   *
+   * @param key - Names the action within the section; an empty string withdraws the question.
+   */
+  confirm(key: string): void;
+  /**
    * Sends a read with the session cookie. An answer that nobody is signed in any more switches the
    * element to its signed-out state.
    *

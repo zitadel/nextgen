@@ -54,6 +54,13 @@ const accountHandlers = [
       metadata: {},
     });
   }),
+  http.get("*/users/me/identity_links", () => {
+    return HttpResponse.json({
+      identity_links: [
+        { id: "idl_story", connection_id: "google", created_at: "2026-10-12T14:05:00Z" },
+      ],
+    });
+  }),
   http.get("*/users/me/password", () => {
     return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
   }),
@@ -116,4 +123,9 @@ export const Sessions: Story = {
 /** The password section on its own. */
 export const Password: Story = {
   render: () => html`<zitadel-account variant="page" section="password"></zitadel-account>`,
+};
+
+/** The linked accounts section on its own. */
+export const LinkedAccounts: Story = {
+  render: () => html`<zitadel-account variant="page" section="linked-accounts"></zitadel-account>`,
 };
