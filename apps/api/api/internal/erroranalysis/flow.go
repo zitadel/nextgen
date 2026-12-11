@@ -1051,8 +1051,8 @@ func returnsError(fn *types.Func) bool {
 		return true
 	}
 	results := sig.Results()
-	for i := range results.Len() {
-		if implementsError(results.At(i).Type()) {
+	for v := range results.Variables() {
+		if implementsError(v.Type()) {
 			return true
 		}
 	}
