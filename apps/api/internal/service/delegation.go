@@ -218,7 +218,7 @@ func (s *delegationService) Revoke(ctx context.Context, projectID, delegationID 
 }
 
 // revokeIDPDelegations revokes the active delegations granted on
-// assertions of the id_jag connection's issuer, for reason, and writes
+// assertions of the Cross App Access connection's issuer, for reason, and writes
 // authz.delegation.revoked for each, in the caller's transaction: a new
 // revision of the connection.
 func revokeIDPDelegations(ctx context.Context, stmts AllStatements, projectID, connectionID string, now time.Time, reason string) error {

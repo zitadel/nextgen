@@ -13,26 +13,28 @@ import (
 func TestParseIDJAGConnection(t *testing.T) {
 	t.Parallel()
 
-	got, err := domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag","id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`))
+	got, err := domain.ParseIDJAGConnection("idp_1", []byte(`{"id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`))
 	require.NoError(t, err)
 	assert.Equal(t, &domain.IDJAGConnection{ID: "idp_1", Issuer: "https://issuer.example", Domains: []string{"example.com"}, Enabled: true}, got, "on unless turned off")
 
-	got, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag","id_jag":{"issuer":"https://issuer.example","domains":["example.com"],"enabled":false}}`))
+	got, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"id_jag":{"issuer":"https://issuer.example","domains":["example.com"],"enabled":false}}`))
 	require.NoError(t, err)
 	assert.False(t, got.Enabled)
 
 	got, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"oidc","oidc":{"issuer":"https://issuer.example"}}`))
 	require.NoError(t, err)
-	assert.Nil(t, got, "a sign-in provider is no id_jag connection")
+	assert.Nil(t, got, "a connection without an id_jag block trusts no issuer for Cross App Access")
+
+	// A sign-in connection may trust its issuer for Cross App Access too, and
+	// keeps its sign-in fields.
+	got, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"oidc","subject_claim":"sub","oidc":{"issuer":"https://issuer.example"},"id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`))
+	require.NoError(t, err)
+	assert.Equal(t, "https://issuer.example", got.Issuer)
 
 	for _, field := range []string{`"subject_claim":"sub"`, `"claim_mapping":{}`, `"verified_claims":{"email":true}`, `"provisioning":{"creation":"auto"}`} {
-		_, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag",`+field+`,"id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`))
+		_, err = domain.ParseIDJAGConnection("idp_1", []byte(`{`+field+`,"id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`))
 		require.ErrorIs(t, err, domain.ErrRequestInvalid(), "%s is for sign-in providers", field)
 	}
-	_, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag"}`))
-	var de domain.Error
-	require.ErrorAs(t, err, &de)
-	assert.Equal(t, domain.ErrIDPProtocolBlockMissing(domain.IDPProtocolIDJAG).Code, de.Code)
 
 	// The schema's pattern lets these through; the server reads keys from
 	// the issuer, so it must be a plain https URL.
@@ -43,7 +45,7 @@ func TestParseIDJAGConnection(t *testing.T) {
 		"https://issuer.example/issuers/a#x",
 		"https://issuer.example/" + strings.Repeat("a", 512),
 	} {
-		_, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"protocol":"id_jag","id_jag":{"issuer":"`+issuer+`","domains":["example.com"]}}`))
+		_, err = domain.ParseIDJAGConnection("idp_1", []byte(`{"id_jag":{"issuer":"`+issuer+`","domains":["example.com"]}}`))
 		require.ErrorIs(t, err, domain.ErrRequestInvalid(), issuer)
 	}
 }
@@ -67,4 +69,15 @@ func TestIDJAGConnectionCovers(t *testing.T) {
 	}
 	var none *domain.IDJAGConnection
 	assert.False(t, none.Covers("ada@example.com"))
+}
+
+func TestIDJAGConnectionSame(t *testing.T) {
+	t.Parallel()
+
+	base := &domain.IDJAGConnection{ID: "idp_1", Issuer: "https://issuer.example", Domains: []string{"example.com"}, Enabled: true}
+	assert.True(t, base.Same(&domain.IDJAGConnection{ID: "idp_1", Issuer: "https://issuer.example", Domains: []string{"example.com"}, Enabled: true}))
+	assert.False(t, base.Same(&domain.IDJAGConnection{ID: "idp_1", Issuer: "https://issuer.example", Domains: []string{"example.com"}, Enabled: false}), "turned off")
+	assert.False(t, base.Same(&domain.IDJAGConnection{ID: "idp_1", Issuer: "https://issuer.example", Domains: []string{"example.com", "example.org"}, Enabled: true}), "another domain")
+	assert.False(t, base.Same(nil), "the block dropped")
+	assert.True(t, (*domain.IDJAGConnection)(nil).Same(nil))
 }

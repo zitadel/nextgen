@@ -12022,8 +12022,15 @@ func (s *IdpConnection) Validate() error {
 		})
 	}
 	if err := func() error {
-		if err := s.Protocol.Validate(); err != nil {
-			return err
+		if value, ok := s.Protocol.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
 		}
 		return nil
 	}(); err != nil {
@@ -12901,8 +12908,6 @@ func (s IdpIdentityLinkCreatedEventDelegationType) Validate() error {
 func (s IdpProtocol) Validate() error {
 	switch s {
 	case "oidc":
-		return nil
-	case "id_jag":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

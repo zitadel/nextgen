@@ -15,7 +15,7 @@ type DelegationType string
 
 const (
 	// DelegationTypeIDJAG is an identity assertion (ID-JAG) the issuer of an
-	// id_jag connection signed for the user, exchanged with the JWT bearer
+	// Cross App Access connection signed for the user, exchanged with the JWT bearer
 	// grant (RFC 7523).
 	DelegationTypeIDJAG DelegationType = "id_jag"
 )
@@ -58,7 +58,7 @@ func ErrDelegationInvalid() Error {
 }
 
 // Delegation is one client's authority to act for one user, given by an
-// identity assertion of an issuer an id_jag connection of the project trusts. Tokens issued under it
+// identity assertion of an issuer a Cross App Access connection of the project trusts. Tokens issued under it
 // carry its id as `delegation_id`, and end when it is revoked.
 type Delegation struct {
 	ProjectID string
@@ -74,7 +74,7 @@ type Delegation struct {
 	// Resource is the API, by its identifier.
 	Resource string
 	Scopes   []string
-	// IDPConnectionID is the id_jag connection whose issuer signed the
+	// IDPConnectionID is the Cross App Access connection whose issuer signed the
 	// assertion: a new revision of it revokes the delegation.
 	IDPConnectionID string
 	// Issuer is the issuer of the identity assertion it was given on.

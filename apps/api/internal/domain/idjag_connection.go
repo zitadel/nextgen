@@ -9,17 +9,11 @@ import (
 	"time"
 )
 
-// IDPProtocolIDJAG is the protocol of an identity provider connection that
-// trusts an issuer of identity assertions (ID-JAG): its assertions get
-// tokens for the project's users by the JWT bearer grant (RFC 7523). Such a
-// connection is no sign-in provider.
-const IDPProtocolIDJAG = "id_jag"
-
 // AssertionClockSkew is how far an identity assertion's times may be off
 // this server's clock.
 const AssertionClockSkew = 60 * time.Second
 
-// maxIDJAGIssuerLength bounds an id_jag connection's issuer, which every
+// maxIDJAGIssuerLength bounds the issuer of an `id_jag` block, which every
 // token request compares and every delegation stores.
 const maxIDJAGIssuerLength = 512
 
@@ -27,8 +21,8 @@ const maxIDJAGIssuerLength = 512
 // assertion is for one exchange, made right away.
 const MaxAssertionLifetime = 5 * time.Minute
 
-// IDJAGConnection is what the grant reads of an id_jag connection's newest
-// revision: whose assertions it trusts and for whom.
+// IDJAGConnection is what the grant reads of the `id_jag` block of a
+// connection's newest revision: whose assertions it trusts and for whom.
 type IDJAGConnection struct {
 	// ID is the connection's id, which a delegation granted on it names.
 	ID string
@@ -52,9 +46,19 @@ func (c *IDJAGConnection) Covers(email string) bool {
 	return slices.Contains(c.Domains, strings.ToLower(email[at+1:]))
 }
 
-// idjagDocument is an id_jag connection document as the server reads it.
+// Same reports whether c and other trust the same issuer for the same
+// domains, turned on or off alike: whether a revision left the connection's
+// Cross App Access settings as they were. Two nil connections are the same.
+func (c *IDJAGConnection) Same(other *IDJAGConnection) bool {
+	if c == nil || other == nil {
+		return c == other
+	}
+	return c.Issuer == other.Issuer && c.Enabled == other.Enabled && slices.Equal(c.Domains, other.Domains)
+}
+
+// idjagDocument is the part of a connection document the grant reads.
 type idjagDocument struct {
-	Protocol       string          `json:"protocol"`
+	OIDC           json.RawMessage `json:"oidc"`
 	SubjectClaim   json.RawMessage `json:"subject_claim"`
 	ClaimMapping   json.RawMessage `json:"claim_mapping"`
 	VerifiedClaims json.RawMessage `json:"verified_claims"`
@@ -66,32 +70,32 @@ type idjagDocument struct {
 	} `json:"id_jag"`
 }
 
-// ParseIDJAGConnection reads the id_jag connection id at the revision
-// document, or nil when the document is of another protocol. The schema
-// ties the protocol to its block; this refuses what it cannot state: the
-// sign-in fields, which an id_jag connection has no use for.
+// ParseIDJAGConnection reads the Cross App Access settings (the `id_jag`
+// block) of the connection id at the revision document, or nil when the
+// document has none. The block may sit on a sign-in connection or alone; the
+// schema keeps the sign-in fields off a connection without an `oidc` block,
+// and this refuses what the schema states, in case a document skipped it.
 func ParseIDJAGConnection(id string, document []byte) (*IDJAGConnection, error) {
 	var doc idjagDocument
 	if err := json.Unmarshal(document, &doc); err != nil {
 		return nil, ErrInternal(fmt.Errorf("decode identity provider document: %w", err))
 	}
-	if doc.Protocol != IDPProtocolIDJAG {
+	if doc.IDJAG == nil {
 		return nil, nil
 	}
-	if doc.IDJAG == nil {
-		return nil, ErrIDPProtocolBlockMissing(IDPProtocolIDJAG)
-	}
-	for _, field := range []struct {
-		name  string
-		value json.RawMessage
-	}{
-		{"subject_claim", doc.SubjectClaim},
-		{"claim_mapping", doc.ClaimMapping},
-		{"verified_claims", doc.VerifiedClaims},
-		{"provisioning", doc.Provisioning},
-	} {
-		if len(field.value) > 0 {
-			return nil, ErrRequestInvalid().WithDetails(map[string]any{"field": field.name, "reason": "an id_jag connection is no sign-in provider and does not take it"})
+	if len(doc.OIDC) == 0 {
+		for _, field := range []struct {
+			name  string
+			value json.RawMessage
+		}{
+			{"subject_claim", doc.SubjectClaim},
+			{"claim_mapping", doc.ClaimMapping},
+			{"verified_claims", doc.VerifiedClaims},
+			{"provisioning", doc.Provisioning},
+		} {
+			if len(field.value) > 0 {
+				return nil, ErrRequestInvalid().WithDetails(map[string]any{"field": field.name, "reason": "a connection without an oidc block signs nobody in and does not take it"})
+			}
 		}
 	}
 	if doc.IDJAG.Issuer == "" || len(doc.IDJAG.Domains) == 0 {
@@ -121,7 +125,7 @@ func validIDJAGIssuer(issuer string) bool {
 		u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && u.Opaque == ""
 }
 
-// ErrIDPIssuerTaken refuses an id_jag connection whose issuer another
+// ErrIDPIssuerTaken refuses an `id_jag` block whose issuer another
 // connection of the project already trusts: an assertion's issuer leads to
 // one connection.
 func ErrIDPIssuerTaken() Error {
