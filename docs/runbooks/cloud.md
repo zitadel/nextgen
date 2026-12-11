@@ -62,9 +62,6 @@ Mixpanel's EU API, `api-eu.mixpanel.com`
 (`apps/cloud-functions/src/telemetry.ts`). The CLI's usage analytics and
 the server's service ping send to Mixpanel through it once Mixpanel is no
 longer paused: keep it, ahead of the website's catch-all.
-`/telemetry/sentry` goes there too: the console's Sentry tunnel, which
-forwards only envelopes for the project `CONSOLE_SENTRY_DSN` names, without
-the visitor's address (`apps/cloud-functions/src/sentry-relay.ts`).
 
 The docs' live examples mock the flow API in the browser with a service
 worker scoped to `/docs/`, so the mock never answers for the console on the
@@ -293,8 +290,6 @@ Environment variables (add secrets with
 | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | Production; optional | `…/v1/ingest/zitadel-server-logs/logs`: the server's log records over OTLP. The log drain already carries every line to the `vercel` dataset, so with this set each line arrives twice ([Observability](#observability-and-alerting)) |
 | `OTEL_EXPORTER_OTLP_HEADERS` | With an endpoint; sensitive | `Authorization=Bearer%20<Axiom ingest token>`, the token kept in 1Password. The value is OpenTelemetry's `key=value` form: `Authorization: Bearer …` makes Axiom answer 401, and a token without ingest rights on the dataset 403 |
 | `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | Any; optional | `delta` for a backend that takes only delta metrics; unset, metrics are cumulative, OpenTelemetry's default, which Axiom takes |
-| `SENTRY_DSN` | Any; optional | the server's Sentry project (`nextgen-server`, Client Keys in its settings): every `ERROR` line, a server fault or a panic, also becomes a Sentry issue (**Errors** under [Operating](#operating)) |
-| `CONSOLE_SENTRY_DSN` | Any; optional | the console's Sentry project (`nextgen-console`): its errors, page load traces and masked session replays, through `/telemetry/sentry`. The console's build and the functions' relay both read it; a DSN's key is public by design |
 | `PLANETSCALE_ORG` | Production; optional | `zitadel`: the PlanetScale organization whose branches the [database metrics](#operating) cron job scrapes |
 | `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password |
 | `PLANETSCALE_METRICS_OTLP_ENDPOINT` | Production; optional | the full OTLP/HTTP metrics URL the job sends to, for Axiom `https://eu-central-1.aws.edge.axiom.co/v1/metrics`. Without it or the three above, the job answers 503 and sends nothing |
@@ -792,20 +787,6 @@ the root admin.
   error. The JSON line's `level` field, which a log backend reads, keeps each
   record's level, and its `version` field the commit the deployment was
   built from, as the server's spans carry it.
-
-  With `SENTRY_DSN` set, each `ERROR` line is also a Sentry event
-  ([`zsentry`](../../apps/api/internal/instrumentation/zsentry/zsentry.go)):
-  its error's cause chain, the stack it was raised with, the line's
-  attributes and the trace it was written in, which links the issue to the
-  server's spans when they go to Sentry too. Its environment is
-  `VERCEL_ENV` and its release the version the spans carry. While no
-  OTLP metrics endpoint is set, the SDK also carries the server's metrics,
-  which Sentry takes no other way (Sentry's **Explore > Metrics**, names as in
-  the [metrics catalogue](../quick-start/configuration.md#metrics)); with
-  `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` (or the generic one) they go there
-  instead. Nothing else goes to
-  Sentry from the server's SDK: no spans, no logs, no request, no user. The
-  server flushes it with the telemetry (idle flush, SIGTERM).
 
 - **Memory:** a Vercel function's VM has no cgroup memory limit the server
   could read, so the launcher sets the Go memory limit (and `GOMEMLIMIT`) to 90% of the VM's memory,

@@ -158,7 +158,7 @@ func allowAttributes(scope instrumentation.Scope, name string, keys []attribute.
 //
 // The readers in extra read the provider beside the exporter's, through the
 // same views.
-func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource, extra ...sdkmetric.Reader) (_ *sdkmetric.MeterProvider, err error) {
+func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource) (_ *sdkmetric.MeterProvider, err error) {
 	drop = normalizeDrop(drop)
 	if err := checkDrop(drop); err != nil {
 		return nil, err
@@ -175,25 +175,8 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, re
 	if readerOption != nil {
 		opts = append(opts, readerOption)
 	}
-	for _, reader := range extra {
-		opts = append(opts, sdkmetric.WithReader(reader))
-	}
 	meterProvider := sdkmetric.NewMeterProvider(opts...)
 	return meterProvider, nil
-}
-
-// ExportsMetrics reports whether cfg sends the meter provider's metrics
-// anywhere: any type but none, and auto only while the OTEL environment
-// names a metrics exporter (see metrics).
-func (cfg ExporterConfig) ExportsMetrics() bool {
-	switch cfg.Type {
-	case ExporterTypeUnspecified, ExporterTypeNone:
-		return false
-	case ExporterTypeAuto:
-		return autoMetricsConfigured() && os.Getenv("OTEL_METRICS_EXPORTER") != "none"
-	default:
-		return true
-	}
 }
 
 // autoMetricsConfigured is the guard of the auto exporter type: whether the

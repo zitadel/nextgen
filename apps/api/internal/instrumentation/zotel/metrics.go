@@ -20,11 +20,8 @@ type MetricsConfig struct {
 	TraceIdFraction float64
 	TraceExporter   ExporterConfig
 	MetricExporter  ExporterConfig
-	// MetricReaders read the meter provider beside the exporter's reader,
-	// for a backend that takes no OTLP metrics (zsentry).
-	MetricReaders []metricsdk.Reader
-	DropMetrics   []string
-	LogExporter   ExporterConfig
+	DropMetrics     []string
+	LogExporter     ExporterConfig
 }
 
 type Metrics interface {
@@ -52,7 +49,7 @@ func NewOtelMetrics(ctx context.Context, config MetricsConfig) (*OtelMetrics, er
 	}
 	otel.SetTracerProvider(tracerProvider)
 
-	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, config.DropMetrics, MetricResource(otelResource), config.MetricReaders...)
+	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, config.DropMetrics, MetricResource(otelResource))
 	if err != nil {
 		return nil, err
 	}
