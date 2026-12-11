@@ -209,7 +209,7 @@ export const en: Record<string, string> = {
   "register-passkey.action.passkey_register": "Create a passkey",
   "register-passkey.action.skip": "Skip for now",
 
-// --- Invite activation (purpose=invite) ---
+  // --- Invite activation (purpose=invite) ---
   "invite.title": "Activate your account",
   "invite.description": "Open your invitation to continue",
   "invite.field.invitation": "Invitation",
@@ -338,6 +338,7 @@ export const en: Record<string, string> = {
    * whatever the identifier is.
    */
   "error.invalid_credentials": "Wrong password.",
+  "error.invalid_invitation": "This invitation is invalid or has expired.",
   "error.required": "This field is required.",
 
   // --- Generic field-rule fallbacks ({0} = field label) ---

@@ -46,6 +46,24 @@ func (s *authAttemptService) verifyInvitationProof(
 			domain.ErrAuthAttemptInvalidRequest().WithMessage("The invitation does not match the identified user."),
 		)
 	}
+	stmts := s.stmts.Statements()
+	if s.invitations != nil {
+		if err := ensureInvitationAcceptAuthority(ctx, stmts, s.invitations.platformProjectID, s.invitations.projectRole, invite); err != nil {
+			if errors.Is(err, domain.ErrInvitationInviterNotAdmin()) ||
+				errors.Is(err, domain.ErrInvitationProjectUnclaimed()) {
+				return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(err)
+			}
+			return nil, nil, nil, err
+		}
+	}
+	// Re-check at redeem: credentials set after create must refuse the link.
+	active, err := UserHasDurableSignInMethod(ctx, stmts, invite.ProjectID, userID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if active {
+		return invitationChallenge, nil, nil, domain.ErrAuthAttemptProofRejected(domain.ErrInvitationUserAlreadyActive())
+	}
 	// Invitation stays pending until a credential mutation accepts it.
 	// Pin the user factor in the same success transaction as the
 	// invitation factor (discoverable passkey does the same for user).
@@ -76,5 +94,12 @@ func (s *authAttemptService) acceptInvitationOnEnrollment(
 	if s.invitations == nil {
 		return domain.ErrInternal(fmt.Errorf("accept user activation: not configured"))
 	}
-	return s.invitations.AcceptUserActivation(ctx, stmts, attempt.ProjectID, invitation.InvitationID, registrationChallenge.UserID)
+	err := s.invitations.AcceptUserActivation(ctx, stmts, attempt.ProjectID, invitation.InvitationID, registrationChallenge.UserID)
+	// Password reset_credential may already have accepted the invite; treat
+	// a second accept during passkey upsell as success so enrollment is not
+	// rolled back.
+	if err != nil && errors.Is(err, domain.ErrInvitationNotPending()) {
+		return nil
+	}
+	return err
 }

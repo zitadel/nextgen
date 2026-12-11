@@ -204,7 +204,7 @@ export const it: Locale = {
   "register-passkey.action.passkey_register": "Crea una passkey",
   "register-passkey.action.skip": "Salta per ora",
 
-// --- Attivazione invito (purpose=invite) ---
+  // --- Attivazione invito (purpose=invite) ---
   "invite.title": "Attiva il tuo account",
   "invite.description": "Apri il tuo invito per continuare",
   "invite.field.invitation": "Invito",
@@ -305,6 +305,7 @@ export const it: Locale = {
   "error.password_incorrect": "Password errata.",
   "error.email_exists": "Esiste già un account con questo indirizzo e-mail.",
   "error.invalid_credentials": "Password errata.",
+  "error.invalid_invitation": "Questo invito non è valido oppure è scaduto.",
   "error.required": "Questo campo è obbligatorio.",
 
   // --- Fallback generici per regole di campo ({0} = etichetta del campo) ---
