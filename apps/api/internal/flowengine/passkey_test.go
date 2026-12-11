@@ -181,6 +181,112 @@ func TestFlowStateMachine_Process_PasskeyProofRejectedKeepsStep(t *testing.T) {
 	assert.Equal(t, "authenticate", rejected.State.CurrentStep)
 }
 
+// A refused handoff keeps the user on the attempt, which takes no second
+// identifier. Navigating to the step that asks for one moves the flow to a new
+// attempt, so the identifier can be submitted.
+func TestFlowStateMachine_Process_NavigateToIdentifierAfterRefusedPasskeyStartsNewAttempt(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+
+	const challengeID = "ch-1"
+	const fallback = "email_fallback"
+	show := domain.FlowStepCompleteShow
+	def := &domain.FlowDefinition{
+		ProjectID:  testProjectID,
+		ID:         "def-passkey-fallback",
+		UserSchema: defaultSchemaURL,
+		Purposes: map[domain.FlowDefinitionPurpose]string{
+			domain.FlowDefinitionPurposeLogin: "authenticate",
+		},
+		Steps: []domain.FlowDefinitionStep{
+			{
+				Name: "authenticate",
+				Actions: []domain.FlowStepAction{
+					{Name: flowengine.ActionPasskey, Kind: domain.FlowActionKindPasskey, Primary: true},
+					{Name: fallback, Kind: domain.FlowActionKindNavigate},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					flowengine.ActionPasskey: {Target: "done"},
+					fallback:                 {Target: "identifier"},
+				},
+			},
+			{
+				Name:   "identifier",
+				Fields: []domain.Field{"email"},
+				Actions: []domain.FlowStepAction{
+					{Name: flowengine.ActionSubmit, Kind: domain.FlowActionKindSubmit, Primary: true},
+				},
+				Transitions: map[string]domain.FlowStepTransition{
+					flowengine.ActionSubmit: {Target: "done"},
+				},
+			},
+			{Name: "done", Complete: &show},
+		},
+	}
+
+	w.schemaResolver.EXPECT().
+		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
+		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
+		AnyTimes()
+	gomock.InOrder(
+		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil),
+		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-2", nil),
+	)
+	w.authAttemptService.EXPECT().
+		IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyChallengeParams](nil)).
+		Return(flowengine.IssuedChallenge{ChallengeID: challengeID, Options: []byte(`{"publicKey":{}}`)}, nil)
+	w.authAttemptService.EXPECT().
+		VerifyChallenge(gomock.Any(), verifiesChallenge(domain.AuthCheckTypePasskey, nil)).
+		Return("user_alice", nil)
+	w.authAttemptService.EXPECT().
+		SubmitIdentifier(gomock.Any(), gomock.Cond(func(in flowengine.SubmitIdentifierInput) bool { return in.AttemptID == "attempt-2" })).
+		Return("user_alice", nil)
+	gomock.InOrder(
+		w.authAttemptService.EXPECT().
+			Handoff(gomock.Any(), gomock.Cond(func(in flowengine.HandoffInput) bool { return in.AttemptID == "attempt-1" })).
+			Return(flowengine.HandoffOutput{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements()),
+		w.authAttemptService.EXPECT().
+			Handoff(gomock.Any(), gomock.Cond(func(in flowengine.HandoffInput) bool { return in.AttemptID == "attempt-2" })).
+			Return(flowengine.HandoffOutput{Token: "handoff_01TEST", ExpiresAt: time.Unix(1700000060, 0).UTC()}, nil),
+	)
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	issued, err := w.sm.Process(t.Context(), served(def), start.State, flowengine.SubmitInput{
+		Action:    flowengine.ActionPasskey,
+		PasskeyRP: &flowengine.PasskeyRP{RPID: "example.com", Origins: []string{"https://example.com"}},
+	})
+	require.NoError(t, err)
+
+	refused, err := w.sm.Process(t.Context(), served(def), issued.State, flowengine.SubmitInput{
+		Action:            flowengine.ActionPasskey,
+		ChallengeResponse: &flowengine.ChallengeResponse{ChallengeID: challengeID, Proof: []byte(`{}`)},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, refused.Step.Error)
+	assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, *refused.Step.Error)
+	assert.Equal(t, "user_alice", refused.State.CollectedData.UserID)
+	assert.Equal(t, "attempt-1", refused.State.AuthAttemptID)
+
+	navigated, err := w.sm.Process(t.Context(), served(def), refused.State, flowengine.SubmitInput{Action: fallback})
+	require.NoError(t, err)
+	assert.Equal(t, "identifier", navigated.State.CurrentStep)
+	assert.Empty(t, navigated.State.CollectedData.UserID)
+	assert.Equal(t, "attempt-2", navigated.State.AuthAttemptID)
+
+	done, err := w.sm.Process(t.Context(), served(def), navigated.State, flowengine.SubmitInput{
+		Action: flowengine.ActionSubmit,
+		Fields: map[string]any{"email": "alice@example.com"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "done", done.State.CurrentStep)
+}
+
 // passkeyAbandonDefinition offers both a `passkey` and a generic `submit`
 // action on the same step, with separate transition targets. Lets a test
 // issue a passkey challenge and then submit `submit` to exercise the

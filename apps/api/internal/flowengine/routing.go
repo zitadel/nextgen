@@ -120,7 +120,26 @@ func (r *Runtime) routeOutcome(pc *processCtx, resolved domain.FlowResolvedField
 		return result, err
 	}
 
-	step, err := r.renderStep(pc.ctx, pc.def, pc.state)
+	nextResolved, err := r.resolveStepFields(pc.ctx, pc.state, nextStep)
+	if err != nil {
+		return StepResult{}, err
+	}
+	// The attempt takes no second identifier, so navigating to a step that
+	// asks for one starts on a new attempt, as back to it does. Only a
+	// navigate action does: an outcome of the engine, such as
+	// user_already_exists, routes to the step that verifies the held user.
+	if outcome == pc.in.Action && stepActionKind(pc.currentStep, outcome) == domain.FlowActionKindNavigate &&
+		slices.ContainsFunc(nextResolved.Fields, func(f domain.FlowField) bool {
+			return f.Challenge == domain.FlowFieldChallengeIdentifier
+		}) {
+		if err := r.dropResolvedUser(pc, "forward to identification"); err != nil {
+			return StepResult{}, err
+		}
+	}
+	if err := r.prefillStep(pc.ctx, pc.state, nextStep, &nextResolved); err != nil {
+		return StepResult{}, err
+	}
+	step, err := r.buildStep(pc.ctx, pc.state, nextStep, nextResolved, nil, nil, nil)
 	if err != nil {
 		return StepResult{}, err
 	}
