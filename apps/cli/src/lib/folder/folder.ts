@@ -666,6 +666,55 @@ export class Folder {
   }
 
   /**
+   * Checks, writing nothing, that {@link writeText} could write a file: the checks it makes
+   * before it writes, and write access to the folder the file goes in, or to the nearest one on
+   * its path that exists when the rest is still to be created. A caller about to do something it
+   * cannot take back runs this first, so a file it could not write is refused before.
+   *
+   * @param path - A path relative to the folder.
+   * @param options - Whether the file is sensitive, so never written through a link.
+   * @throws `ELINK` for a sensitive file with a link on its path or a link that leaves the
+   *   folder, `EOUTSIDE` for a path that leaves it, `EISDIR` or `ENOTFILE` for an entry that is no
+   *   regular file, `ENOTDIR` for a file where a folder belongs, and `EACCES` for a file or folder
+   *   the CLI may not write.
+   */
+  async checkWritable(path: string, options: { sensitive?: boolean } = {}): Promise<void> {
+    if (options.sensitive === true) {
+      await this.refuseLinks(path);
+    }
+    const target = await this.resolved(path, true);
+    const existing = await Folder.statIfExists(target);
+    if (existing !== undefined) {
+      refuseNonFile(target, existing, "writes");
+      if (options.sensitive !== true) {
+        await access(target, constants.W_OK);
+      }
+    }
+    const { dir, entry } = await Folder.nearestEntry(dirname(target));
+    if (entry !== undefined && !entry.isDirectory()) {
+      throw Object.assign(new Error(`${dir} is a file, not a folder`), { code: "ENOTDIR" });
+    }
+    // A write goes to a temporary file beside the target and is moved into place, so the folder
+    // must take a new entry even when the file is already there.
+    await access(dir, constants.W_OK | constants.X_OK);
+  }
+
+  /**
+   * The nearest entry that exists at a path or above it.
+   *
+   * @param dir - An absolute path.
+   * @returns That path, or the nearest one above it that exists, and what is there; no entry
+   *   only when nothing up to the top of the disk exists.
+   */
+  private static async nearestEntry(dir: string): Promise<{ dir: string; entry?: Stats }> {
+    const entry = await Folder.statIfExists(dir);
+    if (entry !== undefined || dirname(dir) === dir) {
+      return { dir, ...(entry === undefined ? {} : { entry }) };
+    }
+    return Folder.nearestEntry(dirname(dir));
+  }
+
+  /**
    * What a link at a path points to, or the link itself when it points outside the folder.
    *
    * @param path - A path relative to the folder, whose final segment is a link.

@@ -112,3 +112,23 @@ export function upsertMcpServer(source: string | undefined, url: string): string
   }
   return setJsonValue(source, MCP_CONFIG_FILE, ["mcpServers", MCP_SERVER_NAME], entry);
 }
+
+/**
+ * The URL a client's configuration already names for the endpoint's server
+ * name, which {@link upsertMcpServer} leaves as it is.
+ *
+ * @param source - The file's text, or `undefined` when there is none.
+ * @returns The `url` of its `zitadel` server, or `undefined` when it names
+ *   none, names one without a URL, or cannot be read as JSON.
+ */
+export function configuredMcpUrl(source: string | undefined): string | undefined {
+  if (source === undefined) {
+    return undefined;
+  }
+  const parsed = parseJsonOrUndefined(source);
+  if (!isObject(parsed) || !isObject(parsed.mcpServers)) {
+    return undefined;
+  }
+  const entry = parsed.mcpServers[MCP_SERVER_NAME];
+  return isObject(entry) && typeof entry.url === "string" ? entry.url : undefined;
+}

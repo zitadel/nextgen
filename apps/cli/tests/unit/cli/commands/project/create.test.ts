@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
@@ -37,18 +37,23 @@ type Created = Array<Record<string, unknown>>;
  * that does not know it yet.
  *
  * @param server - The test's msw server.
- * @param options - How the probe is answered.
+ * @param options - How the probe is answered, and what happens when a
+ *   project is created, before the server answers.
  * @returns What it was sent to create.
  */
 function aServerCreatingProjects(
   server: SetupServer,
-  { refusesSignupPolicy = false } = {},
+  {
+    refusesSignupPolicy = false,
+    onCreate = async () => {},
+  }: { refusesSignupPolicy?: boolean; onCreate?: () => Promise<void> } = {},
 ): Created {
   const created: Created = [];
   server.use(
     http.post("*/api/v1/projects", async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
       created.push(body);
+      await onCreate();
       return HttpResponse.json(
         {
           id: "proj_new",
@@ -119,6 +124,9 @@ async function createOn(
     envelope: parseJson(result.stdout) as {
       status: string;
       code?: string;
+      message?: string;
+      hint?: string;
+      details?: Record<string, unknown>;
       data: { project_id: string; team_id?: string; files: string[]; next_commands: string[] };
       warnings?: string[];
     },
@@ -546,6 +554,175 @@ describe("project create", () => {
 
     expect(await readdir(dir)).toEqual([]);
   });
+  describe("before it creates the project", () => {
+    it("keeps the secrets out of version control already", async ({ dir, server }) => {
+      const ignored: string[] = [];
+      aServerCreatingProjects(server, {
+        onCreate: async () => {
+          ignored.push(await readFile(join(dir, ".gitignore"), "utf8"));
+        },
+      });
+
+      await create(dir);
+
+      expect(ignore().add(ignored.join("\n")).ignores(".zitadel/secret")).toBe(true);
+    });
+
+    it("refuses .zitadel/secret in a folder that is a link, creating nothing", async ({
+      dir,
+      server,
+    }) => {
+      const created = aServerCreatingProjects(server);
+      await mkdir(join(dir, "config"));
+      await symlink(join(dir, "config"), join(dir, ".zitadel"));
+
+      const { envelope } = await create(dir);
+
+      expect(created).toEqual([]);
+      expect(envelope.message).toContain("Cannot write .zitadel/secret");
+    });
+
+    it.for([".env.development.local", ".env.local"])(
+      "refuses %s on a link, creating nothing",
+      async (file, { dir, server }) => {
+        const created = aServerCreatingProjects(server);
+        await writeFile(join(dir, "elsewhere"), "");
+        await symlink(join(dir, "elsewhere"), join(dir, file));
+
+        const { envelope } = await create(dir);
+
+        expect(created).toEqual([]);
+        expect(envelope).toMatchObject({ status: "error", code: "E_VALIDATION" });
+        expect(envelope.message).toContain(`Cannot write ${file}`);
+      },
+    );
+
+    it("refuses a folder where a file belongs, creating nothing", async ({ dir, server }) => {
+      const created = aServerCreatingProjects(server);
+      await mkdir(join(dir, ".env.local"));
+
+      const { envelope } = await create(dir);
+
+      expect(created).toEqual([]);
+      expect(envelope.status).toBe("error");
+      expect(envelope.message).toContain("Cannot write .env.local");
+    });
+
+    it("refuses the same on a dry run", async ({ dir, server }) => {
+      aServerCreatingProjects(server);
+      await mkdir(join(dir, ".env.local"));
+
+      const { envelope } = await create(dir, "--dry-run");
+
+      expect(envelope.status).toBe("error");
+      expect(envelope.message).toContain("Cannot write .env.local");
+    });
+
+    it("refuses an env file that names another project, naming its keys", async ({
+      dir,
+      server,
+    }) => {
+      const created = aServerCreatingProjects(server);
+      await writeFile(
+        join(dir, ".env.local"),
+        `ZITADEL_URL=${SERVER}\nZITADEL_PROJECT_ID=proj_old\nZITADEL_PROJECT_SECRET=sk_old\n`,
+      );
+
+      const { envelope } = await create(dir);
+
+      expect(created).toEqual([]);
+      expect(envelope).toMatchObject({
+        status: "error",
+        code: "E_CONFLICT",
+        message:
+          ".env.local already sets ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET, which the new project would replace",
+      });
+    });
+
+    it("refuses an env file that names another server", async ({ dir, server }) => {
+      aServerCreatingProjects(server);
+      await writeFile(join(dir, ".env.development.local"), "ZITADEL_URL=https://other.example\n");
+
+      const { envelope } = await create(dir, "--dry-run");
+
+      expect(envelope).toMatchObject({
+        status: "error",
+        message:
+          ".env.development.local already sets ZITADEL_URL, which the new project would replace",
+      });
+    });
+
+    it("replaces another project's values with --force", async ({ dir, server }) => {
+      aServerCreatingProjects(server);
+      await writeFile(join(dir, ".env.local"), "ZITADEL_PROJECT_ID=proj_old\n");
+
+      await create(dir, "--force");
+
+      expect(parseEnv(await readFile(join(dir, ".env.local"), "utf8")).ZITADEL_PROJECT_ID).toBe(
+        "proj_new",
+      );
+    });
+  });
+
+  describe("after it created the project", () => {
+    it("names the project when linking the folder fails", async ({ dir, server }) => {
+      aServerCreatingProjects(server, {
+        onCreate: async () => {
+          await writeFile(join(dir, "zitadel.json"), "{}");
+        },
+      });
+
+      const { envelope } = await create(dir);
+
+      expect(envelope.status).toBe("error");
+      expect(envelope.message).toMatch(/^Created project proj_new, but linking this folder/);
+      expect(envelope.details).toMatchObject({ project_id: "proj_new" });
+    });
+
+    it("has written the secret when linking the folder fails", async ({ dir, server }) => {
+      aServerCreatingProjects(server, {
+        onCreate: async () => {
+          await writeFile(join(dir, "zitadel.json"), "{}");
+        },
+      });
+
+      await create(dir);
+
+      expect(JSON.parse(await readFile(join(dir, ".zitadel/secret"), "utf8"))).toMatchObject({
+        project_id: "proj_new",
+      });
+    });
+
+    it("warns when .mcp.json cannot be written, and succeeds", async ({ dir, server }) => {
+      aServerCreatingProjects(server);
+      await mkdir(join(dir, ".mcp.json"));
+
+      const { envelope } = await create(dir);
+
+      expect(envelope.status).toBe("ok");
+      expect(envelope.warnings).toEqual([expect.stringMatching(/^Could not write \.mcp\.json/)]);
+      expect(envelope.data.files).not.toContain(".mcp.json");
+    });
+
+    it("warns when .mcp.json connects to another endpoint", async ({ dir, server }) => {
+      aServerCreatingProjects(server);
+      await writeFile(
+        join(dir, ".mcp.json"),
+        JSON.stringify({
+          mcpServers: { zitadel: mcpServerEntry("https://other.example/api/v1/mcp") },
+        }),
+      );
+
+      const { envelope } = await create(dir);
+
+      expect(envelope.warnings).toEqual([
+        expect.stringContaining(
+          ".mcp.json already connects the zitadel server to https://other.example/api/v1/mcp",
+        ),
+      ]);
+    });
+  });
+
   describe("on a local server hosting the platform", () => {
     describe("with the local admin that started it in a parent directory", () => {
       it("answers the team it attached the project to", async ({ dir, server, daemon }) => {
