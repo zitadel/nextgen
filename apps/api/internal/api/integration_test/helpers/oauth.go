@@ -61,7 +61,7 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 				Asserted:       EndpointAudience,
 				AssertedScopes: api.AssertionScopes,
 			},
-			Assertions: service.NewAssertionGrantService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
+			Assertions: service.NewAssertionGrantService(h.EnsureServiceDB(t), h.EnsureKeyService(t), h.RootAccount(t)),
 			IssuerKeys: oauth.NewIssuerKeys(h.EnsureAssertionIssuer(t).Client()),
 		})
 	}

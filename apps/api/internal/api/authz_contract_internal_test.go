@@ -513,7 +513,7 @@ func newGateFixture(t *testing.T, foothold bool, answers ...bool) *gateFixture {
 		teamService:          service.NewTeamService(db),
 		brandingService:      service.NewBrandingService(db),
 		eventService:         service.NewEventService(db, ""),
-		grantService:         service.NewGrantService(db, nil, ""),
+		grantService:         service.NewGrantService(db, nil, "", domain.RootAccount{}),
 		policyService:        service.NewPolicyService(db, nil),
 		deploymentService:    service.NewDeploymentService(db, variables),
 	}

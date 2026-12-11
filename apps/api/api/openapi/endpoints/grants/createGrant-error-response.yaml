@@ -18,6 +18,7 @@ content:
         - $ref: '../../components/schemas/errors/not_implemented.yaml'
         - $ref: '../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../components/schemas/errors/unavailable.yaml'
+        - $ref: '../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -35,6 +36,7 @@ content:
           not_implemented: '../../components/schemas/errors/not_implemented.yaml'
           req.invalid: '../../components/schemas/errors/req-invalid.yaml'
           unavailable: '../../components/schemas/errors/unavailable.yaml'
+          user.root_protected: '../../components/schemas/errors/user-root_protected.yaml'
     examples:
       auth.csrf_invalid:
         $ref: '../../components/examples/errors/auth-csrf_invalid.yaml'
@@ -64,3 +66,5 @@ content:
         $ref: '../../components/examples/errors/req-invalid.yaml'
       unavailable:
         $ref: '../../components/examples/errors/unavailable.yaml'
+      user.root_protected:
+        $ref: '../../components/examples/errors/user-root_protected.yaml'

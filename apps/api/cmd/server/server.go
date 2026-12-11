@@ -394,7 +394,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return err
 	}
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
-	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
+	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID(), cfg.Platform.RootAccount())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingService := service.NewBrandingService(serviceDBPool)
 	oauthSettingsService := service.NewOAuthSettingsService(serviceDBPool)
@@ -442,6 +442,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		if err := seeding.seed(ctx, cfg, userFiles); err != nil {
 			return err
 		}
+	}
+	// After the seeding, which imports the root account, and as well on a
+	// start that does not seed: no server serves with a root id that names
+	// nobody (ADR 098 §2).
+	if err := platform.CheckRoot(ctx, serviceDBPool, cfg.Platform.RootAccount()); err != nil {
+		return err
 	}
 	if !do.serve {
 		slog.Info("database seeded")
@@ -645,7 +651,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform operator path (ADR 075).
-	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
+	securityHandler := api.NewSecurityHandler(tokenService).
+		WithPlatformProject(cfg.Platform.ResolvedProjectID()).
+		WithRootAccount(cfg.Platform.RootAccount())
 	// Personal access tokens belong to the people of the reserved platform
 	// project, and live there (ADR 095 §1). A deployment without it serves
 	// none, as it signs no access token for a person either, and neither
@@ -688,6 +696,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithPlatformOperatorsNamed(len(cfg.Platform.Operators) > 0).
+			WithRootAccount(cfg.Platform.RootAccount()).
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithReadinessCheck(pool),
 		securityHandler,
@@ -752,7 +761,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				Asserted:       endpointAudience(publicBase),
 				AssertedScopes: api.AssertionScopes,
 			},
-			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
+			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService, cfg.Platform.RootAccount()),
 			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
 		})
 		// The API takes the access tokens the platform project's issuer
@@ -1190,6 +1199,8 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	v.SetDefault("platform.bootstrap_project", false)
 	// Empty: nobody is a platform operator (ADR 075).
 	v.SetDefault("platform.operators", []string{})
+	// Empty: the deployment has no root account (ADR 098).
+	v.SetDefault("platform.root_user_id", "")
 	// Zero: a request does not wait for its event to be written.
 	v.SetDefault("events.request.flush_wait", time.Duration(0))
 	// Off: the OAuth authorization server is not mounted (ADR 081).

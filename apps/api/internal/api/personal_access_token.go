@@ -34,6 +34,10 @@ func (h *Handler) CreateMyPersonalAccessToken(ctx context.Context, req *api.Crea
 	if h.personalAccessTokens == nil {
 		return nil, errPersonalAccessTokensOff()
 	}
+	// The root account holds no token (ADR 098 §2).
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
 	input := service.CreatePersonalAccessTokenInput{
 		ProjectID: self.ProjectID(),
 		UserID:    self.UserID(),

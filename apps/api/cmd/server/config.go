@@ -232,6 +232,22 @@ type PlatformConfig struct {
 	// an earlier list granted. Needs a
 	// platform project, from BootstrapProject or ProjectID.
 	Operators []string `mapstructure:"operators"`
+
+	// RootUserID names the root account (ADR 098 §2): a user of the platform
+	// project that the bootstrap import created. Nothing in the API may
+	// change it but itself; it holds no team, grant or token, and no
+	// connection matches it. The seed checks that the platform project has
+	// it, and so does every server when it starts. Empty: the deployment has
+	// none. Needs a platform project.
+	RootUserID string `mapstructure:"root_user_id"`
+}
+
+// RootAccount is the root account RootUserID names, in the platform project.
+func (c PlatformConfig) RootAccount() domain.RootAccount {
+	if c.RootUserID == "" {
+		return domain.RootAccount{}
+	}
+	return domain.RootAccount{ProjectID: c.ResolvedProjectID(), UserID: c.RootUserID}
 }
 
 func (c PlatformConfig) Validate() error {
@@ -249,6 +265,15 @@ func (c PlatformConfig) Validate() error {
 	}
 	if len(c.Operators) > 0 && c.ResolvedProjectID() == "" {
 		return errors.New("platform.operators needs a platform project: set platform.bootstrap_project or platform.project_id")
+	}
+	if c.RootUserID != "" {
+		if !domain.PrefixUser.Matches(c.RootUserID) {
+			return fmt.Errorf("platform.root_user_id: %q must be a user id of the form %q",
+				c.RootUserID, domain.PrefixUser.IDPrefix("<id>"))
+		}
+		if c.ResolvedProjectID() == "" {
+			return errors.New("platform.root_user_id needs a platform project: set platform.bootstrap_project or platform.project_id")
+		}
 	}
 	return nil
 }

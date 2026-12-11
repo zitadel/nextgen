@@ -293,6 +293,6 @@ func queryGrantsHandler(t *testing.T, allowed map[string]bool, foothold, expectL
 	db := service.NewPool(pool)
 	return Handler{
 		pool:         db,
-		grantService: service.NewGrantService(db, nil, "proj_platform"),
+		grantService: service.NewGrantService(db, nil, "proj_platform", domain.RootAccount{}),
 	}
 }

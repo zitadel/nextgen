@@ -92,9 +92,10 @@ and the resolver's path are unchanged.
   sets it from the bootstrap document's `header.id`. The seed checks it after
   the import, and the server checks it again when it starts serving (a server
   started with `--seed=false` still checks): a configured id that is not a
-  user of the platform project, or that the API created, fails start-up.
-  `createUser` takes no caller-chosen id (ADR 047), so the API cannot create
-  a configured id first.
+  user of the platform project fails start-up. `createUser` takes no
+  caller-chosen id (ADR 047), so the API cannot create a configured id
+  first; the check does not ask the event log who created the user, since
+  retention purges it.
 - **It is not a catalog relation.** Nothing stores a root row, and nothing
   can write one. Handlers ask "is the caller the root account" by comparing
   the principal with the configured id. The platform admin SQL, the oracle and the

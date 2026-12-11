@@ -28,13 +28,19 @@ var (
 	reserved     helpers.Harness
 )
 
+// reservedRootID is the reserved harness's root account (ADR 098 §2), a user
+// TestRootAccountChokepoints creates: no other test names it.
+var reservedRootID = "user_root" + helpers.RandString(8)
+
 // reservedHarness is a deployment as `zitadel start` makes it: the reserved
-// platform project (platform.bootstrap_project) and no platform.operators.
-// It shares the package's database.
+// platform project (platform.bootstrap_project), no platform.operators, and
+// platform.root_user_id. It shares the package's database. Every test on the
+// reserved project uses this one harness: the project's keys are encrypted
+// with its master key.
 func reservedHarness(t *testing.T) *helpers.Harness {
 	t.Helper()
 	reservedOnce.Do(func() {
-		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true}
+		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true, RootUserID: reservedRootID}
 	})
 	return &reserved
 }

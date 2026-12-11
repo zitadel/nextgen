@@ -264,6 +264,10 @@ func (h *Handler) AcceptInvitation(ctx context.Context, req *api.InvitationToken
 	if err != nil {
 		return nil, err
 	}
+	// The root account holds no grant (ADR 098 §2).
+	if err := h.refuseRoot(h.platformProjectID, userID); err != nil {
+		return nil, err
+	}
 	accepted, err := h.invitationService.Accept(ctx, req.Token, userID)
 	if err != nil {
 		return nil, err

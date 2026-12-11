@@ -1119,7 +1119,7 @@ func newMockedGrantServiceWithRefs(t *testing.T, platformProjectID string, refs 
 		setupStmt(statements)
 	}
 
-	return service.NewGrantService(service.NewPool(pool), refs, platformProjectID)
+	return service.NewGrantService(service.NewPool(pool), refs, platformProjectID, domain.RootAccount{})
 }
 
 func TestGrantService_List(t *testing.T) {

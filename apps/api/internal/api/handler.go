@@ -56,6 +56,9 @@ type Handler struct {
 	// where ADR 094 asks for an operator (see WithPlatformOperatorsNamed).
 	// Nil counts as named, so a handler built without it grants no stand-in.
 	platformOperatorsNamed *atomic.Bool
+	// root is the deployment's root account (see WithRootAccount); the zero
+	// value is none.
+	root domain.RootAccount
 	// personalTeams is optional (see WithPersonalTeamEnsurer); nil skips the
 	// exchange-time ensure.
 	personalTeams service.PersonalTeamEnsurer
@@ -155,6 +158,13 @@ func (h *Handler) WithPlatformOperatorsNamed(named bool) *Handler {
 		h.platformOperatorsNamed = new(atomic.Bool)
 	}
 	h.platformOperatorsNamed.Store(named)
+	return h
+}
+
+// WithRootAccount names the deployment's root account (ADR 098 §2): the
+// API refuses every change to it but its own (see refuseRootTarget).
+func (h *Handler) WithRootAccount(root domain.RootAccount) *Handler {
+	h.root = root
 	return h
 }
 

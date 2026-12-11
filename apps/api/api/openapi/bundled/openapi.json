@@ -15542,6 +15542,26 @@
           }
         ]
       },
+      "user-root_protected": {
+        "description": "Only the root account changes itself, and it holds no team, grant or token\n\nError code: user.root_protected\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.root_protected"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "patch-user-request": {
         "title": "PatchUserRequest",
         "description": "A partial update, merged into the user's current state. At least one of\n`schema` and `attributes` must be present; an empty patch is rejected with\n`user.invalid`.\n\n`attributes` is merged key by key into the stored attributes: an omitted\nkey stays untouched, an object merges recursively, `null` deletes the\nattribute, and any other value replaces the stored one. The merged result\nis validated as a whole against the user's schema, so a patch that deletes\nor invalidates a required property is rejected with `req.invalid`.\n\n`schema` moves the user to another registered schema, which is how a user\nupgrades to a newer schema revision. The target must be a revision of the\nuser's current schema (the same `objectType`), newer or older; a schema of\nanother `objectType` is rejected with `user.invalid`. A schema stored\nwithout an `objectType` is a revision of nothing, so a user cannot move to\nor from one. The request must be self-contained: merged attributes are\nvalidated against the new schema before commit, and every uniqueness claim\nis recomputed under the new schema's annotations. Values removed by an\nearlier move are not restored by moving back.\n",
@@ -31207,6 +31227,13 @@
           "message": "This user is the last active member of the team that owns a project. Add another member to that team, then try again."
         }
       },
+      "user-root_protected": {
+        "summary": "user.root_protected",
+        "value": {
+          "code": "user.root_protected",
+          "message": "only the root account changes itself, and it holds no team, grant or token"
+        }
+      },
       "user-conflict": {
         "summary": "user.conflict",
         "value": {
@@ -32758,6 +32785,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -32773,7 +32803,8 @@
                   "req.invalid": "#/components/schemas/req-invalid",
                   "unavailable": "#/components/schemas/unavailable",
                   "user.not_found": "#/components/schemas/user-not_found",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -32810,6 +32841,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -32859,6 +32893,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -32876,7 +32913,8 @@
                   "user.conflict": "#/components/schemas/user-conflict",
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -32919,6 +32957,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -32956,6 +32997,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -32969,7 +33013,8 @@
                   "unavailable": "#/components/schemas/unavailable",
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -33000,6 +33045,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -33197,6 +33245,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -33214,7 +33265,8 @@
                   "unavailable": "#/components/schemas/unavailable",
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.not_found": "#/components/schemas/user-not_found",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -33257,6 +33309,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -33327,6 +33382,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -33351,7 +33409,8 @@
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
                   "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
                   "user.password_too_long": "#/components/schemas/user-password_too_long",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -33415,6 +33474,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -33565,6 +33627,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -33591,7 +33656,8 @@
                   "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy",
                   "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
                   "user.password_too_long": "#/components/schemas/user-password_too_long",
-                  "user.permission_denied": "#/components/schemas/user-permission_denied"
+                  "user.permission_denied": "#/components/schemas/user-permission_denied",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -33661,6 +33727,9 @@
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -34485,6 +34554,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -34502,7 +34574,8 @@
                   "tkn.pat_sign_in_required": "#/components/schemas/tkn-pat_sign_in_required",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
-                  "unavailable": "#/components/schemas/unavailable"
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -34545,6 +34618,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -39482,6 +39558,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -39498,7 +39577,8 @@
                   "team.permission_denied": "#/components/schemas/team-permission_denied",
                   "team.user_not_active": "#/components/schemas/team-user_not_active",
                   "unavailable": "#/components/schemas/unavailable",
-                  "user.not_found": "#/components/schemas/user-not_found"
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -39538,6 +39618,9 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -42071,6 +42154,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -42089,7 +42175,8 @@
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "unavailable": "#/components/schemas/unavailable"
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -42135,6 +42222,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -42979,6 +43069,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -42997,7 +43090,8 @@
                   "inv.self_accept": "#/components/schemas/inv-self_accept",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "unavailable": "#/components/schemas/unavailable"
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.root_protected": "#/components/schemas/user-root_protected"
                 }
               }
             },
@@ -43043,6 +43137,9 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }

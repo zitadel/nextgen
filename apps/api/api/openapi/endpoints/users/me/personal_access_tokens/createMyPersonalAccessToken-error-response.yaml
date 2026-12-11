@@ -17,6 +17,7 @@ content:
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/sess-project_mismatch.yaml'
         - $ref: '../../../../components/schemas/errors/unavailable.yaml'
+        - $ref: '../../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -33,6 +34,7 @@ content:
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
           sess.project_mismatch: '../../../../components/schemas/errors/sess-project_mismatch.yaml'
           unavailable: '../../../../components/schemas/errors/unavailable.yaml'
+          user.root_protected: '../../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       auth.csrf_invalid:
         $ref: '../../../../components/examples/errors/auth-csrf_invalid.yaml'
@@ -60,3 +62,5 @@ content:
         $ref: '../../../../components/examples/errors/sess-project_mismatch.yaml'
       unavailable:
         $ref: '../../../../components/examples/errors/unavailable.yaml'
+      user.root_protected:
+        $ref: '../../../../components/examples/errors/user-root_protected.yaml'

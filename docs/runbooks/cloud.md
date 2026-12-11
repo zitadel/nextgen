@@ -236,8 +236,8 @@ sh apps/cloud/setup-secrets.sh --email admin@zitadel.com production preview
 environment, an AES-256 master key (a JSON Web Key, wrapped with `A256KW`) with the id
 `cloud-<environment>-<year>-<month>`
 and a root admin ([`admin-document.mjs`](../../apps/cloud/admin-document.mjs):
-a random password, the bootstrap document with its PBKDF2 hash, the ids
-`user_platformadmin` and `team_platformadmin` in the platform project), writes
+a random password, the bootstrap document with its PBKDF2 hash, the id
+`user_platformadmin` in the platform project and no team), writes
 them owner-only under `~/.zitadel/cloud/<environment>/`, and replaces the
 three variables below for that environment on Vercel. With the 1Password CLI
 on `PATH` and `OP_VAULT` set, it stores the key as a document item and the
@@ -252,9 +252,16 @@ starts empty and its first build imports the preview root admin: one login
 opens every preview.
 
 The launcher names the root admin (the document's `header.id`) the
-deployment's platform operator, who administers every project
-([ADR 075](../adrs/075-platform-operators.md)), and refuses to start with a
-document that names no user id.
+deployment's root account (`NEXTGEN_PLATFORM_ROOT_USER_ID`,
+[ADR 098](../adrs/098-root-account-and-platform-admins.md)) and, until
+platform admins are managed through the API, its platform operator, who
+administers every project
+([ADR 075](../adrs/075-platform-operators.md)). It refuses to start with a
+document that names no user id. Nothing in the API changes the root account
+but itself: no one else may delete it, change its credentials, add it to a
+team, grant it a role or invite it. It holds no personal access token, the
+API takes no OAuth access token issued for it, and no connection signs in as
+it, so it signs in to the console only, with its own password or passkey.
 To name others, such as support staff, set `NEXTGEN_PLATFORM_OPERATORS` to
 their platform-project user ids, comma-separated and the root admin included;
 the server grants and revokes to match at its next start.

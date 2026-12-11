@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
 
@@ -105,6 +106,21 @@ func TestPlatformConfigValidate(t *testing.T) {
 		t.Parallel()
 		err := PlatformConfig{Operators: []string{"user_platformadmin"}}.Validate()
 		require.ErrorContains(t, err, "platform.operators needs a platform project")
+	})
+
+	t.Run("a root account names a user of the platform project", func(t *testing.T) {
+		t.Parallel()
+		c := PlatformConfig{BootstrapProject: true, RootUserID: "user_platformadmin"}
+		require.NoError(t, c.Validate())
+		assert.Equal(t, domain.RootAccount{ProjectID: domain.PlatformProjectID, UserID: "user_platformadmin"}, c.RootAccount())
+		assert.Equal(t, domain.RootAccount{}, PlatformConfig{BootstrapProject: true}.RootAccount(), "none configured")
+
+		err := PlatformConfig{RootUserID: "user_platformadmin"}.Validate()
+		require.ErrorContains(t, err, "platform.root_user_id needs a platform project")
+		for _, id := range []string{"team_ops", "ffo@zitadel.com", " user_platformadmin"} {
+			err := PlatformConfig{BootstrapProject: true, RootUserID: id}.Validate()
+			require.ErrorContains(t, err, "platform.root_user_id", "%q", id)
+		}
 	})
 
 	t.Run("an operator that is not a user id errors", func(t *testing.T) {

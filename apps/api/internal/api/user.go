@@ -66,6 +66,10 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 		}
 		return nil, err
 	}
+	// Not even the root account deletes itself: configuration names it.
+	if err := h.refuseRoot(projectID, string(params.UserID)); err != nil {
+		return nil, err
+	}
 	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
@@ -383,6 +387,9 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 	if err != nil {
 		return nil, err
 	}
+	if err := h.refuseRootTarget(ctx, projectID, string(params.UserID)); err != nil {
+		return nil, err
+	}
 
 	input := service.PatchUserInput{
 		ProjectID: projectID,
@@ -674,7 +681,7 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserConflict().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserPermissionDenied().Code:
+	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserPasswordHashingBusy().Code:
 		// Retry-After is set by OgenErrorHandler: no ResponseWriter reaches

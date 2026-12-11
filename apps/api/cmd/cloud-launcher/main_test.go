@@ -152,6 +152,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_OAUTH_ENABLED",
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT",
 		"NEXTGEN_PLATFORM_OPERATORS",
+		"NEXTGEN_PLATFORM_ROOT_USER_ID",
 		"NEXTGEN_SERVER_ADDRESS",
 		"NEXTGEN_SERVER_CONSOLE_ENABLED",
 		"NEXTGEN_SERVER_CONSOLE_ORIGINS",
@@ -1155,6 +1156,7 @@ func TestPrepareServerMakesTheBootstrapAdminAnOperator(t *testing.T) {
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
 	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 }
 
 func TestPrepareServerKeepsConfiguredOperators(t *testing.T) {
@@ -1174,6 +1176,7 @@ func TestPrepareServerNamesNoOperatorWithoutABootstrapAdmin(t *testing.T) {
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
 	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 }
 
 func TestPrepareServerLocallyKeepsTheConfiguredDatabase(t *testing.T) {
