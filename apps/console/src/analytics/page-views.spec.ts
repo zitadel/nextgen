@@ -42,10 +42,28 @@ function makeRouter(entry: string) {
     path: "branding",
     staticData: { view: "none" },
   });
+  const authentication = createRoute({
+    getParentRoute: () => authed,
+    path: "authentication",
+    staticData: {
+      view: "none",
+      tabs: { param: "tab", values: ["sign_in_methods", "identity_providers"] },
+    },
+    validateSearch: (search: Record<string, unknown>) => ({
+      tab: typeof search.tab === "string" ? search.tab : undefined,
+      q: typeof search.q === "string" ? search.q : undefined,
+    }),
+  });
   const undeclared = createRoute({ getParentRoute: () => authed, path: "undeclared" });
   return createRouter({
     routeTree: root.addChildren([
-      authed.addChildren([overview, users.addChildren([usersIndex, user]), branding, undeclared]),
+      authed.addChildren([
+        overview,
+        users.addChildren([usersIndex, user]),
+        branding,
+        authentication,
+        undeclared,
+      ]),
     ]),
     basepath: "/console",
     history: createMemoryHistory({ initialEntries: [`/console${entry}`] }),
@@ -103,6 +121,66 @@ describe("watchPageViews", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("reports the tab a page opens with when its address names none", async () => {
+    const { send } = await watched("/authentication");
+
+    expect(send).toHaveBeenCalledExactlyOnceWith("viewed_page", {
+      page: "/authentication",
+      tab: "sign_in_methods",
+    });
+  });
+
+  it("reports the tab the address names, in the catalog's spelling", async () => {
+    const { send } = await watched("/authentication?tab=identity-providers");
+
+    expect(send).toHaveBeenCalledExactlyOnceWith("viewed_page", {
+      page: "/authentication",
+      tab: "identity_providers",
+    });
+  });
+
+  it("reports another page view when the tab changes", async () => {
+    const { router, send } = await watched("/authentication");
+
+    await router.navigate({ to: "/authentication", search: { tab: "identity-providers" } });
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith("viewed_page", {
+      page: "/authentication",
+      tab: "identity_providers",
+    });
+  });
+
+  it("sends nothing when a tabbed page's search changes but its tab does not", async () => {
+    const { router, send } = await watched("/authentication?tab=identity-providers");
+
+    await router.navigate({
+      to: "/authentication",
+      // Typed by the console's own routes, whose Authentication has no `q`.
+      search: { tab: "identity-providers", q: "okta" } as never,
+    });
+
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("never sends a tab its route does not declare", async () => {
+    const { send } = await watched("/authentication?tab=user_secret");
+
+    expect(send).toHaveBeenCalledExactlyOnceWith("viewed_page", {
+      page: "/authentication",
+      tab: "sign_in_methods",
+    });
+  });
+
+  it("forgets the last page's tab, so the same tab on the next page is not a change", async () => {
+    const { router, send } = await watched("/authentication");
+
+    await router.navigate({ to: "/users" });
+    await router.navigate({ to: "/authentication" });
+
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
   it.each(["/nowhere/user_secret", "/users/user_secret/typo", "/branding/typo"])(
     "reports %s, which no route matches in full, as not found",
     async (entry) => {
@@ -134,5 +212,25 @@ describe("the console's routes", () => {
 
     expect(screens.length).toBeGreaterThan(0);
     expect(undeclared).toEqual([]);
+  });
+
+  it("each keep the tabs they declare in a search parameter they validate", () => {
+    const router = createAppRouter({ history: createMemoryHistory() });
+    const tabbed = Object.values(router.routesById).filter(
+      (route) => route.options.staticData?.tabs,
+    );
+    const lost = tabbed.flatMap((route) => {
+      const { param, values } = route.options.staticData.tabs;
+      const validate = route.options.validateSearch as (search: object) => Record<string, unknown>;
+      // The last tab is never the default, so its value has to survive.
+      const last = values.at(-1);
+      const kept = [last, last.replaceAll("_", "-")].some(
+        (value) => validate({ [param]: value })[param] === value,
+      );
+      return kept ? [] : [route.id];
+    });
+
+    expect(tabbed.length).toBeGreaterThan(0);
+    expect(lost).toEqual([]);
   });
 });

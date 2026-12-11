@@ -31,6 +31,7 @@ export const Route = createFileRoute("/_authed/authentication/")({
   // After Deployments, as the design's single-level sidebar places it.
   staticData: {
     view: "none",
+    tabs: { param: "tab", values: ["sign_in_methods", "identity_providers"] },
     scope: "project",
     nav: { label: "Authentication", order: 9, icon: Shield },
   },
