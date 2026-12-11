@@ -48,10 +48,13 @@ that drive a login (the state machine, gates, the passkey ceremony, CSRF).
 Behaviour always ships as a package, so a fix reaches every customer as a
 version bump. Pixels are the customer's: their cards, their pages, and,
 when they want it, every pixel of their login. Zitadel ships default
-pixels only where they sit on the trust path, the login on the issuer
-(`<zitadel-login>`), and there only as one renderer on the same runner a
-customer's own login uses. A card is not on the trust path, so the cards
-Zitadel publishes for customers are references to copy. The only other UI
+pixels only for the login on the issuer (`<zitadel-login>`), and there
+only as one renderer on the same runner a customer's own login uses. The
+default is there so a login works on day one and new steps such as
+approval render before a customer builds anything; it secures nothing,
+since a customer may replace it (section 5: the receipt proves the
+gesture, not the rendering). Cards need no default, so the cards Zitadel
+publishes for customers are references to copy. The only other UI
 Zitadel owns is its own application, the console, and its own MCP
 server's cards, built on that same contract the way a customer would.
 Section 7 has the packaging.
@@ -314,7 +317,10 @@ customer's MCP server what a card needs and no card:
 - a JSON Schema for each structured result, so a customer's card is
   checked against the contract rather than against our HTML.
 
-Zitadel's own MCP server builds its cards on the same results.
+Zitadel's own MCP server builds its cards on the same results. It has
+no approval card today; its own operations ask through URL elicitation or
+a link (section 6), and an approval status card for it is built in Go
+like its other views if one is wanted.
 
 **LOCKED (2026-12-11): behaviour ships as packages; pixels ship as a
 default only on the issuer's login.** The question was answered once for
@@ -333,8 +339,13 @@ means a renderer on the runner, not a reimplementation of the flow API.
 The reason the login is not B: the approval step (section 5) is a
 user-verifying passkey assertion bound to a nonce, the approval id and
 the context hash, on the issuer. Copied login code made before a step
-existed would dead-end on it, and ADR 081 §13 already keeps flow logic
-out of code the customer owns.
+existed would need a rewrite to pass it; a runner needs a version bump,
+which `doctor` and the security floor already push (ADR 081 §13, ADR 074
+§4 exact pins). ADR 081 §13 also keeps flow logic out of code the
+customer owns. The runner's description of an unknown step must be
+complete enough for a generic rendering of the approval step (the facts,
+the server-written text, approve and decline, the passkey ceremony), so a
+custom renderer that never added an approval screen still works.
 
 **Cards.** Cards are B. A card proves nothing (section 1), so a stale
 copy is cosmetic, not a security problem. Hosts also dictate the look:
@@ -398,6 +409,9 @@ it, so it does not leak the widget's assumptions.
 - Branding docs (`docs/design/branding/`): `templates.md` and ADR 040
   freeze Liquid at the default template; `override-ladder.md` drops
   tier 4 (eject).
+- The freeze is a server change too: branding writes and
+  `applyLoginConfig` refuse a template other than the default, and the
+  `zitadel-login-config` skill stops offering templates.
 
 ### Packaging on the MVP branch (section 7)
 
