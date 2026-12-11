@@ -130,6 +130,12 @@ func (h *handler) get(w http.ResponseWriter, r *http.Request) {
 	if key := r.URL.Query().Get("error"); key != "" && h.texts.knownErrors(key, fieldNames(res.Step)) {
 		res.Step.Error = api.NewOptNilString(key)
 	}
+	// The notice of that submission too: a sign-in the API moved to sign-up
+	// says so once, on the response that moved it, and the step read after
+	// the redirect no longer carries it.
+	if key := r.URL.Query().Get("notice"); key != "" && h.knownNotice(key) {
+		res.Step.Notice = api.NewOptNilString(key)
+	}
 	h.finish(w, r, flow, res, false)
 }
 
@@ -201,7 +207,7 @@ func (h *handler) finish(w http.ResponseWriter, r *http.Request, flow *Flow, res
 	// turn it into a cookie that dies with the browser.
 	if name := h.flowCookieName(res.ID); flow.Cookie != "" && flow.Cookie != browserCookie(r, name) {
 		h.setFlowCookie(w, name, flow.Cookie, flow.CookieMaxAge)
-		h.expireSurplusFlowCookies(w, r, name)
+		h.expireSurplusFlowCookies(w, r, name, h.replacedFlowCookie(r, res.ID))
 	}
 	if to := optURL(res.Step.RedirectURL); to != "" {
 		http.Redirect(w, r, to, http.StatusSeeOther)
@@ -211,6 +217,9 @@ func (h *handler) finish(w http.ResponseWriter, r *http.Request, flow *Flow, res
 		q := url.Values{"flow": {res.ID}}
 		if key, ok := res.Step.Error.Get(); ok {
 			q.Set("error", key)
+		}
+		if key, ok := res.Step.Notice.Get(); ok {
+			q.Set("notice", key)
 		}
 		http.Redirect(w, r, "?"+q.Encode(), http.StatusSeeOther)
 		return
@@ -246,11 +255,11 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	// which anyone could otherwise fill one malformed POST at a time.
 	if e, ok := errors.AsType[*APIError](err); ok && ClientError(err) {
 		h.log.InfoContext(r.Context(), "login: request refused", "err", err, "route", r.Pattern)
-		http.Error(w, h.texts.Errors("", string(e.Code))[0], e.Status)
+		http.Error(w, h.message(string(e.Code), true), e.Status)
 		return
 	}
 	h.log.ErrorContext(r.Context(), "login: request failed", "err", err, "route", r.Pattern)
-	http.Error(w, h.texts.Text("error.sign_in_server.title")+" "+h.texts.Text("error.sign_in_server.body"), http.StatusBadGateway)
+	http.Error(w, h.message("", false), http.StatusBadGateway)
 }
 
 // restart drops the flow the browser holds and sends it to a fresh one.
@@ -280,16 +289,61 @@ const maxFlowCookies = 3
 // so that adding keep leaves it with no more than the cap. A browser sends
 // its cookies oldest first (RFC 6265 §5.4), and re-sealing one keeps its
 // age, so the oldest is the flow that started first.
-func (h *handler) expireSurplusFlowCookies(w http.ResponseWriter, r *http.Request, keep string) {
+func (h *handler) expireSurplusFlowCookies(w http.ResponseWriter, r *http.Request, keep, stale string) {
 	var held []string
 	for _, c := range r.Cookies() {
-		if strings.HasPrefix(c.Name, h.cookiePrefix+flowCookiePrefix) && c.Name != keep {
-			held = append(held, c.Name)
+		if !strings.HasPrefix(c.Name, h.cookiePrefix+flowCookiePrefix) || c.Name == keep {
+			continue
 		}
+		if c.Name == stale {
+			// The flow moved to another id, so the cookie it stood under is
+			// spent: drop it instead of counting it as another live flow.
+			h.setFlowCookie(w, c.Name, "", 0)
+			continue
+		}
+		held = append(held, c.Name)
 	}
 	for _, name := range held[:max(len(held)+1-maxFlowCookies, 0)] {
 		h.setFlowCookie(w, name, "", 0)
 	}
+}
+
+// replacedFlowCookie is the cookie of the flow the request named when the
+// answer stands under another id, as a pivot or a pop leaves it; "" when the
+// flow kept its id.
+func (h *handler) replacedFlowCookie(r *http.Request, id string) string {
+	if was := r.URL.Query().Get("flow"); was != "" && was != id {
+		return h.flowCookieName(was)
+	}
+	return ""
+}
+
+// knownNotice reports whether key is a notice the API could have sent: one
+// the catalogs name. It keeps a URL-borne notice from carrying free text.
+func (h *handler) knownNotice(key string) bool {
+	if !strings.HasPrefix(key, "notice.") {
+		return false
+	}
+	_, ok := h.texts.lookup(key)
+	return ok
+}
+
+// message is the copy for an API error code, which is not a catalog key:
+// `flow.invalid_action` names no sentence. A code the catalogs cannot
+// resolve reads as a generic failure rather than as itself, while the code
+// itself stays in the log. client tells the two generics apart: a refusal
+// the request caused will fail the same way however long the visitor waits,
+// so it is not the one that asks them to.
+func (h *handler) message(code string, client bool) string {
+	if code != "" {
+		if msg := h.texts.Errors("", code)[0]; msg != code {
+			return msg
+		}
+	}
+	if client {
+		return h.texts.Text("error.outcome_unhandled")
+	}
+	return h.texts.Text("error.sign_in_server.title") + " " + h.texts.Text("error.sign_in_server.body")
 }
 
 // setFlowCookie hands the browser its copy of the flow cookie, expiring

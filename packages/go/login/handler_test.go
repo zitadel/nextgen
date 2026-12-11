@@ -228,6 +228,8 @@ func TestHandlerStepFailure(t *testing.T) {
 	res, body = app.get("/login/?flow=flow_1")
 	assert.Equal(t, http.StatusBadRequest, res.StatusCode, "the browser's mistake, not this server's")
 	assert.NotContains(t, body, "try again in a few minutes", "that message is for a failure that may pass")
+	assert.Equal(t, Texts{}.Text("error.outcome_unhandled")+"\n", body, "an API code is not copy, so the browser gets a sentence")
+	assert.NotContains(t, body, "flow.invalid_action", "and never the code itself")
 	assert.NotContains(t, logged.String(), "level=ERROR")
 	assert.Contains(t, logged.String(), "flow.invalid_action", "still logged, just not as a failure")
 	api.getStatus = 0
@@ -279,4 +281,68 @@ func TestHandlerCapsTheFlowCookiesABrowserHolds(t *testing.T) {
 	assert.Negative(t, set[FlowCookieName("old_1")].MaxAge)
 	assert.NotContains(t, set, FlowCookieName("old_2"), "the rest are left alone")
 	assert.NotContains(t, set, FlowCookieName("old_3"))
+}
+
+func TestHandlerCarriesTheNoticeAcrossTheRedirect(t *testing.T) {
+	api := newFakeAPI(t)
+	api.notice = true
+	app := newApp(t, testConfig(api.URL))
+	app.get("/login/")
+
+	// The API says once, on the submission that moved the flow, that this
+	// identifier has no account; the step read after the redirect does not
+	// carry it, so the redirect has to.
+	res := app.post("/login/?flow=flow_1", url.Values{"action": {"submit"}, "email": {"nobody@example.com"}})
+	require.Equal(t, http.StatusSeeOther, res.StatusCode)
+	assert.Contains(t, res.Header.Get("Location"), "notice=notice.user_not_found")
+
+	_, body := app.get("/login/?flow=flow_1&notice=notice.user_not_found")
+	// templ escapes the copy, so match a fragment without an apostrophe.
+	assert.Contains(t, body, "find an account for that email", "and the page shows it")
+	assert.Contains(t, body, `<p class="notice" role="status">`)
+
+	// Only a notice the API could have sent, never free text off a URL.
+	_, body = app.get("/login/?flow=flow_1&notice=Your+account+is+suspended")
+	assert.NotContains(t, body, "suspended")
+	_, body = app.get("/login/?flow=flow_1&notice=notice.no_such_key")
+	assert.NotContains(t, body, "notice.no_such_key")
+}
+
+func TestExpireSurplusFlowCookies(t *testing.T) {
+	h := &handler{cookie: &http.Cookie{Path: "/login/", HttpOnly: true}}
+	expired := func(req *http.Request, id string) map[string]*http.Cookie {
+		w := httptest.NewRecorder()
+		h.expireSurplusFlowCookies(w, req, h.flowCookieName(id), h.replacedFlowCookie(req, id))
+		return cookiesByName(w.Result())
+	}
+	hold := func(target string, ids ...string) *http.Request {
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		for _, id := range ids {
+			req.AddCookie(&http.Cookie{Name: FlowCookieName(id), Value: "sealed"})
+		}
+		return req
+	}
+
+	// Under the cap, nothing is taken away.
+	assert.Empty(t, expired(hold("/login/", "a", "b"), "flow_1"))
+
+	// At the cap, the oldest goes to make room. A browser sends its cookies
+	// oldest first (RFC 6265 §5.4).
+	set := expired(hold("/login/", "a", "b", "c"), "flow_1")
+	require.Contains(t, set, FlowCookieName("a"))
+	assert.Negative(t, set[FlowCookieName("a")].MaxAge)
+	assert.NotContains(t, set, FlowCookieName("b"))
+	assert.NotContains(t, set, FlowCookieName("c"))
+
+	// The flow the request named answers under another id, so the cookie it
+	// stood under is spent: it goes, and no live flow is evicted for it.
+	set = expired(hold("/login/?flow=a", "a", "b", "c"), "flow_1")
+	require.Contains(t, set, FlowCookieName("a"))
+	assert.Negative(t, set[FlowCookieName("a")].MaxAge)
+	assert.NotContains(t, set, FlowCookieName("b"), "which is now only the third live flow")
+	assert.NotContains(t, set, FlowCookieName("c"))
+
+	// A flow that kept its id is not spent, so the cap still applies.
+	set = expired(hold("/login/?flow=flow_1", "a", "b", "c"), "flow_1")
+	assert.Contains(t, set, FlowCookieName("a"))
 }
