@@ -6,6 +6,7 @@ import type { Scaffold } from "@/lib/zitadel";
 import { ZitadelError } from "@/lib/errors";
 import type { ZitadelClient } from "@/lib/backend";
 import { File, type Folder } from "@/lib/folder";
+import { sameLocalServer } from "@/lib/host";
 import { stableStringify } from "@/lib/json";
 
 import { EnvFile } from "./env-file";
@@ -193,7 +194,9 @@ export class Project {
    * The server the project's credential is sent to: `zitadel.json`'s `server`, else the default.
    * Setup records the server beside the credential in `.env.development.local`, which is never
    * committed, so when that file names another server the committed `zitadel.json` is not trusted
-   * with the credential. A project whose file records no server reads as before.
+   * with the credential. `localhost`, `127.0.0.1` and `[::1]` count as one server, and the address
+   * the file records is the one returned: another spelling can reach a different program on this
+   * machine. A project whose file records no server reads as before.
    *
    * @returns The server's origin.
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
@@ -204,7 +207,7 @@ export class Project {
     const file = EnvFile.nameFor("development");
     const text = await File.of(join(this.folder.rootDir, file)).readIfExists();
     const recorded = text === undefined ? undefined : parseEnv(text).ZITADEL_URL || undefined;
-    if (recorded !== undefined && URL.parse(recorded)?.origin !== URL.parse(configured)?.origin) {
+    if (recorded !== undefined && !sameLocalServer(recorded, configured)) {
       throw new ZitadelError(
         "E_VALIDATION",
         `zitadel.json names server ${configured} but ${file} records ${recorded}, so the project's credential is not sent`,
@@ -213,7 +216,7 @@ export class Project {
         },
       );
     }
-    return configured;
+    return recorded?.replace(/\/+$/, "") ?? configured;
   }
 
   /**

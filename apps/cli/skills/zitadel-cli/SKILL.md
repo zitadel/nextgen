@@ -161,13 +161,15 @@ connected to it always reads the ones that match the server.
   `development`. A missing value fails with `E_VALIDATION` naming the variable
   and the files it looked in; the server is never read from `zitadel.json`.
   `doctor` does use `zitadel.json`'s `server` with `.zitadel/secret`, but only
-  when `.env.development.local` records no other `ZITADEL_URL`; otherwise it
-  skips that request. `zitadel env` shows what resolved and where each value
-  came from, and `env list` lists the environments bound in this folder. Another
-  environment is bound by a `.env.<name>.local` that holds its project's
-  `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`; a project
-  that has never had a release refuses sign-in until something is deployed to
-  it (`deploy --env <name>`).
+  when `.env.development.local` records no other `ZITADEL_URL` (`localhost`,
+  `127.0.0.1` and `[::1]` on one port are one server, and the request goes to
+  the address that file records); otherwise it skips that request. `zitadel env`
+  shows what resolved and where each value came from, and `env list` lists the
+  environments bound in this folder. Another environment is bound by a
+  `.env.<name>.local` that holds its project's `ZITADEL_URL`,
+  `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`; a project that has never
+  had a release refuses sign-in until something is deployed to it
+  (`deploy --env <name>`).
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
