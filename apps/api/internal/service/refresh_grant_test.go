@@ -111,6 +111,9 @@ func TestRefreshService_Refresh(t *testing.T) {
 		// wantRotated is whether the grant gets a new current token.
 		wantRotated bool
 		wantScopes  []string
+		// wantNextScopes is what the next token holds, when not what the
+		// fixture's defined scopes leave.
+		wantNextScopes []string
 		// wantAccessScope is the access token's scope claim.
 		wantAccessScope string
 		wantErr         error
@@ -172,6 +175,20 @@ func TestRefreshService_Refresh(t *testing.T) {
 			change: func(_ *refreshFixture, in *service.RefreshInput) { in.Defined = []string{"user.read"} },
 			reach:  stepIssue, wantRotated: true,
 			wantScopes: []string{"user.read", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read",
+		},
+		{
+			// A token sealed before grants became role assignments keeps
+			// that access under the new names, also when it asks for it.
+			name: "scope_renamed",
+			change: func(f *refreshFixture, in *service.RefreshInput) {
+				f.current.Scopes = []string{"user.read", "grant.read", oidc.ScopeOfflineAccess}
+				in.Defined = []string{"user.read", "role_assignment.read"}
+				in.Requested = []string{"grant.read"}
+			},
+			reach: stepIssue, wantRotated: true,
+			wantScopes:      []string{"role_assignment.read", oidc.ScopeOfflineAccess},
+			wantNextScopes:  []string{"user.read", "role_assignment.read", oidc.ScopeOfflineAccess},
+			wantAccessScope: "role_assignment.read",
 		},
 		{
 			// RFC 6749 §6: this answer's access token is narrowed, the
@@ -310,6 +327,9 @@ func TestRefreshService_Refresh(t *testing.T) {
 			want.Scopes = []string{"user.read", "user.write", oidc.ScopeOfflineAccess}
 			if len(input.Defined) == 1 {
 				want.Scopes = []string{"user.read", oidc.ScopeOfflineAccess}
+			}
+			if tt.wantNextScopes != nil {
+				want.Scopes = tt.wantNextScopes
 			}
 			assert.Equal(t, &want, next, "the next token keeps what the grant is for")
 

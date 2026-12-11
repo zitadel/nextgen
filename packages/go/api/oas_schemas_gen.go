@@ -95205,13 +95205,13 @@ func (s *QueryRoleAssignmentsRequestFilterItem) SetOperation(val FilterOperation
 
 type QueryRoleAssignmentsRequestSorting struct {
 	// The field to sort by.
-	Field RoleAssignmentSortingField `json:"field"`
+	Field RoleAssignmentSortField `json:"field"`
 	// The direction to sort by.
 	Direction SortDirection `json:"direction"`
 }
 
 // GetField returns the value of Field.
-func (s *QueryRoleAssignmentsRequestSorting) GetField() RoleAssignmentSortingField {
+func (s *QueryRoleAssignmentsRequestSorting) GetField() RoleAssignmentSortField {
 	return s.Field
 }
 
@@ -95221,7 +95221,7 @@ func (s *QueryRoleAssignmentsRequestSorting) GetDirection() SortDirection {
 }
 
 // SetField sets the value of Field.
-func (s *QueryRoleAssignmentsRequestSorting) SetField(val RoleAssignmentSortingField) {
+func (s *QueryRoleAssignmentsRequestSorting) SetField(val RoleAssignmentSortField) {
 	s.Field = val
 }
 
@@ -103139,31 +103139,31 @@ func (s *RoleAssignmentRole) UnmarshalText(data []byte) error {
 
 // Field to sort role assignments by. Default is `created_at` ascending with `id` as the tiebreaker.
 // Ref: #
-type RoleAssignmentSortingField string
+type RoleAssignmentSortField string
 
 const (
-	RoleAssignmentSortingFieldCreatedAt RoleAssignmentSortingField = "created_at"
-	RoleAssignmentSortingFieldExpiresAt RoleAssignmentSortingField = "expires_at"
-	RoleAssignmentSortingFieldID        RoleAssignmentSortingField = "id"
+	RoleAssignmentSortFieldCreatedAt RoleAssignmentSortField = "created_at"
+	RoleAssignmentSortFieldExpiresAt RoleAssignmentSortField = "expires_at"
+	RoleAssignmentSortFieldID        RoleAssignmentSortField = "id"
 )
 
-// AllValues returns all RoleAssignmentSortingField values.
-func (RoleAssignmentSortingField) AllValues() []RoleAssignmentSortingField {
-	return []RoleAssignmentSortingField{
-		RoleAssignmentSortingFieldCreatedAt,
-		RoleAssignmentSortingFieldExpiresAt,
-		RoleAssignmentSortingFieldID,
+// AllValues returns all RoleAssignmentSortField values.
+func (RoleAssignmentSortField) AllValues() []RoleAssignmentSortField {
+	return []RoleAssignmentSortField{
+		RoleAssignmentSortFieldCreatedAt,
+		RoleAssignmentSortFieldExpiresAt,
+		RoleAssignmentSortFieldID,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s RoleAssignmentSortingField) MarshalText() ([]byte, error) {
+func (s RoleAssignmentSortField) MarshalText() ([]byte, error) {
 	switch s {
-	case RoleAssignmentSortingFieldCreatedAt:
+	case RoleAssignmentSortFieldCreatedAt:
 		return []byte(s), nil
-	case RoleAssignmentSortingFieldExpiresAt:
+	case RoleAssignmentSortFieldExpiresAt:
 		return []byte(s), nil
-	case RoleAssignmentSortingFieldID:
+	case RoleAssignmentSortFieldID:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -103171,16 +103171,16 @@ func (s RoleAssignmentSortingField) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *RoleAssignmentSortingField) UnmarshalText(data []byte) error {
-	switch RoleAssignmentSortingField(data) {
-	case RoleAssignmentSortingFieldCreatedAt:
-		*s = RoleAssignmentSortingFieldCreatedAt
+func (s *RoleAssignmentSortField) UnmarshalText(data []byte) error {
+	switch RoleAssignmentSortField(data) {
+	case RoleAssignmentSortFieldCreatedAt:
+		*s = RoleAssignmentSortFieldCreatedAt
 		return nil
-	case RoleAssignmentSortingFieldExpiresAt:
-		*s = RoleAssignmentSortingFieldExpiresAt
+	case RoleAssignmentSortFieldExpiresAt:
+		*s = RoleAssignmentSortFieldExpiresAt
 		return nil
-	case RoleAssignmentSortingFieldID:
-		*s = RoleAssignmentSortingFieldID
+	case RoleAssignmentSortFieldID:
+		*s = RoleAssignmentSortFieldID
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

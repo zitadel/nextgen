@@ -21776,7 +21776,7 @@ func (s RoleAssignmentRole) Validate() error {
 	}
 }
 
-func (s RoleAssignmentSortingField) Validate() error {
+func (s RoleAssignmentSortField) Validate() error {
 	switch s {
 	case "created_at":
 		return nil

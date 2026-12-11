@@ -4,11 +4,12 @@
 -- role_assignment.create, .read and .delete. Stored events and the scopes
 -- that personal access tokens, project secrets, consents, delegations and
 -- pending sign-ins hold follow, so each keeps the access it was given. An
--- issued access token and a refresh token are held by their client, out of
--- reach here: the access token is refused on role assignments until it
--- expires, the refresh loses the old scopes, and that client signs in again. Other
--- events keep what happened as it was recorded (scopes in auth.token.issued,
--- operation ids in request.api).
+-- issued access token is held by its client, out of reach here, and is
+-- refused on role assignments until it expires; a refresh token is renamed
+-- when it is used (service.currentScopeNames). An event written after this
+-- ran, by a deployment still on the old code, reads under the new names
+-- (events.MarshalWire). Other events keep what happened as it was recorded
+-- (scopes in auth.token.issued, operation ids in request.api).
 UPDATE zitadel_nextgen.events
 SET event_type = CASE event_type
     WHEN 'authz.granted' THEN 'role_assignment.created'

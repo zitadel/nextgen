@@ -163460,44 +163460,44 @@ func (s *RoleAssignmentRole) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes RoleAssignmentSortingField as json.
-func (s RoleAssignmentSortingField) Encode(e *jx.Encoder) {
+// Encode encodes RoleAssignmentSortField as json.
+func (s RoleAssignmentSortField) Encode(e *jx.Encoder) {
 	e.Str(string(s))
 }
 
-// Decode decodes RoleAssignmentSortingField from json.
-func (s *RoleAssignmentSortingField) Decode(d *jx.Decoder) error {
+// Decode decodes RoleAssignmentSortField from json.
+func (s *RoleAssignmentSortField) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode RoleAssignmentSortingField to nil")
+		return errors.New("invalid: unable to decode RoleAssignmentSortField to nil")
 	}
 	v, err := d.StrBytes()
 	if err != nil {
 		return err
 	}
 	// Try to use constant string.
-	switch RoleAssignmentSortingField(v) {
-	case RoleAssignmentSortingFieldCreatedAt:
-		*s = RoleAssignmentSortingFieldCreatedAt
-	case RoleAssignmentSortingFieldExpiresAt:
-		*s = RoleAssignmentSortingFieldExpiresAt
-	case RoleAssignmentSortingFieldID:
-		*s = RoleAssignmentSortingFieldID
+	switch RoleAssignmentSortField(v) {
+	case RoleAssignmentSortFieldCreatedAt:
+		*s = RoleAssignmentSortFieldCreatedAt
+	case RoleAssignmentSortFieldExpiresAt:
+		*s = RoleAssignmentSortFieldExpiresAt
+	case RoleAssignmentSortFieldID:
+		*s = RoleAssignmentSortFieldID
 	default:
-		*s = RoleAssignmentSortingField(v)
+		*s = RoleAssignmentSortField(v)
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s RoleAssignmentSortingField) MarshalJSON() ([]byte, error) {
+func (s RoleAssignmentSortField) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *RoleAssignmentSortingField) UnmarshalJSON(data []byte) error {
+func (s *RoleAssignmentSortField) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

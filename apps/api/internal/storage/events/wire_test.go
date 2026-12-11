@@ -61,3 +61,46 @@ func TestMarshalWire_PolicyEventStoredWithOperation(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &got))
 	assert.Equal(t, map[string]any{"policy": "sign_up", "revision_id": "rev_1", "config": map[string]any{}}, got.Payload)
 }
+
+func TestMarshalWire_GrantEventStoredBeforeRoleAssignments(t *testing.T) {
+	t.Parallel()
+	for stored, want := range map[domain.EventType]string{
+		"authz.granted": "role_assignment.created",
+		"authz.revoked": "role_assignment.deleted",
+	} {
+		raw, err := events.MarshalWire(&domain.Event{
+			ID:        "evt_1",
+			ProjectID: "proj_1",
+			EventType: stored,
+			Category:  domain.EventCategoryEntity,
+			Payload:   json.RawMessage(`{"relation":"admin","user_id":"user_1"}`),
+		})
+		require.NoError(t, err)
+
+		var got struct {
+			EventType string         `json:"event_type"`
+			Payload   map[string]any `json:"payload"`
+		}
+		require.NoError(t, json.Unmarshal(raw, &got))
+		assert.Equal(t, want, got.EventType)
+		assert.Equal(t, map[string]any{"role": "admin", "user_id": "user_1"}, got.Payload)
+	}
+}
+
+func TestMarshalWire_InvitationStoredWithRelation(t *testing.T) {
+	t.Parallel()
+	raw, err := events.MarshalWire(&domain.Event{
+		ID:        "evt_1",
+		ProjectID: "proj_1",
+		EventType: domain.EventTypeInvitationCreated,
+		Category:  domain.EventCategoryEntity,
+		Payload:   json.RawMessage(`{"type":"project_member","project_member":{"relation":"viewer"}}`),
+	})
+	require.NoError(t, err)
+
+	var got struct {
+		Payload map[string]any `json:"payload"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &got))
+	assert.Equal(t, map[string]any{"type": "project_member", "project_member": map[string]any{"role": "viewer"}}, got.Payload)
+}

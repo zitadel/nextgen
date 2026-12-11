@@ -232,18 +232,21 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 		}
 		// The grant keeps the scopes its API still defines, and this answer
 		// those of them the caller asks for.
-		granted := slices.DeleteFunc(slices.Clone(token.Scopes), func(scope string) bool {
+		// A scope the API renamed is held under its new name, so a grant
+		// sealed before the rename keeps the access it was given.
+		granted := slices.DeleteFunc(currentScopeNames(token.Scopes), func(scope string) bool {
 			return scope != oidc.ScopeOfflineAccess && !slices.Contains(input.Defined, scope)
 		})
 		answered := granted
-		if len(input.Requested) > 0 {
-			for _, scope := range input.Requested {
+		requested := currentScopeNames(input.Requested)
+		if len(requested) > 0 {
+			for _, scope := range requested {
 				if !slices.Contains(granted, scope) {
 					return IssuedTokens{}, domain.ErrRefreshScopeNotGranted(), nil
 				}
 			}
 			answered = slices.DeleteFunc(slices.Clone(granted), func(scope string) bool {
-				return scope != oidc.ScopeOfflineAccess && !slices.Contains(input.Requested, scope)
+				return scope != oidc.ScopeOfflineAccess && !slices.Contains(requested, scope)
 			})
 		}
 		next := *token
@@ -463,4 +466,28 @@ func activeUser(ctx context.Context, stmts AllStatements, projectID, userID stri
 		return nil, err
 	}
 	return user, nil
+}
+
+// renamedScopes maps a scope the API once defined to the name it has now:
+// grants became role assignments (ADR 099). A refresh token is sealed and
+// held by its client, so the rename reaches it only here.
+var renamedScopes = map[string]string{
+	"grant.create": "role_assignment.create",
+	"grant.read":   "role_assignment.read",
+	"grant.delete": "role_assignment.delete",
+}
+
+// currentScopeNames is scopes under the names the API has now, in order and
+// without duplicates.
+func currentScopeNames(scopes []string) []string {
+	current := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		if renamed, ok := renamedScopes[scope]; ok {
+			scope = renamed
+		}
+		if !slices.Contains(current, scope) {
+			current = append(current, scope)
+		}
+	}
+	return current
 }

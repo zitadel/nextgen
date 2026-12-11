@@ -27,7 +27,7 @@ properties:
       - direction
     properties:
       field:
-        $ref: role-assignment-sorting-field.yaml
+        $ref: role-assignment-sort-field.yaml
         description: The field to sort by.
       direction:
         $ref: ../../../components/schemas/sort-direction.yaml

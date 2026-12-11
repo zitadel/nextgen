@@ -26580,7 +26580,7 @@
           "principal"
         ]
       },
-      "role-assignment-sorting-field": {
+      "role-assignment-sort-field": {
         "type": "string",
         "description": "Field to sort role assignments by. Default is `created_at` ascending with `id` as\nthe tiebreaker.\n",
         "enum": [
@@ -26634,7 +26634,7 @@
             ],
             "properties": {
               "field": {
-                "$ref": "#/components/schemas/role-assignment-sorting-field",
+                "$ref": "#/components/schemas/role-assignment-sort-field",
                 "description": "The field to sort by."
               },
               "direction": {
