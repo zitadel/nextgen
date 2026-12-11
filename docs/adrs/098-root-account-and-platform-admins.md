@@ -20,6 +20,8 @@
 > [ADR 095](095-personal-access-tokens.md),
 > [ADR 097](097-authentication-requirements.md)
 
+> **Amendment (2026-12-11, proposed):** [ADR 099](099-roles-at-every-level.md): a deployment without a root account has no platform admins and nobody stands in for one (§4).
+
 ## Context
 
 Three facts on main (f54bf368) shape this decision.
