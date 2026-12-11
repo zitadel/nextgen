@@ -183,6 +183,26 @@ export const SECRET_FILE =
   /(^|\/)(\.env(?!\.example$)[^/]*|\.zitadel\/(secret[^/]*|local(\/.*)?))$/i;
 
 /**
+ * A name Windows can open another file under: a trailing dot or space, a `:` stream, or a short
+ * name such as `ENV~1.LOC`, which {@link SECRET_FILE} would not recognise. The same rule as
+ * `Folder.isWindowsAlias`, written again because this library imports nothing outside itself.
+ */
+export const WINDOWS_ALIAS = /[. ]$|:|^(?=[^.]{1,8}(\.|$))[^.~]{1,6}~\d{1,6}(\.[^.]{0,3})?$/;
+
+/**
+ * The failure for a `$file` reference with a name Windows can read as another file.
+ *
+ * @param ref - The reference as written.
+ * @returns The error to throw.
+ */
+export function aliasReference(ref: string): ConfigError {
+  return new ConfigError(
+    `$file ${JSON.stringify(ref)} has a name Windows can read as another file`,
+    { hint: "Use the file's full name, with no trailing dot or space and no `:`." },
+  );
+}
+
+/**
  * The failure for a `$file` reference that names a secret file.
  *
  * @param ref - The reference as written.

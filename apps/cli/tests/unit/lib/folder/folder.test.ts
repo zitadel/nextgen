@@ -58,12 +58,17 @@ describe("Folder", () => {
       expect(Folder.isWindowsAlias(name)).toBe(true);
     });
 
-    it.for([".zitadel", "secret", ".env.local", "my file.json", "notes~", "a~b.json"])(
-      "says %j is only itself",
-      (name) => {
-        expect(Folder.isWindowsAlias(name)).toBe(false);
-      },
-    );
+    it.for([
+      ".zitadel",
+      "secret",
+      ".env.local",
+      "my file.json",
+      "notes~",
+      "a~b.json",
+      "report~202601.md",
+    ])("says %j is only itself", (name) => {
+      expect(Folder.isWindowsAlias(name)).toBe(false);
+    });
   });
 
   describe("readIfExists", () => {

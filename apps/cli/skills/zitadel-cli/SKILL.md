@@ -674,7 +674,8 @@ Each invocation prints one JSON object:
   `*.test.json` test files, and any file a branding descriptor's `$file`
   inlines. A `$file` that names a secret file (`.env*` other than
   `.env.example`, `.zitadel/secret` or anything under `.zitadel/local/`) is
-  refused as `E_VALIDATION`. Review it before you deploy. `files` is `[]` when nothing changed
+  refused as `E_VALIDATION`, and so on Windows is one with a name Windows can
+  read as another file, such as `ENV~1.LOC`. Review it before you deploy. `files` is `[]` when nothing changed
   and `null` when there is nothing to diff against, with `diff.note` saying
   why. The diff is against the commit the live release recorded, not against
   what the server holds. A deploy from uncommitted `.zitadel/` changes records an

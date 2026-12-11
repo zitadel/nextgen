@@ -815,7 +815,7 @@ export class Folder {
    * @returns Whether the name can stand for another one on Windows.
    */
   static isWindowsAlias(name: string): boolean {
-    return /[. ]$|:|^[^.~]{1,6}~\d{1,6}(\.[^.]{0,3})?$/.test(name);
+    return /[. ]$|:|^(?=[^.]{1,8}(\.|$))[^.~]{1,6}~\d{1,6}(\.[^.]{0,3})?$/.test(name);
   }
 
   /**
