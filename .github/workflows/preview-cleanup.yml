@@ -55,7 +55,11 @@ jobs:
       # `postgres` owns (docs/runbooks/cloud.md, "Database"). Never
       # production's: the launcher refuses a database that holds the
       # server's schema, which production's does.
-      CLOUD_MIGRATOR_DATABASE_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
+      PREVIEW_URL: ${{ secrets.CLOUD_PREVIEW_MIGRATOR_DATABASE_URL }}
+      # The same for the cells' preview servers, where they exist; an unset
+      # secret is skipped.
+      PREVIEW_EU1_URL: ${{ secrets.CLOUD_PREVIEW_EU1_MIGRATOR_DATABASE_URL }}
+      PREVIEW_US1_URL: ${{ secrets.CLOUD_PREVIEW_US1_MIGRATOR_DATABASE_URL }}
     steps:
       # On a closed pull request the default branch's launcher, never the
       # pull request's code; otherwise the commit the run is for.
@@ -73,11 +77,14 @@ jobs:
 
       # The console stays out of the build, as in build-launcher.sh: its
       # embed directory is empty in a checkout.
-      - name: Drop the closed pull request's preview database
+      - name: Build the launcher
+        run: go -C apps/api build -tags noconsole -o "$RUNNER_TEMP/launcher" ./cmd/cloud-launcher
+
+      - name: Drop the closed pull request's preview databases
         if: github.event_name == 'pull_request'
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: go -C apps/api run -tags noconsole ./cmd/cloud-launcher drop-preview -- "$BRANCH"
+        run: .github/scripts/preview-cleanup-each-server.sh drop-preview -- "$BRANCH"
 
       # Forks' branch names too: keeping a database too long is the safe
       # mistake. A failed listing fails the step; the launcher refuses an
@@ -101,5 +108,5 @@ jobs:
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.drop && '--dry-run' || '' }}
         run: >-
-          go -C apps/api run -tags noconsole ./cmd/cloud-launcher drop-preview $DRY_RUN
+          .github/scripts/preview-cleanup-each-server.sh drop-preview $DRY_RUN
           --idle-days 30 --open-branches "$RUNNER_TEMP/open-branches" --closed-idle-days 3

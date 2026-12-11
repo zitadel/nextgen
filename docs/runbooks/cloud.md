@@ -193,7 +193,11 @@ migrates through, because migrations hold a session advisory lock.
     production's: the launcher refuses a URL whose database holds the
     server's schema, as production's does. Set it with `gh secret set
     CLOUD_PREVIEW_MIGRATOR_DATABASE_URL --repo zitadel/nextgen`, which
-    prompts for the value.
+    prompts for the value. The cells' preview servers `preview-eu1` and
+    `preview-us1`, where they exist, take the same kind of URL as
+    `CLOUD_PREVIEW_EU1_MIGRATOR_DATABASE_URL` and
+    `CLOUD_PREVIEW_US1_MIGRATOR_DATABASE_URL`; the workflow sweeps every
+    server whose secret is set.
   - **Ownership:** only a database's owner, or a role that inherits it, may
     drop it. The launcher creates preview databases as `postgres`, so any
     role inheriting `postgres` can. One the builds' role created as itself,
