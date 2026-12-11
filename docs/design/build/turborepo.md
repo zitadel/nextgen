@@ -218,10 +218,12 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   console/dist/**`). Framework caches are excluded (`!.next/cache/**`).
 - `cache: false` for anything that is not a pure function of its inputs: the
   journey run by hand (`journey`), the
-  deployment lanes, the database lanes, `install-browsers`, `pack`, the
-  server binaries (the local one stamps Git HEAD and branch, the platform
-  ones the release version and the commit), generation, `//#check-go-work`
-  (its answer depends on every module's imports), and dev servers. Their
+  deployment lanes, the postgres lane (the SQLite lane is cached:
+  [`apps/server/turbo.json`](../../../apps/server/turbo.json) says why),
+  `install-browsers`, `pack`, the server binaries (the local one stamps Git
+  HEAD and branch, the platform ones the release version and the commit),
+  generation, `//#check-go-work` (its answer depends on every module's
+  imports), and dev servers. Their
   inputs still decide when they count as affected, which gates the CI lanes.
 - The console and demo lanes, the CI journeys (`journey:<id>`) and
   `@zitadel/testing#test:integration` are cached: they boot servers and
