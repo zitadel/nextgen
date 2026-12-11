@@ -142,9 +142,6 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE",
 		"NEXTGEN_INSTRUMENTATION_SERVICE_NAME",
 		"NEXTGEN_INSTRUMENTATION_SERVICE_VERSION",
-		"NEXTGEN_INSTRUMENTATION_SENTRY_DSN",
-		"NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT",
-		"SENTRY_DSN",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION",
 		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE",
 		"NEXTGEN_OAUTH_CLIENT_DOCUMENT_HOSTS",
@@ -1046,49 +1043,6 @@ func TestPrepareServerExportsOnlyToANamedEndpoint(t *testing.T) {
 		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), "no vendor key picks a backend")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "the log drain carries error lines without an exporter")
-	})
-}
-
-func TestPrepareServerReportsErrorsToSentryWithADSN(t *testing.T) {
-	prepare := func(t *testing.T, env ...string) {
-		t.Helper()
-		setLauncherEnv(t, t.TempDir())
-		t.Setenv("VERCEL_ENV", "preview")
-		t.Setenv("VERCEL_GIT_COMMIT_REF", branch)
-		t.Setenv("CLOUD_DATABASE_URL", pooledURL)
-		t.Setenv("PORT", "34567")
-		for i := 0; i+1 < len(env); i += 2 {
-			t.Setenv(env[i], env[i+1])
-		}
-		_, err := prepareServer(nil)
-		require.NoError(t, err)
-	}
-	const dsn = "https://key@o1.ingest.example.com/2"
-
-	t.Run("without", func(t *testing.T) {
-		prepare(t)
-		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SENTRY_DSN"))
-		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT"))
-	})
-	t.Run("with", func(t *testing.T) {
-		buildCommit = func() string { return "0123456789abcdef0123456789abcdef01234567" }
-		t.Cleanup(func() { buildCommit = build.Commit })
-		prepare(t, "SENTRY_DSN", dsn)
-		assert.Equal(t, dsn, os.Getenv("NEXTGEN_INSTRUMENTATION_SENTRY_DSN"))
-		assert.Equal(t, "preview", os.Getenv("NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT"))
-		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
-		assert.Equal(t, "0123456789ab", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"), "the issue names the commit its trace names")
-		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"), "a DSN exports no spans")
-	})
-	t.Run("settings of its own win", func(t *testing.T) {
-		prepare(t, "SENTRY_DSN", dsn, "NEXTGEN_INSTRUMENTATION_SENTRY_DSN", "https://other@o1.ingest.example.com/3", "NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT", "staging")
-		assert.Equal(t, "https://other@o1.ingest.example.com/3", os.Getenv("NEXTGEN_INSTRUMENTATION_SENTRY_DSN"))
-		assert.Equal(t, "staging", os.Getenv("NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT"))
-	})
-	t.Run("a local run names no environment", func(t *testing.T) {
-		prepare(t, "SENTRY_DSN", dsn, "VERCEL_ENV", "", "CLOUD_DATABASE_URL", "")
-		assert.Equal(t, dsn, os.Getenv("NEXTGEN_INSTRUMENTATION_SENTRY_DSN"))
-		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT"))
 	})
 }
 

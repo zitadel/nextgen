@@ -895,28 +895,6 @@ func prepareServer(extra []string) ([]string, error) {
 			}
 		}
 	}
-	// SENTRY_DSN, a Sentry project's client key, turns each Error line (a
-	// server fault or a panic) into a Sentry issue as well
-	// (internal/instrumentation/zsentry). It names the same service and
-	// version as the spans, so the issue and the trace it links to agree, and
-	// the deployment's environment.
-	if dsn := os.Getenv("SENTRY_DSN"); dsn != "" {
-		defaults := map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SENTRY_DSN":   dsn,
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME": "zitadel.server",
-		}
-		if commit := buildCommit(); build.Stamped(commit) {
-			defaults["NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"] = shortCommit(commit)
-		}
-		if deployed(r.env) {
-			defaults["NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT"] = r.env
-		}
-		for key, value := range defaults {
-			if err := setDefault(key, value); err != nil {
-				return nil, err
-			}
-		}
-	}
 	// An error line carries the stack where its error was raised, so the
 	// backend groups errors by code location and links each frame to the
 	// commit on GitHub. On Vercel the log drain carries the lines whatever the

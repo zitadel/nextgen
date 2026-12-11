@@ -330,34 +330,6 @@ instrumentation:
       stack_trace: true
 ```
 
-### Error reporting to Sentry
-
-| Key                                      | Env                                              | Default | Description                                          |
-| ---------------------------------------- | ------------------------------------------------ | ------- | ---------------------------------------------------- |
-| `instrumentation.sentry.dsn`             | `NEXTGEN_INSTRUMENTATION_SENTRY_DSN`             | unset   | Sentry project that every `error` line goes to       |
-| `instrumentation.sentry.environment`     | `NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT`     | unset   | Environment the events name (`production`, ...)      |
-| `instrumentation.sentry.metric_interval` | `NEXTGEN_INSTRUMENTATION_SENTRY_METRIC_INTERVAL` | `10s`   | How often metric points go to Sentry; `0` sends none |
-
-With a DSN, each `error` log line (a server fault or a panic) also becomes a
-Sentry event, which Sentry groups into issues. The event carries what the line
-carries: the error's code and message down its cause chain, the stack it was
-raised with (turn on `errors.stack_trace`, or Sentry groups by message only),
-the line's other attributes after `log.mask`, and the trace and span the line
-was written in. Its release is `instrumentation.service_version`. Spans and
-logs are not sent this way; export them over OTLP, which Sentry also accepts
-for traces and logs.
-
-Sentry takes no OTLP metrics, so with a DSN and no metric exporter
-(`instrumentation.metric.exporter`) the server sends the points of the
-instruments under [Metrics](#metrics) to Sentry Metrics through its SDK,
-every `metric_interval`: a counter as the count it added since the last
-export, an up-down counter or gauge as its current value, and a histogram as
-one distribution sample per value at the middle of the value's bucket (at
-most 20 per series and export; past that the buckets are scaled down). One
-export sends at most 900 points, what the SDK buffers. The attributes are the
-ones the views keep, and `instrumentation.metric.drop` applies too. With a
-metric exporter set, the metrics go there instead, and Sentry gets none.
-
 ## Tracing
 
 | YAML key                                        | Environment                                             | Default | Description                                    |
@@ -437,9 +409,8 @@ instrumentation:
 
 - `exporter.type`: `none`, `stdout`, `stderr`, `grpc`, `http`, `google` (set
   `exporter.google_project_id`), `prometheus`, `auto`.
-- Metrics are exported only when an exporter type is set and is not `none`,
-  or a Sentry DSN sends them to Sentry ([Error reporting to
-  Sentry](#error-reporting-to-sentry)). Without either, nothing is recorded: every instrument reports itself disabled,
+- Metrics are exported only when an exporter type is set and is not `none`.
+  Without one, nothing is recorded: every instrument reports itself disabled,
   and the code that would measure a statement skips the work. With one, every
   statement pays the stack walk that names it, a clock read and a histogram
   record, on every request, whether tracing samples it or not.

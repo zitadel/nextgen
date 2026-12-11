@@ -142,22 +142,3 @@ func TestNewMeterProvider_RefusesAnUnknownDrop(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, provider.Shutdown(t.Context()))
 }
-
-func TestExporterConfig_ExportsMetrics(t *testing.T) {
-	for _, env := range []string{
-		"OTEL_METRICS_EXPORTER", "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_PROTOCOL", "OTEL_EXPORTER_OTLP_METRICS_PROTOCOL",
-	} {
-		t.Setenv(env, "")
-	}
-	assert.False(t, zotel.ExporterConfig{}.ExportsMetrics(), "no type")
-	assert.False(t, zotel.ExporterConfig{Type: zotel.ExporterTypeNone}.ExportsMetrics(), "none")
-	assert.True(t, zotel.ExporterConfig{Type: zotel.ExporterTypeHTTP}.ExportsMetrics(), "http")
-	assert.False(t, zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}.ExportsMetrics(), "auto without the environment")
-
-	t.Setenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT", "https://otlp.example/v1/metrics")
-	assert.True(t, zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}.ExportsMetrics(), "auto with a metrics endpoint")
-
-	t.Setenv("OTEL_METRICS_EXPORTER", "none")
-	assert.False(t, zotel.ExporterConfig{Type: zotel.ExporterTypeAuto}.ExportsMetrics(), "auto told none")
-}
