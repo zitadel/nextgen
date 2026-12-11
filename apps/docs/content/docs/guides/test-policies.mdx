@@ -76,6 +76,54 @@ password  (.zitadel/policies/password.json)
 - `policy test password` runs only the cases of the password policy.
 - `--json` returns the results as one envelope, for CI.
 
+## Test the authentication policy
+
+A case in `.zitadel/policies/authentication.test.json` has no `input`. It names the `operation` (`auth.attempt.hand_off`, `token.refresh` or `session.read`) and states the checks the user completed in `facts.completed_factors`, in the form an attempt returns them. With `"mfa_enabled": true` in `authentication.json`, a password alone is refused and a passkey with user verification is allowed:
+
+```json
+{
+  "$schema": "../meta/policy-test.json",
+  "policy": "authentication",
+  "cases": [
+    {
+      "name": "password only",
+      "operation": "auth.attempt.hand_off",
+      "facts": {
+        "completed_factors": [
+          { "method": "password", "verified_at": "2026-04-28T15:32:00Z" }
+        ]
+      },
+      "expect": { "allowed": false, "violations": ["mfa"] }
+    },
+    {
+      "name": "passkey with user verification",
+      "operation": "auth.attempt.hand_off",
+      "facts": {
+        "completed_factors": [
+          {
+            "method": "passkey",
+            "verified_at": "2026-04-28T15:32:00Z",
+            "payload": {
+              "method": "passkey",
+              "credential_id": "Y3JlZGVudGlhbDE",
+              "user_verified": true
+            }
+          }
+        ]
+      },
+      "expect": { "allowed": true }
+    }
+  ]
+}
+```
+
+- The checks must prove two factor types. A password is one type and a passkey is the other. A passkey with `"user_verified": true` counts as both.
+- The `identifier` and `sso` checks count as no factor type. A passkey that is enrolled during the sign-in is stated as a `passkey` check.
+- A `passkey` check needs its `payload`. A `payload` names the same `method` as its check. Every check needs `verified_at`, which the rule does not read.
+- A refusal has the violation `mfa` and no `code`.
+
+No sign-in evaluates the policy yet, so the test shows what the policy will decide.
+
 ## Test a release
 
 `policy test --release <id>` runs the same cases against the policies a release pins, instead of your local files. The ID comes from `zitadel release create` or `zitadel deployment list`.

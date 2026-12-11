@@ -8,6 +8,7 @@ export { Policy } from "@/lib/zitadel/resources/policies/policy";
 export { SignupPolicy } from "@/lib/zitadel/resources/policies/signup";
 export { PolicyTest } from "@/lib/zitadel/resources/policies/suite";
 export {
+  AUTHENTICATION_POLICY_NAME,
   CLIENT_ADMISSION_POLICY_NAME,
   PASSWORD_POLICY_NAME,
   POLICY_FILE_SUFFIX,
