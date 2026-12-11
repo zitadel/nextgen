@@ -25,6 +25,8 @@ const (
 	// database write lock is already held from BEGIN and a second revise waits
 	// for the first to commit. The select only reports an unknown connection.
 	lockIDPConnectionStmt = `SELECT id FROM idp_connections WHERE project_id = ? AND id = ?`
+	// SQLite holds the write lock from BEGIN IMMEDIATE: a read is enough.
+	shareIDPConnectionStmt = lockIDPConnectionStmt
 
 	// One row per revision, carrying its connection's identity. The last column
 	// is the revision's created_at, which reads serve as UpdatedAt.
@@ -120,6 +122,12 @@ func (s idpConnectionStatements) ReviseIDPConnection(ctx context.Context, entity
 func (s idpConnectionStatements) LockIDPConnection(ctx context.Context, projectID, id string) error {
 	var locked string
 	return wrapError(s.client.QueryRow(ctx, lockIDPConnectionStmt, projectID, id).Scan(&locked))
+}
+
+// ShareIDPConnection implements [service.IDPConnectionStatements].
+func (s idpConnectionStatements) ShareIDPConnection(ctx context.Context, projectID, id string) error {
+	var locked string
+	return wrapError(s.client.QueryRow(ctx, shareIDPConnectionStmt, projectID, id).Scan(&locked))
 }
 
 // GetIDPConnection implements [service.IDPConnectionStatements].

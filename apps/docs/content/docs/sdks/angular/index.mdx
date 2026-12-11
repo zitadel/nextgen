@@ -11,19 +11,19 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 The Angular SDK (`@zitadel/sdk-angular`) is the single-page-app wrapper for the shared Zitadel login and logout components, exposed as standalone components. It provides the `zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session` tags.
 
 <Callout title="SPA proxy requirement" type="warn">
-  An Angular single-page app has no server of its own. In development, the CLI writes a dev-server proxy config (`proxy.conf.cjs`) instead of Vite middleware. Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
+  An Angular single-page app has no server of its own. In development, a dev-server proxy config (`proxy.conf.cjs`) forwards `/__nextgen/*` ([Local development](#local-development)). Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
 </Callout>
 
 ## Prerequisites
 
 - Node.js 24 or newer. Run `node --version` to check.
 - Angular 19 or newer. To create a new Angular app, use a Node version the Angular CLI accepts ([Node versions](/docs/get-started/quickstart#node-versions)).
-- A Zitadel project from `zitadel setup`. Start the local runtime with `npx @zitadel/cli@latest start`, then run `npx @zitadel/cli@latest setup --server local` in your app's directory. See the [Quickstart](/docs/get-started/quickstart#scaffold-the-app-with-sign-in), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
-- The project ID, the publishable key and the server URL. Setup writes them to `.env.local` as `ZITADEL_PROJECT_ID`, `ZITADEL_PUBLISHABLE_KEY` and `ZITADEL_URL`. The launcher stops with an error when `ZITADEL_PUBLISHABLE_KEY` is missing, and the dev proxy when `ZITADEL_URL` is.
+- A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:4200`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
+- The project ID, the publishable key and the server URL. `project create` writes them to `.env.local` as `ZITADEL_PROJECT_ID`, `ZITADEL_PUBLISHABLE_KEY` and `ZITADEL_URL`. The launcher stops with an error when `ZITADEL_PUBLISHABLE_KEY` is missing, and the dev proxy when `ZITADEL_URL` is.
 
 ## Install the SDK
 
-Setup installs the SDK. To add it yourself, run:
+Add the SDK to your app:
 
 <Tabs groupId="package-manager" items={["pnpm", "npm", "yarn"]}>
   <Tab>
@@ -45,45 +45,88 @@ Setup installs the SDK. To add it yourself, run:
 
 ## Wire the SDK into your app
 
-<Tabs items={["CLI generated", "Manual"]}>
-  <Tab>
-    The CLI writes the root component (`src/app/app.ts`), adds auth routes and a proxy config, wires `angular.json`, adds environment files, and installs the SDK. The component names no project: it imports `ZITADEL_PROJECT_ID` from `src/app/zitadel-project.ts`, which setup writes once and `zitadel-ng.cjs` rewrites from the environment or `.env.local` before it runs the Angular CLI. Git ignores that file. Setup runs every plain `ng serve`, `ng build` or `ng test` script through `zitadel-ng.cjs`; a script in another form stays on `ng`.
+Configure Zitadel once and pass the handle to the standalone component. `./zitadel-project` is the module the script in [Local development](#local-development) writes from `.env.local`:
 
-    <Files>
-      <File name="src/app/app.ts" />
-      <File name="src/app/app.html" />
-      <File name="src/app/app.routes.ts" />
-      <File name="proxy.conf.cjs" />
-      <File name="zitadel-ng.cjs" />
-      <File name="src/app/zitadel-project.ts" />
-      <File name="angular.json" />
-      <File name=".env.local" />
-      <File name=".env.example" />
-      <File name="package.json" />
-    </Files>
+```ts
+import { Component } from "@angular/core";
+import { ZitadelLogin, configureZitadel } from "@zitadel/sdk-angular";
+import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from "./zitadel-project";
 
-    Every setup also writes `zitadel.json` and the `.zitadel/` folder, adds its entries to `.gitignore`, and adds managed sections to `AGENTS.md` and `README.md`, and configures an AI agent in `.mcp.json` ([Connect an AI agent](/docs/guides/connect-an-agent)).
-  </Tab>
-  <Tab>
-    Configure Zitadel once and pass the handle to the standalone component. Replace `proj_123` with your project ID, which setup writes to `.env.local` as `ZITADEL_PROJECT_ID`:
+const project = configureZitadel({
+  projectId: ZITADEL_PROJECT_ID,
+  publishableKey: ZITADEL_PUBLISHABLE_KEY,
+  proxyPath: "/__nextgen",
+});
 
-    ```ts
-    import { Component } from "@angular/core";
-    import { ZitadelLogin, configureZitadel } from "@zitadel/sdk-angular";
+@Component({
+  standalone: true,
+  imports: [ZitadelLogin],
+  template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
+})
+export class LoginPage {
+  project = project;
+}
+```
 
-    const project = configureZitadel({ projectId: "proj_123", proxyPath: "/__nextgen" });
+## Local development
 
-    @Component({
-      standalone: true,
-      imports: [ZitadelLogin],
-      template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
-    })
-    export class LoginPage {
-      project = project;
-    }
-    ```
-  </Tab>
-</Tabs>
+The Angular CLI hands no environment variable to browser code, so a small script writes the project ID and the publishable key from `.env.local` into a module the app imports. The publishable key is safe in a browser bundle; the script never copies the secret from the same file. Add `scripts/zitadel-project.mjs`:
+
+```js
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+
+const env = {
+  ...(existsSync(".env.local") ? parseEnv(readFileSync(".env.local", "utf8")) : {}),
+  ...process.env,
+};
+for (const name of ["ZITADEL_PROJECT_ID", "ZITADEL_PUBLISHABLE_KEY"]) {
+  if (!env[name]) {
+    throw new Error(`${name} is not set: add it to .env.local or to the environment.`);
+  }
+}
+writeFileSync(
+  "src/app/zitadel-project.ts",
+  `export const ZITADEL_PROJECT_ID = ${JSON.stringify(env.ZITADEL_PROJECT_ID)};\n` +
+    `export const ZITADEL_PUBLISHABLE_KEY = ${JSON.stringify(env.ZITADEL_PUBLISHABLE_KEY)};\n`,
+);
+```
+
+Run it before Angular in `package.json` as `prestart`, `prebuild` and `pretest` (`"prestart": "node scripts/zitadel-project.mjs"`), and add `src/app/zitadel-project.ts` to `.gitignore`.
+
+The components call `/__nextgen` on the app's own origin, so the dev server forwards that path to Zitadel. Add `proxy.conf.cjs`:
+
+```js
+const { existsSync, readFileSync } = require("node:fs");
+const { parseEnv } = require("node:util");
+
+const env = existsSync(".env.local") ? parseEnv(readFileSync(".env.local", "utf8")) : {};
+const target = process.env.ZITADEL_URL ?? env.ZITADEL_URL;
+if (!target) {
+  throw new Error("ZITADEL_URL is not set: add it to .env.local or to the environment.");
+}
+
+// A plain forward that adds no credential: the browser sends the publishable key itself.
+// X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite) => ({
+  target,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  pathRewrite: rewrite,
+  rewrite,
+});
+
+module.exports = {
+  "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+  // RFC 8414 puts the well-known segment before the issuer's path.
+  "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+    path.replace("/__nextgen", ""),
+  ),
+};
+```
+
+Name it in `angular.json`, under the project's `architect.serve.options`: `"proxyConfig": "proxy.conf.cjs"`. Serve on the port whose origin the project admits, the `--origin` you passed to `project create` (4200 by default).
 
 ## Props and events
 
@@ -162,32 +205,33 @@ It also exports account hooks, which read the signed-in user's own data for an a
 
 <Steps>
   <Step>The Angular wrapper renders the underlying custom element, which calls the configured proxy path on the same origin.</Step>
-  <Step>In development, the generated dev-server proxy forwards `/__nextgen/*` to Zitadel as a plain rewrite. It adds no credential: the browser sends the publishable key.</Step>
+  <Step>In development, the dev-server proxy from `proxy.conf.cjs` forwards `/__nextgen/*` to Zitadel as a plain rewrite. It adds no credential: the browser sends the publishable key.</Step>
   <Step>In production, you supply the same-origin proxy yourself, as a plain rewrite too ([SPAs in production](/docs/sdks/proxy#spas-in-production)).</Step>
 </Steps>
 
 ## Build for production
 
-Run the app through its npm scripts. `npm run build` runs `node zitadel-ng.cjs build`: the Angular CLI reads no environment into client code, so `zitadel-ng.cjs` reads `ZITADEL_PROJECT_ID` from the environment, then from `.env.local`, writes it into `src/app/zitadel-project.ts` and runs the build.
+Run the app through its npm scripts: `npm run build` runs `scripts/zitadel-project.mjs` first (`prebuild`), which reads `ZITADEL_PROJECT_ID` and `ZITADEL_PUBLISHABLE_KEY` from the environment, then from `.env.local`, and writes them into `src/app/zitadel-project.ts`.
 
-- A hosting preset or CI job that runs `ng build` must run `npm run build`, and set `ZITADEL_PROJECT_ID` in the environment where there is no `.env.local`.
-- On a clean checkout, a plain `ng` command fails to compile, because `src/app/zitadel-project.ts` is missing, and `npm run build` or `npm test` stops when no `ZITADEL_PROJECT_ID` is set. After an `npm run`, a plain `ng` command reuses the ID that run wrote.
-- Every run writes the same file, so `ZITADEL_PROJECT_ID=other npm run build` while `npm run dev` is running makes the dev server reload with the other project.
-- On a machine with `.env.local`, `npm run build` puts that file's project ID into the bundle unless the environment sets another.
+- A hosting preset or CI job that runs `ng build` must run `npm run build`, and set both variables in the environment where there is no `.env.local`.
+- On a clean checkout, a plain `ng` command fails to compile, because `src/app/zitadel-project.ts` is missing. After an `npm run`, a plain `ng` command reuses the values that run wrote.
+- On a machine with `.env.local`, `npm run build` puts that file's project into the bundle unless the environment sets another.
 
 ## Render on the server
 
 If your app renders on the server, mount the component on the client only, after hydration. Or pass `projectId` and `proxyPath` to the `zitadel-auth-login` wrapper as strings: it writes them as the `project-id` and `proxy-path` attributes. Use those hyphenated names only on a raw `<zitadel-login>` element. A component that starts before its configuration arrives shows an error instead of the flow.
 
+The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` renders the session component, which shows who is signed in and signs them out.
+
 ## Check that sign-in works
 
-1. Run `npm run dev`. Setup adds a `dev` script (`node zitadel-ng.cjs serve`) if your `package.json` has none.
-2. Open the dev server URL, usually `http://localhost:3000/register`. Use the origin that setup registered: `localhost`, not `127.0.0.1`.
+1. Run `npm start`, which writes `src/app/zitadel-project.ts` first.
+2. Open the dev server URL, usually `http://localhost:4200/register`. Use the origin you passed to `project create`: `localhost`, not `127.0.0.1`.
 3. Register at `/register`, or sign in at `/login`. A completed sign-in lands on `/profile`.
-4. Sign out from the session card (`zitadel-auth-session`) that the generated profile renders. You return to `/login`.
+4. Sign out from the session card (`zitadel-auth-session`) that your profile page renders. You return to `/login`.
 5. If you target the elements in browser automation, note the wrapper selectors `zitadel-auth-login`, `zitadel-auth-session` and `zitadel-auth-logout`. The underlying custom elements are `zitadel-login`, `zitadel-session` and `zitadel-logout`.
 
-If sign-in fails in development, run `npx @zitadel/cli@latest doctor`. `doctor --fix` repairs a dev proxy that an earlier setup wrote ([SDK proxy](/docs/sdks/proxy#spas-in-production)).
+If sign-in fails in development, run `npx @zitadel/cli@latest doctor`. It checks the server and the project; for the proxy, see [Local development](#local-development).
 
 ## See also
 

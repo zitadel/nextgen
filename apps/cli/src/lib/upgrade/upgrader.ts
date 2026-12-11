@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import type { ReleaseChannel } from "./channel";
 import { Dependencies } from "./dependencies";
 import { ReleaseLookupError } from "./errors";
@@ -14,9 +15,9 @@ export type UpgraderOptions = Readonly<{
   cliVersion: string;
 
   /**
-   * The project directory.
+   * The project folder.
    */
-  cwd: string;
+  folder: Folder;
 
   /**
    * The prefix of the packages that move together, such as `@acme/`.
@@ -67,7 +68,7 @@ export class Upgrader {
 
   /**
    * @param options.cliVersion - The running tool's version.
-   * @param options.cwd - The project directory.
+   * @param options.folder - The project folder.
    * @param options.scope - The prefix of the packages that move together.
    * @param options.dryRun - Change nothing; say what would change.
    * @param options.channel - Where the newest release is looked up.
@@ -86,7 +87,7 @@ export class Upgrader {
    * @throws A {@link ReleaseLookupError} when the latest release cannot be looked up.
    */
   async plan(): Promise<UpgradePlan> {
-    const { cliVersion, cwd, scope, channel } = this.options;
+    const { cliVersion, folder, scope, channel } = this.options;
     const latest = await channel.latest({ fresh: true });
     if (latest === undefined) {
       throw new ReleaseLookupError();
@@ -94,7 +95,7 @@ export class Upgrader {
     return UpgradePlan.create({
       cliVersion,
       latest,
-      dependencies: await Dependencies.read(cwd, scope),
+      dependencies: await Dependencies.read(folder, scope),
     });
   }
 

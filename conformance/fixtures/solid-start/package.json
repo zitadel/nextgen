@@ -8,8 +8,6 @@
   },
   "scripts": {
     "dev": "vite dev --port 3221 --strictPort",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {
@@ -30,8 +28,6 @@
   "conformance": {
     "framework": "solid-start",
     "appPort": 3221,
-    "zitadelPort": 8221,
-    "generatePort": 8321,
-    "generatorPinned": false
+    "zitadelPort": 8221
   }
 }

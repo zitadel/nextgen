@@ -64,7 +64,7 @@ export type Summary = {
   readonly next?: readonly BoxAction[];
   /**
    * A block under the next steps of a normal command, such as where to find
-   * every command. `status` ends with it, as `setup` and every help page do.
+   * every command. `status` ends with it, as `project create` and every help page do.
    */
   readonly overview?: string;
   /**

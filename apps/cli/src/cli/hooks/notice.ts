@@ -6,6 +6,7 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import { drawBox } from "@/lib/ui/layout";
 import { releaseChannel, updateCheckDisabled } from "@/lib/upgrade/config";
 import { ZITADEL_SCOPE } from "@/lib/upgrade/defaults";
+import { Folder } from "@/lib/folder";
 
 /**
  * The box `zitadel --version` ends with when something is behind the latest
@@ -40,7 +41,7 @@ export async function updateNotice(input: {
   }
   const [release, dependencies] = await Promise.all([
     releaseChannel(cliVersion, env).latest(),
-    Dependencies.read(cwd, ZITADEL_SCOPE).catch(() => {
+    Dependencies.read(Folder.of(cwd), ZITADEL_SCOPE).catch(() => {
       return undefined;
     }),
   ]);

@@ -1,7 +1,7 @@
 import type { ZlField } from "@zitadel/components/atoms";
 
 /**
- * What setup writes into the app, under `root`: the `command` that writes
+ * What a command writes into the app, under `root`: the `command` that writes
  * it, the files that matter, each with what it is (`highlight` for the ones
  * the next steps edit, `page` for the ones the browser beside it can open),
  * and a line for the rest.
@@ -64,7 +64,7 @@ export type Result = Page & { before?: Screen[] };
 export type Recording = { title: string; command: string; output: string[] };
 
 /**
- * One step of the showcase: what a command printed, what setup wrote, or the
+ * One step of the showcase: what a command printed, what it wrote, or the
  * changed files, beside the result when there is a page to show. In
  * `description`, text between backticks is code.
  */

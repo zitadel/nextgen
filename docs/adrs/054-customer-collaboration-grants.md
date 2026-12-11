@@ -29,6 +29,8 @@
 > restricted to a team with no active owner; zitadel/nextgen#3470 decides who
 > may add one.
 
+> **Amendment (2026-12-11, proposed):** [ADR 099](099-roles-at-every-level.md): `team.owner` and contributors become team roles (`admin`, `editor`, `viewer`) and plain members: membership alone gives no project access, a team role holds on the team's projects, and the platform project's recovery exception goes (§1-§3, §8).
+
 ## Context
 
 Zitadel Cloud keeps customer administrators in the reserved platform project.

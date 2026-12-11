@@ -173,6 +173,8 @@ event's payload equals its `correlation_id`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
+- A delegation of a user's authority: `authz.delegation.created`,
+  `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
@@ -239,6 +241,9 @@ tracked below.
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
+| jwt-bearer grant on the platform issuer with an identity assertion (ID-JAG) of the issuer of an identity provider connection with an `id_jag` block | `authz.delegation.created` | `authz` | `delegation` | `type` (`id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `issuer`, `idp_id`, `expires_at`; envelope `user_id` is the user acted for, `client_id` the client; an `auth.token.issued` follows |
+| `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `idp_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |
+| `publishIdp` revising a Cross App Access connection (one event per delegation granted on it not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `idp_revised` |
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `createUser` with a team, and the personal team a person's first sign-in to the platform creates (`EnsurePersonalTeam`) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`active`) |
 | `DeactivateTeam` and `DeleteUserByID` ending memberships (one event per membership that was not removed already: the team's own and those of the users it deactivates; the deleted user's) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`removed`) |
@@ -299,7 +304,7 @@ tracked below.
 | WebhookService update (enabling and disabling included) | `webhook.updated` | `admin` | `webhook` | delta: the fields the update named, of `url` (no query), `description`, `event_types`, `enabled` |
 | WebhookService delete | `webhook.deleted` | `admin` | `webhook` | _(empty)_ |
 | WebhookService rotate secret | `webhook.secret_rotated` | `admin` | `webhook` | _(empty; never a secret)_ |
-| Webhook delivery disabling a webhook whose deliveries failed for 3 days without a success, or whose endpoint answered `410` ([ADR 098 §4](../../adrs/098-project-webhooks.md)), in the transaction that disables it; actor type `system`. Disabling through the API is `webhook.updated` | `webhook.disabled` | `admin` | `webhook` | `reason` (`failing`, `gone`) |
+| Webhook delivery disabling a webhook whose deliveries failed for 3 days without a success, or whose endpoint answered `410` ([ADR 101 §4](../../adrs/101-project-webhooks.md)), in the transaction that disables it; actor type `system`. Disabling through the API is `webhook.updated` | `webhook.disabled` | `admin` | `webhook` | `reason` (`failing`, `gone`) |
 | Project create seed `CreateAuthzAssignment` (sk_proj) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | GrantService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
 | GrantService revoke (`RevokeAuthzAssignment`) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |

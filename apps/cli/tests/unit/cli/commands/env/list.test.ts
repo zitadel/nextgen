@@ -42,7 +42,7 @@ describe("zitadel env list", () => {
     expect(out).toContain("No environments found");
   });
 
-  it("points at env add in the envelope when nothing is bound", async ({ dir }) => {
+  it("suggests nothing in the envelope when nothing is bound", async ({ dir }) => {
     const cwd = await aProjectWithNothingBound(dir);
 
     const res = await runCliForTest([
@@ -56,9 +56,7 @@ describe("zitadel env list", () => {
       "--json",
     ]);
 
-    expect(parseJson(res.stdout)).toMatchObject({
-      data: { next_commands: [expect.stringContaining("env add '<name>'")] },
-    });
+    expect(parseJson(res.stdout)).not.toHaveProperty("data.next_commands");
   });
 
   it("orders nobody about in that sentence", async ({ dir }) => {

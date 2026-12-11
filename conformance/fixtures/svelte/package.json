@@ -7,8 +7,6 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {
@@ -29,7 +27,6 @@
   "conformance": {
     "framework": "svelte",
     "appPort": 3213,
-    "zitadelPort": 8213,
-    "generatePort": 8313
+    "zitadelPort": 8213
   }
 }
