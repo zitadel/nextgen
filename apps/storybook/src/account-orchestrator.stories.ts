@@ -54,6 +54,9 @@ const accountHandlers = [
       metadata: {},
     });
   }),
+  http.get("*/users/me/password", () => {
+    return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
+  }),
   http.get("*/users/me/sessions", () => {
     return HttpResponse.json({
       sessions: [
@@ -108,4 +111,9 @@ export const Profile: Story = {
 /** The sessions section on its own. */
 export const Sessions: Story = {
   render: () => html`<zitadel-account variant="page" section="sessions"></zitadel-account>`,
+};
+
+/** The password section on its own. */
+export const Password: Story = {
+  render: () => html`<zitadel-account variant="page" section="password"></zitadel-account>`,
 };

@@ -389,6 +389,8 @@ The sections, by id:
 - `sessions`: where the user is signed in, with the current session marked. Each
   other session can be signed out; signing out the current one revokes it and
   fires `zitadel-signout`, as `<zitadel-logout>` does.
+- `password`: changes the password, given the current one. A user without a
+  password is told so; a first password cannot be set here.
 
 Set `section` to the id of one section to show only that one, without the
 navigation. The element takes `project`, `variant`, `theme` and

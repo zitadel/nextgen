@@ -1,3 +1,4 @@
+import { passwordSection } from "./password.js";
 import { profileSection } from "./profile.js";
 import { sessionsSection } from "./sessions.js";
 import type { AccountSection } from "./section.js";
@@ -7,4 +8,8 @@ import type { AccountSection } from "./section.js";
  * shown until the visitor picks another. With none, the element shows who is signed in and nothing
  * else.
  */
-export const ACCOUNT_SECTIONS: readonly AccountSection[] = [profileSection, sessionsSection];
+export const ACCOUNT_SECTIONS: readonly AccountSection[] = [
+  profileSection,
+  sessionsSection,
+  passwordSection,
+];

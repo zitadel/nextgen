@@ -7193,6 +7193,31 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/account/password.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "passwordSection",
+          "type": {
+            "text": "AccountSection<PasswordData>"
+          },
+          "default": "{ id: \"password\", title: \"Password\", styles: css` .password { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; } `, async load(context) { const state = await context.read((client, init) => { return readMyPasswordState(client, context.projectId, init); }); return { hasPassword: Boolean(state.set_at) }; }, render(data, context) { if (!data.hasPassword) { return html`<p part=\"state\" class=\"state\"> You do not have a password. A first password cannot be set here. </p>`; } return html` <form class=\"password\" novalidate @submit=${(event: SubmitEvent) => { event.preventDefault(); void change(context, event.currentTarget as HTMLFormElement); }} > <zl-field name=\"current_password\" type=\"password\" label=\"Current password\" autocomplete=\"current-password\" required .passwordToggle=${true} ></zl-field> <zl-field name=\"new_password\" type=\"password\" label=\"New password\" autocomplete=\"new-password\" required .passwordToggle=${true} ></zl-field> <zl-button type=\"submit\" label=\"Change password\" .loading=${context.busy}></zl-button> </form> `; }, }",
+          "description": "Changing the password of the signed-in user."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "passwordSection",
+          "declaration": {
+            "name": "passwordSection",
+            "module": "src/orchestrator/account/password.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/account/profile.ts",
       "declarations": [
         {
@@ -7304,7 +7329,7 @@
           "type": {
             "text": "readonly AccountSection[]"
           },
-          "default": "[profileSection, sessionsSection]",
+          "default": "[ profileSection, sessionsSection, passwordSection, ]",
           "description": "The sections of `<zitadel-account>`, in the order the navigation lists them. The first one is\nshown until the visitor picks another. With none, the element shows who is signed in and nothing\nelse."
         }
       ],
@@ -7713,6 +7738,79 @@
             }
           ],
           "description": "Ends another session of the signed-in user (`DELETE /sessions/{session_id}`). The current one\nis ended with revokeSession, which also clears the cookie.\n\nA session that is already gone resolves: the server answers `404 sess.not_found`, which must\nnot be read as the end of the session making the request."
+        },
+        {
+          "kind": "function",
+          "name": "readMyPasswordState",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with."
+            }
+          ],
+          "description": "Reads whether the signed-in user has a password (`GET /users/me/password`)."
+        },
+        {
+          "kind": "function",
+          "name": "changeMyPassword",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "passwords",
+              "type": {
+                "text": "UpdateMyPasswordBody"
+              },
+              "description": "The current password and the new one."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Replaces the signed-in user's password (`PUT /users/me/password`)."
         }
       ],
       "exports": [
@@ -7817,6 +7915,22 @@
           "name": "revokeOtherSession",
           "declaration": {
             "name": "revokeOtherSession",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "readMyPasswordState",
+          "declaration": {
+            "name": "readMyPasswordState",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "changeMyPassword",
+          "declaration": {
+            "name": "changeMyPassword",
             "module": "src/orchestrator/api-client.ts"
           }
         }

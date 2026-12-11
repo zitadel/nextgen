@@ -14,6 +14,8 @@
  * - `GET    /users/me/schema`   — `getMyUserSchema`
  * - `GET    /users/me/sessions` — `listMySessions`
  * - `DELETE /sessions/{id}`     — `revokeSession`
+ * - `GET    /users/me/password` — `getMyPasswordState`
+ * - `PUT    /users/me/password` — `updateMyPassword`
  *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
@@ -34,6 +36,7 @@ import {
   createFlow,
   exchangeHandoff,
   getFlowStep,
+  getMyPasswordState,
   getMySession,
   getMySessionCsrfToken,
   getMyUser,
@@ -42,6 +45,7 @@ import {
   revokeMySession,
   revokeSession as revokeSessionById,
   submitFlowStep,
+  updateMyPassword,
   updateMyUser,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
@@ -50,11 +54,13 @@ import type {
   ExchangeHandoff200,
   ExchangeHandoffBody,
   ExchangeHandoffParams,
+  GetMyPasswordState200,
   GetMySession200,
   GetMyUser200,
   GetMyUserSchema200,
   ListMySessions200SessionsItem,
   SubmitFlowStepBody,
+  UpdateMyPasswordBody,
   UpdateMyUserBodyAttributes,
 } from "@zitadel/api/generated/model";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
@@ -330,4 +336,39 @@ export async function revokeOtherSession(
       throw error;
     }
   }
+}
+
+/**
+ * Reads whether the signed-in user has a password (`GET /users/me/password`).
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options the request is sent with.
+ * @returns The state; `set_at` is absent when the user has no password.
+ * @throws ApiError when the server refuses the read.
+ */
+export async function readMyPasswordState(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<GetMyPasswordState200> {
+  return getMyPasswordState(client, projectParams(projectId), init);
+}
+
+/**
+ * Replaces the signed-in user's password (`PUT /users/me/password`).
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param passwords - The current password and the new one.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the current password is wrong or the new one breaks the password policy.
+ */
+export async function changeMyPassword(
+  client: ZitadelClient,
+  projectId: string,
+  passwords: UpdateMyPasswordBody,
+  init: RequestInit,
+): Promise<void> {
+  await updateMyPassword(client, passwords, projectParams(projectId), init);
 }
