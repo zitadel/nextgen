@@ -1,5 +1,6 @@
 import type {
   ZitadelStandardAttributeProps,
+  ZitadelAccountProps as ZitadelAccountWidgetProps,
   ZitadelLoginProps as ZitadelLoginWidgetProps,
   ZitadelLogoutProps as ZitadelLogoutWidgetProps,
   ZitadelSessionProps as ZitadelSessionWidgetProps,
@@ -66,3 +67,12 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttribu
  * default.
  */
 export type ZitadelSessionProps = ZitadelSessionWidgetProps & ZitadelWidgetAttributes;
+
+/**
+ * Props of {@link ZitadelAccount}: the widget's own props and event callback
+ * plus the standard HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own
+ * default.
+ */
+export type ZitadelAccountProps = ZitadelAccountWidgetProps & ZitadelWidgetAttributes;

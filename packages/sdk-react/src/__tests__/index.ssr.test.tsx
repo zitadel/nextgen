@@ -2,9 +2,11 @@ import type * as React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import { ZitadelAccount, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
 import {
   widgetNames,
+  type ZitadelWidgetName,
+  ZITADEL_ACCOUNT_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -19,12 +21,13 @@ const SDK = "react";
 
 /** The attributes on the widget's element in the markup a server would send. */
 async function renderAttributes(
-  widget: "login" | "session" | "logout",
+  widget: ZitadelWidgetName,
   props: Readonly<Record<string, unknown>>,
 ): Promise<Record<string, string>> {
   const Widget = {
     login: ZitadelLogin,
     session: ZitadelSession,
+    account: ZitadelAccount,
     logout: ZitadelLogout,
   }[widget] as React.ElementType;
   // This suite runs with no DOM, which is how the wrapper knows to write the markup out.
@@ -49,6 +52,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
+    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(

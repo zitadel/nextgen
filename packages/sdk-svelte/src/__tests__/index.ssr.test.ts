@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest";
 import ZitadelLogin from "../lib/ZitadelLogin.svelte";
 import ZitadelLogout from "../lib/ZitadelLogout.svelte";
 import ZitadelSession from "../lib/ZitadelSession.svelte";
+import ZitadelAccount from "../lib/ZitadelAccount.svelte";
 import {
   type ZitadelWidgetName,
   widgetNames,
   widgetTags,
+  ZITADEL_ACCOUNT_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -21,7 +23,11 @@ import {
 /** The attributes of the first `<tag>` in server-rendered HTML. */
 function serverAttributes(
   tag: string,
-  component: typeof ZitadelLogin | typeof ZitadelLogout | typeof ZitadelSession,
+  component:
+    | typeof ZitadelAccount
+    | typeof ZitadelLogin
+    | typeof ZitadelLogout
+    | typeof ZitadelSession,
   props: Record<string, unknown>,
 ): Record<string, string> {
   const { body } = render(component as typeof ZitadelLogin, { props });
@@ -46,6 +52,7 @@ async function renderAttributes(
       login: ZitadelLogin,
       logout: ZitadelLogout,
       session: ZitadelSession,
+      account: ZitadelAccount,
     }[widget],
     { ...props },
   );
@@ -58,6 +65,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
+    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(

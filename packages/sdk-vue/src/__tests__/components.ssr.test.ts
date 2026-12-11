@@ -5,6 +5,7 @@ import {
   type ZitadelWidgetName,
   widgetNames,
   widgetTags,
+  ZITADEL_ACCOUNT_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -18,6 +19,7 @@ import {
 import ZitadelLogin from "../components/ZitadelLogin";
 import ZitadelLogout from "../components/ZitadelLogout";
 import ZitadelSession from "../components/ZitadelSession";
+import ZitadelAccount from "../components/ZitadelAccount";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
@@ -37,7 +39,11 @@ const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
  */
 async function serverAttributes(
   tag: string,
-  component: typeof ZitadelLogin | typeof ZitadelLogout | typeof ZitadelSession,
+  component:
+    | typeof ZitadelAccount
+    | typeof ZitadelLogin
+    | typeof ZitadelLogout
+    | typeof ZitadelSession,
   props: Readonly<Record<string, unknown>>,
 ): Promise<Record<string, string>> {
   const html = await renderToString(
@@ -73,6 +79,7 @@ async function renderAttributes(
       login: ZitadelLogin,
       logout: ZitadelLogout,
       session: ZitadelSession,
+      account: ZitadelAccount,
     }[widget],
     props,
   );
@@ -85,6 +92,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
+    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(

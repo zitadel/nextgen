@@ -1,4 +1,6 @@
 import type {
+  ZitadelAccountConfig,
+  ZitadelAccountHandlers,
   ZitadelLoginConfig,
   ZitadelLoginHandlers,
   ZitadelLogoutConfig,
@@ -116,3 +118,19 @@ export type ZitadelLogoutProps = ZitadelLogoutConfig & ZitadelLogoutHandlers;
  * ```
  */
 export type ZitadelSessionProps = ZitadelSessionConfig & ZitadelSessionHandlers;
+
+/**
+ * The inputs of the {@link ZitadelAccount} component, spelled as the shared widget configuration.
+ *
+ * It is the configuration of the `<zitadel-account>` widget that every SDK of the package family
+ * shares, plus the same `onSessionError` callback prop the other SDKs take. A unit test fails when
+ * the signal inputs of the component and the keys of this type differ.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelAccountProps } from "@zitadel/sdk-angular";
+ *
+ * const options: ZitadelAccountProps = { variant: "page" };
+ * ```
+ */
+export type ZitadelAccountProps = ZitadelAccountConfig & ZitadelAccountHandlers;

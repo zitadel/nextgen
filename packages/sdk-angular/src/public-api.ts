@@ -4,6 +4,7 @@
  */
 import "@zitadel/components";
 
+export { ZitadelAccount } from "./lib/zitadel-account.component.js";
 export { ZitadelLogin } from "./lib/zitadel-login.component.js";
 export { ZitadelLogout } from "./lib/zitadel-logout.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
@@ -39,6 +40,7 @@ export type {
   ZitadelUserStore,
 } from "@zitadel/sdk-core/session";
 export type {
+  ZitadelAccountProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,

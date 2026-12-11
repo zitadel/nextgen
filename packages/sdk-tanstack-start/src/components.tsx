@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * The React components for the sign-in, sign-out and session widgets, for TanStack Start apps.
+ * The React components for the sign-in, sign-out, session and account widgets, for TanStack Start
+ * apps.
  *
  * They are the components of `@zitadel/sdk-react`, so a TanStack Start app gets exactly the
  * wrappers a React app does (every event, the `children` slots, the session card), and the two
@@ -23,6 +24,7 @@
  * @module
  */
 import {
+  ZitadelAccount as ReactZitadelAccount,
   ZitadelLogin as ReactZitadelLogin,
   ZitadelLogout as ReactZitadelLogout,
   ZitadelSession as ReactZitadelSession,
@@ -59,6 +61,7 @@ export type {
   ZitadelFlowInputDetail,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
+  ZitadelAccountProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
@@ -218,6 +221,31 @@ export const ZitadelLogout: typeof ReactZitadelLogout = clientOnly(
 export const ZitadelSession: typeof ReactZitadelSession = clientOnly(
   ReactZitadelSession,
   "ZitadelSession",
+);
+
+/**
+ * Renders the signed-in user's account area, mounted on the client only.
+ *
+ * It is the `ZitadelAccount` component of `@zitadel/sdk-react` with the same props, events and
+ * ref, wrapped so that it renders nothing on the server and during hydration, for the same
+ * reason as {@link ZitadelLogin}. Use it on an account page. The server-side guard of that page is
+ * still the middleware, because this component runs only in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelAccount } from "@zitadel/sdk-tanstack-start/components";
+ * import { configureZitadel } from "@zitadel/sdk-tanstack-start/client";
+ *
+ * const project = configureZitadel({ projectId: "demo", proxyPath: "/__nextgen" });
+ *
+ * export function Account() {
+ *   return <ZitadelAccount project={project} variant="page" />;
+ * }
+ * ```
+ */
+export const ZitadelAccount: typeof ReactZitadelAccount = clientOnly(
+  ReactZitadelAccount,
+  "ZitadelAccount",
 );
 
 /**

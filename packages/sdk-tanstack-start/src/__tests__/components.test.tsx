@@ -12,7 +12,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import * as tanstackReact from "../components";
-import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../components";
+import { ZitadelAccount, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../components";
 import {
   elementValues,
   firstStepShown,
@@ -74,6 +74,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelLogin", ZitadelLogin],
     ["ZitadelLogout", ZitadelLogout],
     ["ZitadelSession", ZitadelSession],
+    ["ZitadelAccount", ZitadelAccount],
   ])("renders no %s markup on the server", (_name, Widget) => {
     expect(renderToString(createElement(Widget as ElementType, { project }))).toBe("");
   });
@@ -112,6 +113,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelLogin", ZitadelLogin, widgetTags.login],
     ["ZitadelLogout", ZitadelLogout, widgetTags.logout],
     ["ZitadelSession", ZitadelSession, widgetTags.session],
+    ["ZitadelAccount", ZitadelAccount, widgetTags.account],
   ])("forwards a ref on %s to the element", async (_name, Widget, tag) => {
     const ref = createRef<HTMLElement>();
     await act(async () => {
@@ -126,6 +128,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelLogin", ZitadelLogin],
     ["ZitadelLogout", ZitadelLogout],
     ["ZitadelSession", ZitadelSession],
+    ["ZitadelAccount", ZitadelAccount],
   ])("keeps the %s display name", (name, Widget) => {
     expect(Widget.displayName).toBe(name);
   });
@@ -139,6 +142,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelLogin", tanstackReact.ZitadelLogin, sdkReact.ZitadelLogin],
     ["ZitadelLogout", tanstackReact.ZitadelLogout, sdkReact.ZitadelLogout],
     ["ZitadelSession", tanstackReact.ZitadelSession, sdkReact.ZitadelSession],
+    ["ZitadelAccount", tanstackReact.ZitadelAccount, sdkReact.ZitadelAccount],
   ])("defines %s itself, as a client-only wrapper of the @zitadel/sdk-react one", (_n, own, ui) => {
     expect(own).toBeDefined();
     expect(own).not.toBe(ui);
@@ -146,6 +150,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
 
   it("exports exactly the widget values the standard requires", () => {
     expect(Object.keys(tanstackReact).sort()).toEqual([
+      "ZitadelAccount",
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",

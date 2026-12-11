@@ -10,7 +10,12 @@ import { expectTypeOf } from "vitest";
 
 type Forwarded = { id: string; title: string };
 type Accepts = { id?: string; title?: string };
-type Widgets<Login, Other = Accepts> = { login: Login; logout: Other; session: Other };
+type Widgets<Login, Other = Accepts> = {
+  login: Login;
+  logout: Other;
+  session: Other;
+  account: Other;
+};
 
 /** Props that accept both attributes and take nothing unforwarded. */
 type Right = Widgets<Accepts>;

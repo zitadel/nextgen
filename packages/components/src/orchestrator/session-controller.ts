@@ -16,7 +16,7 @@ type Resolved = ReturnType<typeof resolveApi>;
  * @param error - The rejection of a session request.
  * @returns Whether the rejection is the backend's no-session answer.
  */
-function isNoSession(error: unknown): boolean {
+export function isNoSession(error: unknown): boolean {
   if (!(error instanceof ApiError)) {
     return false;
   }
@@ -58,8 +58,8 @@ function sessionErrorDetail(
 }
 
 /**
- * The signed-in identity and the sign-out call shared by `<zitadel-session>`
- * and `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,
+ * The signed-in identity and the sign-out call shared by `<zitadel-session>`,
+ * `<zitadel-logout>` and `<zitadel-account>`: one `GET /sessions/me` once a project is resolvable,
  * and `DELETE /sessions/me` that fires `zitadel-signout` on success.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The session was revoked; carries the display and identifier.

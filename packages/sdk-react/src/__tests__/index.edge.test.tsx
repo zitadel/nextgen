@@ -2,7 +2,13 @@ import type { ComponentType } from "react";
 
 import { describeEdgeEntry, describeEdgeRender } from "@zitadel/client-sdk-contract/client-edge";
 
-import { ZitadelLogin, ZitadelLogout, ZitadelSession, businessLocales } from "@zitadel/sdk-react";
+import {
+  ZitadelAccount,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+  businessLocales,
+} from "@zitadel/sdk-react";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
@@ -14,6 +20,7 @@ const render = async <Props extends object>(
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
+  account: ZitadelAccount,
   logout: ZitadelLogout,
 };
 

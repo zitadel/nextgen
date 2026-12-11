@@ -14,8 +14,9 @@ The package exports:
 - **Orchestrators** — `<zitadel-login>`, a single drop-in element that calls
   the flow API, renders each step through a Liquid template, manages focus
   and form submission, and applies branding/theme/locale; `<zitadel-logout>`
-  for sign-out; and `<zitadel-session>`, the post-sign-in "signed in" card
-  (session read + sign-out in one element).
+  for sign-out; `<zitadel-session>`, the post-sign-in "signed in" card
+  (session read + sign-out in one element); and `<zitadel-account>`, the
+  signed-in user's account area.
 - **Tokens & manifests** — design tokens (`--zl-*` CSS custom properties), a
   Liquid template registry, and per-atom manifests describing allowed
   attributes/parts/events for sanitiser allowlists.
@@ -372,6 +373,19 @@ asks.
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
 
+### `<zitadel-account>`
+
+The signed-in user's account area. It reads the identity from `getMySession`
+(`GET /sessions/me`), shows who is signed in and lists the account sections.
+No section ships yet. When nobody is signed in it says so, and when the session
+cannot be read it shows the error and fires `zitadel-session-error`.
+
+Set `section` to the id of one section to show only that one, without the
+navigation. The element takes `project`, `variant`, `theme` and
+`suppress-header` as `<zitadel-session>` does, and exposes the parts `heading`,
+`identity`, `identity-name`, `identity-identifier`, `nav`, `nav-item`,
+`section`, `section-title`, `state` and `retry`.
+
 ### `<zitadel-logout>`
 
 Session menu / sign-out control for embedded apps. Reads the signed-in
@@ -478,7 +492,8 @@ packages/components/
 │   │                       zl-card, zl-checkbox, zl-select, zl-page-shell,
 │   │                       zl-sso-providers, zl-passkey + tests
 │   ├── orchestrator/      <zitadel-login>, <zitadel-logout>, <zitadel-session>,
-│   │                       api-client, liquid, branding
+│   │                       <zitadel-account>, api-client, liquid, branding
+│   │   ├── account/       the sections of <zitadel-account>
 │   │   ├── locales/       bundled en, on-demand de and it, business copy
 │   │   └── templates/     default.liquid (all steps) + layout-chrome.css
 │   ├── tokens/            re-export of @zitadel/design-tokens

@@ -11,10 +11,12 @@ import { render, waitFor } from "@testing-library/angular";
 import { applyTerminalResume } from "@zitadel/api-mock";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
+  ZITADEL_ACCOUNT_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
   widgetNames,
+  type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
 import { commands } from "vitest/browser";
@@ -538,7 +540,7 @@ function attributesOf(html: string, tag: string): Record<string, string> {
  * @returns The attributes of the widget's element in the server markup.
  */
 async function renderAttributes(
-  widget: "login" | "session" | "logout",
+  widget: ZitadelWidgetName,
   props: Readonly<Record<string, unknown>>,
 ): Promise<Record<string, string>> {
   const bound = Object.keys(props)
@@ -557,11 +559,13 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
+    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
   };
   const selectors = {
     login: "zitadel-auth-login",
     logout: "zitadel-auth-logout",
     session: "zitadel-auth-session",
+    account: "zitadel-auth-account",
   };
 
   it.each(widgetNames)(

@@ -49,7 +49,10 @@ import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 /** The header the session-bound CSRF token travels in (ADR 053 §5). */
 const CSRF_HEADER = "X-Zitadel-CSRF";
 
-const apiRequestInit: RequestInit = { credentials: "include" };
+/**
+ * What every request of an element is sent with: the session cookie travels with it.
+ */
+export const apiRequestInit: RequestInit = { credentials: "include" };
 
 /**
  * The signed-in session as the orchestrator renders it. `GET /sessions/me`
@@ -136,11 +139,31 @@ export async function getSession(
 }
 
 /**
+ * Builds the options of one state-changing request on the signed-in session: credentials, and the
+ * session's CSRF token (ADR 053 §5) read first from `GET /sessions/me/csrf`. The token goes on
+ * this one request only, because the element shares the page with the host app's own API client.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @returns The `RequestInit` to pass to the write.
+ * @throws ApiError when the server refuses to hand out a token, such as without a session.
+ */
+export async function csrfRequestInit(
+  client: ZitadelClient,
+  projectId: string,
+): Promise<RequestInit> {
+  const params = projectId ? { project_id: projectId } : undefined;
+  const { csrf_token } = await getMySessionCsrfToken(client, params, apiRequestInit);
+  return {
+    ...apiRequestInit,
+    headers: { [CSRF_HEADER]: csrf_token },
+  };
+}
+
+/**
  * Revokes the current session (`DELETE /sessions/me`) with credentials. The
  * server deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.
- * Sign-out is a write, so it carries the session's CSRF token (ADR 053 §5),
- * read first from `GET /sessions/me/csrf` and sent on this one request only:
- * the element shares the page with the host app's own API client.
+ * Sign-out is a write, so it carries the session's CSRF token ({@link csrfRequestInit}).
  *
  * Both calls name the element's project. Two refusals leave nothing of this
  * app's to revoke, so the call resolves: a session that is already gone, signed
@@ -151,11 +174,7 @@ export async function getSession(
 export async function revokeSession(client: ZitadelClient, projectId: string): Promise<void> {
   const params = projectId ? { project_id: projectId } : undefined;
   try {
-    const { csrf_token } = await getMySessionCsrfToken(client, params, apiRequestInit);
-    await revokeMySession(client, params, {
-      ...apiRequestInit,
-      headers: { [CSRF_HEADER]: csrf_token },
-    });
+    await revokeMySession(client, params, await csrfRequestInit(client, projectId));
   } catch (error) {
     const code = apiErrorCode(error);
     if (code === "auth.unauthorized" || code === "sess.project_mismatch") {

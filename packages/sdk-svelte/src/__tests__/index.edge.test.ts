@@ -2,7 +2,13 @@ import type { Component } from "svelte";
 
 import { describeEdgeEntry, describeEdgeRender } from "@zitadel/client-sdk-contract/client-edge";
 
-import { ZitadelLogin, ZitadelLogout, ZitadelSession, businessLocales } from "@zitadel/sdk-svelte";
+import {
+  ZitadelAccount,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+  businessLocales,
+} from "@zitadel/sdk-svelte";
 import { render as renderComponent } from "svelte/server";
 
 const render = async <Props extends object>(
@@ -13,6 +19,7 @@ const render = async <Props extends object>(
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
+  account: ZitadelAccount,
   logout: ZitadelLogout,
 };
 

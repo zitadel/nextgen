@@ -24,6 +24,8 @@ import { describe, expect, expectTypeOf } from "vitest";
 
 import {
   businessLocales,
+  ZitadelAccount,
+  type ZitadelAccountProps,
   ZitadelLogin,
   type ZitadelLoginProps,
   ZitadelLogout,
@@ -92,6 +94,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelLogoutProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelAccount>;
+
+    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -491,6 +500,7 @@ type WidgetProps = {
   login: ZitadelLoginProps;
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
+  account: ZitadelAccountProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -500,6 +510,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: ZitadelLogin,
     logout: ZitadelLogout,
     session: ZitadelSession,
+    account: ZitadelAccount,
   }[widget];
   let element: HTMLElement | null = null;
   const elementFor = ({ class: className, style, hidden, tabindex, ...rest }: Attributes) => (

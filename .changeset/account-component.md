@@ -1,0 +1,18 @@
+---
+"@zitadel/components": minor
+"@zitadel/sdk-core": minor
+"@zitadel/sdk-react": minor
+"@zitadel/sdk-vue": minor
+"@zitadel/sdk-svelte": minor
+"@zitadel/sdk-solid": minor
+"@zitadel/sdk-qwik": minor
+"@zitadel/sdk-angular": minor
+"@zitadel/sdk-next": minor
+"@zitadel/sdk-nuxt": minor
+"@zitadel/sdk-sveltekit": minor
+"@zitadel/sdk-solid-start": minor
+"@zitadel/sdk-qwik-router": minor
+"@zitadel/sdk-tanstack-start": minor
+---
+
+The new `<zitadel-account>` component, exported as `ZitadelAccount` by every UI and framework SDK, shows the signed-in user's account area. This first version shows who is signed in.

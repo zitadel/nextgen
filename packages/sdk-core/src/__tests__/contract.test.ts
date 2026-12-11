@@ -719,8 +719,9 @@ describe("SDK public API ↔ the standard", () => {
     readonly entries: Readonly<Record<string, EntryDeclaration>>;
   }
 
-  const COMPONENTS = ["ZitadelLogin", "ZitadelLogout", "ZitadelSession"];
+  const COMPONENTS = ["ZitadelAccount", "ZitadelLogin", "ZitadelLogout", "ZitadelSession"];
   const WIDGET_TYPES = [
+    "ZitadelAccountProps",
     "ZitadelLoginProps",
     "ZitadelLogoutProps",
     "ZitadelSessionProps",

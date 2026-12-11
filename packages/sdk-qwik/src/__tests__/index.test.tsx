@@ -3,6 +3,7 @@ import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
   ZitadelSession as ZitadelSessionElement,
+  ZitadelAccount as ZitadelAccountElement,
 } from "@zitadel/components";
 
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
@@ -42,6 +43,8 @@ import {
   type ZitadelLogoutProps,
   ZitadelSession,
   type ZitadelSessionProps,
+  ZitadelAccount,
+  type ZitadelAccountProps,
 } from "../index";
 
 import {
@@ -130,6 +133,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelLogoutProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
+    type Accepted = PropsOf<typeof ZitadelAccount>;
+
+    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -662,6 +672,7 @@ type WidgetProps = {
   login: ZitadelLoginProps;
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
+  account: ZitadelAccountProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -671,6 +682,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: createSignal<ZitadelLoginElement | undefined>(undefined),
     logout: createSignal<ZitadelLogoutElement | undefined>(undefined),
     session: createSignal<ZitadelSessionElement | undefined>(undefined),
+    account: createSignal<ZitadelAccountElement | undefined>(undefined),
   };
   const elementFor = ({ style, hidden, tabindex, ...rest }: Attributes) => {
     const given = {
@@ -686,6 +698,8 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
         return <ZitadelLogout {...given} ref={refs.logout} />;
       case "session":
         return <ZitadelSession {...given} ref={refs.session} />;
+      case "account":
+        return <ZitadelAccount {...given} ref={refs.account} />;
     }
   };
   const container = await renderWidget(elementFor(attributes));

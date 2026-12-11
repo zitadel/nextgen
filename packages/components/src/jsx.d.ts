@@ -15,7 +15,12 @@
  * classes' reactive properties, and the demo apps typecheck the chain.
  */
 import type React from "react";
-import type { ZitadelLogin, ZitadelLogout, ZitadelSession } from "@zitadel/components";
+import type {
+  ZitadelAccount,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+} from "@zitadel/components";
 
 declare module "react" {
   namespace JSX {
@@ -60,6 +65,19 @@ declare module "react" {
           "post-sign-out-url"?: string;
           heading?: string;
           "logout-label"?: string;
+        };
+      "zitadel-account": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelAccount> & {
+          project?: ZitadelAccount["project"];
+          variant?: ZitadelAccount["variant"];
+          theme?: ZitadelAccount["theme"];
+          suppressHeader?: ZitadelAccount["suppressHeader"];
+          "suppress-header"?: boolean;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+          section?: string;
         };
       "zitadel-logout": React.HTMLAttributes<HTMLElement> &
         React.RefAttributes<ZitadelLogout> & {

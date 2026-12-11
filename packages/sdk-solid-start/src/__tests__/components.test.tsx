@@ -14,6 +14,7 @@ describe("@zitadel/sdk-solid-start/components", () => {
     expect(entry.ZitadelLogin).toBe(ui.ZitadelLogin);
     expect(entry.ZitadelLogout).toBe(ui.ZitadelLogout);
     expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
+    expect(entry.ZitadelAccount).toBe(ui.ZitadelAccount);
   });
 
   it("re-exports the helpers @zitadel/sdk-solid ships", () => {
@@ -30,6 +31,7 @@ describe("@zitadel/sdk-solid-start/components", () => {
 
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
+      "ZitadelAccount",
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",

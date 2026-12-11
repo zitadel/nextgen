@@ -1,0 +1,8 @@
+import type { AccountSection } from "./section.js";
+
+/**
+ * The sections of `<zitadel-account>`, in the order the navigation lists them. The first one is
+ * shown until the visitor picks another. With none, the element shows who is signed in and nothing
+ * else.
+ */
+export const ACCOUNT_SECTIONS: readonly AccountSection[] = [];

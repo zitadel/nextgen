@@ -1,5 +1,6 @@
 import type {
   ZitadelStandardAttributeProps,
+  ZitadelAccountProps as CoreAccountProps,
   ZitadelLoginProps as CoreLoginProps,
   ZitadelLogoutProps as CoreLogoutProps,
   ZitadelSessionProps as CoreSessionProps,
@@ -46,6 +47,14 @@ export type ZitadelLogoutProps = CoreLogoutProps & ZitadelWidgetAttributes;
  * the standard HTML attributes.
  */
 export type ZitadelSessionProps = CoreSessionProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelAccount}.
+ *
+ * It combines the widget props that `@zitadel/sdk-core` documents, the `onSessionError` callback and
+ * the standard HTML attributes.
+ */
+export type ZitadelAccountProps = CoreAccountProps & ZitadelWidgetAttributes;
 
 /**
  * The standard HTML attributes that a widget component accepts besides its own props.

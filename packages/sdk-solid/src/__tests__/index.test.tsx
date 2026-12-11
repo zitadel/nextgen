@@ -27,6 +27,8 @@ import {
   type ZitadelLogoutProps,
   ZitadelSession,
   type ZitadelSessionProps,
+  ZitadelAccount,
+  type ZitadelAccountProps,
 } from "../index";
 
 import {
@@ -89,6 +91,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelLogoutProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
+    type Accepted = Parameters<typeof ZitadelAccount>[0];
+
+    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -453,6 +462,7 @@ type WidgetProps = {
   login: ZitadelLoginProps;
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
+  account: ZitadelAccountProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -462,6 +472,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: ZitadelLogin,
     logout: ZitadelLogout,
     session: ZitadelSession,
+    account: ZitadelAccount,
   }[widget];
   const [current, setCurrent] = createSignal(attributes);
   const propsOf = ({ style, hidden, ...rest }: Attributes) => ({

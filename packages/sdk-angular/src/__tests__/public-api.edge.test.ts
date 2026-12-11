@@ -6,7 +6,13 @@ import { DOCUMENT } from "@angular/common";
 import { createComponent } from "@angular/core";
 import { createApplication } from "@angular/platform-browser";
 import { provideServerRendering, renderApplication } from "@angular/platform-server";
-import { businessLocales, ZitadelLogin, ZitadelLogout, ZitadelSession } from "@zitadel/sdk-angular";
+import {
+  businessLocales,
+  ZitadelAccount,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+} from "@zitadel/sdk-angular";
 
 const render = async <Component>(
   component: Type<Component>,
@@ -33,6 +39,7 @@ const render = async <Component>(
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
+  account: ZitadelAccount,
   logout: ZitadelLogout,
 };
 

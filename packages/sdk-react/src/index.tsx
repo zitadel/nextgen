@@ -7,6 +7,7 @@ import {
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
 import type {
+  ZitadelAccount as ZitadelAccountElement,
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
   ZitadelSession as ZitadelSessionElement,
@@ -16,13 +17,16 @@ import {
   standardAttributes,
   widgetTags,
   withDetail,
+  ZITADEL_ACCOUNT_EVENTS,
   ZITADEL_LOGIN_EVENTS,
   ZITADEL_LOGOUT_EVENTS,
   ZITADEL_SESSION_EVENTS,
   type ZitadelWidgetTag,
+  type ZitadelAccountProps as ZitadelAccountWidgetProps,
   type ZitadelLoginProps as ZitadelLoginWidgetProps,
   type ZitadelLogoutProps as ZitadelLogoutWidgetProps,
   type ZitadelSessionProps as ZitadelSessionWidgetProps,
+  type ZitadelAccountEventMap,
   type ZitadelLoginEventMap,
   type ZitadelLogoutEventMap,
   type ZitadelSessionEventMap,
@@ -116,7 +120,10 @@ function isElementClass<Tag extends ZitadelWidgetTag>(value: object): value is E
 /**
  * The detail each widget event carries, keyed by the event name.
  */
-type EventDetails = ZitadelLoginEventMap & ZitadelLogoutEventMap & ZitadelSessionEventMap;
+type EventDetails = ZitadelLoginEventMap &
+  ZitadelLogoutEventMap &
+  ZitadelSessionEventMap &
+  ZitadelAccountEventMap;
 
 /**
  * Checks that a name is one of the widget events and narrows it to the branded event name.
@@ -127,14 +134,17 @@ type EventDetails = ZitadelLoginEventMap & ZitadelLogoutEventMap & ZitadelSessio
  *
  * @typeParam Name - The widget event name.
  * @param name - The event name to check.
- * @returns Whether the name is one of the login, logout or session widget events.
+ * @returns Whether the name is one of the login, logout, session or account widget events.
  */
 function isEventName<Name extends keyof EventDetails>(
   name: Name,
 ): name is Name & EventName<CustomEvent<EventDetails[Name]>> {
-  return [...ZITADEL_LOGIN_EVENTS, ...ZITADEL_LOGOUT_EVENTS, ...ZITADEL_SESSION_EVENTS].some(
-    (event) => event === name,
-  );
+  return [
+    ...ZITADEL_LOGIN_EVENTS,
+    ...ZITADEL_LOGOUT_EVENTS,
+    ...ZITADEL_SESSION_EVENTS,
+    ...ZITADEL_ACCOUNT_EVENTS,
+  ].some((event) => event === name);
 }
 
 /**
@@ -298,6 +308,15 @@ const ZitadelSessionElementReact = createComponent({
   elementClass: asAttributes(widgetTags.session, "url", "heading", "variant", "theme"),
   events: {
     onZitadelSignout: eventName("zitadel-signout"),
+    onZitadelSessionError: eventName("zitadel-session-error"),
+  },
+});
+
+const ZitadelAccountElementReact = createComponent({
+  react: React,
+  tagName: widgetTags.account,
+  elementClass: asAttributes(widgetTags.account, "url", "section", "variant", "theme"),
+  events: {
     onZitadelSessionError: eventName("zitadel-session-error"),
   },
 });
@@ -577,3 +596,60 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
 );
 
 ZitadelSession.displayName = "ZitadelSession";
+
+/**
+ * The props of {@link ZitadelAccount}.
+ *
+ * It is the widget's own props and its error callback, inherited from `@zitadel/sdk-core` and
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
+ * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ */
+export type ZitadelAccountProps = ZitadelAccountWidgetProps & ZitadelWidgetAttributes;
+
+/**
+ * Renders the signed-in user's account area as a React component that wraps the
+ * `<zitadel-account>` widget.
+ *
+ * The widget shows who is signed in and the account sections, and says so when nobody is signed
+ * in. Use it on an account page. Pass `section` to show one section inside your own navigation.
+ *
+ * The component binds the project handle as a DOM property, or the discrete `projectId` and
+ * `proxyPath` props as attributes, and forwards the widget's `zitadel-session-error` event as the
+ * optional `onSessionError` callback. The project attributes, including `publishable-key`,
+ * `section`, `variant`, `theme` and `suppress-header`, are written into server markup. A
+ * forwarded `ref` resolves to the underlying `<zitadel-account>` element.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelAccount } from "@zitadel/sdk-react";
+ *
+ * export function AccountPage() {
+ *   return <ZitadelAccount projectId="296547382910273" variant="page" />;
+ * }
+ * ```
+ *
+ * @see {@link ZitadelAccountProps}
+ */
+export const ZitadelAccount = React.forwardRef<ZitadelAccountElement, ZitadelAccountProps>(
+  function ZitadelAccount({ onSessionError, ...props }, ref) {
+    // The standard HTML attributes are the only extra props the element takes.
+    const attributes = standardAttributes(props);
+    return (
+      <ZitadelAccountElementReact
+        {...attributes}
+        project={props.project}
+        projectId={props.project?.projectId ?? props.projectId}
+        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
+        section={props.section}
+        variant={props.variant}
+        theme={props.theme}
+        suppress-header={flag(props.suppressHeader)}
+        {...projectAttributes(props)}
+        ref={ref}
+        onZitadelSessionError={onSessionError && ((event) => withDetail(event, onSessionError))}
+      />
+    );
+  },
+);
+
+ZitadelAccount.displayName = "ZitadelAccount";

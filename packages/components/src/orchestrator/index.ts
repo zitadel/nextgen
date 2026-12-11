@@ -1,11 +1,12 @@
 /**
- * Orchestrator surface: the `<zitadel-login>`, `<zitadel-logout>`, and
- * `<zitadel-session>` elements and their supporting primitives. Importing this
+ * Orchestrator surface: the `<zitadel-login>`, `<zitadel-logout>`,
+ * `<zitadel-session>` and `<zitadel-account>` elements and their supporting primitives. Importing this
  * barrel side-effect-registers the elements.
  */
 
 import "../internal/lit-dev-mode.js";
 
+import "./zitadel-account.js";
 import "./zitadel-login.js";
 import "./zitadel-logout.js";
 import "./zitadel-session.js";
@@ -16,6 +17,7 @@ export {
   loginPreviewStatesFor,
   type LoginPreviewState,
 } from "./zitadel-login.js";
+export { ZitadelAccount } from "./zitadel-account.js";
 export { ZitadelLogout } from "./zitadel-logout.js";
 export { ZitadelSession } from "./zitadel-session.js";
 export {

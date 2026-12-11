@@ -2,11 +2,12 @@ import { $ } from "@qwik.dev/core";
 import { renderToString } from "@qwik.dev/core/server";
 import { describe, expect, it } from "vitest";
 
-import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import { ZitadelAccount, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
 import {
   type ZitadelWidgetName,
   widgetNames,
   widgetTags,
+  ZITADEL_ACCOUNT_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -46,6 +47,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
+    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(
@@ -77,6 +79,7 @@ async function renderAttributes(
     login: ZitadelLogin,
     logout: ZitadelLogout,
     session: ZitadelSession,
+    account: ZitadelAccount,
   }[widget];
   const { tabindex, ...rest } = props;
   return serverAttributes(

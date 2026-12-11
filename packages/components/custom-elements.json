@@ -5838,6 +5838,14 @@
         },
         {
           "kind": "js",
+          "name": "ZitadelAccount",
+          "declaration": {
+            "name": "ZitadelAccount",
+            "module": "./orchestrator/index.js"
+          }
+        },
+        {
+          "kind": "js",
           "name": "ZitadelLogout",
           "declaration": {
             "name": "ZitadelLogout",
@@ -6943,8 +6951,48 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/account/registry.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "ACCOUNT_SECTIONS",
+          "type": {
+            "text": "readonly AccountSection[]"
+          },
+          "default": "[]",
+          "description": "The sections of `<zitadel-account>`, in the order the navigation lists them. The first one is\nshown until the visitor picks another. With none, the element shows who is signed in and nothing\nelse."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "ACCOUNT_SECTIONS",
+          "declaration": {
+            "name": "ACCOUNT_SECTIONS",
+            "module": "src/orchestrator/account/registry.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/account/section.ts",
+      "declarations": [],
+      "exports": []
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/api-client.ts",
       "declarations": [
+        {
+          "kind": "variable",
+          "name": "apiRequestInit",
+          "type": {
+            "text": "RequestInit"
+          },
+          "default": "{ credentials: \"include\" }",
+          "description": "What every request of an element is sent with: the session cookie travels with it."
+        },
         {
           "kind": "function",
           "name": "startFlow",
@@ -7076,6 +7124,32 @@
         },
         {
           "kind": "function",
+          "name": "csrfRequestInit",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            }
+          ],
+          "description": "Builds the options of one state-changing request on the signed-in session: credentials, and the\nsession's CSRF token (ADR 053 §5) read first from `GET /sessions/me/csrf`. The token goes on\nthis one request only, because the element shares the page with the host app's own API client."
+        },
+        {
+          "kind": "function",
           "name": "revokeSession",
           "return": {
             "type": {
@@ -7096,10 +7170,18 @@
               }
             }
           ],
-          "description": "Revokes the current session (`DELETE /sessions/me`) with credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET /sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
+          "description": "Revokes the current session (`DELETE /sessions/me`) with credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (csrfRequestInit).\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
         }
       ],
       "exports": [
+        {
+          "kind": "js",
+          "name": "apiRequestInit",
+          "declaration": {
+            "name": "apiRequestInit",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
         {
           "kind": "js",
           "name": "startFlow",
@@ -7137,6 +7219,14 @@
           "name": "getSession",
           "declaration": {
             "name": "getSession",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "csrfRequestInit",
+          "declaration": {
+            "name": "csrfRequestInit",
             "module": "src/orchestrator/api-client.ts"
           }
         },
@@ -7698,6 +7788,14 @@
           "declaration": {
             "name": "LoginPreviewState",
             "module": "./zitadel-login.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "ZitadelAccount",
+          "declaration": {
+            "name": "ZitadelAccount",
+            "module": "./zitadel-account.js"
           }
         },
         {
@@ -9266,8 +9364,27 @@
       "path": "src/orchestrator/session-controller.ts",
       "declarations": [
         {
+          "kind": "function",
+          "name": "isNoSession",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "error",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The rejection of a session request."
+            }
+          ],
+          "description": "The backend itself answered that the request carries no live session: a `401` with its\n`auth.unauthorized` code or a `404` with `sess.not_found`. A gateway's 401 or 404 without the\nbackend's code says nothing about the session, so it is an error like a 5xx."
+        },
+        {
           "kind": "class",
-          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,\nand `DELETE /sessions/me` that fires `zitadel-signout` on success.",
+          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`,\n`<zitadel-logout>` and `<zitadel-account>`: one `GET /sessions/me` once a project is resolvable,\nand `DELETE /sessions/me` that fires `zitadel-signout` on success.",
           "name": "SessionController",
           "members": [
             {
@@ -9472,6 +9589,14 @@
         }
       ],
       "exports": [
+        {
+          "kind": "js",
+          "name": "isNoSession",
+          "declaration": {
+            "name": "isNoSession",
+            "module": "src/orchestrator/session-controller.ts"
+          }
+        },
         {
           "kind": "js",
           "name": "SessionController",
@@ -10152,6 +10277,617 @@
           "declaration": {
             "name": "ThemeController",
             "module": "src/orchestrator/theme-controller.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/zitadel-account.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "`<zitadel-account>` — the signed-in user's \"my account\" area.\n\nShows who is signed in, a navigation over the account sections, and the selected section. Set\n`section` to show one section without the navigation, for an app that has its own. With nobody\nsigned in it says so and offers nothing else.\n\nIdentity comes from `GET /sessions/me`, the same read as `<zitadel-session>`. `variant`, `theme`\nand `suppress-header` behave as on the other surfaces.\n\nThe sections are the entries of `ACCOUNT_SECTIONS` (`account/registry.ts`).",
+          "name": "ZitadelAccount",
+          "cssParts": [
+            {
+              "description": "The \"Account\" heading.",
+              "name": "heading"
+            },
+            {
+              "description": "The block naming the signed-in user.",
+              "name": "identity"
+            },
+            {
+              "description": "The user's name, else identifier, else id.",
+              "name": "identity-name"
+            },
+            {
+              "description": "The identifier, shown under a name.",
+              "name": "identity-identifier"
+            },
+            {
+              "description": "The section navigation.",
+              "name": "nav"
+            },
+            {
+              "description": "A button of the navigation.",
+              "name": "nav-item"
+            },
+            {
+              "description": "The selected section.",
+              "name": "section"
+            },
+            {
+              "description": "The heading of the selected section.",
+              "name": "section-title"
+            },
+            {
+              "description": "A loading, signed-out, empty or error message.",
+              "name": "state"
+            },
+            {
+              "description": "The button that reads a failed section again.",
+              "name": "retry"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "section",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The id of the only section to show, without the navigation. Empty shows the navigation over\nevery section.",
+              "attribute": "section"
+            },
+            {
+              "kind": "field",
+              "name": "selected",
+              "type": {
+                "text": "string"
+              },
+              "privacy": "private",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "identitySettled",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "sectionStates",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new Map<string, SectionState>()"
+            },
+            {
+              "kind": "field",
+              "name": "latestReads",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new Map<string, symbol>()"
+            },
+            {
+              "kind": "field",
+              "name": "session",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new SessionController( this, () => this.resolve(), () => { this.identitySettled = true; }, )"
+            },
+            {
+              "kind": "field",
+              "name": "availableSections",
+              "type": {
+                "text": "readonly AccountSection[]"
+              },
+              "privacy": "protected",
+              "description": "The sections this element offers. Overridden only by a subclass, which is how the element's\nown tests give it sections.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "resolve",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "The project and API client of this element."
+            },
+            {
+              "kind": "field",
+              "name": "currentSection",
+              "type": {
+                "text": "AccountSection | undefined"
+              },
+              "privacy": "private",
+              "description": "The section on screen: the one `section` names, else the one picked in the navigation, else\nthe first.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "renderBody",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "renderNavigation",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "renderSection",
+              "privacy": "private"
+            },
+            {
+              "kind": "method",
+              "name": "renderSectionContent",
+              "privacy": "private",
+              "parameters": [
+                {
+                  "name": "section",
+                  "type": {
+                    "text": "AccountSection"
+                  }
+                },
+                {
+                  "name": "current",
+                  "type": {
+                    "text": "SectionState"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "stateOf",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "SectionState"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "section",
+                  "type": {
+                    "text": "AccountSection"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "patchState",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "section",
+                  "type": {
+                    "text": "AccountSection"
+                  }
+                },
+                {
+                  "name": "patch",
+                  "type": {
+                    "text": "Partial<SectionState>"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "contextFor",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "AccountSectionContext"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "section",
+                  "type": {
+                    "text": "AccountSection"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "load",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "section",
+                  "type": {
+                    "text": "AccountSection"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "read",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<Result>"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "request",
+                  "type": {
+                    "text": "AccountRequest<Result>"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "write",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<boolean>"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "section",
+                  "type": {
+                    "text": "AccountSection"
+                  }
+                },
+                {
+                  "name": "request",
+                  "type": {
+                    "text": "AccountRequest<unknown>"
+                  }
+                },
+                {
+                  "name": "options",
+                  "default": "{}",
+                  "type": {
+                    "text": "AccountWriteOptions"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "sessionEnded",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "variant",
+              "type": {
+                "text": "\"widget\" | \"page\""
+              },
+              "default": "\"widget\"",
+              "description": "Sizing/chrome mode. Components size to content; pages compose them —\nso the default is `widget`: content-sized, transparent host, no\ndocument-level font injection. Dedicated routes, such as the scaffolded\nlogin pages, opt into `page`, which claims the viewport, paints the\nsurface background, and links the tenant's `font_url` when it has one.\nFine-grained height override in both modes: `--zl-page-min-height`.",
+              "attribute": "variant",
+              "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelSurface",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "theme",
+              "type": {
+                "text": "\"\" | ThemeMode"
+              },
+              "default": "\"\"",
+              "description": "Colour mode: `light`, `dark`, or `auto` (follow `prefers-color-scheme`).\nEmpty means \"not stated\", and resolution falls through to the tenant's\n`branding.theme.mode`, then to a variant-derived default — `dark` for\n`page` (the hosted design system surface) and `auto` for `widget`, so an\nembedded widget matches the visitor's preference instead of forcing a\ndark card onto a light page. Set it explicitly when your app's surface\nis fixed: `<zitadel-login theme=\"light\">`.",
+              "attribute": "theme",
+              "inheritedFrom": {
+                "name": "ZitadelSurface",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "suppressHeader",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Visually hide the surface's own heading block (the step title and\nsubtitle on `<zitadel-login>`, the heading line on\n`<zitadel-session>`) while keeping it in the accessibility tree. For\nembedders whose page already carries the heading — a brand-voice\n\"Welcome back\" above the card — so the widget doesn't repeat it.\nReflected so host-page CSS and DOM assertions can key off the\nattribute, like `variant`.",
+              "attribute": "suppress-header",
+              "reflects": true,
+              "inheritedFrom": {
+                "name": "ZitadelSurface",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "themeController",
+              "privacy": "protected",
+              "readonly": true,
+              "default": "new ThemeController(this)",
+              "inheritedFrom": {
+                "name": "ZitadelSurface",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "method",
+              "name": "applySurfaceTheme",
+              "privacy": "protected",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "branding",
+                  "type": {
+                    "text": "Branding | undefined"
+                  }
+                }
+              ],
+              "description": "Resolve the active theme and commit it to this element's surface: adopt\nthe base token sheet, layer the branding overrides, manage the\ndocument-level font link, and stamp `data-theme` / `data-theme-dark` on\nthe host so token lookups (and host-page selectors) flip with the mode.\n`branding` is `undefined` for surfaces without a tenant payload — the\ntheme then resolves through the element preference and variant fallback.",
+              "inheritedFrom": {
+                "name": "ZitadelSurface",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "project",
+              "type": {
+                "text": "ZitadelProject | undefined"
+              },
+              "description": "SDK project handle returned by `configureZitadel()`. Set from JS (or a\nframework binding). When set, takes precedence over both the\n`project-id`/`proxy-path`/`url` attributes and the global singleton from\n`getZitadelConfig()`.",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "Project ID, set declaratively in HTML. Lets the component be configured on\na plain page without JS or `configureZitadel()`. Ignored when the `project`\nproperty or a `configureZitadel()` global is set.",
+              "attribute": "project-id",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "proxyPath",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "Proxy path for API requests (e.g. `/__nextgen`), set declaratively in HTML.\nDefaults to `/__nextgen` when omitted, matching `configureZitadel()`.",
+              "attribute": "proxy-path",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "url",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "Full URL of the Zitadel auth backend, set declaratively in HTML. Optional —\nnot needed in client-only setups.",
+              "attribute": "url",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "publishableKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The project's publishable key (ADR 036), set declaratively in HTML. It is\nbrowser-safe by construction (an origin-scoped bearer), so it may sit in\nmarkup; it lets a server-rendered page start its first request already\nauthenticated. Never put a project secret here.",
+              "attribute": "publishable-key",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "projectAttrs",
+              "type": {
+                "text": "ProjectAttrs"
+              },
+              "privacy": "protected",
+              "description": "Declarative config read from this element's attributes.",
+              "readonly": true,
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            }
+          ],
+          "events": [
+            {
+              "type": {
+                "text": "CustomEvent<ZitadelSessionErrorDetail>"
+              },
+              "description": "Loading the session failed with something other than the backend's no-session answer.",
+              "name": "zitadel-session-error"
+            }
+          ],
+          "attributes": [
+            {
+              "name": "section",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The id of the only section to show, without the navigation. Empty shows the navigation over\nevery section.",
+              "fieldName": "section"
+            },
+            {
+              "name": "variant",
+              "type": {
+                "text": "\"widget\" | \"page\""
+              },
+              "default": "\"widget\"",
+              "description": "Sizing/chrome mode. Components size to content; pages compose them —\nso the default is `widget`: content-sized, transparent host, no\ndocument-level font injection. Dedicated routes, such as the scaffolded\nlogin pages, opt into `page`, which claims the viewport, paints the\nsurface background, and links the tenant's `font_url` when it has one.\nFine-grained height override in both modes: `--zl-page-min-height`.",
+              "fieldName": "variant",
+              "inheritedFrom": {
+                "name": "ZitadelSurface",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "name": "theme",
+              "type": {
+                "text": "\"\" | ThemeMode"
+              },
+              "default": "\"\"",
+              "description": "Colour mode: `light`, `dark`, or `auto` (follow `prefers-color-scheme`).\nEmpty means \"not stated\", and resolution falls through to the tenant's\n`branding.theme.mode`, then to a variant-derived default — `dark` for\n`page` (the hosted design system surface) and `auto` for `widget`, so an\nembedded widget matches the visitor's preference instead of forcing a\ndark card onto a light page. Set it explicitly when your app's surface\nis fixed: `<zitadel-login theme=\"light\">`.",
+              "fieldName": "theme",
+              "inheritedFrom": {
+                "name": "ZitadelSurface",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "name": "suppress-header",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Visually hide the surface's own heading block (the step title and\nsubtitle on `<zitadel-login>`, the heading line on\n`<zitadel-session>`) while keeping it in the accessibility tree. For\nembedders whose page already carries the heading — a brand-voice\n\"Welcome back\" above the card — so the widget doesn't repeat it.\nReflected so host-page CSS and DOM assertions can key off the\nattribute, like `variant`.",
+              "fieldName": "suppressHeader",
+              "inheritedFrom": {
+                "name": "ZitadelSurface",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "name": "project-id",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "Project ID, set declaratively in HTML. Lets the component be configured on\na plain page without JS or `configureZitadel()`. Ignored when the `project`\nproperty or a `configureZitadel()` global is set.",
+              "fieldName": "projectId",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "name": "proxy-path",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "Proxy path for API requests (e.g. `/__nextgen`), set declaratively in HTML.\nDefaults to `/__nextgen` when omitted, matching `configureZitadel()`.",
+              "fieldName": "proxyPath",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "name": "url",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "Full URL of the Zitadel auth backend, set declaratively in HTML. Optional —\nnot needed in client-only setups.",
+              "fieldName": "url",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            },
+            {
+              "name": "publishable-key",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\"",
+              "description": "The project's publishable key (ADR 036), set declaratively in HTML. It is\nbrowser-safe by construction (an origin-scoped bearer), so it may sit in\nmarkup; it lets a server-rendered page start its first request already\nauthenticated. Never put a project secret here.",
+              "fieldName": "publishableKey",
+              "inheritedFrom": {
+                "name": "ZitadelConfigured",
+                "module": "src/orchestrator/surface.ts"
+              }
+            }
+          ],
+          "superclass": {
+            "name": "ZitadelSurface",
+            "module": "/src/orchestrator/surface.js"
+          },
+          "tagName": "zitadel-account",
+          "customElement": true
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "ZitadelAccount",
+          "declaration": {
+            "name": "ZitadelAccount",
+            "module": "src/orchestrator/zitadel-account.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "zitadel-account",
+          "declaration": {
+            "name": "ZitadelAccount",
+            "module": "src/orchestrator/zitadel-account.ts"
           }
         }
       ]

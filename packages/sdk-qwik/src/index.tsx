@@ -1,9 +1,12 @@
 import type {
+  ZitadelAccount as ZitadelAccountElement,
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 import type {
+  ZitadelAccountConfig,
+  ZitadelAccountHandlers,
   ZitadelLoginConfig,
   ZitadelLoginHandlers,
   ZitadelLogoutConfig,
@@ -249,6 +252,22 @@ function sessionAttrs(props: ZitadelSessionProps): Attrs {
 }
 
 /**
+ * Builds the server-renderable attributes of the account widget.
+ *
+ * @param props - The account props.
+ * @returns The attributes, with unset values omitted.
+ */
+function accountAttrs(props: ZitadelAccountProps): Attrs {
+  return {
+    ...projectAttrs(props),
+    section: props.section,
+    variant: props.variant,
+    theme: props.theme,
+    "suppress-header": flag(props.suppressHeader),
+  };
+}
+
+/**
  * Applies the `<zitadel-login>` configuration to the element as DOM properties.
  *
  * This is the only place property-only config, such as the project handle, reaches the widget.
@@ -314,6 +333,24 @@ function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps
   setProp(el, "postSignOutUrl", props.postSignOutUrl);
   setProp(el, "heading", props.heading);
   setProp(el, "logoutLabel", props.logoutLabel);
+  setProp(el, "variant", props.variant);
+  setProp(el, "theme", props.theme);
+  setProp(el, "suppressHeader", props.suppressHeader === true);
+}
+
+/**
+ * Applies the `<zitadel-account>` configuration to the element as DOM properties.
+ *
+ * This is the only place property-only config, such as the project handle, reaches the widget.
+ * It runs in the `ref` callback at mount and again in the visible task whenever a prop changes.
+ * @param el - The widget element.
+ * @param props - The props to apply.
+ */
+function bindAccountConfig(el: ZitadelAccountElement, props: ZitadelAccountProps): void {
+  setProp(el, "project", props.project);
+  setProp(el, "projectId", props.project?.projectId ?? props.projectId);
+  setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
+  setProp(el, "section", props.section);
   setProp(el, "variant", props.variant);
   setProp(el, "theme", props.theme);
   setProp(el, "suppressHeader", props.suppressHeader === true);
@@ -627,6 +664,78 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
         bindSessionConfig(el, props);
       }}
       {...sessionAttrs(props)}
+    />
+  );
+});
+
+/**
+ * The props of {@link ZitadelAccount}.
+ *
+ * It combines the shared account configuration from `@zitadel/sdk-core`, the standard HTML
+ * attributes, the `onSessionError$` QRL callback, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ */
+export type ZitadelAccountProps = ZitadelAccountConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelAccountHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-account>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelAccountElement | undefined>;
+  };
+
+/**
+ * Renders the `<zitadel-account>` widget: the signed-in user's account area.
+ *
+ * The widget shows who is signed in and the account sections, and says so when nobody is signed
+ * in. Pass `section` to show one section inside your own navigation.
+ *
+ * Like {@link ZitadelLogin}, the element is static in the JSX and its attribute-backed config rides in
+ * the server-rendered markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelAccount } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelAccount project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelAccountProps}
+ */
+export const ZitadelAccount = component$<ZitadelAccountProps>((props) => {
+  // The standard HTML attributes are the only extra props the element takes.
+  const attributes = standardAttributes(props);
+  const host = useSignal<ZitadelAccountElement>();
+  // biome-ignore lint/correctness/noQwikUseVisibleTask: wrapping a web component needs an imperative mount task to set DOM properties and wire native listeners Qwik's declarative APIs cannot express.
+  useVisibleTask$(
+    ({ track }) => {
+      const el = track(() => host.value);
+      if (!el) {
+        return;
+      }
+      track(() => ({ ...props }));
+      bindAccountConfig(el, props);
+    },
+    { strategy: "document-ready" },
+  );
+  return (
+    <zitadel-account
+      {...attributes}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      ref={(el) => {
+        host.value = el;
+        if (props.ref) {
+          props.ref.value = el;
+        }
+        bindAccountConfig(el, props);
+      }}
+      {...accountAttrs(props)}
     />
   );
 });

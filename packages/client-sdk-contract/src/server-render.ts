@@ -13,7 +13,7 @@ export type RenderAttributes = (
 
 type ServerRenderCase = {
   readonly title: string;
-  readonly widget: "login" | "session" | "logout";
+  readonly widget: ZitadelWidgetName;
   readonly props: Readonly<Record<string, unknown>>;
   readonly present: Readonly<Record<string, string>>;
   readonly absent: readonly string[];
@@ -419,6 +419,27 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     props: { projectId: "p1", postSignOutUrl: "" },
     present: {},
     absent: ["post-sign-out-url"],
+  },
+  {
+    title: "puts the discrete project props into the account markup",
+    widget: "account",
+    props: { projectId: "p1", proxyPath: "/px" },
+    present: { "project-id": "p1", "proxy-path": "/px" },
+    absent: ["url"],
+  },
+  {
+    title: "puts the section into the account markup",
+    widget: "account",
+    props: { projectId: "p1", section: "profile" },
+    present: { section: "profile" },
+    absent: [],
+  },
+  {
+    title: "leaves an unset section out of the account markup",
+    widget: "account",
+    props: { projectId: "p1" },
+    present: {},
+    absent: ["section"],
   },
 ];
 

@@ -23,6 +23,7 @@ import { renderToString } from "vue/server-renderer";
 import ZitadelLogin from "../components/ZitadelLogin";
 import ZitadelLogout from "../components/ZitadelLogout";
 import ZitadelSession from "../components/ZitadelSession";
+import ZitadelAccount from "../components/ZitadelAccount";
 import { widgetHandlers } from "../components/events";
 import { businessLocales, configureZitadel } from "../index";
 
@@ -31,7 +32,12 @@ import {
   cssProperties,
   describeStandardAttributes,
 } from "@zitadel/client-sdk-contract/standard-attributes";
-import type { ZitadelLoginProps, ZitadelLogoutProps, ZitadelSessionProps } from "../types";
+import type {
+  ZitadelAccountProps,
+  ZitadelLoginProps,
+  ZitadelLogoutProps,
+  ZitadelSessionProps,
+} from "../types";
 import { describeSharedConfigHelpers } from "@zitadel/client-sdk-contract/config-helpers";
 import * as sdk from "../index";
 
@@ -45,7 +51,7 @@ import {
 } from "./config-parity";
 
 function mountWithInstanceRef(
-  child: typeof ZitadelLogin | typeof ZitadelLogout | typeof ZitadelSession,
+  child: typeof ZitadelAccount | typeof ZitadelLogin | typeof ZitadelLogout | typeof ZitadelSession,
 ): {
   captured: Ref<{ element: HTMLElement | null } | null>;
   container: Element;
@@ -106,6 +112,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelLogoutProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
+    type Accepted = InstanceType<typeof ZitadelAccount>["$props"];
+
+    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -625,6 +638,7 @@ type WidgetProps = {
   login: InstanceType<typeof ZitadelLogin>["$props"];
   logout: InstanceType<typeof ZitadelLogout>["$props"];
   session: InstanceType<typeof ZitadelSession>["$props"];
+  account: InstanceType<typeof ZitadelAccount>["$props"];
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -634,6 +648,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: ZitadelLogin,
     logout: ZitadelLogout,
     session: ZitadelSession,
+    account: ZitadelAccount,
   }[widget];
   const current = shallowRef(attributes);
   const captured = shallowRef<{ element: HTMLElement | null } | null>(null);

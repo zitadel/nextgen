@@ -2,7 +2,13 @@ import type { Component } from "solid-js";
 
 import { describeEdgeEntry, describeEdgeRender } from "@zitadel/client-sdk-contract/client-edge";
 
-import { ZitadelLogin, ZitadelLogout, ZitadelSession, businessLocales } from "@zitadel/sdk-solid";
+import {
+  ZitadelAccount,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+  businessLocales,
+} from "@zitadel/sdk-solid";
 import { createComponent } from "solid-js";
 import { renderToString } from "solid-js/web";
 
@@ -14,6 +20,7 @@ const render = async <Props extends object>(
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
+  account: ZitadelAccount,
   logout: ZitadelLogout,
 };
 
