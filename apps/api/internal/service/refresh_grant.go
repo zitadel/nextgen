@@ -219,10 +219,10 @@ func refresh(ctx context.Context, stmts AllStatements, signer jose.Signer, encry
 			grant.UserID != token.UserID || grant.SessionID != token.SessionID {
 			return IssuedTokens{}, invalid, nil
 		}
-		// A grant given to a client that authenticated with a secret needs
-		// the secret to refresh, whatever type the client has now. Nothing
-		// ends: the client that holds the secret keeps its grant.
-		if token.Confidential && !input.Confidential {
+		// Only a grant given without a secret refreshes without one, whatever
+		// type the client has now. Nothing ends: the client that holds the
+		// secret keeps its grant.
+		if !token.Public && !input.Confidential {
 			return IssuedTokens{}, invalid, nil
 		}
 		use := grant.Use(token.TokenID, now)

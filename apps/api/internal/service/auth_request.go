@@ -53,7 +53,7 @@ type RedeemCodeInput struct {
 	// names none. It must be the one the authorization request named.
 	Resource string
 	// Confidential is whether the caller authenticated with a secret. A grant
-	// the code starts remembers it ([domain.RefreshToken.Confidential]).
+	// the code starts remembers it ([domain.RefreshToken.Public]).
 	Confidential bool
 }
 
@@ -229,14 +229,14 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		issued.Scopes = request.Scopes
 		if slices.Contains(request.Scopes, oidc.ScopeOfflineAccess) {
 			issued.RefreshToken, grantID, err = startRefreshGrant(ctx, stmts, crypter, domain.RefreshToken{
-				ProjectID:    request.ProjectID,
-				ClientID:     request.ClientID,
-				UserID:       request.UserID,
-				SessionID:    request.SessionID,
-				Issuer:       request.Issuer,
-				Resource:     request.Resource,
-				Scopes:       request.Scopes,
-				Confidential: input.Confidential,
+				ProjectID: request.ProjectID,
+				ClientID:  request.ClientID,
+				UserID:    request.UserID,
+				SessionID: request.SessionID,
+				Issuer:    request.Issuer,
+				Resource:  request.Resource,
+				Scopes:    request.Scopes,
+				Public:    !input.Confidential,
 			}, now)
 			if err != nil {
 				return err

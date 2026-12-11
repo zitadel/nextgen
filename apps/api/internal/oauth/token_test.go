@@ -360,6 +360,7 @@ func TestTokenPublicClient(t *testing.T) {
 		require.Len(t, store.got, 1)
 		assert.Equal(t, "native", store.got[0].ClientID)
 		assert.Equal(t, verifier, store.got[0].CodeVerifier)
+		assert.False(t, store.got[0].Confidential, "the grant it starts refreshes without a secret")
 	})
 	// A confidential client and an unknown one get the same answer, so the
 	// endpoint does not tell which client IDs exist.

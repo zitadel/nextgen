@@ -354,7 +354,7 @@ func (app *Application) ReviseDeclaredApplication(stored []*ApplicationClient, n
 	// A client keeps its type, as it keeps its client_id. The newest revision
 	// holds the type the client has now; one that omits the client cannot
 	// tell, but a grant needs the secret it was given with whatever the type
-	// ([RefreshToken.Confidential]), so a client brought back as public does
+	// ([RefreshToken.Public]), so a client brought back as public does
 	// not renew its confidential grants.
 	newestDoc, err := ParseApplicationDocument(app.Document)
 	if err != nil {
