@@ -366,6 +366,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return err
 	}
+	// The same origins are the ones whose X-Forwarded-Host the server believes
+	// without a project's say: past a load balancer any caller sends one.
+	httputil.SetKnownOrigins(consoleHosts)
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
 	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
@@ -764,6 +767,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
 
+	// Read by every client address the server records: sessions, events,
+	// rate limits.
+	httputil.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
 		withConsoleAnalytics(

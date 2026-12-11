@@ -735,24 +735,37 @@ type contextKey struct{}
 // do not send the Origin header, so the handler falls back to this value.
 type requestHostKey struct{}
 
+// requestHost is what WithRequestHostMiddleware read: the origin the client's
+// request claims to have arrived at, whether the server believes it on its
+// own.
+type requestHost struct {
+	claimed string
+	vouched bool
+}
+
 // WithRequestHostMiddleware injects the effective request proto+host into the
 // context so handlers can derive a WebAuthn RPID even when the browser omits
 // the Origin header (same-origin fetches). The origin is the one the client's
-// request arrived at, read as httputil.ForwardedOrigin does.
+// request arrived at, read as httputil.RequestOrigin does: a forwarded host
+// the server cannot vouch for stays a claim (see claimedOriginFromContext).
 func WithRequestHostMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if origin := httputil.ForwardedOrigin(r); origin != "" {
-			ctx := context.WithValue(r.Context(), requestHostKey{}, origin)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		claimed, vouched := httputil.RequestOrigin(r)
+		if claimed == "" {
+			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, r)
+		host := requestHost{claimed: claimed, vouched: vouched}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestHostKey{}, host)))
 	})
 }
 
-func requestOriginFromContext(ctx context.Context) (string, bool) {
-	v, ok := ctx.Value(requestHostKey{}).(string)
-	return v, ok && v != ""
+// claimedOriginFromContext is the origin the request claims to have arrived
+// at (X-Forwarded-Host before Host) and whether the server vouches for it. An
+// unvouched one counts only once a project admits it as one of its origins.
+func claimedOriginFromContext(ctx context.Context) (origin string, vouched, ok bool) {
+	host, ok := ctx.Value(requestHostKey{}).(requestHost)
+	return host.claimed, host.vouched, ok
 }
 
 // cookieSecureFromContext reports whether Set-Cookie should include Secure.
@@ -767,8 +780,14 @@ func requestOriginFromContext(ctx context.Context) (string, bool) {
 // When the request host was never injected (callers that skip
 // WithRequestHostMiddleware), or the origin cannot be parsed, default to
 // Secure=true so production-shaped paths stay locked down.
+//
+// It reads the claimed origin, vouched for or not: a scaffolded app on
+// http://localhost proxies to a hosted server, and Safari keeps the cookie
+// only without Secure. A false claim weakens only the cookie handed back to
+// the caller that made it; a browser cannot send another site's request with
+// a forwarded host of the page's choosing (it is not a CORS-safelisted header).
 func cookieSecureFromContext(ctx context.Context) bool {
-	origin, ok := requestOriginFromContext(ctx)
+	origin, _, ok := claimedOriginFromContext(ctx)
 	if !ok {
 		return true
 	}

@@ -233,6 +233,8 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	// (`null`) included; only the passkey params need it to have a host. With
 	// none, the server's own host stands in for those params only: a caller
 	// with no Origin, such as a native app, is not a browser on that host.
+	// A forwarded host the server cannot vouch for is held to the project's
+	// origins as an Origin is: past a load balancer any caller sends one.
 	originStr := ""
 	if origin, ok := params.Origin.Get(); ok {
 		originStr = origin.String()
@@ -241,7 +243,12 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 				return nil, err
 			}
 		}
-	} else if host, ok := requestOriginFromContext(ctx); ok {
+	} else if host, vouched, ok := claimedOriginFromContext(ctx); ok {
+		if !vouched {
+			if err := h.admitOrigin(ctx, state.ProjectID, host); err != nil {
+				return nil, err
+			}
+		}
 		originStr = host
 	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)

@@ -35,6 +35,10 @@ server:
   # (env: NEXTGEN_SERVER_CONSOLE_ORIGINS, comma separated).
   # console_origins:
   #   - https://console.example.com
+  # How many X-Forwarded-For entries the proxies in front append, counted
+  # from the right; the caller's address is that entry. 0 takes the first,
+  # for an edge that overwrites the header; 2 behind a Google load balancer.
+  # trusted_proxy_hops: 0
 
 # Optional. When omitted, the server uses SQLite at <data_dir>/zitadel.db.
 # Configure exactly one dialect to override the default:
