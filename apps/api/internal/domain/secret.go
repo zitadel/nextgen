@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -47,17 +46,6 @@ func (s Secret) Reveal() string {
 
 // IsZero reports whether s holds no secret.
 func (s Secret) IsZero() bool { return s.value == nil }
-
-// Equal reports, in constant time, whether s and other hold the same secret.
-// Two zero values are not equal: a missing secret matches nothing. The
-// comparison takes time that depends on the lengths, so a secret checked
-// against a caller's guess goes through [Hashed.Matches] instead.
-func (s Secret) Equal(other Secret) bool {
-	if s.IsZero() || other.IsZero() {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(*s.value), []byte(*other.value)) == 1
-}
 
 // Hash is the [HashOf] digest of s, for comparing a caller's secret with it.
 // No secret hashes to no hash.

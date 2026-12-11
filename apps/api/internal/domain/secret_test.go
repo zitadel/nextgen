@@ -52,6 +52,9 @@ func TestSecret_Reveal(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, secretCanary, NewSecret(secretCanary).Reveal())
 	assert.Empty(t, Secret{}.Reveal())
+	// Tests and mocks compare by reflect.DeepEqual, which follows the pointer.
+	assert.Equal(t, NewSecret("a"), NewSecret("a"))
+	assert.NotEqual(t, NewSecret("a"), NewSecret("b"))
 }
 
 // A missing secret prints empty, so a log line still tells it from a present
@@ -64,16 +67,6 @@ func TestSecret_Zero(t *testing.T) {
 	assert.Empty(t, s.String())
 	assert.Empty(t, fmt.Sprint(s))
 	assert.True(t, s.Hash().IsZero(), "no secret hashes to no hash")
-}
-
-func TestSecret_Equal(t *testing.T) {
-	t.Parallel()
-	assert.True(t, NewSecret("a").Equal(NewSecret("a")))
-	assert.False(t, NewSecret("a").Equal(NewSecret("b")))
-	assert.False(t, Secret{}.Equal(Secret{}), "a missing secret matches nothing")
-	assert.False(t, NewSecret("a").Equal(Secret{}))
-	// Tests and mocks compare by reflect.DeepEqual, which follows the pointer.
-	assert.Equal(t, NewSecret("a"), NewSecret("a"))
 }
 
 func TestSecret_Hash(t *testing.T) {
