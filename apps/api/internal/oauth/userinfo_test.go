@@ -408,6 +408,37 @@ func TestUserinfoRefusals(t *testing.T) {
 	}
 }
 
+// A request with two Authorization headers is malformed: the library would
+// take the token of the first and ignore the second. One whose first header
+// is not Bearer the library refuses itself, as a request without a token.
+func TestUserinfoRefusesARepeatedAuthorizationHeader(t *testing.T) {
+	t.Parallel()
+	tests := map[string][]string{
+		"two_bearer_tokens":   {"Bearer the-token", "Bearer another"},
+		"bearer_before_basic": {"Bearer the-token", "Basic d2ViOnNlY3JldA=="},
+	}
+	for name, headers := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tokens := &accessTokens{token: forClient}
+			mux := newMux(t, Config{Settings: servedAt, Clients: clients{"web": {}}, AccessTokens: tokens.verifiers})
+			r := httptest.NewRequest(http.MethodGet, userinfoPath, nil)
+			r.Host = "api.example.com"
+			for _, header := range headers {
+				r.Header.Add("Authorization", header)
+			}
+			rec := httptest.NewRecorder()
+
+			mux.ServeHTTP(rec, r)
+
+			require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+			assert.Equal(t, tokenError{Error: "invalid_request", Description: "the Authorization header is repeated"}, decodeTokenError(t, rec))
+			assert.Equal(t, `Bearer realm="oauth", error="invalid_request"`, rec.Header().Get("WWW-Authenticate"))
+			assert.Empty(t, tokens.calls)
+		})
+	}
+}
+
 // Where the server does not serve userinfo, a request without a token names
 // no challenge: no scheme is offered there.
 func TestUnservedUserinfoNamesNoChallenge(t *testing.T) {

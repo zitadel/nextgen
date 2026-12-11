@@ -64,6 +64,11 @@ func (s opServer) UserInfo(ctx context.Context, r *op.Request[oidc.UserInfoReque
 			inBody += len(values)
 		}
 	}
+	// Authorization is not a list (RFC 9110 §5.3), and the library would
+	// read the first of several.
+	if len(r.Header.Values("Authorization")) > 1 {
+		return nil, op.NewStatusError(oidc.ErrInvalidRequest().WithDescription("the Authorization header is repeated"), http.StatusBadRequest)
+	}
 	// RFC 6750 §2: a client uses one method to send the token. The library
 	// reads the header only when its scheme is Bearer.
 	authorization := r.Header.Get("Authorization")
