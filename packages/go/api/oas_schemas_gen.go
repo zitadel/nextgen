@@ -386,7 +386,8 @@ func (s *AddOriginResponse) SetKind(val AddOriginResponseKind) {
 	s.Kind = val
 }
 
-func (*AddOriginResponse) addProjectOriginRes() {}
+func (*AddOriginResponse) addPlatformOriginRes() {}
+func (*AddOriginResponse) addProjectOriginRes()  {}
 
 // What the pattern is for, `primary` or `preview`.
 type AddOriginResponseKind string
@@ -583,7 +584,8 @@ func NewReqInvalidAddProjectOriginBadRequest(v ReqInvalid) AddProjectOriginBadRe
 	return s
 }
 
-func (*AddProjectOriginBadRequest) addProjectOriginRes() {}
+func (*AddProjectOriginBadRequest) addPlatformOriginRes() {}
+func (*AddProjectOriginBadRequest) addProjectOriginRes()  {}
 
 // AddProjectOriginConflict represents sum type.
 type AddProjectOriginConflict struct {
@@ -626,13 +628,15 @@ func NewOriginKindConflictAddProjectOriginConflict(v OriginKindConflict) AddProj
 	return s
 }
 
-func (*AddProjectOriginConflict) addProjectOriginRes() {}
+func (*AddProjectOriginConflict) addPlatformOriginRes() {}
+func (*AddProjectOriginConflict) addProjectOriginRes()  {}
 
 // AddProjectOriginForbidden represents sum type.
 type AddProjectOriginForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   AddProjectOriginForbiddenType
 	AuthCsrfInvalid        AuthCsrfInvalid
+	AuthProjectMismatch    AuthProjectMismatch
 	AuthScopeInsufficient  AuthScopeInsufficient
 	OriginPermissionDenied OriginPermissionDenied
 }
@@ -643,6 +647,7 @@ type AddProjectOriginForbiddenType string
 // Possible values for AddProjectOriginForbiddenType.
 const (
 	AuthCsrfInvalidAddProjectOriginForbidden        AddProjectOriginForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchAddProjectOriginForbidden    AddProjectOriginForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientAddProjectOriginForbidden  AddProjectOriginForbiddenType = "auth.scope_insufficient"
 	OriginPermissionDeniedAddProjectOriginForbidden AddProjectOriginForbiddenType = "origin.permission_denied"
 )
@@ -650,6 +655,11 @@ const (
 // IsAuthCsrfInvalid reports whether AddProjectOriginForbidden is AuthCsrfInvalid.
 func (s AddProjectOriginForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidAddProjectOriginForbidden
+}
+
+// IsAuthProjectMismatch reports whether AddProjectOriginForbidden is AuthProjectMismatch.
+func (s AddProjectOriginForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchAddProjectOriginForbidden
 }
 
 // IsAuthScopeInsufficient reports whether AddProjectOriginForbidden is AuthScopeInsufficient.
@@ -680,6 +690,27 @@ func (s AddProjectOriginForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidAddProjectOriginForbidden(v AuthCsrfInvalid) AddProjectOriginForbidden {
 	var s AddProjectOriginForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets AddProjectOriginForbidden to AuthProjectMismatch.
+func (s *AddProjectOriginForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchAddProjectOriginForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if AddProjectOriginForbidden is AuthProjectMismatch.
+func (s AddProjectOriginForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchAddProjectOriginForbidden returns new AddProjectOriginForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchAddProjectOriginForbidden(v AuthProjectMismatch) AddProjectOriginForbidden {
+	var s AddProjectOriginForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -725,7 +756,8 @@ func NewOriginPermissionDeniedAddProjectOriginForbidden(v OriginPermissionDenied
 	return s
 }
 
-func (*AddProjectOriginForbidden) addProjectOriginRes() {}
+func (*AddProjectOriginForbidden) addPlatformOriginRes() {}
+func (*AddProjectOriginForbidden) addProjectOriginRes()  {}
 
 // AddProjectOriginNotFound represents sum type.
 type AddProjectOriginNotFound struct {
@@ -796,7 +828,8 @@ func NewProjNotFoundAddProjectOriginNotFound(v ProjNotFound) AddProjectOriginNot
 	return s
 }
 
-func (*AddProjectOriginNotFound) addProjectOriginRes() {}
+func (*AddProjectOriginNotFound) addPlatformOriginRes() {}
+func (*AddProjectOriginNotFound) addProjectOriginRes()  {}
 
 // Merged schema.
 // Ref: #
@@ -2924,8 +2957,10 @@ func (s *ApplicationResponse) SetDefinition(val Application) {
 	s.Definition = val
 }
 
-func (*ApplicationResponse) getApplicationRes()         {}
-func (*ApplicationResponse) getApplicationRevisionRes() {}
+func (*ApplicationResponse) getApplicationRes()                 {}
+func (*ApplicationResponse) getApplicationRevisionRes()         {}
+func (*ApplicationResponse) getPlatformApplicationRes()         {}
+func (*ApplicationResponse) getPlatformApplicationRevisionRes() {}
 
 type ApplicationRevisionID string
 
@@ -5019,9 +5054,12 @@ func (s *AuthAttemptResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*AuthAttemptResponse) createAuthAttemptRes()          {}
-func (*AuthAttemptResponse) getAuthAttemptRes()             {}
-func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes() {}
+func (*AuthAttemptResponse) createAuthAttemptRes()                  {}
+func (*AuthAttemptResponse) createPlatformAuthAttemptRes()          {}
+func (*AuthAttemptResponse) getAuthAttemptRes()                     {}
+func (*AuthAttemptResponse) getPlatformAuthAttemptRes()             {}
+func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes()         {}
+func (*AuthAttemptResponse) verifyPlatformAuthAttemptChallengeRes() {}
 
 // Overall state of the authentication attempt:
 //
@@ -7765,6 +7803,59 @@ func (s *AuthMethods) SetSSO(val OptSSOAuthMethod) {
 // SetOtp sets the value of Otp.
 func (s *AuthMethods) SetOtp(val OptAuthMethod) {
 	s.Otp = val
+}
+
+// Merged schema.
+// Ref: #
+type AuthProjectMismatch struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptAuthProjectMismatchDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *AuthProjectMismatch) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *AuthProjectMismatch) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *AuthProjectMismatch) GetDetails() OptAuthProjectMismatchDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *AuthProjectMismatch) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AuthProjectMismatch) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *AuthProjectMismatch) SetDetails(val OptAuthProjectMismatchDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type AuthProjectMismatchDetails map[string]jx.Raw
+
+func (s *AuthProjectMismatchDetails) init() AuthProjectMismatchDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // Merged schema.
@@ -12199,18 +12290,28 @@ func (s *AuthUnauthorized) SetDetails(val OptAuthUnauthorizedDetails) {
 	s.Details = val
 }
 
-func (*AuthUnauthorized) completeProjectClaimRes() {}
-func (*AuthUnauthorized) getMyPasswordStateRes()   {}
-func (*AuthUnauthorized) getMyUserSchemaRes()      {}
-func (*AuthUnauthorized) listMyConsentsRes()       {}
-func (*AuthUnauthorized) listMyIdentityLinksRes()  {}
-func (*AuthUnauthorized) listMyPasskeysRes()       {}
-func (*AuthUnauthorized) listMyProjectsRes()       {}
-func (*AuthUnauthorized) listMySessionsRes()       {}
-func (*AuthUnauthorized) listMyTeamsRes()          {}
-func (*AuthUnauthorized) revokeMyConsentRes()      {}
-func (*AuthUnauthorized) revokeMyConsentsRes()     {}
-func (*AuthUnauthorized) revokeMySessionRes()      {}
+func (*AuthUnauthorized) completeProjectClaimRes()        {}
+func (*AuthUnauthorized) getMyPasswordStateRes()          {}
+func (*AuthUnauthorized) getMyPlatformPasswordStateRes()  {}
+func (*AuthUnauthorized) getMyPlatformUserSchemaRes()     {}
+func (*AuthUnauthorized) getMyUserSchemaRes()             {}
+func (*AuthUnauthorized) listMyConsentsRes()              {}
+func (*AuthUnauthorized) listMyIdentityLinksRes()         {}
+func (*AuthUnauthorized) listMyPasskeysRes()              {}
+func (*AuthUnauthorized) listMyPlatformConsentsRes()      {}
+func (*AuthUnauthorized) listMyPlatformIdentityLinksRes() {}
+func (*AuthUnauthorized) listMyPlatformPasskeysRes()      {}
+func (*AuthUnauthorized) listMyPlatformSessionsRes()      {}
+func (*AuthUnauthorized) listMyPlatformTeamsRes()         {}
+func (*AuthUnauthorized) listMyProjectsRes()              {}
+func (*AuthUnauthorized) listMySessionsRes()              {}
+func (*AuthUnauthorized) listMyTeamsRes()                 {}
+func (*AuthUnauthorized) revokeMyConsentRes()             {}
+func (*AuthUnauthorized) revokeMyConsentsRes()            {}
+func (*AuthUnauthorized) revokeMyPlatformConsentRes()     {}
+func (*AuthUnauthorized) revokeMyPlatformConsentsRes()    {}
+func (*AuthUnauthorized) revokeMyPlatformSessionRes()     {}
+func (*AuthUnauthorized) revokeMySessionRes()             {}
 
 // Additional error-specific context.
 type AuthUnauthorizedDetails map[string]jx.Raw
@@ -12250,8 +12351,10 @@ func (s *AuthUnauthorizedHeaders) SetResponse(val AuthUnauthorized) {
 	s.Response = val
 }
 
-func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes() {}
-func (*AuthUnauthorizedHeaders) getMySessionRes()          {}
+func (*AuthUnauthorizedHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*AuthUnauthorizedHeaders) getMyPlatformSessionRes()          {}
+func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes()         {}
+func (*AuthUnauthorizedHeaders) getMySessionRes()                  {}
 
 // The settings of an `authentication` policy: what every session in the project has to prove. Every
 // setting is optional; a setting left out switches its rule off, and `{}` switches every rule off.
@@ -13870,62 +13973,111 @@ func NewReqInvalidBadRequestResponse(v ReqInvalid) BadRequestResponse {
 	return s
 }
 
-func (*BadRequestResponse) getApplicationRes()             {}
-func (*BadRequestResponse) getApplicationRevisionRes()     {}
-func (*BadRequestResponse) getAuthAttemptRes()             {}
-func (*BadRequestResponse) getBrandingRes()                {}
-func (*BadRequestResponse) getDelegationRes()              {}
-func (*BadRequestResponse) getDeploymentRes()              {}
-func (*BadRequestResponse) getIdpRes()                     {}
-func (*BadRequestResponse) getIdpRevisionRes()             {}
-func (*BadRequestResponse) getInvitationRes()              {}
-func (*BadRequestResponse) getLiveRes()                    {}
-func (*BadRequestResponse) getMyPasswordStateRes()         {}
-func (*BadRequestResponse) getMySessionCsrfTokenRes()      {}
-func (*BadRequestResponse) getMySessionRes()               {}
-func (*BadRequestResponse) getMyUserRes()                  {}
-func (*BadRequestResponse) getMyUserSchemaRes()            {}
-func (*BadRequestResponse) getOAuthSettingsRes()           {}
-func (*BadRequestResponse) getPolicyRes()                  {}
-func (*BadRequestResponse) getPolicyRevisionRes()          {}
-func (*BadRequestResponse) getProjectClaimStatusRes()      {}
-func (*BadRequestResponse) getProjectClaimWindowRes()      {}
-func (*BadRequestResponse) getProjectRes()                 {}
-func (*BadRequestResponse) getReadyRes()                   {}
-func (*BadRequestResponse) getReleaseRes()                 {}
-func (*BadRequestResponse) getRoleAssignmentRes()          {}
-func (*BadRequestResponse) getSchemaRes()                  {}
-func (*BadRequestResponse) getSessionRes()                 {}
-func (*BadRequestResponse) getTeamRes()                    {}
-func (*BadRequestResponse) getUserPasswordStateRes()       {}
-func (*BadRequestResponse) getUserRes()                    {}
-func (*BadRequestResponse) getVariableRes()                {}
-func (*BadRequestResponse) listBrandingRes()               {}
-func (*BadRequestResponse) listDeploymentVariablesRes()    {}
-func (*BadRequestResponse) listDeploymentsRes()            {}
-func (*BadRequestResponse) listIdpRevisionsRes()           {}
-func (*BadRequestResponse) listInvitationsRes()            {}
-func (*BadRequestResponse) listMyConsentsRes()             {}
-func (*BadRequestResponse) listMyIdentityLinksRes()        {}
-func (*BadRequestResponse) listMyPasskeysRes()             {}
-func (*BadRequestResponse) listMyPersonalAccessTokensRes() {}
-func (*BadRequestResponse) listMyProjectsRes()             {}
-func (*BadRequestResponse) listMyTeamsRes()                {}
-func (*BadRequestResponse) listPoliciesRes()               {}
-func (*BadRequestResponse) listPolicyRevisionsRes()        {}
-func (*BadRequestResponse) listProjectPreviewsRes()        {}
-func (*BadRequestResponse) listReleasesRes()               {}
-func (*BadRequestResponse) listSchemasRes()                {}
-func (*BadRequestResponse) listUserIdentityLinksRes()      {}
-func (*BadRequestResponse) listUserPasskeysRes()           {}
-func (*BadRequestResponse) listUserTeamsRes()              {}
-func (*BadRequestResponse) listVariablesRes()              {}
-func (*BadRequestResponse) lookupInvitationRes()           {}
-func (*BadRequestResponse) queryApplicationsRes()          {}
-func (*BadRequestResponse) queryDelegationsRes()           {}
-func (*BadRequestResponse) queryIdpsRes()                  {}
-func (*BadRequestResponse) queryTeamsRes()                 {}
-func (*BadRequestResponse) queryUsersRes()                 {}
+func (*BadRequestResponse) getApplicationRes()                  {}
+func (*BadRequestResponse) getApplicationRevisionRes()          {}
+func (*BadRequestResponse) getAuthAttemptRes()                  {}
+func (*BadRequestResponse) getBrandingRes()                     {}
+func (*BadRequestResponse) getDelegationRes()                   {}
+func (*BadRequestResponse) getDeploymentRes()                   {}
+func (*BadRequestResponse) getIdpRes()                          {}
+func (*BadRequestResponse) getIdpRevisionRes()                  {}
+func (*BadRequestResponse) getInvitationRes()                   {}
+func (*BadRequestResponse) getLiveRes()                         {}
+func (*BadRequestResponse) getMyPasswordStateRes()              {}
+func (*BadRequestResponse) getMyPlatformPasswordStateRes()      {}
+func (*BadRequestResponse) getMyPlatformSessionCsrfTokenRes()   {}
+func (*BadRequestResponse) getMyPlatformSessionRes()            {}
+func (*BadRequestResponse) getMyPlatformUserRes()               {}
+func (*BadRequestResponse) getMyPlatformUserSchemaRes()         {}
+func (*BadRequestResponse) getMySessionCsrfTokenRes()           {}
+func (*BadRequestResponse) getMySessionRes()                    {}
+func (*BadRequestResponse) getMyUserRes()                       {}
+func (*BadRequestResponse) getMyUserSchemaRes()                 {}
+func (*BadRequestResponse) getOAuthSettingsRes()                {}
+func (*BadRequestResponse) getPlatformApplicationRes()          {}
+func (*BadRequestResponse) getPlatformApplicationRevisionRes()  {}
+func (*BadRequestResponse) getPlatformAuthAttemptRes()          {}
+func (*BadRequestResponse) getPlatformBrandingRes()             {}
+func (*BadRequestResponse) getPlatformDelegationRes()           {}
+func (*BadRequestResponse) getPlatformDeploymentRes()           {}
+func (*BadRequestResponse) getPlatformIdpRes()                  {}
+func (*BadRequestResponse) getPlatformIdpRevisionRes()          {}
+func (*BadRequestResponse) getPlatformInvitationRes()           {}
+func (*BadRequestResponse) getPlatformOAuthSettingsRes()        {}
+func (*BadRequestResponse) getPlatformPolicyRes()               {}
+func (*BadRequestResponse) getPlatformPolicyRevisionRes()       {}
+func (*BadRequestResponse) getPlatformReleaseRes()              {}
+func (*BadRequestResponse) getPlatformRes()                     {}
+func (*BadRequestResponse) getPlatformRoleAssignmentRes()       {}
+func (*BadRequestResponse) getPlatformSchemaRes()               {}
+func (*BadRequestResponse) getPlatformSessionRes()              {}
+func (*BadRequestResponse) getPlatformTeamRes()                 {}
+func (*BadRequestResponse) getPlatformUserPasswordStateRes()    {}
+func (*BadRequestResponse) getPlatformUserRes()                 {}
+func (*BadRequestResponse) getPlatformVariableRes()             {}
+func (*BadRequestResponse) getPolicyRes()                       {}
+func (*BadRequestResponse) getPolicyRevisionRes()               {}
+func (*BadRequestResponse) getProjectClaimStatusRes()           {}
+func (*BadRequestResponse) getProjectClaimWindowRes()           {}
+func (*BadRequestResponse) getProjectRes()                      {}
+func (*BadRequestResponse) getReadyRes()                        {}
+func (*BadRequestResponse) getReleaseRes()                      {}
+func (*BadRequestResponse) getRoleAssignmentRes()               {}
+func (*BadRequestResponse) getSchemaRes()                       {}
+func (*BadRequestResponse) getSessionRes()                      {}
+func (*BadRequestResponse) getTeamRes()                         {}
+func (*BadRequestResponse) getUserPasswordStateRes()            {}
+func (*BadRequestResponse) getUserRes()                         {}
+func (*BadRequestResponse) getVariableRes()                     {}
+func (*BadRequestResponse) listBrandingRes()                    {}
+func (*BadRequestResponse) listDeploymentVariablesRes()         {}
+func (*BadRequestResponse) listDeploymentsRes()                 {}
+func (*BadRequestResponse) listIdpRevisionsRes()                {}
+func (*BadRequestResponse) listInvitationsRes()                 {}
+func (*BadRequestResponse) listMyConsentsRes()                  {}
+func (*BadRequestResponse) listMyIdentityLinksRes()             {}
+func (*BadRequestResponse) listMyPasskeysRes()                  {}
+func (*BadRequestResponse) listMyPersonalAccessTokensRes()      {}
+func (*BadRequestResponse) listMyPlatformConsentsRes()          {}
+func (*BadRequestResponse) listMyPlatformIdentityLinksRes()     {}
+func (*BadRequestResponse) listMyPlatformPasskeysRes()          {}
+func (*BadRequestResponse) listMyPlatformTeamsRes()             {}
+func (*BadRequestResponse) listMyProjectsRes()                  {}
+func (*BadRequestResponse) listMyTeamsRes()                     {}
+func (*BadRequestResponse) listPlatformBrandingRes()            {}
+func (*BadRequestResponse) listPlatformDeploymentVariablesRes() {}
+func (*BadRequestResponse) listPlatformDeploymentsRes()         {}
+func (*BadRequestResponse) listPlatformIdpRevisionsRes()        {}
+func (*BadRequestResponse) listPlatformInvitationsRes()         {}
+func (*BadRequestResponse) listPlatformPoliciesRes()            {}
+func (*BadRequestResponse) listPlatformPolicyRevisionsRes()     {}
+func (*BadRequestResponse) listPlatformPreviewsRes()            {}
+func (*BadRequestResponse) listPlatformReleasesRes()            {}
+func (*BadRequestResponse) listPlatformSchemasRes()             {}
+func (*BadRequestResponse) listPlatformUserIdentityLinksRes()   {}
+func (*BadRequestResponse) listPlatformUserPasskeysRes()        {}
+func (*BadRequestResponse) listPlatformUserTeamsRes()           {}
+func (*BadRequestResponse) listPlatformVariablesRes()           {}
+func (*BadRequestResponse) listPoliciesRes()                    {}
+func (*BadRequestResponse) listPolicyRevisionsRes()             {}
+func (*BadRequestResponse) listProjectPreviewsRes()             {}
+func (*BadRequestResponse) listReleasesRes()                    {}
+func (*BadRequestResponse) listSchemasRes()                     {}
+func (*BadRequestResponse) listUserIdentityLinksRes()           {}
+func (*BadRequestResponse) listUserPasskeysRes()                {}
+func (*BadRequestResponse) listUserTeamsRes()                   {}
+func (*BadRequestResponse) listVariablesRes()                   {}
+func (*BadRequestResponse) lookupInvitationRes()                {}
+func (*BadRequestResponse) queryApplicationsRes()               {}
+func (*BadRequestResponse) queryDelegationsRes()                {}
+func (*BadRequestResponse) queryIdpsRes()                       {}
+func (*BadRequestResponse) queryPlatformApplicationsRes()       {}
+func (*BadRequestResponse) queryPlatformDelegationsRes()        {}
+func (*BadRequestResponse) queryPlatformIdpsRes()               {}
+func (*BadRequestResponse) queryPlatformTeamsRes()              {}
+func (*BadRequestResponse) queryPlatformUsersRes()              {}
+func (*BadRequestResponse) queryTeamsRes()                      {}
+func (*BadRequestResponse) queryUsersRes()                      {}
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
@@ -14015,7 +14167,8 @@ func (s *BeginUserPasskeyRegistrationResponse) SetOptions(val BeginUserPasskeyRe
 	s.Options = val
 }
 
-func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes() {}
+func (*BeginUserPasskeyRegistrationResponse) createPlatformUserPasskeyRegistrationRes() {}
+func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes()         {}
 
 // The `PublicKeyCredentialCreationOptions` object, passed directly to the browser's
 // `navigator.credentials.create()`.
@@ -14998,8 +15151,10 @@ func (s *BrandingRevisionResponse) SetBranding(val Branding) {
 	s.Branding = val
 }
 
-func (*BrandingRevisionResponse) getBrandingRes()     {}
-func (*BrandingRevisionResponse) publishBrandingRes() {}
+func (*BrandingRevisionResponse) getBrandingRes()             {}
+func (*BrandingRevisionResponse) getPlatformBrandingRes()     {}
+func (*BrandingRevisionResponse) publishBrandingRes()         {}
+func (*BrandingRevisionResponse) publishPlatformBrandingRes() {}
 
 // A branding revision without its configuration: the shape `GET /branding` returns. Read the
 // configuration with `GET /branding/{branding_id}`.
@@ -15586,6 +15741,14 @@ func (s *BrndPermissionDeniedDetails) init() BrndPermissionDeniedDetails {
 	return m
 }
 
+type BuildPlatformReleaseCreated Release
+
+func (*BuildPlatformReleaseCreated) buildPlatformReleaseRes() {}
+
+type BuildPlatformReleaseOK Release
+
+func (*BuildPlatformReleaseOK) buildPlatformReleaseRes() {}
+
 // Merged schema.
 // Ref: #
 type BuildReleaseBadRequest struct {
@@ -15626,7 +15789,8 @@ func (s *BuildReleaseBadRequest) SetDetails(val OptBuildReleaseBadRequestDetails
 	s.Details = val
 }
 
-func (*BuildReleaseBadRequest) buildReleaseRes() {}
+func (*BuildReleaseBadRequest) buildPlatformReleaseRes() {}
+func (*BuildReleaseBadRequest) buildReleaseRes()         {}
 
 // Merged schema.
 type BuildReleaseBadRequestDetails struct {
@@ -15791,7 +15955,8 @@ func NewPolRevisionConflictBuildReleaseConflict(v PolRevisionConflict) BuildRele
 	return s
 }
 
-func (*BuildReleaseConflict) buildReleaseRes() {}
+func (*BuildReleaseConflict) buildPlatformReleaseRes() {}
+func (*BuildReleaseConflict) buildReleaseRes()         {}
 
 type BuildReleaseCreated Release
 
@@ -15801,6 +15966,7 @@ func (*BuildReleaseCreated) buildReleaseRes() {}
 type BuildReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  BuildReleaseForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -15810,9 +15976,15 @@ type BuildReleaseForbiddenType string
 
 // Possible values for BuildReleaseForbiddenType.
 const (
+	AuthProjectMismatchBuildReleaseForbidden   BuildReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientBuildReleaseForbidden BuildReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedBuildReleaseForbidden   BuildReleaseForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether BuildReleaseForbidden is AuthProjectMismatch.
+func (s BuildReleaseForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchBuildReleaseForbidden
+}
 
 // IsAuthScopeInsufficient reports whether BuildReleaseForbidden is AuthScopeInsufficient.
 func (s BuildReleaseForbidden) IsAuthScopeInsufficient() bool {
@@ -15822,6 +15994,27 @@ func (s BuildReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether BuildReleaseForbidden is RelPermissionDenied.
 func (s BuildReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedBuildReleaseForbidden
+}
+
+// SetAuthProjectMismatch sets BuildReleaseForbidden to AuthProjectMismatch.
+func (s *BuildReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchBuildReleaseForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if BuildReleaseForbidden is AuthProjectMismatch.
+func (s BuildReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchBuildReleaseForbidden returns new BuildReleaseForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchBuildReleaseForbidden(v AuthProjectMismatch) BuildReleaseForbidden {
+	var s BuildReleaseForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets BuildReleaseForbidden to AuthScopeInsufficient.
@@ -15866,7 +16059,8 @@ func NewRelPermissionDeniedBuildReleaseForbidden(v RelPermissionDenied) BuildRel
 	return s
 }
 
-func (*BuildReleaseForbidden) buildReleaseRes() {}
+func (*BuildReleaseForbidden) buildPlatformReleaseRes() {}
+func (*BuildReleaseForbidden) buildReleaseRes()         {}
 
 // BuildReleaseInternalServerError represents sum type.
 type BuildReleaseInternalServerError struct {
@@ -15937,7 +16131,8 @@ func NewFlowdefSchemaFetchFailedBuildReleaseInternalServerError(v FlowdefSchemaF
 	return s
 }
 
-func (*BuildReleaseInternalServerError) buildReleaseRes() {}
+func (*BuildReleaseInternalServerError) buildPlatformReleaseRes() {}
+func (*BuildReleaseInternalServerError) buildReleaseRes()         {}
 
 // BuildReleaseNotFound represents sum type.
 type BuildReleaseNotFound struct {
@@ -16058,7 +16253,8 @@ func NewRelProjectNotFoundBuildReleaseNotFound(v RelProjectNotFound) BuildReleas
 	return s
 }
 
-func (*BuildReleaseNotFound) buildReleaseRes() {}
+func (*BuildReleaseNotFound) buildPlatformReleaseRes() {}
+func (*BuildReleaseNotFound) buildReleaseRes()         {}
 
 type BuildReleaseOK Release
 
@@ -16278,13 +16474,15 @@ func NewReqInvalidCancelInvitationBadRequest(v ReqInvalid) CancelInvitationBadRe
 	return s
 }
 
-func (*CancelInvitationBadRequest) cancelInvitationRes() {}
+func (*CancelInvitationBadRequest) cancelInvitationRes()         {}
+func (*CancelInvitationBadRequest) cancelPlatformInvitationRes() {}
 
 // CancelInvitationForbidden represents sum type.
 type CancelInvitationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CancelInvitationForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	InvPermissionDenied   InvPermissionDenied
 }
@@ -16295,6 +16493,7 @@ type CancelInvitationForbiddenType string
 // Possible values for CancelInvitationForbiddenType.
 const (
 	AuthCsrfInvalidCancelInvitationForbidden       CancelInvitationForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCancelInvitationForbidden   CancelInvitationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCancelInvitationForbidden CancelInvitationForbiddenType = "auth.scope_insufficient"
 	InvPermissionDeniedCancelInvitationForbidden   CancelInvitationForbiddenType = "inv.permission_denied"
 )
@@ -16302,6 +16501,11 @@ const (
 // IsAuthCsrfInvalid reports whether CancelInvitationForbidden is AuthCsrfInvalid.
 func (s CancelInvitationForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCancelInvitationForbidden
+}
+
+// IsAuthProjectMismatch reports whether CancelInvitationForbidden is AuthProjectMismatch.
+func (s CancelInvitationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCancelInvitationForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CancelInvitationForbidden is AuthScopeInsufficient.
@@ -16332,6 +16536,27 @@ func (s CancelInvitationForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidCancelInvitationForbidden(v AuthCsrfInvalid) CancelInvitationForbidden {
 	var s CancelInvitationForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CancelInvitationForbidden to AuthProjectMismatch.
+func (s *CancelInvitationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCancelInvitationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CancelInvitationForbidden is AuthProjectMismatch.
+func (s CancelInvitationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCancelInvitationForbidden returns new CancelInvitationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCancelInvitationForbidden(v AuthProjectMismatch) CancelInvitationForbidden {
+	var s CancelInvitationForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -16377,7 +16602,8 @@ func NewInvPermissionDeniedCancelInvitationForbidden(v InvPermissionDenied) Canc
 	return s
 }
 
-func (*CancelInvitationForbidden) cancelInvitationRes() {}
+func (*CancelInvitationForbidden) cancelInvitationRes()         {}
+func (*CancelInvitationForbidden) cancelPlatformInvitationRes() {}
 
 // CancelInvitationNoContent is response for CancelInvitation operation.
 type CancelInvitationNoContent struct{}
@@ -16425,7 +16651,13 @@ func NewInvNotFoundCancelInvitationNotFound(v InvNotFound) CancelInvitationNotFo
 	return s
 }
 
-func (*CancelInvitationNotFound) cancelInvitationRes() {}
+func (*CancelInvitationNotFound) cancelInvitationRes()         {}
+func (*CancelInvitationNotFound) cancelPlatformInvitationRes() {}
+
+// CancelPlatformInvitationNoContent is response for CancelPlatformInvitation operation.
+type CancelPlatformInvitationNoContent struct{}
+
+func (*CancelPlatformInvitationNoContent) cancelPlatformInvitationRes() {}
 
 type ChallengeID string
 
@@ -16573,7 +16805,8 @@ func (s *ChallengeResponse) SetPayload(val OptChallengeResponsePayload) {
 	s.Payload = val
 }
 
-func (*ChallengeResponse) createAuthAttemptChallengeRes() {}
+func (*ChallengeResponse) createAuthAttemptChallengeRes()         {}
+func (*ChallengeResponse) createPlatformAuthAttemptChallengeRes() {}
 
 // Method-specific challenge data. Structure depends on the `method` field.
 //
@@ -19236,7 +19469,8 @@ func NewUserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest(v UserPassw
 	return s
 }
 
-func (*CompleteUserPasskeyRegistrationBadRequest) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationBadRequest) completePlatformUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationBadRequest) completeUserPasskeyRegistrationRes()         {}
 
 // CompleteUserPasskeyRegistrationConflict represents sum type.
 type CompleteUserPasskeyRegistrationConflict struct {
@@ -19363,12 +19597,14 @@ func NewAttStaleChallengeCompleteUserPasskeyRegistrationConflict(v AttStaleChall
 	return s
 }
 
-func (*CompleteUserPasskeyRegistrationConflict) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationConflict) completePlatformUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationConflict) completeUserPasskeyRegistrationRes()         {}
 
 // CompleteUserPasskeyRegistrationForbidden represents sum type.
 type CompleteUserPasskeyRegistrationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CompleteUserPasskeyRegistrationForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -19378,9 +19614,15 @@ type CompleteUserPasskeyRegistrationForbiddenType string
 
 // Possible values for CompleteUserPasskeyRegistrationForbiddenType.
 const (
+	AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden  CompleteUserPasskeyRegistrationForbiddenType = "auth.project_mismatch"
 	UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden CompleteUserPasskeyRegistrationForbiddenType = "user.permission_denied"
 	UserRootProtectedCompleteUserPasskeyRegistrationForbidden    CompleteUserPasskeyRegistrationForbiddenType = "user.root_protected"
 )
+
+// IsAuthProjectMismatch reports whether CompleteUserPasskeyRegistrationForbidden is AuthProjectMismatch.
+func (s CompleteUserPasskeyRegistrationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden
+}
 
 // IsUserPermissionDenied reports whether CompleteUserPasskeyRegistrationForbidden is UserPermissionDenied.
 func (s CompleteUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool {
@@ -19390,6 +19632,27 @@ func (s CompleteUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool 
 // IsUserRootProtected reports whether CompleteUserPasskeyRegistrationForbidden is UserRootProtected.
 func (s CompleteUserPasskeyRegistrationForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedCompleteUserPasskeyRegistrationForbidden
+}
+
+// SetAuthProjectMismatch sets CompleteUserPasskeyRegistrationForbidden to AuthProjectMismatch.
+func (s *CompleteUserPasskeyRegistrationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CompleteUserPasskeyRegistrationForbidden is AuthProjectMismatch.
+func (s CompleteUserPasskeyRegistrationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCompleteUserPasskeyRegistrationForbidden returns new CompleteUserPasskeyRegistrationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCompleteUserPasskeyRegistrationForbidden(v AuthProjectMismatch) CompleteUserPasskeyRegistrationForbidden {
+	var s CompleteUserPasskeyRegistrationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetUserPermissionDenied sets CompleteUserPasskeyRegistrationForbidden to UserPermissionDenied.
@@ -19434,7 +19697,8 @@ func NewUserRootProtectedCompleteUserPasskeyRegistrationForbidden(v UserRootProt
 	return s
 }
 
-func (*CompleteUserPasskeyRegistrationForbidden) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationForbidden) completePlatformUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationForbidden) completeUserPasskeyRegistrationRes()         {}
 
 // CompleteUserPasskeyRegistrationNotFound represents sum type.
 type CompleteUserPasskeyRegistrationNotFound struct {
@@ -19505,7 +19769,8 @@ func NewUserNotFoundCompleteUserPasskeyRegistrationNotFound(v UserNotFound) Comp
 	return s
 }
 
-func (*CompleteUserPasskeyRegistrationNotFound) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationNotFound) completePlatformUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationNotFound) completeUserPasskeyRegistrationRes()         {}
 
 // An authentication factor that was verified, with its verification metadata. Method-specific details
 // are included in the `payload` field.
@@ -20032,7 +20297,8 @@ func (s *ConsentNotFound) SetDetails(val OptConsentNotFoundDetails) {
 	s.Details = val
 }
 
-func (*ConsentNotFound) revokeMyConsentRes() {}
+func (*ConsentNotFound) revokeMyConsentRes()         {}
+func (*ConsentNotFound) revokeMyPlatformConsentRes() {}
 
 // Additional error-specific context.
 type ConsentNotFoundDetails map[string]jx.Raw
@@ -20269,7 +20535,8 @@ func NewReqInvalidCreateAuthAttemptBadRequest(v ReqInvalid) CreateAuthAttemptBad
 	return s
 }
 
-func (*CreateAuthAttemptBadRequest) createAuthAttemptRes() {}
+func (*CreateAuthAttemptBadRequest) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptBadRequest) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptChallengeBadRequest represents sum type.
 type CreateAuthAttemptChallengeBadRequest struct {
@@ -20340,7 +20607,8 @@ func NewReqInvalidCreateAuthAttemptChallengeBadRequest(v ReqInvalid) CreateAuthA
 	return s
 }
 
-func (*CreateAuthAttemptChallengeBadRequest) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeBadRequest) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeBadRequest) createPlatformAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptChallengeConflict represents sum type.
 type CreateAuthAttemptChallengeConflict struct {
@@ -20411,7 +20679,80 @@ func NewAttInvalidStateCreateAuthAttemptChallengeConflict(v AttInvalidState) Cre
 	return s
 }
 
-func (*CreateAuthAttemptChallengeConflict) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeConflict) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeConflict) createPlatformAuthAttemptChallengeRes() {}
+
+// CreateAuthAttemptChallengeForbidden represents sum type.
+type CreateAuthAttemptChallengeForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                CreateAuthAttemptChallengeForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
+}
+
+// CreateAuthAttemptChallengeForbiddenType is oneOf type of CreateAuthAttemptChallengeForbidden.
+type CreateAuthAttemptChallengeForbiddenType string
+
+// Possible values for CreateAuthAttemptChallengeForbiddenType.
+const (
+	AuthProjectMismatchCreateAuthAttemptChallengeForbidden CreateAuthAttemptChallengeForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateAuthAttemptChallengeForbidden        CreateAuthAttemptChallengeForbiddenType = "proj.mismatch"
+)
+
+// IsAuthProjectMismatch reports whether CreateAuthAttemptChallengeForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptChallengeForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateAuthAttemptChallengeForbidden
+}
+
+// IsProjMismatch reports whether CreateAuthAttemptChallengeForbidden is ProjMismatch.
+func (s CreateAuthAttemptChallengeForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptChallengeForbidden
+}
+
+// SetAuthProjectMismatch sets CreateAuthAttemptChallengeForbidden to AuthProjectMismatch.
+func (s *CreateAuthAttemptChallengeForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateAuthAttemptChallengeForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateAuthAttemptChallengeForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptChallengeForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateAuthAttemptChallengeForbidden returns new CreateAuthAttemptChallengeForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateAuthAttemptChallengeForbidden(v AuthProjectMismatch) CreateAuthAttemptChallengeForbidden {
+	var s CreateAuthAttemptChallengeForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets CreateAuthAttemptChallengeForbidden to ProjMismatch.
+func (s *CreateAuthAttemptChallengeForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptChallengeForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptChallengeForbidden is ProjMismatch.
+func (s CreateAuthAttemptChallengeForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptChallengeForbidden returns new CreateAuthAttemptChallengeForbidden from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptChallengeForbidden(v ProjMismatch) CreateAuthAttemptChallengeForbidden {
+	var s CreateAuthAttemptChallengeForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+func (*CreateAuthAttemptChallengeForbidden) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeForbidden) createPlatformAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptChallengeNotFound represents sum type.
 type CreateAuthAttemptChallengeNotFound struct {
@@ -20454,7 +20795,8 @@ func NewAttNotFoundCreateAuthAttemptChallengeNotFound(v AttNotFound) CreateAuthA
 	return s
 }
 
-func (*CreateAuthAttemptChallengeNotFound) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeNotFound) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeNotFound) createPlatformAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptConflict represents sum type.
 type CreateAuthAttemptConflict struct {
@@ -20553,12 +20895,14 @@ func NewRelRevokedCreateAuthAttemptConflict(v RelRevoked) CreateAuthAttemptConfl
 	return s
 }
 
-func (*CreateAuthAttemptConflict) createAuthAttemptRes() {}
+func (*CreateAuthAttemptConflict) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptConflict) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptForbidden represents sum type.
 type CreateAuthAttemptForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CreateAuthAttemptForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	ProjMismatch         ProjMismatch
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
@@ -20569,10 +20913,16 @@ type CreateAuthAttemptForbiddenType string
 
 // Possible values for CreateAuthAttemptForbiddenType.
 const (
+	AuthProjectMismatchCreateAuthAttemptForbidden  CreateAuthAttemptForbiddenType = "auth.project_mismatch"
 	ProjMismatchCreateAuthAttemptForbidden         CreateAuthAttemptForbiddenType = "proj.mismatch"
 	ProjOriginNotAllowedCreateAuthAttemptForbidden CreateAuthAttemptForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveCreateAuthAttemptForbidden   CreateAuthAttemptForbiddenType = "proj.preview_not_live"
 )
+
+// IsAuthProjectMismatch reports whether CreateAuthAttemptForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateAuthAttemptForbidden
+}
 
 // IsProjMismatch reports whether CreateAuthAttemptForbidden is ProjMismatch.
 func (s CreateAuthAttemptForbidden) IsProjMismatch() bool {
@@ -20587,6 +20937,27 @@ func (s CreateAuthAttemptForbidden) IsProjOriginNotAllowed() bool {
 // IsProjPreviewNotLive reports whether CreateAuthAttemptForbidden is ProjPreviewNotLive.
 func (s CreateAuthAttemptForbidden) IsProjPreviewNotLive() bool {
 	return s.Type == ProjPreviewNotLiveCreateAuthAttemptForbidden
+}
+
+// SetAuthProjectMismatch sets CreateAuthAttemptForbidden to AuthProjectMismatch.
+func (s *CreateAuthAttemptForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateAuthAttemptForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateAuthAttemptForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateAuthAttemptForbidden returns new CreateAuthAttemptForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateAuthAttemptForbidden(v AuthProjectMismatch) CreateAuthAttemptForbidden {
+	var s CreateAuthAttemptForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetProjMismatch sets CreateAuthAttemptForbidden to ProjMismatch.
@@ -20652,7 +21023,8 @@ func NewProjPreviewNotLiveCreateAuthAttemptForbidden(v ProjPreviewNotLive) Creat
 	return s
 }
 
-func (*CreateAuthAttemptForbidden) createAuthAttemptRes() {}
+func (*CreateAuthAttemptForbidden) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptForbidden) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptHandoffBadRequest represents sum type.
 type CreateAuthAttemptHandoffBadRequest struct {
@@ -20723,7 +21095,8 @@ func NewReqInvalidCreateAuthAttemptHandoffBadRequest(v ReqInvalid) CreateAuthAtt
 	return s
 }
 
-func (*CreateAuthAttemptHandoffBadRequest) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffBadRequest) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffBadRequest) createPlatformAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptHandoffConflict represents sum type.
 type CreateAuthAttemptHandoffConflict struct {
@@ -20822,7 +21195,80 @@ func NewAttNotCompletedCreateAuthAttemptHandoffConflict(v AttNotCompleted) Creat
 	return s
 }
 
-func (*CreateAuthAttemptHandoffConflict) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffConflict) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffConflict) createPlatformAuthAttemptHandoffRes() {}
+
+// CreateAuthAttemptHandoffForbidden represents sum type.
+type CreateAuthAttemptHandoffForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                CreateAuthAttemptHandoffForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
+}
+
+// CreateAuthAttemptHandoffForbiddenType is oneOf type of CreateAuthAttemptHandoffForbidden.
+type CreateAuthAttemptHandoffForbiddenType string
+
+// Possible values for CreateAuthAttemptHandoffForbiddenType.
+const (
+	AuthProjectMismatchCreateAuthAttemptHandoffForbidden CreateAuthAttemptHandoffForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateAuthAttemptHandoffForbidden        CreateAuthAttemptHandoffForbiddenType = "proj.mismatch"
+)
+
+// IsAuthProjectMismatch reports whether CreateAuthAttemptHandoffForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptHandoffForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateAuthAttemptHandoffForbidden
+}
+
+// IsProjMismatch reports whether CreateAuthAttemptHandoffForbidden is ProjMismatch.
+func (s CreateAuthAttemptHandoffForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchCreateAuthAttemptHandoffForbidden
+}
+
+// SetAuthProjectMismatch sets CreateAuthAttemptHandoffForbidden to AuthProjectMismatch.
+func (s *CreateAuthAttemptHandoffForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateAuthAttemptHandoffForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateAuthAttemptHandoffForbidden is AuthProjectMismatch.
+func (s CreateAuthAttemptHandoffForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateAuthAttemptHandoffForbidden returns new CreateAuthAttemptHandoffForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateAuthAttemptHandoffForbidden(v AuthProjectMismatch) CreateAuthAttemptHandoffForbidden {
+	var s CreateAuthAttemptHandoffForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets CreateAuthAttemptHandoffForbidden to ProjMismatch.
+func (s *CreateAuthAttemptHandoffForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchCreateAuthAttemptHandoffForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if CreateAuthAttemptHandoffForbidden is ProjMismatch.
+func (s CreateAuthAttemptHandoffForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchCreateAuthAttemptHandoffForbidden returns new CreateAuthAttemptHandoffForbidden from ProjMismatch.
+func NewProjMismatchCreateAuthAttemptHandoffForbidden(v ProjMismatch) CreateAuthAttemptHandoffForbidden {
+	var s CreateAuthAttemptHandoffForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+func (*CreateAuthAttemptHandoffForbidden) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffForbidden) createPlatformAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptHandoffNotFound represents sum type.
 type CreateAuthAttemptHandoffNotFound struct {
@@ -20865,7 +21311,8 @@ func NewAttNotFoundCreateAuthAttemptHandoffNotFound(v AttNotFound) CreateAuthAtt
 	return s
 }
 
-func (*CreateAuthAttemptHandoffNotFound) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffNotFound) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffNotFound) createPlatformAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptInternalServerError represents sum type.
 type CreateAuthAttemptInternalServerError struct {
@@ -20964,7 +21411,8 @@ func NewEncKeyUnknownAlgCreateAuthAttemptInternalServerError(v EncKeyUnknownAlg)
 	return s
 }
 
-func (*CreateAuthAttemptInternalServerError) createAuthAttemptRes() {}
+func (*CreateAuthAttemptInternalServerError) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptInternalServerError) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptNotFound represents sum type.
 type CreateAuthAttemptNotFound struct {
@@ -21035,7 +21483,8 @@ func NewRelNotFoundCreateAuthAttemptNotFound(v RelNotFound) CreateAuthAttemptNot
 	return s
 }
 
-func (*CreateAuthAttemptNotFound) createAuthAttemptRes() {}
+func (*CreateAuthAttemptNotFound) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptNotFound) createPlatformAuthAttemptRes() {}
 
 // Request to create an authentication attempt.
 // Ref: #
@@ -21205,7 +21654,8 @@ func NewReqInvalidCreateDeploymentBadRequest(v ReqInvalid) CreateDeploymentBadRe
 	return s
 }
 
-func (*CreateDeploymentBadRequest) createDeploymentRes() {}
+func (*CreateDeploymentBadRequest) createDeploymentRes()         {}
+func (*CreateDeploymentBadRequest) createPlatformDeploymentRes() {}
 
 type CreateDeploymentCreated Deployment
 
@@ -21216,6 +21666,7 @@ type CreateDeploymentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateDeploymentForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 	ProjOriginNotAllowed  ProjOriginNotAllowed
@@ -21227,6 +21678,7 @@ type CreateDeploymentForbiddenType string
 // Possible values for CreateDeploymentForbiddenType.
 const (
 	AuthCsrfInvalidCreateDeploymentForbidden       CreateDeploymentForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateDeploymentForbidden   CreateDeploymentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateDeploymentForbidden CreateDeploymentForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedCreateDeploymentForbidden   CreateDeploymentForbiddenType = "dep.permission_denied"
 	ProjOriginNotAllowedCreateDeploymentForbidden  CreateDeploymentForbiddenType = "proj.origin_not_allowed"
@@ -21235,6 +21687,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateDeploymentForbidden is AuthCsrfInvalid.
 func (s CreateDeploymentForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateDeploymentForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateDeploymentForbidden is AuthProjectMismatch.
+func (s CreateDeploymentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateDeploymentForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateDeploymentForbidden is AuthScopeInsufficient.
@@ -21270,6 +21727,27 @@ func (s CreateDeploymentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidCreateDeploymentForbidden(v AuthCsrfInvalid) CreateDeploymentForbidden {
 	var s CreateDeploymentForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateDeploymentForbidden to AuthProjectMismatch.
+func (s *CreateDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateDeploymentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateDeploymentForbidden is AuthProjectMismatch.
+func (s CreateDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateDeploymentForbidden returns new CreateDeploymentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateDeploymentForbidden(v AuthProjectMismatch) CreateDeploymentForbidden {
+	var s CreateDeploymentForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -21336,7 +21814,8 @@ func NewProjOriginNotAllowedCreateDeploymentForbidden(v ProjOriginNotAllowed) Cr
 	return s
 }
 
-func (*CreateDeploymentForbidden) createDeploymentRes() {}
+func (*CreateDeploymentForbidden) createDeploymentRes()         {}
+func (*CreateDeploymentForbidden) createPlatformDeploymentRes() {}
 
 // CreateDeploymentInternalServerError represents sum type.
 type CreateDeploymentInternalServerError struct {
@@ -21407,7 +21886,8 @@ func NewInternalCreateDeploymentInternalServerError(v Internal) CreateDeployment
 	return s
 }
 
-func (*CreateDeploymentInternalServerError) createDeploymentRes() {}
+func (*CreateDeploymentInternalServerError) createDeploymentRes()         {}
+func (*CreateDeploymentInternalServerError) createPlatformDeploymentRes() {}
 
 // CreateDeploymentNotFound represents sum type.
 type CreateDeploymentNotFound struct {
@@ -21534,7 +22014,8 @@ func NewRelNotFoundCreateDeploymentNotFound(v RelNotFound) CreateDeploymentNotFo
 	return s
 }
 
-func (*CreateDeploymentNotFound) createDeploymentRes() {}
+func (*CreateDeploymentNotFound) createDeploymentRes()         {}
+func (*CreateDeploymentNotFound) createPlatformDeploymentRes() {}
 
 type CreateDeploymentOK Deployment
 
@@ -21836,7 +22317,8 @@ func NewReqInvalidCreateFlowBadRequest(v ReqInvalid) CreateFlowBadRequest {
 	return s
 }
 
-func (*CreateFlowBadRequest) createFlowRes() {}
+func (*CreateFlowBadRequest) createFlowRes()         {}
+func (*CreateFlowBadRequest) createPlatformFlowRes() {}
 
 // CreateFlowConflict represents sum type.
 type CreateFlowConflict struct {
@@ -21931,7 +22413,8 @@ func NewRelRevokedCreateFlowConflict(v RelRevoked) CreateFlowConflict {
 	return s
 }
 
-func (*CreateFlowConflict) createFlowRes() {}
+func (*CreateFlowConflict) createFlowRes()         {}
+func (*CreateFlowConflict) createPlatformFlowRes() {}
 
 // The request body for creating a flow definition.
 // Ref: #
@@ -22029,7 +22512,8 @@ func NewProjPreviewNotLiveCreateFlowForbidden(v ProjPreviewNotLive) CreateFlowFo
 	return s
 }
 
-func (*CreateFlowForbidden) createFlowRes() {}
+func (*CreateFlowForbidden) createFlowRes()         {}
+func (*CreateFlowForbidden) createPlatformFlowRes() {}
 
 // CreateFlowInternalServerError represents sum type.
 type CreateFlowInternalServerError struct {
@@ -22352,7 +22836,8 @@ func NewEncKeyUnknownAlgCreateFlowInternalServerError(v EncKeyUnknownAlg) Create
 	return s
 }
 
-func (*CreateFlowInternalServerError) createFlowRes() {}
+func (*CreateFlowInternalServerError) createFlowRes()         {}
+func (*CreateFlowInternalServerError) createPlatformFlowRes() {}
 
 // CreateFlowNotFound represents sum type.
 type CreateFlowNotFound struct {
@@ -22527,7 +23012,8 @@ func NewSessNotFoundCreateFlowNotFound(v SessNotFound) CreateFlowNotFound {
 	return s
 }
 
-func (*CreateFlowNotFound) createFlowRes() {}
+func (*CreateFlowNotFound) createFlowRes()         {}
+func (*CreateFlowNotFound) createPlatformFlowRes() {}
 
 // The request body for starting a flow.
 // Ref: #
@@ -22888,7 +23374,8 @@ func NewReqInvalidCreateInvitationBadRequest(v ReqInvalid) CreateInvitationBadRe
 	return s
 }
 
-func (*CreateInvitationBadRequest) createInvitationRes() {}
+func (*CreateInvitationBadRequest) createInvitationRes()         {}
+func (*CreateInvitationBadRequest) createPlatformInvitationRes() {}
 
 // CreateInvitationConflict represents sum type.
 type CreateInvitationConflict struct {
@@ -22987,13 +23474,15 @@ func NewInvProjectUnclaimedCreateInvitationConflict(v InvProjectUnclaimed) Creat
 	return s
 }
 
-func (*CreateInvitationConflict) createInvitationRes() {}
+func (*CreateInvitationConflict) createInvitationRes()         {}
+func (*CreateInvitationConflict) createPlatformInvitationRes() {}
 
 // CreateInvitationForbidden represents sum type.
 type CreateInvitationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateInvitationForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	InvPermissionDenied   InvPermissionDenied
 }
@@ -23004,6 +23493,7 @@ type CreateInvitationForbiddenType string
 // Possible values for CreateInvitationForbiddenType.
 const (
 	AuthCsrfInvalidCreateInvitationForbidden       CreateInvitationForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateInvitationForbidden   CreateInvitationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateInvitationForbidden CreateInvitationForbiddenType = "auth.scope_insufficient"
 	InvPermissionDeniedCreateInvitationForbidden   CreateInvitationForbiddenType = "inv.permission_denied"
 )
@@ -23011,6 +23501,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateInvitationForbidden is AuthCsrfInvalid.
 func (s CreateInvitationForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateInvitationForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateInvitationForbidden is AuthProjectMismatch.
+func (s CreateInvitationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateInvitationForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateInvitationForbidden is AuthScopeInsufficient.
@@ -23041,6 +23536,27 @@ func (s CreateInvitationForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok b
 func NewAuthCsrfInvalidCreateInvitationForbidden(v AuthCsrfInvalid) CreateInvitationForbidden {
 	var s CreateInvitationForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateInvitationForbidden to AuthProjectMismatch.
+func (s *CreateInvitationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateInvitationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateInvitationForbidden is AuthProjectMismatch.
+func (s CreateInvitationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateInvitationForbidden returns new CreateInvitationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateInvitationForbidden(v AuthProjectMismatch) CreateInvitationForbidden {
+	var s CreateInvitationForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -23086,7 +23602,8 @@ func NewInvPermissionDeniedCreateInvitationForbidden(v InvPermissionDenied) Crea
 	return s
 }
 
-func (*CreateInvitationForbidden) createInvitationRes() {}
+func (*CreateInvitationForbidden) createInvitationRes()         {}
+func (*CreateInvitationForbidden) createPlatformInvitationRes() {}
 
 // CreateInvitationInternalServerError represents sum type.
 type CreateInvitationInternalServerError struct {
@@ -23269,7 +23786,8 @@ func NewEncKeyUnknownAlgCreateInvitationInternalServerError(v EncKeyUnknownAlg) 
 	return s
 }
 
-func (*CreateInvitationInternalServerError) createInvitationRes() {}
+func (*CreateInvitationInternalServerError) createInvitationRes()         {}
+func (*CreateInvitationInternalServerError) createPlatformInvitationRes() {}
 
 // CreateInvitationNotFound represents sum type.
 type CreateInvitationNotFound struct {
@@ -23312,7 +23830,8 @@ func NewInvNotFoundCreateInvitationNotFound(v InvNotFound) CreateInvitationNotFo
 	return s
 }
 
-func (*CreateInvitationNotFound) createInvitationRes() {}
+func (*CreateInvitationNotFound) createInvitationRes()         {}
+func (*CreateInvitationNotFound) createPlatformInvitationRes() {}
 
 // Merged schema.
 // Ref: #
@@ -23820,7 +24339,8 @@ func NewCreateInvitationTeamMemberResponseCreateInvitationResponse(v CreateInvit
 	return s
 }
 
-func (*CreateInvitationResponse) createInvitationRes() {}
+func (*CreateInvitationResponse) createInvitationRes()         {}
+func (*CreateInvitationResponse) createPlatformInvitationRes() {}
 
 // Merged schema.
 // Ref: #
@@ -24674,6 +25194,27 @@ func (s *CreatePersonalAccessTokenResponseHeaders) SetResponse(val CreatePersona
 
 func (*CreatePersonalAccessTokenResponseHeaders) createMyPersonalAccessTokenRes() {}
 
+type CreatePlatformDeploymentCreated Deployment
+
+func (*CreatePlatformDeploymentCreated) createPlatformDeploymentRes() {}
+
+type CreatePlatformDeploymentOK Deployment
+
+func (*CreatePlatformDeploymentOK) createPlatformDeploymentRes() {}
+
+type CreatePlatformReleaseCreated Release
+
+func (*CreatePlatformReleaseCreated) createPlatformReleaseRes() {}
+
+type CreatePlatformReleaseOK Release
+
+func (*CreatePlatformReleaseOK) createPlatformReleaseRes() {}
+
+// CreatePlatformRoleAssignmentAccepted is response for CreatePlatformRoleAssignment operation.
+type CreatePlatformRoleAssignmentAccepted struct{}
+
+func (*CreatePlatformRoleAssignmentAccepted) createPlatformRoleAssignmentRes() {}
+
 // CreateProjectBadRequest represents sum type.
 type CreateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -24960,6 +25501,7 @@ func (*CreateProjectClaimBadRequest) createProjectClaimRes() {}
 type CreateProjectClaimForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CreateProjectClaimForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	ProjPermissionDenied ProjPermissionDenied
 }
 
@@ -24968,12 +25510,39 @@ type CreateProjectClaimForbiddenType string
 
 // Possible values for CreateProjectClaimForbiddenType.
 const (
+	AuthProjectMismatchCreateProjectClaimForbidden  CreateProjectClaimForbiddenType = "auth.project_mismatch"
 	ProjPermissionDeniedCreateProjectClaimForbidden CreateProjectClaimForbiddenType = "proj.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether CreateProjectClaimForbidden is AuthProjectMismatch.
+func (s CreateProjectClaimForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateProjectClaimForbidden
+}
 
 // IsProjPermissionDenied reports whether CreateProjectClaimForbidden is ProjPermissionDenied.
 func (s CreateProjectClaimForbidden) IsProjPermissionDenied() bool {
 	return s.Type == ProjPermissionDeniedCreateProjectClaimForbidden
+}
+
+// SetAuthProjectMismatch sets CreateProjectClaimForbidden to AuthProjectMismatch.
+func (s *CreateProjectClaimForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateProjectClaimForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateProjectClaimForbidden is AuthProjectMismatch.
+func (s CreateProjectClaimForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateProjectClaimForbidden returns new CreateProjectClaimForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateProjectClaimForbidden(v AuthProjectMismatch) CreateProjectClaimForbidden {
+	var s CreateProjectClaimForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetProjPermissionDenied sets CreateProjectClaimForbidden to ProjPermissionDenied.
@@ -25639,7 +26208,8 @@ func NewReqInvalidCreateReleaseBadRequest(v ReqInvalid) CreateReleaseBadRequest 
 	return s
 }
 
-func (*CreateReleaseBadRequest) createReleaseRes() {}
+func (*CreateReleaseBadRequest) createPlatformReleaseRes() {}
+func (*CreateReleaseBadRequest) createReleaseRes()         {}
 
 // CreateReleaseConflict represents sum type.
 type CreateReleaseConflict struct {
@@ -25682,7 +26252,8 @@ func NewAppRegisteredCreateReleaseConflict(v AppRegistered) CreateReleaseConflic
 	return s
 }
 
-func (*CreateReleaseConflict) createReleaseRes() {}
+func (*CreateReleaseConflict) createPlatformReleaseRes() {}
+func (*CreateReleaseConflict) createReleaseRes()         {}
 
 type CreateReleaseCreated Release
 
@@ -25692,6 +26263,7 @@ func (*CreateReleaseCreated) createReleaseRes() {}
 type CreateReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateReleaseForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -25701,9 +26273,15 @@ type CreateReleaseForbiddenType string
 
 // Possible values for CreateReleaseForbiddenType.
 const (
+	AuthProjectMismatchCreateReleaseForbidden   CreateReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateReleaseForbidden CreateReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedCreateReleaseForbidden   CreateReleaseForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether CreateReleaseForbidden is AuthProjectMismatch.
+func (s CreateReleaseForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateReleaseForbidden
+}
 
 // IsAuthScopeInsufficient reports whether CreateReleaseForbidden is AuthScopeInsufficient.
 func (s CreateReleaseForbidden) IsAuthScopeInsufficient() bool {
@@ -25713,6 +26291,27 @@ func (s CreateReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether CreateReleaseForbidden is RelPermissionDenied.
 func (s CreateReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedCreateReleaseForbidden
+}
+
+// SetAuthProjectMismatch sets CreateReleaseForbidden to AuthProjectMismatch.
+func (s *CreateReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateReleaseForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateReleaseForbidden is AuthProjectMismatch.
+func (s CreateReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateReleaseForbidden returns new CreateReleaseForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateReleaseForbidden(v AuthProjectMismatch) CreateReleaseForbidden {
+	var s CreateReleaseForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets CreateReleaseForbidden to AuthScopeInsufficient.
@@ -25757,7 +26356,8 @@ func NewRelPermissionDeniedCreateReleaseForbidden(v RelPermissionDenied) CreateR
 	return s
 }
 
-func (*CreateReleaseForbidden) createReleaseRes() {}
+func (*CreateReleaseForbidden) createPlatformReleaseRes() {}
+func (*CreateReleaseForbidden) createReleaseRes()         {}
 
 // CreateReleaseNotFound represents sum type.
 type CreateReleaseNotFound struct {
@@ -25828,7 +26428,8 @@ func NewRelProjectNotFoundCreateReleaseNotFound(v RelProjectNotFound) CreateRele
 	return s
 }
 
-func (*CreateReleaseNotFound) createReleaseRes() {}
+func (*CreateReleaseNotFound) createPlatformReleaseRes() {}
+func (*CreateReleaseNotFound) createReleaseRes()         {}
 
 type CreateReleaseOK Release
 
@@ -26035,7 +26636,8 @@ func NewRoleAssignmentInvalidCreateRoleAssignmentBadRequest(v RoleAssignmentInva
 	return s
 }
 
-func (*CreateRoleAssignmentBadRequest) createRoleAssignmentRes() {}
+func (*CreateRoleAssignmentBadRequest) createPlatformRoleAssignmentRes() {}
+func (*CreateRoleAssignmentBadRequest) createRoleAssignmentRes()         {}
 
 // CreateRoleAssignmentConflict represents sum type.
 type CreateRoleAssignmentConflict struct {
@@ -26078,13 +26680,15 @@ func NewRoleAssignmentAlreadyExistsCreateRoleAssignmentConflict(v RoleAssignment
 	return s
 }
 
-func (*CreateRoleAssignmentConflict) createRoleAssignmentRes() {}
+func (*CreateRoleAssignmentConflict) createPlatformRoleAssignmentRes() {}
+func (*CreateRoleAssignmentConflict) createRoleAssignmentRes()         {}
 
 // CreateRoleAssignmentForbidden represents sum type.
 type CreateRoleAssignmentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                           CreateRoleAssignmentForbiddenType
 	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthProjectMismatch            AuthProjectMismatch
 	AuthScopeInsufficient          AuthScopeInsufficient
 	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
 	RoleAssignmentProjectUnclaimed RoleAssignmentProjectUnclaimed
@@ -26096,6 +26700,7 @@ type CreateRoleAssignmentForbiddenType string
 // Possible values for CreateRoleAssignmentForbiddenType.
 const (
 	AuthCsrfInvalidCreateRoleAssignmentForbidden                CreateRoleAssignmentForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateRoleAssignmentForbidden            CreateRoleAssignmentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateRoleAssignmentForbidden          CreateRoleAssignmentForbiddenType = "auth.scope_insufficient"
 	RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden CreateRoleAssignmentForbiddenType = "role_assignment.permission_denied"
 	RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden CreateRoleAssignmentForbiddenType = "role_assignment.project_unclaimed"
@@ -26104,6 +26709,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateRoleAssignmentForbidden is AuthCsrfInvalid.
 func (s CreateRoleAssignmentForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateRoleAssignmentForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateRoleAssignmentForbidden is AuthProjectMismatch.
+func (s CreateRoleAssignmentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateRoleAssignmentForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateRoleAssignmentForbidden is AuthScopeInsufficient.
@@ -26139,6 +26749,27 @@ func (s CreateRoleAssignmentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidCreateRoleAssignmentForbidden(v AuthCsrfInvalid) CreateRoleAssignmentForbidden {
 	var s CreateRoleAssignmentForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateRoleAssignmentForbidden to AuthProjectMismatch.
+func (s *CreateRoleAssignmentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateRoleAssignmentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateRoleAssignmentForbidden is AuthProjectMismatch.
+func (s CreateRoleAssignmentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateRoleAssignmentForbidden(v AuthProjectMismatch) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -26205,7 +26836,8 @@ func NewRoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden(v RoleAssign
 	return s
 }
 
-func (*CreateRoleAssignmentForbidden) createRoleAssignmentRes() {}
+func (*CreateRoleAssignmentForbidden) createPlatformRoleAssignmentRes() {}
+func (*CreateRoleAssignmentForbidden) createRoleAssignmentRes()         {}
 
 // CreateRoleAssignmentNotFound represents sum type.
 type CreateRoleAssignmentNotFound struct {
@@ -26276,7 +26908,8 @@ func NewRoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound(v RoleAssign
 	return s
 }
 
-func (*CreateRoleAssignmentNotFound) createRoleAssignmentRes() {}
+func (*CreateRoleAssignmentNotFound) createPlatformRoleAssignmentRes() {}
+func (*CreateRoleAssignmentNotFound) createRoleAssignmentRes()         {}
 
 // Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
 // are `role` and optional `expires_at`. Sending both locators or neither is `role_assignment.invalid`.
@@ -26453,13 +27086,15 @@ func NewReqInvalidCreateSessionBadRequest(v ReqInvalid) CreateSessionBadRequest 
 	return s
 }
 
-func (*CreateSessionBadRequest) createSessionRes() {}
+func (*CreateSessionBadRequest) createPlatformSessionRes() {}
+func (*CreateSessionBadRequest) createSessionRes()         {}
 
 // CreateSessionForbidden represents sum type.
 type CreateSessionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         CreateSessionForbiddenType
-	ProjMismatch ProjMismatch
+	Type                CreateSessionForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
 }
 
 // CreateSessionForbiddenType is oneOf type of CreateSessionForbidden.
@@ -26467,12 +27102,39 @@ type CreateSessionForbiddenType string
 
 // Possible values for CreateSessionForbiddenType.
 const (
-	ProjMismatchCreateSessionForbidden CreateSessionForbiddenType = "proj.mismatch"
+	AuthProjectMismatchCreateSessionForbidden CreateSessionForbiddenType = "auth.project_mismatch"
+	ProjMismatchCreateSessionForbidden        CreateSessionForbiddenType = "proj.mismatch"
 )
+
+// IsAuthProjectMismatch reports whether CreateSessionForbidden is AuthProjectMismatch.
+func (s CreateSessionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateSessionForbidden
+}
 
 // IsProjMismatch reports whether CreateSessionForbidden is ProjMismatch.
 func (s CreateSessionForbidden) IsProjMismatch() bool {
 	return s.Type == ProjMismatchCreateSessionForbidden
+}
+
+// SetAuthProjectMismatch sets CreateSessionForbidden to AuthProjectMismatch.
+func (s *CreateSessionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateSessionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateSessionForbidden is AuthProjectMismatch.
+func (s CreateSessionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateSessionForbidden returns new CreateSessionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateSessionForbidden(v AuthProjectMismatch) CreateSessionForbidden {
+	var s CreateSessionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetProjMismatch sets CreateSessionForbidden to ProjMismatch.
@@ -26496,7 +27158,8 @@ func NewProjMismatchCreateSessionForbidden(v ProjMismatch) CreateSessionForbidde
 	return s
 }
 
-func (*CreateSessionForbidden) createSessionRes() {}
+func (*CreateSessionForbidden) createPlatformSessionRes() {}
+func (*CreateSessionForbidden) createSessionRes()         {}
 
 // CreateSessionInternalServerError represents sum type.
 type CreateSessionInternalServerError struct {
@@ -26707,7 +27370,8 @@ func NewEncKeyUnknownAlgCreateSessionInternalServerError(v EncKeyUnknownAlg) Cre
 	return s
 }
 
-func (*CreateSessionInternalServerError) createSessionRes() {}
+func (*CreateSessionInternalServerError) createPlatformSessionRes() {}
+func (*CreateSessionInternalServerError) createSessionRes()         {}
 
 // Request to create an anonymous session.
 // Ref: #
@@ -26871,7 +27535,8 @@ func NewTeamNameInvalidCreateTeamBadRequest(v TeamNameInvalid) CreateTeamBadRequ
 	return s
 }
 
-func (*CreateTeamBadRequest) createTeamRes() {}
+func (*CreateTeamBadRequest) createPlatformTeamRes() {}
+func (*CreateTeamBadRequest) createTeamRes()         {}
 
 // CreateTeamConflict represents sum type.
 type CreateTeamConflict struct {
@@ -26914,13 +27579,15 @@ func NewTeamAlreadyExistsCreateTeamConflict(v TeamAlreadyExists) CreateTeamConfl
 	return s
 }
 
-func (*CreateTeamConflict) createTeamRes() {}
+func (*CreateTeamConflict) createPlatformTeamRes() {}
+func (*CreateTeamConflict) createTeamRes()         {}
 
 // CreateTeamForbidden represents sum type.
 type CreateTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateTeamForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -26931,6 +27598,7 @@ type CreateTeamForbiddenType string
 // Possible values for CreateTeamForbiddenType.
 const (
 	AuthCsrfInvalidCreateTeamForbidden       CreateTeamForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateTeamForbidden   CreateTeamForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateTeamForbidden CreateTeamForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedCreateTeamForbidden  CreateTeamForbiddenType = "team.permission_denied"
 )
@@ -26938,6 +27606,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateTeamForbidden is AuthCsrfInvalid.
 func (s CreateTeamForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateTeamForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateTeamForbidden is AuthProjectMismatch.
+func (s CreateTeamForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateTeamForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateTeamForbidden is AuthScopeInsufficient.
@@ -26968,6 +27641,27 @@ func (s CreateTeamForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidCreateTeamForbidden(v AuthCsrfInvalid) CreateTeamForbidden {
 	var s CreateTeamForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateTeamForbidden to AuthProjectMismatch.
+func (s *CreateTeamForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateTeamForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateTeamForbidden is AuthProjectMismatch.
+func (s CreateTeamForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateTeamForbidden returns new CreateTeamForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateTeamForbidden(v AuthProjectMismatch) CreateTeamForbidden {
+	var s CreateTeamForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -27013,7 +27707,8 @@ func NewTeamPermissionDeniedCreateTeamForbidden(v TeamPermissionDenied) CreateTe
 	return s
 }
 
-func (*CreateTeamForbidden) createTeamRes() {}
+func (*CreateTeamForbidden) createPlatformTeamRes() {}
+func (*CreateTeamForbidden) createTeamRes()         {}
 
 // CreateTeamMembershipBadRequest represents sum type.
 type CreateTeamMembershipBadRequest struct {
@@ -27084,7 +27779,8 @@ func NewReqInvalidCreateTeamMembershipBadRequest(v ReqInvalid) CreateTeamMembers
 	return s
 }
 
-func (*CreateTeamMembershipBadRequest) createTeamMembershipRes() {}
+func (*CreateTeamMembershipBadRequest) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipBadRequest) createTeamMembershipRes()         {}
 
 // CreateTeamMembershipConflict represents sum type.
 type CreateTeamMembershipConflict struct {
@@ -27127,13 +27823,15 @@ func NewTeamUserNotActiveCreateTeamMembershipConflict(v TeamUserNotActive) Creat
 	return s
 }
 
-func (*CreateTeamMembershipConflict) createTeamMembershipRes() {}
+func (*CreateTeamMembershipConflict) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipConflict) createTeamMembershipRes()         {}
 
 // CreateTeamMembershipForbidden represents sum type.
 type CreateTeamMembershipForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateTeamMembershipForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -27144,6 +27842,7 @@ type CreateTeamMembershipForbiddenType string
 // Possible values for CreateTeamMembershipForbiddenType.
 const (
 	AuthCsrfInvalidCreateTeamMembershipForbidden       CreateTeamMembershipForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateTeamMembershipForbidden   CreateTeamMembershipForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateTeamMembershipForbidden CreateTeamMembershipForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedCreateTeamMembershipForbidden  CreateTeamMembershipForbiddenType = "team.permission_denied"
 )
@@ -27151,6 +27850,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateTeamMembershipForbidden is AuthCsrfInvalid.
 func (s CreateTeamMembershipForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateTeamMembershipForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateTeamMembershipForbidden is AuthProjectMismatch.
+func (s CreateTeamMembershipForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateTeamMembershipForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateTeamMembershipForbidden is AuthScopeInsufficient.
@@ -27181,6 +27885,27 @@ func (s CreateTeamMembershipForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidCreateTeamMembershipForbidden(v AuthCsrfInvalid) CreateTeamMembershipForbidden {
 	var s CreateTeamMembershipForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateTeamMembershipForbidden to AuthProjectMismatch.
+func (s *CreateTeamMembershipForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateTeamMembershipForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateTeamMembershipForbidden is AuthProjectMismatch.
+func (s CreateTeamMembershipForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateTeamMembershipForbidden returns new CreateTeamMembershipForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateTeamMembershipForbidden(v AuthProjectMismatch) CreateTeamMembershipForbidden {
+	var s CreateTeamMembershipForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -27226,7 +27951,8 @@ func NewTeamPermissionDeniedCreateTeamMembershipForbidden(v TeamPermissionDenied
 	return s
 }
 
-func (*CreateTeamMembershipForbidden) createTeamMembershipRes() {}
+func (*CreateTeamMembershipForbidden) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipForbidden) createTeamMembershipRes()         {}
 
 // CreateTeamMembershipNotFound represents sum type.
 type CreateTeamMembershipNotFound struct {
@@ -27297,7 +28023,8 @@ func NewUserNotFoundCreateTeamMembershipNotFound(v UserNotFound) CreateTeamMembe
 	return s
 }
 
-func (*CreateTeamMembershipNotFound) createTeamMembershipRes() {}
+func (*CreateTeamMembershipNotFound) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipNotFound) createTeamMembershipRes()         {}
 
 // Ref: #
 type CreateTeamMembershipRequest struct {
@@ -27385,7 +28112,8 @@ func NewTeamProjectNotFoundCreateTeamNotFound(v TeamProjectNotFound) CreateTeamN
 	return s
 }
 
-func (*CreateTeamNotFound) createTeamRes() {}
+func (*CreateTeamNotFound) createPlatformTeamRes() {}
+func (*CreateTeamNotFound) createTeamRes()         {}
 
 // Ref: #
 type CreateTeamRequest struct {
@@ -27494,7 +28222,8 @@ func NewUserInvalidCreateUserBadRequest(v UserInvalid) CreateUserBadRequest {
 	return s
 }
 
-func (*CreateUserBadRequest) createUserRes() {}
+func (*CreateUserBadRequest) createPlatformUserRes() {}
+func (*CreateUserBadRequest) createUserRes()         {}
 
 // CreateUserConflict represents sum type.
 type CreateUserConflict struct {
@@ -27537,13 +28266,15 @@ func NewUserAlreadyExistsCreateUserConflict(v UserAlreadyExists) CreateUserConfl
 	return s
 }
 
-func (*CreateUserConflict) createUserRes() {}
+func (*CreateUserConflict) createPlatformUserRes() {}
+func (*CreateUserConflict) createUserRes()         {}
 
 // CreateUserForbidden represents sum type.
 type CreateUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  CreateUserForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -27554,6 +28285,7 @@ type CreateUserForbiddenType string
 // Possible values for CreateUserForbiddenType.
 const (
 	AuthCsrfInvalidCreateUserForbidden       CreateUserForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCreateUserForbidden   CreateUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientCreateUserForbidden CreateUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedCreateUserForbidden  CreateUserForbiddenType = "user.permission_denied"
 )
@@ -27561,6 +28293,11 @@ const (
 // IsAuthCsrfInvalid reports whether CreateUserForbidden is AuthCsrfInvalid.
 func (s CreateUserForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCreateUserForbidden
+}
+
+// IsAuthProjectMismatch reports whether CreateUserForbidden is AuthProjectMismatch.
+func (s CreateUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateUserForbidden
 }
 
 // IsAuthScopeInsufficient reports whether CreateUserForbidden is AuthScopeInsufficient.
@@ -27591,6 +28328,27 @@ func (s CreateUserForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidCreateUserForbidden(v AuthCsrfInvalid) CreateUserForbidden {
 	var s CreateUserForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CreateUserForbidden to AuthProjectMismatch.
+func (s *CreateUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateUserForbidden is AuthProjectMismatch.
+func (s CreateUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateUserForbidden returns new CreateUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateUserForbidden(v AuthProjectMismatch) CreateUserForbidden {
+	var s CreateUserForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -27636,7 +28394,8 @@ func NewUserPermissionDeniedCreateUserForbidden(v UserPermissionDenied) CreateUs
 	return s
 }
 
-func (*CreateUserForbidden) createUserRes() {}
+func (*CreateUserForbidden) createPlatformUserRes() {}
+func (*CreateUserForbidden) createUserRes()         {}
 
 // CreateUserNotFound represents sum type.
 type CreateUserNotFound struct {
@@ -27677,7 +28436,8 @@ func NewUserNotFoundCreateUserNotFound(v UserNotFound) CreateUserNotFound {
 	return s
 }
 
-func (*CreateUserNotFound) createUserRes() {}
+func (*CreateUserNotFound) createPlatformUserRes() {}
+func (*CreateUserNotFound) createUserRes()         {}
 
 // CreateUserPasskeyRegistrationBadRequest represents sum type.
 type CreateUserPasskeyRegistrationBadRequest struct {
@@ -27804,7 +28564,8 @@ func NewUserInvalidCreateUserPasskeyRegistrationBadRequest(v UserInvalid) Create
 	return s
 }
 
-func (*CreateUserPasskeyRegistrationBadRequest) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationBadRequest) createPlatformUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationBadRequest) createUserPasskeyRegistrationRes()         {}
 
 // CreateUserPasskeyRegistrationConflict represents sum type.
 type CreateUserPasskeyRegistrationConflict struct {
@@ -27875,12 +28636,14 @@ func NewAttInvalidStateCreateUserPasskeyRegistrationConflict(v AttInvalidState) 
 	return s
 }
 
-func (*CreateUserPasskeyRegistrationConflict) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationConflict) createPlatformUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationConflict) createUserPasskeyRegistrationRes()         {}
 
 // CreateUserPasskeyRegistrationForbidden represents sum type.
 type CreateUserPasskeyRegistrationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 CreateUserPasskeyRegistrationForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -27890,9 +28653,15 @@ type CreateUserPasskeyRegistrationForbiddenType string
 
 // Possible values for CreateUserPasskeyRegistrationForbiddenType.
 const (
+	AuthProjectMismatchCreateUserPasskeyRegistrationForbidden  CreateUserPasskeyRegistrationForbiddenType = "auth.project_mismatch"
 	UserPermissionDeniedCreateUserPasskeyRegistrationForbidden CreateUserPasskeyRegistrationForbiddenType = "user.permission_denied"
 	UserRootProtectedCreateUserPasskeyRegistrationForbidden    CreateUserPasskeyRegistrationForbiddenType = "user.root_protected"
 )
+
+// IsAuthProjectMismatch reports whether CreateUserPasskeyRegistrationForbidden is AuthProjectMismatch.
+func (s CreateUserPasskeyRegistrationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCreateUserPasskeyRegistrationForbidden
+}
 
 // IsUserPermissionDenied reports whether CreateUserPasskeyRegistrationForbidden is UserPermissionDenied.
 func (s CreateUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool {
@@ -27902,6 +28671,27 @@ func (s CreateUserPasskeyRegistrationForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether CreateUserPasskeyRegistrationForbidden is UserRootProtected.
 func (s CreateUserPasskeyRegistrationForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedCreateUserPasskeyRegistrationForbidden
+}
+
+// SetAuthProjectMismatch sets CreateUserPasskeyRegistrationForbidden to AuthProjectMismatch.
+func (s *CreateUserPasskeyRegistrationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCreateUserPasskeyRegistrationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateUserPasskeyRegistrationForbidden is AuthProjectMismatch.
+func (s CreateUserPasskeyRegistrationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCreateUserPasskeyRegistrationForbidden returns new CreateUserPasskeyRegistrationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCreateUserPasskeyRegistrationForbidden(v AuthProjectMismatch) CreateUserPasskeyRegistrationForbidden {
+	var s CreateUserPasskeyRegistrationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetUserPermissionDenied sets CreateUserPasskeyRegistrationForbidden to UserPermissionDenied.
@@ -27946,7 +28736,8 @@ func NewUserRootProtectedCreateUserPasskeyRegistrationForbidden(v UserRootProtec
 	return s
 }
 
-func (*CreateUserPasskeyRegistrationForbidden) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationForbidden) createPlatformUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationForbidden) createUserPasskeyRegistrationRes()         {}
 
 // CreateUserPasskeyRegistrationNotFound represents sum type.
 type CreateUserPasskeyRegistrationNotFound struct {
@@ -28017,7 +28808,8 @@ func NewUserNotFoundCreateUserPasskeyRegistrationNotFound(v UserNotFound) Create
 	return s
 }
 
-func (*CreateUserPasskeyRegistrationNotFound) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationNotFound) createPlatformUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationNotFound) createUserPasskeyRegistrationRes()         {}
 
 // The request body for creating a user: the `schema` it follows and the `attributes` that must satisfy
 // that schema.
@@ -28114,7 +28906,13 @@ func (s *CsrfTokenResponseHeaders) SetResponse(val CsrfTokenResponse) {
 	s.Response = val
 }
 
-func (*CsrfTokenResponseHeaders) getMySessionCsrfTokenRes() {}
+func (*CsrfTokenResponseHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*CsrfTokenResponseHeaders) getMySessionCsrfTokenRes()         {}
+
+// DeactivatePlatformTeamNoContent is response for DeactivatePlatformTeam operation.
+type DeactivatePlatformTeamNoContent struct{}
+
+func (*DeactivatePlatformTeamNoContent) deactivatePlatformTeamRes() {}
 
 // DeactivateTeamBadRequest represents sum type.
 type DeactivateTeamBadRequest struct {
@@ -28185,7 +28983,8 @@ func NewReqInvalidDeactivateTeamBadRequest(v ReqInvalid) DeactivateTeamBadReques
 	return s
 }
 
-func (*DeactivateTeamBadRequest) deactivateTeamRes() {}
+func (*DeactivateTeamBadRequest) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamBadRequest) deactivateTeamRes()         {}
 
 // DeactivateTeamConflict represents sum type.
 type DeactivateTeamConflict struct {
@@ -28256,12 +29055,14 @@ func NewTeamOwnsProjectDeactivateTeamConflict(v TeamOwnsProject) DeactivateTeamC
 	return s
 }
 
-func (*DeactivateTeamConflict) deactivateTeamRes() {}
+func (*DeactivateTeamConflict) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamConflict) deactivateTeamRes()         {}
 
 // DeactivateTeamForbidden represents sum type.
 type DeactivateTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeactivateTeamForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -28271,9 +29072,15 @@ type DeactivateTeamForbiddenType string
 
 // Possible values for DeactivateTeamForbiddenType.
 const (
+	AuthProjectMismatchDeactivateTeamForbidden   DeactivateTeamForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeactivateTeamForbidden DeactivateTeamForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedDeactivateTeamForbidden  DeactivateTeamForbiddenType = "team.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether DeactivateTeamForbidden is AuthProjectMismatch.
+func (s DeactivateTeamForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeactivateTeamForbidden
+}
 
 // IsAuthScopeInsufficient reports whether DeactivateTeamForbidden is AuthScopeInsufficient.
 func (s DeactivateTeamForbidden) IsAuthScopeInsufficient() bool {
@@ -28283,6 +29090,27 @@ func (s DeactivateTeamForbidden) IsAuthScopeInsufficient() bool {
 // IsTeamPermissionDenied reports whether DeactivateTeamForbidden is TeamPermissionDenied.
 func (s DeactivateTeamForbidden) IsTeamPermissionDenied() bool {
 	return s.Type == TeamPermissionDeniedDeactivateTeamForbidden
+}
+
+// SetAuthProjectMismatch sets DeactivateTeamForbidden to AuthProjectMismatch.
+func (s *DeactivateTeamForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeactivateTeamForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeactivateTeamForbidden is AuthProjectMismatch.
+func (s DeactivateTeamForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeactivateTeamForbidden returns new DeactivateTeamForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeactivateTeamForbidden(v AuthProjectMismatch) DeactivateTeamForbidden {
+	var s DeactivateTeamForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets DeactivateTeamForbidden to AuthScopeInsufficient.
@@ -28327,7 +29155,8 @@ func NewTeamPermissionDeniedDeactivateTeamForbidden(v TeamPermissionDenied) Deac
 	return s
 }
 
-func (*DeactivateTeamForbidden) deactivateTeamRes() {}
+func (*DeactivateTeamForbidden) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamForbidden) deactivateTeamRes()         {}
 
 // DeactivateTeamNoContent is response for DeactivateTeam operation.
 type DeactivateTeamNoContent struct{}
@@ -28375,7 +29204,8 @@ func NewTeamTeamNotFoundDeactivateTeamNotFound(v TeamTeamNotFound) DeactivateTea
 	return s
 }
 
-func (*DeactivateTeamNotFound) deactivateTeamRes() {}
+func (*DeactivateTeamNotFound) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamNotFound) deactivateTeamRes()         {}
 
 // One client's authority to act for one user: an identity assertion of an issuer the project trusts
 // that the client traded for a token. Every token issued under it carries its `id` as `delegation_id`,
@@ -28566,8 +29396,10 @@ func (s *Delegation) SetActive(val bool) {
 	s.Active = val
 }
 
-func (*Delegation) getDelegationRes()    {}
-func (*Delegation) revokeDelegationRes() {}
+func (*Delegation) getDelegationRes()            {}
+func (*Delegation) getPlatformDelegationRes()    {}
+func (*Delegation) revokeDelegationRes()         {}
+func (*Delegation) revokePlatformDelegationRes() {}
 
 // Field to filter delegations by.
 //
@@ -28766,6 +29598,26 @@ func (s *DelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
+// DeletePlatformRoleAssignmentNoContent is response for DeletePlatformRoleAssignment operation.
+type DeletePlatformRoleAssignmentNoContent struct{}
+
+func (*DeletePlatformRoleAssignmentNoContent) deletePlatformRoleAssignmentRes() {}
+
+// DeletePlatformTeamMembershipNoContent is response for DeletePlatformTeamMembership operation.
+type DeletePlatformTeamMembershipNoContent struct{}
+
+func (*DeletePlatformTeamMembershipNoContent) deletePlatformTeamMembershipRes() {}
+
+// DeletePlatformUserNoContent is response for DeletePlatformUser operation.
+type DeletePlatformUserNoContent struct{}
+
+func (*DeletePlatformUserNoContent) deletePlatformUserRes() {}
+
+// DeletePlatformVariableNoContent is response for DeletePlatformVariable operation.
+type DeletePlatformVariableNoContent struct{}
+
+func (*DeletePlatformVariableNoContent) deletePlatformVariableRes() {}
+
 // DeleteRoleAssignmentBadRequest represents sum type.
 type DeleteRoleAssignmentBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -28835,13 +29687,15 @@ func NewReqInvalidDeleteRoleAssignmentBadRequest(v ReqInvalid) DeleteRoleAssignm
 	return s
 }
 
-func (*DeleteRoleAssignmentBadRequest) deleteRoleAssignmentRes() {}
+func (*DeleteRoleAssignmentBadRequest) deletePlatformRoleAssignmentRes() {}
+func (*DeleteRoleAssignmentBadRequest) deleteRoleAssignmentRes()         {}
 
 // DeleteRoleAssignmentForbidden represents sum type.
 type DeleteRoleAssignmentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                           DeleteRoleAssignmentForbiddenType
 	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthProjectMismatch            AuthProjectMismatch
 	AuthScopeInsufficient          AuthScopeInsufficient
 	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
 }
@@ -28852,6 +29706,7 @@ type DeleteRoleAssignmentForbiddenType string
 // Possible values for DeleteRoleAssignmentForbiddenType.
 const (
 	AuthCsrfInvalidDeleteRoleAssignmentForbidden                DeleteRoleAssignmentForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchDeleteRoleAssignmentForbidden            DeleteRoleAssignmentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteRoleAssignmentForbidden          DeleteRoleAssignmentForbiddenType = "auth.scope_insufficient"
 	RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden DeleteRoleAssignmentForbiddenType = "role_assignment.permission_denied"
 )
@@ -28859,6 +29714,11 @@ const (
 // IsAuthCsrfInvalid reports whether DeleteRoleAssignmentForbidden is AuthCsrfInvalid.
 func (s DeleteRoleAssignmentForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteRoleAssignmentForbidden
+}
+
+// IsAuthProjectMismatch reports whether DeleteRoleAssignmentForbidden is AuthProjectMismatch.
+func (s DeleteRoleAssignmentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteRoleAssignmentForbidden
 }
 
 // IsAuthScopeInsufficient reports whether DeleteRoleAssignmentForbidden is AuthScopeInsufficient.
@@ -28889,6 +29749,27 @@ func (s DeleteRoleAssignmentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidDeleteRoleAssignmentForbidden(v AuthCsrfInvalid) DeleteRoleAssignmentForbidden {
 	var s DeleteRoleAssignmentForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets DeleteRoleAssignmentForbidden to AuthProjectMismatch.
+func (s *DeleteRoleAssignmentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteRoleAssignmentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteRoleAssignmentForbidden is AuthProjectMismatch.
+func (s DeleteRoleAssignmentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteRoleAssignmentForbidden returns new DeleteRoleAssignmentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteRoleAssignmentForbidden(v AuthProjectMismatch) DeleteRoleAssignmentForbidden {
+	var s DeleteRoleAssignmentForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -28934,7 +29815,8 @@ func NewRoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden(v RoleAssign
 	return s
 }
 
-func (*DeleteRoleAssignmentForbidden) deleteRoleAssignmentRes() {}
+func (*DeleteRoleAssignmentForbidden) deletePlatformRoleAssignmentRes() {}
+func (*DeleteRoleAssignmentForbidden) deleteRoleAssignmentRes()         {}
 
 // DeleteRoleAssignmentNoContent is response for DeleteRoleAssignment operation.
 type DeleteRoleAssignmentNoContent struct{}
@@ -28982,7 +29864,8 @@ func NewRoleAssignmentNotFoundDeleteRoleAssignmentNotFound(v RoleAssignmentNotFo
 	return s
 }
 
-func (*DeleteRoleAssignmentNotFound) deleteRoleAssignmentRes() {}
+func (*DeleteRoleAssignmentNotFound) deletePlatformRoleAssignmentRes() {}
+func (*DeleteRoleAssignmentNotFound) deleteRoleAssignmentRes()         {}
 
 // DeleteTeamMembershipBadRequest represents sum type.
 type DeleteTeamMembershipBadRequest struct {
@@ -29053,7 +29936,8 @@ func NewReqInvalidDeleteTeamMembershipBadRequest(v ReqInvalid) DeleteTeamMembers
 	return s
 }
 
-func (*DeleteTeamMembershipBadRequest) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipBadRequest) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipBadRequest) deleteTeamMembershipRes()         {}
 
 // DeleteTeamMembershipConflict represents sum type.
 type DeleteTeamMembershipConflict struct {
@@ -29096,13 +29980,15 @@ func NewProjLastOwnerDeleteTeamMembershipConflict(v ProjLastOwner) DeleteTeamMem
 	return s
 }
 
-func (*DeleteTeamMembershipConflict) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipConflict) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipConflict) deleteTeamMembershipRes()         {}
 
 // DeleteTeamMembershipForbidden represents sum type.
 type DeleteTeamMembershipForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteTeamMembershipForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -29113,6 +29999,7 @@ type DeleteTeamMembershipForbiddenType string
 // Possible values for DeleteTeamMembershipForbiddenType.
 const (
 	AuthCsrfInvalidDeleteTeamMembershipForbidden       DeleteTeamMembershipForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchDeleteTeamMembershipForbidden   DeleteTeamMembershipForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteTeamMembershipForbidden DeleteTeamMembershipForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedDeleteTeamMembershipForbidden  DeleteTeamMembershipForbiddenType = "team.permission_denied"
 )
@@ -29120,6 +30007,11 @@ const (
 // IsAuthCsrfInvalid reports whether DeleteTeamMembershipForbidden is AuthCsrfInvalid.
 func (s DeleteTeamMembershipForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteTeamMembershipForbidden
+}
+
+// IsAuthProjectMismatch reports whether DeleteTeamMembershipForbidden is AuthProjectMismatch.
+func (s DeleteTeamMembershipForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteTeamMembershipForbidden
 }
 
 // IsAuthScopeInsufficient reports whether DeleteTeamMembershipForbidden is AuthScopeInsufficient.
@@ -29150,6 +30042,27 @@ func (s DeleteTeamMembershipForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidDeleteTeamMembershipForbidden(v AuthCsrfInvalid) DeleteTeamMembershipForbidden {
 	var s DeleteTeamMembershipForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets DeleteTeamMembershipForbidden to AuthProjectMismatch.
+func (s *DeleteTeamMembershipForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteTeamMembershipForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteTeamMembershipForbidden is AuthProjectMismatch.
+func (s DeleteTeamMembershipForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteTeamMembershipForbidden returns new DeleteTeamMembershipForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteTeamMembershipForbidden(v AuthProjectMismatch) DeleteTeamMembershipForbidden {
+	var s DeleteTeamMembershipForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -29195,7 +30108,8 @@ func NewTeamPermissionDeniedDeleteTeamMembershipForbidden(v TeamPermissionDenied
 	return s
 }
 
-func (*DeleteTeamMembershipForbidden) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipForbidden) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipForbidden) deleteTeamMembershipRes()         {}
 
 // DeleteTeamMembershipNoContent is response for DeleteTeamMembership operation.
 type DeleteTeamMembershipNoContent struct{}
@@ -29271,7 +30185,8 @@ func NewUserNotFoundDeleteTeamMembershipNotFound(v UserNotFound) DeleteTeamMembe
 	return s
 }
 
-func (*DeleteTeamMembershipNotFound) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipNotFound) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipNotFound) deleteTeamMembershipRes()         {}
 
 // DeleteUserBadRequest represents sum type.
 type DeleteUserBadRequest struct {
@@ -29338,7 +30253,8 @@ func NewReqInvalidDeleteUserBadRequest(v ReqInvalid) DeleteUserBadRequest {
 	return s
 }
 
-func (*DeleteUserBadRequest) deleteUserRes() {}
+func (*DeleteUserBadRequest) deletePlatformUserRes() {}
+func (*DeleteUserBadRequest) deleteUserRes()         {}
 
 // DeleteUserConflict represents sum type.
 type DeleteUserConflict struct {
@@ -29379,13 +30295,15 @@ func NewProjLastOwnerDeleteUserConflict(v ProjLastOwner) DeleteUserConflict {
 	return s
 }
 
-func (*DeleteUserConflict) deleteUserRes() {}
+func (*DeleteUserConflict) deletePlatformUserRes() {}
+func (*DeleteUserConflict) deleteUserRes()         {}
 
 // DeleteUserForbidden represents sum type.
 type DeleteUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteUserForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
@@ -29397,6 +30315,7 @@ type DeleteUserForbiddenType string
 // Possible values for DeleteUserForbiddenType.
 const (
 	AuthCsrfInvalidDeleteUserForbidden       DeleteUserForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchDeleteUserForbidden   DeleteUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteUserForbidden DeleteUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedDeleteUserForbidden  DeleteUserForbiddenType = "user.permission_denied"
 	UserRootProtectedDeleteUserForbidden     DeleteUserForbiddenType = "user.root_protected"
@@ -29405,6 +30324,11 @@ const (
 // IsAuthCsrfInvalid reports whether DeleteUserForbidden is AuthCsrfInvalid.
 func (s DeleteUserForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidDeleteUserForbidden
+}
+
+// IsAuthProjectMismatch reports whether DeleteUserForbidden is AuthProjectMismatch.
+func (s DeleteUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteUserForbidden
 }
 
 // IsAuthScopeInsufficient reports whether DeleteUserForbidden is AuthScopeInsufficient.
@@ -29440,6 +30364,27 @@ func (s DeleteUserForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidDeleteUserForbidden(v AuthCsrfInvalid) DeleteUserForbidden {
 	var s DeleteUserForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets DeleteUserForbidden to AuthProjectMismatch.
+func (s *DeleteUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteUserForbidden is AuthProjectMismatch.
+func (s DeleteUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteUserForbidden returns new DeleteUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteUserForbidden(v AuthProjectMismatch) DeleteUserForbidden {
+	var s DeleteUserForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -29506,7 +30451,8 @@ func NewUserRootProtectedDeleteUserForbidden(v UserRootProtected) DeleteUserForb
 	return s
 }
 
-func (*DeleteUserForbidden) deleteUserRes() {}
+func (*DeleteUserForbidden) deletePlatformUserRes() {}
+func (*DeleteUserForbidden) deleteUserRes()         {}
 
 // DeleteUserNoContent is response for DeleteUser operation.
 type DeleteUserNoContent struct{}
@@ -29552,7 +30498,8 @@ func NewUserNotFoundDeleteUserNotFound(v UserNotFound) DeleteUserNotFound {
 	return s
 }
 
-func (*DeleteUserNotFound) deleteUserRes() {}
+func (*DeleteUserNotFound) deletePlatformUserRes() {}
+func (*DeleteUserNotFound) deleteUserRes()         {}
 
 // DeleteVariableBadRequest represents sum type.
 type DeleteVariableBadRequest struct {
@@ -29623,12 +30570,14 @@ func NewReqInvalidDeleteVariableBadRequest(v ReqInvalid) DeleteVariableBadReques
 	return s
 }
 
-func (*DeleteVariableBadRequest) deleteVariableRes() {}
+func (*DeleteVariableBadRequest) deletePlatformVariableRes() {}
+func (*DeleteVariableBadRequest) deleteVariableRes()         {}
 
 // DeleteVariableForbidden represents sum type.
 type DeleteVariableForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  DeleteVariableForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -29638,9 +30587,15 @@ type DeleteVariableForbiddenType string
 
 // Possible values for DeleteVariableForbiddenType.
 const (
+	AuthProjectMismatchDeleteVariableForbidden   DeleteVariableForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientDeleteVariableForbidden DeleteVariableForbiddenType = "auth.scope_insufficient"
 	VarPermissionDeniedDeleteVariableForbidden   DeleteVariableForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether DeleteVariableForbidden is AuthProjectMismatch.
+func (s DeleteVariableForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchDeleteVariableForbidden
+}
 
 // IsAuthScopeInsufficient reports whether DeleteVariableForbidden is AuthScopeInsufficient.
 func (s DeleteVariableForbidden) IsAuthScopeInsufficient() bool {
@@ -29650,6 +30605,27 @@ func (s DeleteVariableForbidden) IsAuthScopeInsufficient() bool {
 // IsVarPermissionDenied reports whether DeleteVariableForbidden is VarPermissionDenied.
 func (s DeleteVariableForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedDeleteVariableForbidden
+}
+
+// SetAuthProjectMismatch sets DeleteVariableForbidden to AuthProjectMismatch.
+func (s *DeleteVariableForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchDeleteVariableForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if DeleteVariableForbidden is AuthProjectMismatch.
+func (s DeleteVariableForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchDeleteVariableForbidden returns new DeleteVariableForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchDeleteVariableForbidden(v AuthProjectMismatch) DeleteVariableForbidden {
+	var s DeleteVariableForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets DeleteVariableForbidden to AuthScopeInsufficient.
@@ -29694,7 +30670,8 @@ func NewVarPermissionDeniedDeleteVariableForbidden(v VarPermissionDenied) Delete
 	return s
 }
 
-func (*DeleteVariableForbidden) deleteVariableRes() {}
+func (*DeleteVariableForbidden) deletePlatformVariableRes() {}
+func (*DeleteVariableForbidden) deleteVariableRes()         {}
 
 // DeleteVariableNoContent is response for DeleteVariable operation.
 type DeleteVariableNoContent struct{}
@@ -29742,7 +30719,8 @@ func NewVarNotFoundDeleteVariableNotFound(v VarNotFound) DeleteVariableNotFound 
 	return s
 }
 
-func (*DeleteVariableNotFound) deleteVariableRes() {}
+func (*DeleteVariableNotFound) deletePlatformVariableRes() {}
+func (*DeleteVariableNotFound) deleteVariableRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -30131,7 +31109,8 @@ func (s *Deployment) SetRelease(val OptRelease) {
 	s.Release = val
 }
 
-func (*Deployment) getDeploymentRes() {}
+func (*Deployment) getDeploymentRes()         {}
+func (*Deployment) getPlatformDeploymentRes() {}
 
 // The deployment conflicts with the project, told apart by `code`: `dep.conflict` (guard mismatch) or
 // `rel.revoked`.
@@ -30205,8 +31184,10 @@ func NewReleaseRevokedConflictDeploymentConflict(v ReleaseRevokedConflict) Deplo
 	return s
 }
 
-func (*DeploymentConflict) createDeploymentRes()   {}
-func (*DeploymentConflict) rollbackDeploymentRes() {}
+func (*DeploymentConflict) createDeploymentRes()           {}
+func (*DeploymentConflict) createPlatformDeploymentRes()   {}
+func (*DeploymentConflict) rollbackDeploymentRes()         {}
+func (*DeploymentConflict) rollbackPlatformDeploymentRes() {}
 
 // Merged schema.
 // Ref: #
@@ -31795,15 +32776,19 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 	s.Details = val
 }
 
-func (*ErrorDetails) completeProjectClaimRes()  {}
-func (*ErrorDetails) createProjectRes()         {}
-func (*ErrorDetails) createRoleAssignmentRes()  {}
-func (*ErrorDetails) createTeamRes()            {}
-func (*ErrorDetails) getProjectClaimStatusRes() {}
-func (*ErrorDetails) getProjectClaimWindowRes() {}
-func (*ErrorDetails) publishIdpRes()            {}
-func (*ErrorDetails) queryProjectsRes()         {}
-func (*ErrorDetails) queryTeamsRes()            {}
+func (*ErrorDetails) completeProjectClaimRes()         {}
+func (*ErrorDetails) createPlatformRoleAssignmentRes() {}
+func (*ErrorDetails) createPlatformTeamRes()           {}
+func (*ErrorDetails) createProjectRes()                {}
+func (*ErrorDetails) createRoleAssignmentRes()         {}
+func (*ErrorDetails) createTeamRes()                   {}
+func (*ErrorDetails) getProjectClaimStatusRes()        {}
+func (*ErrorDetails) getProjectClaimWindowRes()        {}
+func (*ErrorDetails) publishIdpRes()                   {}
+func (*ErrorDetails) publishPlatformIdpRes()           {}
+func (*ErrorDetails) queryPlatformTeamsRes()           {}
+func (*ErrorDetails) queryProjectsRes()                {}
+func (*ErrorDetails) queryTeamsRes()                   {}
 
 // Additional error-specific context.
 type ErrorDetailsDetails map[string]jx.Raw
@@ -31915,13 +32900,15 @@ func NewReqInvalidEvaluatePolicyBadRequest(v ReqInvalid) EvaluatePolicyBadReques
 	return s
 }
 
-func (*EvaluatePolicyBadRequest) evaluatePolicyRes() {}
+func (*EvaluatePolicyBadRequest) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyBadRequest) evaluatePolicyRes()         {}
 
 // EvaluatePolicyForbidden represents sum type.
 type EvaluatePolicyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  EvaluatePolicyForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -31932,6 +32919,7 @@ type EvaluatePolicyForbiddenType string
 // Possible values for EvaluatePolicyForbiddenType.
 const (
 	AuthCsrfInvalidEvaluatePolicyForbidden       EvaluatePolicyForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchEvaluatePolicyForbidden   EvaluatePolicyForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientEvaluatePolicyForbidden EvaluatePolicyForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedEvaluatePolicyForbidden   EvaluatePolicyForbiddenType = "pol.permission_denied"
 )
@@ -31939,6 +32927,11 @@ const (
 // IsAuthCsrfInvalid reports whether EvaluatePolicyForbidden is AuthCsrfInvalid.
 func (s EvaluatePolicyForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidEvaluatePolicyForbidden
+}
+
+// IsAuthProjectMismatch reports whether EvaluatePolicyForbidden is AuthProjectMismatch.
+func (s EvaluatePolicyForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchEvaluatePolicyForbidden
 }
 
 // IsAuthScopeInsufficient reports whether EvaluatePolicyForbidden is AuthScopeInsufficient.
@@ -31969,6 +32962,27 @@ func (s EvaluatePolicyForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok boo
 func NewAuthCsrfInvalidEvaluatePolicyForbidden(v AuthCsrfInvalid) EvaluatePolicyForbidden {
 	var s EvaluatePolicyForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets EvaluatePolicyForbidden to AuthProjectMismatch.
+func (s *EvaluatePolicyForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchEvaluatePolicyForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if EvaluatePolicyForbidden is AuthProjectMismatch.
+func (s EvaluatePolicyForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchEvaluatePolicyForbidden returns new EvaluatePolicyForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchEvaluatePolicyForbidden(v AuthProjectMismatch) EvaluatePolicyForbidden {
+	var s EvaluatePolicyForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -32014,7 +33028,8 @@ func NewPolPermissionDeniedEvaluatePolicyForbidden(v PolPermissionDenied) Evalua
 	return s
 }
 
-func (*EvaluatePolicyForbidden) evaluatePolicyRes() {}
+func (*EvaluatePolicyForbidden) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyForbidden) evaluatePolicyRes()         {}
 
 // EvaluatePolicyNotFound represents sum type.
 type EvaluatePolicyNotFound struct {
@@ -32057,7 +33072,8 @@ func NewPolNotFoundEvaluatePolicyNotFound(v PolNotFound) EvaluatePolicyNotFound 
 	return s
 }
 
-func (*EvaluatePolicyNotFound) evaluatePolicyRes() {}
+func (*EvaluatePolicyNotFound) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyNotFound) evaluatePolicyRes()         {}
 
 // One dry run of a policy. `policy` selects the policy's template. `config` is the policy to evaluate,
 // checked exactly as a publish checks it. `input` is what the operation's request carries, in the
@@ -32239,7 +33255,8 @@ func (s *EvaluatePolicyResponse) SetViolations(val OptEvaluatePolicyResponseViol
 	s.Violations = val
 }
 
-func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
+func (*EvaluatePolicyResponse) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyResponse) evaluatePolicyRes()         {}
 
 // Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
@@ -34034,7 +35051,8 @@ func NewVariableSetEventEvent(v VariableSetEvent) Event {
 	return s
 }
 
-func (*Event) getEventRes() {}
+func (*Event) getEventRes()         {}
+func (*Event) getPlatformEventRes() {}
 
 // Metadata the server records when it emits the event, already redacted when written. An event from an
 // API request (`request.api`) may set `client` (`ip`, `user_agent`, `origin`), so a SIEM can join it
@@ -34630,7 +35648,8 @@ func NewSessInvalidTTLExchangeHandoffBadRequest(v SessInvalidTTL) ExchangeHandof
 	return s
 }
 
-func (*ExchangeHandoffBadRequest) exchangeHandoffRes() {}
+func (*ExchangeHandoffBadRequest) exchangeHandoffRes()         {}
+func (*ExchangeHandoffBadRequest) exchangePlatformHandoffRes() {}
 
 // ExchangeHandoffConflict represents sum type.
 type ExchangeHandoffConflict struct {
@@ -34673,13 +35692,15 @@ func NewRelRevokedExchangeHandoffConflict(v RelRevoked) ExchangeHandoffConflict 
 	return s
 }
 
-func (*ExchangeHandoffConflict) exchangeHandoffRes() {}
+func (*ExchangeHandoffConflict) exchangeHandoffRes()         {}
+func (*ExchangeHandoffConflict) exchangePlatformHandoffRes() {}
 
 // ExchangeHandoffForbidden represents sum type.
 type ExchangeHandoffForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         ExchangeHandoffForbiddenType
-	ProjMismatch ProjMismatch
+	Type                ExchangeHandoffForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
 }
 
 // ExchangeHandoffForbiddenType is oneOf type of ExchangeHandoffForbidden.
@@ -34687,12 +35708,39 @@ type ExchangeHandoffForbiddenType string
 
 // Possible values for ExchangeHandoffForbiddenType.
 const (
-	ProjMismatchExchangeHandoffForbidden ExchangeHandoffForbiddenType = "proj.mismatch"
+	AuthProjectMismatchExchangeHandoffForbidden ExchangeHandoffForbiddenType = "auth.project_mismatch"
+	ProjMismatchExchangeHandoffForbidden        ExchangeHandoffForbiddenType = "proj.mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ExchangeHandoffForbidden is AuthProjectMismatch.
+func (s ExchangeHandoffForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchExchangeHandoffForbidden
+}
 
 // IsProjMismatch reports whether ExchangeHandoffForbidden is ProjMismatch.
 func (s ExchangeHandoffForbidden) IsProjMismatch() bool {
 	return s.Type == ProjMismatchExchangeHandoffForbidden
+}
+
+// SetAuthProjectMismatch sets ExchangeHandoffForbidden to AuthProjectMismatch.
+func (s *ExchangeHandoffForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchExchangeHandoffForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ExchangeHandoffForbidden is AuthProjectMismatch.
+func (s ExchangeHandoffForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchExchangeHandoffForbidden returns new ExchangeHandoffForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchExchangeHandoffForbidden(v AuthProjectMismatch) ExchangeHandoffForbidden {
+	var s ExchangeHandoffForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetProjMismatch sets ExchangeHandoffForbidden to ProjMismatch.
@@ -34716,7 +35764,8 @@ func NewProjMismatchExchangeHandoffForbidden(v ProjMismatch) ExchangeHandoffForb
 	return s
 }
 
-func (*ExchangeHandoffForbidden) exchangeHandoffRes() {}
+func (*ExchangeHandoffForbidden) exchangeHandoffRes()         {}
+func (*ExchangeHandoffForbidden) exchangePlatformHandoffRes() {}
 
 // ExchangeHandoffInternalServerError represents sum type.
 type ExchangeHandoffInternalServerError struct {
@@ -34927,7 +35976,8 @@ func NewEncKeyUnknownAlgExchangeHandoffInternalServerError(v EncKeyUnknownAlg) E
 	return s
 }
 
-func (*ExchangeHandoffInternalServerError) exchangeHandoffRes() {}
+func (*ExchangeHandoffInternalServerError) exchangeHandoffRes()         {}
+func (*ExchangeHandoffInternalServerError) exchangePlatformHandoffRes() {}
 
 // ExchangeHandoffNotFound represents sum type.
 type ExchangeHandoffNotFound struct {
@@ -34998,7 +36048,8 @@ func NewSessNotFoundExchangeHandoffNotFound(v SessNotFound) ExchangeHandoffNotFo
 	return s
 }
 
-func (*ExchangeHandoffNotFound) exchangeHandoffRes() {}
+func (*ExchangeHandoffNotFound) exchangeHandoffRes()         {}
+func (*ExchangeHandoffNotFound) exchangePlatformHandoffRes() {}
 
 // Request to exchange a handoff token for a session and session_token.
 // Ref: #
@@ -36020,7 +37071,8 @@ func (s *FinishUserPasskeyRegistrationResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes() {}
+func (*FinishUserPasskeyRegistrationResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes()         {}
 
 // Scopes which teams or apps this flow definition applies to. Empty or omitted fields mean "no
 // restriction"; when both are empty the definition matches every request in the project. The server
@@ -36529,7 +37581,8 @@ func (s *FlowDefinitionListResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*FlowDefinitionListResponse) listFlowDefinitionsRes() {}
+func (*FlowDefinitionListResponse) listFlowDefinitionsRes()         {}
+func (*FlowDefinitionListResponse) listPlatformFlowDefinitionsRes() {}
 
 // Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
 // doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
@@ -36629,8 +37682,10 @@ func (s *FlowDefinitionResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*FlowDefinitionResponse) getFlowDefinitionRes()     {}
-func (*FlowDefinitionResponse) publishFlowDefinitionRes() {}
+func (*FlowDefinitionResponse) getFlowDefinitionRes()             {}
+func (*FlowDefinitionResponse) getPlatformFlowDefinitionRes()     {}
+func (*FlowDefinitionResponse) publishFlowDefinitionRes()         {}
+func (*FlowDefinitionResponse) publishPlatformFlowDefinitionRes() {}
 
 // A step in a flow definition: one screen of the flow, as an administrator writes it. This is
 // configuration, not the runtime payload sent to the frontend.
@@ -37561,9 +38616,12 @@ func (s *FlowResponseHeaders) SetResponse(val FlowResponse) {
 	s.Response = val
 }
 
-func (*FlowResponseHeaders) createFlowRes()     {}
-func (*FlowResponseHeaders) getFlowStepRes()    {}
-func (*FlowResponseHeaders) submitFlowStepRes() {}
+func (*FlowResponseHeaders) createFlowRes()             {}
+func (*FlowResponseHeaders) createPlatformFlowRes()     {}
+func (*FlowResponseHeaders) getFlowStepRes()            {}
+func (*FlowResponseHeaders) getPlatformFlowStepRes()    {}
+func (*FlowResponseHeaders) submitFlowStepRes()         {}
+func (*FlowResponseHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -41915,6 +42973,7 @@ type GetApplicationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetApplicationForbiddenType
 	AppPermissionDenied   AppPermissionDenied
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -41924,12 +42983,18 @@ type GetApplicationForbiddenType string
 // Possible values for GetApplicationForbiddenType.
 const (
 	AppPermissionDeniedGetApplicationForbidden   GetApplicationForbiddenType = "app.permission_denied"
+	AuthProjectMismatchGetApplicationForbidden   GetApplicationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetApplicationForbidden GetApplicationForbiddenType = "auth.scope_insufficient"
 )
 
 // IsAppPermissionDenied reports whether GetApplicationForbidden is AppPermissionDenied.
 func (s GetApplicationForbidden) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedGetApplicationForbidden
+}
+
+// IsAuthProjectMismatch reports whether GetApplicationForbidden is AuthProjectMismatch.
+func (s GetApplicationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetApplicationForbidden
 }
 
 // IsAuthScopeInsufficient reports whether GetApplicationForbidden is AuthScopeInsufficient.
@@ -41958,6 +43023,27 @@ func NewAppPermissionDeniedGetApplicationForbidden(v AppPermissionDenied) GetApp
 	return s
 }
 
+// SetAuthProjectMismatch sets GetApplicationForbidden to AuthProjectMismatch.
+func (s *GetApplicationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetApplicationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetApplicationForbidden is AuthProjectMismatch.
+func (s GetApplicationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetApplicationForbidden returns new GetApplicationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetApplicationForbidden(v AuthProjectMismatch) GetApplicationForbidden {
+	var s GetApplicationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
 // SetAuthScopeInsufficient sets GetApplicationForbidden to AuthScopeInsufficient.
 func (s *GetApplicationForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
 	s.Type = AuthScopeInsufficientGetApplicationForbidden
@@ -41979,7 +43065,8 @@ func NewAuthScopeInsufficientGetApplicationForbidden(v AuthScopeInsufficient) Ge
 	return s
 }
 
-func (*GetApplicationForbidden) getApplicationRes() {}
+func (*GetApplicationForbidden) getApplicationRes()         {}
+func (*GetApplicationForbidden) getPlatformApplicationRes() {}
 
 // GetApplicationNotFound represents sum type.
 type GetApplicationNotFound struct {
@@ -42022,13 +43109,15 @@ func NewAppNotFoundGetApplicationNotFound(v AppNotFound) GetApplicationNotFound 
 	return s
 }
 
-func (*GetApplicationNotFound) getApplicationRes() {}
+func (*GetApplicationNotFound) getApplicationRes()         {}
+func (*GetApplicationNotFound) getPlatformApplicationRes() {}
 
 // GetApplicationRevisionForbidden represents sum type.
 type GetApplicationRevisionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetApplicationRevisionForbiddenType
 	AppPermissionDenied   AppPermissionDenied
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -42038,12 +43127,18 @@ type GetApplicationRevisionForbiddenType string
 // Possible values for GetApplicationRevisionForbiddenType.
 const (
 	AppPermissionDeniedGetApplicationRevisionForbidden   GetApplicationRevisionForbiddenType = "app.permission_denied"
+	AuthProjectMismatchGetApplicationRevisionForbidden   GetApplicationRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetApplicationRevisionForbidden GetApplicationRevisionForbiddenType = "auth.scope_insufficient"
 )
 
 // IsAppPermissionDenied reports whether GetApplicationRevisionForbidden is AppPermissionDenied.
 func (s GetApplicationRevisionForbidden) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedGetApplicationRevisionForbidden
+}
+
+// IsAuthProjectMismatch reports whether GetApplicationRevisionForbidden is AuthProjectMismatch.
+func (s GetApplicationRevisionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetApplicationRevisionForbidden
 }
 
 // IsAuthScopeInsufficient reports whether GetApplicationRevisionForbidden is AuthScopeInsufficient.
@@ -42072,6 +43167,27 @@ func NewAppPermissionDeniedGetApplicationRevisionForbidden(v AppPermissionDenied
 	return s
 }
 
+// SetAuthProjectMismatch sets GetApplicationRevisionForbidden to AuthProjectMismatch.
+func (s *GetApplicationRevisionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetApplicationRevisionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetApplicationRevisionForbidden is AuthProjectMismatch.
+func (s GetApplicationRevisionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetApplicationRevisionForbidden returns new GetApplicationRevisionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetApplicationRevisionForbidden(v AuthProjectMismatch) GetApplicationRevisionForbidden {
+	var s GetApplicationRevisionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
 // SetAuthScopeInsufficient sets GetApplicationRevisionForbidden to AuthScopeInsufficient.
 func (s *GetApplicationRevisionForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
 	s.Type = AuthScopeInsufficientGetApplicationRevisionForbidden
@@ -42093,7 +43209,8 @@ func NewAuthScopeInsufficientGetApplicationRevisionForbidden(v AuthScopeInsuffic
 	return s
 }
 
-func (*GetApplicationRevisionForbidden) getApplicationRevisionRes() {}
+func (*GetApplicationRevisionForbidden) getApplicationRevisionRes()         {}
+func (*GetApplicationRevisionForbidden) getPlatformApplicationRevisionRes() {}
 
 // GetApplicationRevisionNotFound represents sum type.
 type GetApplicationRevisionNotFound struct {
@@ -42136,7 +43253,80 @@ func NewAppNotFoundGetApplicationRevisionNotFound(v AppNotFound) GetApplicationR
 	return s
 }
 
-func (*GetApplicationRevisionNotFound) getApplicationRevisionRes() {}
+func (*GetApplicationRevisionNotFound) getApplicationRevisionRes()         {}
+func (*GetApplicationRevisionNotFound) getPlatformApplicationRevisionRes() {}
+
+// GetAuthAttemptForbidden represents sum type.
+type GetAuthAttemptForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                GetAuthAttemptForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
+}
+
+// GetAuthAttemptForbiddenType is oneOf type of GetAuthAttemptForbidden.
+type GetAuthAttemptForbiddenType string
+
+// Possible values for GetAuthAttemptForbiddenType.
+const (
+	AuthProjectMismatchGetAuthAttemptForbidden GetAuthAttemptForbiddenType = "auth.project_mismatch"
+	ProjMismatchGetAuthAttemptForbidden        GetAuthAttemptForbiddenType = "proj.mismatch"
+)
+
+// IsAuthProjectMismatch reports whether GetAuthAttemptForbidden is AuthProjectMismatch.
+func (s GetAuthAttemptForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetAuthAttemptForbidden
+}
+
+// IsProjMismatch reports whether GetAuthAttemptForbidden is ProjMismatch.
+func (s GetAuthAttemptForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchGetAuthAttemptForbidden
+}
+
+// SetAuthProjectMismatch sets GetAuthAttemptForbidden to AuthProjectMismatch.
+func (s *GetAuthAttemptForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetAuthAttemptForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetAuthAttemptForbidden is AuthProjectMismatch.
+func (s GetAuthAttemptForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetAuthAttemptForbidden returns new GetAuthAttemptForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetAuthAttemptForbidden(v AuthProjectMismatch) GetAuthAttemptForbidden {
+	var s GetAuthAttemptForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets GetAuthAttemptForbidden to ProjMismatch.
+func (s *GetAuthAttemptForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchGetAuthAttemptForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if GetAuthAttemptForbidden is ProjMismatch.
+func (s GetAuthAttemptForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchGetAuthAttemptForbidden returns new GetAuthAttemptForbidden from ProjMismatch.
+func NewProjMismatchGetAuthAttemptForbidden(v ProjMismatch) GetAuthAttemptForbidden {
+	var s GetAuthAttemptForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+func (*GetAuthAttemptForbidden) getAuthAttemptRes()         {}
+func (*GetAuthAttemptForbidden) getPlatformAuthAttemptRes() {}
 
 // GetAuthAttemptNotFound represents sum type.
 type GetAuthAttemptNotFound struct {
@@ -42179,12 +43369,14 @@ func NewAttNotFoundGetAuthAttemptNotFound(v AttNotFound) GetAuthAttemptNotFound 
 	return s
 }
 
-func (*GetAuthAttemptNotFound) getAuthAttemptRes() {}
+func (*GetAuthAttemptNotFound) getAuthAttemptRes()         {}
+func (*GetAuthAttemptNotFound) getPlatformAuthAttemptRes() {}
 
 // GetBrandingForbidden represents sum type.
 type GetBrandingForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetBrandingForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	BrndPermissionDenied  BrndPermissionDenied
 }
@@ -42194,9 +43386,15 @@ type GetBrandingForbiddenType string
 
 // Possible values for GetBrandingForbiddenType.
 const (
+	AuthProjectMismatchGetBrandingForbidden   GetBrandingForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetBrandingForbidden GetBrandingForbiddenType = "auth.scope_insufficient"
 	BrndPermissionDeniedGetBrandingForbidden  GetBrandingForbiddenType = "brnd.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetBrandingForbidden is AuthProjectMismatch.
+func (s GetBrandingForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetBrandingForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetBrandingForbidden is AuthScopeInsufficient.
 func (s GetBrandingForbidden) IsAuthScopeInsufficient() bool {
@@ -42206,6 +43404,27 @@ func (s GetBrandingForbidden) IsAuthScopeInsufficient() bool {
 // IsBrndPermissionDenied reports whether GetBrandingForbidden is BrndPermissionDenied.
 func (s GetBrandingForbidden) IsBrndPermissionDenied() bool {
 	return s.Type == BrndPermissionDeniedGetBrandingForbidden
+}
+
+// SetAuthProjectMismatch sets GetBrandingForbidden to AuthProjectMismatch.
+func (s *GetBrandingForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetBrandingForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetBrandingForbidden is AuthProjectMismatch.
+func (s GetBrandingForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetBrandingForbidden returns new GetBrandingForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetBrandingForbidden(v AuthProjectMismatch) GetBrandingForbidden {
+	var s GetBrandingForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetBrandingForbidden to AuthScopeInsufficient.
@@ -42250,7 +43469,8 @@ func NewBrndPermissionDeniedGetBrandingForbidden(v BrndPermissionDenied) GetBran
 	return s
 }
 
-func (*GetBrandingForbidden) getBrandingRes() {}
+func (*GetBrandingForbidden) getBrandingRes()         {}
+func (*GetBrandingForbidden) getPlatformBrandingRes() {}
 
 // GetBrandingNotFound represents sum type.
 type GetBrandingNotFound struct {
@@ -42291,12 +43511,14 @@ func NewBrndNotFoundGetBrandingNotFound(v BrndNotFound) GetBrandingNotFound {
 	return s
 }
 
-func (*GetBrandingNotFound) getBrandingRes() {}
+func (*GetBrandingNotFound) getBrandingRes()         {}
+func (*GetBrandingNotFound) getPlatformBrandingRes() {}
 
 // GetDelegationForbidden represents sum type.
 type GetDelegationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetDelegationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DlgPermissionDenied   DlgPermissionDenied
 }
@@ -42306,9 +43528,15 @@ type GetDelegationForbiddenType string
 
 // Possible values for GetDelegationForbiddenType.
 const (
+	AuthProjectMismatchGetDelegationForbidden   GetDelegationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetDelegationForbidden GetDelegationForbiddenType = "auth.scope_insufficient"
 	DlgPermissionDeniedGetDelegationForbidden   GetDelegationForbiddenType = "dlg.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetDelegationForbidden is AuthProjectMismatch.
+func (s GetDelegationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetDelegationForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetDelegationForbidden is AuthScopeInsufficient.
 func (s GetDelegationForbidden) IsAuthScopeInsufficient() bool {
@@ -42318,6 +43546,27 @@ func (s GetDelegationForbidden) IsAuthScopeInsufficient() bool {
 // IsDlgPermissionDenied reports whether GetDelegationForbidden is DlgPermissionDenied.
 func (s GetDelegationForbidden) IsDlgPermissionDenied() bool {
 	return s.Type == DlgPermissionDeniedGetDelegationForbidden
+}
+
+// SetAuthProjectMismatch sets GetDelegationForbidden to AuthProjectMismatch.
+func (s *GetDelegationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetDelegationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetDelegationForbidden is AuthProjectMismatch.
+func (s GetDelegationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetDelegationForbidden returns new GetDelegationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetDelegationForbidden(v AuthProjectMismatch) GetDelegationForbidden {
+	var s GetDelegationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetDelegationForbidden to AuthScopeInsufficient.
@@ -42362,7 +43611,8 @@ func NewDlgPermissionDeniedGetDelegationForbidden(v DlgPermissionDenied) GetDele
 	return s
 }
 
-func (*GetDelegationForbidden) getDelegationRes() {}
+func (*GetDelegationForbidden) getDelegationRes()         {}
+func (*GetDelegationForbidden) getPlatformDelegationRes() {}
 
 // GetDelegationNotFound represents sum type.
 type GetDelegationNotFound struct {
@@ -42405,12 +43655,14 @@ func NewDlgNotFoundGetDelegationNotFound(v DlgNotFound) GetDelegationNotFound {
 	return s
 }
 
-func (*GetDelegationNotFound) getDelegationRes() {}
+func (*GetDelegationNotFound) getDelegationRes()         {}
+func (*GetDelegationNotFound) getPlatformDelegationRes() {}
 
 // GetDeploymentForbidden represents sum type.
 type GetDeploymentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetDeploymentForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -42420,9 +43672,15 @@ type GetDeploymentForbiddenType string
 
 // Possible values for GetDeploymentForbiddenType.
 const (
+	AuthProjectMismatchGetDeploymentForbidden   GetDeploymentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetDeploymentForbidden GetDeploymentForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedGetDeploymentForbidden   GetDeploymentForbiddenType = "dep.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetDeploymentForbidden is AuthProjectMismatch.
+func (s GetDeploymentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetDeploymentForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetDeploymentForbidden is AuthScopeInsufficient.
 func (s GetDeploymentForbidden) IsAuthScopeInsufficient() bool {
@@ -42432,6 +43690,27 @@ func (s GetDeploymentForbidden) IsAuthScopeInsufficient() bool {
 // IsDepPermissionDenied reports whether GetDeploymentForbidden is DepPermissionDenied.
 func (s GetDeploymentForbidden) IsDepPermissionDenied() bool {
 	return s.Type == DepPermissionDeniedGetDeploymentForbidden
+}
+
+// SetAuthProjectMismatch sets GetDeploymentForbidden to AuthProjectMismatch.
+func (s *GetDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetDeploymentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetDeploymentForbidden is AuthProjectMismatch.
+func (s GetDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetDeploymentForbidden returns new GetDeploymentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetDeploymentForbidden(v AuthProjectMismatch) GetDeploymentForbidden {
+	var s GetDeploymentForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetDeploymentForbidden to AuthScopeInsufficient.
@@ -42476,7 +43755,8 @@ func NewDepPermissionDeniedGetDeploymentForbidden(v DepPermissionDenied) GetDepl
 	return s
 }
 
-func (*GetDeploymentForbidden) getDeploymentRes() {}
+func (*GetDeploymentForbidden) getDeploymentRes()         {}
+func (*GetDeploymentForbidden) getPlatformDeploymentRes() {}
 
 // GetDeploymentNotFound represents sum type.
 type GetDeploymentNotFound struct {
@@ -42519,7 +43799,8 @@ func NewDepNotFoundGetDeploymentNotFound(v DepNotFound) GetDeploymentNotFound {
 	return s
 }
 
-func (*GetDeploymentNotFound) getDeploymentRes() {}
+func (*GetDeploymentNotFound) getDeploymentRes()         {}
+func (*GetDeploymentNotFound) getPlatformDeploymentRes() {}
 
 // GetEventBadRequest represents sum type.
 type GetEventBadRequest struct {
@@ -42586,12 +43867,14 @@ func NewReqInvalidGetEventBadRequest(v ReqInvalid) GetEventBadRequest {
 	return s
 }
 
-func (*GetEventBadRequest) getEventRes() {}
+func (*GetEventBadRequest) getEventRes()         {}
+func (*GetEventBadRequest) getPlatformEventRes() {}
 
 // GetEventForbidden represents sum type.
 type GetEventForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetEventForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	EvtPermissionDenied   EvtPermissionDenied
 }
@@ -42601,9 +43884,15 @@ type GetEventForbiddenType string
 
 // Possible values for GetEventForbiddenType.
 const (
+	AuthProjectMismatchGetEventForbidden   GetEventForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetEventForbidden GetEventForbiddenType = "auth.scope_insufficient"
 	EvtPermissionDeniedGetEventForbidden   GetEventForbiddenType = "evt.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetEventForbidden is AuthProjectMismatch.
+func (s GetEventForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetEventForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetEventForbidden is AuthScopeInsufficient.
 func (s GetEventForbidden) IsAuthScopeInsufficient() bool {
@@ -42613,6 +43902,27 @@ func (s GetEventForbidden) IsAuthScopeInsufficient() bool {
 // IsEvtPermissionDenied reports whether GetEventForbidden is EvtPermissionDenied.
 func (s GetEventForbidden) IsEvtPermissionDenied() bool {
 	return s.Type == EvtPermissionDeniedGetEventForbidden
+}
+
+// SetAuthProjectMismatch sets GetEventForbidden to AuthProjectMismatch.
+func (s *GetEventForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetEventForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetEventForbidden is AuthProjectMismatch.
+func (s GetEventForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetEventForbidden returns new GetEventForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetEventForbidden(v AuthProjectMismatch) GetEventForbidden {
+	var s GetEventForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetEventForbidden to AuthScopeInsufficient.
@@ -42657,7 +43967,8 @@ func NewEvtPermissionDeniedGetEventForbidden(v EvtPermissionDenied) GetEventForb
 	return s
 }
 
-func (*GetEventForbidden) getEventRes() {}
+func (*GetEventForbidden) getEventRes()         {}
+func (*GetEventForbidden) getPlatformEventRes() {}
 
 // GetEventNotFound represents sum type.
 type GetEventNotFound struct {
@@ -42698,7 +44009,8 @@ func NewEvtNotFoundGetEventNotFound(v EvtNotFound) GetEventNotFound {
 	return s
 }
 
-func (*GetEventNotFound) getEventRes() {}
+func (*GetEventNotFound) getEventRes()         {}
+func (*GetEventNotFound) getPlatformEventRes() {}
 
 // GetFlowDefinitionBadRequest represents sum type.
 type GetFlowDefinitionBadRequest struct {
@@ -42797,12 +44109,14 @@ func NewReqInvalidGetFlowDefinitionBadRequest(v ReqInvalid) GetFlowDefinitionBad
 	return s
 }
 
-func (*GetFlowDefinitionBadRequest) getFlowDefinitionRes() {}
+func (*GetFlowDefinitionBadRequest) getFlowDefinitionRes()         {}
+func (*GetFlowDefinitionBadRequest) getPlatformFlowDefinitionRes() {}
 
 // GetFlowDefinitionForbidden represents sum type.
 type GetFlowDefinitionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    GetFlowDefinitionForbiddenType
+	AuthProjectMismatch     AuthProjectMismatch
 	AuthScopeInsufficient   AuthScopeInsufficient
 	FlowdefPermissionDenied FlowdefPermissionDenied
 }
@@ -42812,9 +44126,15 @@ type GetFlowDefinitionForbiddenType string
 
 // Possible values for GetFlowDefinitionForbiddenType.
 const (
+	AuthProjectMismatchGetFlowDefinitionForbidden     GetFlowDefinitionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetFlowDefinitionForbidden   GetFlowDefinitionForbiddenType = "auth.scope_insufficient"
 	FlowdefPermissionDeniedGetFlowDefinitionForbidden GetFlowDefinitionForbiddenType = "flowdef.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetFlowDefinitionForbidden is AuthProjectMismatch.
+func (s GetFlowDefinitionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetFlowDefinitionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetFlowDefinitionForbidden is AuthScopeInsufficient.
 func (s GetFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
@@ -42824,6 +44144,27 @@ func (s GetFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
 // IsFlowdefPermissionDenied reports whether GetFlowDefinitionForbidden is FlowdefPermissionDenied.
 func (s GetFlowDefinitionForbidden) IsFlowdefPermissionDenied() bool {
 	return s.Type == FlowdefPermissionDeniedGetFlowDefinitionForbidden
+}
+
+// SetAuthProjectMismatch sets GetFlowDefinitionForbidden to AuthProjectMismatch.
+func (s *GetFlowDefinitionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetFlowDefinitionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetFlowDefinitionForbidden is AuthProjectMismatch.
+func (s GetFlowDefinitionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetFlowDefinitionForbidden returns new GetFlowDefinitionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetFlowDefinitionForbidden(v AuthProjectMismatch) GetFlowDefinitionForbidden {
+	var s GetFlowDefinitionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetFlowDefinitionForbidden to AuthScopeInsufficient.
@@ -42868,7 +44209,8 @@ func NewFlowdefPermissionDeniedGetFlowDefinitionForbidden(v FlowdefPermissionDen
 	return s
 }
 
-func (*GetFlowDefinitionForbidden) getFlowDefinitionRes() {}
+func (*GetFlowDefinitionForbidden) getFlowDefinitionRes()         {}
+func (*GetFlowDefinitionForbidden) getPlatformFlowDefinitionRes() {}
 
 // GetFlowDefinitionNotFound represents sum type.
 type GetFlowDefinitionNotFound struct {
@@ -42911,7 +44253,8 @@ func NewFlowdefNotFoundGetFlowDefinitionNotFound(v FlowdefNotFound) GetFlowDefin
 	return s
 }
 
-func (*GetFlowDefinitionNotFound) getFlowDefinitionRes() {}
+func (*GetFlowDefinitionNotFound) getFlowDefinitionRes()         {}
+func (*GetFlowDefinitionNotFound) getPlatformFlowDefinitionRes() {}
 
 // GetFlowStepBadRequest represents sum type.
 type GetFlowStepBadRequest struct {
@@ -43230,7 +44573,8 @@ func NewUserPasswordTooLongGetFlowStepBadRequest(v UserPasswordTooLong) GetFlowS
 	return s
 }
 
-func (*GetFlowStepBadRequest) getFlowStepRes() {}
+func (*GetFlowStepBadRequest) getFlowStepRes()         {}
+func (*GetFlowStepBadRequest) getPlatformFlowStepRes() {}
 
 type GetFlowStepConflict ErrorDetails
 
@@ -43673,7 +45017,8 @@ func NewEncKeyUnknownAlgGetFlowStepInternalServerError(v EncKeyUnknownAlg) GetFl
 	return s
 }
 
-func (*GetFlowStepInternalServerError) getFlowStepRes() {}
+func (*GetFlowStepInternalServerError) getFlowStepRes()         {}
+func (*GetFlowStepInternalServerError) getPlatformFlowStepRes() {}
 
 type GetFlowStepNotFound ErrorDetails
 
@@ -43748,12 +45093,14 @@ func NewFlowCookieInvalidGetFlowStepUnauthorized(v FlowCookieInvalid) GetFlowSte
 	return s
 }
 
-func (*GetFlowStepUnauthorized) getFlowStepRes() {}
+func (*GetFlowStepUnauthorized) getFlowStepRes()         {}
+func (*GetFlowStepUnauthorized) getPlatformFlowStepRes() {}
 
 // GetIdpForbidden represents sum type.
 type GetIdpForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetIdpForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -43763,9 +45110,15 @@ type GetIdpForbiddenType string
 
 // Possible values for GetIdpForbiddenType.
 const (
+	AuthProjectMismatchGetIdpForbidden   GetIdpForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetIdpForbidden GetIdpForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedGetIdpForbidden   GetIdpForbiddenType = "idp.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetIdpForbidden is AuthProjectMismatch.
+func (s GetIdpForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetIdpForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetIdpForbidden is AuthScopeInsufficient.
 func (s GetIdpForbidden) IsAuthScopeInsufficient() bool {
@@ -43775,6 +45128,27 @@ func (s GetIdpForbidden) IsAuthScopeInsufficient() bool {
 // IsIdpPermissionDenied reports whether GetIdpForbidden is IdpPermissionDenied.
 func (s GetIdpForbidden) IsIdpPermissionDenied() bool {
 	return s.Type == IdpPermissionDeniedGetIdpForbidden
+}
+
+// SetAuthProjectMismatch sets GetIdpForbidden to AuthProjectMismatch.
+func (s *GetIdpForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetIdpForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetIdpForbidden is AuthProjectMismatch.
+func (s GetIdpForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetIdpForbidden returns new GetIdpForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetIdpForbidden(v AuthProjectMismatch) GetIdpForbidden {
+	var s GetIdpForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetIdpForbidden to AuthScopeInsufficient.
@@ -43819,7 +45193,8 @@ func NewIdpPermissionDeniedGetIdpForbidden(v IdpPermissionDenied) GetIdpForbidde
 	return s
 }
 
-func (*GetIdpForbidden) getIdpRes() {}
+func (*GetIdpForbidden) getIdpRes()         {}
+func (*GetIdpForbidden) getPlatformIdpRes() {}
 
 // GetIdpNotFound represents sum type.
 type GetIdpNotFound struct {
@@ -43860,12 +45235,14 @@ func NewIdpNotFoundGetIdpNotFound(v IdpNotFound) GetIdpNotFound {
 	return s
 }
 
-func (*GetIdpNotFound) getIdpRes() {}
+func (*GetIdpNotFound) getIdpRes()         {}
+func (*GetIdpNotFound) getPlatformIdpRes() {}
 
 // GetIdpRevisionForbidden represents sum type.
 type GetIdpRevisionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetIdpRevisionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -43875,9 +45252,15 @@ type GetIdpRevisionForbiddenType string
 
 // Possible values for GetIdpRevisionForbiddenType.
 const (
+	AuthProjectMismatchGetIdpRevisionForbidden   GetIdpRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetIdpRevisionForbidden GetIdpRevisionForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedGetIdpRevisionForbidden   GetIdpRevisionForbiddenType = "idp.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetIdpRevisionForbidden is AuthProjectMismatch.
+func (s GetIdpRevisionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetIdpRevisionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetIdpRevisionForbidden is AuthScopeInsufficient.
 func (s GetIdpRevisionForbidden) IsAuthScopeInsufficient() bool {
@@ -43887,6 +45270,27 @@ func (s GetIdpRevisionForbidden) IsAuthScopeInsufficient() bool {
 // IsIdpPermissionDenied reports whether GetIdpRevisionForbidden is IdpPermissionDenied.
 func (s GetIdpRevisionForbidden) IsIdpPermissionDenied() bool {
 	return s.Type == IdpPermissionDeniedGetIdpRevisionForbidden
+}
+
+// SetAuthProjectMismatch sets GetIdpRevisionForbidden to AuthProjectMismatch.
+func (s *GetIdpRevisionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetIdpRevisionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetIdpRevisionForbidden is AuthProjectMismatch.
+func (s GetIdpRevisionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetIdpRevisionForbidden returns new GetIdpRevisionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetIdpRevisionForbidden(v AuthProjectMismatch) GetIdpRevisionForbidden {
+	var s GetIdpRevisionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetIdpRevisionForbidden to AuthScopeInsufficient.
@@ -43931,7 +45335,8 @@ func NewIdpPermissionDeniedGetIdpRevisionForbidden(v IdpPermissionDenied) GetIdp
 	return s
 }
 
-func (*GetIdpRevisionForbidden) getIdpRevisionRes() {}
+func (*GetIdpRevisionForbidden) getIdpRevisionRes()         {}
+func (*GetIdpRevisionForbidden) getPlatformIdpRevisionRes() {}
 
 // GetIdpRevisionNotFound represents sum type.
 type GetIdpRevisionNotFound struct {
@@ -43974,12 +45379,14 @@ func NewIdpNotFoundGetIdpRevisionNotFound(v IdpNotFound) GetIdpRevisionNotFound 
 	return s
 }
 
-func (*GetIdpRevisionNotFound) getIdpRevisionRes() {}
+func (*GetIdpRevisionNotFound) getIdpRevisionRes()         {}
+func (*GetIdpRevisionNotFound) getPlatformIdpRevisionRes() {}
 
 // GetInvitationForbidden represents sum type.
 type GetInvitationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetInvitationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	InvPermissionDenied   InvPermissionDenied
 }
@@ -43989,9 +45396,15 @@ type GetInvitationForbiddenType string
 
 // Possible values for GetInvitationForbiddenType.
 const (
+	AuthProjectMismatchGetInvitationForbidden   GetInvitationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetInvitationForbidden GetInvitationForbiddenType = "auth.scope_insufficient"
 	InvPermissionDeniedGetInvitationForbidden   GetInvitationForbiddenType = "inv.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetInvitationForbidden is AuthProjectMismatch.
+func (s GetInvitationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetInvitationForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetInvitationForbidden is AuthScopeInsufficient.
 func (s GetInvitationForbidden) IsAuthScopeInsufficient() bool {
@@ -44001,6 +45414,27 @@ func (s GetInvitationForbidden) IsAuthScopeInsufficient() bool {
 // IsInvPermissionDenied reports whether GetInvitationForbidden is InvPermissionDenied.
 func (s GetInvitationForbidden) IsInvPermissionDenied() bool {
 	return s.Type == InvPermissionDeniedGetInvitationForbidden
+}
+
+// SetAuthProjectMismatch sets GetInvitationForbidden to AuthProjectMismatch.
+func (s *GetInvitationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetInvitationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetInvitationForbidden is AuthProjectMismatch.
+func (s GetInvitationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetInvitationForbidden returns new GetInvitationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetInvitationForbidden(v AuthProjectMismatch) GetInvitationForbidden {
+	var s GetInvitationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetInvitationForbidden to AuthScopeInsufficient.
@@ -44045,7 +45479,8 @@ func NewInvPermissionDeniedGetInvitationForbidden(v InvPermissionDenied) GetInvi
 	return s
 }
 
-func (*GetInvitationForbidden) getInvitationRes() {}
+func (*GetInvitationForbidden) getInvitationRes()         {}
+func (*GetInvitationForbidden) getPlatformInvitationRes() {}
 
 // GetInvitationNotFound represents sum type.
 type GetInvitationNotFound struct {
@@ -44088,7 +45523,8 @@ func NewInvNotFoundGetInvitationNotFound(v InvNotFound) GetInvitationNotFound {
 	return s
 }
 
-func (*GetInvitationNotFound) getInvitationRes() {}
+func (*GetInvitationNotFound) getInvitationRes()         {}
+func (*GetInvitationNotFound) getPlatformInvitationRes() {}
 
 type GetLiveOK struct {
 	Data io.Reader
@@ -44110,6 +45546,7 @@ func (*GetLiveOK) getLiveRes() {}
 type GetMyPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetMyPasswordStateForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -44119,9 +45556,15 @@ type GetMyPasswordStateForbiddenType string
 
 // Possible values for GetMyPasswordStateForbiddenType.
 const (
+	AuthProjectMismatchGetMyPasswordStateForbidden   GetMyPasswordStateForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetMyPasswordStateForbidden GetMyPasswordStateForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchGetMyPasswordStateForbidden   GetMyPasswordStateForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether GetMyPasswordStateForbidden is AuthProjectMismatch.
+func (s GetMyPasswordStateForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetMyPasswordStateForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetMyPasswordStateForbidden is AuthScopeInsufficient.
 func (s GetMyPasswordStateForbidden) IsAuthScopeInsufficient() bool {
@@ -44131,6 +45574,27 @@ func (s GetMyPasswordStateForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether GetMyPasswordStateForbidden is SessProjectMismatch.
 func (s GetMyPasswordStateForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchGetMyPasswordStateForbidden
+}
+
+// SetAuthProjectMismatch sets GetMyPasswordStateForbidden to AuthProjectMismatch.
+func (s *GetMyPasswordStateForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetMyPasswordStateForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetMyPasswordStateForbidden is AuthProjectMismatch.
+func (s GetMyPasswordStateForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetMyPasswordStateForbidden returns new GetMyPasswordStateForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetMyPasswordStateForbidden(v AuthProjectMismatch) GetMyPasswordStateForbidden {
+	var s GetMyPasswordStateForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetMyPasswordStateForbidden to AuthScopeInsufficient.
@@ -44175,7 +45639,8 @@ func NewSessProjectMismatchGetMyPasswordStateForbidden(v SessProjectMismatch) Ge
 	return s
 }
 
-func (*GetMyPasswordStateForbidden) getMyPasswordStateRes() {}
+func (*GetMyPasswordStateForbidden) getMyPasswordStateRes()         {}
+func (*GetMyPasswordStateForbidden) getMyPlatformPasswordStateRes() {}
 
 // GetMyPasswordStateNotFound represents sum type.
 type GetMyPasswordStateNotFound struct {
@@ -44218,7 +45683,8 @@ func NewUserNotFoundGetMyPasswordStateNotFound(v UserNotFound) GetMyPasswordStat
 	return s
 }
 
-func (*GetMyPasswordStateNotFound) getMyPasswordStateRes() {}
+func (*GetMyPasswordStateNotFound) getMyPasswordStateRes()         {}
+func (*GetMyPasswordStateNotFound) getMyPlatformPasswordStateRes() {}
 
 // GetMySessionCsrfTokenNotFound represents sum type.
 type GetMySessionCsrfTokenNotFound struct {
@@ -44261,12 +45727,14 @@ func NewSessNotFoundGetMySessionCsrfTokenNotFound(v SessNotFound) GetMySessionCs
 	return s
 }
 
-func (*GetMySessionCsrfTokenNotFound) getMySessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenNotFound) getMyPlatformSessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenNotFound) getMySessionCsrfTokenRes()         {}
 
 // GetMyUserForbidden represents sum type.
 type GetMyUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetMyUserForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -44276,9 +45744,15 @@ type GetMyUserForbiddenType string
 
 // Possible values for GetMyUserForbiddenType.
 const (
+	AuthProjectMismatchGetMyUserForbidden   GetMyUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetMyUserForbidden GetMyUserForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchGetMyUserForbidden   GetMyUserForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether GetMyUserForbidden is AuthProjectMismatch.
+func (s GetMyUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetMyUserForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetMyUserForbidden is AuthScopeInsufficient.
 func (s GetMyUserForbidden) IsAuthScopeInsufficient() bool {
@@ -44288,6 +45762,27 @@ func (s GetMyUserForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether GetMyUserForbidden is SessProjectMismatch.
 func (s GetMyUserForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchGetMyUserForbidden
+}
+
+// SetAuthProjectMismatch sets GetMyUserForbidden to AuthProjectMismatch.
+func (s *GetMyUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetMyUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetMyUserForbidden is AuthProjectMismatch.
+func (s GetMyUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetMyUserForbidden returns new GetMyUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetMyUserForbidden(v AuthProjectMismatch) GetMyUserForbidden {
+	var s GetMyUserForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetMyUserForbidden to AuthScopeInsufficient.
@@ -44332,12 +45827,14 @@ func NewSessProjectMismatchGetMyUserForbidden(v SessProjectMismatch) GetMyUserFo
 	return s
 }
 
-func (*GetMyUserForbidden) getMyUserRes() {}
+func (*GetMyUserForbidden) getMyPlatformUserRes() {}
+func (*GetMyUserForbidden) getMyUserRes()         {}
 
 // GetMyUserSchemaForbidden represents sum type.
 type GetMyUserSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetMyUserSchemaForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -44347,9 +45844,15 @@ type GetMyUserSchemaForbiddenType string
 
 // Possible values for GetMyUserSchemaForbiddenType.
 const (
+	AuthProjectMismatchGetMyUserSchemaForbidden   GetMyUserSchemaForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetMyUserSchemaForbidden GetMyUserSchemaForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchGetMyUserSchemaForbidden   GetMyUserSchemaForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether GetMyUserSchemaForbidden is AuthProjectMismatch.
+func (s GetMyUserSchemaForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetMyUserSchemaForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetMyUserSchemaForbidden is AuthScopeInsufficient.
 func (s GetMyUserSchemaForbidden) IsAuthScopeInsufficient() bool {
@@ -44359,6 +45862,27 @@ func (s GetMyUserSchemaForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether GetMyUserSchemaForbidden is SessProjectMismatch.
 func (s GetMyUserSchemaForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchGetMyUserSchemaForbidden
+}
+
+// SetAuthProjectMismatch sets GetMyUserSchemaForbidden to AuthProjectMismatch.
+func (s *GetMyUserSchemaForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetMyUserSchemaForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetMyUserSchemaForbidden is AuthProjectMismatch.
+func (s GetMyUserSchemaForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetMyUserSchemaForbidden returns new GetMyUserSchemaForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetMyUserSchemaForbidden(v AuthProjectMismatch) GetMyUserSchemaForbidden {
+	var s GetMyUserSchemaForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetMyUserSchemaForbidden to AuthScopeInsufficient.
@@ -44403,12 +45927,14 @@ func NewSessProjectMismatchGetMyUserSchemaForbidden(v SessProjectMismatch) GetMy
 	return s
 }
 
-func (*GetMyUserSchemaForbidden) getMyUserSchemaRes() {}
+func (*GetMyUserSchemaForbidden) getMyPlatformUserSchemaRes() {}
+func (*GetMyUserSchemaForbidden) getMyUserSchemaRes()         {}
 
 // GetOAuthSettingsForbidden represents sum type.
 type GetOAuthSettingsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     GetOAuthSettingsForbiddenType
+	AuthProjectMismatch      AuthProjectMismatch
 	AuthScopeInsufficient    AuthScopeInsufficient
 	OauthsetPermissionDenied OauthsetPermissionDenied
 }
@@ -44418,9 +45944,15 @@ type GetOAuthSettingsForbiddenType string
 
 // Possible values for GetOAuthSettingsForbiddenType.
 const (
+	AuthProjectMismatchGetOAuthSettingsForbidden      GetOAuthSettingsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetOAuthSettingsForbidden    GetOAuthSettingsForbiddenType = "auth.scope_insufficient"
 	OauthsetPermissionDeniedGetOAuthSettingsForbidden GetOAuthSettingsForbiddenType = "oauthset.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetOAuthSettingsForbidden is AuthProjectMismatch.
+func (s GetOAuthSettingsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetOAuthSettingsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetOAuthSettingsForbidden is AuthScopeInsufficient.
 func (s GetOAuthSettingsForbidden) IsAuthScopeInsufficient() bool {
@@ -44430,6 +45962,27 @@ func (s GetOAuthSettingsForbidden) IsAuthScopeInsufficient() bool {
 // IsOauthsetPermissionDenied reports whether GetOAuthSettingsForbidden is OauthsetPermissionDenied.
 func (s GetOAuthSettingsForbidden) IsOauthsetPermissionDenied() bool {
 	return s.Type == OauthsetPermissionDeniedGetOAuthSettingsForbidden
+}
+
+// SetAuthProjectMismatch sets GetOAuthSettingsForbidden to AuthProjectMismatch.
+func (s *GetOAuthSettingsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetOAuthSettingsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetOAuthSettingsForbidden is AuthProjectMismatch.
+func (s GetOAuthSettingsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetOAuthSettingsForbidden returns new GetOAuthSettingsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetOAuthSettingsForbidden(v AuthProjectMismatch) GetOAuthSettingsForbidden {
+	var s GetOAuthSettingsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetOAuthSettingsForbidden to AuthScopeInsufficient.
@@ -44474,7 +46027,8 @@ func NewOauthsetPermissionDeniedGetOAuthSettingsForbidden(v OauthsetPermissionDe
 	return s
 }
 
-func (*GetOAuthSettingsForbidden) getOAuthSettingsRes() {}
+func (*GetOAuthSettingsForbidden) getOAuthSettingsRes()         {}
+func (*GetOAuthSettingsForbidden) getPlatformOAuthSettingsRes() {}
 
 // GetOAuthSettingsNotFound represents sum type.
 type GetOAuthSettingsNotFound struct {
@@ -44517,12 +46071,26 @@ func NewOauthsetNotFoundGetOAuthSettingsNotFound(v OauthsetNotFound) GetOAuthSet
 	return s
 }
 
-func (*GetOAuthSettingsNotFound) getOAuthSettingsRes() {}
+func (*GetOAuthSettingsNotFound) getOAuthSettingsRes()         {}
+func (*GetOAuthSettingsNotFound) getPlatformOAuthSettingsRes() {}
+
+type GetPlatformFlowStepConflict ErrorDetails
+
+func (*GetPlatformFlowStepConflict) getPlatformFlowStepRes() {}
+
+type GetPlatformFlowStepGone ErrorDetails
+
+func (*GetPlatformFlowStepGone) getPlatformFlowStepRes() {}
+
+type GetPlatformFlowStepNotFound ErrorDetails
+
+func (*GetPlatformFlowStepNotFound) getPlatformFlowStepRes() {}
 
 // GetPolicyForbidden represents sum type.
 type GetPolicyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetPolicyForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -44532,9 +46100,15 @@ type GetPolicyForbiddenType string
 
 // Possible values for GetPolicyForbiddenType.
 const (
+	AuthProjectMismatchGetPolicyForbidden   GetPolicyForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetPolicyForbidden GetPolicyForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedGetPolicyForbidden   GetPolicyForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetPolicyForbidden is AuthProjectMismatch.
+func (s GetPolicyForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetPolicyForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetPolicyForbidden is AuthScopeInsufficient.
 func (s GetPolicyForbidden) IsAuthScopeInsufficient() bool {
@@ -44544,6 +46118,27 @@ func (s GetPolicyForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether GetPolicyForbidden is PolPermissionDenied.
 func (s GetPolicyForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedGetPolicyForbidden
+}
+
+// SetAuthProjectMismatch sets GetPolicyForbidden to AuthProjectMismatch.
+func (s *GetPolicyForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetPolicyForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetPolicyForbidden is AuthProjectMismatch.
+func (s GetPolicyForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetPolicyForbidden returns new GetPolicyForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetPolicyForbidden(v AuthProjectMismatch) GetPolicyForbidden {
+	var s GetPolicyForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetPolicyForbidden to AuthScopeInsufficient.
@@ -44588,7 +46183,8 @@ func NewPolPermissionDeniedGetPolicyForbidden(v PolPermissionDenied) GetPolicyFo
 	return s
 }
 
-func (*GetPolicyForbidden) getPolicyRes() {}
+func (*GetPolicyForbidden) getPlatformPolicyRes() {}
+func (*GetPolicyForbidden) getPolicyRes()         {}
 
 // GetPolicyNotFound represents sum type.
 type GetPolicyNotFound struct {
@@ -44629,12 +46225,14 @@ func NewPolNotFoundGetPolicyNotFound(v PolNotFound) GetPolicyNotFound {
 	return s
 }
 
-func (*GetPolicyNotFound) getPolicyRes() {}
+func (*GetPolicyNotFound) getPlatformPolicyRes() {}
+func (*GetPolicyNotFound) getPolicyRes()         {}
 
 // GetPolicyRevisionForbidden represents sum type.
 type GetPolicyRevisionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetPolicyRevisionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -44644,9 +46242,15 @@ type GetPolicyRevisionForbiddenType string
 
 // Possible values for GetPolicyRevisionForbiddenType.
 const (
+	AuthProjectMismatchGetPolicyRevisionForbidden   GetPolicyRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetPolicyRevisionForbidden GetPolicyRevisionForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedGetPolicyRevisionForbidden   GetPolicyRevisionForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetPolicyRevisionForbidden is AuthProjectMismatch.
+func (s GetPolicyRevisionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetPolicyRevisionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetPolicyRevisionForbidden is AuthScopeInsufficient.
 func (s GetPolicyRevisionForbidden) IsAuthScopeInsufficient() bool {
@@ -44656,6 +46260,27 @@ func (s GetPolicyRevisionForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether GetPolicyRevisionForbidden is PolPermissionDenied.
 func (s GetPolicyRevisionForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedGetPolicyRevisionForbidden
+}
+
+// SetAuthProjectMismatch sets GetPolicyRevisionForbidden to AuthProjectMismatch.
+func (s *GetPolicyRevisionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetPolicyRevisionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetPolicyRevisionForbidden is AuthProjectMismatch.
+func (s GetPolicyRevisionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetPolicyRevisionForbidden returns new GetPolicyRevisionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetPolicyRevisionForbidden(v AuthProjectMismatch) GetPolicyRevisionForbidden {
+	var s GetPolicyRevisionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetPolicyRevisionForbidden to AuthScopeInsufficient.
@@ -44700,7 +46325,8 @@ func NewPolPermissionDeniedGetPolicyRevisionForbidden(v PolPermissionDenied) Get
 	return s
 }
 
-func (*GetPolicyRevisionForbidden) getPolicyRevisionRes() {}
+func (*GetPolicyRevisionForbidden) getPlatformPolicyRevisionRes() {}
+func (*GetPolicyRevisionForbidden) getPolicyRevisionRes()         {}
 
 // GetPolicyRevisionNotFound represents sum type.
 type GetPolicyRevisionNotFound struct {
@@ -44743,7 +46369,8 @@ func NewPolNotFoundGetPolicyRevisionNotFound(v PolNotFound) GetPolicyRevisionNot
 	return s
 }
 
-func (*GetPolicyRevisionNotFound) getPolicyRevisionRes() {}
+func (*GetPolicyRevisionNotFound) getPlatformPolicyRevisionRes() {}
+func (*GetPolicyRevisionNotFound) getPolicyRevisionRes()         {}
 
 // GetProjectClaimStatusGone represents sum type.
 type GetProjectClaimStatusGone struct {
@@ -44934,6 +46561,7 @@ func (*GetProjectClaimWindowNotFound) getProjectClaimWindowRes() {}
 type GetProjectForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetProjectForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjPermissionDenied  ProjPermissionDenied
 }
@@ -44943,9 +46571,15 @@ type GetProjectForbiddenType string
 
 // Possible values for GetProjectForbiddenType.
 const (
+	AuthProjectMismatchGetProjectForbidden   GetProjectForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetProjectForbidden GetProjectForbiddenType = "auth.scope_insufficient"
 	ProjPermissionDeniedGetProjectForbidden  GetProjectForbiddenType = "proj.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetProjectForbidden is AuthProjectMismatch.
+func (s GetProjectForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetProjectForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetProjectForbidden is AuthScopeInsufficient.
 func (s GetProjectForbidden) IsAuthScopeInsufficient() bool {
@@ -44955,6 +46589,27 @@ func (s GetProjectForbidden) IsAuthScopeInsufficient() bool {
 // IsProjPermissionDenied reports whether GetProjectForbidden is ProjPermissionDenied.
 func (s GetProjectForbidden) IsProjPermissionDenied() bool {
 	return s.Type == ProjPermissionDeniedGetProjectForbidden
+}
+
+// SetAuthProjectMismatch sets GetProjectForbidden to AuthProjectMismatch.
+func (s *GetProjectForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetProjectForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetProjectForbidden is AuthProjectMismatch.
+func (s GetProjectForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetProjectForbidden returns new GetProjectForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetProjectForbidden(v AuthProjectMismatch) GetProjectForbidden {
+	var s GetProjectForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetProjectForbidden to AuthScopeInsufficient.
@@ -44999,7 +46654,8 @@ func NewProjPermissionDeniedGetProjectForbidden(v ProjPermissionDenied) GetProje
 	return s
 }
 
-func (*GetProjectForbidden) getProjectRes() {}
+func (*GetProjectForbidden) getPlatformRes() {}
+func (*GetProjectForbidden) getProjectRes()  {}
 
 // GetProjectNotFound represents sum type.
 type GetProjectNotFound struct {
@@ -45040,7 +46696,8 @@ func NewProjNotFoundGetProjectNotFound(v ProjNotFound) GetProjectNotFound {
 	return s
 }
 
-func (*GetProjectNotFound) getProjectRes() {}
+func (*GetProjectNotFound) getPlatformRes() {}
+func (*GetProjectNotFound) getProjectRes()  {}
 
 type GetReadyOK struct {
 	Data io.Reader
@@ -45078,6 +46735,7 @@ func (*GetReadyServiceUnavailable) getReadyRes() {}
 type GetReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetReleaseForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -45087,9 +46745,15 @@ type GetReleaseForbiddenType string
 
 // Possible values for GetReleaseForbiddenType.
 const (
+	AuthProjectMismatchGetReleaseForbidden   GetReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetReleaseForbidden GetReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedGetReleaseForbidden   GetReleaseForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetReleaseForbidden is AuthProjectMismatch.
+func (s GetReleaseForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetReleaseForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetReleaseForbidden is AuthScopeInsufficient.
 func (s GetReleaseForbidden) IsAuthScopeInsufficient() bool {
@@ -45099,6 +46763,27 @@ func (s GetReleaseForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether GetReleaseForbidden is RelPermissionDenied.
 func (s GetReleaseForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedGetReleaseForbidden
+}
+
+// SetAuthProjectMismatch sets GetReleaseForbidden to AuthProjectMismatch.
+func (s *GetReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetReleaseForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetReleaseForbidden is AuthProjectMismatch.
+func (s GetReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetReleaseForbidden returns new GetReleaseForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetReleaseForbidden(v AuthProjectMismatch) GetReleaseForbidden {
+	var s GetReleaseForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetReleaseForbidden to AuthScopeInsufficient.
@@ -45143,7 +46828,8 @@ func NewRelPermissionDeniedGetReleaseForbidden(v RelPermissionDenied) GetRelease
 	return s
 }
 
-func (*GetReleaseForbidden) getReleaseRes() {}
+func (*GetReleaseForbidden) getPlatformReleaseRes() {}
+func (*GetReleaseForbidden) getReleaseRes()         {}
 
 // GetReleaseNotFound represents sum type.
 type GetReleaseNotFound struct {
@@ -45184,12 +46870,14 @@ func NewRelNotFoundGetReleaseNotFound(v RelNotFound) GetReleaseNotFound {
 	return s
 }
 
-func (*GetReleaseNotFound) getReleaseRes() {}
+func (*GetReleaseNotFound) getPlatformReleaseRes() {}
+func (*GetReleaseNotFound) getReleaseRes()         {}
 
 // GetRoleAssignmentForbidden represents sum type.
 type GetRoleAssignmentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                           GetRoleAssignmentForbiddenType
+	AuthProjectMismatch            AuthProjectMismatch
 	AuthScopeInsufficient          AuthScopeInsufficient
 	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
 	UserPermissionDenied           UserPermissionDenied
@@ -45200,10 +46888,16 @@ type GetRoleAssignmentForbiddenType string
 
 // Possible values for GetRoleAssignmentForbiddenType.
 const (
+	AuthProjectMismatchGetRoleAssignmentForbidden            GetRoleAssignmentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetRoleAssignmentForbidden          GetRoleAssignmentForbiddenType = "auth.scope_insufficient"
 	RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden GetRoleAssignmentForbiddenType = "role_assignment.permission_denied"
 	UserPermissionDeniedGetRoleAssignmentForbidden           GetRoleAssignmentForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetRoleAssignmentForbidden is AuthProjectMismatch.
+func (s GetRoleAssignmentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetRoleAssignmentForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetRoleAssignmentForbidden is AuthScopeInsufficient.
 func (s GetRoleAssignmentForbidden) IsAuthScopeInsufficient() bool {
@@ -45218,6 +46912,27 @@ func (s GetRoleAssignmentForbidden) IsRoleAssignmentPermissionDenied() bool {
 // IsUserPermissionDenied reports whether GetRoleAssignmentForbidden is UserPermissionDenied.
 func (s GetRoleAssignmentForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedGetRoleAssignmentForbidden
+}
+
+// SetAuthProjectMismatch sets GetRoleAssignmentForbidden to AuthProjectMismatch.
+func (s *GetRoleAssignmentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetRoleAssignmentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetRoleAssignmentForbidden is AuthProjectMismatch.
+func (s GetRoleAssignmentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetRoleAssignmentForbidden returns new GetRoleAssignmentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetRoleAssignmentForbidden(v AuthProjectMismatch) GetRoleAssignmentForbidden {
+	var s GetRoleAssignmentForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetRoleAssignmentForbidden to AuthScopeInsufficient.
@@ -45283,7 +46998,8 @@ func NewUserPermissionDeniedGetRoleAssignmentForbidden(v UserPermissionDenied) G
 	return s
 }
 
-func (*GetRoleAssignmentForbidden) getRoleAssignmentRes() {}
+func (*GetRoleAssignmentForbidden) getPlatformRoleAssignmentRes() {}
+func (*GetRoleAssignmentForbidden) getRoleAssignmentRes()         {}
 
 // GetRoleAssignmentNotFound represents sum type.
 type GetRoleAssignmentNotFound struct {
@@ -45326,12 +47042,14 @@ func NewRoleAssignmentNotFoundGetRoleAssignmentNotFound(v RoleAssignmentNotFound
 	return s
 }
 
-func (*GetRoleAssignmentNotFound) getRoleAssignmentRes() {}
+func (*GetRoleAssignmentNotFound) getPlatformRoleAssignmentRes() {}
+func (*GetRoleAssignmentNotFound) getRoleAssignmentRes()         {}
 
 // GetSchemaForbidden represents sum type.
 type GetSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetSchemaForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SchPermissionDenied   SchPermissionDenied
 }
@@ -45341,9 +47059,15 @@ type GetSchemaForbiddenType string
 
 // Possible values for GetSchemaForbiddenType.
 const (
+	AuthProjectMismatchGetSchemaForbidden   GetSchemaForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetSchemaForbidden GetSchemaForbiddenType = "auth.scope_insufficient"
 	SchPermissionDeniedGetSchemaForbidden   GetSchemaForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetSchemaForbidden is AuthProjectMismatch.
+func (s GetSchemaForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetSchemaForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetSchemaForbidden is AuthScopeInsufficient.
 func (s GetSchemaForbidden) IsAuthScopeInsufficient() bool {
@@ -45353,6 +47077,27 @@ func (s GetSchemaForbidden) IsAuthScopeInsufficient() bool {
 // IsSchPermissionDenied reports whether GetSchemaForbidden is SchPermissionDenied.
 func (s GetSchemaForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedGetSchemaForbidden
+}
+
+// SetAuthProjectMismatch sets GetSchemaForbidden to AuthProjectMismatch.
+func (s *GetSchemaForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetSchemaForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetSchemaForbidden is AuthProjectMismatch.
+func (s GetSchemaForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetSchemaForbidden returns new GetSchemaForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetSchemaForbidden(v AuthProjectMismatch) GetSchemaForbidden {
+	var s GetSchemaForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetSchemaForbidden to AuthScopeInsufficient.
@@ -45397,7 +47142,8 @@ func NewSchPermissionDeniedGetSchemaForbidden(v SchPermissionDenied) GetSchemaFo
 	return s
 }
 
-func (*GetSchemaForbidden) getSchemaRes() {}
+func (*GetSchemaForbidden) getPlatformSchemaRes() {}
+func (*GetSchemaForbidden) getSchemaRes()         {}
 
 // GetSchemaNotFound represents sum type.
 type GetSchemaNotFound struct {
@@ -45438,12 +47184,14 @@ func NewSchNotFoundGetSchemaNotFound(v SchNotFound) GetSchemaNotFound {
 	return s
 }
 
-func (*GetSchemaNotFound) getSchemaRes() {}
+func (*GetSchemaNotFound) getPlatformSchemaRes() {}
+func (*GetSchemaNotFound) getSchemaRes()         {}
 
 // GetSessionForbidden represents sum type.
 type GetSessionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetSessionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessPermissionDenied  SessPermissionDenied
 }
@@ -45453,9 +47201,15 @@ type GetSessionForbiddenType string
 
 // Possible values for GetSessionForbiddenType.
 const (
+	AuthProjectMismatchGetSessionForbidden   GetSessionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetSessionForbidden GetSessionForbiddenType = "auth.scope_insufficient"
 	SessPermissionDeniedGetSessionForbidden  GetSessionForbiddenType = "sess.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetSessionForbidden is AuthProjectMismatch.
+func (s GetSessionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetSessionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetSessionForbidden is AuthScopeInsufficient.
 func (s GetSessionForbidden) IsAuthScopeInsufficient() bool {
@@ -45465,6 +47219,27 @@ func (s GetSessionForbidden) IsAuthScopeInsufficient() bool {
 // IsSessPermissionDenied reports whether GetSessionForbidden is SessPermissionDenied.
 func (s GetSessionForbidden) IsSessPermissionDenied() bool {
 	return s.Type == SessPermissionDeniedGetSessionForbidden
+}
+
+// SetAuthProjectMismatch sets GetSessionForbidden to AuthProjectMismatch.
+func (s *GetSessionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetSessionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetSessionForbidden is AuthProjectMismatch.
+func (s GetSessionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetSessionForbidden returns new GetSessionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetSessionForbidden(v AuthProjectMismatch) GetSessionForbidden {
+	var s GetSessionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetSessionForbidden to AuthScopeInsufficient.
@@ -45509,7 +47284,8 @@ func NewSessPermissionDeniedGetSessionForbidden(v SessPermissionDenied) GetSessi
 	return s
 }
 
-func (*GetSessionForbidden) getSessionRes() {}
+func (*GetSessionForbidden) getPlatformSessionRes() {}
+func (*GetSessionForbidden) getSessionRes()         {}
 
 // GetSessionNotFound represents sum type.
 type GetSessionNotFound struct {
@@ -45550,12 +47326,14 @@ func NewSessNotFoundGetSessionNotFound(v SessNotFound) GetSessionNotFound {
 	return s
 }
 
-func (*GetSessionNotFound) getSessionRes() {}
+func (*GetSessionNotFound) getPlatformSessionRes() {}
+func (*GetSessionNotFound) getSessionRes()         {}
 
 // GetTeamForbidden represents sum type.
 type GetTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetTeamForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -45565,9 +47343,15 @@ type GetTeamForbiddenType string
 
 // Possible values for GetTeamForbiddenType.
 const (
+	AuthProjectMismatchGetTeamForbidden   GetTeamForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetTeamForbidden GetTeamForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedGetTeamForbidden  GetTeamForbiddenType = "team.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetTeamForbidden is AuthProjectMismatch.
+func (s GetTeamForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetTeamForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetTeamForbidden is AuthScopeInsufficient.
 func (s GetTeamForbidden) IsAuthScopeInsufficient() bool {
@@ -45577,6 +47361,27 @@ func (s GetTeamForbidden) IsAuthScopeInsufficient() bool {
 // IsTeamPermissionDenied reports whether GetTeamForbidden is TeamPermissionDenied.
 func (s GetTeamForbidden) IsTeamPermissionDenied() bool {
 	return s.Type == TeamPermissionDeniedGetTeamForbidden
+}
+
+// SetAuthProjectMismatch sets GetTeamForbidden to AuthProjectMismatch.
+func (s *GetTeamForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetTeamForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetTeamForbidden is AuthProjectMismatch.
+func (s GetTeamForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetTeamForbidden returns new GetTeamForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetTeamForbidden(v AuthProjectMismatch) GetTeamForbidden {
+	var s GetTeamForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetTeamForbidden to AuthScopeInsufficient.
@@ -45621,7 +47426,8 @@ func NewTeamPermissionDeniedGetTeamForbidden(v TeamPermissionDenied) GetTeamForb
 	return s
 }
 
-func (*GetTeamForbidden) getTeamRes() {}
+func (*GetTeamForbidden) getPlatformTeamRes() {}
+func (*GetTeamForbidden) getTeamRes()         {}
 
 // GetTeamNotFound represents sum type.
 type GetTeamNotFound struct {
@@ -45662,12 +47468,14 @@ func NewTeamTeamNotFoundGetTeamNotFound(v TeamTeamNotFound) GetTeamNotFound {
 	return s
 }
 
-func (*GetTeamNotFound) getTeamRes() {}
+func (*GetTeamNotFound) getPlatformTeamRes() {}
+func (*GetTeamNotFound) getTeamRes()         {}
 
 // GetUserForbidden represents sum type.
 type GetUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetUserForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -45677,9 +47485,15 @@ type GetUserForbiddenType string
 
 // Possible values for GetUserForbiddenType.
 const (
+	AuthProjectMismatchGetUserForbidden   GetUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetUserForbidden GetUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedGetUserForbidden  GetUserForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetUserForbidden is AuthProjectMismatch.
+func (s GetUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetUserForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetUserForbidden is AuthScopeInsufficient.
 func (s GetUserForbidden) IsAuthScopeInsufficient() bool {
@@ -45689,6 +47503,27 @@ func (s GetUserForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether GetUserForbidden is UserPermissionDenied.
 func (s GetUserForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedGetUserForbidden
+}
+
+// SetAuthProjectMismatch sets GetUserForbidden to AuthProjectMismatch.
+func (s *GetUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetUserForbidden is AuthProjectMismatch.
+func (s GetUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetUserForbidden returns new GetUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetUserForbidden(v AuthProjectMismatch) GetUserForbidden {
+	var s GetUserForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetUserForbidden to AuthScopeInsufficient.
@@ -45733,7 +47568,8 @@ func NewUserPermissionDeniedGetUserForbidden(v UserPermissionDenied) GetUserForb
 	return s
 }
 
-func (*GetUserForbidden) getUserRes() {}
+func (*GetUserForbidden) getPlatformUserRes() {}
+func (*GetUserForbidden) getUserRes()         {}
 
 // GetUserNotFound represents sum type.
 type GetUserNotFound struct {
@@ -45774,12 +47610,14 @@ func NewUserNotFoundGetUserNotFound(v UserNotFound) GetUserNotFound {
 	return s
 }
 
-func (*GetUserNotFound) getUserRes() {}
+func (*GetUserNotFound) getPlatformUserRes() {}
+func (*GetUserNotFound) getUserRes()         {}
 
 // GetUserPasswordStateForbidden represents sum type.
 type GetUserPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetUserPasswordStateForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -45789,9 +47627,15 @@ type GetUserPasswordStateForbiddenType string
 
 // Possible values for GetUserPasswordStateForbiddenType.
 const (
+	AuthProjectMismatchGetUserPasswordStateForbidden   GetUserPasswordStateForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetUserPasswordStateForbidden GetUserPasswordStateForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedGetUserPasswordStateForbidden  GetUserPasswordStateForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetUserPasswordStateForbidden is AuthProjectMismatch.
+func (s GetUserPasswordStateForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetUserPasswordStateForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetUserPasswordStateForbidden is AuthScopeInsufficient.
 func (s GetUserPasswordStateForbidden) IsAuthScopeInsufficient() bool {
@@ -45801,6 +47645,27 @@ func (s GetUserPasswordStateForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether GetUserPasswordStateForbidden is UserPermissionDenied.
 func (s GetUserPasswordStateForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedGetUserPasswordStateForbidden
+}
+
+// SetAuthProjectMismatch sets GetUserPasswordStateForbidden to AuthProjectMismatch.
+func (s *GetUserPasswordStateForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetUserPasswordStateForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetUserPasswordStateForbidden is AuthProjectMismatch.
+func (s GetUserPasswordStateForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetUserPasswordStateForbidden returns new GetUserPasswordStateForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetUserPasswordStateForbidden(v AuthProjectMismatch) GetUserPasswordStateForbidden {
+	var s GetUserPasswordStateForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetUserPasswordStateForbidden to AuthScopeInsufficient.
@@ -45845,7 +47710,8 @@ func NewUserPermissionDeniedGetUserPasswordStateForbidden(v UserPermissionDenied
 	return s
 }
 
-func (*GetUserPasswordStateForbidden) getUserPasswordStateRes() {}
+func (*GetUserPasswordStateForbidden) getPlatformUserPasswordStateRes() {}
+func (*GetUserPasswordStateForbidden) getUserPasswordStateRes()         {}
 
 // GetUserPasswordStateNotFound represents sum type.
 type GetUserPasswordStateNotFound struct {
@@ -45888,12 +47754,14 @@ func NewUserNotFoundGetUserPasswordStateNotFound(v UserNotFound) GetUserPassword
 	return s
 }
 
-func (*GetUserPasswordStateNotFound) getUserPasswordStateRes() {}
+func (*GetUserPasswordStateNotFound) getPlatformUserPasswordStateRes() {}
+func (*GetUserPasswordStateNotFound) getUserPasswordStateRes()         {}
 
 // GetVariableForbidden represents sum type.
 type GetVariableForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  GetVariableForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -45903,9 +47771,15 @@ type GetVariableForbiddenType string
 
 // Possible values for GetVariableForbiddenType.
 const (
+	AuthProjectMismatchGetVariableForbidden   GetVariableForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetVariableForbidden GetVariableForbiddenType = "auth.scope_insufficient"
 	VarPermissionDeniedGetVariableForbidden   GetVariableForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether GetVariableForbidden is AuthProjectMismatch.
+func (s GetVariableForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetVariableForbidden
+}
 
 // IsAuthScopeInsufficient reports whether GetVariableForbidden is AuthScopeInsufficient.
 func (s GetVariableForbidden) IsAuthScopeInsufficient() bool {
@@ -45915,6 +47789,27 @@ func (s GetVariableForbidden) IsAuthScopeInsufficient() bool {
 // IsVarPermissionDenied reports whether GetVariableForbidden is VarPermissionDenied.
 func (s GetVariableForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedGetVariableForbidden
+}
+
+// SetAuthProjectMismatch sets GetVariableForbidden to AuthProjectMismatch.
+func (s *GetVariableForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetVariableForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetVariableForbidden is AuthProjectMismatch.
+func (s GetVariableForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetVariableForbidden returns new GetVariableForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetVariableForbidden(v AuthProjectMismatch) GetVariableForbidden {
+	var s GetVariableForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets GetVariableForbidden to AuthScopeInsufficient.
@@ -45959,7 +47854,8 @@ func NewVarPermissionDeniedGetVariableForbidden(v VarPermissionDenied) GetVariab
 	return s
 }
 
-func (*GetVariableForbidden) getVariableRes() {}
+func (*GetVariableForbidden) getPlatformVariableRes() {}
+func (*GetVariableForbidden) getVariableRes()         {}
 
 // GetVariableNotFound represents sum type.
 type GetVariableNotFound struct {
@@ -46000,7 +47896,8 @@ func NewVarNotFoundGetVariableNotFound(v VarNotFound) GetVariableNotFound {
 	return s
 }
 
-func (*GetVariableNotFound) getVariableRes() {}
+func (*GetVariableNotFound) getPlatformVariableRes() {}
+func (*GetVariableNotFound) getVariableRes()         {}
 
 // The handoff token and its expiry.
 //
@@ -46043,7 +47940,8 @@ func (s *HandoffResponse) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*HandoffResponse) createAuthAttemptHandoffRes() {}
+func (*HandoffResponse) createAuthAttemptHandoffRes()         {}
+func (*HandoffResponse) createPlatformAuthAttemptHandoffRes() {}
 
 // An identifier challenge has no data beyond the base challenge fields.
 // Ref: #
@@ -48306,8 +50204,10 @@ func (s *IdpResponse) SetDefinition(val IdpConnection) {
 	s.Definition = val
 }
 
-func (*IdpResponse) getIdpRes()         {}
-func (*IdpResponse) getIdpRevisionRes() {}
+func (*IdpResponse) getIdpRes()                 {}
+func (*IdpResponse) getIdpRevisionRes()         {}
+func (*IdpResponse) getPlatformIdpRes()         {}
+func (*IdpResponse) getPlatformIdpRevisionRes() {}
 
 // Merged schema.
 // Ref: #
@@ -49043,114 +50943,208 @@ func NewInternalInternalServerErrorResponse(v Internal) InternalServerErrorRespo
 	return s
 }
 
-func (*InternalServerErrorResponse) acceptInvitationRes()                {}
-func (*InternalServerErrorResponse) addProjectOriginRes()                {}
-func (*InternalServerErrorResponse) cancelInvitationRes()                {}
-func (*InternalServerErrorResponse) completeProjectClaimRes()            {}
-func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes() {}
-func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()      {}
-func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()        {}
-func (*InternalServerErrorResponse) createProjectClaimRes()              {}
-func (*InternalServerErrorResponse) createReleaseRes()                   {}
-func (*InternalServerErrorResponse) createRoleAssignmentRes()            {}
-func (*InternalServerErrorResponse) createTeamMembershipRes()            {}
-func (*InternalServerErrorResponse) createTeamRes()                      {}
-func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()   {}
-func (*InternalServerErrorResponse) createUserRes()                      {}
-func (*InternalServerErrorResponse) deactivateTeamRes()                  {}
-func (*InternalServerErrorResponse) deleteRoleAssignmentRes()            {}
-func (*InternalServerErrorResponse) deleteTeamMembershipRes()            {}
-func (*InternalServerErrorResponse) deleteUserRes()                      {}
-func (*InternalServerErrorResponse) deleteVariableRes()                  {}
-func (*InternalServerErrorResponse) evaluatePolicyRes()                  {}
-func (*InternalServerErrorResponse) getApplicationRes()                  {}
-func (*InternalServerErrorResponse) getApplicationRevisionRes()          {}
-func (*InternalServerErrorResponse) getAuthAttemptRes()                  {}
-func (*InternalServerErrorResponse) getBrandingRes()                     {}
-func (*InternalServerErrorResponse) getDelegationRes()                   {}
-func (*InternalServerErrorResponse) getDeploymentRes()                   {}
-func (*InternalServerErrorResponse) getEventRes()                        {}
-func (*InternalServerErrorResponse) getFlowDefinitionRes()               {}
-func (*InternalServerErrorResponse) getIdpRes()                          {}
-func (*InternalServerErrorResponse) getIdpRevisionRes()                  {}
-func (*InternalServerErrorResponse) getInvitationRes()                   {}
-func (*InternalServerErrorResponse) getLiveRes()                         {}
-func (*InternalServerErrorResponse) getMyPasswordStateRes()              {}
-func (*InternalServerErrorResponse) getMySessionCsrfTokenRes()           {}
-func (*InternalServerErrorResponse) getMySessionRes()                    {}
-func (*InternalServerErrorResponse) getMyUserRes()                       {}
-func (*InternalServerErrorResponse) getMyUserSchemaRes()                 {}
-func (*InternalServerErrorResponse) getOAuthSettingsRes()                {}
-func (*InternalServerErrorResponse) getPolicyRes()                       {}
-func (*InternalServerErrorResponse) getPolicyRevisionRes()               {}
-func (*InternalServerErrorResponse) getProjectClaimStatusRes()           {}
-func (*InternalServerErrorResponse) getProjectClaimWindowRes()           {}
-func (*InternalServerErrorResponse) getProjectRes()                      {}
-func (*InternalServerErrorResponse) getReadyRes()                        {}
-func (*InternalServerErrorResponse) getReleaseRes()                      {}
-func (*InternalServerErrorResponse) getRoleAssignmentRes()               {}
-func (*InternalServerErrorResponse) getSchemaRes()                       {}
-func (*InternalServerErrorResponse) getSessionRes()                      {}
-func (*InternalServerErrorResponse) getTeamRes()                         {}
-func (*InternalServerErrorResponse) getUserPasswordStateRes()            {}
-func (*InternalServerErrorResponse) getUserRes()                         {}
-func (*InternalServerErrorResponse) getVariableRes()                     {}
-func (*InternalServerErrorResponse) listBrandingRes()                    {}
-func (*InternalServerErrorResponse) listDeploymentVariablesRes()         {}
-func (*InternalServerErrorResponse) listDeploymentsRes()                 {}
-func (*InternalServerErrorResponse) listEventsRes()                      {}
-func (*InternalServerErrorResponse) listFlowDefinitionsRes()             {}
-func (*InternalServerErrorResponse) listIdpRevisionsRes()                {}
-func (*InternalServerErrorResponse) listInvitationsRes()                 {}
-func (*InternalServerErrorResponse) listMyConsentsRes()                  {}
-func (*InternalServerErrorResponse) listMyIdentityLinksRes()             {}
-func (*InternalServerErrorResponse) listMyPasskeysRes()                  {}
-func (*InternalServerErrorResponse) listMyPersonalAccessTokensRes()      {}
-func (*InternalServerErrorResponse) listMyProjectsRes()                  {}
-func (*InternalServerErrorResponse) listMySessionsRes()                  {}
-func (*InternalServerErrorResponse) listMyTeamsRes()                     {}
-func (*InternalServerErrorResponse) listPoliciesRes()                    {}
-func (*InternalServerErrorResponse) listPolicyRevisionsRes()             {}
-func (*InternalServerErrorResponse) listProjectMembersRes()              {}
-func (*InternalServerErrorResponse) listProjectPreviewsRes()             {}
-func (*InternalServerErrorResponse) listReleasesRes()                    {}
-func (*InternalServerErrorResponse) listSchemasRes()                     {}
-func (*InternalServerErrorResponse) listUserIdentityLinksRes()           {}
-func (*InternalServerErrorResponse) listUserPasskeysRes()                {}
-func (*InternalServerErrorResponse) listUserTeamsRes()                   {}
-func (*InternalServerErrorResponse) listVariablesRes()                   {}
-func (*InternalServerErrorResponse) lookupInvitationRes()                {}
-func (*InternalServerErrorResponse) publishApplicationRes()              {}
-func (*InternalServerErrorResponse) publishBrandingRes()                 {}
-func (*InternalServerErrorResponse) publishPolicyRes()                   {}
-func (*InternalServerErrorResponse) publishSchemaRes()                   {}
-func (*InternalServerErrorResponse) queryApplicationsRes()               {}
-func (*InternalServerErrorResponse) queryDelegationsRes()                {}
-func (*InternalServerErrorResponse) queryIdpsRes()                       {}
-func (*InternalServerErrorResponse) queryProjectsRes()                   {}
-func (*InternalServerErrorResponse) queryRoleAssignmentsRes()            {}
-func (*InternalServerErrorResponse) querySessionsRes()                   {}
-func (*InternalServerErrorResponse) queryTeamsRes()                      {}
-func (*InternalServerErrorResponse) queryUsersRes()                      {}
-func (*InternalServerErrorResponse) rejectInvitationRes()                {}
-func (*InternalServerErrorResponse) removeProjectOriginRes()             {}
-func (*InternalServerErrorResponse) removeProjectPreviewRes()            {}
-func (*InternalServerErrorResponse) revokeDelegationRes()                {}
-func (*InternalServerErrorResponse) revokeMyConsentRes()                 {}
-func (*InternalServerErrorResponse) revokeMyConsentsRes()                {}
-func (*InternalServerErrorResponse) revokeMyPersonalAccessTokenRes()     {}
-func (*InternalServerErrorResponse) revokeMySessionRes()                 {}
-func (*InternalServerErrorResponse) revokeReleaseRes()                   {}
-func (*InternalServerErrorResponse) revokeSessionRes()                   {}
-func (*InternalServerErrorResponse) revokeUserConsentsRes()              {}
-func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()   {}
-func (*InternalServerErrorResponse) searchRes()                          {}
-func (*InternalServerErrorResponse) setUserPasswordRes()                 {}
-func (*InternalServerErrorResponse) updateMyUserRes()                    {}
-func (*InternalServerErrorResponse) updateProjectRes()                   {}
-func (*InternalServerErrorResponse) updateTeamRes()                      {}
-func (*InternalServerErrorResponse) updateUserRes()                      {}
-func (*InternalServerErrorResponse) verifyAuthAttemptChallengeRes()      {}
+func (*InternalServerErrorResponse) acceptInvitationRes()                        {}
+func (*InternalServerErrorResponse) addPlatformOriginRes()                       {}
+func (*InternalServerErrorResponse) addProjectOriginRes()                        {}
+func (*InternalServerErrorResponse) cancelInvitationRes()                        {}
+func (*InternalServerErrorResponse) cancelPlatformInvitationRes()                {}
+func (*InternalServerErrorResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*InternalServerErrorResponse) completeProjectClaimRes()                    {}
+func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes()         {}
+func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()              {}
+func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()                {}
+func (*InternalServerErrorResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*InternalServerErrorResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*InternalServerErrorResponse) createPlatformReleaseRes()                   {}
+func (*InternalServerErrorResponse) createPlatformRoleAssignmentRes()            {}
+func (*InternalServerErrorResponse) createPlatformTeamMembershipRes()            {}
+func (*InternalServerErrorResponse) createPlatformTeamRes()                      {}
+func (*InternalServerErrorResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*InternalServerErrorResponse) createPlatformUserRes()                      {}
+func (*InternalServerErrorResponse) createProjectClaimRes()                      {}
+func (*InternalServerErrorResponse) createReleaseRes()                           {}
+func (*InternalServerErrorResponse) createRoleAssignmentRes()                    {}
+func (*InternalServerErrorResponse) createTeamMembershipRes()                    {}
+func (*InternalServerErrorResponse) createTeamRes()                              {}
+func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()           {}
+func (*InternalServerErrorResponse) createUserRes()                              {}
+func (*InternalServerErrorResponse) deactivatePlatformTeamRes()                  {}
+func (*InternalServerErrorResponse) deactivateTeamRes()                          {}
+func (*InternalServerErrorResponse) deletePlatformRoleAssignmentRes()            {}
+func (*InternalServerErrorResponse) deletePlatformTeamMembershipRes()            {}
+func (*InternalServerErrorResponse) deletePlatformUserRes()                      {}
+func (*InternalServerErrorResponse) deletePlatformVariableRes()                  {}
+func (*InternalServerErrorResponse) deleteRoleAssignmentRes()                    {}
+func (*InternalServerErrorResponse) deleteTeamMembershipRes()                    {}
+func (*InternalServerErrorResponse) deleteUserRes()                              {}
+func (*InternalServerErrorResponse) deleteVariableRes()                          {}
+func (*InternalServerErrorResponse) evaluatePlatformPolicyRes()                  {}
+func (*InternalServerErrorResponse) evaluatePolicyRes()                          {}
+func (*InternalServerErrorResponse) getApplicationRes()                          {}
+func (*InternalServerErrorResponse) getApplicationRevisionRes()                  {}
+func (*InternalServerErrorResponse) getAuthAttemptRes()                          {}
+func (*InternalServerErrorResponse) getBrandingRes()                             {}
+func (*InternalServerErrorResponse) getDelegationRes()                           {}
+func (*InternalServerErrorResponse) getDeploymentRes()                           {}
+func (*InternalServerErrorResponse) getEventRes()                                {}
+func (*InternalServerErrorResponse) getFlowDefinitionRes()                       {}
+func (*InternalServerErrorResponse) getIdpRes()                                  {}
+func (*InternalServerErrorResponse) getIdpRevisionRes()                          {}
+func (*InternalServerErrorResponse) getInvitationRes()                           {}
+func (*InternalServerErrorResponse) getLiveRes()                                 {}
+func (*InternalServerErrorResponse) getMyPasswordStateRes()                      {}
+func (*InternalServerErrorResponse) getMyPlatformPasswordStateRes()              {}
+func (*InternalServerErrorResponse) getMyPlatformSessionCsrfTokenRes()           {}
+func (*InternalServerErrorResponse) getMyPlatformSessionRes()                    {}
+func (*InternalServerErrorResponse) getMyPlatformUserRes()                       {}
+func (*InternalServerErrorResponse) getMyPlatformUserSchemaRes()                 {}
+func (*InternalServerErrorResponse) getMySessionCsrfTokenRes()                   {}
+func (*InternalServerErrorResponse) getMySessionRes()                            {}
+func (*InternalServerErrorResponse) getMyUserRes()                               {}
+func (*InternalServerErrorResponse) getMyUserSchemaRes()                         {}
+func (*InternalServerErrorResponse) getOAuthSettingsRes()                        {}
+func (*InternalServerErrorResponse) getPlatformApplicationRes()                  {}
+func (*InternalServerErrorResponse) getPlatformApplicationRevisionRes()          {}
+func (*InternalServerErrorResponse) getPlatformAuthAttemptRes()                  {}
+func (*InternalServerErrorResponse) getPlatformBrandingRes()                     {}
+func (*InternalServerErrorResponse) getPlatformDelegationRes()                   {}
+func (*InternalServerErrorResponse) getPlatformDeploymentRes()                   {}
+func (*InternalServerErrorResponse) getPlatformEventRes()                        {}
+func (*InternalServerErrorResponse) getPlatformFlowDefinitionRes()               {}
+func (*InternalServerErrorResponse) getPlatformIdpRes()                          {}
+func (*InternalServerErrorResponse) getPlatformIdpRevisionRes()                  {}
+func (*InternalServerErrorResponse) getPlatformInvitationRes()                   {}
+func (*InternalServerErrorResponse) getPlatformOAuthSettingsRes()                {}
+func (*InternalServerErrorResponse) getPlatformPolicyRes()                       {}
+func (*InternalServerErrorResponse) getPlatformPolicyRevisionRes()               {}
+func (*InternalServerErrorResponse) getPlatformReleaseRes()                      {}
+func (*InternalServerErrorResponse) getPlatformRes()                             {}
+func (*InternalServerErrorResponse) getPlatformRoleAssignmentRes()               {}
+func (*InternalServerErrorResponse) getPlatformSchemaRes()                       {}
+func (*InternalServerErrorResponse) getPlatformSessionRes()                      {}
+func (*InternalServerErrorResponse) getPlatformTeamRes()                         {}
+func (*InternalServerErrorResponse) getPlatformUserPasswordStateRes()            {}
+func (*InternalServerErrorResponse) getPlatformUserRes()                         {}
+func (*InternalServerErrorResponse) getPlatformVariableRes()                     {}
+func (*InternalServerErrorResponse) getPolicyRes()                               {}
+func (*InternalServerErrorResponse) getPolicyRevisionRes()                       {}
+func (*InternalServerErrorResponse) getProjectClaimStatusRes()                   {}
+func (*InternalServerErrorResponse) getProjectClaimWindowRes()                   {}
+func (*InternalServerErrorResponse) getProjectRes()                              {}
+func (*InternalServerErrorResponse) getReadyRes()                                {}
+func (*InternalServerErrorResponse) getReleaseRes()                              {}
+func (*InternalServerErrorResponse) getRoleAssignmentRes()                       {}
+func (*InternalServerErrorResponse) getSchemaRes()                               {}
+func (*InternalServerErrorResponse) getSessionRes()                              {}
+func (*InternalServerErrorResponse) getTeamRes()                                 {}
+func (*InternalServerErrorResponse) getUserPasswordStateRes()                    {}
+func (*InternalServerErrorResponse) getUserRes()                                 {}
+func (*InternalServerErrorResponse) getVariableRes()                             {}
+func (*InternalServerErrorResponse) listBrandingRes()                            {}
+func (*InternalServerErrorResponse) listDeploymentVariablesRes()                 {}
+func (*InternalServerErrorResponse) listDeploymentsRes()                         {}
+func (*InternalServerErrorResponse) listEventsRes()                              {}
+func (*InternalServerErrorResponse) listFlowDefinitionsRes()                     {}
+func (*InternalServerErrorResponse) listIdpRevisionsRes()                        {}
+func (*InternalServerErrorResponse) listInvitationsRes()                         {}
+func (*InternalServerErrorResponse) listMyConsentsRes()                          {}
+func (*InternalServerErrorResponse) listMyIdentityLinksRes()                     {}
+func (*InternalServerErrorResponse) listMyPasskeysRes()                          {}
+func (*InternalServerErrorResponse) listMyPersonalAccessTokensRes()              {}
+func (*InternalServerErrorResponse) listMyPlatformConsentsRes()                  {}
+func (*InternalServerErrorResponse) listMyPlatformIdentityLinksRes()             {}
+func (*InternalServerErrorResponse) listMyPlatformPasskeysRes()                  {}
+func (*InternalServerErrorResponse) listMyPlatformSessionsRes()                  {}
+func (*InternalServerErrorResponse) listMyPlatformTeamsRes()                     {}
+func (*InternalServerErrorResponse) listMyProjectsRes()                          {}
+func (*InternalServerErrorResponse) listMySessionsRes()                          {}
+func (*InternalServerErrorResponse) listMyTeamsRes()                             {}
+func (*InternalServerErrorResponse) listPlatformBrandingRes()                    {}
+func (*InternalServerErrorResponse) listPlatformDeploymentVariablesRes()         {}
+func (*InternalServerErrorResponse) listPlatformDeploymentsRes()                 {}
+func (*InternalServerErrorResponse) listPlatformEventsRes()                      {}
+func (*InternalServerErrorResponse) listPlatformFlowDefinitionsRes()             {}
+func (*InternalServerErrorResponse) listPlatformIdpRevisionsRes()                {}
+func (*InternalServerErrorResponse) listPlatformInvitationsRes()                 {}
+func (*InternalServerErrorResponse) listPlatformMembersRes()                     {}
+func (*InternalServerErrorResponse) listPlatformPoliciesRes()                    {}
+func (*InternalServerErrorResponse) listPlatformPolicyRevisionsRes()             {}
+func (*InternalServerErrorResponse) listPlatformPreviewsRes()                    {}
+func (*InternalServerErrorResponse) listPlatformReleasesRes()                    {}
+func (*InternalServerErrorResponse) listPlatformSchemasRes()                     {}
+func (*InternalServerErrorResponse) listPlatformUserIdentityLinksRes()           {}
+func (*InternalServerErrorResponse) listPlatformUserPasskeysRes()                {}
+func (*InternalServerErrorResponse) listPlatformUserTeamsRes()                   {}
+func (*InternalServerErrorResponse) listPlatformVariablesRes()                   {}
+func (*InternalServerErrorResponse) listPoliciesRes()                            {}
+func (*InternalServerErrorResponse) listPolicyRevisionsRes()                     {}
+func (*InternalServerErrorResponse) listProjectMembersRes()                      {}
+func (*InternalServerErrorResponse) listProjectPreviewsRes()                     {}
+func (*InternalServerErrorResponse) listReleasesRes()                            {}
+func (*InternalServerErrorResponse) listSchemasRes()                             {}
+func (*InternalServerErrorResponse) listUserIdentityLinksRes()                   {}
+func (*InternalServerErrorResponse) listUserPasskeysRes()                        {}
+func (*InternalServerErrorResponse) listUserTeamsRes()                           {}
+func (*InternalServerErrorResponse) listVariablesRes()                           {}
+func (*InternalServerErrorResponse) lookupInvitationRes()                        {}
+func (*InternalServerErrorResponse) publishApplicationRes()                      {}
+func (*InternalServerErrorResponse) publishBrandingRes()                         {}
+func (*InternalServerErrorResponse) publishPlatformApplicationRes()              {}
+func (*InternalServerErrorResponse) publishPlatformBrandingRes()                 {}
+func (*InternalServerErrorResponse) publishPlatformPolicyRes()                   {}
+func (*InternalServerErrorResponse) publishPlatformSchemaRes()                   {}
+func (*InternalServerErrorResponse) publishPolicyRes()                           {}
+func (*InternalServerErrorResponse) publishSchemaRes()                           {}
+func (*InternalServerErrorResponse) queryApplicationsRes()                       {}
+func (*InternalServerErrorResponse) queryDelegationsRes()                        {}
+func (*InternalServerErrorResponse) queryIdpsRes()                               {}
+func (*InternalServerErrorResponse) queryPlatformApplicationsRes()               {}
+func (*InternalServerErrorResponse) queryPlatformDelegationsRes()                {}
+func (*InternalServerErrorResponse) queryPlatformIdpsRes()                       {}
+func (*InternalServerErrorResponse) queryPlatformRoleAssignmentsRes()            {}
+func (*InternalServerErrorResponse) queryPlatformSessionsRes()                   {}
+func (*InternalServerErrorResponse) queryPlatformTeamsRes()                      {}
+func (*InternalServerErrorResponse) queryPlatformUsersRes()                      {}
+func (*InternalServerErrorResponse) queryProjectsRes()                           {}
+func (*InternalServerErrorResponse) queryRoleAssignmentsRes()                    {}
+func (*InternalServerErrorResponse) querySessionsRes()                           {}
+func (*InternalServerErrorResponse) queryTeamsRes()                              {}
+func (*InternalServerErrorResponse) queryUsersRes()                              {}
+func (*InternalServerErrorResponse) rejectInvitationRes()                        {}
+func (*InternalServerErrorResponse) removePlatformOriginRes()                    {}
+func (*InternalServerErrorResponse) removePlatformPreviewRes()                   {}
+func (*InternalServerErrorResponse) removeProjectOriginRes()                     {}
+func (*InternalServerErrorResponse) removeProjectPreviewRes()                    {}
+func (*InternalServerErrorResponse) revokeDelegationRes()                        {}
+func (*InternalServerErrorResponse) revokeMyConsentRes()                         {}
+func (*InternalServerErrorResponse) revokeMyConsentsRes()                        {}
+func (*InternalServerErrorResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*InternalServerErrorResponse) revokeMyPlatformConsentRes()                 {}
+func (*InternalServerErrorResponse) revokeMyPlatformConsentsRes()                {}
+func (*InternalServerErrorResponse) revokeMyPlatformSessionRes()                 {}
+func (*InternalServerErrorResponse) revokeMySessionRes()                         {}
+func (*InternalServerErrorResponse) revokePlatformDelegationRes()                {}
+func (*InternalServerErrorResponse) revokePlatformReleaseRes()                   {}
+func (*InternalServerErrorResponse) revokePlatformSessionRes()                   {}
+func (*InternalServerErrorResponse) revokePlatformUserConsentsRes()              {}
+func (*InternalServerErrorResponse) revokeReleaseRes()                           {}
+func (*InternalServerErrorResponse) revokeSessionRes()                           {}
+func (*InternalServerErrorResponse) revokeUserConsentsRes()                      {}
+func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()           {}
+func (*InternalServerErrorResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*InternalServerErrorResponse) searchRes()                                  {}
+func (*InternalServerErrorResponse) setPlatformUserPasswordRes()                 {}
+func (*InternalServerErrorResponse) setUserPasswordRes()                         {}
+func (*InternalServerErrorResponse) updateMyPlatformUserRes()                    {}
+func (*InternalServerErrorResponse) updateMyUserRes()                            {}
+func (*InternalServerErrorResponse) updatePlatformRes()                          {}
+func (*InternalServerErrorResponse) updatePlatformTeamRes()                      {}
+func (*InternalServerErrorResponse) updatePlatformUserRes()                      {}
+func (*InternalServerErrorResponse) updateProjectRes()                           {}
+func (*InternalServerErrorResponse) updateTeamRes()                              {}
+func (*InternalServerErrorResponse) updateUserRes()                              {}
+func (*InternalServerErrorResponse) verifyAuthAttemptChallengeRes()              {}
+func (*InternalServerErrorResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -49752,9 +51746,10 @@ func NewInvitationTeamMemberInvitation(v InvitationTeamMember) Invitation {
 	return s
 }
 
-func (*Invitation) acceptInvitationRes() {}
-func (*Invitation) getInvitationRes()    {}
-func (*Invitation) rejectInvitationRes() {}
+func (*Invitation) acceptInvitationRes()      {}
+func (*Invitation) getInvitationRes()         {}
+func (*Invitation) getPlatformInvitationRes() {}
+func (*Invitation) rejectInvitationRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -53952,6 +55947,7 @@ type Limit int
 type ListBrandingForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListBrandingForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	BrndPermissionDenied  BrndPermissionDenied
 }
@@ -53961,9 +55957,15 @@ type ListBrandingForbiddenType string
 
 // Possible values for ListBrandingForbiddenType.
 const (
+	AuthProjectMismatchListBrandingForbidden   ListBrandingForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListBrandingForbidden ListBrandingForbiddenType = "auth.scope_insufficient"
 	BrndPermissionDeniedListBrandingForbidden  ListBrandingForbiddenType = "brnd.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListBrandingForbidden is AuthProjectMismatch.
+func (s ListBrandingForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListBrandingForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListBrandingForbidden is AuthScopeInsufficient.
 func (s ListBrandingForbidden) IsAuthScopeInsufficient() bool {
@@ -53973,6 +55975,27 @@ func (s ListBrandingForbidden) IsAuthScopeInsufficient() bool {
 // IsBrndPermissionDenied reports whether ListBrandingForbidden is BrndPermissionDenied.
 func (s ListBrandingForbidden) IsBrndPermissionDenied() bool {
 	return s.Type == BrndPermissionDeniedListBrandingForbidden
+}
+
+// SetAuthProjectMismatch sets ListBrandingForbidden to AuthProjectMismatch.
+func (s *ListBrandingForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListBrandingForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListBrandingForbidden is AuthProjectMismatch.
+func (s ListBrandingForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListBrandingForbidden returns new ListBrandingForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListBrandingForbidden(v AuthProjectMismatch) ListBrandingForbidden {
+	var s ListBrandingForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListBrandingForbidden to AuthScopeInsufficient.
@@ -54017,7 +56040,8 @@ func NewBrndPermissionDeniedListBrandingForbidden(v BrndPermissionDenied) ListBr
 	return s
 }
 
-func (*ListBrandingForbidden) listBrandingRes() {}
+func (*ListBrandingForbidden) listBrandingRes()         {}
+func (*ListBrandingForbidden) listPlatformBrandingRes() {}
 
 // ListBrandingNotFound represents sum type.
 type ListBrandingNotFound struct {
@@ -54060,7 +56084,8 @@ func NewBrndNotFoundListBrandingNotFound(v BrndNotFound) ListBrandingNotFound {
 	return s
 }
 
-func (*ListBrandingNotFound) listBrandingRes() {}
+func (*ListBrandingNotFound) listBrandingRes()         {}
+func (*ListBrandingNotFound) listPlatformBrandingRes() {}
 
 // A page of the project's branding revisions, newest first.
 // Ref: #
@@ -54091,12 +56116,14 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListBrandingResponse) listBrandingRes() {}
+func (*ListBrandingResponse) listBrandingRes()         {}
+func (*ListBrandingResponse) listPlatformBrandingRes() {}
 
 // ListDeploymentVariablesForbidden represents sum type.
 type ListDeploymentVariablesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListDeploymentVariablesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 	VarPermissionDenied   VarPermissionDenied
@@ -54107,10 +56134,16 @@ type ListDeploymentVariablesForbiddenType string
 
 // Possible values for ListDeploymentVariablesForbiddenType.
 const (
+	AuthProjectMismatchListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListDeploymentVariablesForbidden ListDeploymentVariablesForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "dep.permission_denied"
 	VarPermissionDeniedListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListDeploymentVariablesForbidden is AuthProjectMismatch.
+func (s ListDeploymentVariablesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListDeploymentVariablesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListDeploymentVariablesForbidden is AuthScopeInsufficient.
 func (s ListDeploymentVariablesForbidden) IsAuthScopeInsufficient() bool {
@@ -54125,6 +56158,27 @@ func (s ListDeploymentVariablesForbidden) IsDepPermissionDenied() bool {
 // IsVarPermissionDenied reports whether ListDeploymentVariablesForbidden is VarPermissionDenied.
 func (s ListDeploymentVariablesForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedListDeploymentVariablesForbidden
+}
+
+// SetAuthProjectMismatch sets ListDeploymentVariablesForbidden to AuthProjectMismatch.
+func (s *ListDeploymentVariablesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListDeploymentVariablesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListDeploymentVariablesForbidden is AuthProjectMismatch.
+func (s ListDeploymentVariablesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListDeploymentVariablesForbidden returns new ListDeploymentVariablesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListDeploymentVariablesForbidden(v AuthProjectMismatch) ListDeploymentVariablesForbidden {
+	var s ListDeploymentVariablesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListDeploymentVariablesForbidden to AuthScopeInsufficient.
@@ -54190,7 +56244,8 @@ func NewVarPermissionDeniedListDeploymentVariablesForbidden(v VarPermissionDenie
 	return s
 }
 
-func (*ListDeploymentVariablesForbidden) listDeploymentVariablesRes() {}
+func (*ListDeploymentVariablesForbidden) listDeploymentVariablesRes()         {}
+func (*ListDeploymentVariablesForbidden) listPlatformDeploymentVariablesRes() {}
 
 // ListDeploymentVariablesNotFound represents sum type.
 type ListDeploymentVariablesNotFound struct {
@@ -54261,12 +56316,14 @@ func NewVarNotFoundListDeploymentVariablesNotFound(v VarNotFound) ListDeployment
 	return s
 }
 
-func (*ListDeploymentVariablesNotFound) listDeploymentVariablesRes() {}
+func (*ListDeploymentVariablesNotFound) listDeploymentVariablesRes()         {}
+func (*ListDeploymentVariablesNotFound) listPlatformDeploymentVariablesRes() {}
 
 // ListDeploymentsForbidden represents sum type.
 type ListDeploymentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListDeploymentsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -54276,9 +56333,15 @@ type ListDeploymentsForbiddenType string
 
 // Possible values for ListDeploymentsForbiddenType.
 const (
+	AuthProjectMismatchListDeploymentsForbidden   ListDeploymentsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListDeploymentsForbidden ListDeploymentsForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedListDeploymentsForbidden   ListDeploymentsForbiddenType = "dep.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListDeploymentsForbidden is AuthProjectMismatch.
+func (s ListDeploymentsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListDeploymentsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListDeploymentsForbidden is AuthScopeInsufficient.
 func (s ListDeploymentsForbidden) IsAuthScopeInsufficient() bool {
@@ -54288,6 +56351,27 @@ func (s ListDeploymentsForbidden) IsAuthScopeInsufficient() bool {
 // IsDepPermissionDenied reports whether ListDeploymentsForbidden is DepPermissionDenied.
 func (s ListDeploymentsForbidden) IsDepPermissionDenied() bool {
 	return s.Type == DepPermissionDeniedListDeploymentsForbidden
+}
+
+// SetAuthProjectMismatch sets ListDeploymentsForbidden to AuthProjectMismatch.
+func (s *ListDeploymentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListDeploymentsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListDeploymentsForbidden is AuthProjectMismatch.
+func (s ListDeploymentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListDeploymentsForbidden returns new ListDeploymentsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListDeploymentsForbidden(v AuthProjectMismatch) ListDeploymentsForbidden {
+	var s ListDeploymentsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListDeploymentsForbidden to AuthScopeInsufficient.
@@ -54332,7 +56416,8 @@ func NewDepPermissionDeniedListDeploymentsForbidden(v DepPermissionDenied) ListD
 	return s
 }
 
-func (*ListDeploymentsForbidden) listDeploymentsRes() {}
+func (*ListDeploymentsForbidden) listDeploymentsRes()         {}
+func (*ListDeploymentsForbidden) listPlatformDeploymentsRes() {}
 
 // ListDeploymentsNotFound represents sum type.
 type ListDeploymentsNotFound struct {
@@ -54375,7 +56460,8 @@ func NewDepNotFoundListDeploymentsNotFound(v DepNotFound) ListDeploymentsNotFoun
 	return s
 }
 
-func (*ListDeploymentsNotFound) listDeploymentsRes() {}
+func (*ListDeploymentsNotFound) listDeploymentsRes()         {}
+func (*ListDeploymentsNotFound) listPlatformDeploymentsRes() {}
 
 // One page of deployments, ordered as the operation describes.
 // Ref: #
@@ -54406,7 +56492,8 @@ func (s *ListDeploymentsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListDeploymentsResponse) listDeploymentsRes() {}
+func (*ListDeploymentsResponse) listDeploymentsRes()         {}
+func (*ListDeploymentsResponse) listPlatformDeploymentsRes() {}
 
 // ListEventsBadRequest represents sum type.
 type ListEventsBadRequest struct {
@@ -54473,7 +56560,8 @@ func NewReqInvalidListEventsBadRequest(v ReqInvalid) ListEventsBadRequest {
 	return s
 }
 
-func (*ListEventsBadRequest) listEventsRes() {}
+func (*ListEventsBadRequest) listEventsRes()         {}
+func (*ListEventsBadRequest) listPlatformEventsRes() {}
 
 type ListEventsCategoryItem string
 
@@ -54562,6 +56650,7 @@ func (s *ListEventsCategoryItem) UnmarshalText(data []byte) error {
 type ListEventsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListEventsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	EvtPermissionDenied   EvtPermissionDenied
 }
@@ -54571,9 +56660,15 @@ type ListEventsForbiddenType string
 
 // Possible values for ListEventsForbiddenType.
 const (
+	AuthProjectMismatchListEventsForbidden   ListEventsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListEventsForbidden ListEventsForbiddenType = "auth.scope_insufficient"
 	EvtPermissionDeniedListEventsForbidden   ListEventsForbiddenType = "evt.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListEventsForbidden is AuthProjectMismatch.
+func (s ListEventsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListEventsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListEventsForbidden is AuthScopeInsufficient.
 func (s ListEventsForbidden) IsAuthScopeInsufficient() bool {
@@ -54583,6 +56678,27 @@ func (s ListEventsForbidden) IsAuthScopeInsufficient() bool {
 // IsEvtPermissionDenied reports whether ListEventsForbidden is EvtPermissionDenied.
 func (s ListEventsForbidden) IsEvtPermissionDenied() bool {
 	return s.Type == EvtPermissionDeniedListEventsForbidden
+}
+
+// SetAuthProjectMismatch sets ListEventsForbidden to AuthProjectMismatch.
+func (s *ListEventsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListEventsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListEventsForbidden is AuthProjectMismatch.
+func (s ListEventsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListEventsForbidden returns new ListEventsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListEventsForbidden(v AuthProjectMismatch) ListEventsForbidden {
+	var s ListEventsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListEventsForbidden to AuthScopeInsufficient.
@@ -54627,7 +56743,8 @@ func NewEvtPermissionDeniedListEventsForbidden(v EvtPermissionDenied) ListEvents
 	return s
 }
 
-func (*ListEventsForbidden) listEventsRes() {}
+func (*ListEventsForbidden) listEventsRes()         {}
+func (*ListEventsForbidden) listPlatformEventsRes() {}
 
 // ListEventsNotFound represents sum type.
 type ListEventsNotFound struct {
@@ -54668,7 +56785,8 @@ func NewEvtNotFoundListEventsNotFound(v EvtNotFound) ListEventsNotFound {
 	return s
 }
 
-func (*ListEventsNotFound) listEventsRes() {}
+func (*ListEventsNotFound) listEventsRes()         {}
+func (*ListEventsNotFound) listPlatformEventsRes() {}
 
 type ListEventsOrder string
 
@@ -54743,7 +56861,8 @@ func (s *ListEventsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListEventsResponse) listEventsRes() {}
+func (*ListEventsResponse) listEventsRes()         {}
+func (*ListEventsResponse) listPlatformEventsRes() {}
 
 type ListEventsStatusClassItem string
 
@@ -54904,12 +57023,14 @@ func NewReqInvalidListFlowDefinitionsBadRequest(v ReqInvalid) ListFlowDefinition
 	return s
 }
 
-func (*ListFlowDefinitionsBadRequest) listFlowDefinitionsRes() {}
+func (*ListFlowDefinitionsBadRequest) listFlowDefinitionsRes()         {}
+func (*ListFlowDefinitionsBadRequest) listPlatformFlowDefinitionsRes() {}
 
 // ListFlowDefinitionsForbidden represents sum type.
 type ListFlowDefinitionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    ListFlowDefinitionsForbiddenType
+	AuthProjectMismatch     AuthProjectMismatch
 	AuthScopeInsufficient   AuthScopeInsufficient
 	FlowdefPermissionDenied FlowdefPermissionDenied
 	SchPermissionDenied     SchPermissionDenied
@@ -54920,10 +57041,16 @@ type ListFlowDefinitionsForbiddenType string
 
 // Possible values for ListFlowDefinitionsForbiddenType.
 const (
+	AuthProjectMismatchListFlowDefinitionsForbidden     ListFlowDefinitionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListFlowDefinitionsForbidden   ListFlowDefinitionsForbiddenType = "auth.scope_insufficient"
 	FlowdefPermissionDeniedListFlowDefinitionsForbidden ListFlowDefinitionsForbiddenType = "flowdef.permission_denied"
 	SchPermissionDeniedListFlowDefinitionsForbidden     ListFlowDefinitionsForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListFlowDefinitionsForbidden is AuthProjectMismatch.
+func (s ListFlowDefinitionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListFlowDefinitionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListFlowDefinitionsForbidden is AuthScopeInsufficient.
 func (s ListFlowDefinitionsForbidden) IsAuthScopeInsufficient() bool {
@@ -54938,6 +57065,27 @@ func (s ListFlowDefinitionsForbidden) IsFlowdefPermissionDenied() bool {
 // IsSchPermissionDenied reports whether ListFlowDefinitionsForbidden is SchPermissionDenied.
 func (s ListFlowDefinitionsForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedListFlowDefinitionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListFlowDefinitionsForbidden to AuthProjectMismatch.
+func (s *ListFlowDefinitionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListFlowDefinitionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListFlowDefinitionsForbidden is AuthProjectMismatch.
+func (s ListFlowDefinitionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListFlowDefinitionsForbidden returns new ListFlowDefinitionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListFlowDefinitionsForbidden(v AuthProjectMismatch) ListFlowDefinitionsForbidden {
+	var s ListFlowDefinitionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListFlowDefinitionsForbidden to AuthScopeInsufficient.
@@ -55003,7 +57151,8 @@ func NewSchPermissionDeniedListFlowDefinitionsForbidden(v SchPermissionDenied) L
 	return s
 }
 
-func (*ListFlowDefinitionsForbidden) listFlowDefinitionsRes() {}
+func (*ListFlowDefinitionsForbidden) listFlowDefinitionsRes()         {}
+func (*ListFlowDefinitionsForbidden) listPlatformFlowDefinitionsRes() {}
 
 // ListFlowDefinitionsNotFound represents sum type.
 type ListFlowDefinitionsNotFound struct {
@@ -55074,7 +57223,8 @@ func NewSchNotFoundListFlowDefinitionsNotFound(v SchNotFound) ListFlowDefinition
 	return s
 }
 
-func (*ListFlowDefinitionsNotFound) listFlowDefinitionsRes() {}
+func (*ListFlowDefinitionsNotFound) listFlowDefinitionsRes()         {}
+func (*ListFlowDefinitionsNotFound) listPlatformFlowDefinitionsRes() {}
 
 type ListFlowDefinitionsPurpose string
 
@@ -55190,6 +57340,7 @@ func (s *ListFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
 type ListIdpRevisionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListIdpRevisionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -55199,9 +57350,15 @@ type ListIdpRevisionsForbiddenType string
 
 // Possible values for ListIdpRevisionsForbiddenType.
 const (
+	AuthProjectMismatchListIdpRevisionsForbidden   ListIdpRevisionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListIdpRevisionsForbidden ListIdpRevisionsForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedListIdpRevisionsForbidden   ListIdpRevisionsForbiddenType = "idp.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListIdpRevisionsForbidden is AuthProjectMismatch.
+func (s ListIdpRevisionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListIdpRevisionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListIdpRevisionsForbidden is AuthScopeInsufficient.
 func (s ListIdpRevisionsForbidden) IsAuthScopeInsufficient() bool {
@@ -55211,6 +57368,27 @@ func (s ListIdpRevisionsForbidden) IsAuthScopeInsufficient() bool {
 // IsIdpPermissionDenied reports whether ListIdpRevisionsForbidden is IdpPermissionDenied.
 func (s ListIdpRevisionsForbidden) IsIdpPermissionDenied() bool {
 	return s.Type == IdpPermissionDeniedListIdpRevisionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListIdpRevisionsForbidden to AuthProjectMismatch.
+func (s *ListIdpRevisionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListIdpRevisionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListIdpRevisionsForbidden is AuthProjectMismatch.
+func (s ListIdpRevisionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListIdpRevisionsForbidden returns new ListIdpRevisionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListIdpRevisionsForbidden(v AuthProjectMismatch) ListIdpRevisionsForbidden {
+	var s ListIdpRevisionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListIdpRevisionsForbidden to AuthScopeInsufficient.
@@ -55255,7 +57433,8 @@ func NewIdpPermissionDeniedListIdpRevisionsForbidden(v IdpPermissionDenied) List
 	return s
 }
 
-func (*ListIdpRevisionsForbidden) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsForbidden) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsForbidden) listPlatformIdpRevisionsRes() {}
 
 // ListIdpRevisionsNotFound represents sum type.
 type ListIdpRevisionsNotFound struct {
@@ -55298,7 +57477,8 @@ func NewIdpNotFoundListIdpRevisionsNotFound(v IdpNotFound) ListIdpRevisionsNotFo
 	return s
 }
 
-func (*ListIdpRevisionsNotFound) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsNotFound) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsNotFound) listPlatformIdpRevisionsRes() {}
 
 // Paginated list of the revisions of one identity provider, newest first.
 // Ref: #
@@ -55329,12 +57509,14 @@ func (s *ListIdpRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListIdpRevisionsResponse) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsResponse) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsResponse) listPlatformIdpRevisionsRes() {}
 
 // ListInvitationsForbidden represents sum type.
 type ListInvitationsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListInvitationsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	InvPermissionDenied   InvPermissionDenied
 }
@@ -55344,9 +57526,15 @@ type ListInvitationsForbiddenType string
 
 // Possible values for ListInvitationsForbiddenType.
 const (
+	AuthProjectMismatchListInvitationsForbidden   ListInvitationsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListInvitationsForbidden ListInvitationsForbiddenType = "auth.scope_insufficient"
 	InvPermissionDeniedListInvitationsForbidden   ListInvitationsForbiddenType = "inv.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListInvitationsForbidden is AuthProjectMismatch.
+func (s ListInvitationsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListInvitationsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListInvitationsForbidden is AuthScopeInsufficient.
 func (s ListInvitationsForbidden) IsAuthScopeInsufficient() bool {
@@ -55356,6 +57544,27 @@ func (s ListInvitationsForbidden) IsAuthScopeInsufficient() bool {
 // IsInvPermissionDenied reports whether ListInvitationsForbidden is InvPermissionDenied.
 func (s ListInvitationsForbidden) IsInvPermissionDenied() bool {
 	return s.Type == InvPermissionDeniedListInvitationsForbidden
+}
+
+// SetAuthProjectMismatch sets ListInvitationsForbidden to AuthProjectMismatch.
+func (s *ListInvitationsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListInvitationsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListInvitationsForbidden is AuthProjectMismatch.
+func (s ListInvitationsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListInvitationsForbidden returns new ListInvitationsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListInvitationsForbidden(v AuthProjectMismatch) ListInvitationsForbidden {
+	var s ListInvitationsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListInvitationsForbidden to AuthScopeInsufficient.
@@ -55400,7 +57609,8 @@ func NewInvPermissionDeniedListInvitationsForbidden(v InvPermissionDenied) ListI
 	return s
 }
 
-func (*ListInvitationsForbidden) listInvitationsRes() {}
+func (*ListInvitationsForbidden) listInvitationsRes()         {}
+func (*ListInvitationsForbidden) listPlatformInvitationsRes() {}
 
 // ListInvitationsNotFound represents sum type.
 type ListInvitationsNotFound struct {
@@ -55443,7 +57653,8 @@ func NewInvNotFoundListInvitationsNotFound(v InvNotFound) ListInvitationsNotFoun
 	return s
 }
 
-func (*ListInvitationsNotFound) listInvitationsRes() {}
+func (*ListInvitationsNotFound) listInvitationsRes()         {}
+func (*ListInvitationsNotFound) listPlatformInvitationsRes() {}
 
 // A page of a project's invitations, newest first.
 // Ref: #
@@ -55474,7 +57685,8 @@ func (s *ListInvitationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListInvitationsResponse) listInvitationsRes() {}
+func (*ListInvitationsResponse) listInvitationsRes()         {}
+func (*ListInvitationsResponse) listPlatformInvitationsRes() {}
 
 type ListInvitationsType string
 
@@ -55521,6 +57733,7 @@ func (s *ListInvitationsType) UnmarshalText(data []byte) error {
 type ListMyConsentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMyConsentsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -55530,9 +57743,15 @@ type ListMyConsentsForbiddenType string
 
 // Possible values for ListMyConsentsForbiddenType.
 const (
+	AuthProjectMismatchListMyConsentsForbidden   ListMyConsentsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMyConsentsForbidden ListMyConsentsForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMyConsentsForbidden   ListMyConsentsForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMyConsentsForbidden is AuthProjectMismatch.
+func (s ListMyConsentsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMyConsentsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMyConsentsForbidden is AuthScopeInsufficient.
 func (s ListMyConsentsForbidden) IsAuthScopeInsufficient() bool {
@@ -55542,6 +57761,27 @@ func (s ListMyConsentsForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMyConsentsForbidden is SessProjectMismatch.
 func (s ListMyConsentsForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMyConsentsForbidden
+}
+
+// SetAuthProjectMismatch sets ListMyConsentsForbidden to AuthProjectMismatch.
+func (s *ListMyConsentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMyConsentsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMyConsentsForbidden is AuthProjectMismatch.
+func (s ListMyConsentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMyConsentsForbidden returns new ListMyConsentsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMyConsentsForbidden(v AuthProjectMismatch) ListMyConsentsForbidden {
+	var s ListMyConsentsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMyConsentsForbidden to AuthScopeInsufficient.
@@ -55586,7 +57826,8 @@ func NewSessProjectMismatchListMyConsentsForbidden(v SessProjectMismatch) ListMy
 	return s
 }
 
-func (*ListMyConsentsForbidden) listMyConsentsRes() {}
+func (*ListMyConsentsForbidden) listMyConsentsRes()         {}
+func (*ListMyConsentsForbidden) listMyPlatformConsentsRes() {}
 
 // The signed-in user's consents.
 // Ref: #
@@ -55643,12 +57884,14 @@ func (s *ListMyConsentsResponseHeaders) SetResponse(val ListMyConsentsResponse) 
 	s.Response = val
 }
 
-func (*ListMyConsentsResponseHeaders) listMyConsentsRes() {}
+func (*ListMyConsentsResponseHeaders) listMyConsentsRes()         {}
+func (*ListMyConsentsResponseHeaders) listMyPlatformConsentsRes() {}
 
 // ListMyIdentityLinksForbidden represents sum type.
 type ListMyIdentityLinksForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMyIdentityLinksForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -55658,9 +57901,15 @@ type ListMyIdentityLinksForbiddenType string
 
 // Possible values for ListMyIdentityLinksForbiddenType.
 const (
+	AuthProjectMismatchListMyIdentityLinksForbidden   ListMyIdentityLinksForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMyIdentityLinksForbidden ListMyIdentityLinksForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMyIdentityLinksForbidden   ListMyIdentityLinksForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMyIdentityLinksForbidden is AuthProjectMismatch.
+func (s ListMyIdentityLinksForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMyIdentityLinksForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMyIdentityLinksForbidden is AuthScopeInsufficient.
 func (s ListMyIdentityLinksForbidden) IsAuthScopeInsufficient() bool {
@@ -55670,6 +57919,27 @@ func (s ListMyIdentityLinksForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMyIdentityLinksForbidden is SessProjectMismatch.
 func (s ListMyIdentityLinksForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMyIdentityLinksForbidden
+}
+
+// SetAuthProjectMismatch sets ListMyIdentityLinksForbidden to AuthProjectMismatch.
+func (s *ListMyIdentityLinksForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMyIdentityLinksForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMyIdentityLinksForbidden is AuthProjectMismatch.
+func (s ListMyIdentityLinksForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMyIdentityLinksForbidden returns new ListMyIdentityLinksForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMyIdentityLinksForbidden(v AuthProjectMismatch) ListMyIdentityLinksForbidden {
+	var s ListMyIdentityLinksForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMyIdentityLinksForbidden to AuthScopeInsufficient.
@@ -55714,7 +57984,8 @@ func NewSessProjectMismatchListMyIdentityLinksForbidden(v SessProjectMismatch) L
 	return s
 }
 
-func (*ListMyIdentityLinksForbidden) listMyIdentityLinksRes() {}
+func (*ListMyIdentityLinksForbidden) listMyIdentityLinksRes()         {}
+func (*ListMyIdentityLinksForbidden) listMyPlatformIdentityLinksRes() {}
 
 // ListMyIdentityLinksNotFound represents sum type.
 type ListMyIdentityLinksNotFound struct {
@@ -55757,12 +58028,14 @@ func NewUserNotFoundListMyIdentityLinksNotFound(v UserNotFound) ListMyIdentityLi
 	return s
 }
 
-func (*ListMyIdentityLinksNotFound) listMyIdentityLinksRes() {}
+func (*ListMyIdentityLinksNotFound) listMyIdentityLinksRes()         {}
+func (*ListMyIdentityLinksNotFound) listMyPlatformIdentityLinksRes() {}
 
 // ListMyPasskeysForbidden represents sum type.
 type ListMyPasskeysForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMyPasskeysForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -55772,9 +58045,15 @@ type ListMyPasskeysForbiddenType string
 
 // Possible values for ListMyPasskeysForbiddenType.
 const (
+	AuthProjectMismatchListMyPasskeysForbidden   ListMyPasskeysForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMyPasskeysForbidden ListMyPasskeysForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMyPasskeysForbidden   ListMyPasskeysForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMyPasskeysForbidden is AuthProjectMismatch.
+func (s ListMyPasskeysForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMyPasskeysForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMyPasskeysForbidden is AuthScopeInsufficient.
 func (s ListMyPasskeysForbidden) IsAuthScopeInsufficient() bool {
@@ -55784,6 +58063,27 @@ func (s ListMyPasskeysForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMyPasskeysForbidden is SessProjectMismatch.
 func (s ListMyPasskeysForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMyPasskeysForbidden
+}
+
+// SetAuthProjectMismatch sets ListMyPasskeysForbidden to AuthProjectMismatch.
+func (s *ListMyPasskeysForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMyPasskeysForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMyPasskeysForbidden is AuthProjectMismatch.
+func (s ListMyPasskeysForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMyPasskeysForbidden returns new ListMyPasskeysForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMyPasskeysForbidden(v AuthProjectMismatch) ListMyPasskeysForbidden {
+	var s ListMyPasskeysForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMyPasskeysForbidden to AuthScopeInsufficient.
@@ -55828,7 +58128,8 @@ func NewSessProjectMismatchListMyPasskeysForbidden(v SessProjectMismatch) ListMy
 	return s
 }
 
-func (*ListMyPasskeysForbidden) listMyPasskeysRes() {}
+func (*ListMyPasskeysForbidden) listMyPasskeysRes()         {}
+func (*ListMyPasskeysForbidden) listMyPlatformPasskeysRes() {}
 
 // ListMyPasskeysNotFound represents sum type.
 type ListMyPasskeysNotFound struct {
@@ -55871,7 +58172,8 @@ func NewUserNotFoundListMyPasskeysNotFound(v UserNotFound) ListMyPasskeysNotFoun
 	return s
 }
 
-func (*ListMyPasskeysNotFound) listMyPasskeysRes() {}
+func (*ListMyPasskeysNotFound) listMyPasskeysRes()         {}
+func (*ListMyPasskeysNotFound) listMyPlatformPasskeysRes() {}
 
 // ListMyPersonalAccessTokensForbidden represents sum type.
 type ListMyPersonalAccessTokensForbidden struct {
@@ -56169,12 +58471,14 @@ func NewReqInvalidListMySessionsBadRequest(v ReqInvalid) ListMySessionsBadReques
 	return s
 }
 
-func (*ListMySessionsBadRequest) listMySessionsRes() {}
+func (*ListMySessionsBadRequest) listMyPlatformSessionsRes() {}
+func (*ListMySessionsBadRequest) listMySessionsRes()         {}
 
 // ListMySessionsForbidden represents sum type.
 type ListMySessionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMySessionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -56184,9 +58488,15 @@ type ListMySessionsForbiddenType string
 
 // Possible values for ListMySessionsForbiddenType.
 const (
+	AuthProjectMismatchListMySessionsForbidden   ListMySessionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMySessionsForbidden ListMySessionsForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMySessionsForbidden   ListMySessionsForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMySessionsForbidden is AuthProjectMismatch.
+func (s ListMySessionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMySessionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMySessionsForbidden is AuthScopeInsufficient.
 func (s ListMySessionsForbidden) IsAuthScopeInsufficient() bool {
@@ -56196,6 +58506,27 @@ func (s ListMySessionsForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMySessionsForbidden is SessProjectMismatch.
 func (s ListMySessionsForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMySessionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListMySessionsForbidden to AuthProjectMismatch.
+func (s *ListMySessionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMySessionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMySessionsForbidden is AuthProjectMismatch.
+func (s ListMySessionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMySessionsForbidden returns new ListMySessionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMySessionsForbidden(v AuthProjectMismatch) ListMySessionsForbidden {
+	var s ListMySessionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMySessionsForbidden to AuthScopeInsufficient.
@@ -56240,12 +58571,14 @@ func NewSessProjectMismatchListMySessionsForbidden(v SessProjectMismatch) ListMy
 	return s
 }
 
-func (*ListMySessionsForbidden) listMySessionsRes() {}
+func (*ListMySessionsForbidden) listMyPlatformSessionsRes() {}
+func (*ListMySessionsForbidden) listMySessionsRes()         {}
 
 // ListMyTeamsForbidden represents sum type.
 type ListMyTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListMyTeamsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 }
@@ -56255,9 +58588,15 @@ type ListMyTeamsForbiddenType string
 
 // Possible values for ListMyTeamsForbiddenType.
 const (
+	AuthProjectMismatchListMyTeamsForbidden   ListMyTeamsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListMyTeamsForbidden ListMyTeamsForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchListMyTeamsForbidden   ListMyTeamsForbiddenType = "sess.project_mismatch"
 )
+
+// IsAuthProjectMismatch reports whether ListMyTeamsForbidden is AuthProjectMismatch.
+func (s ListMyTeamsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListMyTeamsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListMyTeamsForbidden is AuthScopeInsufficient.
 func (s ListMyTeamsForbidden) IsAuthScopeInsufficient() bool {
@@ -56267,6 +58606,27 @@ func (s ListMyTeamsForbidden) IsAuthScopeInsufficient() bool {
 // IsSessProjectMismatch reports whether ListMyTeamsForbidden is SessProjectMismatch.
 func (s ListMyTeamsForbidden) IsSessProjectMismatch() bool {
 	return s.Type == SessProjectMismatchListMyTeamsForbidden
+}
+
+// SetAuthProjectMismatch sets ListMyTeamsForbidden to AuthProjectMismatch.
+func (s *ListMyTeamsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListMyTeamsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListMyTeamsForbidden is AuthProjectMismatch.
+func (s ListMyTeamsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListMyTeamsForbidden returns new ListMyTeamsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListMyTeamsForbidden(v AuthProjectMismatch) ListMyTeamsForbidden {
+	var s ListMyTeamsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListMyTeamsForbidden to AuthScopeInsufficient.
@@ -56311,7 +58671,8 @@ func NewSessProjectMismatchListMyTeamsForbidden(v SessProjectMismatch) ListMyTea
 	return s
 }
 
-func (*ListMyTeamsForbidden) listMyTeamsRes() {}
+func (*ListMyTeamsForbidden) listMyPlatformTeamsRes() {}
+func (*ListMyTeamsForbidden) listMyTeamsRes()         {}
 
 // ListMyTeamsNotFound represents sum type.
 type ListMyTeamsNotFound struct {
@@ -56352,7 +58713,8 @@ func NewUserNotFoundListMyTeamsNotFound(v UserNotFound) ListMyTeamsNotFound {
 	return s
 }
 
-func (*ListMyTeamsNotFound) listMyTeamsRes() {}
+func (*ListMyTeamsNotFound) listMyPlatformTeamsRes() {}
+func (*ListMyTeamsNotFound) listMyTeamsRes()         {}
 
 // A page of the caller's personal access tokens, newest first, expired ones included.
 // Ref: #
@@ -56411,10 +58773,471 @@ func (s *ListPersonalAccessTokensResponseHeaders) SetResponse(val ListPersonalAc
 
 func (*ListPersonalAccessTokensResponseHeaders) listMyPersonalAccessTokensRes() {}
 
+type ListPlatformEventsCategoryItem string
+
+const (
+	ListPlatformEventsCategoryItemRequest ListPlatformEventsCategoryItem = "request"
+	ListPlatformEventsCategoryItemAuth    ListPlatformEventsCategoryItem = "auth"
+	ListPlatformEventsCategoryItemSession ListPlatformEventsCategoryItem = "session"
+	ListPlatformEventsCategoryItemAdmin   ListPlatformEventsCategoryItem = "admin"
+	ListPlatformEventsCategoryItemEntity  ListPlatformEventsCategoryItem = "entity"
+	ListPlatformEventsCategoryItemSignal  ListPlatformEventsCategoryItem = "signal"
+	ListPlatformEventsCategoryItemPolicy  ListPlatformEventsCategoryItem = "policy"
+	ListPlatformEventsCategoryItemAuthz   ListPlatformEventsCategoryItem = "authz"
+)
+
+// AllValues returns all ListPlatformEventsCategoryItem values.
+func (ListPlatformEventsCategoryItem) AllValues() []ListPlatformEventsCategoryItem {
+	return []ListPlatformEventsCategoryItem{
+		ListPlatformEventsCategoryItemRequest,
+		ListPlatformEventsCategoryItemAuth,
+		ListPlatformEventsCategoryItemSession,
+		ListPlatformEventsCategoryItemAdmin,
+		ListPlatformEventsCategoryItemEntity,
+		ListPlatformEventsCategoryItemSignal,
+		ListPlatformEventsCategoryItemPolicy,
+		ListPlatformEventsCategoryItemAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsCategoryItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsCategoryItemRequest:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAuth:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemSession:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAdmin:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemEntity:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemSignal:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemPolicy:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsCategoryItem) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsCategoryItem(data) {
+	case ListPlatformEventsCategoryItemRequest:
+		*s = ListPlatformEventsCategoryItemRequest
+		return nil
+	case ListPlatformEventsCategoryItemAuth:
+		*s = ListPlatformEventsCategoryItemAuth
+		return nil
+	case ListPlatformEventsCategoryItemSession:
+		*s = ListPlatformEventsCategoryItemSession
+		return nil
+	case ListPlatformEventsCategoryItemAdmin:
+		*s = ListPlatformEventsCategoryItemAdmin
+		return nil
+	case ListPlatformEventsCategoryItemEntity:
+		*s = ListPlatformEventsCategoryItemEntity
+		return nil
+	case ListPlatformEventsCategoryItemSignal:
+		*s = ListPlatformEventsCategoryItemSignal
+		return nil
+	case ListPlatformEventsCategoryItemPolicy:
+		*s = ListPlatformEventsCategoryItemPolicy
+		return nil
+	case ListPlatformEventsCategoryItemAuthz:
+		*s = ListPlatformEventsCategoryItemAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsOrder string
+
+const (
+	ListPlatformEventsOrderAsc  ListPlatformEventsOrder = "asc"
+	ListPlatformEventsOrderDesc ListPlatformEventsOrder = "desc"
+)
+
+// AllValues returns all ListPlatformEventsOrder values.
+func (ListPlatformEventsOrder) AllValues() []ListPlatformEventsOrder {
+	return []ListPlatformEventsOrder{
+		ListPlatformEventsOrderAsc,
+		ListPlatformEventsOrderDesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsOrder) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsOrderAsc:
+		return []byte(s), nil
+	case ListPlatformEventsOrderDesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsOrder) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsOrder(data) {
+	case ListPlatformEventsOrderAsc:
+		*s = ListPlatformEventsOrderAsc
+		return nil
+	case ListPlatformEventsOrderDesc:
+		*s = ListPlatformEventsOrderDesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsStatusClassItem string
+
+const (
+	ListPlatformEventsStatusClassItem1xx ListPlatformEventsStatusClassItem = "1xx"
+	ListPlatformEventsStatusClassItem2xx ListPlatformEventsStatusClassItem = "2xx"
+	ListPlatformEventsStatusClassItem3xx ListPlatformEventsStatusClassItem = "3xx"
+	ListPlatformEventsStatusClassItem4xx ListPlatformEventsStatusClassItem = "4xx"
+	ListPlatformEventsStatusClassItem5xx ListPlatformEventsStatusClassItem = "5xx"
+)
+
+// AllValues returns all ListPlatformEventsStatusClassItem values.
+func (ListPlatformEventsStatusClassItem) AllValues() []ListPlatformEventsStatusClassItem {
+	return []ListPlatformEventsStatusClassItem{
+		ListPlatformEventsStatusClassItem1xx,
+		ListPlatformEventsStatusClassItem2xx,
+		ListPlatformEventsStatusClassItem3xx,
+		ListPlatformEventsStatusClassItem4xx,
+		ListPlatformEventsStatusClassItem5xx,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsStatusClassItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsStatusClassItem1xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem2xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem3xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem4xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem5xx:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsStatusClassItem) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsStatusClassItem(data) {
+	case ListPlatformEventsStatusClassItem1xx:
+		*s = ListPlatformEventsStatusClassItem1xx
+		return nil
+	case ListPlatformEventsStatusClassItem2xx:
+		*s = ListPlatformEventsStatusClassItem2xx
+		return nil
+	case ListPlatformEventsStatusClassItem3xx:
+		*s = ListPlatformEventsStatusClassItem3xx
+		return nil
+	case ListPlatformEventsStatusClassItem4xx:
+		*s = ListPlatformEventsStatusClassItem4xx
+		return nil
+	case ListPlatformEventsStatusClassItem5xx:
+		*s = ListPlatformEventsStatusClassItem5xx
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformFlowDefinitionsPurpose string
+
+const (
+	ListPlatformFlowDefinitionsPurposeLogin       ListPlatformFlowDefinitionsPurpose = "login"
+	ListPlatformFlowDefinitionsPurposeRegister    ListPlatformFlowDefinitionsPurpose = "register"
+	ListPlatformFlowDefinitionsPurposeRecovery    ListPlatformFlowDefinitionsPurpose = "recovery"
+	ListPlatformFlowDefinitionsPurposeProfiling   ListPlatformFlowDefinitionsPurpose = "profiling"
+	ListPlatformFlowDefinitionsPurposeReauth      ListPlatformFlowDefinitionsPurpose = "reauth"
+	ListPlatformFlowDefinitionsPurposeLinkAccount ListPlatformFlowDefinitionsPurpose = "link_account"
+)
+
+// AllValues returns all ListPlatformFlowDefinitionsPurpose values.
+func (ListPlatformFlowDefinitionsPurpose) AllValues() []ListPlatformFlowDefinitionsPurpose {
+	return []ListPlatformFlowDefinitionsPurpose{
+		ListPlatformFlowDefinitionsPurposeLogin,
+		ListPlatformFlowDefinitionsPurposeRegister,
+		ListPlatformFlowDefinitionsPurposeRecovery,
+		ListPlatformFlowDefinitionsPurposeProfiling,
+		ListPlatformFlowDefinitionsPurposeReauth,
+		ListPlatformFlowDefinitionsPurposeLinkAccount,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformFlowDefinitionsPurposeLogin:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeRegister:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeRecovery:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeProfiling:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeReauth:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
+	switch ListPlatformFlowDefinitionsPurpose(data) {
+	case ListPlatformFlowDefinitionsPurposeLogin:
+		*s = ListPlatformFlowDefinitionsPurposeLogin
+		return nil
+	case ListPlatformFlowDefinitionsPurposeRegister:
+		*s = ListPlatformFlowDefinitionsPurposeRegister
+		return nil
+	case ListPlatformFlowDefinitionsPurposeRecovery:
+		*s = ListPlatformFlowDefinitionsPurposeRecovery
+		return nil
+	case ListPlatformFlowDefinitionsPurposeProfiling:
+		*s = ListPlatformFlowDefinitionsPurposeProfiling
+		return nil
+	case ListPlatformFlowDefinitionsPurposeReauth:
+		*s = ListPlatformFlowDefinitionsPurposeReauth
+		return nil
+	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		*s = ListPlatformFlowDefinitionsPurposeLinkAccount
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformFlowDefinitionsRevisions string
+
+const (
+	ListPlatformFlowDefinitionsRevisionsAll    ListPlatformFlowDefinitionsRevisions = "all"
+	ListPlatformFlowDefinitionsRevisionsLatest ListPlatformFlowDefinitionsRevisions = "latest"
+)
+
+// AllValues returns all ListPlatformFlowDefinitionsRevisions values.
+func (ListPlatformFlowDefinitionsRevisions) AllValues() []ListPlatformFlowDefinitionsRevisions {
+	return []ListPlatformFlowDefinitionsRevisions{
+		ListPlatformFlowDefinitionsRevisionsAll,
+		ListPlatformFlowDefinitionsRevisionsLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformFlowDefinitionsRevisions) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformFlowDefinitionsRevisionsAll:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsRevisionsLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
+	switch ListPlatformFlowDefinitionsRevisions(data) {
+	case ListPlatformFlowDefinitionsRevisionsAll:
+		*s = ListPlatformFlowDefinitionsRevisionsAll
+		return nil
+	case ListPlatformFlowDefinitionsRevisionsLatest:
+		*s = ListPlatformFlowDefinitionsRevisionsLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformInvitationsType string
+
+const (
+	ListPlatformInvitationsTypeProjectMember ListPlatformInvitationsType = "project_member"
+	ListPlatformInvitationsTypeTeamMember    ListPlatformInvitationsType = "team_member"
+)
+
+// AllValues returns all ListPlatformInvitationsType values.
+func (ListPlatformInvitationsType) AllValues() []ListPlatformInvitationsType {
+	return []ListPlatformInvitationsType{
+		ListPlatformInvitationsTypeProjectMember,
+		ListPlatformInvitationsTypeTeamMember,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformInvitationsType) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformInvitationsTypeProjectMember:
+		return []byte(s), nil
+	case ListPlatformInvitationsTypeTeamMember:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformInvitationsType) UnmarshalText(data []byte) error {
+	switch ListPlatformInvitationsType(data) {
+	case ListPlatformInvitationsTypeProjectMember:
+		*s = ListPlatformInvitationsTypeProjectMember
+		return nil
+	case ListPlatformInvitationsTypeTeamMember:
+		*s = ListPlatformInvitationsTypeTeamMember
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformMembersRole string
+
+const (
+	ListPlatformMembersRoleViewer ListPlatformMembersRole = "viewer"
+	ListPlatformMembersRoleEditor ListPlatformMembersRole = "editor"
+	ListPlatformMembersRoleAdmin  ListPlatformMembersRole = "admin"
+)
+
+// AllValues returns all ListPlatformMembersRole values.
+func (ListPlatformMembersRole) AllValues() []ListPlatformMembersRole {
+	return []ListPlatformMembersRole{
+		ListPlatformMembersRoleViewer,
+		ListPlatformMembersRoleEditor,
+		ListPlatformMembersRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformMembersRole) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformMembersRoleViewer:
+		return []byte(s), nil
+	case ListPlatformMembersRoleEditor:
+		return []byte(s), nil
+	case ListPlatformMembersRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformMembersRole) UnmarshalText(data []byte) error {
+	switch ListPlatformMembersRole(data) {
+	case ListPlatformMembersRoleViewer:
+		*s = ListPlatformMembersRoleViewer
+		return nil
+	case ListPlatformMembersRoleEditor:
+		*s = ListPlatformMembersRoleEditor
+		return nil
+	case ListPlatformMembersRoleAdmin:
+		*s = ListPlatformMembersRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformSchemasKind string
+
+const (
+	ListPlatformSchemasKindUserSchema ListPlatformSchemasKind = "user-schema"
+)
+
+// AllValues returns all ListPlatformSchemasKind values.
+func (ListPlatformSchemasKind) AllValues() []ListPlatformSchemasKind {
+	return []ListPlatformSchemasKind{
+		ListPlatformSchemasKindUserSchema,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformSchemasKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformSchemasKindUserSchema:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformSchemasKind) UnmarshalText(data []byte) error {
+	switch ListPlatformSchemasKind(data) {
+	case ListPlatformSchemasKindUserSchema:
+		*s = ListPlatformSchemasKindUserSchema
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformSchemasRevisions string
+
+const (
+	ListPlatformSchemasRevisionsAll    ListPlatformSchemasRevisions = "all"
+	ListPlatformSchemasRevisionsLatest ListPlatformSchemasRevisions = "latest"
+)
+
+// AllValues returns all ListPlatformSchemasRevisions values.
+func (ListPlatformSchemasRevisions) AllValues() []ListPlatformSchemasRevisions {
+	return []ListPlatformSchemasRevisions{
+		ListPlatformSchemasRevisionsAll,
+		ListPlatformSchemasRevisionsLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformSchemasRevisions) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformSchemasRevisionsAll:
+		return []byte(s), nil
+	case ListPlatformSchemasRevisionsLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformSchemasRevisions) UnmarshalText(data []byte) error {
+	switch ListPlatformSchemasRevisions(data) {
+	case ListPlatformSchemasRevisionsAll:
+		*s = ListPlatformSchemasRevisionsAll
+		return nil
+	case ListPlatformSchemasRevisionsLatest:
+		*s = ListPlatformSchemasRevisionsLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // ListPoliciesForbidden represents sum type.
 type ListPoliciesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListPoliciesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -56424,9 +59247,15 @@ type ListPoliciesForbiddenType string
 
 // Possible values for ListPoliciesForbiddenType.
 const (
+	AuthProjectMismatchListPoliciesForbidden   ListPoliciesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListPoliciesForbidden ListPoliciesForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedListPoliciesForbidden   ListPoliciesForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListPoliciesForbidden is AuthProjectMismatch.
+func (s ListPoliciesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListPoliciesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListPoliciesForbidden is AuthScopeInsufficient.
 func (s ListPoliciesForbidden) IsAuthScopeInsufficient() bool {
@@ -56436,6 +59265,27 @@ func (s ListPoliciesForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether ListPoliciesForbidden is PolPermissionDenied.
 func (s ListPoliciesForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedListPoliciesForbidden
+}
+
+// SetAuthProjectMismatch sets ListPoliciesForbidden to AuthProjectMismatch.
+func (s *ListPoliciesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListPoliciesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListPoliciesForbidden is AuthProjectMismatch.
+func (s ListPoliciesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListPoliciesForbidden returns new ListPoliciesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListPoliciesForbidden(v AuthProjectMismatch) ListPoliciesForbidden {
+	var s ListPoliciesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListPoliciesForbidden to AuthScopeInsufficient.
@@ -56480,7 +59330,8 @@ func NewPolPermissionDeniedListPoliciesForbidden(v PolPermissionDenied) ListPoli
 	return s
 }
 
-func (*ListPoliciesForbidden) listPoliciesRes() {}
+func (*ListPoliciesForbidden) listPlatformPoliciesRes() {}
+func (*ListPoliciesForbidden) listPoliciesRes()         {}
 
 // ListPoliciesNotFound represents sum type.
 type ListPoliciesNotFound struct {
@@ -56521,7 +59372,8 @@ func NewPolNotFoundListPoliciesNotFound(v PolNotFound) ListPoliciesNotFound {
 	return s
 }
 
-func (*ListPoliciesNotFound) listPoliciesRes() {}
+func (*ListPoliciesNotFound) listPlatformPoliciesRes() {}
+func (*ListPoliciesNotFound) listPoliciesRes()         {}
 
 // A page of the project's policies, one per policy name, each as its newest revision.
 // Ref: #
@@ -56552,12 +59404,14 @@ func (s *ListPoliciesResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPoliciesResponse) listPoliciesRes() {}
+func (*ListPoliciesResponse) listPlatformPoliciesRes() {}
+func (*ListPoliciesResponse) listPoliciesRes()         {}
 
 // ListPolicyRevisionsForbidden represents sum type.
 type ListPolicyRevisionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListPolicyRevisionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -56567,9 +59421,15 @@ type ListPolicyRevisionsForbiddenType string
 
 // Possible values for ListPolicyRevisionsForbiddenType.
 const (
+	AuthProjectMismatchListPolicyRevisionsForbidden   ListPolicyRevisionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListPolicyRevisionsForbidden ListPolicyRevisionsForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedListPolicyRevisionsForbidden   ListPolicyRevisionsForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListPolicyRevisionsForbidden is AuthProjectMismatch.
+func (s ListPolicyRevisionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListPolicyRevisionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListPolicyRevisionsForbidden is AuthScopeInsufficient.
 func (s ListPolicyRevisionsForbidden) IsAuthScopeInsufficient() bool {
@@ -56579,6 +59439,27 @@ func (s ListPolicyRevisionsForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether ListPolicyRevisionsForbidden is PolPermissionDenied.
 func (s ListPolicyRevisionsForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedListPolicyRevisionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListPolicyRevisionsForbidden to AuthProjectMismatch.
+func (s *ListPolicyRevisionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListPolicyRevisionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListPolicyRevisionsForbidden is AuthProjectMismatch.
+func (s ListPolicyRevisionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListPolicyRevisionsForbidden returns new ListPolicyRevisionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListPolicyRevisionsForbidden(v AuthProjectMismatch) ListPolicyRevisionsForbidden {
+	var s ListPolicyRevisionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListPolicyRevisionsForbidden to AuthScopeInsufficient.
@@ -56623,7 +59504,8 @@ func NewPolPermissionDeniedListPolicyRevisionsForbidden(v PolPermissionDenied) L
 	return s
 }
 
-func (*ListPolicyRevisionsForbidden) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsForbidden) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsForbidden) listPolicyRevisionsRes()         {}
 
 // ListPolicyRevisionsNotFound represents sum type.
 type ListPolicyRevisionsNotFound struct {
@@ -56666,7 +59548,8 @@ func NewPolNotFoundListPolicyRevisionsNotFound(v PolNotFound) ListPolicyRevision
 	return s
 }
 
-func (*ListPolicyRevisionsNotFound) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsNotFound) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsNotFound) listPolicyRevisionsRes()         {}
 
 // A page of the revisions of one policy, newest first.
 // Ref: #
@@ -56697,7 +59580,8 @@ func (s *ListPolicyRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsResponse) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes()         {}
 
 // The project's live previews, newest first.
 // Ref: #
@@ -56728,7 +59612,8 @@ func (s *ListPreviewsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPreviewsResponse) listProjectPreviewsRes() {}
+func (*ListPreviewsResponse) listPlatformPreviewsRes() {}
+func (*ListPreviewsResponse) listProjectPreviewsRes()  {}
 
 // ListProjectMembersBadRequest represents sum type.
 type ListProjectMembersBadRequest struct {
@@ -56799,12 +59684,14 @@ func NewReqInvalidListProjectMembersBadRequest(v ReqInvalid) ListProjectMembersB
 	return s
 }
 
-func (*ListProjectMembersBadRequest) listProjectMembersRes() {}
+func (*ListProjectMembersBadRequest) listPlatformMembersRes() {}
+func (*ListProjectMembersBadRequest) listProjectMembersRes()  {}
 
 // ListProjectMembersForbidden represents sum type.
 type ListProjectMembersForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListProjectMembersForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjPermissionDenied  ProjPermissionDenied
 }
@@ -56814,9 +59701,15 @@ type ListProjectMembersForbiddenType string
 
 // Possible values for ListProjectMembersForbiddenType.
 const (
+	AuthProjectMismatchListProjectMembersForbidden   ListProjectMembersForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListProjectMembersForbidden ListProjectMembersForbiddenType = "auth.scope_insufficient"
 	ProjPermissionDeniedListProjectMembersForbidden  ListProjectMembersForbiddenType = "proj.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListProjectMembersForbidden is AuthProjectMismatch.
+func (s ListProjectMembersForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListProjectMembersForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListProjectMembersForbidden is AuthScopeInsufficient.
 func (s ListProjectMembersForbidden) IsAuthScopeInsufficient() bool {
@@ -56826,6 +59719,27 @@ func (s ListProjectMembersForbidden) IsAuthScopeInsufficient() bool {
 // IsProjPermissionDenied reports whether ListProjectMembersForbidden is ProjPermissionDenied.
 func (s ListProjectMembersForbidden) IsProjPermissionDenied() bool {
 	return s.Type == ProjPermissionDeniedListProjectMembersForbidden
+}
+
+// SetAuthProjectMismatch sets ListProjectMembersForbidden to AuthProjectMismatch.
+func (s *ListProjectMembersForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListProjectMembersForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListProjectMembersForbidden is AuthProjectMismatch.
+func (s ListProjectMembersForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListProjectMembersForbidden returns new ListProjectMembersForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListProjectMembersForbidden(v AuthProjectMismatch) ListProjectMembersForbidden {
+	var s ListProjectMembersForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListProjectMembersForbidden to AuthScopeInsufficient.
@@ -56870,7 +59784,8 @@ func NewProjPermissionDeniedListProjectMembersForbidden(v ProjPermissionDenied) 
 	return s
 }
 
-func (*ListProjectMembersForbidden) listProjectMembersRes() {}
+func (*ListProjectMembersForbidden) listPlatformMembersRes() {}
+func (*ListProjectMembersForbidden) listProjectMembersRes()  {}
 
 // ListProjectMembersNotFound represents sum type.
 type ListProjectMembersNotFound struct {
@@ -56913,7 +59828,8 @@ func NewProjNotFoundListProjectMembersNotFound(v ProjNotFound) ListProjectMember
 	return s
 }
 
-func (*ListProjectMembersNotFound) listProjectMembersRes() {}
+func (*ListProjectMembersNotFound) listPlatformMembersRes() {}
+func (*ListProjectMembersNotFound) listProjectMembersRes()  {}
 
 // A page of the people who have a role on a project.
 // Ref: #
@@ -56944,7 +59860,8 @@ func (s *ListProjectMembersResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListProjectMembersResponse) listProjectMembersRes() {}
+func (*ListProjectMembersResponse) listPlatformMembersRes() {}
+func (*ListProjectMembersResponse) listProjectMembersRes()  {}
 
 type ListProjectMembersRole string
 
@@ -56998,6 +59915,7 @@ func (s *ListProjectMembersRole) UnmarshalText(data []byte) error {
 type ListProjectPreviewsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListProjectPreviewsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -57007,9 +59925,15 @@ type ListProjectPreviewsForbiddenType string
 
 // Possible values for ListProjectPreviewsForbiddenType.
 const (
+	AuthProjectMismatchListProjectPreviewsForbidden   ListProjectPreviewsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListProjectPreviewsForbidden ListProjectPreviewsForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedListProjectPreviewsForbidden   ListProjectPreviewsForbiddenType = "dep.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListProjectPreviewsForbidden is AuthProjectMismatch.
+func (s ListProjectPreviewsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListProjectPreviewsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListProjectPreviewsForbidden is AuthScopeInsufficient.
 func (s ListProjectPreviewsForbidden) IsAuthScopeInsufficient() bool {
@@ -57019,6 +59943,27 @@ func (s ListProjectPreviewsForbidden) IsAuthScopeInsufficient() bool {
 // IsDepPermissionDenied reports whether ListProjectPreviewsForbidden is DepPermissionDenied.
 func (s ListProjectPreviewsForbidden) IsDepPermissionDenied() bool {
 	return s.Type == DepPermissionDeniedListProjectPreviewsForbidden
+}
+
+// SetAuthProjectMismatch sets ListProjectPreviewsForbidden to AuthProjectMismatch.
+func (s *ListProjectPreviewsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListProjectPreviewsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListProjectPreviewsForbidden is AuthProjectMismatch.
+func (s ListProjectPreviewsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListProjectPreviewsForbidden returns new ListProjectPreviewsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListProjectPreviewsForbidden(v AuthProjectMismatch) ListProjectPreviewsForbidden {
+	var s ListProjectPreviewsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListProjectPreviewsForbidden to AuthScopeInsufficient.
@@ -57063,7 +60008,8 @@ func NewDepPermissionDeniedListProjectPreviewsForbidden(v DepPermissionDenied) L
 	return s
 }
 
-func (*ListProjectPreviewsForbidden) listProjectPreviewsRes() {}
+func (*ListProjectPreviewsForbidden) listPlatformPreviewsRes() {}
+func (*ListProjectPreviewsForbidden) listProjectPreviewsRes()  {}
 
 // ListProjectPreviewsNotFound represents sum type.
 type ListProjectPreviewsNotFound struct {
@@ -57106,12 +60052,14 @@ func NewDepNotFoundListProjectPreviewsNotFound(v DepNotFound) ListProjectPreview
 	return s
 }
 
-func (*ListProjectPreviewsNotFound) listProjectPreviewsRes() {}
+func (*ListProjectPreviewsNotFound) listPlatformPreviewsRes() {}
+func (*ListProjectPreviewsNotFound) listProjectPreviewsRes()  {}
 
 // ListReleasesForbidden represents sum type.
 type ListReleasesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListReleasesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -57121,9 +60069,15 @@ type ListReleasesForbiddenType string
 
 // Possible values for ListReleasesForbiddenType.
 const (
+	AuthProjectMismatchListReleasesForbidden   ListReleasesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListReleasesForbidden ListReleasesForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedListReleasesForbidden   ListReleasesForbiddenType = "rel.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListReleasesForbidden is AuthProjectMismatch.
+func (s ListReleasesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListReleasesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListReleasesForbidden is AuthScopeInsufficient.
 func (s ListReleasesForbidden) IsAuthScopeInsufficient() bool {
@@ -57133,6 +60087,27 @@ func (s ListReleasesForbidden) IsAuthScopeInsufficient() bool {
 // IsRelPermissionDenied reports whether ListReleasesForbidden is RelPermissionDenied.
 func (s ListReleasesForbidden) IsRelPermissionDenied() bool {
 	return s.Type == RelPermissionDeniedListReleasesForbidden
+}
+
+// SetAuthProjectMismatch sets ListReleasesForbidden to AuthProjectMismatch.
+func (s *ListReleasesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListReleasesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListReleasesForbidden is AuthProjectMismatch.
+func (s ListReleasesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListReleasesForbidden returns new ListReleasesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListReleasesForbidden(v AuthProjectMismatch) ListReleasesForbidden {
+	var s ListReleasesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListReleasesForbidden to AuthScopeInsufficient.
@@ -57177,7 +60152,8 @@ func NewRelPermissionDeniedListReleasesForbidden(v RelPermissionDenied) ListRele
 	return s
 }
 
-func (*ListReleasesForbidden) listReleasesRes() {}
+func (*ListReleasesForbidden) listPlatformReleasesRes() {}
+func (*ListReleasesForbidden) listReleasesRes()         {}
 
 // ListReleasesNotFound represents sum type.
 type ListReleasesNotFound struct {
@@ -57218,7 +60194,8 @@ func NewRelNotFoundListReleasesNotFound(v RelNotFound) ListReleasesNotFound {
 	return s
 }
 
-func (*ListReleasesNotFound) listReleasesRes() {}
+func (*ListReleasesNotFound) listPlatformReleasesRes() {}
+func (*ListReleasesNotFound) listReleasesRes()         {}
 
 // A page of the project's releases, newest first.
 // Ref: #
@@ -57249,12 +60226,14 @@ func (s *ListReleasesResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListReleasesResponse) listReleasesRes() {}
+func (*ListReleasesResponse) listPlatformReleasesRes() {}
+func (*ListReleasesResponse) listReleasesRes()         {}
 
 // ListSchemasForbidden represents sum type.
 type ListSchemasForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListSchemasForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SchPermissionDenied   SchPermissionDenied
 }
@@ -57264,9 +60243,15 @@ type ListSchemasForbiddenType string
 
 // Possible values for ListSchemasForbiddenType.
 const (
+	AuthProjectMismatchListSchemasForbidden   ListSchemasForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListSchemasForbidden ListSchemasForbiddenType = "auth.scope_insufficient"
 	SchPermissionDeniedListSchemasForbidden   ListSchemasForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListSchemasForbidden is AuthProjectMismatch.
+func (s ListSchemasForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListSchemasForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListSchemasForbidden is AuthScopeInsufficient.
 func (s ListSchemasForbidden) IsAuthScopeInsufficient() bool {
@@ -57276,6 +60261,27 @@ func (s ListSchemasForbidden) IsAuthScopeInsufficient() bool {
 // IsSchPermissionDenied reports whether ListSchemasForbidden is SchPermissionDenied.
 func (s ListSchemasForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedListSchemasForbidden
+}
+
+// SetAuthProjectMismatch sets ListSchemasForbidden to AuthProjectMismatch.
+func (s *ListSchemasForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListSchemasForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListSchemasForbidden is AuthProjectMismatch.
+func (s ListSchemasForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListSchemasForbidden returns new ListSchemasForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListSchemasForbidden(v AuthProjectMismatch) ListSchemasForbidden {
+	var s ListSchemasForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListSchemasForbidden to AuthScopeInsufficient.
@@ -57320,7 +60326,8 @@ func NewSchPermissionDeniedListSchemasForbidden(v SchPermissionDenied) ListSchem
 	return s
 }
 
-func (*ListSchemasForbidden) listSchemasRes() {}
+func (*ListSchemasForbidden) listPlatformSchemasRes() {}
+func (*ListSchemasForbidden) listSchemasRes()         {}
 
 type ListSchemasKind string
 
@@ -57395,7 +60402,8 @@ func NewSchNotFoundListSchemasNotFound(v SchNotFound) ListSchemasNotFound {
 	return s
 }
 
-func (*ListSchemasNotFound) listSchemasRes() {}
+func (*ListSchemasNotFound) listPlatformSchemasRes() {}
+func (*ListSchemasNotFound) listSchemasRes()         {}
 
 // A page of schemas, newest first.
 // Ref: #
@@ -57426,7 +60434,8 @@ func (s *ListSchemasResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListSchemasResponse) listSchemasRes() {}
+func (*ListSchemasResponse) listPlatformSchemasRes() {}
+func (*ListSchemasResponse) listSchemasRes()         {}
 
 type ListSchemasRevisions string
 
@@ -57473,6 +60482,7 @@ func (s *ListSchemasRevisions) UnmarshalText(data []byte) error {
 type ListUserIdentityLinksForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListUserIdentityLinksForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -57482,9 +60492,15 @@ type ListUserIdentityLinksForbiddenType string
 
 // Possible values for ListUserIdentityLinksForbiddenType.
 const (
+	AuthProjectMismatchListUserIdentityLinksForbidden   ListUserIdentityLinksForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListUserIdentityLinksForbidden ListUserIdentityLinksForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedListUserIdentityLinksForbidden  ListUserIdentityLinksForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListUserIdentityLinksForbidden is AuthProjectMismatch.
+func (s ListUserIdentityLinksForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListUserIdentityLinksForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListUserIdentityLinksForbidden is AuthScopeInsufficient.
 func (s ListUserIdentityLinksForbidden) IsAuthScopeInsufficient() bool {
@@ -57494,6 +60510,27 @@ func (s ListUserIdentityLinksForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether ListUserIdentityLinksForbidden is UserPermissionDenied.
 func (s ListUserIdentityLinksForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedListUserIdentityLinksForbidden
+}
+
+// SetAuthProjectMismatch sets ListUserIdentityLinksForbidden to AuthProjectMismatch.
+func (s *ListUserIdentityLinksForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListUserIdentityLinksForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListUserIdentityLinksForbidden is AuthProjectMismatch.
+func (s ListUserIdentityLinksForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListUserIdentityLinksForbidden returns new ListUserIdentityLinksForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListUserIdentityLinksForbidden(v AuthProjectMismatch) ListUserIdentityLinksForbidden {
+	var s ListUserIdentityLinksForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListUserIdentityLinksForbidden to AuthScopeInsufficient.
@@ -57538,7 +60575,8 @@ func NewUserPermissionDeniedListUserIdentityLinksForbidden(v UserPermissionDenie
 	return s
 }
 
-func (*ListUserIdentityLinksForbidden) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksForbidden) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksForbidden) listUserIdentityLinksRes()         {}
 
 // ListUserIdentityLinksNotFound represents sum type.
 type ListUserIdentityLinksNotFound struct {
@@ -57581,7 +60619,8 @@ func NewUserNotFoundListUserIdentityLinksNotFound(v UserNotFound) ListUserIdenti
 	return s
 }
 
-func (*ListUserIdentityLinksNotFound) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksNotFound) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksNotFound) listUserIdentityLinksRes()         {}
 
 // Response containing the provider accounts linked to the user.
 // Ref: #
@@ -57612,7 +60651,8 @@ func (s *ListUserIdentityLinksResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserIdentityLinksResponse) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponse) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponse) listUserIdentityLinksRes()         {}
 
 // ListUserIdentityLinksResponseHeaders wraps ListUserIdentityLinksResponse with response headers.
 type ListUserIdentityLinksResponseHeaders struct {
@@ -57640,12 +60680,14 @@ func (s *ListUserIdentityLinksResponseHeaders) SetResponse(val ListUserIdentityL
 	s.Response = val
 }
 
-func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes()         {}
+func (*ListUserIdentityLinksResponseHeaders) listMyPlatformIdentityLinksRes() {}
 
 // ListUserPasskeysForbidden represents sum type.
 type ListUserPasskeysForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListUserPasskeysForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -57655,9 +60697,15 @@ type ListUserPasskeysForbiddenType string
 
 // Possible values for ListUserPasskeysForbiddenType.
 const (
+	AuthProjectMismatchListUserPasskeysForbidden   ListUserPasskeysForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListUserPasskeysForbidden ListUserPasskeysForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedListUserPasskeysForbidden  ListUserPasskeysForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListUserPasskeysForbidden is AuthProjectMismatch.
+func (s ListUserPasskeysForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListUserPasskeysForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListUserPasskeysForbidden is AuthScopeInsufficient.
 func (s ListUserPasskeysForbidden) IsAuthScopeInsufficient() bool {
@@ -57667,6 +60715,27 @@ func (s ListUserPasskeysForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether ListUserPasskeysForbidden is UserPermissionDenied.
 func (s ListUserPasskeysForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedListUserPasskeysForbidden
+}
+
+// SetAuthProjectMismatch sets ListUserPasskeysForbidden to AuthProjectMismatch.
+func (s *ListUserPasskeysForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListUserPasskeysForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListUserPasskeysForbidden is AuthProjectMismatch.
+func (s ListUserPasskeysForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListUserPasskeysForbidden returns new ListUserPasskeysForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListUserPasskeysForbidden(v AuthProjectMismatch) ListUserPasskeysForbidden {
+	var s ListUserPasskeysForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListUserPasskeysForbidden to AuthScopeInsufficient.
@@ -57711,7 +60780,8 @@ func NewUserPermissionDeniedListUserPasskeysForbidden(v UserPermissionDenied) Li
 	return s
 }
 
-func (*ListUserPasskeysForbidden) listUserPasskeysRes() {}
+func (*ListUserPasskeysForbidden) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysForbidden) listUserPasskeysRes()         {}
 
 // ListUserPasskeysNotFound represents sum type.
 type ListUserPasskeysNotFound struct {
@@ -57754,7 +60824,8 @@ func NewUserNotFoundListUserPasskeysNotFound(v UserNotFound) ListUserPasskeysNot
 	return s
 }
 
-func (*ListUserPasskeysNotFound) listUserPasskeysRes() {}
+func (*ListUserPasskeysNotFound) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysNotFound) listUserPasskeysRes()         {}
 
 // Response containing the user's passkeys.
 // Ref: #
@@ -57785,7 +60856,8 @@ func (s *ListUserPasskeysResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserPasskeysResponse) listUserPasskeysRes() {}
+func (*ListUserPasskeysResponse) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysResponse) listUserPasskeysRes()         {}
 
 // ListUserPasskeysResponseHeaders wraps ListUserPasskeysResponse with response headers.
 type ListUserPasskeysResponseHeaders struct {
@@ -57813,7 +60885,8 @@ func (s *ListUserPasskeysResponseHeaders) SetResponse(val ListUserPasskeysRespon
 	s.Response = val
 }
 
-func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes() {}
+func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes()         {}
+func (*ListUserPasskeysResponseHeaders) listMyPlatformPasskeysRes() {}
 
 type ListUserPasskeysResponsePasskeysItem struct {
 	// The unique identifier of the passkey.
@@ -57858,6 +60931,7 @@ func (s *ListUserPasskeysResponsePasskeysItem) SetCreatedAt(val time.Time) {
 type ListUserTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListUserTeamsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -57867,9 +60941,15 @@ type ListUserTeamsForbiddenType string
 
 // Possible values for ListUserTeamsForbiddenType.
 const (
+	AuthProjectMismatchListUserTeamsForbidden   ListUserTeamsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListUserTeamsForbidden ListUserTeamsForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedListUserTeamsForbidden  ListUserTeamsForbiddenType = "user.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListUserTeamsForbidden is AuthProjectMismatch.
+func (s ListUserTeamsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListUserTeamsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListUserTeamsForbidden is AuthScopeInsufficient.
 func (s ListUserTeamsForbidden) IsAuthScopeInsufficient() bool {
@@ -57879,6 +60959,27 @@ func (s ListUserTeamsForbidden) IsAuthScopeInsufficient() bool {
 // IsUserPermissionDenied reports whether ListUserTeamsForbidden is UserPermissionDenied.
 func (s ListUserTeamsForbidden) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedListUserTeamsForbidden
+}
+
+// SetAuthProjectMismatch sets ListUserTeamsForbidden to AuthProjectMismatch.
+func (s *ListUserTeamsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListUserTeamsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListUserTeamsForbidden is AuthProjectMismatch.
+func (s ListUserTeamsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListUserTeamsForbidden returns new ListUserTeamsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListUserTeamsForbidden(v AuthProjectMismatch) ListUserTeamsForbidden {
+	var s ListUserTeamsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListUserTeamsForbidden to AuthScopeInsufficient.
@@ -57923,7 +61024,8 @@ func NewUserPermissionDeniedListUserTeamsForbidden(v UserPermissionDenied) ListU
 	return s
 }
 
-func (*ListUserTeamsForbidden) listUserTeamsRes() {}
+func (*ListUserTeamsForbidden) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsForbidden) listUserTeamsRes()         {}
 
 // ListUserTeamsNotFound represents sum type.
 type ListUserTeamsNotFound struct {
@@ -57966,7 +61068,8 @@ func NewUserNotFoundListUserTeamsNotFound(v UserNotFound) ListUserTeamsNotFound 
 	return s
 }
 
-func (*ListUserTeamsNotFound) listUserTeamsRes() {}
+func (*ListUserTeamsNotFound) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsNotFound) listUserTeamsRes()         {}
 
 // Paginated list of the teams a user belongs to.
 // Ref: #
@@ -57997,7 +61100,8 @@ func (s *ListUserTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserTeamsResponse) listUserTeamsRes() {}
+func (*ListUserTeamsResponse) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsResponse) listUserTeamsRes()         {}
 
 // ListUserTeamsResponseHeaders wraps ListUserTeamsResponse with response headers.
 type ListUserTeamsResponseHeaders struct {
@@ -58025,12 +61129,14 @@ func (s *ListUserTeamsResponseHeaders) SetResponse(val ListUserTeamsResponse) {
 	s.Response = val
 }
 
-func (*ListUserTeamsResponseHeaders) listMyTeamsRes() {}
+func (*ListUserTeamsResponseHeaders) listMyPlatformTeamsRes() {}
+func (*ListUserTeamsResponseHeaders) listMyTeamsRes()         {}
 
 // ListVariablesForbidden represents sum type.
 type ListVariablesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  ListVariablesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -58040,9 +61146,15 @@ type ListVariablesForbiddenType string
 
 // Possible values for ListVariablesForbiddenType.
 const (
+	AuthProjectMismatchListVariablesForbidden   ListVariablesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListVariablesForbidden ListVariablesForbiddenType = "auth.scope_insufficient"
 	VarPermissionDeniedListVariablesForbidden   ListVariablesForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether ListVariablesForbidden is AuthProjectMismatch.
+func (s ListVariablesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListVariablesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether ListVariablesForbidden is AuthScopeInsufficient.
 func (s ListVariablesForbidden) IsAuthScopeInsufficient() bool {
@@ -58052,6 +61164,27 @@ func (s ListVariablesForbidden) IsAuthScopeInsufficient() bool {
 // IsVarPermissionDenied reports whether ListVariablesForbidden is VarPermissionDenied.
 func (s ListVariablesForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedListVariablesForbidden
+}
+
+// SetAuthProjectMismatch sets ListVariablesForbidden to AuthProjectMismatch.
+func (s *ListVariablesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListVariablesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListVariablesForbidden is AuthProjectMismatch.
+func (s ListVariablesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListVariablesForbidden returns new ListVariablesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListVariablesForbidden(v AuthProjectMismatch) ListVariablesForbidden {
+	var s ListVariablesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets ListVariablesForbidden to AuthScopeInsufficient.
@@ -58096,7 +61229,8 @@ func NewVarPermissionDeniedListVariablesForbidden(v VarPermissionDenied) ListVar
 	return s
 }
 
-func (*ListVariablesForbidden) listVariablesRes() {}
+func (*ListVariablesForbidden) listPlatformVariablesRes() {}
+func (*ListVariablesForbidden) listVariablesRes()         {}
 
 // ListVariablesNotFound represents sum type.
 type ListVariablesNotFound struct {
@@ -58139,7 +61273,8 @@ func NewVarNotFoundListVariablesNotFound(v VarNotFound) ListVariablesNotFound {
 	return s
 }
 
-func (*ListVariablesNotFound) listVariablesRes() {}
+func (*ListVariablesNotFound) listPlatformVariablesRes() {}
+func (*ListVariablesNotFound) listVariablesRes()         {}
 
 // LookupInvitationForbidden represents sum type.
 type LookupInvitationForbidden struct {
@@ -58431,7 +61566,8 @@ func (s *NotImplemented) SetDetails(val OptNotImplementedDetails) {
 	s.Details = val
 }
 
-func (*NotImplemented) createInvitationRes() {}
+func (*NotImplemented) createInvitationRes()         {}
+func (*NotImplemented) createPlatformInvitationRes() {}
 
 // Additional error-specific context.
 type NotImplementedDetails map[string]jx.Raw
@@ -58486,125 +61622,231 @@ func NewNotImplementedNotImplementedResponse(v NotImplemented) NotImplementedRes
 	return s
 }
 
-func (*NotImplementedResponse) acceptInvitationRes()                {}
-func (*NotImplementedResponse) addProjectOriginRes()                {}
-func (*NotImplementedResponse) buildReleaseRes()                    {}
-func (*NotImplementedResponse) cancelInvitationRes()                {}
-func (*NotImplementedResponse) completeProjectClaimRes()            {}
-func (*NotImplementedResponse) completeUserPasskeyRegistrationRes() {}
-func (*NotImplementedResponse) createAuthAttemptChallengeRes()      {}
-func (*NotImplementedResponse) createAuthAttemptHandoffRes()        {}
-func (*NotImplementedResponse) createAuthAttemptRes()               {}
-func (*NotImplementedResponse) createDeploymentRes()                {}
-func (*NotImplementedResponse) createFlowRes()                      {}
-func (*NotImplementedResponse) createMyPersonalAccessTokenRes()     {}
-func (*NotImplementedResponse) createProjectClaimRes()              {}
-func (*NotImplementedResponse) createProjectRes()                   {}
-func (*NotImplementedResponse) createReleaseRes()                   {}
-func (*NotImplementedResponse) createRoleAssignmentRes()            {}
-func (*NotImplementedResponse) createSessionRes()                   {}
-func (*NotImplementedResponse) createTeamMembershipRes()            {}
-func (*NotImplementedResponse) createTeamRes()                      {}
-func (*NotImplementedResponse) createUserPasskeyRegistrationRes()   {}
-func (*NotImplementedResponse) createUserRes()                      {}
-func (*NotImplementedResponse) deactivateTeamRes()                  {}
-func (*NotImplementedResponse) deleteRoleAssignmentRes()            {}
-func (*NotImplementedResponse) deleteTeamMembershipRes()            {}
-func (*NotImplementedResponse) deleteUserRes()                      {}
-func (*NotImplementedResponse) deleteVariableRes()                  {}
-func (*NotImplementedResponse) evaluatePolicyRes()                  {}
-func (*NotImplementedResponse) exchangeHandoffRes()                 {}
-func (*NotImplementedResponse) getApplicationRes()                  {}
-func (*NotImplementedResponse) getApplicationRevisionRes()          {}
-func (*NotImplementedResponse) getAuthAttemptRes()                  {}
-func (*NotImplementedResponse) getBrandingRes()                     {}
-func (*NotImplementedResponse) getDelegationRes()                   {}
-func (*NotImplementedResponse) getDeploymentRes()                   {}
-func (*NotImplementedResponse) getEventRes()                        {}
-func (*NotImplementedResponse) getFlowDefinitionRes()               {}
-func (*NotImplementedResponse) getFlowStepRes()                     {}
-func (*NotImplementedResponse) getIdpRes()                          {}
-func (*NotImplementedResponse) getIdpRevisionRes()                  {}
-func (*NotImplementedResponse) getInvitationRes()                   {}
-func (*NotImplementedResponse) getMyPasswordStateRes()              {}
-func (*NotImplementedResponse) getMySessionCsrfTokenRes()           {}
-func (*NotImplementedResponse) getMySessionRes()                    {}
-func (*NotImplementedResponse) getMyUserRes()                       {}
-func (*NotImplementedResponse) getMyUserSchemaRes()                 {}
-func (*NotImplementedResponse) getOAuthSettingsRes()                {}
-func (*NotImplementedResponse) getPolicyRes()                       {}
-func (*NotImplementedResponse) getPolicyRevisionRes()               {}
-func (*NotImplementedResponse) getProjectClaimStatusRes()           {}
-func (*NotImplementedResponse) getProjectRes()                      {}
-func (*NotImplementedResponse) getReleaseRes()                      {}
-func (*NotImplementedResponse) getRoleAssignmentRes()               {}
-func (*NotImplementedResponse) getSchemaRes()                       {}
-func (*NotImplementedResponse) getSessionRes()                      {}
-func (*NotImplementedResponse) getTeamRes()                         {}
-func (*NotImplementedResponse) getUserPasswordStateRes()            {}
-func (*NotImplementedResponse) getUserRes()                         {}
-func (*NotImplementedResponse) getVariableRes()                     {}
-func (*NotImplementedResponse) listBrandingRes()                    {}
-func (*NotImplementedResponse) listDeploymentVariablesRes()         {}
-func (*NotImplementedResponse) listDeploymentsRes()                 {}
-func (*NotImplementedResponse) listEventsRes()                      {}
-func (*NotImplementedResponse) listFlowDefinitionsRes()             {}
-func (*NotImplementedResponse) listIdpRevisionsRes()                {}
-func (*NotImplementedResponse) listInvitationsRes()                 {}
-func (*NotImplementedResponse) listMyConsentsRes()                  {}
-func (*NotImplementedResponse) listMyIdentityLinksRes()             {}
-func (*NotImplementedResponse) listMyPasskeysRes()                  {}
-func (*NotImplementedResponse) listMyPersonalAccessTokensRes()      {}
-func (*NotImplementedResponse) listMyProjectsRes()                  {}
-func (*NotImplementedResponse) listMySessionsRes()                  {}
-func (*NotImplementedResponse) listMyTeamsRes()                     {}
-func (*NotImplementedResponse) listPoliciesRes()                    {}
-func (*NotImplementedResponse) listPolicyRevisionsRes()             {}
-func (*NotImplementedResponse) listProjectMembersRes()              {}
-func (*NotImplementedResponse) listProjectPreviewsRes()             {}
-func (*NotImplementedResponse) listReleasesRes()                    {}
-func (*NotImplementedResponse) listSchemasRes()                     {}
-func (*NotImplementedResponse) listUserIdentityLinksRes()           {}
-func (*NotImplementedResponse) listUserPasskeysRes()                {}
-func (*NotImplementedResponse) listUserTeamsRes()                   {}
-func (*NotImplementedResponse) listVariablesRes()                   {}
-func (*NotImplementedResponse) lookupInvitationRes()                {}
-func (*NotImplementedResponse) publishApplicationRes()              {}
-func (*NotImplementedResponse) publishBrandingRes()                 {}
-func (*NotImplementedResponse) publishFlowDefinitionRes()           {}
-func (*NotImplementedResponse) publishIdpRes()                      {}
-func (*NotImplementedResponse) publishPolicyRes()                   {}
-func (*NotImplementedResponse) publishSchemaRes()                   {}
-func (*NotImplementedResponse) queryApplicationsRes()               {}
-func (*NotImplementedResponse) queryDelegationsRes()                {}
-func (*NotImplementedResponse) queryIdpsRes()                       {}
-func (*NotImplementedResponse) queryProjectsRes()                   {}
-func (*NotImplementedResponse) queryRoleAssignmentsRes()            {}
-func (*NotImplementedResponse) querySessionsRes()                   {}
-func (*NotImplementedResponse) queryTeamsRes()                      {}
-func (*NotImplementedResponse) queryUsersRes()                      {}
-func (*NotImplementedResponse) rejectInvitationRes()                {}
-func (*NotImplementedResponse) removeProjectOriginRes()             {}
-func (*NotImplementedResponse) removeProjectPreviewRes()            {}
-func (*NotImplementedResponse) revokeDelegationRes()                {}
-func (*NotImplementedResponse) revokeMyConsentRes()                 {}
-func (*NotImplementedResponse) revokeMyConsentsRes()                {}
-func (*NotImplementedResponse) revokeMyPersonalAccessTokenRes()     {}
-func (*NotImplementedResponse) revokeMySessionRes()                 {}
-func (*NotImplementedResponse) revokeReleaseRes()                   {}
-func (*NotImplementedResponse) revokeSessionRes()                   {}
-func (*NotImplementedResponse) revokeUserConsentsRes()              {}
-func (*NotImplementedResponse) rollbackDeploymentRes()              {}
-func (*NotImplementedResponse) rotateApplicationClientSecretRes()   {}
-func (*NotImplementedResponse) searchRes()                          {}
-func (*NotImplementedResponse) setUserPasswordRes()                 {}
-func (*NotImplementedResponse) setVariablesRes()                    {}
-func (*NotImplementedResponse) submitFlowStepRes()                  {}
-func (*NotImplementedResponse) updateMyUserRes()                    {}
-func (*NotImplementedResponse) updateProjectRes()                   {}
-func (*NotImplementedResponse) updateTeamRes()                      {}
-func (*NotImplementedResponse) updateUserRes()                      {}
-func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) acceptInvitationRes()                        {}
+func (*NotImplementedResponse) addPlatformOriginRes()                       {}
+func (*NotImplementedResponse) addProjectOriginRes()                        {}
+func (*NotImplementedResponse) buildPlatformReleaseRes()                    {}
+func (*NotImplementedResponse) buildReleaseRes()                            {}
+func (*NotImplementedResponse) cancelInvitationRes()                        {}
+func (*NotImplementedResponse) cancelPlatformInvitationRes()                {}
+func (*NotImplementedResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*NotImplementedResponse) completeProjectClaimRes()                    {}
+func (*NotImplementedResponse) completeUserPasskeyRegistrationRes()         {}
+func (*NotImplementedResponse) createAuthAttemptChallengeRes()              {}
+func (*NotImplementedResponse) createAuthAttemptHandoffRes()                {}
+func (*NotImplementedResponse) createAuthAttemptRes()                       {}
+func (*NotImplementedResponse) createDeploymentRes()                        {}
+func (*NotImplementedResponse) createFlowRes()                              {}
+func (*NotImplementedResponse) createMyPersonalAccessTokenRes()             {}
+func (*NotImplementedResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*NotImplementedResponse) createPlatformAuthAttemptRes()               {}
+func (*NotImplementedResponse) createPlatformDeploymentRes()                {}
+func (*NotImplementedResponse) createPlatformFlowRes()                      {}
+func (*NotImplementedResponse) createPlatformReleaseRes()                   {}
+func (*NotImplementedResponse) createPlatformRoleAssignmentRes()            {}
+func (*NotImplementedResponse) createPlatformSessionRes()                   {}
+func (*NotImplementedResponse) createPlatformTeamMembershipRes()            {}
+func (*NotImplementedResponse) createPlatformTeamRes()                      {}
+func (*NotImplementedResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*NotImplementedResponse) createPlatformUserRes()                      {}
+func (*NotImplementedResponse) createProjectClaimRes()                      {}
+func (*NotImplementedResponse) createProjectRes()                           {}
+func (*NotImplementedResponse) createReleaseRes()                           {}
+func (*NotImplementedResponse) createRoleAssignmentRes()                    {}
+func (*NotImplementedResponse) createSessionRes()                           {}
+func (*NotImplementedResponse) createTeamMembershipRes()                    {}
+func (*NotImplementedResponse) createTeamRes()                              {}
+func (*NotImplementedResponse) createUserPasskeyRegistrationRes()           {}
+func (*NotImplementedResponse) createUserRes()                              {}
+func (*NotImplementedResponse) deactivatePlatformTeamRes()                  {}
+func (*NotImplementedResponse) deactivateTeamRes()                          {}
+func (*NotImplementedResponse) deletePlatformRoleAssignmentRes()            {}
+func (*NotImplementedResponse) deletePlatformTeamMembershipRes()            {}
+func (*NotImplementedResponse) deletePlatformUserRes()                      {}
+func (*NotImplementedResponse) deletePlatformVariableRes()                  {}
+func (*NotImplementedResponse) deleteRoleAssignmentRes()                    {}
+func (*NotImplementedResponse) deleteTeamMembershipRes()                    {}
+func (*NotImplementedResponse) deleteUserRes()                              {}
+func (*NotImplementedResponse) deleteVariableRes()                          {}
+func (*NotImplementedResponse) evaluatePlatformPolicyRes()                  {}
+func (*NotImplementedResponse) evaluatePolicyRes()                          {}
+func (*NotImplementedResponse) exchangeHandoffRes()                         {}
+func (*NotImplementedResponse) exchangePlatformHandoffRes()                 {}
+func (*NotImplementedResponse) getApplicationRes()                          {}
+func (*NotImplementedResponse) getApplicationRevisionRes()                  {}
+func (*NotImplementedResponse) getAuthAttemptRes()                          {}
+func (*NotImplementedResponse) getBrandingRes()                             {}
+func (*NotImplementedResponse) getDelegationRes()                           {}
+func (*NotImplementedResponse) getDeploymentRes()                           {}
+func (*NotImplementedResponse) getEventRes()                                {}
+func (*NotImplementedResponse) getFlowDefinitionRes()                       {}
+func (*NotImplementedResponse) getFlowStepRes()                             {}
+func (*NotImplementedResponse) getIdpRes()                                  {}
+func (*NotImplementedResponse) getIdpRevisionRes()                          {}
+func (*NotImplementedResponse) getInvitationRes()                           {}
+func (*NotImplementedResponse) getMyPasswordStateRes()                      {}
+func (*NotImplementedResponse) getMyPlatformPasswordStateRes()              {}
+func (*NotImplementedResponse) getMyPlatformSessionCsrfTokenRes()           {}
+func (*NotImplementedResponse) getMyPlatformSessionRes()                    {}
+func (*NotImplementedResponse) getMyPlatformUserRes()                       {}
+func (*NotImplementedResponse) getMyPlatformUserSchemaRes()                 {}
+func (*NotImplementedResponse) getMySessionCsrfTokenRes()                   {}
+func (*NotImplementedResponse) getMySessionRes()                            {}
+func (*NotImplementedResponse) getMyUserRes()                               {}
+func (*NotImplementedResponse) getMyUserSchemaRes()                         {}
+func (*NotImplementedResponse) getOAuthSettingsRes()                        {}
+func (*NotImplementedResponse) getPlatformApplicationRes()                  {}
+func (*NotImplementedResponse) getPlatformApplicationRevisionRes()          {}
+func (*NotImplementedResponse) getPlatformAuthAttemptRes()                  {}
+func (*NotImplementedResponse) getPlatformBrandingRes()                     {}
+func (*NotImplementedResponse) getPlatformDelegationRes()                   {}
+func (*NotImplementedResponse) getPlatformDeploymentRes()                   {}
+func (*NotImplementedResponse) getPlatformEventRes()                        {}
+func (*NotImplementedResponse) getPlatformFlowDefinitionRes()               {}
+func (*NotImplementedResponse) getPlatformFlowStepRes()                     {}
+func (*NotImplementedResponse) getPlatformIdpRes()                          {}
+func (*NotImplementedResponse) getPlatformIdpRevisionRes()                  {}
+func (*NotImplementedResponse) getPlatformInvitationRes()                   {}
+func (*NotImplementedResponse) getPlatformOAuthSettingsRes()                {}
+func (*NotImplementedResponse) getPlatformPolicyRes()                       {}
+func (*NotImplementedResponse) getPlatformPolicyRevisionRes()               {}
+func (*NotImplementedResponse) getPlatformReleaseRes()                      {}
+func (*NotImplementedResponse) getPlatformRes()                             {}
+func (*NotImplementedResponse) getPlatformRoleAssignmentRes()               {}
+func (*NotImplementedResponse) getPlatformSchemaRes()                       {}
+func (*NotImplementedResponse) getPlatformSessionRes()                      {}
+func (*NotImplementedResponse) getPlatformTeamRes()                         {}
+func (*NotImplementedResponse) getPlatformUserPasswordStateRes()            {}
+func (*NotImplementedResponse) getPlatformUserRes()                         {}
+func (*NotImplementedResponse) getPlatformVariableRes()                     {}
+func (*NotImplementedResponse) getPolicyRes()                               {}
+func (*NotImplementedResponse) getPolicyRevisionRes()                       {}
+func (*NotImplementedResponse) getProjectClaimStatusRes()                   {}
+func (*NotImplementedResponse) getProjectRes()                              {}
+func (*NotImplementedResponse) getReleaseRes()                              {}
+func (*NotImplementedResponse) getRoleAssignmentRes()                       {}
+func (*NotImplementedResponse) getSchemaRes()                               {}
+func (*NotImplementedResponse) getSessionRes()                              {}
+func (*NotImplementedResponse) getTeamRes()                                 {}
+func (*NotImplementedResponse) getUserPasswordStateRes()                    {}
+func (*NotImplementedResponse) getUserRes()                                 {}
+func (*NotImplementedResponse) getVariableRes()                             {}
+func (*NotImplementedResponse) listBrandingRes()                            {}
+func (*NotImplementedResponse) listDeploymentVariablesRes()                 {}
+func (*NotImplementedResponse) listDeploymentsRes()                         {}
+func (*NotImplementedResponse) listEventsRes()                              {}
+func (*NotImplementedResponse) listFlowDefinitionsRes()                     {}
+func (*NotImplementedResponse) listIdpRevisionsRes()                        {}
+func (*NotImplementedResponse) listInvitationsRes()                         {}
+func (*NotImplementedResponse) listMyConsentsRes()                          {}
+func (*NotImplementedResponse) listMyIdentityLinksRes()                     {}
+func (*NotImplementedResponse) listMyPasskeysRes()                          {}
+func (*NotImplementedResponse) listMyPersonalAccessTokensRes()              {}
+func (*NotImplementedResponse) listMyPlatformConsentsRes()                  {}
+func (*NotImplementedResponse) listMyPlatformIdentityLinksRes()             {}
+func (*NotImplementedResponse) listMyPlatformPasskeysRes()                  {}
+func (*NotImplementedResponse) listMyPlatformSessionsRes()                  {}
+func (*NotImplementedResponse) listMyPlatformTeamsRes()                     {}
+func (*NotImplementedResponse) listMyProjectsRes()                          {}
+func (*NotImplementedResponse) listMySessionsRes()                          {}
+func (*NotImplementedResponse) listMyTeamsRes()                             {}
+func (*NotImplementedResponse) listPlatformBrandingRes()                    {}
+func (*NotImplementedResponse) listPlatformDeploymentVariablesRes()         {}
+func (*NotImplementedResponse) listPlatformDeploymentsRes()                 {}
+func (*NotImplementedResponse) listPlatformEventsRes()                      {}
+func (*NotImplementedResponse) listPlatformFlowDefinitionsRes()             {}
+func (*NotImplementedResponse) listPlatformIdpRevisionsRes()                {}
+func (*NotImplementedResponse) listPlatformInvitationsRes()                 {}
+func (*NotImplementedResponse) listPlatformMembersRes()                     {}
+func (*NotImplementedResponse) listPlatformPoliciesRes()                    {}
+func (*NotImplementedResponse) listPlatformPolicyRevisionsRes()             {}
+func (*NotImplementedResponse) listPlatformPreviewsRes()                    {}
+func (*NotImplementedResponse) listPlatformReleasesRes()                    {}
+func (*NotImplementedResponse) listPlatformSchemasRes()                     {}
+func (*NotImplementedResponse) listPlatformUserIdentityLinksRes()           {}
+func (*NotImplementedResponse) listPlatformUserPasskeysRes()                {}
+func (*NotImplementedResponse) listPlatformUserTeamsRes()                   {}
+func (*NotImplementedResponse) listPlatformVariablesRes()                   {}
+func (*NotImplementedResponse) listPoliciesRes()                            {}
+func (*NotImplementedResponse) listPolicyRevisionsRes()                     {}
+func (*NotImplementedResponse) listProjectMembersRes()                      {}
+func (*NotImplementedResponse) listProjectPreviewsRes()                     {}
+func (*NotImplementedResponse) listReleasesRes()                            {}
+func (*NotImplementedResponse) listSchemasRes()                             {}
+func (*NotImplementedResponse) listUserIdentityLinksRes()                   {}
+func (*NotImplementedResponse) listUserPasskeysRes()                        {}
+func (*NotImplementedResponse) listUserTeamsRes()                           {}
+func (*NotImplementedResponse) listVariablesRes()                           {}
+func (*NotImplementedResponse) lookupInvitationRes()                        {}
+func (*NotImplementedResponse) publishApplicationRes()                      {}
+func (*NotImplementedResponse) publishBrandingRes()                         {}
+func (*NotImplementedResponse) publishFlowDefinitionRes()                   {}
+func (*NotImplementedResponse) publishIdpRes()                              {}
+func (*NotImplementedResponse) publishPlatformApplicationRes()              {}
+func (*NotImplementedResponse) publishPlatformBrandingRes()                 {}
+func (*NotImplementedResponse) publishPlatformFlowDefinitionRes()           {}
+func (*NotImplementedResponse) publishPlatformIdpRes()                      {}
+func (*NotImplementedResponse) publishPlatformPolicyRes()                   {}
+func (*NotImplementedResponse) publishPlatformSchemaRes()                   {}
+func (*NotImplementedResponse) publishPolicyRes()                           {}
+func (*NotImplementedResponse) publishSchemaRes()                           {}
+func (*NotImplementedResponse) queryApplicationsRes()                       {}
+func (*NotImplementedResponse) queryDelegationsRes()                        {}
+func (*NotImplementedResponse) queryIdpsRes()                               {}
+func (*NotImplementedResponse) queryPlatformApplicationsRes()               {}
+func (*NotImplementedResponse) queryPlatformDelegationsRes()                {}
+func (*NotImplementedResponse) queryPlatformIdpsRes()                       {}
+func (*NotImplementedResponse) queryPlatformRoleAssignmentsRes()            {}
+func (*NotImplementedResponse) queryPlatformSessionsRes()                   {}
+func (*NotImplementedResponse) queryPlatformTeamsRes()                      {}
+func (*NotImplementedResponse) queryPlatformUsersRes()                      {}
+func (*NotImplementedResponse) queryProjectsRes()                           {}
+func (*NotImplementedResponse) queryRoleAssignmentsRes()                    {}
+func (*NotImplementedResponse) querySessionsRes()                           {}
+func (*NotImplementedResponse) queryTeamsRes()                              {}
+func (*NotImplementedResponse) queryUsersRes()                              {}
+func (*NotImplementedResponse) rejectInvitationRes()                        {}
+func (*NotImplementedResponse) removePlatformOriginRes()                    {}
+func (*NotImplementedResponse) removePlatformPreviewRes()                   {}
+func (*NotImplementedResponse) removeProjectOriginRes()                     {}
+func (*NotImplementedResponse) removeProjectPreviewRes()                    {}
+func (*NotImplementedResponse) revokeDelegationRes()                        {}
+func (*NotImplementedResponse) revokeMyConsentRes()                         {}
+func (*NotImplementedResponse) revokeMyConsentsRes()                        {}
+func (*NotImplementedResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*NotImplementedResponse) revokeMyPlatformConsentRes()                 {}
+func (*NotImplementedResponse) revokeMyPlatformConsentsRes()                {}
+func (*NotImplementedResponse) revokeMyPlatformSessionRes()                 {}
+func (*NotImplementedResponse) revokeMySessionRes()                         {}
+func (*NotImplementedResponse) revokePlatformDelegationRes()                {}
+func (*NotImplementedResponse) revokePlatformReleaseRes()                   {}
+func (*NotImplementedResponse) revokePlatformSessionRes()                   {}
+func (*NotImplementedResponse) revokePlatformUserConsentsRes()              {}
+func (*NotImplementedResponse) revokeReleaseRes()                           {}
+func (*NotImplementedResponse) revokeSessionRes()                           {}
+func (*NotImplementedResponse) revokeUserConsentsRes()                      {}
+func (*NotImplementedResponse) rollbackDeploymentRes()                      {}
+func (*NotImplementedResponse) rollbackPlatformDeploymentRes()              {}
+func (*NotImplementedResponse) rotateApplicationClientSecretRes()           {}
+func (*NotImplementedResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*NotImplementedResponse) searchRes()                                  {}
+func (*NotImplementedResponse) setPlatformUserPasswordRes()                 {}
+func (*NotImplementedResponse) setPlatformVariablesRes()                    {}
+func (*NotImplementedResponse) setUserPasswordRes()                         {}
+func (*NotImplementedResponse) setVariablesRes()                            {}
+func (*NotImplementedResponse) submitFlowStepRes()                          {}
+func (*NotImplementedResponse) submitPlatformFlowStepRes()                  {}
+func (*NotImplementedResponse) updateMyPlatformUserRes()                    {}
+func (*NotImplementedResponse) updateMyUserRes()                            {}
+func (*NotImplementedResponse) updatePlatformRes()                          {}
+func (*NotImplementedResponse) updatePlatformTeamRes()                      {}
+func (*NotImplementedResponse) updatePlatformUserRes()                      {}
+func (*NotImplementedResponse) updateProjectRes()                           {}
+func (*NotImplementedResponse) updateTeamRes()                              {}
+func (*NotImplementedResponse) updateUserRes()                              {}
+func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()              {}
+func (*NotImplementedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 type OAuth2 struct {
 	Token  string
@@ -59220,7 +62462,8 @@ func (s *OAuthSettingsRevisionResponse) SetOAuth(val OAuthSettings) {
 	s.OAuth = val
 }
 
-func (*OAuthSettingsRevisionResponse) getOAuthSettingsRes() {}
+func (*OAuthSettingsRevisionResponse) getOAuthSettingsRes()         {}
+func (*OAuthSettingsRevisionResponse) getPlatformOAuthSettingsRes() {}
 
 // Merged schema.
 // Ref: #
@@ -60702,6 +63945,52 @@ func (o OptAuthMethod) Get() (v AuthMethod, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthMethod) Or(d AuthMethod) AuthMethod {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAuthProjectMismatchDetails returns new OptAuthProjectMismatchDetails with value set to v.
+func NewOptAuthProjectMismatchDetails(v AuthProjectMismatchDetails) OptAuthProjectMismatchDetails {
+	return OptAuthProjectMismatchDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthProjectMismatchDetails is optional AuthProjectMismatchDetails.
+type OptAuthProjectMismatchDetails struct {
+	Value AuthProjectMismatchDetails
+	Set   bool
+}
+
+// IsSet returns true if OptAuthProjectMismatchDetails was set.
+func (o OptAuthProjectMismatchDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthProjectMismatchDetails) Reset() {
+	var v AuthProjectMismatchDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthProjectMismatchDetails) SetTo(v AuthProjectMismatchDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthProjectMismatchDetails) Get() (v AuthProjectMismatchDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthProjectMismatchDetails) Or(d AuthProjectMismatchDetails) AuthProjectMismatchDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -68660,6 +71949,328 @@ func (o OptListInvitationsType) Get() (v ListInvitationsType, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListInvitationsType) Or(d ListInvitationsType) ListInvitationsType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformEventsOrder returns new OptListPlatformEventsOrder with value set to v.
+func NewOptListPlatformEventsOrder(v ListPlatformEventsOrder) OptListPlatformEventsOrder {
+	return OptListPlatformEventsOrder{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformEventsOrder is optional ListPlatformEventsOrder.
+type OptListPlatformEventsOrder struct {
+	Value ListPlatformEventsOrder
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformEventsOrder was set.
+func (o OptListPlatformEventsOrder) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformEventsOrder) Reset() {
+	var v ListPlatformEventsOrder
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformEventsOrder) SetTo(v ListPlatformEventsOrder) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformEventsOrder) Get() (v ListPlatformEventsOrder, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformEventsOrder) Or(d ListPlatformEventsOrder) ListPlatformEventsOrder {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformFlowDefinitionsPurpose returns new OptListPlatformFlowDefinitionsPurpose with value set to v.
+func NewOptListPlatformFlowDefinitionsPurpose(v ListPlatformFlowDefinitionsPurpose) OptListPlatformFlowDefinitionsPurpose {
+	return OptListPlatformFlowDefinitionsPurpose{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformFlowDefinitionsPurpose is optional ListPlatformFlowDefinitionsPurpose.
+type OptListPlatformFlowDefinitionsPurpose struct {
+	Value ListPlatformFlowDefinitionsPurpose
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformFlowDefinitionsPurpose was set.
+func (o OptListPlatformFlowDefinitionsPurpose) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformFlowDefinitionsPurpose) Reset() {
+	var v ListPlatformFlowDefinitionsPurpose
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformFlowDefinitionsPurpose) SetTo(v ListPlatformFlowDefinitionsPurpose) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformFlowDefinitionsPurpose) Get() (v ListPlatformFlowDefinitionsPurpose, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformFlowDefinitionsPurpose) Or(d ListPlatformFlowDefinitionsPurpose) ListPlatformFlowDefinitionsPurpose {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformFlowDefinitionsRevisions returns new OptListPlatformFlowDefinitionsRevisions with value set to v.
+func NewOptListPlatformFlowDefinitionsRevisions(v ListPlatformFlowDefinitionsRevisions) OptListPlatformFlowDefinitionsRevisions {
+	return OptListPlatformFlowDefinitionsRevisions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformFlowDefinitionsRevisions is optional ListPlatformFlowDefinitionsRevisions.
+type OptListPlatformFlowDefinitionsRevisions struct {
+	Value ListPlatformFlowDefinitionsRevisions
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformFlowDefinitionsRevisions was set.
+func (o OptListPlatformFlowDefinitionsRevisions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformFlowDefinitionsRevisions) Reset() {
+	var v ListPlatformFlowDefinitionsRevisions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformFlowDefinitionsRevisions) SetTo(v ListPlatformFlowDefinitionsRevisions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformFlowDefinitionsRevisions) Get() (v ListPlatformFlowDefinitionsRevisions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformFlowDefinitionsRevisions) Or(d ListPlatformFlowDefinitionsRevisions) ListPlatformFlowDefinitionsRevisions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformInvitationsType returns new OptListPlatformInvitationsType with value set to v.
+func NewOptListPlatformInvitationsType(v ListPlatformInvitationsType) OptListPlatformInvitationsType {
+	return OptListPlatformInvitationsType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformInvitationsType is optional ListPlatformInvitationsType.
+type OptListPlatformInvitationsType struct {
+	Value ListPlatformInvitationsType
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformInvitationsType was set.
+func (o OptListPlatformInvitationsType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformInvitationsType) Reset() {
+	var v ListPlatformInvitationsType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformInvitationsType) SetTo(v ListPlatformInvitationsType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformInvitationsType) Get() (v ListPlatformInvitationsType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformInvitationsType) Or(d ListPlatformInvitationsType) ListPlatformInvitationsType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformMembersRole returns new OptListPlatformMembersRole with value set to v.
+func NewOptListPlatformMembersRole(v ListPlatformMembersRole) OptListPlatformMembersRole {
+	return OptListPlatformMembersRole{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformMembersRole is optional ListPlatformMembersRole.
+type OptListPlatformMembersRole struct {
+	Value ListPlatformMembersRole
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformMembersRole was set.
+func (o OptListPlatformMembersRole) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformMembersRole) Reset() {
+	var v ListPlatformMembersRole
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformMembersRole) SetTo(v ListPlatformMembersRole) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformMembersRole) Get() (v ListPlatformMembersRole, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformMembersRole) Or(d ListPlatformMembersRole) ListPlatformMembersRole {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformSchemasKind returns new OptListPlatformSchemasKind with value set to v.
+func NewOptListPlatformSchemasKind(v ListPlatformSchemasKind) OptListPlatformSchemasKind {
+	return OptListPlatformSchemasKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformSchemasKind is optional ListPlatformSchemasKind.
+type OptListPlatformSchemasKind struct {
+	Value ListPlatformSchemasKind
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformSchemasKind was set.
+func (o OptListPlatformSchemasKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformSchemasKind) Reset() {
+	var v ListPlatformSchemasKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformSchemasKind) SetTo(v ListPlatformSchemasKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformSchemasKind) Get() (v ListPlatformSchemasKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformSchemasKind) Or(d ListPlatformSchemasKind) ListPlatformSchemasKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformSchemasRevisions returns new OptListPlatformSchemasRevisions with value set to v.
+func NewOptListPlatformSchemasRevisions(v ListPlatformSchemasRevisions) OptListPlatformSchemasRevisions {
+	return OptListPlatformSchemasRevisions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformSchemasRevisions is optional ListPlatformSchemasRevisions.
+type OptListPlatformSchemasRevisions struct {
+	Value ListPlatformSchemasRevisions
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformSchemasRevisions was set.
+func (o OptListPlatformSchemasRevisions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformSchemasRevisions) Reset() {
+	var v ListPlatformSchemasRevisions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformSchemasRevisions) SetTo(v ListPlatformSchemasRevisions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformSchemasRevisions) Get() (v ListPlatformSchemasRevisions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformSchemasRevisions) Or(d ListPlatformSchemasRevisions) ListPlatformSchemasRevisions {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -86070,9 +89681,12 @@ func NewUserCreatePolicyPolicy(v UserCreatePolicy) Policy {
 	return s
 }
 
-func (*Policy) getPolicyRes()         {}
-func (*Policy) getPolicyRevisionRes() {}
-func (*Policy) publishPolicyRes()     {}
+func (*Policy) getPlatformPolicyRes()         {}
+func (*Policy) getPlatformPolicyRevisionRes() {}
+func (*Policy) getPolicyRes()                 {}
+func (*Policy) getPolicyRevisionRes()         {}
+func (*Policy) publishPlatformPolicyRes()     {}
+func (*Policy) publishPolicyRes()             {}
 
 // Merged schema.
 // Ref: #
@@ -90510,8 +94124,10 @@ func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
 	s.OwningTeamID = val
 }
 
-func (*ProjectDetailResponse) getProjectRes()    {}
-func (*ProjectDetailResponse) updateProjectRes() {}
+func (*ProjectDetailResponse) getPlatformRes()    {}
+func (*ProjectDetailResponse) getProjectRes()     {}
+func (*ProjectDetailResponse) updatePlatformRes() {}
+func (*ProjectDetailResponse) updateProjectRes()  {}
 
 type ProjectID string
 
@@ -91639,7 +95255,8 @@ func NewReqInvalidPublishApplicationBadRequest(v ReqInvalid) PublishApplicationB
 	return s
 }
 
-func (*PublishApplicationBadRequest) publishApplicationRes() {}
+func (*PublishApplicationBadRequest) publishApplicationRes()         {}
+func (*PublishApplicationBadRequest) publishPlatformApplicationRes() {}
 
 // PublishApplicationConflict represents sum type.
 type PublishApplicationConflict struct {
@@ -91738,7 +95355,8 @@ func NewAppRevisionConflictPublishApplicationConflict(v AppRevisionConflict) Pub
 	return s
 }
 
-func (*PublishApplicationConflict) publishApplicationRes() {}
+func (*PublishApplicationConflict) publishApplicationRes()         {}
+func (*PublishApplicationConflict) publishPlatformApplicationRes() {}
 
 type PublishApplicationCreated CreateApplicationResponse
 
@@ -91749,6 +95367,7 @@ type PublishApplicationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishApplicationForbiddenType
 	AppPermissionDenied   AppPermissionDenied
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -91758,12 +95377,18 @@ type PublishApplicationForbiddenType string
 // Possible values for PublishApplicationForbiddenType.
 const (
 	AppPermissionDeniedPublishApplicationForbidden   PublishApplicationForbiddenType = "app.permission_denied"
+	AuthProjectMismatchPublishApplicationForbidden   PublishApplicationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishApplicationForbidden PublishApplicationForbiddenType = "auth.scope_insufficient"
 )
 
 // IsAppPermissionDenied reports whether PublishApplicationForbidden is AppPermissionDenied.
 func (s PublishApplicationForbidden) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedPublishApplicationForbidden
+}
+
+// IsAuthProjectMismatch reports whether PublishApplicationForbidden is AuthProjectMismatch.
+func (s PublishApplicationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishApplicationForbidden
 }
 
 // IsAuthScopeInsufficient reports whether PublishApplicationForbidden is AuthScopeInsufficient.
@@ -91792,6 +95417,27 @@ func NewAppPermissionDeniedPublishApplicationForbidden(v AppPermissionDenied) Pu
 	return s
 }
 
+// SetAuthProjectMismatch sets PublishApplicationForbidden to AuthProjectMismatch.
+func (s *PublishApplicationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishApplicationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishApplicationForbidden is AuthProjectMismatch.
+func (s PublishApplicationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishApplicationForbidden returns new PublishApplicationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishApplicationForbidden(v AuthProjectMismatch) PublishApplicationForbidden {
+	var s PublishApplicationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
 // SetAuthScopeInsufficient sets PublishApplicationForbidden to AuthScopeInsufficient.
 func (s *PublishApplicationForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
 	s.Type = AuthScopeInsufficientPublishApplicationForbidden
@@ -91813,7 +95459,8 @@ func NewAuthScopeInsufficientPublishApplicationForbidden(v AuthScopeInsufficient
 	return s
 }
 
-func (*PublishApplicationForbidden) publishApplicationRes() {}
+func (*PublishApplicationForbidden) publishApplicationRes()         {}
+func (*PublishApplicationForbidden) publishPlatformApplicationRes() {}
 
 // PublishApplicationNotFound represents sum type.
 type PublishApplicationNotFound struct {
@@ -91856,7 +95503,8 @@ func NewAppNotFoundPublishApplicationNotFound(v AppNotFound) PublishApplicationN
 	return s
 }
 
-func (*PublishApplicationNotFound) publishApplicationRes() {}
+func (*PublishApplicationNotFound) publishApplicationRes()         {}
+func (*PublishApplicationNotFound) publishPlatformApplicationRes() {}
 
 type PublishApplicationOK CreateApplicationResponse
 
@@ -91903,7 +95551,8 @@ func NewAppIdempotencyKeyReusedPublishApplicationUnprocessableEntity(v AppIdempo
 	return s
 }
 
-func (*PublishApplicationUnprocessableEntity) publishApplicationRes() {}
+func (*PublishApplicationUnprocessableEntity) publishApplicationRes()         {}
+func (*PublishApplicationUnprocessableEntity) publishPlatformApplicationRes() {}
 
 // PublishBrandingBadRequest represents sum type.
 type PublishBrandingBadRequest struct {
@@ -92030,12 +95679,14 @@ func NewReqInvalidPublishBrandingBadRequest(v ReqInvalid) PublishBrandingBadRequ
 	return s
 }
 
-func (*PublishBrandingBadRequest) publishBrandingRes() {}
+func (*PublishBrandingBadRequest) publishBrandingRes()         {}
+func (*PublishBrandingBadRequest) publishPlatformBrandingRes() {}
 
 // PublishBrandingForbidden represents sum type.
 type PublishBrandingForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishBrandingForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	BrndPermissionDenied  BrndPermissionDenied
 }
@@ -92045,9 +95696,15 @@ type PublishBrandingForbiddenType string
 
 // Possible values for PublishBrandingForbiddenType.
 const (
+	AuthProjectMismatchPublishBrandingForbidden   PublishBrandingForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishBrandingForbidden PublishBrandingForbiddenType = "auth.scope_insufficient"
 	BrndPermissionDeniedPublishBrandingForbidden  PublishBrandingForbiddenType = "brnd.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishBrandingForbidden is AuthProjectMismatch.
+func (s PublishBrandingForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishBrandingForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishBrandingForbidden is AuthScopeInsufficient.
 func (s PublishBrandingForbidden) IsAuthScopeInsufficient() bool {
@@ -92057,6 +95714,27 @@ func (s PublishBrandingForbidden) IsAuthScopeInsufficient() bool {
 // IsBrndPermissionDenied reports whether PublishBrandingForbidden is BrndPermissionDenied.
 func (s PublishBrandingForbidden) IsBrndPermissionDenied() bool {
 	return s.Type == BrndPermissionDeniedPublishBrandingForbidden
+}
+
+// SetAuthProjectMismatch sets PublishBrandingForbidden to AuthProjectMismatch.
+func (s *PublishBrandingForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishBrandingForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishBrandingForbidden is AuthProjectMismatch.
+func (s PublishBrandingForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishBrandingForbidden returns new PublishBrandingForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishBrandingForbidden(v AuthProjectMismatch) PublishBrandingForbidden {
+	var s PublishBrandingForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishBrandingForbidden to AuthScopeInsufficient.
@@ -92101,7 +95779,8 @@ func NewBrndPermissionDeniedPublishBrandingForbidden(v BrndPermissionDenied) Pub
 	return s
 }
 
-func (*PublishBrandingForbidden) publishBrandingRes() {}
+func (*PublishBrandingForbidden) publishBrandingRes()         {}
+func (*PublishBrandingForbidden) publishPlatformBrandingRes() {}
 
 // PublishBrandingNotFound represents sum type.
 type PublishBrandingNotFound struct {
@@ -92144,7 +95823,8 @@ func NewBrndNotFoundPublishBrandingNotFound(v BrndNotFound) PublishBrandingNotFo
 	return s
 }
 
-func (*PublishBrandingNotFound) publishBrandingRes() {}
+func (*PublishBrandingNotFound) publishBrandingRes()         {}
+func (*PublishBrandingNotFound) publishPlatformBrandingRes() {}
 
 // PublishFlowDefinitionBadRequest represents sum type.
 type PublishFlowDefinitionBadRequest struct {
@@ -92243,7 +95923,8 @@ func NewReqInvalidPublishFlowDefinitionBadRequest(v ReqInvalid) PublishFlowDefin
 	return s
 }
 
-func (*PublishFlowDefinitionBadRequest) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionBadRequest) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionBadRequest) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionConflict represents sum type.
 type PublishFlowDefinitionConflict struct {
@@ -92286,12 +95967,14 @@ func NewFlowdefRevisionConflictPublishFlowDefinitionConflict(v FlowdefRevisionCo
 	return s
 }
 
-func (*PublishFlowDefinitionConflict) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionConflict) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionConflict) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionForbidden represents sum type.
 type PublishFlowDefinitionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    PublishFlowDefinitionForbiddenType
+	AuthProjectMismatch     AuthProjectMismatch
 	AuthScopeInsufficient   AuthScopeInsufficient
 	FlowdefPermissionDenied FlowdefPermissionDenied
 }
@@ -92301,9 +95984,15 @@ type PublishFlowDefinitionForbiddenType string
 
 // Possible values for PublishFlowDefinitionForbiddenType.
 const (
+	AuthProjectMismatchPublishFlowDefinitionForbidden     PublishFlowDefinitionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishFlowDefinitionForbidden   PublishFlowDefinitionForbiddenType = "auth.scope_insufficient"
 	FlowdefPermissionDeniedPublishFlowDefinitionForbidden PublishFlowDefinitionForbiddenType = "flowdef.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishFlowDefinitionForbidden is AuthProjectMismatch.
+func (s PublishFlowDefinitionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishFlowDefinitionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishFlowDefinitionForbidden is AuthScopeInsufficient.
 func (s PublishFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
@@ -92313,6 +96002,27 @@ func (s PublishFlowDefinitionForbidden) IsAuthScopeInsufficient() bool {
 // IsFlowdefPermissionDenied reports whether PublishFlowDefinitionForbidden is FlowdefPermissionDenied.
 func (s PublishFlowDefinitionForbidden) IsFlowdefPermissionDenied() bool {
 	return s.Type == FlowdefPermissionDeniedPublishFlowDefinitionForbidden
+}
+
+// SetAuthProjectMismatch sets PublishFlowDefinitionForbidden to AuthProjectMismatch.
+func (s *PublishFlowDefinitionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishFlowDefinitionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishFlowDefinitionForbidden is AuthProjectMismatch.
+func (s PublishFlowDefinitionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishFlowDefinitionForbidden returns new PublishFlowDefinitionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishFlowDefinitionForbidden(v AuthProjectMismatch) PublishFlowDefinitionForbidden {
+	var s PublishFlowDefinitionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishFlowDefinitionForbidden to AuthScopeInsufficient.
@@ -92357,7 +96067,8 @@ func NewFlowdefPermissionDeniedPublishFlowDefinitionForbidden(v FlowdefPermissio
 	return s
 }
 
-func (*PublishFlowDefinitionForbidden) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionForbidden) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionForbidden) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionInternalServerError represents sum type.
 type PublishFlowDefinitionInternalServerError struct {
@@ -92428,7 +96139,8 @@ func NewFlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError(v Flowd
 	return s
 }
 
-func (*PublishFlowDefinitionInternalServerError) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionInternalServerError) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionInternalServerError) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionNotFound represents sum type.
 type PublishFlowDefinitionNotFound struct {
@@ -92499,7 +96211,8 @@ func NewSchNotFoundPublishFlowDefinitionNotFound(v SchNotFound) PublishFlowDefin
 	return s
 }
 
-func (*PublishFlowDefinitionNotFound) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionNotFound) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionNotFound) publishPlatformFlowDefinitionRes() {}
 
 // PublishIdpConflict represents sum type.
 type PublishIdpConflict struct {
@@ -92570,7 +96283,8 @@ func NewIdpIssuerTakenPublishIdpConflict(v IdpIssuerTaken) PublishIdpConflict {
 	return s
 }
 
-func (*PublishIdpConflict) publishIdpRes() {}
+func (*PublishIdpConflict) publishIdpRes()         {}
+func (*PublishIdpConflict) publishPlatformIdpRes() {}
 
 type PublishIdpCreated IdpResponse
 
@@ -92580,6 +96294,7 @@ func (*PublishIdpCreated) publishIdpRes() {}
 type PublishIdpForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishIdpForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -92589,9 +96304,15 @@ type PublishIdpForbiddenType string
 
 // Possible values for PublishIdpForbiddenType.
 const (
+	AuthProjectMismatchPublishIdpForbidden   PublishIdpForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishIdpForbidden PublishIdpForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedPublishIdpForbidden   PublishIdpForbiddenType = "idp.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishIdpForbidden is AuthProjectMismatch.
+func (s PublishIdpForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishIdpForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishIdpForbidden is AuthScopeInsufficient.
 func (s PublishIdpForbidden) IsAuthScopeInsufficient() bool {
@@ -92601,6 +96322,27 @@ func (s PublishIdpForbidden) IsAuthScopeInsufficient() bool {
 // IsIdpPermissionDenied reports whether PublishIdpForbidden is IdpPermissionDenied.
 func (s PublishIdpForbidden) IsIdpPermissionDenied() bool {
 	return s.Type == IdpPermissionDeniedPublishIdpForbidden
+}
+
+// SetAuthProjectMismatch sets PublishIdpForbidden to AuthProjectMismatch.
+func (s *PublishIdpForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishIdpForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishIdpForbidden is AuthProjectMismatch.
+func (s PublishIdpForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishIdpForbidden returns new PublishIdpForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishIdpForbidden(v AuthProjectMismatch) PublishIdpForbidden {
+	var s PublishIdpForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishIdpForbidden to AuthScopeInsufficient.
@@ -92645,7 +96387,8 @@ func NewIdpPermissionDeniedPublishIdpForbidden(v IdpPermissionDenied) PublishIdp
 	return s
 }
 
-func (*PublishIdpForbidden) publishIdpRes() {}
+func (*PublishIdpForbidden) publishIdpRes()         {}
+func (*PublishIdpForbidden) publishPlatformIdpRes() {}
 
 // PublishIdpInternalServerError represents sum type.
 type PublishIdpInternalServerError struct {
@@ -92716,7 +96459,8 @@ func NewInternalPublishIdpInternalServerError(v Internal) PublishIdpInternalServ
 	return s
 }
 
-func (*PublishIdpInternalServerError) publishIdpRes() {}
+func (*PublishIdpInternalServerError) publishIdpRes()         {}
+func (*PublishIdpInternalServerError) publishPlatformIdpRes() {}
 
 // PublishIdpNotFound represents sum type.
 type PublishIdpNotFound struct {
@@ -92757,11 +96501,97 @@ func NewIdpNotFoundPublishIdpNotFound(v IdpNotFound) PublishIdpNotFound {
 	return s
 }
 
-func (*PublishIdpNotFound) publishIdpRes() {}
+func (*PublishIdpNotFound) publishIdpRes()         {}
+func (*PublishIdpNotFound) publishPlatformIdpRes() {}
 
 type PublishIdpOK IdpResponse
 
 func (*PublishIdpOK) publishIdpRes() {}
+
+type PublishPlatformApplicationCreated CreateApplicationResponse
+
+func (*PublishPlatformApplicationCreated) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationOK CreateApplicationResponse
+
+func (*PublishPlatformApplicationOK) publishPlatformApplicationRes() {}
+
+type PublishPlatformIdpCreated IdpResponse
+
+func (*PublishPlatformIdpCreated) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpOK IdpResponse
+
+func (*PublishPlatformIdpOK) publishPlatformIdpRes() {}
+
+// PublishPlatformSchemaReq represents sum type.
+type PublishPlatformSchemaReq struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       PublishPlatformSchemaReqType
+	UserSchema UserSchema
+	SchemaURL  SchemaURL
+}
+
+// PublishPlatformSchemaReqType is oneOf type of PublishPlatformSchemaReq.
+type PublishPlatformSchemaReqType string
+
+// Possible values for PublishPlatformSchemaReqType.
+const (
+	UserSchemaPublishPlatformSchemaReq PublishPlatformSchemaReqType = "user-schema"
+	SchemaURLPublishPlatformSchemaReq  PublishPlatformSchemaReqType = "schema-url"
+)
+
+// IsUserSchema reports whether PublishPlatformSchemaReq is UserSchema.
+func (s PublishPlatformSchemaReq) IsUserSchema() bool {
+	return s.Type == UserSchemaPublishPlatformSchemaReq
+}
+
+// IsSchemaURL reports whether PublishPlatformSchemaReq is SchemaURL.
+func (s PublishPlatformSchemaReq) IsSchemaURL() bool {
+	return s.Type == SchemaURLPublishPlatformSchemaReq
+}
+
+// SetUserSchema sets PublishPlatformSchemaReq to UserSchema.
+func (s *PublishPlatformSchemaReq) SetUserSchema(v UserSchema) {
+	s.Type = UserSchemaPublishPlatformSchemaReq
+	s.UserSchema = v
+}
+
+// GetUserSchema returns UserSchema and true boolean if PublishPlatformSchemaReq is UserSchema.
+func (s PublishPlatformSchemaReq) GetUserSchema() (v UserSchema, ok bool) {
+	if !s.IsUserSchema() {
+		return v, false
+	}
+	return s.UserSchema, true
+}
+
+// NewUserSchemaPublishPlatformSchemaReq returns new PublishPlatformSchemaReq from UserSchema.
+func NewUserSchemaPublishPlatformSchemaReq(v UserSchema) PublishPlatformSchemaReq {
+	var s PublishPlatformSchemaReq
+	s.SetUserSchema(v)
+	return s
+}
+
+// SetSchemaURL sets PublishPlatformSchemaReq to SchemaURL.
+func (s *PublishPlatformSchemaReq) SetSchemaURL(v SchemaURL) {
+	s.Type = SchemaURLPublishPlatformSchemaReq
+	s.SchemaURL = v
+}
+
+// GetSchemaURL returns SchemaURL and true boolean if PublishPlatformSchemaReq is SchemaURL.
+func (s PublishPlatformSchemaReq) GetSchemaURL() (v SchemaURL, ok bool) {
+	if !s.IsSchemaURL() {
+		return v, false
+	}
+	return s.SchemaURL, true
+}
+
+// NewSchemaURLPublishPlatformSchemaReq returns new PublishPlatformSchemaReq from SchemaURL.
+func NewSchemaURLPublishPlatformSchemaReq(v SchemaURL) PublishPlatformSchemaReq {
+	var s PublishPlatformSchemaReq
+	s.SetSchemaURL(v)
+	return s
+}
 
 // PublishPolicyBadRequest represents sum type.
 type PublishPolicyBadRequest struct {
@@ -92860,7 +96690,8 @@ func NewReqInvalidPublishPolicyBadRequest(v ReqInvalid) PublishPolicyBadRequest 
 	return s
 }
 
-func (*PublishPolicyBadRequest) publishPolicyRes() {}
+func (*PublishPolicyBadRequest) publishPlatformPolicyRes() {}
+func (*PublishPolicyBadRequest) publishPolicyRes()         {}
 
 // PublishPolicyConflict represents sum type.
 type PublishPolicyConflict struct {
@@ -92903,12 +96734,14 @@ func NewPolRevisionConflictPublishPolicyConflict(v PolRevisionConflict) PublishP
 	return s
 }
 
-func (*PublishPolicyConflict) publishPolicyRes() {}
+func (*PublishPolicyConflict) publishPlatformPolicyRes() {}
+func (*PublishPolicyConflict) publishPolicyRes()         {}
 
 // PublishPolicyForbidden represents sum type.
 type PublishPolicyForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishPolicyForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	PolPermissionDenied   PolPermissionDenied
 }
@@ -92918,9 +96751,15 @@ type PublishPolicyForbiddenType string
 
 // Possible values for PublishPolicyForbiddenType.
 const (
+	AuthProjectMismatchPublishPolicyForbidden   PublishPolicyForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishPolicyForbidden PublishPolicyForbiddenType = "auth.scope_insufficient"
 	PolPermissionDeniedPublishPolicyForbidden   PublishPolicyForbiddenType = "pol.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishPolicyForbidden is AuthProjectMismatch.
+func (s PublishPolicyForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishPolicyForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishPolicyForbidden is AuthScopeInsufficient.
 func (s PublishPolicyForbidden) IsAuthScopeInsufficient() bool {
@@ -92930,6 +96769,27 @@ func (s PublishPolicyForbidden) IsAuthScopeInsufficient() bool {
 // IsPolPermissionDenied reports whether PublishPolicyForbidden is PolPermissionDenied.
 func (s PublishPolicyForbidden) IsPolPermissionDenied() bool {
 	return s.Type == PolPermissionDeniedPublishPolicyForbidden
+}
+
+// SetAuthProjectMismatch sets PublishPolicyForbidden to AuthProjectMismatch.
+func (s *PublishPolicyForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishPolicyForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishPolicyForbidden is AuthProjectMismatch.
+func (s PublishPolicyForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishPolicyForbidden returns new PublishPolicyForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishPolicyForbidden(v AuthProjectMismatch) PublishPolicyForbidden {
+	var s PublishPolicyForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishPolicyForbidden to AuthScopeInsufficient.
@@ -92974,7 +96834,8 @@ func NewPolPermissionDeniedPublishPolicyForbidden(v PolPermissionDenied) Publish
 	return s
 }
 
-func (*PublishPolicyForbidden) publishPolicyRes() {}
+func (*PublishPolicyForbidden) publishPlatformPolicyRes() {}
+func (*PublishPolicyForbidden) publishPolicyRes()         {}
 
 // PublishPolicyNotFound represents sum type.
 type PublishPolicyNotFound struct {
@@ -93017,7 +96878,8 @@ func NewPolNotFoundPublishPolicyNotFound(v PolNotFound) PublishPolicyNotFound {
 	return s
 }
 
-func (*PublishPolicyNotFound) publishPolicyRes() {}
+func (*PublishPolicyNotFound) publishPlatformPolicyRes() {}
+func (*PublishPolicyNotFound) publishPolicyRes()         {}
 
 // One publish of a policy of the project. `policy` selects the template, and `config` sets that
 // template's settings. A setting left out is off, and `{}` switches every rule off. The policy catalog
@@ -93413,7 +97275,8 @@ func NewReqInvalidPublishSchemaBadRequest(v ReqInvalid) PublishSchemaBadRequest 
 	return s
 }
 
-func (*PublishSchemaBadRequest) publishSchemaRes() {}
+func (*PublishSchemaBadRequest) publishPlatformSchemaRes() {}
+func (*PublishSchemaBadRequest) publishSchemaRes()         {}
 
 // PublishSchemaConflict represents sum type.
 type PublishSchemaConflict struct {
@@ -93484,12 +97347,14 @@ func NewSchRevisionConflictPublishSchemaConflict(v SchRevisionConflict) PublishS
 	return s
 }
 
-func (*PublishSchemaConflict) publishSchemaRes() {}
+func (*PublishSchemaConflict) publishPlatformSchemaRes() {}
+func (*PublishSchemaConflict) publishSchemaRes()         {}
 
 // PublishSchemaForbidden represents sum type.
 type PublishSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  PublishSchemaForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SchPermissionDenied   SchPermissionDenied
 }
@@ -93499,9 +97364,15 @@ type PublishSchemaForbiddenType string
 
 // Possible values for PublishSchemaForbiddenType.
 const (
+	AuthProjectMismatchPublishSchemaForbidden   PublishSchemaForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishSchemaForbidden PublishSchemaForbiddenType = "auth.scope_insufficient"
 	SchPermissionDeniedPublishSchemaForbidden   PublishSchemaForbiddenType = "sch.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether PublishSchemaForbidden is AuthProjectMismatch.
+func (s PublishSchemaForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishSchemaForbidden
+}
 
 // IsAuthScopeInsufficient reports whether PublishSchemaForbidden is AuthScopeInsufficient.
 func (s PublishSchemaForbidden) IsAuthScopeInsufficient() bool {
@@ -93511,6 +97382,27 @@ func (s PublishSchemaForbidden) IsAuthScopeInsufficient() bool {
 // IsSchPermissionDenied reports whether PublishSchemaForbidden is SchPermissionDenied.
 func (s PublishSchemaForbidden) IsSchPermissionDenied() bool {
 	return s.Type == SchPermissionDeniedPublishSchemaForbidden
+}
+
+// SetAuthProjectMismatch sets PublishSchemaForbidden to AuthProjectMismatch.
+func (s *PublishSchemaForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishSchemaForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishSchemaForbidden is AuthProjectMismatch.
+func (s PublishSchemaForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishSchemaForbidden returns new PublishSchemaForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishSchemaForbidden(v AuthProjectMismatch) PublishSchemaForbidden {
+	var s PublishSchemaForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets PublishSchemaForbidden to AuthScopeInsufficient.
@@ -93555,7 +97447,8 @@ func NewSchPermissionDeniedPublishSchemaForbidden(v SchPermissionDenied) Publish
 	return s
 }
 
-func (*PublishSchemaForbidden) publishSchemaRes() {}
+func (*PublishSchemaForbidden) publishPlatformSchemaRes() {}
+func (*PublishSchemaForbidden) publishSchemaRes()         {}
 
 // PublishSchemaNotFound represents sum type.
 type PublishSchemaNotFound struct {
@@ -93598,7 +97491,8 @@ func NewSchNotFoundPublishSchemaNotFound(v SchNotFound) PublishSchemaNotFound {
 	return s
 }
 
-func (*PublishSchemaNotFound) publishSchemaRes() {}
+func (*PublishSchemaNotFound) publishPlatformSchemaRes() {}
+func (*PublishSchemaNotFound) publishSchemaRes()         {}
 
 // PublishSchemaReq represents sum type.
 type PublishSchemaReq struct {
@@ -93671,6 +97565,7 @@ type QueryApplicationsForbidden struct {
 	Type                  QueryApplicationsForbiddenType
 	AppPermissionDenied   AppPermissionDenied
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -93681,6 +97576,7 @@ type QueryApplicationsForbiddenType string
 const (
 	AppPermissionDeniedQueryApplicationsForbidden   QueryApplicationsForbiddenType = "app.permission_denied"
 	AuthCsrfInvalidQueryApplicationsForbidden       QueryApplicationsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryApplicationsForbidden   QueryApplicationsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryApplicationsForbidden QueryApplicationsForbiddenType = "auth.scope_insufficient"
 )
 
@@ -93692,6 +97588,11 @@ func (s QueryApplicationsForbidden) IsAppPermissionDenied() bool {
 // IsAuthCsrfInvalid reports whether QueryApplicationsForbidden is AuthCsrfInvalid.
 func (s QueryApplicationsForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryApplicationsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryApplicationsForbidden is AuthProjectMismatch.
+func (s QueryApplicationsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryApplicationsForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryApplicationsForbidden is AuthScopeInsufficient.
@@ -93741,6 +97642,27 @@ func NewAuthCsrfInvalidQueryApplicationsForbidden(v AuthCsrfInvalid) QueryApplic
 	return s
 }
 
+// SetAuthProjectMismatch sets QueryApplicationsForbidden to AuthProjectMismatch.
+func (s *QueryApplicationsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryApplicationsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryApplicationsForbidden is AuthProjectMismatch.
+func (s QueryApplicationsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryApplicationsForbidden returns new QueryApplicationsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryApplicationsForbidden(v AuthProjectMismatch) QueryApplicationsForbidden {
+	var s QueryApplicationsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
 // SetAuthScopeInsufficient sets QueryApplicationsForbidden to AuthScopeInsufficient.
 func (s *QueryApplicationsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
 	s.Type = AuthScopeInsufficientQueryApplicationsForbidden
@@ -93762,7 +97684,8 @@ func NewAuthScopeInsufficientQueryApplicationsForbidden(v AuthScopeInsufficient)
 	return s
 }
 
-func (*QueryApplicationsForbidden) queryApplicationsRes() {}
+func (*QueryApplicationsForbidden) queryApplicationsRes()         {}
+func (*QueryApplicationsForbidden) queryPlatformApplicationsRes() {}
 
 // QueryApplicationsNotFound represents sum type.
 type QueryApplicationsNotFound struct {
@@ -93805,7 +97728,8 @@ func NewAppNotFoundQueryApplicationsNotFound(v AppNotFound) QueryApplicationsNot
 	return s
 }
 
-func (*QueryApplicationsNotFound) queryApplicationsRes() {}
+func (*QueryApplicationsNotFound) queryApplicationsRes()         {}
+func (*QueryApplicationsNotFound) queryPlatformApplicationsRes() {}
 
 // Request to query the applications of a project.
 // Ref: #
@@ -93955,12 +97879,14 @@ func (s *QueryApplicationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryApplicationsResponse) queryApplicationsRes() {}
+func (*QueryApplicationsResponse) queryApplicationsRes()         {}
+func (*QueryApplicationsResponse) queryPlatformApplicationsRes() {}
 
 // QueryDelegationsForbidden represents sum type.
 type QueryDelegationsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QueryDelegationsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DlgPermissionDenied   DlgPermissionDenied
 }
@@ -93970,9 +97896,15 @@ type QueryDelegationsForbiddenType string
 
 // Possible values for QueryDelegationsForbiddenType.
 const (
+	AuthProjectMismatchQueryDelegationsForbidden   QueryDelegationsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryDelegationsForbidden QueryDelegationsForbiddenType = "auth.scope_insufficient"
 	DlgPermissionDeniedQueryDelegationsForbidden   QueryDelegationsForbiddenType = "dlg.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether QueryDelegationsForbidden is AuthProjectMismatch.
+func (s QueryDelegationsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryDelegationsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether QueryDelegationsForbidden is AuthScopeInsufficient.
 func (s QueryDelegationsForbidden) IsAuthScopeInsufficient() bool {
@@ -93982,6 +97914,27 @@ func (s QueryDelegationsForbidden) IsAuthScopeInsufficient() bool {
 // IsDlgPermissionDenied reports whether QueryDelegationsForbidden is DlgPermissionDenied.
 func (s QueryDelegationsForbidden) IsDlgPermissionDenied() bool {
 	return s.Type == DlgPermissionDeniedQueryDelegationsForbidden
+}
+
+// SetAuthProjectMismatch sets QueryDelegationsForbidden to AuthProjectMismatch.
+func (s *QueryDelegationsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryDelegationsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryDelegationsForbidden is AuthProjectMismatch.
+func (s QueryDelegationsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryDelegationsForbidden returns new QueryDelegationsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryDelegationsForbidden(v AuthProjectMismatch) QueryDelegationsForbidden {
+	var s QueryDelegationsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets QueryDelegationsForbidden to AuthScopeInsufficient.
@@ -94026,7 +97979,8 @@ func NewDlgPermissionDeniedQueryDelegationsForbidden(v DlgPermissionDenied) Quer
 	return s
 }
 
-func (*QueryDelegationsForbidden) queryDelegationsRes() {}
+func (*QueryDelegationsForbidden) queryDelegationsRes()         {}
+func (*QueryDelegationsForbidden) queryPlatformDelegationsRes() {}
 
 // QueryDelegationsNotFound represents sum type.
 type QueryDelegationsNotFound struct {
@@ -94069,7 +98023,8 @@ func NewDlgNotFoundQueryDelegationsNotFound(v DlgNotFound) QueryDelegationsNotFo
 	return s
 }
 
-func (*QueryDelegationsNotFound) queryDelegationsRes() {}
+func (*QueryDelegationsNotFound) queryDelegationsRes()         {}
+func (*QueryDelegationsNotFound) queryPlatformDelegationsRes() {}
 
 // Request to query the delegations of a project.
 // Ref: #
@@ -94216,13 +98171,15 @@ func (s *QueryDelegationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryDelegationsResponse) queryDelegationsRes() {}
+func (*QueryDelegationsResponse) queryDelegationsRes()         {}
+func (*QueryDelegationsResponse) queryPlatformDelegationsRes() {}
 
 // QueryIdpsForbidden represents sum type.
 type QueryIdpsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QueryIdpsForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	IdpPermissionDenied   IdpPermissionDenied
 }
@@ -94233,6 +98190,7 @@ type QueryIdpsForbiddenType string
 // Possible values for QueryIdpsForbiddenType.
 const (
 	AuthCsrfInvalidQueryIdpsForbidden       QueryIdpsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryIdpsForbidden   QueryIdpsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryIdpsForbidden QueryIdpsForbiddenType = "auth.scope_insufficient"
 	IdpPermissionDeniedQueryIdpsForbidden   QueryIdpsForbiddenType = "idp.permission_denied"
 )
@@ -94240,6 +98198,11 @@ const (
 // IsAuthCsrfInvalid reports whether QueryIdpsForbidden is AuthCsrfInvalid.
 func (s QueryIdpsForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryIdpsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryIdpsForbidden is AuthProjectMismatch.
+func (s QueryIdpsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryIdpsForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryIdpsForbidden is AuthScopeInsufficient.
@@ -94270,6 +98233,27 @@ func (s QueryIdpsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidQueryIdpsForbidden(v AuthCsrfInvalid) QueryIdpsForbidden {
 	var s QueryIdpsForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryIdpsForbidden to AuthProjectMismatch.
+func (s *QueryIdpsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryIdpsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryIdpsForbidden is AuthProjectMismatch.
+func (s QueryIdpsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryIdpsForbidden returns new QueryIdpsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryIdpsForbidden(v AuthProjectMismatch) QueryIdpsForbidden {
+	var s QueryIdpsForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -94315,7 +98299,8 @@ func NewIdpPermissionDeniedQueryIdpsForbidden(v IdpPermissionDenied) QueryIdpsFo
 	return s
 }
 
-func (*QueryIdpsForbidden) queryIdpsRes() {}
+func (*QueryIdpsForbidden) queryIdpsRes()         {}
+func (*QueryIdpsForbidden) queryPlatformIdpsRes() {}
 
 // QueryIdpsNotFound represents sum type.
 type QueryIdpsNotFound struct {
@@ -94356,7 +98341,8 @@ func NewIdpNotFoundQueryIdpsNotFound(v IdpNotFound) QueryIdpsNotFound {
 	return s
 }
 
-func (*QueryIdpsNotFound) queryIdpsRes() {}
+func (*QueryIdpsNotFound) queryIdpsRes()         {}
+func (*QueryIdpsNotFound) queryPlatformIdpsRes() {}
 
 // Request to query the identity providers of a project.
 // Ref: #
@@ -94507,7 +98493,8 @@ func (s *QueryIdpsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryIdpsResponse) queryIdpsRes() {}
+func (*QueryIdpsResponse) queryIdpsRes()         {}
+func (*QueryIdpsResponse) queryPlatformIdpsRes() {}
 
 // QueryProjectsBadRequest represents sum type.
 type QueryProjectsBadRequest struct {
@@ -94884,13 +98871,15 @@ func NewRoleAssignmentInvalidQueryRoleAssignmentsBadRequest(v RoleAssignmentInva
 	return s
 }
 
-func (*QueryRoleAssignmentsBadRequest) queryRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsBadRequest) queryPlatformRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsBadRequest) queryRoleAssignmentsRes()         {}
 
 // QueryRoleAssignmentsForbidden represents sum type.
 type QueryRoleAssignmentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                           QueryRoleAssignmentsForbiddenType
 	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthProjectMismatch            AuthProjectMismatch
 	AuthScopeInsufficient          AuthScopeInsufficient
 	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
 	UserPermissionDenied           UserPermissionDenied
@@ -94902,6 +98891,7 @@ type QueryRoleAssignmentsForbiddenType string
 // Possible values for QueryRoleAssignmentsForbiddenType.
 const (
 	AuthCsrfInvalidQueryRoleAssignmentsForbidden                QueryRoleAssignmentsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryRoleAssignmentsForbidden            QueryRoleAssignmentsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryRoleAssignmentsForbidden          QueryRoleAssignmentsForbiddenType = "auth.scope_insufficient"
 	RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden QueryRoleAssignmentsForbiddenType = "role_assignment.permission_denied"
 	UserPermissionDeniedQueryRoleAssignmentsForbidden           QueryRoleAssignmentsForbiddenType = "user.permission_denied"
@@ -94910,6 +98900,11 @@ const (
 // IsAuthCsrfInvalid reports whether QueryRoleAssignmentsForbidden is AuthCsrfInvalid.
 func (s QueryRoleAssignmentsForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryRoleAssignmentsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryRoleAssignmentsForbidden is AuthProjectMismatch.
+func (s QueryRoleAssignmentsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryRoleAssignmentsForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryRoleAssignmentsForbidden is AuthScopeInsufficient.
@@ -94945,6 +98940,27 @@ func (s QueryRoleAssignmentsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidQueryRoleAssignmentsForbidden(v AuthCsrfInvalid) QueryRoleAssignmentsForbidden {
 	var s QueryRoleAssignmentsForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryRoleAssignmentsForbidden to AuthProjectMismatch.
+func (s *QueryRoleAssignmentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryRoleAssignmentsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryRoleAssignmentsForbidden is AuthProjectMismatch.
+func (s QueryRoleAssignmentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryRoleAssignmentsForbidden(v AuthProjectMismatch) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -95011,7 +99027,8 @@ func NewUserPermissionDeniedQueryRoleAssignmentsForbidden(v UserPermissionDenied
 	return s
 }
 
-func (*QueryRoleAssignmentsForbidden) queryRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsForbidden) queryPlatformRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsForbidden) queryRoleAssignmentsRes()         {}
 
 // QueryRoleAssignmentsNotFound represents sum type.
 type QueryRoleAssignmentsNotFound struct {
@@ -95054,7 +99071,8 @@ func NewRoleAssignmentNotFoundQueryRoleAssignmentsNotFound(v RoleAssignmentNotFo
 	return s
 }
 
-func (*QueryRoleAssignmentsNotFound) queryRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsNotFound) queryPlatformRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsNotFound) queryRoleAssignmentsRes()         {}
 
 // Request to query the role assignments of a project.
 // Ref: #
@@ -95216,7 +99234,8 @@ func (s *QueryRoleAssignmentsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryRoleAssignmentsResponse) queryRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsResponse) queryPlatformRoleAssignmentsRes() {}
+func (*QueryRoleAssignmentsResponse) queryRoleAssignmentsRes()         {}
 
 // QuerySessionsBadRequest represents sum type.
 type QuerySessionsBadRequest struct {
@@ -95287,12 +99306,14 @@ func NewReqInvalidQuerySessionsBadRequest(v ReqInvalid) QuerySessionsBadRequest 
 	return s
 }
 
-func (*QuerySessionsBadRequest) querySessionsRes() {}
+func (*QuerySessionsBadRequest) queryPlatformSessionsRes() {}
+func (*QuerySessionsBadRequest) querySessionsRes()         {}
 
 // QuerySessionsForbidden represents sum type.
 type QuerySessionsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QuerySessionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessPermissionDenied  SessPermissionDenied
 }
@@ -95302,9 +99323,15 @@ type QuerySessionsForbiddenType string
 
 // Possible values for QuerySessionsForbiddenType.
 const (
+	AuthProjectMismatchQuerySessionsForbidden   QuerySessionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQuerySessionsForbidden QuerySessionsForbiddenType = "auth.scope_insufficient"
 	SessPermissionDeniedQuerySessionsForbidden  QuerySessionsForbiddenType = "sess.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether QuerySessionsForbidden is AuthProjectMismatch.
+func (s QuerySessionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQuerySessionsForbidden
+}
 
 // IsAuthScopeInsufficient reports whether QuerySessionsForbidden is AuthScopeInsufficient.
 func (s QuerySessionsForbidden) IsAuthScopeInsufficient() bool {
@@ -95314,6 +99341,27 @@ func (s QuerySessionsForbidden) IsAuthScopeInsufficient() bool {
 // IsSessPermissionDenied reports whether QuerySessionsForbidden is SessPermissionDenied.
 func (s QuerySessionsForbidden) IsSessPermissionDenied() bool {
 	return s.Type == SessPermissionDeniedQuerySessionsForbidden
+}
+
+// SetAuthProjectMismatch sets QuerySessionsForbidden to AuthProjectMismatch.
+func (s *QuerySessionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQuerySessionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QuerySessionsForbidden is AuthProjectMismatch.
+func (s QuerySessionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQuerySessionsForbidden returns new QuerySessionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQuerySessionsForbidden(v AuthProjectMismatch) QuerySessionsForbidden {
+	var s QuerySessionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets QuerySessionsForbidden to AuthScopeInsufficient.
@@ -95358,7 +99406,8 @@ func NewSessPermissionDeniedQuerySessionsForbidden(v SessPermissionDenied) Query
 	return s
 }
 
-func (*QuerySessionsForbidden) querySessionsRes() {}
+func (*QuerySessionsForbidden) queryPlatformSessionsRes() {}
+func (*QuerySessionsForbidden) querySessionsRes()         {}
 
 // QuerySessionsNotFound represents sum type.
 type QuerySessionsNotFound struct {
@@ -95401,7 +99450,8 @@ func NewSessNotFoundQuerySessionsNotFound(v SessNotFound) QuerySessionsNotFound 
 	return s
 }
 
-func (*QuerySessionsNotFound) querySessionsRes() {}
+func (*QuerySessionsNotFound) queryPlatformSessionsRes() {}
+func (*QuerySessionsNotFound) querySessionsRes()         {}
 
 // Request to query the sessions of a project.
 // Ref: #
@@ -95547,7 +99597,8 @@ func (s *QuerySessionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QuerySessionsResponse) querySessionsRes() {}
+func (*QuerySessionsResponse) queryPlatformSessionsRes() {}
+func (*QuerySessionsResponse) querySessionsRes()         {}
 
 // QuerySessionsResponseHeaders wraps QuerySessionsResponse with response headers.
 type QuerySessionsResponseHeaders struct {
@@ -95575,13 +99626,15 @@ func (s *QuerySessionsResponseHeaders) SetResponse(val QuerySessionsResponse) {
 	s.Response = val
 }
 
-func (*QuerySessionsResponseHeaders) listMySessionsRes() {}
+func (*QuerySessionsResponseHeaders) listMyPlatformSessionsRes() {}
+func (*QuerySessionsResponseHeaders) listMySessionsRes()         {}
 
 // QueryTeamsForbidden represents sum type.
 type QueryTeamsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QueryTeamsForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -95592,6 +99645,7 @@ type QueryTeamsForbiddenType string
 // Possible values for QueryTeamsForbiddenType.
 const (
 	AuthCsrfInvalidQueryTeamsForbidden       QueryTeamsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryTeamsForbidden   QueryTeamsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryTeamsForbidden QueryTeamsForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedQueryTeamsForbidden  QueryTeamsForbiddenType = "team.permission_denied"
 )
@@ -95599,6 +99653,11 @@ const (
 // IsAuthCsrfInvalid reports whether QueryTeamsForbidden is AuthCsrfInvalid.
 func (s QueryTeamsForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryTeamsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryTeamsForbidden is AuthProjectMismatch.
+func (s QueryTeamsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryTeamsForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryTeamsForbidden is AuthScopeInsufficient.
@@ -95629,6 +99688,27 @@ func (s QueryTeamsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidQueryTeamsForbidden(v AuthCsrfInvalid) QueryTeamsForbidden {
 	var s QueryTeamsForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryTeamsForbidden to AuthProjectMismatch.
+func (s *QueryTeamsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryTeamsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryTeamsForbidden is AuthProjectMismatch.
+func (s QueryTeamsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryTeamsForbidden returns new QueryTeamsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryTeamsForbidden(v AuthProjectMismatch) QueryTeamsForbidden {
+	var s QueryTeamsForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -95674,7 +99754,8 @@ func NewTeamPermissionDeniedQueryTeamsForbidden(v TeamPermissionDenied) QueryTea
 	return s
 }
 
-func (*QueryTeamsForbidden) queryTeamsRes() {}
+func (*QueryTeamsForbidden) queryPlatformTeamsRes() {}
+func (*QueryTeamsForbidden) queryTeamsRes()         {}
 
 // QueryTeamsNotFound represents sum type.
 type QueryTeamsNotFound struct {
@@ -95745,7 +99826,8 @@ func NewTeamProjectNotFoundQueryTeamsNotFound(v TeamProjectNotFound) QueryTeamsN
 	return s
 }
 
-func (*QueryTeamsNotFound) queryTeamsRes() {}
+func (*QueryTeamsNotFound) queryPlatformTeamsRes() {}
+func (*QueryTeamsNotFound) queryTeamsRes()         {}
 
 // Request to query the teams of a project.
 // Ref: #
@@ -95894,13 +99976,15 @@ func (s *QueryTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryTeamsResponse) queryTeamsRes() {}
+func (*QueryTeamsResponse) queryPlatformTeamsRes() {}
+func (*QueryTeamsResponse) queryTeamsRes()         {}
 
 // QueryUsersForbidden represents sum type.
 type QueryUsersForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  QueryUsersForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 }
@@ -95911,6 +99995,7 @@ type QueryUsersForbiddenType string
 // Possible values for QueryUsersForbiddenType.
 const (
 	AuthCsrfInvalidQueryUsersForbidden       QueryUsersForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryUsersForbidden   QueryUsersForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryUsersForbidden QueryUsersForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedQueryUsersForbidden  QueryUsersForbiddenType = "user.permission_denied"
 )
@@ -95918,6 +100003,11 @@ const (
 // IsAuthCsrfInvalid reports whether QueryUsersForbidden is AuthCsrfInvalid.
 func (s QueryUsersForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidQueryUsersForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryUsersForbidden is AuthProjectMismatch.
+func (s QueryUsersForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryUsersForbidden
 }
 
 // IsAuthScopeInsufficient reports whether QueryUsersForbidden is AuthScopeInsufficient.
@@ -95948,6 +100038,27 @@ func (s QueryUsersForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidQueryUsersForbidden(v AuthCsrfInvalid) QueryUsersForbidden {
 	var s QueryUsersForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryUsersForbidden to AuthProjectMismatch.
+func (s *QueryUsersForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryUsersForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryUsersForbidden is AuthProjectMismatch.
+func (s QueryUsersForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryUsersForbidden returns new QueryUsersForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryUsersForbidden(v AuthProjectMismatch) QueryUsersForbidden {
+	var s QueryUsersForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -95993,7 +100104,8 @@ func NewUserPermissionDeniedQueryUsersForbidden(v UserPermissionDenied) QueryUse
 	return s
 }
 
-func (*QueryUsersForbidden) queryUsersRes() {}
+func (*QueryUsersForbidden) queryPlatformUsersRes() {}
+func (*QueryUsersForbidden) queryUsersRes()         {}
 
 // QueryUsersNotFound represents sum type.
 type QueryUsersNotFound struct {
@@ -96034,7 +100146,8 @@ func NewUserNotFoundQueryUsersNotFound(v UserNotFound) QueryUsersNotFound {
 	return s
 }
 
-func (*QueryUsersNotFound) queryUsersRes() {}
+func (*QueryUsersNotFound) queryPlatformUsersRes() {}
+func (*QueryUsersNotFound) queryUsersRes()         {}
 
 // Request to query the users of a project.
 // Ref: #
@@ -96195,7 +100308,8 @@ func (s *QueryUsersResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryUsersResponse) queryUsersRes() {}
+func (*QueryUsersResponse) queryPlatformUsersRes() {}
+func (*QueryUsersResponse) queryUsersRes()         {}
 
 // RejectInvitationBadRequest represents sum type.
 type RejectInvitationBadRequest struct {
@@ -97076,8 +101190,10 @@ func (s *Release) SetPointers(val []ReleasePointer) {
 	s.Pointers = val
 }
 
-func (*Release) getReleaseRes()    {}
-func (*Release) revokeReleaseRes() {}
+func (*Release) getPlatformReleaseRes()    {}
+func (*Release) getReleaseRes()            {}
+func (*Release) revokePlatformReleaseRes() {}
+func (*Release) revokeReleaseRes()         {}
 
 type ReleaseContentHash string
 
@@ -98562,6 +102678,33 @@ func (s *ReleaseSummary) SetRevokedAt(val NilDateTime) {
 	s.RevokedAt = val
 }
 
+// RemovePlatformOriginNoContent is response for RemovePlatformOrigin operation.
+type RemovePlatformOriginNoContent struct{}
+
+func (*RemovePlatformOriginNoContent) removePlatformOriginRes() {}
+
+type RemovePlatformOriginReq struct {
+	// The origin pattern exactly as stored on the project: the string that `createProject`
+	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
+	// (`POST /projects/{project_id}/origins`) returns.
+	Pattern string `json:"pattern"`
+}
+
+// GetPattern returns the value of Pattern.
+func (s *RemovePlatformOriginReq) GetPattern() string {
+	return s.Pattern
+}
+
+// SetPattern sets the value of Pattern.
+func (s *RemovePlatformOriginReq) SetPattern(val string) {
+	s.Pattern = val
+}
+
+// RemovePlatformPreviewNoContent is response for RemovePlatformPreview operation.
+type RemovePlatformPreviewNoContent struct{}
+
+func (*RemovePlatformPreviewNoContent) removePlatformPreviewRes() {}
+
 // The preview to remove.
 // Ref: #
 type RemovePreviewRequest struct {
@@ -98705,13 +102848,15 @@ func NewReqInvalidRemoveProjectOriginBadRequest(v ReqInvalid) RemoveProjectOrigi
 	return s
 }
 
-func (*RemoveProjectOriginBadRequest) removeProjectOriginRes() {}
+func (*RemoveProjectOriginBadRequest) removePlatformOriginRes() {}
+func (*RemoveProjectOriginBadRequest) removeProjectOriginRes()  {}
 
 // RemoveProjectOriginForbidden represents sum type.
 type RemoveProjectOriginForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   RemoveProjectOriginForbiddenType
 	AuthCsrfInvalid        AuthCsrfInvalid
+	AuthProjectMismatch    AuthProjectMismatch
 	AuthScopeInsufficient  AuthScopeInsufficient
 	OriginPermissionDenied OriginPermissionDenied
 }
@@ -98722,6 +102867,7 @@ type RemoveProjectOriginForbiddenType string
 // Possible values for RemoveProjectOriginForbiddenType.
 const (
 	AuthCsrfInvalidRemoveProjectOriginForbidden        RemoveProjectOriginForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchRemoveProjectOriginForbidden    RemoveProjectOriginForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRemoveProjectOriginForbidden  RemoveProjectOriginForbiddenType = "auth.scope_insufficient"
 	OriginPermissionDeniedRemoveProjectOriginForbidden RemoveProjectOriginForbiddenType = "origin.permission_denied"
 )
@@ -98729,6 +102875,11 @@ const (
 // IsAuthCsrfInvalid reports whether RemoveProjectOriginForbidden is AuthCsrfInvalid.
 func (s RemoveProjectOriginForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidRemoveProjectOriginForbidden
+}
+
+// IsAuthProjectMismatch reports whether RemoveProjectOriginForbidden is AuthProjectMismatch.
+func (s RemoveProjectOriginForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRemoveProjectOriginForbidden
 }
 
 // IsAuthScopeInsufficient reports whether RemoveProjectOriginForbidden is AuthScopeInsufficient.
@@ -98759,6 +102910,27 @@ func (s RemoveProjectOriginForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, o
 func NewAuthCsrfInvalidRemoveProjectOriginForbidden(v AuthCsrfInvalid) RemoveProjectOriginForbidden {
 	var s RemoveProjectOriginForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets RemoveProjectOriginForbidden to AuthProjectMismatch.
+func (s *RemoveProjectOriginForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRemoveProjectOriginForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RemoveProjectOriginForbidden is AuthProjectMismatch.
+func (s RemoveProjectOriginForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRemoveProjectOriginForbidden returns new RemoveProjectOriginForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRemoveProjectOriginForbidden(v AuthProjectMismatch) RemoveProjectOriginForbidden {
+	var s RemoveProjectOriginForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -98804,7 +102976,8 @@ func NewOriginPermissionDeniedRemoveProjectOriginForbidden(v OriginPermissionDen
 	return s
 }
 
-func (*RemoveProjectOriginForbidden) removeProjectOriginRes() {}
+func (*RemoveProjectOriginForbidden) removePlatformOriginRes() {}
+func (*RemoveProjectOriginForbidden) removeProjectOriginRes()  {}
 
 // RemoveProjectOriginNoContent is response for RemoveProjectOrigin operation.
 type RemoveProjectOriginNoContent struct{}
@@ -98852,7 +103025,8 @@ func NewOriginNotFoundRemoveProjectOriginNotFound(v OriginNotFound) RemoveProjec
 	return s
 }
 
-func (*RemoveProjectOriginNotFound) removeProjectOriginRes() {}
+func (*RemoveProjectOriginNotFound) removePlatformOriginRes() {}
+func (*RemoveProjectOriginNotFound) removeProjectOriginRes()  {}
 
 type RemoveProjectOriginReq struct {
 	// The origin pattern exactly as stored on the project: the string that `createProject`
@@ -98940,12 +103114,14 @@ func NewReqInvalidRemoveProjectPreviewBadRequest(v ReqInvalid) RemoveProjectPrev
 	return s
 }
 
-func (*RemoveProjectPreviewBadRequest) removeProjectPreviewRes() {}
+func (*RemoveProjectPreviewBadRequest) removePlatformPreviewRes() {}
+func (*RemoveProjectPreviewBadRequest) removeProjectPreviewRes()  {}
 
 // RemoveProjectPreviewForbidden represents sum type.
 type RemoveProjectPreviewForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RemoveProjectPreviewForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -98955,9 +103131,15 @@ type RemoveProjectPreviewForbiddenType string
 
 // Possible values for RemoveProjectPreviewForbiddenType.
 const (
+	AuthProjectMismatchRemoveProjectPreviewForbidden   RemoveProjectPreviewForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRemoveProjectPreviewForbidden RemoveProjectPreviewForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedRemoveProjectPreviewForbidden   RemoveProjectPreviewForbiddenType = "dep.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether RemoveProjectPreviewForbidden is AuthProjectMismatch.
+func (s RemoveProjectPreviewForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRemoveProjectPreviewForbidden
+}
 
 // IsAuthScopeInsufficient reports whether RemoveProjectPreviewForbidden is AuthScopeInsufficient.
 func (s RemoveProjectPreviewForbidden) IsAuthScopeInsufficient() bool {
@@ -98967,6 +103149,27 @@ func (s RemoveProjectPreviewForbidden) IsAuthScopeInsufficient() bool {
 // IsDepPermissionDenied reports whether RemoveProjectPreviewForbidden is DepPermissionDenied.
 func (s RemoveProjectPreviewForbidden) IsDepPermissionDenied() bool {
 	return s.Type == DepPermissionDeniedRemoveProjectPreviewForbidden
+}
+
+// SetAuthProjectMismatch sets RemoveProjectPreviewForbidden to AuthProjectMismatch.
+func (s *RemoveProjectPreviewForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRemoveProjectPreviewForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RemoveProjectPreviewForbidden is AuthProjectMismatch.
+func (s RemoveProjectPreviewForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRemoveProjectPreviewForbidden returns new RemoveProjectPreviewForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRemoveProjectPreviewForbidden(v AuthProjectMismatch) RemoveProjectPreviewForbidden {
+	var s RemoveProjectPreviewForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets RemoveProjectPreviewForbidden to AuthScopeInsufficient.
@@ -99011,7 +103214,8 @@ func NewDepPermissionDeniedRemoveProjectPreviewForbidden(v DepPermissionDenied) 
 	return s
 }
 
-func (*RemoveProjectPreviewForbidden) removeProjectPreviewRes() {}
+func (*RemoveProjectPreviewForbidden) removePlatformPreviewRes() {}
+func (*RemoveProjectPreviewForbidden) removeProjectPreviewRes()  {}
 
 // RemoveProjectPreviewNoContent is response for RemoveProjectPreview operation.
 type RemoveProjectPreviewNoContent struct{}
@@ -99087,7 +103291,8 @@ func NewEnvProjectNotFoundRemoveProjectPreviewNotFound(v EnvProjectNotFound) Rem
 	return s
 }
 
-func (*RemoveProjectPreviewNotFound) removeProjectPreviewRes() {}
+func (*RemoveProjectPreviewNotFound) removePlatformPreviewRes() {}
+func (*RemoveProjectPreviewNotFound) removeProjectPreviewRes()  {}
 
 // Merged schema.
 // Ref: #
@@ -99840,12 +104045,14 @@ func NewReqInvalidRevokeDelegationBadRequest(v ReqInvalid) RevokeDelegationBadRe
 	return s
 }
 
-func (*RevokeDelegationBadRequest) revokeDelegationRes() {}
+func (*RevokeDelegationBadRequest) revokeDelegationRes()         {}
+func (*RevokeDelegationBadRequest) revokePlatformDelegationRes() {}
 
 // RevokeDelegationForbidden represents sum type.
 type RevokeDelegationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeDelegationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DlgPermissionDenied   DlgPermissionDenied
 }
@@ -99855,9 +104062,15 @@ type RevokeDelegationForbiddenType string
 
 // Possible values for RevokeDelegationForbiddenType.
 const (
+	AuthProjectMismatchRevokeDelegationForbidden   RevokeDelegationForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRevokeDelegationForbidden RevokeDelegationForbiddenType = "auth.scope_insufficient"
 	DlgPermissionDeniedRevokeDelegationForbidden   RevokeDelegationForbiddenType = "dlg.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether RevokeDelegationForbidden is AuthProjectMismatch.
+func (s RevokeDelegationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRevokeDelegationForbidden
+}
 
 // IsAuthScopeInsufficient reports whether RevokeDelegationForbidden is AuthScopeInsufficient.
 func (s RevokeDelegationForbidden) IsAuthScopeInsufficient() bool {
@@ -99867,6 +104080,27 @@ func (s RevokeDelegationForbidden) IsAuthScopeInsufficient() bool {
 // IsDlgPermissionDenied reports whether RevokeDelegationForbidden is DlgPermissionDenied.
 func (s RevokeDelegationForbidden) IsDlgPermissionDenied() bool {
 	return s.Type == DlgPermissionDeniedRevokeDelegationForbidden
+}
+
+// SetAuthProjectMismatch sets RevokeDelegationForbidden to AuthProjectMismatch.
+func (s *RevokeDelegationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRevokeDelegationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeDelegationForbidden is AuthProjectMismatch.
+func (s RevokeDelegationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRevokeDelegationForbidden returns new RevokeDelegationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRevokeDelegationForbidden(v AuthProjectMismatch) RevokeDelegationForbidden {
+	var s RevokeDelegationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets RevokeDelegationForbidden to AuthScopeInsufficient.
@@ -99911,7 +104145,8 @@ func NewDlgPermissionDeniedRevokeDelegationForbidden(v DlgPermissionDenied) Revo
 	return s
 }
 
-func (*RevokeDelegationForbidden) revokeDelegationRes() {}
+func (*RevokeDelegationForbidden) revokeDelegationRes()         {}
+func (*RevokeDelegationForbidden) revokePlatformDelegationRes() {}
 
 // RevokeDelegationNotFound represents sum type.
 type RevokeDelegationNotFound struct {
@@ -99954,7 +104189,8 @@ func NewDlgNotFoundRevokeDelegationNotFound(v DlgNotFound) RevokeDelegationNotFo
 	return s
 }
 
-func (*RevokeDelegationNotFound) revokeDelegationRes() {}
+func (*RevokeDelegationNotFound) revokeDelegationRes()         {}
+func (*RevokeDelegationNotFound) revokePlatformDelegationRes() {}
 
 // RevokeMyConsentBadRequest represents sum type.
 type RevokeMyConsentBadRequest struct {
@@ -100025,7 +104261,8 @@ func NewReqInvalidRevokeMyConsentBadRequest(v ReqInvalid) RevokeMyConsentBadRequ
 	return s
 }
 
-func (*RevokeMyConsentBadRequest) revokeMyConsentRes() {}
+func (*RevokeMyConsentBadRequest) revokeMyConsentRes()         {}
+func (*RevokeMyConsentBadRequest) revokeMyPlatformConsentRes() {}
 
 // RevokeMyConsentForbidden represents sum type.
 type RevokeMyConsentForbidden struct {
@@ -100096,7 +104333,8 @@ func NewSessProjectMismatchRevokeMyConsentForbidden(v SessProjectMismatch) Revok
 	return s
 }
 
-func (*RevokeMyConsentForbidden) revokeMyConsentRes() {}
+func (*RevokeMyConsentForbidden) revokeMyConsentRes()         {}
+func (*RevokeMyConsentForbidden) revokeMyPlatformConsentRes() {}
 
 // RevokeMyConsentNoContent is response for RevokeMyConsent operation.
 type RevokeMyConsentNoContent struct{}
@@ -100172,7 +104410,8 @@ func NewReqInvalidRevokeMyConsentsBadRequest(v ReqInvalid) RevokeMyConsentsBadRe
 	return s
 }
 
-func (*RevokeMyConsentsBadRequest) revokeMyConsentsRes() {}
+func (*RevokeMyConsentsBadRequest) revokeMyConsentsRes()         {}
+func (*RevokeMyConsentsBadRequest) revokeMyPlatformConsentsRes() {}
 
 // RevokeMyConsentsForbidden represents sum type.
 type RevokeMyConsentsForbidden struct {
@@ -100243,7 +104482,8 @@ func NewSessProjectMismatchRevokeMyConsentsForbidden(v SessProjectMismatch) Revo
 	return s
 }
 
-func (*RevokeMyConsentsForbidden) revokeMyConsentsRes() {}
+func (*RevokeMyConsentsForbidden) revokeMyConsentsRes()         {}
+func (*RevokeMyConsentsForbidden) revokeMyPlatformConsentsRes() {}
 
 // RevokeMyConsentsNoContent is response for RevokeMyConsents operation.
 type RevokeMyConsentsNoContent struct{}
@@ -100496,6 +104736,33 @@ func NewTknPatNotFoundRevokeMyPersonalAccessTokenNotFound(v TknPatNotFound) Revo
 
 func (*RevokeMyPersonalAccessTokenNotFound) revokeMyPersonalAccessTokenRes() {}
 
+// RevokeMyPlatformConsentNoContent is response for RevokeMyPlatformConsent operation.
+type RevokeMyPlatformConsentNoContent struct{}
+
+func (*RevokeMyPlatformConsentNoContent) revokeMyPlatformConsentRes() {}
+
+// RevokeMyPlatformConsentsNoContent is response for RevokeMyPlatformConsents operation.
+type RevokeMyPlatformConsentsNoContent struct{}
+
+func (*RevokeMyPlatformConsentsNoContent) revokeMyPlatformConsentsRes() {}
+
+// RevokeMyPlatformSessionNoContent is response for RevokeMyPlatformSession operation.
+type RevokeMyPlatformSessionNoContent struct {
+	SetCookie string
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *RevokeMyPlatformSessionNoContent) GetSetCookie() string {
+	return s.SetCookie
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *RevokeMyPlatformSessionNoContent) SetSetCookie(val string) {
+	s.SetCookie = val
+}
+
+func (*RevokeMyPlatformSessionNoContent) revokeMyPlatformSessionRes() {}
+
 // RevokeMySessionBadRequest represents sum type.
 type RevokeMySessionBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -100565,7 +104832,8 @@ func NewReqInvalidRevokeMySessionBadRequest(v ReqInvalid) RevokeMySessionBadRequ
 	return s
 }
 
-func (*RevokeMySessionBadRequest) revokeMySessionRes() {}
+func (*RevokeMySessionBadRequest) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionBadRequest) revokeMySessionRes()         {}
 
 // RevokeMySessionForbidden represents sum type.
 type RevokeMySessionForbidden struct {
@@ -100636,7 +104904,8 @@ func NewSessProjectMismatchRevokeMySessionForbidden(v SessProjectMismatch) Revok
 	return s
 }
 
-func (*RevokeMySessionForbidden) revokeMySessionRes() {}
+func (*RevokeMySessionForbidden) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionForbidden) revokeMySessionRes()         {}
 
 // RevokeMySessionNoContent is response for RevokeMySession operation.
 type RevokeMySessionNoContent struct {
@@ -100696,7 +104965,18 @@ func NewSessNotFoundRevokeMySessionNotFound(v SessNotFound) RevokeMySessionNotFo
 	return s
 }
 
-func (*RevokeMySessionNotFound) revokeMySessionRes() {}
+func (*RevokeMySessionNotFound) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionNotFound) revokeMySessionRes()         {}
+
+// RevokePlatformSessionNoContent is response for RevokePlatformSession operation.
+type RevokePlatformSessionNoContent struct{}
+
+func (*RevokePlatformSessionNoContent) revokePlatformSessionRes() {}
+
+// RevokePlatformUserConsentsNoContent is response for RevokePlatformUserConsents operation.
+type RevokePlatformUserConsentsNoContent struct{}
+
+func (*RevokePlatformUserConsentsNoContent) revokePlatformUserConsentsRes() {}
 
 // RevokeReleaseBadRequest represents sum type.
 type RevokeReleaseBadRequest struct {
@@ -100767,7 +105047,8 @@ func NewReqInvalidRevokeReleaseBadRequest(v ReqInvalid) RevokeReleaseBadRequest 
 	return s
 }
 
-func (*RevokeReleaseBadRequest) revokeReleaseRes() {}
+func (*RevokeReleaseBadRequest) revokePlatformReleaseRes() {}
+func (*RevokeReleaseBadRequest) revokeReleaseRes()         {}
 
 // The release cannot be revoked because origins still serve it.
 // Ref: #
@@ -100808,7 +105089,8 @@ func (s *RevokeReleaseConflict) SetDetails(val RevokeReleaseConflictDetails) {
 	s.Details = val
 }
 
-func (*RevokeReleaseConflict) revokeReleaseRes() {}
+func (*RevokeReleaseConflict) revokePlatformReleaseRes() {}
+func (*RevokeReleaseConflict) revokeReleaseRes()         {}
 
 type RevokeReleaseConflictDetails struct {
 	// Every origin that still serves the release.
@@ -100869,6 +105151,7 @@ type RevokeReleaseForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeReleaseForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	RelPermissionDenied   RelPermissionDenied
 }
@@ -100879,6 +105162,7 @@ type RevokeReleaseForbiddenType string
 // Possible values for RevokeReleaseForbiddenType.
 const (
 	AuthCsrfInvalidRevokeReleaseForbidden       RevokeReleaseForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchRevokeReleaseForbidden   RevokeReleaseForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRevokeReleaseForbidden RevokeReleaseForbiddenType = "auth.scope_insufficient"
 	RelPermissionDeniedRevokeReleaseForbidden   RevokeReleaseForbiddenType = "rel.permission_denied"
 )
@@ -100886,6 +105170,11 @@ const (
 // IsAuthCsrfInvalid reports whether RevokeReleaseForbidden is AuthCsrfInvalid.
 func (s RevokeReleaseForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidRevokeReleaseForbidden
+}
+
+// IsAuthProjectMismatch reports whether RevokeReleaseForbidden is AuthProjectMismatch.
+func (s RevokeReleaseForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRevokeReleaseForbidden
 }
 
 // IsAuthScopeInsufficient reports whether RevokeReleaseForbidden is AuthScopeInsufficient.
@@ -100916,6 +105205,27 @@ func (s RevokeReleaseForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool
 func NewAuthCsrfInvalidRevokeReleaseForbidden(v AuthCsrfInvalid) RevokeReleaseForbidden {
 	var s RevokeReleaseForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets RevokeReleaseForbidden to AuthProjectMismatch.
+func (s *RevokeReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRevokeReleaseForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeReleaseForbidden is AuthProjectMismatch.
+func (s RevokeReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRevokeReleaseForbidden returns new RevokeReleaseForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRevokeReleaseForbidden(v AuthProjectMismatch) RevokeReleaseForbidden {
+	var s RevokeReleaseForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -100961,7 +105271,8 @@ func NewRelPermissionDeniedRevokeReleaseForbidden(v RelPermissionDenied) RevokeR
 	return s
 }
 
-func (*RevokeReleaseForbidden) revokeReleaseRes() {}
+func (*RevokeReleaseForbidden) revokePlatformReleaseRes() {}
+func (*RevokeReleaseForbidden) revokeReleaseRes()         {}
 
 // RevokeReleaseNotFound represents sum type.
 type RevokeReleaseNotFound struct {
@@ -101032,7 +105343,8 @@ func NewRelProjectNotFoundRevokeReleaseNotFound(v RelProjectNotFound) RevokeRele
 	return s
 }
 
-func (*RevokeReleaseNotFound) revokeReleaseRes() {}
+func (*RevokeReleaseNotFound) revokePlatformReleaseRes() {}
+func (*RevokeReleaseNotFound) revokeReleaseRes()         {}
 
 // RevokeSessionBadRequest represents sum type.
 type RevokeSessionBadRequest struct {
@@ -101103,12 +105415,14 @@ func NewReqInvalidRevokeSessionBadRequest(v ReqInvalid) RevokeSessionBadRequest 
 	return s
 }
 
-func (*RevokeSessionBadRequest) revokeSessionRes() {}
+func (*RevokeSessionBadRequest) revokePlatformSessionRes() {}
+func (*RevokeSessionBadRequest) revokeSessionRes()         {}
 
 // RevokeSessionForbidden represents sum type.
 type RevokeSessionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeSessionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessPermissionDenied  SessPermissionDenied
 }
@@ -101118,9 +105432,15 @@ type RevokeSessionForbiddenType string
 
 // Possible values for RevokeSessionForbiddenType.
 const (
+	AuthProjectMismatchRevokeSessionForbidden   RevokeSessionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRevokeSessionForbidden RevokeSessionForbiddenType = "auth.scope_insufficient"
 	SessPermissionDeniedRevokeSessionForbidden  RevokeSessionForbiddenType = "sess.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether RevokeSessionForbidden is AuthProjectMismatch.
+func (s RevokeSessionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRevokeSessionForbidden
+}
 
 // IsAuthScopeInsufficient reports whether RevokeSessionForbidden is AuthScopeInsufficient.
 func (s RevokeSessionForbidden) IsAuthScopeInsufficient() bool {
@@ -101130,6 +105450,27 @@ func (s RevokeSessionForbidden) IsAuthScopeInsufficient() bool {
 // IsSessPermissionDenied reports whether RevokeSessionForbidden is SessPermissionDenied.
 func (s RevokeSessionForbidden) IsSessPermissionDenied() bool {
 	return s.Type == SessPermissionDeniedRevokeSessionForbidden
+}
+
+// SetAuthProjectMismatch sets RevokeSessionForbidden to AuthProjectMismatch.
+func (s *RevokeSessionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRevokeSessionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeSessionForbidden is AuthProjectMismatch.
+func (s RevokeSessionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRevokeSessionForbidden returns new RevokeSessionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRevokeSessionForbidden(v AuthProjectMismatch) RevokeSessionForbidden {
+	var s RevokeSessionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets RevokeSessionForbidden to AuthScopeInsufficient.
@@ -101174,7 +105515,8 @@ func NewSessPermissionDeniedRevokeSessionForbidden(v SessPermissionDenied) Revok
 	return s
 }
 
-func (*RevokeSessionForbidden) revokeSessionRes() {}
+func (*RevokeSessionForbidden) revokePlatformSessionRes() {}
+func (*RevokeSessionForbidden) revokeSessionRes()         {}
 
 // RevokeSessionNoContent is response for RevokeSession operation.
 type RevokeSessionNoContent struct{}
@@ -101222,7 +105564,8 @@ func NewSessNotFoundRevokeSessionNotFound(v SessNotFound) RevokeSessionNotFound 
 	return s
 }
 
-func (*RevokeSessionNotFound) revokeSessionRes() {}
+func (*RevokeSessionNotFound) revokePlatformSessionRes() {}
+func (*RevokeSessionNotFound) revokeSessionRes()         {}
 
 // RevokeUserConsentsBadRequest represents sum type.
 type RevokeUserConsentsBadRequest struct {
@@ -101321,12 +105664,14 @@ func NewUserInvalidRevokeUserConsentsBadRequest(v UserInvalid) RevokeUserConsent
 	return s
 }
 
-func (*RevokeUserConsentsBadRequest) revokeUserConsentsRes() {}
+func (*RevokeUserConsentsBadRequest) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsBadRequest) revokeUserConsentsRes()         {}
 
 // RevokeUserConsentsForbidden represents sum type.
 type RevokeUserConsentsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 RevokeUserConsentsForbiddenType
+	AuthProjectMismatch  AuthProjectMismatch
 	UserPermissionDenied UserPermissionDenied
 	UserRootProtected    UserRootProtected
 }
@@ -101336,9 +105681,15 @@ type RevokeUserConsentsForbiddenType string
 
 // Possible values for RevokeUserConsentsForbiddenType.
 const (
+	AuthProjectMismatchRevokeUserConsentsForbidden  RevokeUserConsentsForbiddenType = "auth.project_mismatch"
 	UserPermissionDeniedRevokeUserConsentsForbidden RevokeUserConsentsForbiddenType = "user.permission_denied"
 	UserRootProtectedRevokeUserConsentsForbidden    RevokeUserConsentsForbiddenType = "user.root_protected"
 )
+
+// IsAuthProjectMismatch reports whether RevokeUserConsentsForbidden is AuthProjectMismatch.
+func (s RevokeUserConsentsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRevokeUserConsentsForbidden
+}
 
 // IsUserPermissionDenied reports whether RevokeUserConsentsForbidden is UserPermissionDenied.
 func (s RevokeUserConsentsForbidden) IsUserPermissionDenied() bool {
@@ -101348,6 +105699,27 @@ func (s RevokeUserConsentsForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether RevokeUserConsentsForbidden is UserRootProtected.
 func (s RevokeUserConsentsForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedRevokeUserConsentsForbidden
+}
+
+// SetAuthProjectMismatch sets RevokeUserConsentsForbidden to AuthProjectMismatch.
+func (s *RevokeUserConsentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRevokeUserConsentsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeUserConsentsForbidden is AuthProjectMismatch.
+func (s RevokeUserConsentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRevokeUserConsentsForbidden returns new RevokeUserConsentsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRevokeUserConsentsForbidden(v AuthProjectMismatch) RevokeUserConsentsForbidden {
+	var s RevokeUserConsentsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetUserPermissionDenied sets RevokeUserConsentsForbidden to UserPermissionDenied.
@@ -101392,7 +105764,8 @@ func NewUserRootProtectedRevokeUserConsentsForbidden(v UserRootProtected) Revoke
 	return s
 }
 
-func (*RevokeUserConsentsForbidden) revokeUserConsentsRes() {}
+func (*RevokeUserConsentsForbidden) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsForbidden) revokeUserConsentsRes()         {}
 
 // RevokeUserConsentsNoContent is response for RevokeUserConsents operation.
 type RevokeUserConsentsNoContent struct{}
@@ -101440,7 +105813,8 @@ func NewUserNotFoundRevokeUserConsentsNotFound(v UserNotFound) RevokeUserConsent
 	return s
 }
 
-func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
+func (*RevokeUserConsentsNotFound) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsNotFound) revokeUserConsentsRes()         {}
 
 // A collaboration role assignment: it gives a user or a team a role on a project. Check which of
 // `user` or `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds
@@ -101548,8 +105922,10 @@ func (s *RoleAssignment) SetTeam(val OptRoleAssignmentTeam) {
 	s.Team = val
 }
 
-func (*RoleAssignment) createRoleAssignmentRes() {}
-func (*RoleAssignment) getRoleAssignmentRes()    {}
+func (*RoleAssignment) createPlatformRoleAssignmentRes() {}
+func (*RoleAssignment) createRoleAssignmentRes()         {}
+func (*RoleAssignment) getPlatformRoleAssignmentRes()    {}
+func (*RoleAssignment) getRoleAssignmentRes()            {}
 
 // Merged schema.
 // Ref: #
@@ -103487,7 +107863,8 @@ func NewVarDocumentTooDeepRollbackDeploymentBadRequest(v VarDocumentTooDeep) Rol
 	return s
 }
 
-func (*RollbackDeploymentBadRequest) rollbackDeploymentRes() {}
+func (*RollbackDeploymentBadRequest) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentBadRequest) rollbackPlatformDeploymentRes() {}
 
 type RollbackDeploymentCreated Deployment
 
@@ -103498,6 +107875,7 @@ type RollbackDeploymentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RollbackDeploymentForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	DepPermissionDenied   DepPermissionDenied
 }
@@ -103508,6 +107886,7 @@ type RollbackDeploymentForbiddenType string
 // Possible values for RollbackDeploymentForbiddenType.
 const (
 	AuthCsrfInvalidRollbackDeploymentForbidden       RollbackDeploymentForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchRollbackDeploymentForbidden   RollbackDeploymentForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRollbackDeploymentForbidden RollbackDeploymentForbiddenType = "auth.scope_insufficient"
 	DepPermissionDeniedRollbackDeploymentForbidden   RollbackDeploymentForbiddenType = "dep.permission_denied"
 )
@@ -103515,6 +107894,11 @@ const (
 // IsAuthCsrfInvalid reports whether RollbackDeploymentForbidden is AuthCsrfInvalid.
 func (s RollbackDeploymentForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidRollbackDeploymentForbidden
+}
+
+// IsAuthProjectMismatch reports whether RollbackDeploymentForbidden is AuthProjectMismatch.
+func (s RollbackDeploymentForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRollbackDeploymentForbidden
 }
 
 // IsAuthScopeInsufficient reports whether RollbackDeploymentForbidden is AuthScopeInsufficient.
@@ -103545,6 +107929,27 @@ func (s RollbackDeploymentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok
 func NewAuthCsrfInvalidRollbackDeploymentForbidden(v AuthCsrfInvalid) RollbackDeploymentForbidden {
 	var s RollbackDeploymentForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets RollbackDeploymentForbidden to AuthProjectMismatch.
+func (s *RollbackDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRollbackDeploymentForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RollbackDeploymentForbidden is AuthProjectMismatch.
+func (s RollbackDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRollbackDeploymentForbidden returns new RollbackDeploymentForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRollbackDeploymentForbidden(v AuthProjectMismatch) RollbackDeploymentForbidden {
+	var s RollbackDeploymentForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -103590,7 +107995,8 @@ func NewDepPermissionDeniedRollbackDeploymentForbidden(v DepPermissionDenied) Ro
 	return s
 }
 
-func (*RollbackDeploymentForbidden) rollbackDeploymentRes() {}
+func (*RollbackDeploymentForbidden) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentForbidden) rollbackPlatformDeploymentRes() {}
 
 // RollbackDeploymentInternalServerError represents sum type.
 type RollbackDeploymentInternalServerError struct {
@@ -103661,7 +108067,8 @@ func NewInternalRollbackDeploymentInternalServerError(v Internal) RollbackDeploy
 	return s
 }
 
-func (*RollbackDeploymentInternalServerError) rollbackDeploymentRes() {}
+func (*RollbackDeploymentInternalServerError) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentInternalServerError) rollbackPlatformDeploymentRes() {}
 
 // RollbackDeploymentNotFound represents sum type.
 type RollbackDeploymentNotFound struct {
@@ -103788,7 +108195,8 @@ func NewRelNotFoundRollbackDeploymentNotFound(v RelNotFound) RollbackDeploymentN
 	return s
 }
 
-func (*RollbackDeploymentNotFound) rollbackDeploymentRes() {}
+func (*RollbackDeploymentNotFound) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentNotFound) rollbackPlatformDeploymentRes() {}
 
 type RollbackDeploymentOK Deployment
 
@@ -103823,6 +108231,14 @@ func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
 func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
 }
+
+type RollbackPlatformDeploymentCreated Deployment
+
+func (*RollbackPlatformDeploymentCreated) rollbackPlatformDeploymentRes() {}
+
+type RollbackPlatformDeploymentOK Deployment
+
+func (*RollbackPlatformDeploymentOK) rollbackPlatformDeploymentRes() {}
 
 // RotateApplicationClientSecretBadRequest represents sum type.
 type RotateApplicationClientSecretBadRequest struct {
@@ -103921,7 +108337,8 @@ func NewReqInvalidRotateApplicationClientSecretBadRequest(v ReqInvalid) RotateAp
 	return s
 }
 
-func (*RotateApplicationClientSecretBadRequest) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretBadRequest) rotateApplicationClientSecretRes()         {}
+func (*RotateApplicationClientSecretBadRequest) rotatePlatformApplicationClientSecretRes() {}
 
 // RotateApplicationClientSecretConflict represents sum type.
 type RotateApplicationClientSecretConflict struct {
@@ -103964,13 +108381,15 @@ func NewAppDeclaredRotateApplicationClientSecretConflict(v AppDeclared) RotateAp
 	return s
 }
 
-func (*RotateApplicationClientSecretConflict) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretConflict) rotateApplicationClientSecretRes()         {}
+func (*RotateApplicationClientSecretConflict) rotatePlatformApplicationClientSecretRes() {}
 
 // RotateApplicationClientSecretForbidden represents sum type.
 type RotateApplicationClientSecretForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RotateApplicationClientSecretForbiddenType
 	AppPermissionDenied   AppPermissionDenied
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 }
 
@@ -103980,12 +108399,18 @@ type RotateApplicationClientSecretForbiddenType string
 // Possible values for RotateApplicationClientSecretForbiddenType.
 const (
 	AppPermissionDeniedRotateApplicationClientSecretForbidden   RotateApplicationClientSecretForbiddenType = "app.permission_denied"
+	AuthProjectMismatchRotateApplicationClientSecretForbidden   RotateApplicationClientSecretForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRotateApplicationClientSecretForbidden RotateApplicationClientSecretForbiddenType = "auth.scope_insufficient"
 )
 
 // IsAppPermissionDenied reports whether RotateApplicationClientSecretForbidden is AppPermissionDenied.
 func (s RotateApplicationClientSecretForbidden) IsAppPermissionDenied() bool {
 	return s.Type == AppPermissionDeniedRotateApplicationClientSecretForbidden
+}
+
+// IsAuthProjectMismatch reports whether RotateApplicationClientSecretForbidden is AuthProjectMismatch.
+func (s RotateApplicationClientSecretForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchRotateApplicationClientSecretForbidden
 }
 
 // IsAuthScopeInsufficient reports whether RotateApplicationClientSecretForbidden is AuthScopeInsufficient.
@@ -104014,6 +108439,27 @@ func NewAppPermissionDeniedRotateApplicationClientSecretForbidden(v AppPermissio
 	return s
 }
 
+// SetAuthProjectMismatch sets RotateApplicationClientSecretForbidden to AuthProjectMismatch.
+func (s *RotateApplicationClientSecretForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchRotateApplicationClientSecretForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RotateApplicationClientSecretForbidden is AuthProjectMismatch.
+func (s RotateApplicationClientSecretForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchRotateApplicationClientSecretForbidden returns new RotateApplicationClientSecretForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchRotateApplicationClientSecretForbidden(v AuthProjectMismatch) RotateApplicationClientSecretForbidden {
+	var s RotateApplicationClientSecretForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
 // SetAuthScopeInsufficient sets RotateApplicationClientSecretForbidden to AuthScopeInsufficient.
 func (s *RotateApplicationClientSecretForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
 	s.Type = AuthScopeInsufficientRotateApplicationClientSecretForbidden
@@ -104035,7 +108481,8 @@ func NewAuthScopeInsufficientRotateApplicationClientSecretForbidden(v AuthScopeI
 	return s
 }
 
-func (*RotateApplicationClientSecretForbidden) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretForbidden) rotateApplicationClientSecretRes()         {}
+func (*RotateApplicationClientSecretForbidden) rotatePlatformApplicationClientSecretRes() {}
 
 // RotateApplicationClientSecretNotFound represents sum type.
 type RotateApplicationClientSecretNotFound struct {
@@ -104106,7 +108553,8 @@ func NewAppNotFoundRotateApplicationClientSecretNotFound(v AppNotFound) RotateAp
 	return s
 }
 
-func (*RotateApplicationClientSecretNotFound) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretNotFound) rotateApplicationClientSecretRes()         {}
+func (*RotateApplicationClientSecretNotFound) rotatePlatformApplicationClientSecretRes() {}
 
 // The client whose secret to replace, and what becomes of the secrets it holds now.
 // Ref: #
@@ -104216,7 +108664,8 @@ func (s *RotateClientSecretResponse) SetPreviousSecretsEndAt(val time.Time) {
 	s.PreviousSecretsEndAt = val
 }
 
-func (*RotateClientSecretResponse) rotateApplicationClientSecretRes() {}
+func (*RotateClientSecretResponse) rotateApplicationClientSecretRes()         {}
+func (*RotateClientSecretResponse) rotatePlatformApplicationClientSecretRes() {}
 
 // A runtime security challenge that must be satisfied before this step's submission is accepted. The
 // engine may also inject gates at runtime based on policy or risk evaluation.
@@ -104970,8 +109419,10 @@ func (s *Schema) SetMetadata(val SchemaMetadata) {
 	s.Metadata = val
 }
 
-func (*Schema) getSchemaRes()     {}
-func (*Schema) publishSchemaRes() {}
+func (*Schema) getPlatformSchemaRes()     {}
+func (*Schema) getSchemaRes()             {}
+func (*Schema) publishPlatformSchemaRes() {}
+func (*Schema) publishSchemaRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -105607,7 +110058,8 @@ func (s *SchemaHeaders) SetResponse(val Schema) {
 	s.Response = val
 }
 
-func (*SchemaHeaders) getMyUserSchemaRes() {}
+func (*SchemaHeaders) getMyPlatformUserSchemaRes() {}
+func (*SchemaHeaders) getMyUserSchemaRes()         {}
 
 // Ref: #
 type SchemaMetadata struct {
@@ -106390,126 +110842,233 @@ func NewUnavailableServiceUnavailableResponse(v Unavailable) ServiceUnavailableR
 	return s
 }
 
-func (*ServiceUnavailableResponse) acceptInvitationRes()                {}
-func (*ServiceUnavailableResponse) addProjectOriginRes()                {}
-func (*ServiceUnavailableResponse) buildReleaseRes()                    {}
-func (*ServiceUnavailableResponse) cancelInvitationRes()                {}
-func (*ServiceUnavailableResponse) completeProjectClaimRes()            {}
-func (*ServiceUnavailableResponse) completeUserPasskeyRegistrationRes() {}
-func (*ServiceUnavailableResponse) createAuthAttemptChallengeRes()      {}
-func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()        {}
-func (*ServiceUnavailableResponse) createAuthAttemptRes()               {}
-func (*ServiceUnavailableResponse) createDeploymentRes()                {}
-func (*ServiceUnavailableResponse) createFlowRes()                      {}
-func (*ServiceUnavailableResponse) createInvitationRes()                {}
-func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()     {}
-func (*ServiceUnavailableResponse) createProjectClaimRes()              {}
-func (*ServiceUnavailableResponse) createProjectRes()                   {}
-func (*ServiceUnavailableResponse) createReleaseRes()                   {}
-func (*ServiceUnavailableResponse) createRoleAssignmentRes()            {}
-func (*ServiceUnavailableResponse) createSessionRes()                   {}
-func (*ServiceUnavailableResponse) createTeamMembershipRes()            {}
-func (*ServiceUnavailableResponse) createTeamRes()                      {}
-func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()   {}
-func (*ServiceUnavailableResponse) createUserRes()                      {}
-func (*ServiceUnavailableResponse) deactivateTeamRes()                  {}
-func (*ServiceUnavailableResponse) deleteRoleAssignmentRes()            {}
-func (*ServiceUnavailableResponse) deleteTeamMembershipRes()            {}
-func (*ServiceUnavailableResponse) deleteUserRes()                      {}
-func (*ServiceUnavailableResponse) deleteVariableRes()                  {}
-func (*ServiceUnavailableResponse) evaluatePolicyRes()                  {}
-func (*ServiceUnavailableResponse) exchangeHandoffRes()                 {}
-func (*ServiceUnavailableResponse) getApplicationRes()                  {}
-func (*ServiceUnavailableResponse) getApplicationRevisionRes()          {}
-func (*ServiceUnavailableResponse) getAuthAttemptRes()                  {}
-func (*ServiceUnavailableResponse) getBrandingRes()                     {}
-func (*ServiceUnavailableResponse) getDelegationRes()                   {}
-func (*ServiceUnavailableResponse) getDeploymentRes()                   {}
-func (*ServiceUnavailableResponse) getEventRes()                        {}
-func (*ServiceUnavailableResponse) getFlowDefinitionRes()               {}
-func (*ServiceUnavailableResponse) getFlowStepRes()                     {}
-func (*ServiceUnavailableResponse) getIdpRes()                          {}
-func (*ServiceUnavailableResponse) getIdpRevisionRes()                  {}
-func (*ServiceUnavailableResponse) getInvitationRes()                   {}
-func (*ServiceUnavailableResponse) getMyPasswordStateRes()              {}
-func (*ServiceUnavailableResponse) getMySessionCsrfTokenRes()           {}
-func (*ServiceUnavailableResponse) getMySessionRes()                    {}
-func (*ServiceUnavailableResponse) getMyUserRes()                       {}
-func (*ServiceUnavailableResponse) getMyUserSchemaRes()                 {}
-func (*ServiceUnavailableResponse) getOAuthSettingsRes()                {}
-func (*ServiceUnavailableResponse) getPolicyRes()                       {}
-func (*ServiceUnavailableResponse) getPolicyRevisionRes()               {}
-func (*ServiceUnavailableResponse) getProjectClaimStatusRes()           {}
-func (*ServiceUnavailableResponse) getProjectRes()                      {}
-func (*ServiceUnavailableResponse) getReleaseRes()                      {}
-func (*ServiceUnavailableResponse) getRoleAssignmentRes()               {}
-func (*ServiceUnavailableResponse) getSchemaRes()                       {}
-func (*ServiceUnavailableResponse) getSessionRes()                      {}
-func (*ServiceUnavailableResponse) getTeamRes()                         {}
-func (*ServiceUnavailableResponse) getUserPasswordStateRes()            {}
-func (*ServiceUnavailableResponse) getUserRes()                         {}
-func (*ServiceUnavailableResponse) getVariableRes()                     {}
-func (*ServiceUnavailableResponse) listBrandingRes()                    {}
-func (*ServiceUnavailableResponse) listDeploymentVariablesRes()         {}
-func (*ServiceUnavailableResponse) listDeploymentsRes()                 {}
-func (*ServiceUnavailableResponse) listEventsRes()                      {}
-func (*ServiceUnavailableResponse) listFlowDefinitionsRes()             {}
-func (*ServiceUnavailableResponse) listIdpRevisionsRes()                {}
-func (*ServiceUnavailableResponse) listInvitationsRes()                 {}
-func (*ServiceUnavailableResponse) listMyConsentsRes()                  {}
-func (*ServiceUnavailableResponse) listMyIdentityLinksRes()             {}
-func (*ServiceUnavailableResponse) listMyPasskeysRes()                  {}
-func (*ServiceUnavailableResponse) listMyPersonalAccessTokensRes()      {}
-func (*ServiceUnavailableResponse) listMyProjectsRes()                  {}
-func (*ServiceUnavailableResponse) listMySessionsRes()                  {}
-func (*ServiceUnavailableResponse) listMyTeamsRes()                     {}
-func (*ServiceUnavailableResponse) listPoliciesRes()                    {}
-func (*ServiceUnavailableResponse) listPolicyRevisionsRes()             {}
-func (*ServiceUnavailableResponse) listProjectMembersRes()              {}
-func (*ServiceUnavailableResponse) listProjectPreviewsRes()             {}
-func (*ServiceUnavailableResponse) listReleasesRes()                    {}
-func (*ServiceUnavailableResponse) listSchemasRes()                     {}
-func (*ServiceUnavailableResponse) listUserIdentityLinksRes()           {}
-func (*ServiceUnavailableResponse) listUserPasskeysRes()                {}
-func (*ServiceUnavailableResponse) listUserTeamsRes()                   {}
-func (*ServiceUnavailableResponse) listVariablesRes()                   {}
-func (*ServiceUnavailableResponse) lookupInvitationRes()                {}
-func (*ServiceUnavailableResponse) publishApplicationRes()              {}
-func (*ServiceUnavailableResponse) publishBrandingRes()                 {}
-func (*ServiceUnavailableResponse) publishFlowDefinitionRes()           {}
-func (*ServiceUnavailableResponse) publishIdpRes()                      {}
-func (*ServiceUnavailableResponse) publishPolicyRes()                   {}
-func (*ServiceUnavailableResponse) publishSchemaRes()                   {}
-func (*ServiceUnavailableResponse) queryApplicationsRes()               {}
-func (*ServiceUnavailableResponse) queryDelegationsRes()                {}
-func (*ServiceUnavailableResponse) queryIdpsRes()                       {}
-func (*ServiceUnavailableResponse) queryProjectsRes()                   {}
-func (*ServiceUnavailableResponse) queryRoleAssignmentsRes()            {}
-func (*ServiceUnavailableResponse) querySessionsRes()                   {}
-func (*ServiceUnavailableResponse) queryTeamsRes()                      {}
-func (*ServiceUnavailableResponse) queryUsersRes()                      {}
-func (*ServiceUnavailableResponse) rejectInvitationRes()                {}
-func (*ServiceUnavailableResponse) removeProjectOriginRes()             {}
-func (*ServiceUnavailableResponse) removeProjectPreviewRes()            {}
-func (*ServiceUnavailableResponse) revokeDelegationRes()                {}
-func (*ServiceUnavailableResponse) revokeMyConsentRes()                 {}
-func (*ServiceUnavailableResponse) revokeMyConsentsRes()                {}
-func (*ServiceUnavailableResponse) revokeMyPersonalAccessTokenRes()     {}
-func (*ServiceUnavailableResponse) revokeMySessionRes()                 {}
-func (*ServiceUnavailableResponse) revokeReleaseRes()                   {}
-func (*ServiceUnavailableResponse) revokeSessionRes()                   {}
-func (*ServiceUnavailableResponse) revokeUserConsentsRes()              {}
-func (*ServiceUnavailableResponse) rollbackDeploymentRes()              {}
-func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()   {}
-func (*ServiceUnavailableResponse) searchRes()                          {}
-func (*ServiceUnavailableResponse) setUserPasswordRes()                 {}
-func (*ServiceUnavailableResponse) setVariablesRes()                    {}
-func (*ServiceUnavailableResponse) submitFlowStepRes()                  {}
-func (*ServiceUnavailableResponse) updateMyUserRes()                    {}
-func (*ServiceUnavailableResponse) updateProjectRes()                   {}
-func (*ServiceUnavailableResponse) updateTeamRes()                      {}
-func (*ServiceUnavailableResponse) updateUserRes()                      {}
-func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) acceptInvitationRes()                        {}
+func (*ServiceUnavailableResponse) addPlatformOriginRes()                       {}
+func (*ServiceUnavailableResponse) addProjectOriginRes()                        {}
+func (*ServiceUnavailableResponse) buildPlatformReleaseRes()                    {}
+func (*ServiceUnavailableResponse) buildReleaseRes()                            {}
+func (*ServiceUnavailableResponse) cancelInvitationRes()                        {}
+func (*ServiceUnavailableResponse) cancelPlatformInvitationRes()                {}
+func (*ServiceUnavailableResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*ServiceUnavailableResponse) completeProjectClaimRes()                    {}
+func (*ServiceUnavailableResponse) completeUserPasskeyRegistrationRes()         {}
+func (*ServiceUnavailableResponse) createAuthAttemptChallengeRes()              {}
+func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()                {}
+func (*ServiceUnavailableResponse) createAuthAttemptRes()                       {}
+func (*ServiceUnavailableResponse) createDeploymentRes()                        {}
+func (*ServiceUnavailableResponse) createFlowRes()                              {}
+func (*ServiceUnavailableResponse) createInvitationRes()                        {}
+func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()             {}
+func (*ServiceUnavailableResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*ServiceUnavailableResponse) createPlatformAuthAttemptRes()               {}
+func (*ServiceUnavailableResponse) createPlatformDeploymentRes()                {}
+func (*ServiceUnavailableResponse) createPlatformFlowRes()                      {}
+func (*ServiceUnavailableResponse) createPlatformInvitationRes()                {}
+func (*ServiceUnavailableResponse) createPlatformReleaseRes()                   {}
+func (*ServiceUnavailableResponse) createPlatformRoleAssignmentRes()            {}
+func (*ServiceUnavailableResponse) createPlatformSessionRes()                   {}
+func (*ServiceUnavailableResponse) createPlatformTeamMembershipRes()            {}
+func (*ServiceUnavailableResponse) createPlatformTeamRes()                      {}
+func (*ServiceUnavailableResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*ServiceUnavailableResponse) createPlatformUserRes()                      {}
+func (*ServiceUnavailableResponse) createProjectClaimRes()                      {}
+func (*ServiceUnavailableResponse) createProjectRes()                           {}
+func (*ServiceUnavailableResponse) createReleaseRes()                           {}
+func (*ServiceUnavailableResponse) createRoleAssignmentRes()                    {}
+func (*ServiceUnavailableResponse) createSessionRes()                           {}
+func (*ServiceUnavailableResponse) createTeamMembershipRes()                    {}
+func (*ServiceUnavailableResponse) createTeamRes()                              {}
+func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()           {}
+func (*ServiceUnavailableResponse) createUserRes()                              {}
+func (*ServiceUnavailableResponse) deactivatePlatformTeamRes()                  {}
+func (*ServiceUnavailableResponse) deactivateTeamRes()                          {}
+func (*ServiceUnavailableResponse) deletePlatformRoleAssignmentRes()            {}
+func (*ServiceUnavailableResponse) deletePlatformTeamMembershipRes()            {}
+func (*ServiceUnavailableResponse) deletePlatformUserRes()                      {}
+func (*ServiceUnavailableResponse) deletePlatformVariableRes()                  {}
+func (*ServiceUnavailableResponse) deleteRoleAssignmentRes()                    {}
+func (*ServiceUnavailableResponse) deleteTeamMembershipRes()                    {}
+func (*ServiceUnavailableResponse) deleteUserRes()                              {}
+func (*ServiceUnavailableResponse) deleteVariableRes()                          {}
+func (*ServiceUnavailableResponse) evaluatePlatformPolicyRes()                  {}
+func (*ServiceUnavailableResponse) evaluatePolicyRes()                          {}
+func (*ServiceUnavailableResponse) exchangeHandoffRes()                         {}
+func (*ServiceUnavailableResponse) exchangePlatformHandoffRes()                 {}
+func (*ServiceUnavailableResponse) getApplicationRes()                          {}
+func (*ServiceUnavailableResponse) getApplicationRevisionRes()                  {}
+func (*ServiceUnavailableResponse) getAuthAttemptRes()                          {}
+func (*ServiceUnavailableResponse) getBrandingRes()                             {}
+func (*ServiceUnavailableResponse) getDelegationRes()                           {}
+func (*ServiceUnavailableResponse) getDeploymentRes()                           {}
+func (*ServiceUnavailableResponse) getEventRes()                                {}
+func (*ServiceUnavailableResponse) getFlowDefinitionRes()                       {}
+func (*ServiceUnavailableResponse) getFlowStepRes()                             {}
+func (*ServiceUnavailableResponse) getIdpRes()                                  {}
+func (*ServiceUnavailableResponse) getIdpRevisionRes()                          {}
+func (*ServiceUnavailableResponse) getInvitationRes()                           {}
+func (*ServiceUnavailableResponse) getMyPasswordStateRes()                      {}
+func (*ServiceUnavailableResponse) getMyPlatformPasswordStateRes()              {}
+func (*ServiceUnavailableResponse) getMyPlatformSessionCsrfTokenRes()           {}
+func (*ServiceUnavailableResponse) getMyPlatformSessionRes()                    {}
+func (*ServiceUnavailableResponse) getMyPlatformUserRes()                       {}
+func (*ServiceUnavailableResponse) getMyPlatformUserSchemaRes()                 {}
+func (*ServiceUnavailableResponse) getMySessionCsrfTokenRes()                   {}
+func (*ServiceUnavailableResponse) getMySessionRes()                            {}
+func (*ServiceUnavailableResponse) getMyUserRes()                               {}
+func (*ServiceUnavailableResponse) getMyUserSchemaRes()                         {}
+func (*ServiceUnavailableResponse) getOAuthSettingsRes()                        {}
+func (*ServiceUnavailableResponse) getPlatformApplicationRes()                  {}
+func (*ServiceUnavailableResponse) getPlatformApplicationRevisionRes()          {}
+func (*ServiceUnavailableResponse) getPlatformAuthAttemptRes()                  {}
+func (*ServiceUnavailableResponse) getPlatformBrandingRes()                     {}
+func (*ServiceUnavailableResponse) getPlatformDelegationRes()                   {}
+func (*ServiceUnavailableResponse) getPlatformDeploymentRes()                   {}
+func (*ServiceUnavailableResponse) getPlatformEventRes()                        {}
+func (*ServiceUnavailableResponse) getPlatformFlowDefinitionRes()               {}
+func (*ServiceUnavailableResponse) getPlatformFlowStepRes()                     {}
+func (*ServiceUnavailableResponse) getPlatformIdpRes()                          {}
+func (*ServiceUnavailableResponse) getPlatformIdpRevisionRes()                  {}
+func (*ServiceUnavailableResponse) getPlatformInvitationRes()                   {}
+func (*ServiceUnavailableResponse) getPlatformOAuthSettingsRes()                {}
+func (*ServiceUnavailableResponse) getPlatformPolicyRes()                       {}
+func (*ServiceUnavailableResponse) getPlatformPolicyRevisionRes()               {}
+func (*ServiceUnavailableResponse) getPlatformReleaseRes()                      {}
+func (*ServiceUnavailableResponse) getPlatformRes()                             {}
+func (*ServiceUnavailableResponse) getPlatformRoleAssignmentRes()               {}
+func (*ServiceUnavailableResponse) getPlatformSchemaRes()                       {}
+func (*ServiceUnavailableResponse) getPlatformSessionRes()                      {}
+func (*ServiceUnavailableResponse) getPlatformTeamRes()                         {}
+func (*ServiceUnavailableResponse) getPlatformUserPasswordStateRes()            {}
+func (*ServiceUnavailableResponse) getPlatformUserRes()                         {}
+func (*ServiceUnavailableResponse) getPlatformVariableRes()                     {}
+func (*ServiceUnavailableResponse) getPolicyRes()                               {}
+func (*ServiceUnavailableResponse) getPolicyRevisionRes()                       {}
+func (*ServiceUnavailableResponse) getProjectClaimStatusRes()                   {}
+func (*ServiceUnavailableResponse) getProjectRes()                              {}
+func (*ServiceUnavailableResponse) getReleaseRes()                              {}
+func (*ServiceUnavailableResponse) getRoleAssignmentRes()                       {}
+func (*ServiceUnavailableResponse) getSchemaRes()                               {}
+func (*ServiceUnavailableResponse) getSessionRes()                              {}
+func (*ServiceUnavailableResponse) getTeamRes()                                 {}
+func (*ServiceUnavailableResponse) getUserPasswordStateRes()                    {}
+func (*ServiceUnavailableResponse) getUserRes()                                 {}
+func (*ServiceUnavailableResponse) getVariableRes()                             {}
+func (*ServiceUnavailableResponse) listBrandingRes()                            {}
+func (*ServiceUnavailableResponse) listDeploymentVariablesRes()                 {}
+func (*ServiceUnavailableResponse) listDeploymentsRes()                         {}
+func (*ServiceUnavailableResponse) listEventsRes()                              {}
+func (*ServiceUnavailableResponse) listFlowDefinitionsRes()                     {}
+func (*ServiceUnavailableResponse) listIdpRevisionsRes()                        {}
+func (*ServiceUnavailableResponse) listInvitationsRes()                         {}
+func (*ServiceUnavailableResponse) listMyConsentsRes()                          {}
+func (*ServiceUnavailableResponse) listMyIdentityLinksRes()                     {}
+func (*ServiceUnavailableResponse) listMyPasskeysRes()                          {}
+func (*ServiceUnavailableResponse) listMyPersonalAccessTokensRes()              {}
+func (*ServiceUnavailableResponse) listMyPlatformConsentsRes()                  {}
+func (*ServiceUnavailableResponse) listMyPlatformIdentityLinksRes()             {}
+func (*ServiceUnavailableResponse) listMyPlatformPasskeysRes()                  {}
+func (*ServiceUnavailableResponse) listMyPlatformSessionsRes()                  {}
+func (*ServiceUnavailableResponse) listMyPlatformTeamsRes()                     {}
+func (*ServiceUnavailableResponse) listMyProjectsRes()                          {}
+func (*ServiceUnavailableResponse) listMySessionsRes()                          {}
+func (*ServiceUnavailableResponse) listMyTeamsRes()                             {}
+func (*ServiceUnavailableResponse) listPlatformBrandingRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformDeploymentVariablesRes()         {}
+func (*ServiceUnavailableResponse) listPlatformDeploymentsRes()                 {}
+func (*ServiceUnavailableResponse) listPlatformEventsRes()                      {}
+func (*ServiceUnavailableResponse) listPlatformFlowDefinitionsRes()             {}
+func (*ServiceUnavailableResponse) listPlatformIdpRevisionsRes()                {}
+func (*ServiceUnavailableResponse) listPlatformInvitationsRes()                 {}
+func (*ServiceUnavailableResponse) listPlatformMembersRes()                     {}
+func (*ServiceUnavailableResponse) listPlatformPoliciesRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformPolicyRevisionsRes()             {}
+func (*ServiceUnavailableResponse) listPlatformPreviewsRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformReleasesRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformSchemasRes()                     {}
+func (*ServiceUnavailableResponse) listPlatformUserIdentityLinksRes()           {}
+func (*ServiceUnavailableResponse) listPlatformUserPasskeysRes()                {}
+func (*ServiceUnavailableResponse) listPlatformUserTeamsRes()                   {}
+func (*ServiceUnavailableResponse) listPlatformVariablesRes()                   {}
+func (*ServiceUnavailableResponse) listPoliciesRes()                            {}
+func (*ServiceUnavailableResponse) listPolicyRevisionsRes()                     {}
+func (*ServiceUnavailableResponse) listProjectMembersRes()                      {}
+func (*ServiceUnavailableResponse) listProjectPreviewsRes()                     {}
+func (*ServiceUnavailableResponse) listReleasesRes()                            {}
+func (*ServiceUnavailableResponse) listSchemasRes()                             {}
+func (*ServiceUnavailableResponse) listUserIdentityLinksRes()                   {}
+func (*ServiceUnavailableResponse) listUserPasskeysRes()                        {}
+func (*ServiceUnavailableResponse) listUserTeamsRes()                           {}
+func (*ServiceUnavailableResponse) listVariablesRes()                           {}
+func (*ServiceUnavailableResponse) lookupInvitationRes()                        {}
+func (*ServiceUnavailableResponse) publishApplicationRes()                      {}
+func (*ServiceUnavailableResponse) publishBrandingRes()                         {}
+func (*ServiceUnavailableResponse) publishFlowDefinitionRes()                   {}
+func (*ServiceUnavailableResponse) publishIdpRes()                              {}
+func (*ServiceUnavailableResponse) publishPlatformApplicationRes()              {}
+func (*ServiceUnavailableResponse) publishPlatformBrandingRes()                 {}
+func (*ServiceUnavailableResponse) publishPlatformFlowDefinitionRes()           {}
+func (*ServiceUnavailableResponse) publishPlatformIdpRes()                      {}
+func (*ServiceUnavailableResponse) publishPlatformPolicyRes()                   {}
+func (*ServiceUnavailableResponse) publishPlatformSchemaRes()                   {}
+func (*ServiceUnavailableResponse) publishPolicyRes()                           {}
+func (*ServiceUnavailableResponse) publishSchemaRes()                           {}
+func (*ServiceUnavailableResponse) queryApplicationsRes()                       {}
+func (*ServiceUnavailableResponse) queryDelegationsRes()                        {}
+func (*ServiceUnavailableResponse) queryIdpsRes()                               {}
+func (*ServiceUnavailableResponse) queryPlatformApplicationsRes()               {}
+func (*ServiceUnavailableResponse) queryPlatformDelegationsRes()                {}
+func (*ServiceUnavailableResponse) queryPlatformIdpsRes()                       {}
+func (*ServiceUnavailableResponse) queryPlatformRoleAssignmentsRes()            {}
+func (*ServiceUnavailableResponse) queryPlatformSessionsRes()                   {}
+func (*ServiceUnavailableResponse) queryPlatformTeamsRes()                      {}
+func (*ServiceUnavailableResponse) queryPlatformUsersRes()                      {}
+func (*ServiceUnavailableResponse) queryProjectsRes()                           {}
+func (*ServiceUnavailableResponse) queryRoleAssignmentsRes()                    {}
+func (*ServiceUnavailableResponse) querySessionsRes()                           {}
+func (*ServiceUnavailableResponse) queryTeamsRes()                              {}
+func (*ServiceUnavailableResponse) queryUsersRes()                              {}
+func (*ServiceUnavailableResponse) rejectInvitationRes()                        {}
+func (*ServiceUnavailableResponse) removePlatformOriginRes()                    {}
+func (*ServiceUnavailableResponse) removePlatformPreviewRes()                   {}
+func (*ServiceUnavailableResponse) removeProjectOriginRes()                     {}
+func (*ServiceUnavailableResponse) removeProjectPreviewRes()                    {}
+func (*ServiceUnavailableResponse) revokeDelegationRes()                        {}
+func (*ServiceUnavailableResponse) revokeMyConsentRes()                         {}
+func (*ServiceUnavailableResponse) revokeMyConsentsRes()                        {}
+func (*ServiceUnavailableResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*ServiceUnavailableResponse) revokeMyPlatformConsentRes()                 {}
+func (*ServiceUnavailableResponse) revokeMyPlatformConsentsRes()                {}
+func (*ServiceUnavailableResponse) revokeMyPlatformSessionRes()                 {}
+func (*ServiceUnavailableResponse) revokeMySessionRes()                         {}
+func (*ServiceUnavailableResponse) revokePlatformDelegationRes()                {}
+func (*ServiceUnavailableResponse) revokePlatformReleaseRes()                   {}
+func (*ServiceUnavailableResponse) revokePlatformSessionRes()                   {}
+func (*ServiceUnavailableResponse) revokePlatformUserConsentsRes()              {}
+func (*ServiceUnavailableResponse) revokeReleaseRes()                           {}
+func (*ServiceUnavailableResponse) revokeSessionRes()                           {}
+func (*ServiceUnavailableResponse) revokeUserConsentsRes()                      {}
+func (*ServiceUnavailableResponse) rollbackDeploymentRes()                      {}
+func (*ServiceUnavailableResponse) rollbackPlatformDeploymentRes()              {}
+func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()           {}
+func (*ServiceUnavailableResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*ServiceUnavailableResponse) searchRes()                                  {}
+func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 {}
+func (*ServiceUnavailableResponse) setPlatformVariablesRes()                    {}
+func (*ServiceUnavailableResponse) setUserPasswordRes()                         {}
+func (*ServiceUnavailableResponse) setVariablesRes()                            {}
+func (*ServiceUnavailableResponse) submitFlowStepRes()                          {}
+func (*ServiceUnavailableResponse) submitPlatformFlowStepRes()                  {}
+func (*ServiceUnavailableResponse) updateMyPlatformUserRes()                    {}
+func (*ServiceUnavailableResponse) updateMyUserRes()                            {}
+func (*ServiceUnavailableResponse) updatePlatformRes()                          {}
+func (*ServiceUnavailableResponse) updatePlatformTeamRes()                      {}
+func (*ServiceUnavailableResponse) updatePlatformUserRes()                      {}
+func (*ServiceUnavailableResponse) updateProjectRes()                           {}
+func (*ServiceUnavailableResponse) updateTeamRes()                              {}
+func (*ServiceUnavailableResponse) updateUserRes()                              {}
+func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()              {}
+func (*ServiceUnavailableResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -106749,7 +111308,8 @@ func (s *SessNotFoundHeaders) SetResponse(val SessNotFound) {
 	s.Response = val
 }
 
-func (*SessNotFoundHeaders) getMySessionRes() {}
+func (*SessNotFoundHeaders) getMyPlatformSessionRes() {}
+func (*SessNotFoundHeaders) getMySessionRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -106883,8 +111443,10 @@ func (s *SessProjectMismatchHeaders) SetResponse(val SessProjectMismatch) {
 	s.Response = val
 }
 
-func (*SessProjectMismatchHeaders) getMySessionCsrfTokenRes() {}
-func (*SessProjectMismatchHeaders) getMySessionRes()          {}
+func (*SessProjectMismatchHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*SessProjectMismatchHeaders) getMyPlatformSessionRes()          {}
+func (*SessProjectMismatchHeaders) getMySessionCsrfTokenRes()         {}
+func (*SessProjectMismatchHeaders) getMySessionRes()                  {}
 
 // Merged schema.
 // Ref: #
@@ -108793,7 +113355,8 @@ func (s *SessionResponse) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*SessionResponse) getSessionRes() {}
+func (*SessionResponse) getPlatformSessionRes() {}
+func (*SessionResponse) getSessionRes()         {}
 
 // SessionResponseHeaders wraps SessionResponse with response headers.
 type SessionResponseHeaders struct {
@@ -108821,7 +113384,8 @@ func (s *SessionResponseHeaders) SetResponse(val SessionResponse) {
 	s.Response = val
 }
 
-func (*SessionResponseHeaders) getMySessionRes() {}
+func (*SessionResponseHeaders) getMyPlatformSessionRes() {}
+func (*SessionResponseHeaders) getMySessionRes()         {}
 
 type SessionResponseMetadata map[string]jx.Raw
 
@@ -109038,8 +113602,15 @@ func (s *SessionWithTokenResponseHeaders) SetResponse(val SessionWithTokenRespon
 	s.Response = val
 }
 
-func (*SessionWithTokenResponseHeaders) createSessionRes()   {}
-func (*SessionWithTokenResponseHeaders) exchangeHandoffRes() {}
+func (*SessionWithTokenResponseHeaders) createPlatformSessionRes()   {}
+func (*SessionWithTokenResponseHeaders) createSessionRes()           {}
+func (*SessionWithTokenResponseHeaders) exchangeHandoffRes()         {}
+func (*SessionWithTokenResponseHeaders) exchangePlatformHandoffRes() {}
+
+// SetPlatformUserPasswordNoContent is response for SetPlatformUserPassword operation.
+type SetPlatformUserPasswordNoContent struct{}
+
+func (*SetPlatformUserPasswordNoContent) setPlatformUserPasswordRes() {}
 
 // SetUserPasswordBadRequest represents sum type.
 type SetUserPasswordBadRequest struct {
@@ -109222,7 +113793,8 @@ func NewUserPasswordTooLongSetUserPasswordBadRequest(v UserPasswordTooLong) SetU
 	return s
 }
 
-func (*SetUserPasswordBadRequest) setUserPasswordRes() {}
+func (*SetUserPasswordBadRequest) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordBadRequest) setUserPasswordRes()         {}
 
 // SetUserPasswordConflict represents sum type.
 type SetUserPasswordConflict struct {
@@ -109349,12 +113921,14 @@ func NewUserConflictSetUserPasswordConflict(v UserConflict) SetUserPasswordConfl
 	return s
 }
 
-func (*SetUserPasswordConflict) setUserPasswordRes() {}
+func (*SetUserPasswordConflict) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordConflict) setUserPasswordRes()         {}
 
 // SetUserPasswordForbidden represents sum type.
 type SetUserPasswordForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  SetUserPasswordForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjOriginNotAllowed  ProjOriginNotAllowed
 	ProjPreviewNotLive    ProjPreviewNotLive
@@ -109367,12 +113941,18 @@ type SetUserPasswordForbiddenType string
 
 // Possible values for SetUserPasswordForbiddenType.
 const (
+	AuthProjectMismatchSetUserPasswordForbidden   SetUserPasswordForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientSetUserPasswordForbidden SetUserPasswordForbiddenType = "auth.scope_insufficient"
 	ProjOriginNotAllowedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSetUserPasswordForbidden    SetUserPasswordForbiddenType = "proj.preview_not_live"
 	UserPermissionDeniedSetUserPasswordForbidden  SetUserPasswordForbiddenType = "user.permission_denied"
 	UserRootProtectedSetUserPasswordForbidden     SetUserPasswordForbiddenType = "user.root_protected"
 )
+
+// IsAuthProjectMismatch reports whether SetUserPasswordForbidden is AuthProjectMismatch.
+func (s SetUserPasswordForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSetUserPasswordForbidden
+}
 
 // IsAuthScopeInsufficient reports whether SetUserPasswordForbidden is AuthScopeInsufficient.
 func (s SetUserPasswordForbidden) IsAuthScopeInsufficient() bool {
@@ -109397,6 +113977,27 @@ func (s SetUserPasswordForbidden) IsUserPermissionDenied() bool {
 // IsUserRootProtected reports whether SetUserPasswordForbidden is UserRootProtected.
 func (s SetUserPasswordForbidden) IsUserRootProtected() bool {
 	return s.Type == UserRootProtectedSetUserPasswordForbidden
+}
+
+// SetAuthProjectMismatch sets SetUserPasswordForbidden to AuthProjectMismatch.
+func (s *SetUserPasswordForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSetUserPasswordForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SetUserPasswordForbidden is AuthProjectMismatch.
+func (s SetUserPasswordForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSetUserPasswordForbidden returns new SetUserPasswordForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSetUserPasswordForbidden(v AuthProjectMismatch) SetUserPasswordForbidden {
+	var s SetUserPasswordForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets SetUserPasswordForbidden to AuthScopeInsufficient.
@@ -109504,7 +114105,8 @@ func NewUserRootProtectedSetUserPasswordForbidden(v UserRootProtected) SetUserPa
 	return s
 }
 
-func (*SetUserPasswordForbidden) setUserPasswordRes() {}
+func (*SetUserPasswordForbidden) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordForbidden) setUserPasswordRes()         {}
 
 // SetUserPasswordNoContent is response for SetUserPassword operation.
 type SetUserPasswordNoContent struct{}
@@ -109608,7 +114210,8 @@ func NewUserNotFoundSetUserPasswordNotFound(v UserNotFound) SetUserPasswordNotFo
 	return s
 }
 
-func (*SetUserPasswordNotFound) setUserPasswordRes() {}
+func (*SetUserPasswordNotFound) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordNotFound) setUserPasswordRes()         {}
 
 // The request body for setting the user's password.
 // Ref: #
@@ -109808,12 +114411,14 @@ func NewVarLimitExceededSetVariablesBadRequest(v VarLimitExceeded) SetVariablesB
 	return s
 }
 
-func (*SetVariablesBadRequest) setVariablesRes() {}
+func (*SetVariablesBadRequest) setPlatformVariablesRes() {}
+func (*SetVariablesBadRequest) setVariablesRes()         {}
 
 // SetVariablesForbidden represents sum type.
 type SetVariablesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  SetVariablesForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	VarPermissionDenied   VarPermissionDenied
 }
@@ -109823,9 +114428,15 @@ type SetVariablesForbiddenType string
 
 // Possible values for SetVariablesForbiddenType.
 const (
+	AuthProjectMismatchSetVariablesForbidden   SetVariablesForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientSetVariablesForbidden SetVariablesForbiddenType = "auth.scope_insufficient"
 	VarPermissionDeniedSetVariablesForbidden   SetVariablesForbiddenType = "var.permission_denied"
 )
+
+// IsAuthProjectMismatch reports whether SetVariablesForbidden is AuthProjectMismatch.
+func (s SetVariablesForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSetVariablesForbidden
+}
 
 // IsAuthScopeInsufficient reports whether SetVariablesForbidden is AuthScopeInsufficient.
 func (s SetVariablesForbidden) IsAuthScopeInsufficient() bool {
@@ -109835,6 +114446,27 @@ func (s SetVariablesForbidden) IsAuthScopeInsufficient() bool {
 // IsVarPermissionDenied reports whether SetVariablesForbidden is VarPermissionDenied.
 func (s SetVariablesForbidden) IsVarPermissionDenied() bool {
 	return s.Type == VarPermissionDeniedSetVariablesForbidden
+}
+
+// SetAuthProjectMismatch sets SetVariablesForbidden to AuthProjectMismatch.
+func (s *SetVariablesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSetVariablesForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SetVariablesForbidden is AuthProjectMismatch.
+func (s SetVariablesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSetVariablesForbidden returns new SetVariablesForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSetVariablesForbidden(v AuthProjectMismatch) SetVariablesForbidden {
+	var s SetVariablesForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
 }
 
 // SetAuthScopeInsufficient sets SetVariablesForbidden to AuthScopeInsufficient.
@@ -109879,7 +114511,8 @@ func NewVarPermissionDeniedSetVariablesForbidden(v VarPermissionDenied) SetVaria
 	return s
 }
 
-func (*SetVariablesForbidden) setVariablesRes() {}
+func (*SetVariablesForbidden) setPlatformVariablesRes() {}
+func (*SetVariablesForbidden) setVariablesRes()         {}
 
 // SetVariablesInternalServerError represents sum type.
 type SetVariablesInternalServerError struct {
@@ -110034,7 +114667,8 @@ func NewEncKeyUnknownAlgSetVariablesInternalServerError(v EncKeyUnknownAlg) SetV
 	return s
 }
 
-func (*SetVariablesInternalServerError) setVariablesRes() {}
+func (*SetVariablesInternalServerError) setPlatformVariablesRes() {}
+func (*SetVariablesInternalServerError) setVariablesRes()         {}
 
 // SetVariablesNotFound represents sum type.
 type SetVariablesNotFound struct {
@@ -110103,7 +114737,8 @@ func NewVarNotFoundSetVariablesNotFound(v VarNotFound) SetVariablesNotFound {
 	return s
 }
 
-func (*SetVariablesNotFound) setVariablesRes() {}
+func (*SetVariablesNotFound) setPlatformVariablesRes() {}
+func (*SetVariablesNotFound) setVariablesRes()         {}
 
 // The name of the sign-up policy.
 // Ref: #
@@ -110805,7 +115440,8 @@ func NewUserConflictSubmitFlowStepConflict(v UserConflict) SubmitFlowStepConflic
 	return s
 }
 
-func (*SubmitFlowStepConflict) submitFlowStepRes() {}
+func (*SubmitFlowStepConflict) submitFlowStepRes()         {}
+func (*SubmitFlowStepConflict) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepForbidden represents sum type.
 type SubmitFlowStepForbidden struct {
@@ -110932,7 +115568,8 @@ func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlow
 	return s
 }
 
-func (*SubmitFlowStepForbidden) submitFlowStepRes() {}
+func (*SubmitFlowStepForbidden) submitFlowStepRes()         {}
+func (*SubmitFlowStepForbidden) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepInternalServerError represents sum type.
 type SubmitFlowStepInternalServerError struct {
@@ -111367,7 +116004,8 @@ func NewEncKeyUnknownAlgSubmitFlowStepInternalServerError(v EncKeyUnknownAlg) Su
 	return s
 }
 
-func (*SubmitFlowStepInternalServerError) submitFlowStepRes() {}
+func (*SubmitFlowStepInternalServerError) submitFlowStepRes()         {}
+func (*SubmitFlowStepInternalServerError) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepNotFound represents sum type.
 type SubmitFlowStepNotFound struct {
@@ -111550,7 +116188,8 @@ func NewUserNotFoundSubmitFlowStepNotFound(v UserNotFound) SubmitFlowStepNotFoun
 	return s
 }
 
-func (*SubmitFlowStepNotFound) submitFlowStepRes() {}
+func (*SubmitFlowStepNotFound) submitFlowStepRes()         {}
+func (*SubmitFlowStepNotFound) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepUnauthorized represents sum type.
 type SubmitFlowStepUnauthorized struct {
@@ -111621,7 +116260,116 @@ func NewFlowCookieInvalidSubmitFlowStepUnauthorized(v FlowCookieInvalid) SubmitF
 	return s
 }
 
-func (*SubmitFlowStepUnauthorized) submitFlowStepRes() {}
+func (*SubmitFlowStepUnauthorized) submitFlowStepRes()         {}
+func (*SubmitFlowStepUnauthorized) submitPlatformFlowStepRes() {}
+
+// SubmitPlatformFlowStepBadRequest represents sum type.
+type SubmitPlatformFlowStepBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         SubmitPlatformFlowStepBadRequestType
+	FlowResponse FlowResponse
+	ErrorDetails ErrorDetails
+}
+
+// SubmitPlatformFlowStepBadRequestType is oneOf type of SubmitPlatformFlowStepBadRequest.
+type SubmitPlatformFlowStepBadRequestType string
+
+// Possible values for SubmitPlatformFlowStepBadRequestType.
+const (
+	FlowResponseSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "FlowResponse"
+	ErrorDetailsSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "ErrorDetails"
+)
+
+// IsFlowResponse reports whether SubmitPlatformFlowStepBadRequest is FlowResponse.
+func (s SubmitPlatformFlowStepBadRequest) IsFlowResponse() bool {
+	return s.Type == FlowResponseSubmitPlatformFlowStepBadRequest
+}
+
+// IsErrorDetails reports whether SubmitPlatformFlowStepBadRequest is ErrorDetails.
+func (s SubmitPlatformFlowStepBadRequest) IsErrorDetails() bool {
+	return s.Type == ErrorDetailsSubmitPlatformFlowStepBadRequest
+}
+
+// SetFlowResponse sets SubmitPlatformFlowStepBadRequest to FlowResponse.
+func (s *SubmitPlatformFlowStepBadRequest) SetFlowResponse(v FlowResponse) {
+	s.Type = FlowResponseSubmitPlatformFlowStepBadRequest
+	s.FlowResponse = v
+}
+
+// GetFlowResponse returns FlowResponse and true boolean if SubmitPlatformFlowStepBadRequest is FlowResponse.
+func (s SubmitPlatformFlowStepBadRequest) GetFlowResponse() (v FlowResponse, ok bool) {
+	if !s.IsFlowResponse() {
+		return v, false
+	}
+	return s.FlowResponse, true
+}
+
+// NewFlowResponseSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from FlowResponse.
+func NewFlowResponseSubmitPlatformFlowStepBadRequest(v FlowResponse) SubmitPlatformFlowStepBadRequest {
+	var s SubmitPlatformFlowStepBadRequest
+	s.SetFlowResponse(v)
+	return s
+}
+
+// SetErrorDetails sets SubmitPlatformFlowStepBadRequest to ErrorDetails.
+func (s *SubmitPlatformFlowStepBadRequest) SetErrorDetails(v ErrorDetails) {
+	s.Type = ErrorDetailsSubmitPlatformFlowStepBadRequest
+	s.ErrorDetails = v
+}
+
+// GetErrorDetails returns ErrorDetails and true boolean if SubmitPlatformFlowStepBadRequest is ErrorDetails.
+func (s SubmitPlatformFlowStepBadRequest) GetErrorDetails() (v ErrorDetails, ok bool) {
+	if !s.IsErrorDetails() {
+		return v, false
+	}
+	return s.ErrorDetails, true
+}
+
+// NewErrorDetailsSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from ErrorDetails.
+func NewErrorDetailsSubmitPlatformFlowStepBadRequest(v ErrorDetails) SubmitPlatformFlowStepBadRequest {
+	var s SubmitPlatformFlowStepBadRequest
+	s.SetErrorDetails(v)
+	return s
+}
+
+// SubmitPlatformFlowStepBadRequestHeaders wraps SubmitPlatformFlowStepBadRequest with response headers.
+type SubmitPlatformFlowStepBadRequestHeaders struct {
+	CacheControl OptString
+	SetCookie    []string
+	Response     SubmitPlatformFlowStepBadRequest
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetSetCookie() []string {
+	return s.SetCookie
+}
+
+// GetResponse returns the value of Response.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetResponse() SubmitPlatformFlowStepBadRequest {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetSetCookie(val []string) {
+	s.SetCookie = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetResponse(val SubmitPlatformFlowStepBadRequest) {
+	s.Response = val
+}
+
+func (*SubmitPlatformFlowStepBadRequestHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -112809,7 +117557,8 @@ func (s *TeamMembership) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*TeamMembership) createTeamMembershipRes() {}
+func (*TeamMembership) createPlatformTeamMembershipRes() {}
+func (*TeamMembership) createTeamMembershipRes()         {}
 
 // The user's participation state on the team.
 type TeamMembershipStatus string
@@ -113769,9 +118518,12 @@ func (s *TeamResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*TeamResponse) createTeamRes() {}
-func (*TeamResponse) getTeamRes()    {}
-func (*TeamResponse) updateTeamRes() {}
+func (*TeamResponse) createPlatformTeamRes() {}
+func (*TeamResponse) createTeamRes()         {}
+func (*TeamResponse) getPlatformTeamRes()    {}
+func (*TeamResponse) getTeamRes()            {}
+func (*TeamResponse) updatePlatformTeamRes() {}
+func (*TeamResponse) updateTeamRes()         {}
 
 // The lifecycle state of a team.
 //
@@ -114806,11 +119558,16 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 	s.Response = val
 }
 
-func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes() {}
-func (*TooManyRequestsHeaders) getFlowStepRes()                     {}
-func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
-func (*TooManyRequestsHeaders) submitFlowStepRes()                  {}
-func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()      {}
+func (*TooManyRequestsHeaders) completePlatformUserPasskeyRegistrationRes() {}
+func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes()         {}
+func (*TooManyRequestsHeaders) getFlowStepRes()                             {}
+func (*TooManyRequestsHeaders) getPlatformFlowStepRes()                     {}
+func (*TooManyRequestsHeaders) setPlatformUserPasswordRes()                 {}
+func (*TooManyRequestsHeaders) setUserPasswordRes()                         {}
+func (*TooManyRequestsHeaders) submitFlowStepRes()                          {}
+func (*TooManyRequestsHeaders) submitPlatformFlowStepRes()                  {}
+func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()              {}
+func (*TooManyRequestsHeaders) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // UnauthorizedResponse represents sum type.
 type UnauthorizedResponse struct {
@@ -114853,108 +119610,200 @@ func NewAuthUnauthorizedUnauthorizedResponse(v AuthUnauthorized) UnauthorizedRes
 	return s
 }
 
-func (*UnauthorizedResponse) acceptInvitationRes()                {}
-func (*UnauthorizedResponse) addProjectOriginRes()                {}
-func (*UnauthorizedResponse) buildReleaseRes()                    {}
-func (*UnauthorizedResponse) cancelInvitationRes()                {}
-func (*UnauthorizedResponse) completeUserPasskeyRegistrationRes() {}
-func (*UnauthorizedResponse) createAuthAttemptChallengeRes()      {}
-func (*UnauthorizedResponse) createAuthAttemptHandoffRes()        {}
-func (*UnauthorizedResponse) createAuthAttemptRes()               {}
-func (*UnauthorizedResponse) createDeploymentRes()                {}
-func (*UnauthorizedResponse) createInvitationRes()                {}
-func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()     {}
-func (*UnauthorizedResponse) createProjectClaimRes()              {}
-func (*UnauthorizedResponse) createProjectRes()                   {}
-func (*UnauthorizedResponse) createReleaseRes()                   {}
-func (*UnauthorizedResponse) createRoleAssignmentRes()            {}
-func (*UnauthorizedResponse) createSessionRes()                   {}
-func (*UnauthorizedResponse) createTeamMembershipRes()            {}
-func (*UnauthorizedResponse) createTeamRes()                      {}
-func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()   {}
-func (*UnauthorizedResponse) createUserRes()                      {}
-func (*UnauthorizedResponse) deactivateTeamRes()                  {}
-func (*UnauthorizedResponse) deleteRoleAssignmentRes()            {}
-func (*UnauthorizedResponse) deleteTeamMembershipRes()            {}
-func (*UnauthorizedResponse) deleteUserRes()                      {}
-func (*UnauthorizedResponse) deleteVariableRes()                  {}
-func (*UnauthorizedResponse) evaluatePolicyRes()                  {}
-func (*UnauthorizedResponse) exchangeHandoffRes()                 {}
-func (*UnauthorizedResponse) getApplicationRes()                  {}
-func (*UnauthorizedResponse) getApplicationRevisionRes()          {}
-func (*UnauthorizedResponse) getAuthAttemptRes()                  {}
-func (*UnauthorizedResponse) getBrandingRes()                     {}
-func (*UnauthorizedResponse) getDelegationRes()                   {}
-func (*UnauthorizedResponse) getDeploymentRes()                   {}
-func (*UnauthorizedResponse) getEventRes()                        {}
-func (*UnauthorizedResponse) getFlowDefinitionRes()               {}
-func (*UnauthorizedResponse) getIdpRes()                          {}
-func (*UnauthorizedResponse) getIdpRevisionRes()                  {}
-func (*UnauthorizedResponse) getInvitationRes()                   {}
-func (*UnauthorizedResponse) getMyUserRes()                       {}
-func (*UnauthorizedResponse) getOAuthSettingsRes()                {}
-func (*UnauthorizedResponse) getPolicyRes()                       {}
-func (*UnauthorizedResponse) getPolicyRevisionRes()               {}
-func (*UnauthorizedResponse) getProjectClaimStatusRes()           {}
-func (*UnauthorizedResponse) getProjectRes()                      {}
-func (*UnauthorizedResponse) getReleaseRes()                      {}
-func (*UnauthorizedResponse) getRoleAssignmentRes()               {}
-func (*UnauthorizedResponse) getSchemaRes()                       {}
-func (*UnauthorizedResponse) getSessionRes()                      {}
-func (*UnauthorizedResponse) getTeamRes()                         {}
-func (*UnauthorizedResponse) getUserPasswordStateRes()            {}
-func (*UnauthorizedResponse) getUserRes()                         {}
-func (*UnauthorizedResponse) getVariableRes()                     {}
-func (*UnauthorizedResponse) listBrandingRes()                    {}
-func (*UnauthorizedResponse) listDeploymentVariablesRes()         {}
-func (*UnauthorizedResponse) listDeploymentsRes()                 {}
-func (*UnauthorizedResponse) listEventsRes()                      {}
-func (*UnauthorizedResponse) listFlowDefinitionsRes()             {}
-func (*UnauthorizedResponse) listIdpRevisionsRes()                {}
-func (*UnauthorizedResponse) listInvitationsRes()                 {}
-func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()      {}
-func (*UnauthorizedResponse) listPoliciesRes()                    {}
-func (*UnauthorizedResponse) listPolicyRevisionsRes()             {}
-func (*UnauthorizedResponse) listProjectMembersRes()              {}
-func (*UnauthorizedResponse) listProjectPreviewsRes()             {}
-func (*UnauthorizedResponse) listReleasesRes()                    {}
-func (*UnauthorizedResponse) listSchemasRes()                     {}
-func (*UnauthorizedResponse) listUserIdentityLinksRes()           {}
-func (*UnauthorizedResponse) listUserPasskeysRes()                {}
-func (*UnauthorizedResponse) listUserTeamsRes()                   {}
-func (*UnauthorizedResponse) listVariablesRes()                   {}
-func (*UnauthorizedResponse) lookupInvitationRes()                {}
-func (*UnauthorizedResponse) publishApplicationRes()              {}
-func (*UnauthorizedResponse) publishBrandingRes()                 {}
-func (*UnauthorizedResponse) publishFlowDefinitionRes()           {}
-func (*UnauthorizedResponse) publishIdpRes()                      {}
-func (*UnauthorizedResponse) publishPolicyRes()                   {}
-func (*UnauthorizedResponse) publishSchemaRes()                   {}
-func (*UnauthorizedResponse) queryApplicationsRes()               {}
-func (*UnauthorizedResponse) queryDelegationsRes()                {}
-func (*UnauthorizedResponse) queryIdpsRes()                       {}
-func (*UnauthorizedResponse) queryProjectsRes()                   {}
-func (*UnauthorizedResponse) queryRoleAssignmentsRes()            {}
-func (*UnauthorizedResponse) querySessionsRes()                   {}
-func (*UnauthorizedResponse) queryTeamsRes()                      {}
-func (*UnauthorizedResponse) queryUsersRes()                      {}
-func (*UnauthorizedResponse) rejectInvitationRes()                {}
-func (*UnauthorizedResponse) removeProjectOriginRes()             {}
-func (*UnauthorizedResponse) removeProjectPreviewRes()            {}
-func (*UnauthorizedResponse) revokeDelegationRes()                {}
-func (*UnauthorizedResponse) revokeMyPersonalAccessTokenRes()     {}
-func (*UnauthorizedResponse) revokeReleaseRes()                   {}
-func (*UnauthorizedResponse) revokeSessionRes()                   {}
-func (*UnauthorizedResponse) revokeUserConsentsRes()              {}
-func (*UnauthorizedResponse) rollbackDeploymentRes()              {}
-func (*UnauthorizedResponse) rotateApplicationClientSecretRes()   {}
-func (*UnauthorizedResponse) setUserPasswordRes()                 {}
-func (*UnauthorizedResponse) setVariablesRes()                    {}
-func (*UnauthorizedResponse) updateMyUserRes()                    {}
-func (*UnauthorizedResponse) updateProjectRes()                   {}
-func (*UnauthorizedResponse) updateTeamRes()                      {}
-func (*UnauthorizedResponse) updateUserRes()                      {}
-func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) acceptInvitationRes()                        {}
+func (*UnauthorizedResponse) addPlatformOriginRes()                       {}
+func (*UnauthorizedResponse) addProjectOriginRes()                        {}
+func (*UnauthorizedResponse) buildPlatformReleaseRes()                    {}
+func (*UnauthorizedResponse) buildReleaseRes()                            {}
+func (*UnauthorizedResponse) cancelInvitationRes()                        {}
+func (*UnauthorizedResponse) cancelPlatformInvitationRes()                {}
+func (*UnauthorizedResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*UnauthorizedResponse) completeUserPasskeyRegistrationRes()         {}
+func (*UnauthorizedResponse) createAuthAttemptChallengeRes()              {}
+func (*UnauthorizedResponse) createAuthAttemptHandoffRes()                {}
+func (*UnauthorizedResponse) createAuthAttemptRes()                       {}
+func (*UnauthorizedResponse) createDeploymentRes()                        {}
+func (*UnauthorizedResponse) createInvitationRes()                        {}
+func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()             {}
+func (*UnauthorizedResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*UnauthorizedResponse) createPlatformAuthAttemptRes()               {}
+func (*UnauthorizedResponse) createPlatformDeploymentRes()                {}
+func (*UnauthorizedResponse) createPlatformInvitationRes()                {}
+func (*UnauthorizedResponse) createPlatformReleaseRes()                   {}
+func (*UnauthorizedResponse) createPlatformRoleAssignmentRes()            {}
+func (*UnauthorizedResponse) createPlatformSessionRes()                   {}
+func (*UnauthorizedResponse) createPlatformTeamMembershipRes()            {}
+func (*UnauthorizedResponse) createPlatformTeamRes()                      {}
+func (*UnauthorizedResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*UnauthorizedResponse) createPlatformUserRes()                      {}
+func (*UnauthorizedResponse) createProjectClaimRes()                      {}
+func (*UnauthorizedResponse) createProjectRes()                           {}
+func (*UnauthorizedResponse) createReleaseRes()                           {}
+func (*UnauthorizedResponse) createRoleAssignmentRes()                    {}
+func (*UnauthorizedResponse) createSessionRes()                           {}
+func (*UnauthorizedResponse) createTeamMembershipRes()                    {}
+func (*UnauthorizedResponse) createTeamRes()                              {}
+func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()           {}
+func (*UnauthorizedResponse) createUserRes()                              {}
+func (*UnauthorizedResponse) deactivatePlatformTeamRes()                  {}
+func (*UnauthorizedResponse) deactivateTeamRes()                          {}
+func (*UnauthorizedResponse) deletePlatformRoleAssignmentRes()            {}
+func (*UnauthorizedResponse) deletePlatformTeamMembershipRes()            {}
+func (*UnauthorizedResponse) deletePlatformUserRes()                      {}
+func (*UnauthorizedResponse) deletePlatformVariableRes()                  {}
+func (*UnauthorizedResponse) deleteRoleAssignmentRes()                    {}
+func (*UnauthorizedResponse) deleteTeamMembershipRes()                    {}
+func (*UnauthorizedResponse) deleteUserRes()                              {}
+func (*UnauthorizedResponse) deleteVariableRes()                          {}
+func (*UnauthorizedResponse) evaluatePlatformPolicyRes()                  {}
+func (*UnauthorizedResponse) evaluatePolicyRes()                          {}
+func (*UnauthorizedResponse) exchangeHandoffRes()                         {}
+func (*UnauthorizedResponse) exchangePlatformHandoffRes()                 {}
+func (*UnauthorizedResponse) getApplicationRes()                          {}
+func (*UnauthorizedResponse) getApplicationRevisionRes()                  {}
+func (*UnauthorizedResponse) getAuthAttemptRes()                          {}
+func (*UnauthorizedResponse) getBrandingRes()                             {}
+func (*UnauthorizedResponse) getDelegationRes()                           {}
+func (*UnauthorizedResponse) getDeploymentRes()                           {}
+func (*UnauthorizedResponse) getEventRes()                                {}
+func (*UnauthorizedResponse) getFlowDefinitionRes()                       {}
+func (*UnauthorizedResponse) getIdpRes()                                  {}
+func (*UnauthorizedResponse) getIdpRevisionRes()                          {}
+func (*UnauthorizedResponse) getInvitationRes()                           {}
+func (*UnauthorizedResponse) getMyPlatformUserRes()                       {}
+func (*UnauthorizedResponse) getMyUserRes()                               {}
+func (*UnauthorizedResponse) getOAuthSettingsRes()                        {}
+func (*UnauthorizedResponse) getPlatformApplicationRes()                  {}
+func (*UnauthorizedResponse) getPlatformApplicationRevisionRes()          {}
+func (*UnauthorizedResponse) getPlatformAuthAttemptRes()                  {}
+func (*UnauthorizedResponse) getPlatformBrandingRes()                     {}
+func (*UnauthorizedResponse) getPlatformDelegationRes()                   {}
+func (*UnauthorizedResponse) getPlatformDeploymentRes()                   {}
+func (*UnauthorizedResponse) getPlatformEventRes()                        {}
+func (*UnauthorizedResponse) getPlatformFlowDefinitionRes()               {}
+func (*UnauthorizedResponse) getPlatformIdpRes()                          {}
+func (*UnauthorizedResponse) getPlatformIdpRevisionRes()                  {}
+func (*UnauthorizedResponse) getPlatformInvitationRes()                   {}
+func (*UnauthorizedResponse) getPlatformOAuthSettingsRes()                {}
+func (*UnauthorizedResponse) getPlatformPolicyRes()                       {}
+func (*UnauthorizedResponse) getPlatformPolicyRevisionRes()               {}
+func (*UnauthorizedResponse) getPlatformReleaseRes()                      {}
+func (*UnauthorizedResponse) getPlatformRes()                             {}
+func (*UnauthorizedResponse) getPlatformRoleAssignmentRes()               {}
+func (*UnauthorizedResponse) getPlatformSchemaRes()                       {}
+func (*UnauthorizedResponse) getPlatformSessionRes()                      {}
+func (*UnauthorizedResponse) getPlatformTeamRes()                         {}
+func (*UnauthorizedResponse) getPlatformUserPasswordStateRes()            {}
+func (*UnauthorizedResponse) getPlatformUserRes()                         {}
+func (*UnauthorizedResponse) getPlatformVariableRes()                     {}
+func (*UnauthorizedResponse) getPolicyRes()                               {}
+func (*UnauthorizedResponse) getPolicyRevisionRes()                       {}
+func (*UnauthorizedResponse) getProjectClaimStatusRes()                   {}
+func (*UnauthorizedResponse) getProjectRes()                              {}
+func (*UnauthorizedResponse) getReleaseRes()                              {}
+func (*UnauthorizedResponse) getRoleAssignmentRes()                       {}
+func (*UnauthorizedResponse) getSchemaRes()                               {}
+func (*UnauthorizedResponse) getSessionRes()                              {}
+func (*UnauthorizedResponse) getTeamRes()                                 {}
+func (*UnauthorizedResponse) getUserPasswordStateRes()                    {}
+func (*UnauthorizedResponse) getUserRes()                                 {}
+func (*UnauthorizedResponse) getVariableRes()                             {}
+func (*UnauthorizedResponse) listBrandingRes()                            {}
+func (*UnauthorizedResponse) listDeploymentVariablesRes()                 {}
+func (*UnauthorizedResponse) listDeploymentsRes()                         {}
+func (*UnauthorizedResponse) listEventsRes()                              {}
+func (*UnauthorizedResponse) listFlowDefinitionsRes()                     {}
+func (*UnauthorizedResponse) listIdpRevisionsRes()                        {}
+func (*UnauthorizedResponse) listInvitationsRes()                         {}
+func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()              {}
+func (*UnauthorizedResponse) listPlatformBrandingRes()                    {}
+func (*UnauthorizedResponse) listPlatformDeploymentVariablesRes()         {}
+func (*UnauthorizedResponse) listPlatformDeploymentsRes()                 {}
+func (*UnauthorizedResponse) listPlatformEventsRes()                      {}
+func (*UnauthorizedResponse) listPlatformFlowDefinitionsRes()             {}
+func (*UnauthorizedResponse) listPlatformIdpRevisionsRes()                {}
+func (*UnauthorizedResponse) listPlatformInvitationsRes()                 {}
+func (*UnauthorizedResponse) listPlatformMembersRes()                     {}
+func (*UnauthorizedResponse) listPlatformPoliciesRes()                    {}
+func (*UnauthorizedResponse) listPlatformPolicyRevisionsRes()             {}
+func (*UnauthorizedResponse) listPlatformPreviewsRes()                    {}
+func (*UnauthorizedResponse) listPlatformReleasesRes()                    {}
+func (*UnauthorizedResponse) listPlatformSchemasRes()                     {}
+func (*UnauthorizedResponse) listPlatformUserIdentityLinksRes()           {}
+func (*UnauthorizedResponse) listPlatformUserPasskeysRes()                {}
+func (*UnauthorizedResponse) listPlatformUserTeamsRes()                   {}
+func (*UnauthorizedResponse) listPlatformVariablesRes()                   {}
+func (*UnauthorizedResponse) listPoliciesRes()                            {}
+func (*UnauthorizedResponse) listPolicyRevisionsRes()                     {}
+func (*UnauthorizedResponse) listProjectMembersRes()                      {}
+func (*UnauthorizedResponse) listProjectPreviewsRes()                     {}
+func (*UnauthorizedResponse) listReleasesRes()                            {}
+func (*UnauthorizedResponse) listSchemasRes()                             {}
+func (*UnauthorizedResponse) listUserIdentityLinksRes()                   {}
+func (*UnauthorizedResponse) listUserPasskeysRes()                        {}
+func (*UnauthorizedResponse) listUserTeamsRes()                           {}
+func (*UnauthorizedResponse) listVariablesRes()                           {}
+func (*UnauthorizedResponse) lookupInvitationRes()                        {}
+func (*UnauthorizedResponse) publishApplicationRes()                      {}
+func (*UnauthorizedResponse) publishBrandingRes()                         {}
+func (*UnauthorizedResponse) publishFlowDefinitionRes()                   {}
+func (*UnauthorizedResponse) publishIdpRes()                              {}
+func (*UnauthorizedResponse) publishPlatformApplicationRes()              {}
+func (*UnauthorizedResponse) publishPlatformBrandingRes()                 {}
+func (*UnauthorizedResponse) publishPlatformFlowDefinitionRes()           {}
+func (*UnauthorizedResponse) publishPlatformIdpRes()                      {}
+func (*UnauthorizedResponse) publishPlatformPolicyRes()                   {}
+func (*UnauthorizedResponse) publishPlatformSchemaRes()                   {}
+func (*UnauthorizedResponse) publishPolicyRes()                           {}
+func (*UnauthorizedResponse) publishSchemaRes()                           {}
+func (*UnauthorizedResponse) queryApplicationsRes()                       {}
+func (*UnauthorizedResponse) queryDelegationsRes()                        {}
+func (*UnauthorizedResponse) queryIdpsRes()                               {}
+func (*UnauthorizedResponse) queryPlatformApplicationsRes()               {}
+func (*UnauthorizedResponse) queryPlatformDelegationsRes()                {}
+func (*UnauthorizedResponse) queryPlatformIdpsRes()                       {}
+func (*UnauthorizedResponse) queryPlatformRoleAssignmentsRes()            {}
+func (*UnauthorizedResponse) queryPlatformSessionsRes()                   {}
+func (*UnauthorizedResponse) queryPlatformTeamsRes()                      {}
+func (*UnauthorizedResponse) queryPlatformUsersRes()                      {}
+func (*UnauthorizedResponse) queryProjectsRes()                           {}
+func (*UnauthorizedResponse) queryRoleAssignmentsRes()                    {}
+func (*UnauthorizedResponse) querySessionsRes()                           {}
+func (*UnauthorizedResponse) queryTeamsRes()                              {}
+func (*UnauthorizedResponse) queryUsersRes()                              {}
+func (*UnauthorizedResponse) rejectInvitationRes()                        {}
+func (*UnauthorizedResponse) removePlatformOriginRes()                    {}
+func (*UnauthorizedResponse) removePlatformPreviewRes()                   {}
+func (*UnauthorizedResponse) removeProjectOriginRes()                     {}
+func (*UnauthorizedResponse) removeProjectPreviewRes()                    {}
+func (*UnauthorizedResponse) revokeDelegationRes()                        {}
+func (*UnauthorizedResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*UnauthorizedResponse) revokePlatformDelegationRes()                {}
+func (*UnauthorizedResponse) revokePlatformReleaseRes()                   {}
+func (*UnauthorizedResponse) revokePlatformSessionRes()                   {}
+func (*UnauthorizedResponse) revokePlatformUserConsentsRes()              {}
+func (*UnauthorizedResponse) revokeReleaseRes()                           {}
+func (*UnauthorizedResponse) revokeSessionRes()                           {}
+func (*UnauthorizedResponse) revokeUserConsentsRes()                      {}
+func (*UnauthorizedResponse) rollbackDeploymentRes()                      {}
+func (*UnauthorizedResponse) rollbackPlatformDeploymentRes()              {}
+func (*UnauthorizedResponse) rotateApplicationClientSecretRes()           {}
+func (*UnauthorizedResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*UnauthorizedResponse) setPlatformUserPasswordRes()                 {}
+func (*UnauthorizedResponse) setPlatformVariablesRes()                    {}
+func (*UnauthorizedResponse) setUserPasswordRes()                         {}
+func (*UnauthorizedResponse) setVariablesRes()                            {}
+func (*UnauthorizedResponse) updateMyPlatformUserRes()                    {}
+func (*UnauthorizedResponse) updateMyUserRes()                            {}
+func (*UnauthorizedResponse) updatePlatformRes()                          {}
+func (*UnauthorizedResponse) updatePlatformTeamRes()                      {}
+func (*UnauthorizedResponse) updatePlatformUserRes()                      {}
+func (*UnauthorizedResponse) updateProjectRes()                           {}
+func (*UnauthorizedResponse) updateTeamRes()                              {}
+func (*UnauthorizedResponse) updateUserRes()                              {}
+func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()              {}
+func (*UnauthorizedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -115106,7 +119955,8 @@ func NewUserInvalidUpdateMyUserBadRequest(v UserInvalid) UpdateMyUserBadRequest 
 	return s
 }
 
-func (*UpdateMyUserBadRequest) updateMyUserRes() {}
+func (*UpdateMyUserBadRequest) updateMyPlatformUserRes() {}
+func (*UpdateMyUserBadRequest) updateMyUserRes()         {}
 
 // UpdateMyUserConflict represents sum type.
 type UpdateMyUserConflict struct {
@@ -115177,13 +120027,15 @@ func NewUserConflictUpdateMyUserConflict(v UserConflict) UpdateMyUserConflict {
 	return s
 }
 
-func (*UpdateMyUserConflict) updateMyUserRes() {}
+func (*UpdateMyUserConflict) updateMyPlatformUserRes() {}
+func (*UpdateMyUserConflict) updateMyUserRes()         {}
 
 // UpdateMyUserForbidden represents sum type.
 type UpdateMyUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  UpdateMyUserForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessProjectMismatch   SessProjectMismatch
 	UserRootProtected     UserRootProtected
@@ -115195,6 +120047,7 @@ type UpdateMyUserForbiddenType string
 // Possible values for UpdateMyUserForbiddenType.
 const (
 	AuthCsrfInvalidUpdateMyUserForbidden       UpdateMyUserForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchUpdateMyUserForbidden   UpdateMyUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientUpdateMyUserForbidden UpdateMyUserForbiddenType = "auth.scope_insufficient"
 	SessProjectMismatchUpdateMyUserForbidden   UpdateMyUserForbiddenType = "sess.project_mismatch"
 	UserRootProtectedUpdateMyUserForbidden     UpdateMyUserForbiddenType = "user.root_protected"
@@ -115203,6 +120056,11 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateMyUserForbidden is AuthCsrfInvalid.
 func (s UpdateMyUserForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateMyUserForbidden
+}
+
+// IsAuthProjectMismatch reports whether UpdateMyUserForbidden is AuthProjectMismatch.
+func (s UpdateMyUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateMyUserForbidden
 }
 
 // IsAuthScopeInsufficient reports whether UpdateMyUserForbidden is AuthScopeInsufficient.
@@ -115238,6 +120096,27 @@ func (s UpdateMyUserForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool)
 func NewAuthCsrfInvalidUpdateMyUserForbidden(v AuthCsrfInvalid) UpdateMyUserForbidden {
 	var s UpdateMyUserForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets UpdateMyUserForbidden to AuthProjectMismatch.
+func (s *UpdateMyUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateMyUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateMyUserForbidden is AuthProjectMismatch.
+func (s UpdateMyUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateMyUserForbidden returns new UpdateMyUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateMyUserForbidden(v AuthProjectMismatch) UpdateMyUserForbidden {
+	var s UpdateMyUserForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -115304,7 +120183,8 @@ func NewUserRootProtectedUpdateMyUserForbidden(v UserRootProtected) UpdateMyUser
 	return s
 }
 
-func (*UpdateMyUserForbidden) updateMyUserRes() {}
+func (*UpdateMyUserForbidden) updateMyPlatformUserRes() {}
+func (*UpdateMyUserForbidden) updateMyUserRes()         {}
 
 // UpdateProjectBadRequest represents sum type.
 type UpdateProjectBadRequest struct {
@@ -115459,13 +120339,15 @@ func NewReqInvalidUpdateProjectBadRequest(v ReqInvalid) UpdateProjectBadRequest 
 	return s
 }
 
-func (*UpdateProjectBadRequest) updateProjectRes() {}
+func (*UpdateProjectBadRequest) updatePlatformRes() {}
+func (*UpdateProjectBadRequest) updateProjectRes()  {}
 
 // UpdateProjectForbidden represents sum type.
 type UpdateProjectForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  UpdateProjectForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	ProjPermissionDenied  ProjPermissionDenied
 }
@@ -115476,6 +120358,7 @@ type UpdateProjectForbiddenType string
 // Possible values for UpdateProjectForbiddenType.
 const (
 	AuthCsrfInvalidUpdateProjectForbidden       UpdateProjectForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchUpdateProjectForbidden   UpdateProjectForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientUpdateProjectForbidden UpdateProjectForbiddenType = "auth.scope_insufficient"
 	ProjPermissionDeniedUpdateProjectForbidden  UpdateProjectForbiddenType = "proj.permission_denied"
 )
@@ -115483,6 +120366,11 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateProjectForbidden is AuthCsrfInvalid.
 func (s UpdateProjectForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateProjectForbidden
+}
+
+// IsAuthProjectMismatch reports whether UpdateProjectForbidden is AuthProjectMismatch.
+func (s UpdateProjectForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateProjectForbidden
 }
 
 // IsAuthScopeInsufficient reports whether UpdateProjectForbidden is AuthScopeInsufficient.
@@ -115513,6 +120401,27 @@ func (s UpdateProjectForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool
 func NewAuthCsrfInvalidUpdateProjectForbidden(v AuthCsrfInvalid) UpdateProjectForbidden {
 	var s UpdateProjectForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets UpdateProjectForbidden to AuthProjectMismatch.
+func (s *UpdateProjectForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateProjectForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateProjectForbidden is AuthProjectMismatch.
+func (s UpdateProjectForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateProjectForbidden returns new UpdateProjectForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateProjectForbidden(v AuthProjectMismatch) UpdateProjectForbidden {
+	var s UpdateProjectForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -115558,7 +120467,8 @@ func NewProjPermissionDeniedUpdateProjectForbidden(v ProjPermissionDenied) Updat
 	return s
 }
 
-func (*UpdateProjectForbidden) updateProjectRes() {}
+func (*UpdateProjectForbidden) updatePlatformRes() {}
+func (*UpdateProjectForbidden) updateProjectRes()  {}
 
 // UpdateProjectNotFound represents sum type.
 type UpdateProjectNotFound struct {
@@ -115601,7 +120511,8 @@ func NewProjNotFoundUpdateProjectNotFound(v ProjNotFound) UpdateProjectNotFound 
 	return s
 }
 
-func (*UpdateProjectNotFound) updateProjectRes() {}
+func (*UpdateProjectNotFound) updatePlatformRes() {}
+func (*UpdateProjectNotFound) updateProjectRes()  {}
 
 // UpdateTeamBadRequest represents sum type.
 type UpdateTeamBadRequest struct {
@@ -115696,7 +120607,8 @@ func NewTeamNameInvalidUpdateTeamBadRequest(v TeamNameInvalid) UpdateTeamBadRequ
 	return s
 }
 
-func (*UpdateTeamBadRequest) updateTeamRes() {}
+func (*UpdateTeamBadRequest) updatePlatformTeamRes() {}
+func (*UpdateTeamBadRequest) updateTeamRes()         {}
 
 // UpdateTeamConflict represents sum type.
 type UpdateTeamConflict struct {
@@ -115739,13 +120651,15 @@ func NewTeamAlreadyExistsUpdateTeamConflict(v TeamAlreadyExists) UpdateTeamConfl
 	return s
 }
 
-func (*UpdateTeamConflict) updateTeamRes() {}
+func (*UpdateTeamConflict) updatePlatformTeamRes() {}
+func (*UpdateTeamConflict) updateTeamRes()         {}
 
 // UpdateTeamForbidden represents sum type.
 type UpdateTeamForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  UpdateTeamForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	TeamPermissionDenied  TeamPermissionDenied
 }
@@ -115756,6 +120670,7 @@ type UpdateTeamForbiddenType string
 // Possible values for UpdateTeamForbiddenType.
 const (
 	AuthCsrfInvalidUpdateTeamForbidden       UpdateTeamForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchUpdateTeamForbidden   UpdateTeamForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientUpdateTeamForbidden UpdateTeamForbiddenType = "auth.scope_insufficient"
 	TeamPermissionDeniedUpdateTeamForbidden  UpdateTeamForbiddenType = "team.permission_denied"
 )
@@ -115763,6 +120678,11 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateTeamForbidden is AuthCsrfInvalid.
 func (s UpdateTeamForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateTeamForbidden
+}
+
+// IsAuthProjectMismatch reports whether UpdateTeamForbidden is AuthProjectMismatch.
+func (s UpdateTeamForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateTeamForbidden
 }
 
 // IsAuthScopeInsufficient reports whether UpdateTeamForbidden is AuthScopeInsufficient.
@@ -115793,6 +120713,27 @@ func (s UpdateTeamForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidUpdateTeamForbidden(v AuthCsrfInvalid) UpdateTeamForbidden {
 	var s UpdateTeamForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets UpdateTeamForbidden to AuthProjectMismatch.
+func (s *UpdateTeamForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateTeamForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateTeamForbidden is AuthProjectMismatch.
+func (s UpdateTeamForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateTeamForbidden returns new UpdateTeamForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateTeamForbidden(v AuthProjectMismatch) UpdateTeamForbidden {
+	var s UpdateTeamForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -115838,7 +120779,8 @@ func NewTeamPermissionDeniedUpdateTeamForbidden(v TeamPermissionDenied) UpdateTe
 	return s
 }
 
-func (*UpdateTeamForbidden) updateTeamRes() {}
+func (*UpdateTeamForbidden) updatePlatformTeamRes() {}
+func (*UpdateTeamForbidden) updateTeamRes()         {}
 
 // UpdateTeamNotFound represents sum type.
 type UpdateTeamNotFound struct {
@@ -115909,7 +120851,8 @@ func NewTeamProjectNotFoundUpdateTeamNotFound(v TeamProjectNotFound) UpdateTeamN
 	return s
 }
 
-func (*UpdateTeamNotFound) updateTeamRes() {}
+func (*UpdateTeamNotFound) updatePlatformTeamRes() {}
+func (*UpdateTeamNotFound) updateTeamRes()         {}
 
 // Ref: #
 type UpdateTeamRequest struct {
@@ -116018,7 +120961,8 @@ func NewUserInvalidUpdateUserBadRequest(v UserInvalid) UpdateUserBadRequest {
 	return s
 }
 
-func (*UpdateUserBadRequest) updateUserRes() {}
+func (*UpdateUserBadRequest) updatePlatformUserRes() {}
+func (*UpdateUserBadRequest) updateUserRes()         {}
 
 // UpdateUserConflict represents sum type.
 type UpdateUserConflict struct {
@@ -116087,13 +121031,15 @@ func NewUserConflictUpdateUserConflict(v UserConflict) UpdateUserConflict {
 	return s
 }
 
-func (*UpdateUserConflict) updateUserRes() {}
+func (*UpdateUserConflict) updatePlatformUserRes() {}
+func (*UpdateUserConflict) updateUserRes()         {}
 
 // UpdateUserForbidden represents sum type.
 type UpdateUserForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  UpdateUserForbiddenType
 	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	UserPermissionDenied  UserPermissionDenied
 	UserRootProtected     UserRootProtected
@@ -116105,6 +121051,7 @@ type UpdateUserForbiddenType string
 // Possible values for UpdateUserForbiddenType.
 const (
 	AuthCsrfInvalidUpdateUserForbidden       UpdateUserForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchUpdateUserForbidden   UpdateUserForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientUpdateUserForbidden UpdateUserForbiddenType = "auth.scope_insufficient"
 	UserPermissionDeniedUpdateUserForbidden  UpdateUserForbiddenType = "user.permission_denied"
 	UserRootProtectedUpdateUserForbidden     UpdateUserForbiddenType = "user.root_protected"
@@ -116113,6 +121060,11 @@ const (
 // IsAuthCsrfInvalid reports whether UpdateUserForbidden is AuthCsrfInvalid.
 func (s UpdateUserForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidUpdateUserForbidden
+}
+
+// IsAuthProjectMismatch reports whether UpdateUserForbidden is AuthProjectMismatch.
+func (s UpdateUserForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchUpdateUserForbidden
 }
 
 // IsAuthScopeInsufficient reports whether UpdateUserForbidden is AuthScopeInsufficient.
@@ -116148,6 +121100,27 @@ func (s UpdateUserForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 func NewAuthCsrfInvalidUpdateUserForbidden(v AuthCsrfInvalid) UpdateUserForbidden {
 	var s UpdateUserForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets UpdateUserForbidden to AuthProjectMismatch.
+func (s *UpdateUserForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchUpdateUserForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if UpdateUserForbidden is AuthProjectMismatch.
+func (s UpdateUserForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchUpdateUserForbidden returns new UpdateUserForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchUpdateUserForbidden(v AuthProjectMismatch) UpdateUserForbidden {
+	var s UpdateUserForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 
@@ -116214,7 +121187,8 @@ func NewUserRootProtectedUpdateUserForbidden(v UserRootProtected) UpdateUserForb
 	return s
 }
 
-func (*UpdateUserForbidden) updateUserRes() {}
+func (*UpdateUserForbidden) updatePlatformUserRes() {}
+func (*UpdateUserForbidden) updateUserRes()         {}
 
 // UpdateUserNotFound represents sum type.
 type UpdateUserNotFound struct {
@@ -116255,7 +121229,8 @@ func NewUserNotFoundUpdateUserNotFound(v UserNotFound) UpdateUserNotFound {
 	return s
 }
 
-func (*UpdateUserNotFound) updateUserRes() {}
+func (*UpdateUserNotFound) updatePlatformUserRes() {}
+func (*UpdateUserNotFound) updateUserRes()         {}
 
 // The variables to enter, keyed by name. Each is either a bare scalar (a non-secret value), an object
 // stating the `secret` flag, or `null` to remove the name.
@@ -116415,11 +121390,16 @@ func (s *User) SetTeamsTruncated(val OptBool) {
 	s.TeamsTruncated = val
 }
 
-func (*User) createUserRes()   {}
-func (*User) getMyUserRes()    {}
-func (*User) getUserRes()      {}
-func (*User) updateMyUserRes() {}
-func (*User) updateUserRes()   {}
+func (*User) createPlatformUserRes()   {}
+func (*User) createUserRes()           {}
+func (*User) getMyPlatformUserRes()    {}
+func (*User) getMyUserRes()            {}
+func (*User) getPlatformUserRes()      {}
+func (*User) getUserRes()              {}
+func (*User) updateMyPlatformUserRes() {}
+func (*User) updateMyUserRes()         {}
+func (*User) updatePlatformUserRes()   {}
+func (*User) updateUserRes()           {}
 
 // Merged schema.
 // Ref: #
@@ -119399,9 +124379,12 @@ func (s *UserNotFound) SetDetails(val OptUserNotFoundDetails) {
 	s.Details = val
 }
 
-func (*UserNotFound) getMyUserRes()       {}
-func (*UserNotFound) getMyUserSchemaRes() {}
-func (*UserNotFound) updateMyUserRes()    {}
+func (*UserNotFound) getMyPlatformUserRes()       {}
+func (*UserNotFound) getMyPlatformUserSchemaRes() {}
+func (*UserNotFound) getMyUserRes()               {}
+func (*UserNotFound) getMyUserSchemaRes()         {}
+func (*UserNotFound) updateMyPlatformUserRes()    {}
+func (*UserNotFound) updateMyUserRes()            {}
 
 // Additional error-specific context.
 type UserNotFoundDetails map[string]jx.Raw
@@ -119591,7 +124574,8 @@ func (s *UserPasswordState) SetSetAt(val OptDateTime) {
 	s.SetAt = val
 }
 
-func (*UserPasswordState) getUserPasswordStateRes() {}
+func (*UserPasswordState) getPlatformUserPasswordStateRes() {}
+func (*UserPasswordState) getUserPasswordStateRes()         {}
 
 // UserPasswordStateHeaders wraps UserPasswordState with response headers.
 type UserPasswordStateHeaders struct {
@@ -119619,7 +124603,8 @@ func (s *UserPasswordStateHeaders) SetResponse(val UserPasswordState) {
 	s.Response = val
 }
 
-func (*UserPasswordStateHeaders) getMyPasswordStateRes() {}
+func (*UserPasswordStateHeaders) getMyPasswordStateRes()         {}
+func (*UserPasswordStateHeaders) getMyPlatformPasswordStateRes() {}
 
 // Merged schema.
 // Ref: #
@@ -121387,7 +126372,8 @@ func (s *VariableByKind) SetPreview(val OptVariable) {
 	s.Preview = val
 }
 
-func (*VariableByKind) getVariableRes() {}
+func (*VariableByKind) getPlatformVariableRes() {}
+func (*VariableByKind) getVariableRes()         {}
 
 // One entry of an update. A bare scalar enters a non-secret value, an object states the flag
 // explicitly, and `null` removes the name.
@@ -122767,7 +127753,8 @@ func (s *Variables) init() Variables {
 	return m
 }
 
-func (*Variables) listDeploymentVariablesRes() {}
+func (*Variables) listDeploymentVariablesRes()         {}
+func (*Variables) listPlatformDeploymentVariablesRes() {}
 
 // The project's variables, keyed by name, each with its value per kind.
 //
@@ -122784,8 +127771,10 @@ func (s *VariablesByKind) init() VariablesByKind {
 	return m
 }
 
-func (*VariablesByKind) listVariablesRes() {}
-func (*VariablesByKind) setVariablesRes()  {}
+func (*VariablesByKind) listPlatformVariablesRes() {}
+func (*VariablesByKind) listVariablesRes()         {}
+func (*VariablesByKind) setPlatformVariablesRes()  {}
+func (*VariablesByKind) setVariablesRes()          {}
 
 // VerifyAuthAttemptChallengeBadRequest represents sum type.
 type VerifyAuthAttemptChallengeBadRequest struct {
@@ -123024,7 +128013,8 @@ func NewUserPasswordTooLongVerifyAuthAttemptChallengeBadRequest(v UserPasswordTo
 	return s
 }
 
-func (*VerifyAuthAttemptChallengeBadRequest) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeBadRequest) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeBadRequest) verifyPlatformAuthAttemptChallengeRes() {}
 
 // VerifyAuthAttemptChallengeConflict represents sum type.
 type VerifyAuthAttemptChallengeConflict struct {
@@ -123179,7 +128169,80 @@ func NewUserAlreadyExistsVerifyAuthAttemptChallengeConflict(v UserAlreadyExists)
 	return s
 }
 
-func (*VerifyAuthAttemptChallengeConflict) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeConflict) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeConflict) verifyPlatformAuthAttemptChallengeRes() {}
+
+// VerifyAuthAttemptChallengeForbidden represents sum type.
+type VerifyAuthAttemptChallengeForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                VerifyAuthAttemptChallengeForbiddenType
+	AuthProjectMismatch AuthProjectMismatch
+	ProjMismatch        ProjMismatch
+}
+
+// VerifyAuthAttemptChallengeForbiddenType is oneOf type of VerifyAuthAttemptChallengeForbidden.
+type VerifyAuthAttemptChallengeForbiddenType string
+
+// Possible values for VerifyAuthAttemptChallengeForbiddenType.
+const (
+	AuthProjectMismatchVerifyAuthAttemptChallengeForbidden VerifyAuthAttemptChallengeForbiddenType = "auth.project_mismatch"
+	ProjMismatchVerifyAuthAttemptChallengeForbidden        VerifyAuthAttemptChallengeForbiddenType = "proj.mismatch"
+)
+
+// IsAuthProjectMismatch reports whether VerifyAuthAttemptChallengeForbidden is AuthProjectMismatch.
+func (s VerifyAuthAttemptChallengeForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchVerifyAuthAttemptChallengeForbidden
+}
+
+// IsProjMismatch reports whether VerifyAuthAttemptChallengeForbidden is ProjMismatch.
+func (s VerifyAuthAttemptChallengeForbidden) IsProjMismatch() bool {
+	return s.Type == ProjMismatchVerifyAuthAttemptChallengeForbidden
+}
+
+// SetAuthProjectMismatch sets VerifyAuthAttemptChallengeForbidden to AuthProjectMismatch.
+func (s *VerifyAuthAttemptChallengeForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchVerifyAuthAttemptChallengeForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if VerifyAuthAttemptChallengeForbidden is AuthProjectMismatch.
+func (s VerifyAuthAttemptChallengeForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchVerifyAuthAttemptChallengeForbidden returns new VerifyAuthAttemptChallengeForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchVerifyAuthAttemptChallengeForbidden(v AuthProjectMismatch) VerifyAuthAttemptChallengeForbidden {
+	var s VerifyAuthAttemptChallengeForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetProjMismatch sets VerifyAuthAttemptChallengeForbidden to ProjMismatch.
+func (s *VerifyAuthAttemptChallengeForbidden) SetProjMismatch(v ProjMismatch) {
+	s.Type = ProjMismatchVerifyAuthAttemptChallengeForbidden
+	s.ProjMismatch = v
+}
+
+// GetProjMismatch returns ProjMismatch and true boolean if VerifyAuthAttemptChallengeForbidden is ProjMismatch.
+func (s VerifyAuthAttemptChallengeForbidden) GetProjMismatch() (v ProjMismatch, ok bool) {
+	if !s.IsProjMismatch() {
+		return v, false
+	}
+	return s.ProjMismatch, true
+}
+
+// NewProjMismatchVerifyAuthAttemptChallengeForbidden returns new VerifyAuthAttemptChallengeForbidden from ProjMismatch.
+func NewProjMismatchVerifyAuthAttemptChallengeForbidden(v ProjMismatch) VerifyAuthAttemptChallengeForbidden {
+	var s VerifyAuthAttemptChallengeForbidden
+	s.SetProjMismatch(v)
+	return s
+}
+
+func (*VerifyAuthAttemptChallengeForbidden) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeForbidden) verifyPlatformAuthAttemptChallengeRes() {}
 
 // VerifyAuthAttemptChallengeNotFound represents sum type.
 type VerifyAuthAttemptChallengeNotFound struct {
@@ -123250,7 +128313,8 @@ func NewUserNotFoundVerifyAuthAttemptChallengeNotFound(v UserNotFound) VerifyAut
 	return s
 }
 
-func (*VerifyAuthAttemptChallengeNotFound) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeNotFound) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeNotFound) verifyPlatformAuthAttemptChallengeRes() {}
 
 // Proof for verifying a factor challenge.
 //

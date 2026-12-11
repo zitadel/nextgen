@@ -967,6 +967,22 @@ func (s AddProjectOriginForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchAddProjectOriginForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientAddProjectOriginForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -1028,6 +1044,9 @@ func (s *AddProjectOriginForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidAddProjectOriginForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchAddProjectOriginForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientAddProjectOriginForbidden
 					found = true
@@ -1050,6 +1069,10 @@ func (s *AddProjectOriginForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidAddProjectOriginForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchAddProjectOriginForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientAddProjectOriginForbidden:
@@ -13314,6 +13337,194 @@ func (s *AuthMethods) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *AuthProjectMismatch) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AuthProjectMismatch) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfAuthProjectMismatch = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes AuthProjectMismatch from json.
+func (s *AuthProjectMismatch) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthProjectMismatch to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthProjectMismatch")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAuthProjectMismatch) {
+					name = jsonFieldsNameOfAuthProjectMismatch[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AuthProjectMismatch) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthProjectMismatch) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s AuthProjectMismatchDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s AuthProjectMismatchDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes AuthProjectMismatchDetails from json.
+func (s *AuthProjectMismatchDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AuthProjectMismatchDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AuthProjectMismatchDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AuthProjectMismatchDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AuthProjectMismatchDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AuthRequestCreatedEvent) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -25113,6 +25324,82 @@ func (s *BrndPermissionDeniedDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes BuildPlatformReleaseCreated as json.
+func (s *BuildPlatformReleaseCreated) Encode(e *jx.Encoder) {
+	unwrapped := (*Release)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes BuildPlatformReleaseCreated from json.
+func (s *BuildPlatformReleaseCreated) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode BuildPlatformReleaseCreated to nil")
+	}
+	var unwrapped Release
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = BuildPlatformReleaseCreated(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *BuildPlatformReleaseCreated) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *BuildPlatformReleaseCreated) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes BuildPlatformReleaseOK as json.
+func (s *BuildPlatformReleaseOK) Encode(e *jx.Encoder) {
+	unwrapped := (*Release)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes BuildPlatformReleaseOK from json.
+func (s *BuildPlatformReleaseOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode BuildPlatformReleaseOK to nil")
+	}
+	var unwrapped Release
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = BuildPlatformReleaseOK(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *BuildPlatformReleaseOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *BuildPlatformReleaseOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *BuildReleaseBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -25599,6 +25886,22 @@ func (s BuildReleaseForbidden) Encode(e *jx.Encoder) {
 
 func (s BuildReleaseForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchBuildReleaseForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientBuildReleaseForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -25657,6 +25960,9 @@ func (s *BuildReleaseForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchBuildReleaseForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientBuildReleaseForbidden
 					found = true
@@ -25677,6 +25983,10 @@ func (s *BuildReleaseForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchBuildReleaseForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientBuildReleaseForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -26536,6 +26846,22 @@ func (s CancelInvitationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchCancelInvitationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCancelInvitationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -26597,6 +26923,9 @@ func (s *CancelInvitationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCancelInvitationForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCancelInvitationForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCancelInvitationForbidden
 					found = true
@@ -26619,6 +26948,10 @@ func (s *CancelInvitationForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCancelInvitationForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchCancelInvitationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientCancelInvitationForbidden:
@@ -32174,6 +32507,22 @@ func (s CompleteUserPasskeyRegistrationForbidden) Encode(e *jx.Encoder) {
 
 func (s CompleteUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden:
 		e.FieldStart("code")
 		e.Str("user.permission_denied")
@@ -32232,6 +32581,9 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden
+					found = true
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden
 					found = true
@@ -32252,6 +32604,10 @@ func (s *CompleteUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchCompleteUserPasskeyRegistrationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case UserPermissionDeniedCompleteUserPasskeyRegistrationForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
 			return err
@@ -34166,6 +34522,120 @@ func (s *CreateAuthAttemptChallengeConflict) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CreateAuthAttemptChallengeForbidden as json.
+func (s CreateAuthAttemptChallengeForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s CreateAuthAttemptChallengeForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthProjectMismatchCreateAuthAttemptChallengeForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjMismatchCreateAuthAttemptChallengeForbidden:
+		e.FieldStart("code")
+		e.Str("proj.mismatch")
+		{
+			s := s.ProjMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes CreateAuthAttemptChallengeForbidden from json.
+func (s *CreateAuthAttemptChallengeForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreateAuthAttemptChallengeForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateAuthAttemptChallengeForbidden
+					found = true
+				case "proj.mismatch":
+					s.Type = ProjMismatchCreateAuthAttemptChallengeForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthProjectMismatchCreateAuthAttemptChallengeForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case ProjMismatchCreateAuthAttemptChallengeForbidden:
+		if err := s.ProjMismatch.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CreateAuthAttemptChallengeForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreateAuthAttemptChallengeForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CreateAuthAttemptChallengeNotFound as json.
 func (s CreateAuthAttemptChallengeNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -34403,6 +34873,22 @@ func (s CreateAuthAttemptForbidden) Encode(e *jx.Encoder) {
 
 func (s CreateAuthAttemptForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchCreateAuthAttemptForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjMismatchCreateAuthAttemptForbidden:
 		e.FieldStart("code")
 		e.Str("proj.mismatch")
@@ -34477,6 +34963,9 @@ func (s *CreateAuthAttemptForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateAuthAttemptForbidden
+					found = true
 				case "proj.mismatch":
 					s.Type = ProjMismatchCreateAuthAttemptForbidden
 					found = true
@@ -34500,6 +34989,10 @@ func (s *CreateAuthAttemptForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchCreateAuthAttemptForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case ProjMismatchCreateAuthAttemptForbidden:
 		if err := s.ProjMismatch.Decode(d); err != nil {
 			return err
@@ -34778,6 +35271,120 @@ func (s CreateAuthAttemptHandoffConflict) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CreateAuthAttemptHandoffConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CreateAuthAttemptHandoffForbidden as json.
+func (s CreateAuthAttemptHandoffForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s CreateAuthAttemptHandoffForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthProjectMismatchCreateAuthAttemptHandoffForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjMismatchCreateAuthAttemptHandoffForbidden:
+		e.FieldStart("code")
+		e.Str("proj.mismatch")
+		{
+			s := s.ProjMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes CreateAuthAttemptHandoffForbidden from json.
+func (s *CreateAuthAttemptHandoffForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreateAuthAttemptHandoffForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateAuthAttemptHandoffForbidden
+					found = true
+				case "proj.mismatch":
+					s.Type = ProjMismatchCreateAuthAttemptHandoffForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthProjectMismatchCreateAuthAttemptHandoffForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case ProjMismatchCreateAuthAttemptHandoffForbidden:
+		if err := s.ProjMismatch.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CreateAuthAttemptHandoffForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreateAuthAttemptHandoffForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -35440,6 +36047,22 @@ func (s CreateDeploymentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchCreateDeploymentForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCreateDeploymentForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -35517,6 +36140,9 @@ func (s *CreateDeploymentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreateDeploymentForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateDeploymentForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateDeploymentForbidden
 					found = true
@@ -35542,6 +36168,10 @@ func (s *CreateDeploymentForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCreateDeploymentForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchCreateDeploymentForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientCreateDeploymentForbidden:
@@ -37891,6 +38521,22 @@ func (s CreateInvitationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchCreateInvitationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCreateInvitationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -37952,6 +38598,9 @@ func (s *CreateInvitationForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreateInvitationForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateInvitationForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateInvitationForbidden
 					found = true
@@ -37974,6 +38623,10 @@ func (s *CreateInvitationForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCreateInvitationForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchCreateInvitationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientCreateInvitationForbidden:
@@ -40616,6 +41269,158 @@ func (s *CreatePersonalAccessTokenResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CreatePlatformDeploymentCreated as json.
+func (s *CreatePlatformDeploymentCreated) Encode(e *jx.Encoder) {
+	unwrapped := (*Deployment)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes CreatePlatformDeploymentCreated from json.
+func (s *CreatePlatformDeploymentCreated) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreatePlatformDeploymentCreated to nil")
+	}
+	var unwrapped Deployment
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = CreatePlatformDeploymentCreated(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreatePlatformDeploymentCreated) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreatePlatformDeploymentCreated) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CreatePlatformDeploymentOK as json.
+func (s *CreatePlatformDeploymentOK) Encode(e *jx.Encoder) {
+	unwrapped := (*Deployment)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes CreatePlatformDeploymentOK from json.
+func (s *CreatePlatformDeploymentOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreatePlatformDeploymentOK to nil")
+	}
+	var unwrapped Deployment
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = CreatePlatformDeploymentOK(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreatePlatformDeploymentOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreatePlatformDeploymentOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CreatePlatformReleaseCreated as json.
+func (s *CreatePlatformReleaseCreated) Encode(e *jx.Encoder) {
+	unwrapped := (*Release)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes CreatePlatformReleaseCreated from json.
+func (s *CreatePlatformReleaseCreated) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreatePlatformReleaseCreated to nil")
+	}
+	var unwrapped Release
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = CreatePlatformReleaseCreated(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreatePlatformReleaseCreated) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreatePlatformReleaseCreated) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CreatePlatformReleaseOK as json.
+func (s *CreatePlatformReleaseOK) Encode(e *jx.Encoder) {
+	unwrapped := (*Release)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes CreatePlatformReleaseOK from json.
+func (s *CreatePlatformReleaseOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreatePlatformReleaseOK to nil")
+	}
+	var unwrapped Release
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = CreatePlatformReleaseOK(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreatePlatformReleaseOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreatePlatformReleaseOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CreateProjectBadRequest as json.
 func (s CreateProjectBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -40968,6 +41773,22 @@ func (s CreateProjectClaimForbidden) Encode(e *jx.Encoder) {
 
 func (s CreateProjectClaimForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchCreateProjectClaimForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjPermissionDeniedCreateProjectClaimForbidden:
 		e.FieldStart("code")
 		e.Str("proj.permission_denied")
@@ -41010,6 +41831,9 @@ func (s *CreateProjectClaimForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateProjectClaimForbidden
+					found = true
 				case "proj.permission_denied":
 					s.Type = ProjPermissionDeniedCreateProjectClaimForbidden
 					found = true
@@ -41027,6 +41851,10 @@ func (s *CreateProjectClaimForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchCreateProjectClaimForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case ProjPermissionDeniedCreateProjectClaimForbidden:
 		if err := s.ProjPermissionDenied.Decode(d); err != nil {
 			return err
@@ -42178,6 +43006,22 @@ func (s CreateReleaseForbidden) Encode(e *jx.Encoder) {
 
 func (s CreateReleaseForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchCreateReleaseForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCreateReleaseForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -42236,6 +43080,9 @@ func (s *CreateReleaseForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateReleaseForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateReleaseForbidden
 					found = true
@@ -42256,6 +43103,10 @@ func (s *CreateReleaseForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchCreateReleaseForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientCreateReleaseForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -42957,6 +43808,22 @@ func (s CreateRoleAssignmentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchCreateRoleAssignmentForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCreateRoleAssignmentForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -43034,6 +43901,9 @@ func (s *CreateRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreateRoleAssignmentForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateRoleAssignmentForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateRoleAssignmentForbidden
 					found = true
@@ -43059,6 +43929,10 @@ func (s *CreateRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCreateRoleAssignmentForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchCreateRoleAssignmentForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientCreateRoleAssignmentForbidden:
@@ -43516,6 +44390,22 @@ func (s CreateSessionForbidden) Encode(e *jx.Encoder) {
 
 func (s CreateSessionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchCreateSessionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjMismatchCreateSessionForbidden:
 		e.FieldStart("code")
 		e.Str("proj.mismatch")
@@ -43558,6 +44448,9 @@ func (s *CreateSessionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateSessionForbidden
+					found = true
 				case "proj.mismatch":
 					s.Type = ProjMismatchCreateSessionForbidden
 					found = true
@@ -43575,6 +44468,10 @@ func (s *CreateSessionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchCreateSessionForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case ProjMismatchCreateSessionForbidden:
 		if err := s.ProjMismatch.Decode(d); err != nil {
 			return err
@@ -44300,6 +45197,22 @@ func (s CreateTeamForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchCreateTeamForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCreateTeamForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -44361,6 +45274,9 @@ func (s *CreateTeamForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreateTeamForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateTeamForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateTeamForbidden
 					found = true
@@ -44383,6 +45299,10 @@ func (s *CreateTeamForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCreateTeamForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchCreateTeamForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientCreateTeamForbidden:
@@ -44642,6 +45562,22 @@ func (s CreateTeamMembershipForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchCreateTeamMembershipForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCreateTeamMembershipForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -44703,6 +45639,9 @@ func (s *CreateTeamMembershipForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreateTeamMembershipForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateTeamMembershipForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateTeamMembershipForbidden
 					found = true
@@ -44725,6 +45664,10 @@ func (s *CreateTeamMembershipForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCreateTeamMembershipForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchCreateTeamMembershipForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientCreateTeamMembershipForbidden:
@@ -45425,6 +46368,22 @@ func (s CreateUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchCreateUserForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientCreateUserForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -45486,6 +46445,9 @@ func (s *CreateUserForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCreateUserForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateUserForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientCreateUserForbidden
 					found = true
@@ -45508,6 +46470,10 @@ func (s *CreateUserForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidCreateUserForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchCreateUserForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientCreateUserForbidden:
@@ -45911,6 +46877,22 @@ func (s CreateUserPasskeyRegistrationForbidden) Encode(e *jx.Encoder) {
 
 func (s CreateUserPasskeyRegistrationForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchCreateUserPasskeyRegistrationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserPermissionDeniedCreateUserPasskeyRegistrationForbidden:
 		e.FieldStart("code")
 		e.Str("user.permission_denied")
@@ -45969,6 +46951,9 @@ func (s *CreateUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCreateUserPasskeyRegistrationForbidden
+					found = true
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedCreateUserPasskeyRegistrationForbidden
 					found = true
@@ -45989,6 +46974,10 @@ func (s *CreateUserPasskeyRegistrationForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchCreateUserPasskeyRegistrationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case UserPermissionDeniedCreateUserPasskeyRegistrationForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
 			return err
@@ -46632,6 +47621,22 @@ func (s DeactivateTeamForbidden) Encode(e *jx.Encoder) {
 
 func (s DeactivateTeamForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchDeactivateTeamForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientDeactivateTeamForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -46690,6 +47695,9 @@ func (s *DeactivateTeamForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchDeactivateTeamForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeactivateTeamForbidden
 					found = true
@@ -46710,6 +47718,10 @@ func (s *DeactivateTeamForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchDeactivateTeamForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientDeactivateTeamForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -47484,6 +48496,22 @@ func (s DeleteRoleAssignmentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchDeleteRoleAssignmentForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientDeleteRoleAssignmentForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -47545,6 +48573,9 @@ func (s *DeleteRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidDeleteRoleAssignmentForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchDeleteRoleAssignmentForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteRoleAssignmentForbidden
 					found = true
@@ -47567,6 +48598,10 @@ func (s *DeleteRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidDeleteRoleAssignmentForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchDeleteRoleAssignmentForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientDeleteRoleAssignmentForbidden:
@@ -47917,6 +48952,22 @@ func (s DeleteTeamMembershipForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchDeleteTeamMembershipForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientDeleteTeamMembershipForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -47978,6 +49029,9 @@ func (s *DeleteTeamMembershipForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidDeleteTeamMembershipForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchDeleteTeamMembershipForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteTeamMembershipForbidden
 					found = true
@@ -48000,6 +49054,10 @@ func (s *DeleteTeamMembershipForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidDeleteTeamMembershipForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchDeleteTeamMembershipForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientDeleteTeamMembershipForbidden:
@@ -48373,6 +49431,22 @@ func (s DeleteUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchDeleteUserForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientDeleteUserForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -48450,6 +49524,9 @@ func (s *DeleteUserForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidDeleteUserForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchDeleteUserForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteUserForbidden
 					found = true
@@ -48475,6 +49552,10 @@ func (s *DeleteUserForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidDeleteUserForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchDeleteUserForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientDeleteUserForbidden:
@@ -48722,6 +49803,22 @@ func (s DeleteVariableForbidden) Encode(e *jx.Encoder) {
 
 func (s DeleteVariableForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchDeleteVariableForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientDeleteVariableForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -48780,6 +49877,9 @@ func (s *DeleteVariableForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchDeleteVariableForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientDeleteVariableForbidden
 					found = true
@@ -48800,6 +49900,10 @@ func (s *DeleteVariableForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchDeleteVariableForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientDeleteVariableForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -54007,6 +55111,22 @@ func (s EvaluatePolicyForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchEvaluatePolicyForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientEvaluatePolicyForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -54068,6 +55188,9 @@ func (s *EvaluatePolicyForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidEvaluatePolicyForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchEvaluatePolicyForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientEvaluatePolicyForbidden
 					found = true
@@ -54090,6 +55213,10 @@ func (s *EvaluatePolicyForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidEvaluatePolicyForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchEvaluatePolicyForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientEvaluatePolicyForbidden:
@@ -65226,6 +66353,22 @@ func (s ExchangeHandoffForbidden) Encode(e *jx.Encoder) {
 
 func (s ExchangeHandoffForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchExchangeHandoffForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjMismatchExchangeHandoffForbidden:
 		e.FieldStart("code")
 		e.Str("proj.mismatch")
@@ -65268,6 +66411,9 @@ func (s *ExchangeHandoffForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchExchangeHandoffForbidden
+					found = true
 				case "proj.mismatch":
 					s.Type = ProjMismatchExchangeHandoffForbidden
 					found = true
@@ -65285,6 +66431,10 @@ func (s *ExchangeHandoffForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchExchangeHandoffForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case ProjMismatchExchangeHandoffForbidden:
 		if err := s.ProjMismatch.Decode(d); err != nil {
 			return err
@@ -78362,6 +79512,22 @@ func (s GetApplicationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchGetApplicationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetApplicationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -78407,6 +79573,9 @@ func (s *GetApplicationForbidden) Decode(d *jx.Decoder) error {
 				case "app.permission_denied":
 					s.Type = AppPermissionDeniedGetApplicationForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetApplicationForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetApplicationForbidden
 					found = true
@@ -78426,6 +79595,10 @@ func (s *GetApplicationForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AppPermissionDeniedGetApplicationForbidden:
 		if err := s.AppPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchGetApplicationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientGetApplicationForbidden:
@@ -78567,6 +79740,22 @@ func (s GetApplicationRevisionForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchGetApplicationRevisionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetApplicationRevisionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -78612,6 +79801,9 @@ func (s *GetApplicationRevisionForbidden) Decode(d *jx.Decoder) error {
 				case "app.permission_denied":
 					s.Type = AppPermissionDeniedGetApplicationRevisionForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetApplicationRevisionForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetApplicationRevisionForbidden
 					found = true
@@ -78631,6 +79823,10 @@ func (s *GetApplicationRevisionForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AppPermissionDeniedGetApplicationRevisionForbidden:
 		if err := s.AppPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchGetApplicationRevisionForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientGetApplicationRevisionForbidden:
@@ -78747,6 +79943,120 @@ func (s *GetApplicationRevisionNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes GetAuthAttemptForbidden as json.
+func (s GetAuthAttemptForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetAuthAttemptForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthProjectMismatchGetAuthAttemptForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjMismatchGetAuthAttemptForbidden:
+		e.FieldStart("code")
+		e.Str("proj.mismatch")
+		{
+			s := s.ProjMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetAuthAttemptForbidden from json.
+func (s *GetAuthAttemptForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetAuthAttemptForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetAuthAttemptForbidden
+					found = true
+				case "proj.mismatch":
+					s.Type = ProjMismatchGetAuthAttemptForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthProjectMismatchGetAuthAttemptForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case ProjMismatchGetAuthAttemptForbidden:
+		if err := s.ProjMismatch.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetAuthAttemptForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetAuthAttemptForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes GetAuthAttemptNotFound as json.
 func (s GetAuthAttemptNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -78847,6 +80157,22 @@ func (s GetBrandingForbidden) Encode(e *jx.Encoder) {
 
 func (s GetBrandingForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetBrandingForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetBrandingForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -78905,6 +80231,9 @@ func (s *GetBrandingForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetBrandingForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetBrandingForbidden
 					found = true
@@ -78925,6 +80254,10 @@ func (s *GetBrandingForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetBrandingForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetBrandingForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -79052,6 +80385,22 @@ func (s GetDelegationForbidden) Encode(e *jx.Encoder) {
 
 func (s GetDelegationForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetDelegationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetDelegationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -79110,6 +80459,9 @@ func (s *GetDelegationForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetDelegationForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetDelegationForbidden
 					found = true
@@ -79130,6 +80482,10 @@ func (s *GetDelegationForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetDelegationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetDelegationForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -79257,6 +80613,22 @@ func (s GetDeploymentForbidden) Encode(e *jx.Encoder) {
 
 func (s GetDeploymentForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetDeploymentForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetDeploymentForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -79315,6 +80687,9 @@ func (s *GetDeploymentForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetDeploymentForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetDeploymentForbidden
 					found = true
@@ -79335,6 +80710,10 @@ func (s *GetDeploymentForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetDeploymentForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetDeploymentForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -79576,6 +80955,22 @@ func (s GetEventForbidden) Encode(e *jx.Encoder) {
 
 func (s GetEventForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetEventForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetEventForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -79634,6 +81029,9 @@ func (s *GetEventForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetEventForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetEventForbidden
 					found = true
@@ -79654,6 +81052,10 @@ func (s *GetEventForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetEventForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetEventForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -79918,6 +81320,22 @@ func (s GetFlowDefinitionForbidden) Encode(e *jx.Encoder) {
 
 func (s GetFlowDefinitionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetFlowDefinitionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetFlowDefinitionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -79976,6 +81394,9 @@ func (s *GetFlowDefinitionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetFlowDefinitionForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetFlowDefinitionForbidden
 					found = true
@@ -79996,6 +81417,10 @@ func (s *GetFlowDefinitionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetFlowDefinitionForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetFlowDefinitionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -81085,6 +82510,22 @@ func (s GetIdpForbidden) Encode(e *jx.Encoder) {
 
 func (s GetIdpForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetIdpForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetIdpForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -81143,6 +82584,9 @@ func (s *GetIdpForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetIdpForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetIdpForbidden
 					found = true
@@ -81163,6 +82607,10 @@ func (s *GetIdpForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetIdpForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetIdpForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -81290,6 +82738,22 @@ func (s GetIdpRevisionForbidden) Encode(e *jx.Encoder) {
 
 func (s GetIdpRevisionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetIdpRevisionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetIdpRevisionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -81348,6 +82812,9 @@ func (s *GetIdpRevisionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetIdpRevisionForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetIdpRevisionForbidden
 					found = true
@@ -81368,6 +82835,10 @@ func (s *GetIdpRevisionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetIdpRevisionForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetIdpRevisionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -81495,6 +82966,22 @@ func (s GetInvitationForbidden) Encode(e *jx.Encoder) {
 
 func (s GetInvitationForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetInvitationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetInvitationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -81553,6 +83040,9 @@ func (s *GetInvitationForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetInvitationForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetInvitationForbidden
 					found = true
@@ -81573,6 +83063,10 @@ func (s *GetInvitationForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetInvitationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetInvitationForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -81700,6 +83194,22 @@ func (s GetMyPasswordStateForbidden) Encode(e *jx.Encoder) {
 
 func (s GetMyPasswordStateForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetMyPasswordStateForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetMyPasswordStateForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -81758,6 +83268,9 @@ func (s *GetMyPasswordStateForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetMyPasswordStateForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetMyPasswordStateForbidden
 					found = true
@@ -81778,6 +83291,10 @@ func (s *GetMyPasswordStateForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetMyPasswordStateForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetMyPasswordStateForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -81996,6 +83513,22 @@ func (s GetMyUserForbidden) Encode(e *jx.Encoder) {
 
 func (s GetMyUserForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetMyUserForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetMyUserForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -82054,6 +83587,9 @@ func (s *GetMyUserForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetMyUserForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetMyUserForbidden
 					found = true
@@ -82074,6 +83610,10 @@ func (s *GetMyUserForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetMyUserForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetMyUserForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -82110,6 +83650,22 @@ func (s GetMyUserSchemaForbidden) Encode(e *jx.Encoder) {
 
 func (s GetMyUserSchemaForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetMyUserSchemaForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetMyUserSchemaForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -82168,6 +83724,9 @@ func (s *GetMyUserSchemaForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetMyUserSchemaForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetMyUserSchemaForbidden
 					found = true
@@ -82188,6 +83747,10 @@ func (s *GetMyUserSchemaForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetMyUserSchemaForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetMyUserSchemaForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -82224,6 +83787,22 @@ func (s GetOAuthSettingsForbidden) Encode(e *jx.Encoder) {
 
 func (s GetOAuthSettingsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetOAuthSettingsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetOAuthSettingsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -82282,6 +83861,9 @@ func (s *GetOAuthSettingsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetOAuthSettingsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetOAuthSettingsForbidden
 					found = true
@@ -82302,6 +83884,10 @@ func (s *GetOAuthSettingsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetOAuthSettingsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetOAuthSettingsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -82420,6 +84006,120 @@ func (s *GetOAuthSettingsNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes GetPlatformFlowStepConflict as json.
+func (s *GetPlatformFlowStepConflict) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes GetPlatformFlowStepConflict from json.
+func (s *GetPlatformFlowStepConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetPlatformFlowStepConflict to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = GetPlatformFlowStepConflict(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *GetPlatformFlowStepConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetPlatformFlowStepConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes GetPlatformFlowStepGone as json.
+func (s *GetPlatformFlowStepGone) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes GetPlatformFlowStepGone from json.
+func (s *GetPlatformFlowStepGone) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetPlatformFlowStepGone to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = GetPlatformFlowStepGone(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *GetPlatformFlowStepGone) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetPlatformFlowStepGone) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes GetPlatformFlowStepNotFound as json.
+func (s *GetPlatformFlowStepNotFound) Encode(e *jx.Encoder) {
+	unwrapped := (*ErrorDetails)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes GetPlatformFlowStepNotFound from json.
+func (s *GetPlatformFlowStepNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetPlatformFlowStepNotFound to nil")
+	}
+	var unwrapped ErrorDetails
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = GetPlatformFlowStepNotFound(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *GetPlatformFlowStepNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetPlatformFlowStepNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes GetPolicyForbidden as json.
 func (s GetPolicyForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -82429,6 +84129,22 @@ func (s GetPolicyForbidden) Encode(e *jx.Encoder) {
 
 func (s GetPolicyForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetPolicyForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetPolicyForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -82487,6 +84203,9 @@ func (s *GetPolicyForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetPolicyForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetPolicyForbidden
 					found = true
@@ -82507,6 +84226,10 @@ func (s *GetPolicyForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetPolicyForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetPolicyForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -82634,6 +84357,22 @@ func (s GetPolicyRevisionForbidden) Encode(e *jx.Encoder) {
 
 func (s GetPolicyRevisionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetPolicyRevisionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetPolicyRevisionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -82692,6 +84431,9 @@ func (s *GetPolicyRevisionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetPolicyRevisionForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetPolicyRevisionForbidden
 					found = true
@@ -82712,6 +84454,10 @@ func (s *GetPolicyRevisionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetPolicyRevisionForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetPolicyRevisionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -83158,6 +84904,22 @@ func (s GetProjectForbidden) Encode(e *jx.Encoder) {
 
 func (s GetProjectForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetProjectForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetProjectForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -83216,6 +84978,9 @@ func (s *GetProjectForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetProjectForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetProjectForbidden
 					found = true
@@ -83236,6 +85001,10 @@ func (s *GetProjectForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetProjectForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetProjectForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -83363,6 +85132,22 @@ func (s GetReleaseForbidden) Encode(e *jx.Encoder) {
 
 func (s GetReleaseForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetReleaseForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetReleaseForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -83421,6 +85206,9 @@ func (s *GetReleaseForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetReleaseForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetReleaseForbidden
 					found = true
@@ -83441,6 +85229,10 @@ func (s *GetReleaseForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetReleaseForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetReleaseForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -83568,6 +85360,22 @@ func (s GetRoleAssignmentForbidden) Encode(e *jx.Encoder) {
 
 func (s GetRoleAssignmentForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetRoleAssignmentForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetRoleAssignmentForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -83642,6 +85450,9 @@ func (s *GetRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetRoleAssignmentForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetRoleAssignmentForbidden
 					found = true
@@ -83665,6 +85476,10 @@ func (s *GetRoleAssignmentForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetRoleAssignmentForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetRoleAssignmentForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -83796,6 +85611,22 @@ func (s GetSchemaForbidden) Encode(e *jx.Encoder) {
 
 func (s GetSchemaForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetSchemaForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetSchemaForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -83854,6 +85685,9 @@ func (s *GetSchemaForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetSchemaForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetSchemaForbidden
 					found = true
@@ -83874,6 +85708,10 @@ func (s *GetSchemaForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetSchemaForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetSchemaForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -84001,6 +85839,22 @@ func (s GetSessionForbidden) Encode(e *jx.Encoder) {
 
 func (s GetSessionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetSessionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetSessionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -84059,6 +85913,9 @@ func (s *GetSessionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetSessionForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetSessionForbidden
 					found = true
@@ -84079,6 +85936,10 @@ func (s *GetSessionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetSessionForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetSessionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -84206,6 +86067,22 @@ func (s GetTeamForbidden) Encode(e *jx.Encoder) {
 
 func (s GetTeamForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetTeamForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetTeamForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -84264,6 +86141,9 @@ func (s *GetTeamForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetTeamForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetTeamForbidden
 					found = true
@@ -84284,6 +86164,10 @@ func (s *GetTeamForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetTeamForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetTeamForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -84411,6 +86295,22 @@ func (s GetUserForbidden) Encode(e *jx.Encoder) {
 
 func (s GetUserForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetUserForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetUserForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -84469,6 +86369,9 @@ func (s *GetUserForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetUserForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetUserForbidden
 					found = true
@@ -84489,6 +86392,10 @@ func (s *GetUserForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetUserForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetUserForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -84616,6 +86523,22 @@ func (s GetUserPasswordStateForbidden) Encode(e *jx.Encoder) {
 
 func (s GetUserPasswordStateForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetUserPasswordStateForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetUserPasswordStateForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -84674,6 +86597,9 @@ func (s *GetUserPasswordStateForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetUserPasswordStateForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetUserPasswordStateForbidden
 					found = true
@@ -84694,6 +86620,10 @@ func (s *GetUserPasswordStateForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetUserPasswordStateForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetUserPasswordStateForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -84821,6 +86751,22 @@ func (s GetVariableForbidden) Encode(e *jx.Encoder) {
 
 func (s GetVariableForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchGetVariableForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientGetVariableForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -84879,6 +86825,9 @@ func (s *GetVariableForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchGetVariableForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientGetVariableForbidden
 					found = true
@@ -84899,6 +86848,10 @@ func (s *GetVariableForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchGetVariableForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientGetVariableForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -99526,6 +101479,22 @@ func (s ListBrandingForbidden) Encode(e *jx.Encoder) {
 
 func (s ListBrandingForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListBrandingForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListBrandingForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -99584,6 +101553,9 @@ func (s *ListBrandingForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListBrandingForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListBrandingForbidden
 					found = true
@@ -99604,6 +101576,10 @@ func (s *ListBrandingForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListBrandingForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListBrandingForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -99854,6 +101830,22 @@ func (s ListDeploymentVariablesForbidden) Encode(e *jx.Encoder) {
 
 func (s ListDeploymentVariablesForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListDeploymentVariablesForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListDeploymentVariablesForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -99928,6 +101920,9 @@ func (s *ListDeploymentVariablesForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListDeploymentVariablesForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListDeploymentVariablesForbidden
 					found = true
@@ -99951,6 +101946,10 @@ func (s *ListDeploymentVariablesForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListDeploymentVariablesForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListDeploymentVariablesForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -100105,6 +102104,22 @@ func (s ListDeploymentsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListDeploymentsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListDeploymentsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListDeploymentsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -100163,6 +102178,9 @@ func (s *ListDeploymentsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListDeploymentsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListDeploymentsForbidden
 					found = true
@@ -100183,6 +102201,10 @@ func (s *ListDeploymentsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListDeploymentsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListDeploymentsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -100547,6 +102569,22 @@ func (s ListEventsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListEventsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListEventsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListEventsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -100605,6 +102643,9 @@ func (s *ListEventsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListEventsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListEventsForbidden
 					found = true
@@ -100625,6 +102666,10 @@ func (s *ListEventsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListEventsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListEventsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -101012,6 +103057,22 @@ func (s ListFlowDefinitionsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListFlowDefinitionsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListFlowDefinitionsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListFlowDefinitionsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -101086,6 +103147,9 @@ func (s *ListFlowDefinitionsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListFlowDefinitionsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListFlowDefinitionsForbidden
 					found = true
@@ -101109,6 +103173,10 @@ func (s *ListFlowDefinitionsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListFlowDefinitionsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListFlowDefinitionsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -101263,6 +103331,22 @@ func (s ListIdpRevisionsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListIdpRevisionsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListIdpRevisionsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListIdpRevisionsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -101321,6 +103405,9 @@ func (s *ListIdpRevisionsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListIdpRevisionsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListIdpRevisionsForbidden
 					found = true
@@ -101341,6 +103428,10 @@ func (s *ListIdpRevisionsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListIdpRevisionsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListIdpRevisionsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -101591,6 +103682,22 @@ func (s ListInvitationsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListInvitationsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListInvitationsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListInvitationsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -101649,6 +103756,9 @@ func (s *ListInvitationsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListInvitationsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListInvitationsForbidden
 					found = true
@@ -101669,6 +103779,10 @@ func (s *ListInvitationsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListInvitationsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListInvitationsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -101919,6 +104033,22 @@ func (s ListMyConsentsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListMyConsentsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListMyConsentsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListMyConsentsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -101977,6 +104107,9 @@ func (s *ListMyConsentsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListMyConsentsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListMyConsentsForbidden
 					found = true
@@ -101997,6 +104130,10 @@ func (s *ListMyConsentsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListMyConsentsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListMyConsentsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -102156,6 +104293,22 @@ func (s ListMyIdentityLinksForbidden) Encode(e *jx.Encoder) {
 
 func (s ListMyIdentityLinksForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListMyIdentityLinksForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListMyIdentityLinksForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -102214,6 +104367,9 @@ func (s *ListMyIdentityLinksForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListMyIdentityLinksForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListMyIdentityLinksForbidden
 					found = true
@@ -102234,6 +104390,10 @@ func (s *ListMyIdentityLinksForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListMyIdentityLinksForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListMyIdentityLinksForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -102361,6 +104521,22 @@ func (s ListMyPasskeysForbidden) Encode(e *jx.Encoder) {
 
 func (s ListMyPasskeysForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListMyPasskeysForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListMyPasskeysForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -102419,6 +104595,9 @@ func (s *ListMyPasskeysForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListMyPasskeysForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListMyPasskeysForbidden
 					found = true
@@ -102439,6 +104618,10 @@ func (s *ListMyPasskeysForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListMyPasskeysForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListMyPasskeysForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -103054,6 +105237,22 @@ func (s ListMySessionsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListMySessionsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListMySessionsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListMySessionsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -103112,6 +105311,9 @@ func (s *ListMySessionsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListMySessionsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListMySessionsForbidden
 					found = true
@@ -103132,6 +105334,10 @@ func (s *ListMySessionsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListMySessionsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListMySessionsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -103168,6 +105374,22 @@ func (s ListMyTeamsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListMyTeamsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListMyTeamsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListMyTeamsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -103226,6 +105448,9 @@ func (s *ListMyTeamsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListMyTeamsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListMyTeamsForbidden
 					found = true
@@ -103246,6 +105471,10 @@ func (s *ListMyTeamsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListMyTeamsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListMyTeamsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -103496,6 +105725,22 @@ func (s ListPoliciesForbidden) Encode(e *jx.Encoder) {
 
 func (s ListPoliciesForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListPoliciesForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListPoliciesForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -103554,6 +105799,9 @@ func (s *ListPoliciesForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListPoliciesForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListPoliciesForbidden
 					found = true
@@ -103574,6 +105822,10 @@ func (s *ListPoliciesForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListPoliciesForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListPoliciesForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -103824,6 +106076,22 @@ func (s ListPolicyRevisionsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListPolicyRevisionsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListPolicyRevisionsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListPolicyRevisionsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -103882,6 +106150,9 @@ func (s *ListPolicyRevisionsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListPolicyRevisionsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListPolicyRevisionsForbidden
 					found = true
@@ -103902,6 +106173,10 @@ func (s *ListPolicyRevisionsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListPolicyRevisionsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListPolicyRevisionsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -104389,6 +106664,22 @@ func (s ListProjectMembersForbidden) Encode(e *jx.Encoder) {
 
 func (s ListProjectMembersForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListProjectMembersForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListProjectMembersForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -104447,6 +106738,9 @@ func (s *ListProjectMembersForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListProjectMembersForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListProjectMembersForbidden
 					found = true
@@ -104467,6 +106761,10 @@ func (s *ListProjectMembersForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListProjectMembersForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListProjectMembersForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -104717,6 +107015,22 @@ func (s ListProjectPreviewsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListProjectPreviewsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListProjectPreviewsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListProjectPreviewsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -104775,6 +107089,9 @@ func (s *ListProjectPreviewsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListProjectPreviewsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListProjectPreviewsForbidden
 					found = true
@@ -104795,6 +107112,10 @@ func (s *ListProjectPreviewsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListProjectPreviewsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListProjectPreviewsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -104922,6 +107243,22 @@ func (s ListReleasesForbidden) Encode(e *jx.Encoder) {
 
 func (s ListReleasesForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListReleasesForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListReleasesForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -104980,6 +107317,9 @@ func (s *ListReleasesForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListReleasesForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListReleasesForbidden
 					found = true
@@ -105000,6 +107340,10 @@ func (s *ListReleasesForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListReleasesForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListReleasesForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -105250,6 +107594,22 @@ func (s ListSchemasForbidden) Encode(e *jx.Encoder) {
 
 func (s ListSchemasForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListSchemasForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListSchemasForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -105308,6 +107668,9 @@ func (s *ListSchemasForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListSchemasForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListSchemasForbidden
 					found = true
@@ -105328,6 +107691,10 @@ func (s *ListSchemasForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListSchemasForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListSchemasForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -105578,6 +107945,22 @@ func (s ListUserIdentityLinksForbidden) Encode(e *jx.Encoder) {
 
 func (s ListUserIdentityLinksForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListUserIdentityLinksForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListUserIdentityLinksForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -105636,6 +108019,9 @@ func (s *ListUserIdentityLinksForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListUserIdentityLinksForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListUserIdentityLinksForbidden
 					found = true
@@ -105656,6 +108042,10 @@ func (s *ListUserIdentityLinksForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListUserIdentityLinksForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListUserIdentityLinksForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -105906,6 +108296,22 @@ func (s ListUserPasskeysForbidden) Encode(e *jx.Encoder) {
 
 func (s ListUserPasskeysForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListUserPasskeysForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListUserPasskeysForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -105964,6 +108370,9 @@ func (s *ListUserPasskeysForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListUserPasskeysForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListUserPasskeysForbidden
 					found = true
@@ -105984,6 +108393,10 @@ func (s *ListUserPasskeysForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListUserPasskeysForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListUserPasskeysForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -106364,6 +108777,22 @@ func (s ListUserTeamsForbidden) Encode(e *jx.Encoder) {
 
 func (s ListUserTeamsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListUserTeamsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListUserTeamsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -106422,6 +108851,9 @@ func (s *ListUserTeamsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListUserTeamsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListUserTeamsForbidden
 					found = true
@@ -106442,6 +108874,10 @@ func (s *ListUserTeamsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListUserTeamsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListUserTeamsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -106692,6 +109128,22 @@ func (s ListVariablesForbidden) Encode(e *jx.Encoder) {
 
 func (s ListVariablesForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchListVariablesForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientListVariablesForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -106750,6 +109202,9 @@ func (s *ListVariablesForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchListVariablesForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientListVariablesForbidden
 					found = true
@@ -106770,6 +109225,10 @@ func (s *ListVariablesForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchListVariablesForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientListVariablesForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -109847,6 +112306,40 @@ func (s OptAuthMethod) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptAuthMethod) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AuthProjectMismatchDetails as json.
+func (o OptAuthProjectMismatchDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AuthProjectMismatchDetails from json.
+func (o *OptAuthProjectMismatchDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptAuthProjectMismatchDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(AuthProjectMismatchDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptAuthProjectMismatchDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptAuthProjectMismatchDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -120440,6 +122933,39 @@ func (s *OptOriginRemovedEventDelegationType) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PageToken as json.
+func (o OptPageToken) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PageToken from json.
+func (o *OptPageToken) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPageToken to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPageToken) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPageToken) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PasskeyChallengePayloadPublicKeyUserVerification as json.
 func (o OptPasskeyChallengePayloadPublicKeyUserVerification) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -123624,6 +126150,39 @@ func (s OptSessionProofToken) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptSessionProofToken) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SortDirection as json.
+func (o OptSortDirection) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes SortDirection from json.
+func (o *OptSortDirection) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptSortDirection to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptSortDirection) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptSortDirection) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -141713,6 +144272,22 @@ func (s PublishApplicationForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchPublishApplicationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientPublishApplicationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -141758,6 +144333,9 @@ func (s *PublishApplicationForbidden) Decode(d *jx.Decoder) error {
 				case "app.permission_denied":
 					s.Type = AppPermissionDeniedPublishApplicationForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchPublishApplicationForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishApplicationForbidden
 					found = true
@@ -141777,6 +144355,10 @@ func (s *PublishApplicationForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AppPermissionDeniedPublishApplicationForbidden:
 		if err := s.AppPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchPublishApplicationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientPublishApplicationForbidden:
@@ -142191,6 +144773,22 @@ func (s PublishBrandingForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishBrandingForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchPublishBrandingForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientPublishBrandingForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -142249,6 +144847,9 @@ func (s *PublishBrandingForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchPublishBrandingForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishBrandingForbidden
 					found = true
@@ -142269,6 +144870,10 @@ func (s *PublishBrandingForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchPublishBrandingForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientPublishBrandingForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -142624,6 +145229,22 @@ func (s PublishFlowDefinitionForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishFlowDefinitionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchPublishFlowDefinitionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientPublishFlowDefinitionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -142682,6 +145303,9 @@ func (s *PublishFlowDefinitionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchPublishFlowDefinitionForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishFlowDefinitionForbidden
 					found = true
@@ -142702,6 +145326,10 @@ func (s *PublishFlowDefinitionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchPublishFlowDefinitionForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientPublishFlowDefinitionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -143118,6 +145746,22 @@ func (s PublishIdpForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishIdpForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchPublishIdpForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientPublishIdpForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -143176,6 +145820,9 @@ func (s *PublishIdpForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchPublishIdpForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishIdpForbidden
 					found = true
@@ -143196,6 +145843,10 @@ func (s *PublishIdpForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchPublishIdpForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientPublishIdpForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -143466,6 +146117,301 @@ func (s *PublishIdpOK) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PublishPlatformApplicationCreated as json.
+func (s *PublishPlatformApplicationCreated) Encode(e *jx.Encoder) {
+	unwrapped := (*CreateApplicationResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes PublishPlatformApplicationCreated from json.
+func (s *PublishPlatformApplicationCreated) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishPlatformApplicationCreated to nil")
+	}
+	var unwrapped CreateApplicationResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = PublishPlatformApplicationCreated(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PublishPlatformApplicationCreated) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishPlatformApplicationCreated) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishPlatformApplicationOK as json.
+func (s *PublishPlatformApplicationOK) Encode(e *jx.Encoder) {
+	unwrapped := (*CreateApplicationResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes PublishPlatformApplicationOK from json.
+func (s *PublishPlatformApplicationOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishPlatformApplicationOK to nil")
+	}
+	var unwrapped CreateApplicationResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = PublishPlatformApplicationOK(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PublishPlatformApplicationOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishPlatformApplicationOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishPlatformIdpCreated as json.
+func (s *PublishPlatformIdpCreated) Encode(e *jx.Encoder) {
+	unwrapped := (*IdpResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes PublishPlatformIdpCreated from json.
+func (s *PublishPlatformIdpCreated) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishPlatformIdpCreated to nil")
+	}
+	var unwrapped IdpResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = PublishPlatformIdpCreated(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PublishPlatformIdpCreated) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishPlatformIdpCreated) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishPlatformIdpOK as json.
+func (s *PublishPlatformIdpOK) Encode(e *jx.Encoder) {
+	unwrapped := (*IdpResponse)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes PublishPlatformIdpOK from json.
+func (s *PublishPlatformIdpOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishPlatformIdpOK to nil")
+	}
+	var unwrapped IdpResponse
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = PublishPlatformIdpOK(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PublishPlatformIdpOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishPlatformIdpOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishPlatformSchemaReq as json.
+func (s PublishPlatformSchemaReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishPlatformSchemaReq) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case UserSchemaPublishPlatformSchemaReq:
+		e.FieldStart("kind")
+		e.Str("user-schema")
+		{
+			s := s.UserSchema
+			{
+				e.FieldStart("$schema")
+				e.Str("https://json-schema.org/draft/2020-12/schema")
+			}
+			{
+				e.FieldStart("objectType")
+				e.Str(s.ObjectType)
+			}
+			{
+				e.FieldStart("metaSchema")
+				json.EncodeURI(e, s.MetaSchema)
+			}
+			{
+				e.FieldStart("x-auth-methods")
+				s.XMinusAuthMinusMethods.Encode(e)
+			}
+			{
+				if s.XMinusIdentifier.Set {
+					e.FieldStart("x-identifier")
+					s.XMinusIdentifier.Encode(e)
+				}
+			}
+			{
+				if s.XMinusDisplay != nil {
+					e.FieldStart("x-display")
+					e.ArrStart()
+					for _, elem := range s.XMinusDisplay {
+						e.Str(elem)
+					}
+					e.ArrEnd()
+				}
+			}
+			{
+				if s.Properties.Set {
+					e.FieldStart("properties")
+					s.Properties.Encode(e)
+				}
+			}
+			for k, elem := range s.AdditionalProps {
+				e.FieldStart(k)
+
+				if len(elem) != 0 {
+					e.Raw(elem)
+				}
+			}
+		}
+	case SchemaURLPublishPlatformSchemaReq:
+		e.FieldStart("kind")
+		e.Str("schema-url")
+		{
+			s := s.SchemaURL
+			{
+				e.FieldStart("url")
+				json.EncodeURI(e, s.URL)
+			}
+		}
+	}
+}
+
+// Decode decodes PublishPlatformSchemaReq from json.
+func (s *PublishPlatformSchemaReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishPlatformSchemaReq to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "kind":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "user-schema":
+					s.Type = UserSchemaPublishPlatformSchemaReq
+					found = true
+				case "schema-url":
+					s.Type = SchemaURLPublishPlatformSchemaReq
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case UserSchemaPublishPlatformSchemaReq:
+		if err := s.UserSchema.Decode(d); err != nil {
+			return err
+		}
+	case SchemaURLPublishPlatformSchemaReq:
+		if err := s.SchemaURL.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishPlatformSchemaReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishPlatformSchemaReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PublishPolicyBadRequest as json.
 func (s PublishPolicyBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -143703,6 +146649,22 @@ func (s PublishPolicyForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishPolicyForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchPublishPolicyForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientPublishPolicyForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -143761,6 +146723,9 @@ func (s *PublishPolicyForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchPublishPolicyForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishPolicyForbidden
 					found = true
@@ -143781,6 +146746,10 @@ func (s *PublishPolicyForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchPublishPolicyForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientPublishPolicyForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -144427,6 +147396,22 @@ func (s PublishSchemaForbidden) Encode(e *jx.Encoder) {
 
 func (s PublishSchemaForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchPublishSchemaForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientPublishSchemaForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -144485,6 +147470,9 @@ func (s *PublishSchemaForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchPublishSchemaForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientPublishSchemaForbidden
 					found = true
@@ -144505,6 +147493,10 @@ func (s *PublishSchemaForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchPublishSchemaForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientPublishSchemaForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -144807,6 +147799,22 @@ func (s QueryApplicationsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchQueryApplicationsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientQueryApplicationsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -144855,6 +147863,9 @@ func (s *QueryApplicationsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidQueryApplicationsForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchQueryApplicationsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryApplicationsForbidden
 					found = true
@@ -144878,6 +147889,10 @@ func (s *QueryApplicationsForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthCsrfInvalidQueryApplicationsForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchQueryApplicationsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientQueryApplicationsForbidden:
@@ -145487,6 +148502,22 @@ func (s QueryDelegationsForbidden) Encode(e *jx.Encoder) {
 
 func (s QueryDelegationsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchQueryDelegationsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientQueryDelegationsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -145545,6 +148576,9 @@ func (s *QueryDelegationsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchQueryDelegationsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryDelegationsForbidden
 					found = true
@@ -145565,6 +148599,10 @@ func (s *QueryDelegationsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchQueryDelegationsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientQueryDelegationsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -146192,6 +149230,22 @@ func (s QueryIdpsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchQueryIdpsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientQueryIdpsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -146253,6 +149307,9 @@ func (s *QueryIdpsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidQueryIdpsForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchQueryIdpsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryIdpsForbidden
 					found = true
@@ -146275,6 +149332,10 @@ func (s *QueryIdpsForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidQueryIdpsForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchQueryIdpsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientQueryIdpsForbidden:
@@ -147798,6 +150859,22 @@ func (s QueryRoleAssignmentsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchQueryRoleAssignmentsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientQueryRoleAssignmentsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -147875,6 +150952,9 @@ func (s *QueryRoleAssignmentsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidQueryRoleAssignmentsForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchQueryRoleAssignmentsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryRoleAssignmentsForbidden
 					found = true
@@ -147900,6 +150980,10 @@ func (s *QueryRoleAssignmentsForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidQueryRoleAssignmentsForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchQueryRoleAssignmentsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientQueryRoleAssignmentsForbidden:
@@ -148659,6 +151743,22 @@ func (s QuerySessionsForbidden) Encode(e *jx.Encoder) {
 
 func (s QuerySessionsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchQuerySessionsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientQuerySessionsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -148717,6 +151817,9 @@ func (s *QuerySessionsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchQuerySessionsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQuerySessionsForbidden
 					found = true
@@ -148737,6 +151840,10 @@ func (s *QuerySessionsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchQuerySessionsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientQuerySessionsForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -149364,6 +152471,22 @@ func (s QueryTeamsForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchQueryTeamsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientQueryTeamsForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -149425,6 +152548,9 @@ func (s *QueryTeamsForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidQueryTeamsForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchQueryTeamsForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryTeamsForbidden
 					found = true
@@ -149447,6 +152573,10 @@ func (s *QueryTeamsForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidQueryTeamsForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchQueryTeamsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientQueryTeamsForbidden:
@@ -150099,6 +153229,22 @@ func (s QueryUsersForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchQueryUsersForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientQueryUsersForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -150160,6 +153306,9 @@ func (s *QueryUsersForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidQueryUsersForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchQueryUsersForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientQueryUsersForbidden
 					found = true
@@ -150182,6 +153331,10 @@ func (s *QueryUsersForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidQueryUsersForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchQueryUsersForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientQueryUsersForbidden:
@@ -155639,6 +158792,102 @@ func (s *ReleaseSummary) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *RemovePlatformOriginReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *RemovePlatformOriginReq) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("pattern")
+		e.Str(s.Pattern)
+	}
+}
+
+var jsonFieldsNameOfRemovePlatformOriginReq = [1]string{
+	0: "pattern",
+}
+
+// Decode decodes RemovePlatformOriginReq from json.
+func (s *RemovePlatformOriginReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RemovePlatformOriginReq to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "pattern":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Pattern = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pattern\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode RemovePlatformOriginReq")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfRemovePlatformOriginReq) {
+					name = jsonFieldsNameOfRemovePlatformOriginReq[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RemovePlatformOriginReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RemovePlatformOriginReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *RemovePreviewRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -155917,6 +159166,22 @@ func (s RemoveProjectOriginForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchRemoveProjectOriginForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientRemoveProjectOriginForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -155978,6 +159243,9 @@ func (s *RemoveProjectOriginForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidRemoveProjectOriginForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchRemoveProjectOriginForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRemoveProjectOriginForbidden
 					found = true
@@ -156000,6 +159268,10 @@ func (s *RemoveProjectOriginForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidRemoveProjectOriginForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchRemoveProjectOriginForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientRemoveProjectOriginForbidden:
@@ -156339,6 +159611,22 @@ func (s RemoveProjectPreviewForbidden) Encode(e *jx.Encoder) {
 
 func (s RemoveProjectPreviewForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchRemoveProjectPreviewForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientRemoveProjectPreviewForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -156397,6 +159685,9 @@ func (s *RemoveProjectPreviewForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchRemoveProjectPreviewForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRemoveProjectPreviewForbidden
 					found = true
@@ -156417,6 +159708,10 @@ func (s *RemoveProjectPreviewForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchRemoveProjectPreviewForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientRemoveProjectPreviewForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -157704,6 +160999,22 @@ func (s RevokeDelegationForbidden) Encode(e *jx.Encoder) {
 
 func (s RevokeDelegationForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchRevokeDelegationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientRevokeDelegationForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -157762,6 +161073,9 @@ func (s *RevokeDelegationForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchRevokeDelegationForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRevokeDelegationForbidden
 					found = true
@@ -157782,6 +161096,10 @@ func (s *RevokeDelegationForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchRevokeDelegationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientRevokeDelegationForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -159535,6 +162853,22 @@ func (s RevokeReleaseForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchRevokeReleaseForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientRevokeReleaseForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -159596,6 +162930,9 @@ func (s *RevokeReleaseForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidRevokeReleaseForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchRevokeReleaseForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRevokeReleaseForbidden
 					found = true
@@ -159618,6 +162955,10 @@ func (s *RevokeReleaseForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidRevokeReleaseForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchRevokeReleaseForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientRevokeReleaseForbidden:
@@ -159884,6 +163225,22 @@ func (s RevokeSessionForbidden) Encode(e *jx.Encoder) {
 
 func (s RevokeSessionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchRevokeSessionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientRevokeSessionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -159942,6 +163299,9 @@ func (s *RevokeSessionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchRevokeSessionForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRevokeSessionForbidden
 					found = true
@@ -159962,6 +163322,10 @@ func (s *RevokeSessionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchRevokeSessionForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientRevokeSessionForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -160226,6 +163590,22 @@ func (s RevokeUserConsentsForbidden) Encode(e *jx.Encoder) {
 
 func (s RevokeUserConsentsForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchRevokeUserConsentsForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserPermissionDeniedRevokeUserConsentsForbidden:
 		e.FieldStart("code")
 		e.Str("user.permission_denied")
@@ -160284,6 +163664,9 @@ func (s *RevokeUserConsentsForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchRevokeUserConsentsForbidden
+					found = true
 				case "user.permission_denied":
 					s.Type = UserPermissionDeniedRevokeUserConsentsForbidden
 					found = true
@@ -160304,6 +163687,10 @@ func (s *RevokeUserConsentsForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchRevokeUserConsentsForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case UserPermissionDeniedRevokeUserConsentsForbidden:
 		if err := s.UserPermissionDenied.Decode(d); err != nil {
 			return err
@@ -163939,6 +167326,22 @@ func (s RollbackDeploymentForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchRollbackDeploymentForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientRollbackDeploymentForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -164000,6 +167403,9 @@ func (s *RollbackDeploymentForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidRollbackDeploymentForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchRollbackDeploymentForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRollbackDeploymentForbidden
 					found = true
@@ -164022,6 +167428,10 @@ func (s *RollbackDeploymentForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidRollbackDeploymentForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchRollbackDeploymentForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientRollbackDeploymentForbidden:
@@ -164443,6 +167853,82 @@ func (s *RollbackDeploymentRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes RollbackPlatformDeploymentCreated as json.
+func (s *RollbackPlatformDeploymentCreated) Encode(e *jx.Encoder) {
+	unwrapped := (*Deployment)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes RollbackPlatformDeploymentCreated from json.
+func (s *RollbackPlatformDeploymentCreated) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RollbackPlatformDeploymentCreated to nil")
+	}
+	var unwrapped Deployment
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RollbackPlatformDeploymentCreated(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RollbackPlatformDeploymentCreated) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RollbackPlatformDeploymentCreated) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes RollbackPlatformDeploymentOK as json.
+func (s *RollbackPlatformDeploymentOK) Encode(e *jx.Encoder) {
+	unwrapped := (*Deployment)(s)
+
+	unwrapped.Encode(e)
+}
+
+// Decode decodes RollbackPlatformDeploymentOK from json.
+func (s *RollbackPlatformDeploymentOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RollbackPlatformDeploymentOK to nil")
+	}
+	var unwrapped Deployment
+	if err := func() error {
+		if err := unwrapped.Decode(d); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = RollbackPlatformDeploymentOK(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RollbackPlatformDeploymentOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RollbackPlatformDeploymentOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes RotateApplicationClientSecretBadRequest as json.
 func (s RotateApplicationClientSecretBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -164696,6 +168182,22 @@ func (s RotateApplicationClientSecretForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchRotateApplicationClientSecretForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientRotateApplicationClientSecretForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -164741,6 +168243,9 @@ func (s *RotateApplicationClientSecretForbidden) Decode(d *jx.Decoder) error {
 				case "app.permission_denied":
 					s.Type = AppPermissionDeniedRotateApplicationClientSecretForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchRotateApplicationClientSecretForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientRotateApplicationClientSecretForbidden
 					found = true
@@ -164760,6 +168265,10 @@ func (s *RotateApplicationClientSecretForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AppPermissionDeniedRotateApplicationClientSecretForbidden:
 		if err := s.AppPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchRotateApplicationClientSecretForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientRotateApplicationClientSecretForbidden:
@@ -174838,6 +178347,22 @@ func (s SetUserPasswordForbidden) Encode(e *jx.Encoder) {
 
 func (s SetUserPasswordForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchSetUserPasswordForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientSetUserPasswordForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -174944,6 +178469,9 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchSetUserPasswordForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientSetUserPasswordForbidden
 					found = true
@@ -174973,6 +178501,10 @@ func (s *SetUserPasswordForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchSetUserPasswordForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientSetUserPasswordForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -175460,6 +178992,22 @@ func (s SetVariablesForbidden) Encode(e *jx.Encoder) {
 
 func (s SetVariablesForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthProjectMismatchSetVariablesForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientSetVariablesForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -175518,6 +179066,9 @@ func (s *SetVariablesForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchSetVariablesForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientSetVariablesForbidden
 					found = true
@@ -175538,6 +179089,10 @@ func (s *SetVariablesForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthProjectMismatchSetVariablesForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
 	case AuthScopeInsufficientSetVariablesForbidden:
 		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
 			return err
@@ -177659,6 +181214,222 @@ func (s SubmitFlowStepUnauthorized) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *SubmitFlowStepUnauthorized) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SubmitPlatformFlowStepBadRequest as json.
+func (s SubmitPlatformFlowStepBadRequest) Encode(e *jx.Encoder) {
+	switch s.Type {
+	case FlowResponseSubmitPlatformFlowStepBadRequest:
+		s.FlowResponse.Encode(e)
+	case ErrorDetailsSubmitPlatformFlowStepBadRequest:
+		s.ErrorDetails.Encode(e)
+	}
+}
+
+func (s SubmitPlatformFlowStepBadRequest) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case FlowResponseSubmitPlatformFlowStepBadRequest:
+		s.FlowResponse.encodeFields(e)
+	case ErrorDetailsSubmitPlatformFlowStepBadRequest:
+		s.ErrorDetails.encodeFields(e)
+	}
+}
+
+// Decode decodes SubmitPlatformFlowStepBadRequest from json.
+func (s *SubmitPlatformFlowStepBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SubmitPlatformFlowStepBadRequest to nil")
+	}
+	// Sum type fields.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			switch string(key) {
+			case "branding":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.Object {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "client":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.Object {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "code":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.String {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := ErrorDetailsSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "details":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.Object {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := ErrorDetailsSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "handoff_token":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.String {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "handoff_token_expires_at":
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "id":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.String {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "message":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.String {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := ErrorDetailsSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "redirect_uri":
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "session_id":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.String {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "session_token":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.String {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			case "step":
+				// Type-based discrimination: check if field has expected JSON type
+				if typ := d.Next(); typ != jx.Object {
+					// Field exists but has wrong type, not a match for this variant
+					return d.Skip()
+				}
+				match := FlowResponseSubmitPlatformFlowStepBadRequest
+				if found && s.Type != match {
+					s.Type = ""
+					return errors.Errorf("multiple oneOf matches: (%v, %v)", s.Type, match)
+				}
+				found = true
+				s.Type = match
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case FlowResponseSubmitPlatformFlowStepBadRequest:
+		if err := s.FlowResponse.Decode(d); err != nil {
+			return err
+		}
+	case ErrorDetailsSubmitPlatformFlowStepBadRequest:
+		if err := s.ErrorDetails.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SubmitPlatformFlowStepBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SubmitPlatformFlowStepBadRequest) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -184161,6 +187932,22 @@ func (s UpdateMyUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchUpdateMyUserForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientUpdateMyUserForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -184238,6 +188025,9 @@ func (s *UpdateMyUserForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidUpdateMyUserForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchUpdateMyUserForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientUpdateMyUserForbidden
 					found = true
@@ -184263,6 +188053,10 @@ func (s *UpdateMyUserForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidUpdateMyUserForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchUpdateMyUserForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientUpdateMyUserForbidden:
@@ -184504,6 +188298,22 @@ func (s UpdateProjectForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchUpdateProjectForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientUpdateProjectForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -184565,6 +188375,9 @@ func (s *UpdateProjectForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidUpdateProjectForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchUpdateProjectForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientUpdateProjectForbidden
 					found = true
@@ -184587,6 +188400,10 @@ func (s *UpdateProjectForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidUpdateProjectForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchUpdateProjectForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientUpdateProjectForbidden:
@@ -184960,6 +188777,22 @@ func (s UpdateTeamForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchUpdateTeamForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientUpdateTeamForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -185021,6 +188854,9 @@ func (s *UpdateTeamForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidUpdateTeamForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchUpdateTeamForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientUpdateTeamForbidden
 					found = true
@@ -185043,6 +188879,10 @@ func (s *UpdateTeamForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidUpdateTeamForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchUpdateTeamForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientUpdateTeamForbidden:
@@ -185525,6 +189365,22 @@ func (s UpdateUserForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchUpdateUserForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthScopeInsufficientUpdateUserForbidden:
 		e.FieldStart("code")
 		e.Str("auth.scope_insufficient")
@@ -185602,6 +189458,9 @@ func (s *UpdateUserForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidUpdateUserForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchUpdateUserForbidden
+					found = true
 				case "auth.scope_insufficient":
 					s.Type = AuthScopeInsufficientUpdateUserForbidden
 					found = true
@@ -185627,6 +189486,10 @@ func (s *UpdateUserForbidden) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AuthCsrfInvalidUpdateUserForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchUpdateUserForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	case AuthScopeInsufficientUpdateUserForbidden:
@@ -197689,6 +201552,120 @@ func (s VerifyAuthAttemptChallengeConflict) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *VerifyAuthAttemptChallengeConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes VerifyAuthAttemptChallengeForbidden as json.
+func (s VerifyAuthAttemptChallengeForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s VerifyAuthAttemptChallengeForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthProjectMismatchVerifyAuthAttemptChallengeForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjMismatchVerifyAuthAttemptChallengeForbidden:
+		e.FieldStart("code")
+		e.Str("proj.mismatch")
+		{
+			s := s.ProjMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes VerifyAuthAttemptChallengeForbidden from json.
+func (s *VerifyAuthAttemptChallengeForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode VerifyAuthAttemptChallengeForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchVerifyAuthAttemptChallengeForbidden
+					found = true
+				case "proj.mismatch":
+					s.Type = ProjMismatchVerifyAuthAttemptChallengeForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthProjectMismatchVerifyAuthAttemptChallengeForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case ProjMismatchVerifyAuthAttemptChallengeForbidden:
+		if err := s.ProjMismatch.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s VerifyAuthAttemptChallengeForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *VerifyAuthAttemptChallengeForbidden) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
