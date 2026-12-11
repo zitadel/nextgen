@@ -40,19 +40,19 @@ func TestTokenIsPersonal(t *testing.T) {
 		{
 			name:  "a project secret",
 			token: "t", status: http.StatusUnauthorized,
-			body:      `{"code":"auth.unauthenticated","message":"no session"}`,
+			body:      `{"code":"auth.unauthorized","message":"no session"}`,
 			wantCalls: 1,
 		},
 		{
 			name:  "a personal access token that was revoked",
 			token: "zpat_revoked", status: http.StatusUnauthorized,
-			body:    `{"code":"auth.unauthenticated","message":"invalid token"}`,
+			body:    `{"code":"auth.unauthorized","message":"invalid token"}`,
 			wantErr: true, wantCalls: 1,
 		},
 		{
 			name:  "a person's access token that expired",
 			token: "header.payload.signature", status: http.StatusUnauthorized,
-			body:    `{"code":"auth.unauthenticated","message":"invalid token"}`,
+			body:    `{"code":"auth.unauthorized","message":"invalid token"}`,
 			wantErr: true, wantCalls: 1,
 		},
 		{
