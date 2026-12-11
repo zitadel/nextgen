@@ -73,7 +73,7 @@ func TestInviteActivationFlow(t *testing.T) {
 
 	invResp, err := client.CreateInvitation(t.Context(),
 		api.NewCreateInvitationUserActivationRequestCreateInvitationRequest(api.CreateInvitationUserActivationRequest{
-			Type: api.CreateInvitationUserActivationRequestTypeUserActivation,
+			Type: "user_activation",
 			UserActivation: api.InvitationUserActivationPayload{
 				UserID: api.UserID(userID),
 			},
@@ -223,7 +223,7 @@ func TestInviteActivationPasskeyFlow(t *testing.T) {
 
 	invResp, err := client.CreateInvitation(t.Context(),
 		api.NewCreateInvitationUserActivationRequestCreateInvitationRequest(api.CreateInvitationUserActivationRequest{
-			Type: api.CreateInvitationUserActivationRequestTypeUserActivation,
+			Type: "user_activation",
 			UserActivation: api.InvitationUserActivationPayload{
 				UserID: api.UserID(userID),
 			},
