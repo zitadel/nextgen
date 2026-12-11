@@ -70,6 +70,9 @@ type UserCreatedPayload struct {
 	SchemaID      string         `json:"schema_id,omitempty"`
 	AttributeKeys []string       `json:"attribute_keys,omitempty"`
 	Attributes    map[string]any `json:"attributes,omitempty"`
+	// LifecycleOwnerTeamID is the team the user was created under the
+	// lifecycle of (ADR 024), absent for a self-owned user.
+	LifecycleOwnerTeamID string `json:"lifecycle_owner_team_id,omitempty"`
 }
 
 // UserUpdatedPayload lists keys touched; values only for x-audit fields.
@@ -630,4 +633,30 @@ func applicationClientIDs(clients []*ApplicationClient) []string {
 		ids = append(ids, client.ClientID)
 	}
 	return ids
+}
+
+// AuthzDelegationCreatedPayload is the authz.delegation.created payload. The
+// envelope's `user_id` is the user acted for and its `client_id` the client
+// that acts; the delegation is the entity.
+type AuthzDelegationCreatedPayload struct {
+	Type      DelegationType `json:"type"`
+	ClientID  string         `json:"client_id"`
+	Grantor   string         `json:"grantor"`
+	Resource  string         `json:"resource"`
+	Scopes    []string       `json:"scopes"`
+	Issuer    string         `json:"issuer"`
+	IDPID     string         `json:"idp_id"`
+	ExpiresAt time.Time      `json:"expires_at"`
+}
+
+// AuthzDelegationRevokedPayload is the authz.delegation.revoked payload:
+// why the delegation ended, and whose it was. The envelope keeps the actor
+// of the request that revoked it; the delegation's own client, grantor,
+// issuer and connection are here.
+type AuthzDelegationRevokedPayload struct {
+	Reason   string `json:"reason"`
+	ClientID string `json:"client_id"`
+	Grantor  string `json:"grantor"`
+	Issuer   string `json:"issuer"`
+	IDPID    string `json:"idp_id"`
 }

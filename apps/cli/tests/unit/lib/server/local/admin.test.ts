@@ -14,6 +14,7 @@ import {
 } from "@/lib/server/local/admin-credential";
 import { writeRuntimeMetadata } from "@/lib/server/local";
 import { it } from "@tests/fixtures";
+import { Folder } from "@/lib/folder";
 
 /** Whether a record's server runs, for the tests about which record names the server: every one does. */
 async function running(): Promise<boolean> {
@@ -22,7 +23,7 @@ async function running(): Promise<boolean> {
 
 /** What `zitadel start` records beside the local admin: which server it started. */
 async function recordStartedServer(dir: string, serverUrl: string): Promise<void> {
-  await writeRuntimeMetadata(dir, {
+  await writeRuntimeMetadata(Folder.of(dir), {
     schema_version: 1,
     backend: "docker",
     container_name: "zitadel-server-test",
@@ -38,13 +39,13 @@ async function recordStartedServer(dir: string, serverUrl: string): Promise<void
 
 describe("local admin", () => {
   it("has no admin before start creates one", async ({ dir }) => {
-    expect(await readLocalAdmin(dir)).toBeUndefined();
+    expect(await readLocalAdmin(Folder.of(dir))).toBeUndefined();
   });
 
   it("finds the admin in the directory start ran in, from there or from inside it", async ({
     dir: cwd,
   }) => {
-    await ensureLocalAdmin(cwd);
+    await ensureLocalAdmin(Folder.of(cwd));
     const nested = join(cwd, "apps", "web");
     await mkdir(nested, { recursive: true });
 
@@ -64,7 +65,7 @@ describe("local admin", () => {
   it("gives a server the admin its own start created, under either loopback name", async ({
     dir: cwd,
   }) => {
-    const { admin } = await ensureLocalAdmin(cwd);
+    const { admin } = await ensureLocalAdmin(Folder.of(cwd));
     await recordStartedServer(cwd, "http://localhost:8081");
     const app = join(cwd, "my-app");
     await mkdir(app);
@@ -76,25 +77,25 @@ describe("local admin", () => {
   it("gives a server no admin that another server's start created", async ({ dir: cwd }) => {
     vi.stubEnv("HOME", cwd);
     vi.stubEnv("USERPROFILE", cwd);
-    await ensureLocalAdmin(cwd);
+    await ensureLocalAdmin(Folder.of(cwd));
     await recordStartedServer(cwd, "http://localhost:8081");
 
     expect(await findLocalAdminFor(cwd, "http://localhost:9000", running)).toBeUndefined();
   });
 
   it("looks past another server's admin to the right one further up", async ({ dir: outer }) => {
-    const { admin } = await ensureLocalAdmin(outer);
+    const { admin } = await ensureLocalAdmin(Folder.of(outer));
     await recordStartedServer(outer, "http://localhost:8081");
     const inner = join(outer, "sandbox");
     await mkdir(inner);
-    await ensureLocalAdmin(inner);
+    await ensureLocalAdmin(Folder.of(inner));
     await recordStartedServer(inner, "http://localhost:9000");
 
     expect(await findLocalAdminFor(inner, "http://localhost:8081", running)).toEqual(admin);
   });
 
   it("creates the credential and its bootstrap user document", async ({ dir: cwd }) => {
-    const { admin, userFile } = await ensureLocalAdmin(cwd);
+    const { admin, userFile } = await ensureLocalAdmin(Folder.of(cwd));
 
     // A fixed local identity, never inferred from Git config.
     expect(admin.email).toBe(LOCAL_ADMIN_EMAIL);
@@ -132,7 +133,7 @@ describe("local admin", () => {
     await mkdir(join(cwd, ".zitadel/local"), { recursive: true });
     await writeFile(join(cwd, LOCAL_ADMIN_FILE), "{ truncated");
 
-    const error = await readLocalAdmin(cwd).catch((caught: unknown) => caught);
+    const error = await readLocalAdmin(Folder.of(cwd)).catch((caught: unknown) => caught);
 
     expect(error).toMatchObject({
       code: "E_VALIDATION",
@@ -147,23 +148,26 @@ describe("local admin", () => {
   it.skipIf(process.getuid?.() === 0)(
     "refuses an unreadable credential instead of replacing it",
     async ({ dir: cwd }) => {
-      const { admin } = await ensureLocalAdmin(cwd);
+      const { admin } = await ensureLocalAdmin(Folder.of(cwd));
       await chmod(join(cwd, LOCAL_ADMIN_FILE), 0o000);
 
       try {
-        await expect(ensureLocalAdmin(cwd)).rejects.toMatchObject({
+        await expect(ensureLocalAdmin(Folder.of(cwd))).rejects.toMatchObject({
           kind: "admin-unreadable",
           message: expect.stringMatching(/cannot be read/),
         });
       } finally {
         await chmod(join(cwd, LOCAL_ADMIN_FILE), 0o600);
       }
-      expect(await readLocalAdmin(cwd)).toEqual(admin);
+      expect(await readLocalAdmin(Folder.of(cwd))).toEqual(admin);
     },
   );
 
   it("names the schema under the server's configured schema base", async ({ dir: cwd }) => {
-    const { userFile } = await ensureLocalAdmin(cwd, "https://schemas.example.test/api/schemas/");
+    const { userFile } = await ensureLocalAdmin(
+      Folder.of(cwd),
+      "https://schemas.example.test/api/schemas/",
+    );
 
     const doc = JSON.parse(await readFile(userFile, "utf8")) as { header: { schema_url: string } };
     expect(doc.header.schema_url).toBe(
@@ -174,28 +178,31 @@ describe("local admin", () => {
   it("replaces the bootstrap document without leaving a staging file behind", async ({
     dir: cwd,
   }) => {
-    await ensureLocalAdmin(cwd);
-    await ensureLocalAdmin(cwd);
+    await ensureLocalAdmin(Folder.of(cwd));
+    await ensureLocalAdmin(Folder.of(cwd));
 
     const entries = await readdir(join(cwd, ".zitadel/local"));
     expect(entries.filter((name) => name.endsWith(".tmp"))).toEqual([]);
   });
 
   it("keeps the same credential on later starts", async ({ dir: cwd }) => {
-    const first = await ensureLocalAdmin(cwd);
-    const second = await ensureLocalAdmin(cwd);
+    const first = await ensureLocalAdmin(Folder.of(cwd));
+    const second = await ensureLocalAdmin(Folder.of(cwd));
 
     expect(second.admin).toEqual(first.admin);
-    expect(await readLocalAdmin(cwd)).toEqual(first.admin);
+    expect(await readLocalAdmin(Folder.of(cwd))).toEqual(first.admin);
   });
 
   // Two starts in one directory must not each mint a password: the server would
   // import one hash while the CLI kept the other credential, and every console
   // handoff would fail.
   it("mints one credential when two starts race", async ({ dir: cwd }) => {
-    const [first, second] = await Promise.all([ensureLocalAdmin(cwd), ensureLocalAdmin(cwd)]);
+    const [first, second] = await Promise.all([
+      ensureLocalAdmin(Folder.of(cwd)),
+      ensureLocalAdmin(Folder.of(cwd)),
+    ]);
 
-    const stored = await readLocalAdmin(cwd);
+    const stored = await readLocalAdmin(Folder.of(cwd));
     expect(first.admin).toEqual(stored);
     expect(second.admin).toEqual(stored);
   });

@@ -1196,6 +1196,11 @@ export class ZitadelLogin extends ZitadelSurface {
   private async applyResponse(wire: CreateFlow201): Promise<void> {
     this.signupSolve?.abort();
     this.restarting = false;
+    // A move reconnects the widget before the answer resumes, so only a widget
+    // that is really gone drops it; a host's own listener removes it later.
+    if (!this.isConnected && (wire.step.complete || wire.step.redirect_url)) {
+      return;
+    }
     // A fresh response carries fresh (or no) errors — un-dismiss.
     this.stepErrorDismissed = false;
     const preview = this.preview !== "";

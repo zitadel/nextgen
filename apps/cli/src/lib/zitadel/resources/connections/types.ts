@@ -145,7 +145,7 @@ export type ConnectionCredentials = {
  * Where `$schema` points in a connection file this library writes.
  *
  * @remarks
- * The meta-schema `zitadel setup` writes under `.zitadel/meta/`, so an editor
+ * The meta-schema `zitadel project create` writes under `.zitadel/meta/`, so an editor
  * validates the file as it is typed.
  */
 export const CONNECTION_SCHEMA_REF = "../meta/idp-connection.json";

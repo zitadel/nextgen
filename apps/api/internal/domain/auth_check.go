@@ -46,6 +46,36 @@ func (t AuthCheckType) IsCredential() bool {
 	}
 }
 
+// FactorTypes counts the different factor types the verified factors prove
+// (ADR 097 §1): knowledge and possession, so never more than 2. A password is
+// knowledge and a passkey possession. A passkey's user verification counts as
+// knowledge: the flag does not say whether it was a PIN or a biometric, so it
+// adds no type to a password. An enrolled passkey counts as a passkey. The
+// identifier and an external sign-in count as none.
+func FactorTypes(checks []AuthCheck) int {
+	var knowledge, possession bool
+	for _, check := range checks {
+		switch factor := check.(type) {
+		case *AuthFactorPassword:
+			knowledge = true
+		case *AuthFactorPasskey:
+			possession = true
+			knowledge = knowledge || factor.UserVerified
+		case *AuthFactorPasskeyRegistration:
+			possession = true
+			knowledge = knowledge || factor.UserVerified
+		}
+	}
+	count := 0
+	if knowledge {
+		count++
+	}
+	if possession {
+		count++
+	}
+	return count
+}
+
 type AuthCheck interface {
 	Type() AuthCheckType
 	Payload() any

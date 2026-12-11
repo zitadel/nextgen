@@ -18,6 +18,10 @@ VALUES (?, ?, ?, ?, ?) RETURNING project_id, id, name, status, created_at, updat
 WHERE project_id = ? AND id = ? AND status = ?
 RETURNING project_id, id, name, status, created_at, updated_at`
 
+	// No FOR SHARE: the write lock is held from BEGIN IMMEDIATE (see
+	// lockProjectStmt). The select only reports a team that is not active.
+	lockActiveTeamStmt = `SELECT id FROM teams WHERE project_id = ? AND id = ? AND status = ?`
+
 	deactivateTeamStmt = `UPDATE teams SET status = ?, updated_at = ? WHERE project_id = ? AND id = ? AND status = ?`
 
 	deactivateTeamMembershipsStmt = `UPDATE team_memberships SET status = ?, updated_at = ?
@@ -67,6 +71,12 @@ func (ts teamStatements) GetTeamByID(ctx context.Context, projectID, id string) 
 		database.Equal(database.Col(domain.TeamFieldProjectID), projectID),
 		database.Equal(database.Col(domain.TeamFieldID), id),
 	))
+}
+
+// LockActiveTeam implements [service.TeamStatements].
+func (ts teamStatements) LockActiveTeam(ctx context.Context, projectID, id string) error {
+	var locked string
+	return wrapError(ts.client.QueryRow(ctx, lockActiveTeamStmt, projectID, id, domain.TeamStatusActive.String()).Scan(&locked))
 }
 
 // GetTeam implements [service.TeamStatements].
@@ -198,7 +208,7 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 			return nil
 		}
 		// Users before memberships: keep the step order in step with Postgres
-		// (LockUserAccess locks users then memberships). SQLite itself cannot
+		// (a delete locks the user, then LockUserAccess the memberships). SQLite itself cannot
 		// deadlock here with one writer.
 		if err := query(deactivateTeamOwnedUsersStmt, user, userDeactivated, now, projectID, id, userDeactivated); err != nil {
 			return err

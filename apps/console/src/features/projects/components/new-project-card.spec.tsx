@@ -9,18 +9,20 @@ import { NewProjectCard } from "./new-project-card";
 vi.mock("@/addon/analytics", () => ({ trackEvent: vi.fn() }));
 
 describe("NewProjectCard", () => {
-  it("reports the setup command once it is on the clipboard", async () => {
+  it("reports the project create command once it is on the clipboard", async () => {
     const user = userEvent.setup();
     render(<NewProjectCard />);
 
-    await user.click(screen.getByRole("button", { name: "Copy the setup command" }));
+    await user.click(screen.getByRole("button", { name: "Copy the project create command" }));
 
     await waitFor(() =>
       expect(trackEvent).toHaveBeenCalledWith("copied_command", {
         page: "projects",
-        snippet: "setup",
+        snippet: "project_create",
       }),
     );
-    expect(await navigator.clipboard.readText()).toMatch(/^npx @zitadel\/cli@latest setup /);
+    expect(await navigator.clipboard.readText()).toMatch(
+      /^npx @zitadel\/cli@latest project create --origin /,
+    );
   });
 });

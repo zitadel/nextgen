@@ -10,7 +10,7 @@ import { aLoginFlow, authMethods, aUserSchema, type DocumentsByName } from "@tes
 /**
  * Projects on disk for the unit tests that run a command against local files:
  * the `auth-method` commands and what they read. The specs' counterpart is
- * `ScaffoldedApp` in `project.ts`, which runs `setup` instead.
+ * `ScaffoldedApp` in `project.ts`, which runs `project create` instead.
  */
 
 /**
@@ -26,7 +26,7 @@ export type ProjectFiles = Readonly<{
    */
   flows?: DocumentsByName;
   /**
-   * Whether the Project is linked the way `zitadel setup` leaves it: the server
+   * Whether the Project is linked the way `zitadel project create` leaves it: the server
    * and development issuer in `.env.local` and a `.zitadel/secret`. Only a
    * command that publishes to the project reads them.
    */
@@ -34,7 +34,7 @@ export type ProjectFiles = Readonly<{
 }>;
 
 /**
- * The files `zitadel setup` writes when it links a Project to a project on the
+ * The files `zitadel project create` writes when it links a Project to a project on the
  * server, by project-relative path.
  */
 const LINK_FILES: Readonly<Record<string, string>> = {
@@ -66,7 +66,7 @@ function byFileName(documents: DocumentsByName): DocumentsByName {
 
 /**
  * Writes a Project into a directory: its `zitadel.json`, these schemas and
- * flows, and, when it is linked, what `zitadel setup` links it with.
+ * flows, and, when it is linked, what `zitadel project create` links it with.
  *
  * @param dir - The directory to write the Project into, such as the `dir` fixture.
  * @param files - The schemas and flows it holds, and whether it is linked.
@@ -92,7 +92,7 @@ export const defaultSchema: JsonObject = aUserSchema({
 });
 
 /**
- * The login flow `zitadel setup` scaffolds for a schema, named after it and
+ * The login flow `zitadel project create` writes for a schema, named after it and
  * naming the schema by the URL setup writes.
  *
  * @param schemaName - The schema's file name, without `.json`.
@@ -103,7 +103,7 @@ export function loginFlow(schemaName: string): JsonObject {
 }
 
 /**
- * Writes a Project as `zitadel setup` leaves it, minus what `auth-method sso
+ * Writes a Project as `zitadel project create` leaves it, minus what `auth-method sso
  * enable` ignores: linked, with each schema's login flow beside it and the
  * README that ships with the schemas. Every schema gets a flow because the
  * provider is offered by a flow, so a project without one is not a project the

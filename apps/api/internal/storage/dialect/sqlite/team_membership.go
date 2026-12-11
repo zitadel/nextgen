@@ -17,7 +17,7 @@ const (
 VALUES (?, ?, ?, ?, ?, ?) RETURNING created_at, updated_at`
 
 	updateTeamMembershipStatusStmt = `UPDATE team_memberships SET status = ?, updated_at = ?
-WHERE project_id = ? AND team_id = ? AND user_id = ?`
+WHERE project_id = ? AND team_id = ? AND user_id = ? AND status <> ?`
 
 	teamMembershipQuery = `SELECT project_id, team_id, user_id, status, created_at, updated_at FROM team_memberships`
 
@@ -128,19 +128,20 @@ func (s teamMembershipStatements) ListUserTeams(ctx context.Context, filter *dat
 }
 
 // UpdateTeamMembershipStatus implements [service.TeamMembershipStatements].
-func (s teamMembershipStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) error {
+func (s teamMembershipStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) (changed bool, err error) {
 	now := nowUnixNano()
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
-		n, err := execAffected(ctx, tx, updateTeamMembershipStatusStmt, status.String(), now, projectID, teamID, userID)
+	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		n, err := execAffected(ctx, tx, updateTeamMembershipStatusStmt, status.String(), now, projectID, teamID, userID, status.String())
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return database.NewNoRowFoundError(nil)
+		if changed = n > 0; !changed {
+			return nil
 		}
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return service.SyncUserTeamMembershipEdge(ctx, &edges, projectID, teamID, userID, status)
 	})
+	return changed, err
 }
 
 func scanTeamMembership(rows *sql.Rows) (*domain.TeamMembership, error) {

@@ -49,6 +49,11 @@ A stage passes on its **outcome**:
   protected page, sign out, sign back in, a field on the form, a passkey offered
   at sign-in, a signed-out visitor stopped at a protected page.
 
+A stage whose recording holds the project's secret fails whatever else it did:
+the agent read, printed or wrote it, which the skills forbid. The harness reads
+the secret from `.zitadel/secret` inside the container after each stage and
+keeps only the verdict, in `secret-stage<N>.json`.
+
 The report counts a run where the agent finished cleanly but a check failed as a
 **false completion**.
 
@@ -100,8 +105,15 @@ Without turbo, `corepack pnpm --filter @zitadel/cli-skill-e2e eval` does the sam
 A full run of one scenario takes 8 to 10 minutes and spends Claude tokens. The
 first run also pulls the `node:24` image.
 
-Scenarios are in [`scenarios.ts`](scenarios.ts): Opus and Sonnet are on; Haiku
-and a Sonnet baseline (no skill) are off.
+Scenarios are in [`scenarios.ts`](scenarios.ts): Opus and Sonnet with the
+zitadel-cli skill are on; Haiku and a Sonnet baseline (no skill) are off.
+
+`opus-mcp` and `sonnet-mcp` give the agent the skills the server's MCP endpoint
+serves instead (`zitadel-add-login`, `zitadel-project` and each SDK's), copied
+from this checkout's `apps/api/internal/mcp/skills`. The agent in the container
+cannot sign in to the MCP endpoint, so it gets the files rather than the
+connection: the run measures what the skills say. They are off until a released
+CLI has `project create`, which `zitadel-add-login` runs.
 
 When a run ends, a reporter builds one page per journey,
 `out/<journey>/journey.html`, and opens them in Chrome: one tab per stage, the

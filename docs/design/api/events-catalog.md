@@ -75,7 +75,7 @@ same TX (shared `request_id`).
 | **Application** | `slug`, `name`, `client_ids[]` (the clients the write created), `revision_id` | Application document body, client secrets and their hashes |
 | **Auth request** | `client_id` | `redirect_uri`, `state`, the code challenge (request input); `scopes`, the issuer, the deployment and the release (on the stored request) |
 | **IdP identity link** | `connection_id`, `user_id` | Provider subject, claims, tokens |
-| **User** | `schema_id`; `attribute_keys[]`; `attributes` map **only** for `x-audit` fields | Non-`x-audit` values; passwords / factors |
+| **User** | `schema_id`; `attribute_keys[]`; `attributes` map **only** for `x-audit` fields; `lifecycle_owner_team_id` (a team-owned user only) | Non-`x-audit` values; passwords / factors |
 | **Token** | `scopes[]` | Token string / JWE |
 | **Auth check** | `check_id`, `check_type`, `auth_attempt_id` | Challenge/proof JSON |
 | **Auth factor** | `user_id`, `factor_id` | Hash, public key material, challenges |
@@ -169,6 +169,8 @@ event's payload equals its `correlation_id`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
+- A delegation of a user's authority: `authz.delegation.created`,
+  `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
 - A project claim the person finished: `claim.completed`.
 - A policy decision on the password of an existing user:
@@ -227,7 +229,7 @@ tracked below.
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
 | `RemovePreview` (when a row was deleted) | `preview.removed` | `entity` | `preview` | _(empty)_ |
-| `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only) |
+| `CreateUser` | `user.created` | `entity` | `user` | `schema_id`, `attribute_keys[]`, `attributes` (`x-audit` values only), `lifecycle_owner_team_id` (a team-owned user only) |
 | Unique violation on create | `user.create.failed` | `entity` | `user` | `key_name` |
 | `PatchUser` (attribute patch) | `user.updated` | `entity` | `user` | `schema_id` (only when the patch moved the user to another schema), `attribute_keys[]`, `attributes` (`x-audit` values only) |
 | `DeleteUserByID` | `user.deleted` | `entity` | `user` | _(empty)_ |
@@ -235,6 +237,9 @@ tracked below.
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
+| jwt-bearer grant on the platform issuer with an identity assertion (ID-JAG) of the issuer of an identity provider connection with an `id_jag` block | `authz.delegation.created` | `authz` | `delegation` | `type` (`id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `issuer`, `idp_id`, `expires_at`; envelope `user_id` is the user acted for, `client_id` the client; an `auth.token.issued` follows |
+| `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `idp_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |
+| `publishIdp` revising a Cross App Access connection (one event per delegation granted on it not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `idp_revised` |
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `createUser` with a team, and the personal team a person's first sign-in to the platform creates (`EnsurePersonalTeam`) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`active`) |
 | `DeactivateTeam` and `DeleteUserByID` ending memberships (one event per membership that was not removed already: the team's own and those of the users it deactivates; the deleted user's) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`removed`) |

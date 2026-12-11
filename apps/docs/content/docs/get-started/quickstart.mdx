@@ -1,40 +1,31 @@
 ---
 title: Quickstart
-description: Go from an empty folder to a local app with working sign-in, using the Zitadel CLI and a Zitadel runtime on your machine.
+description: Add sign-in to an app with a Zitadel runtime on your machine, using the Zitadel CLI and the SDK for your framework.
 ---
 
-This Quickstart takes you from an empty folder to a local app where a user can register, sign out and sign in. You use the `@zitadel/cli` package and a Zitadel runtime on your machine, with no source checkout. For an app you already have, see [Add Zitadel to an existing app](/docs/get-started/existing-app).
+This Quickstart takes an app on your machine to working sign-in, where a user can register, sign out and sign in again. You use the `@zitadel/cli` package and a Zitadel runtime on your machine, with no source checkout.
 
-Run these in a new, empty folder:
+With a coding agent connected to Zitadel, ask it to add sign-in to your app: the `zitadel-add-login` skill takes it through these same steps ([Agent setup](/docs/get-started/agents)). This page runs them by hand.
+
+Run these in your app's directory, with the URL its dev server serves:
 
 ```sh
 npx @zitadel/cli@latest doctor
 npx @zitadel/cli@latest start
-npx @zitadel/cli@latest setup --server local
-npm run dev
+npx @zitadel/cli@latest project create --server local --origin http://localhost:3000 --public-prefix NEXT_PUBLIC_
+npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
 
-`doctor` checks your machine, `start` runs Zitadel locally, `setup` scaffolds an app with login, registration and profile pages, and `npm run dev` serves it. The sections below add what each step prints.
+`doctor` checks your machine, `start` runs Zitadel locally, `project create` creates the project and links the directory to it, and `deploy` makes its default login live. Then you add the SDK for your framework, and `npm run dev` serves the app. The sections below add what each step prints.
 
 ## Prerequisites
 
-- Node.js 24 or newer. Check it with `node --version`. The framework you pick may need a narrower range ([Node versions](#node-versions)).
-- A package manager supported by your app. Setup detects it and installs dependencies with it. Check npm with `npm --version`.
-- A web browser, to register a user in the app you create.
+- Node.js 24 or newer. Check it with `node --version`.
+- An app in one of the frameworks the SDKs support: Next.js, Nuxt, SvelteKit, SolidStart, Qwik Router, TanStack Start, React, Vue, Angular, Solid, Svelte or Qwik. To start a new one, use the framework's own tool, such as `npx create-next-app@latest myapp` or `npm create vite@latest myapp`.
+- A web browser, to register a user in your app.
 - Docker only if you intentionally choose the Docker runtime backend. Check it with `docker --version`.
 
-### Node versions
-
-When setup creates a new app, it checks your Node against the range the framework's CLI publishes. For the frameworks other than Angular, setup warns if your Node is outside that range and carries on.
-
-To create an Angular app, use a Node version the Angular CLI accepts: 22.22.3 or newer 22.x, 24.15.0 or newer 24.x, or 26.x. The Angular CLI publishes `^22.22.3 || ^24.15.0 || >=26.0.0`, but it checks each major on its own, so Node 27 and later are refused. Node 23 and 25 run with a warning. Setup refuses any other Node and names the range.
-
-## Create an app directory
-
-```sh
-mkdir myapp
-cd myapp
-```
+Commit your work first, so you can review what the steps below write. `git status` shows nothing left to commit.
 
 ## Check your machine
 
@@ -42,7 +33,7 @@ cd myapp
 npx @zitadel/cli@latest doctor
 ```
 
-Before setup, `doctor` checks local runtime prerequisites. After setup, it also verifies generated app files and local config. It prints each check, then `All checks passed` or `Checks passed with warnings`. When a check fails, it prints `Error: Zitadel doctor found issues (<CODE>)` and a hint with the fix, and exits non-zero. `doctor --json` names the failed check. Apply the fix and run `doctor` again.
+`doctor` checks the local runtime's prerequisites and, once the directory holds a project, its configuration. It prints each check, then `All checks passed` or `Checks passed with warnings`. When a check fails, it prints `Error: Zitadel doctor found issues (<CODE>)` and a hint with the fix, and exits non-zero. `doctor --json` names the failed check. Apply the fix and run `doctor` again.
 
 ## Start Zitadel locally
 
@@ -52,51 +43,68 @@ npx @zitadel/cli@latest start
 
 This runs the `@zitadel/server` npm binary that matches the CLI's version, on the first free port from 8080, usually `http://localhost:8080`. It also creates a local admin, `admin@zitadel.localhost`.
 
-`start` prints `Local Zitadel server is ready` and names `setup` as the next step. `start --json` lists the API and console URLs. It prints no console sign-in link: you get one after `setup` ([Open the console](#open-the-console)). When 8080 is taken, `start` takes the next free port, and the footer names it. A port you pass with `--port <port>` must be free, or `start` fails with `E_PORT_IN_USE`. [Run Zitadel locally](/docs/guides/local-runtime) covers the runtime's state and ports.
+`start` prints `Local Zitadel server is ready` and names the next step: create a project for your app. `start --json` lists the API and console URLs. It prints no console sign-in link: you get one with `console` ([Open the console](#open-the-console)). When 8080 is taken, `start` takes the next free port, and the footer names it. A port you pass with `--port <port>` must be free, or `start` fails with `E_PORT_IN_USE`. [Run Zitadel locally](/docs/guides/local-runtime) covers the runtime's state and ports.
 
-## Scaffold the app with sign-in
+## Create the project
 
 ```sh
-npx @zitadel/cli@latest setup --server local
+npx @zitadel/cli@latest project create --server local --origin http://localhost:3000 --public-prefix NEXT_PUBLIC_
 ```
 
-Setup creates your Zitadel project, the container for your app's users and configuration, and scaffolds a new app into the empty directory. It asks which framework to scaffold. Setup has no default: pick the framework you know. In a script, pass `--framework` with one of `next`, `nuxt`, `sveltekit`, `solid-start`, `qwik-router`, `tanstack-start`, `react`, `vue`, `angular`, `solid`, `svelte`, or `qwik`. [Agent setup](/docs/get-started/agents) uses `next`.
+`project create` creates your Zitadel project, the container for your app's users and configuration, and links the directory to it.
 
-Setup asks which sign-in method users should see first (`--preset`):
-- `password-first` (the default) shows email and password first; passkeys are enabled but not shown at sign-in.
-- `passkey-first` shows a passkey first, with email and password as the alternative.
+- `--origin` is the URL your app's dev server serves, exactly: `localhost`, not `127.0.0.1`, and the port it runs on. The project admits it as a primary origin, a URL your project serves; the origin allowlist and passkeys are bound to it. A passkey registered under one hostname can never be used under another. Keep the dev server on that port, as your SDK's page shows.
+- `--public-prefix` also writes the project ID and the publishable key, which a browser may hold, under the prefix your framework hands to browser code: `NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt, `VITE_` for a Vite app (React, Vue, Solid, Svelte, Qwik, SvelteKit, SolidStart, TanStack Start) and `PUBLIC_` for Qwik Router. Angular needs none. Your SDK's page names it.
+- `--preset` picks which sign-in method users see first:
+  - `password-first` (the default) shows email and password first; passkeys are enabled but not shown at sign-in.
+  - `passkey-first` shows a passkey first, with email and password as the alternative.
+  - `password-passkey` shows email and password first, then offers to use, create or skip a passkey, so users can enroll one before you require MFA.
 
-Both presets enable password and passkey in the schema, but each user still registers a password or a passkey themselves. Setup writes the schema and login flow to `.zitadel/schemas/` and `.zitadel/flows/`; each folder has a README on what you can change.
+All three presets enable password and passkey in the schema, but each user still registers a password or a passkey themselves.
 
-Run setup in the directory `start` ran in, or one inside it. Setup looks there for the local admin and attaches the project to the admin's team. A team groups users and can own projects, and attaching the project is what claiming one means ([Claim](/docs/concepts/project-team-user#claim)). Setup prints `Project owned by admin@zitadel.localhost (team <team-id>)`, and there is nothing left to claim. Without the admin, the project has no team and the console does not list it. Rerunning setup does not fix this, because setup skips a directory that has `zitadel.json`. Run `npx @zitadel/cli@latest claim` in the app's directory instead.
+Run `project create` in the directory `start` ran in, or one inside it. It looks there for the local admin and attaches the project to the admin's team. A team groups users and can own projects, and attaching the project is what claiming one means ([Claim](/docs/concepts/project-team-user#claim)). Without the admin, the project has no team and the console does not list it: run `npx @zitadel/cli@latest claim` in the app's directory.
 
-Setup writes the app files, `.env.example`, `.env.local` (read by your app), `.env.development.local` (read by the CLI), `zitadel.json` and `.zitadel/**`. It adds the files that hold secrets to `.gitignore` ([Configuration as code](/docs/concepts/repo-config)), then installs dependencies unless you pass `--skip-install`. If the directory holds other files, or setup fails or you cancel it, see [When setup scaffolds a new app](/docs/get-started/existing-app#when-setup-scaffolds-a-new-app).
+`project create` writes `zitadel.json`, the default schema, login flow and policies under `.zitadel/`, the project secret in `.zitadel/secret`, and `.env.local` (read by your app) and `.env.development.local` (read by the CLI). It adds the files that hold secrets to `.gitignore` ([Configuration as code](/docs/concepts/repo-config)). It replaces no file: in a directory that already holds a project, or a file it would write, it stops with `E_CONFLICT` and names the file.
 
-### What setup prints
-
-Setup closes on `Set up Zitadel in this app` and a box titled `Summary`. Its last section lists the project: `Project id`, `Server` (`http://localhost:8080` for the first local runtime) and `App will run`, the URL to open in your browser. The box ends with the next steps, among them starting the dev server, then `Explore all commands:` with the command that lists them and, on a machine's first run, an offer to add the Agent Skills. Setup does not print the project secret.
+It prints `Created project <project-id>`, and never the project secret.
 
 ### Where the project ID and secret are
-
-The project ID is the `Project id` row above. The files setup wrote hold it too:
 
 | Value | Variable | File |
 | --- | --- | --- |
 | Project ID | `ZITADEL_PROJECT_ID` | `.env.local`, `.env.development.local` |
 | Project secret | `ZITADEL_PROJECT_SECRET` | `.env.local`, `.env.development.local`, `.zitadel/secret` |
 | Server URL | `ZITADEL_URL` | `.env.local`, `.env.development.local` |
+| Publishable key | `ZITADEL_PUBLISHABLE_KEY` | `.env.local`, `.env.development.local` |
 
-The project secret is the credential your own server uses to call the API. Keep it out of source control and out of the browser. To check what the CLI resolved, run `npx @zitadel/cli@latest env`.
+With `--public-prefix`, `.env.local` also holds the project ID and the publishable key under the prefix, such as `NEXT_PUBLIC_ZITADEL_PROJECT_ID`. The project secret is the credential your own server uses to call the API. Keep it out of source control and out of the browser: it never gets a public prefix. To check what the CLI resolved, run `npx @zitadel/cli@latest env`.
+
+## Deploy the default login
+
+```sh
+npx @zitadel/cli@latest deploy --message "Default configuration"
+```
+
+The project starts with nothing deployed, so sign-in is refused until you deploy. `deploy` publishes the files under `.zitadel/` as a release, and the default login is live when it returns. [Deploy](/docs/guides/deploy) covers releases, previews and rollbacks.
+
+## Add the SDK
+
+Install the SDK for your framework and wire it into your app as its page shows: the request boundary or dev proxy, and the login, register and profile pages.
+
+- Server frameworks: [Next.js](/docs/sdks/next), [Nuxt](/docs/sdks/nuxt), [SvelteKit](/docs/sdks/sveltekit), [SolidStart](/docs/sdks/solid-start), [Qwik Router](/docs/sdks/qwik-router), [TanStack Start](/docs/sdks/tanstack-start).
+- Single-page apps: [React](/docs/sdks/react), [Vue](/docs/sdks/vue), [Angular](/docs/sdks/angular), [Solid](/docs/sdks/solid), [Svelte](/docs/sdks/svelte), [Qwik](/docs/sdks/qwik).
+
+An agent connected to Zitadel reads the same steps from the framework's skill, such as `zitadel-sdk-next`.
 
 ## Prove the browser flow
 
-Start the generated app:
+Start your app:
 
 ```sh
 npm run dev
 ```
 
-The dev server prints its URL. Open its sign-up page, usually `http://localhost:3000/register`. Use exactly the origin setup registered (`localhost`, not `127.0.0.1`). Setup registers the dev origin as a primary origin, a URL your project serves, and the origin allowlist and passkeys are bound to it. A passkey registered under one hostname can never be used under another. Complete this loop:
+Open its sign-up page, such as `http://localhost:3000/register`, on exactly the origin you passed to `project create`. Complete this loop:
 
 ```text
 register a user -> log out -> log in with the same user -> profile shows signed in
@@ -104,7 +112,7 @@ register a user -> log out -> log in with the same user -> profile shows signed 
 
 A rendered login form is not proof: the loop must succeed in a real browser.
 
-If the page does not load or the sign-in fails, check the runtime with `npx @zitadel/cli@latest status`, and that the address bar shows the `App will run` URL from setup.
+If the page does not load or the sign-in fails, check the runtime with `npx @zitadel/cli@latest status`, and that the address bar shows the origin you created the project with. A dev server on another port is refused with `origin is not allowed for this project`.
 
 To run this check as an automated test, use the test kit: [Test your app's sign-in](/docs/guides/test-your-app).
 
@@ -143,20 +151,16 @@ The CLI makes the same call and reads the server and secret from the project's f
 npx @zitadel/cli@latest user list
 ```
 
-## Add Zitadel to an existing app
-
-To patch an app you already have instead of scaffolding one, follow [Add Zitadel to an existing app](/docs/get-started/existing-app).
-
 ## Customize the login
 
 Edit the schema and login flow in `.zitadel/schemas/` and `.zitadel/flows/`, then preview and publish:
 
 ```sh
 npx @zitadel/cli@latest deploy --dry-run
-npx @zitadel/cli@latest deploy
+npx @zitadel/cli@latest deploy --message "Ask for the company"
 ```
 
-`deploy` publishes your files to the project as a release. [Edit the login flow](/docs/guides/edit-login-flow) adds a `company` field to registration.
+[Edit the login flow](/docs/guides/edit-login-flow) adds a `company` field to registration.
 
 ## Explore every command
 

@@ -174,6 +174,7 @@ func (a *FlowAuthAttempts) issuePasskeyChallenge(ctx context.Context, in floweng
 		AttemptID: in.AttemptID,
 		Challenge: PasskeyChallenge{
 			UserVerification: params.UserVerification,
+			UserSchemaURL:    params.UserSchemaURL,
 			RPID:             params.RPID,
 			RPOrigins:        origins,
 		},

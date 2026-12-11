@@ -79,8 +79,8 @@ export class ClaimCheck implements SanityCheck {
           `closed. Run ${claim} to reconcile: a project claimed from another ` +
           "machine confirms its team, and one never claimed can no longer be claimed. " +
           `${ctx.suggest({
-            id: "setup",
-            flags: { cwd: Claim.FRESH_DIRECTORY },
+            id: "project:create",
+            flags: { origin: "<url>", cwd: Claim.FRESH_DIRECTORY },
           })} in a fresh directory gets you a new project you can claim.`;
       return {
         name: this.name,
@@ -144,8 +144,8 @@ export class ClaimCheck implements SanityCheck {
     ctx: CheckContext,
   ): Promise<{ secret: ProjectSecret; state: ClaimState } | undefined> {
     try {
-      const secret = await Project.at(ctx.cwd).secret();
-      const server = (await Project.at(ctx.cwd).config()).server ?? ZitadelRuntime.DEFAULT;
+      const secret = await Project.at(ctx.folder).secret();
+      const server = (await Project.at(ctx.folder).config()).server ?? ZitadelRuntime.DEFAULT;
       const state = await Claim.confirmed({
         secret: secret.data,
         server,

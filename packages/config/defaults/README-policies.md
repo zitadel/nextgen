@@ -7,9 +7,8 @@ The guide [Set the password policy](https://preview.zitadel.com/docs/guides/pass
 walks through the settings.
 
 `password.json` is the password policy, checked whenever a
-password is set: at sign-up and through the API. `zitadel setup` writes it
-with the minimum length you chose during setup: 15 characters by default,
-another minimum, or none. With the default:
+password is set: at sign-up and through the API. `zitadel project create`
+writes it with a minimum length of 15 characters:
 
 ``` json
 {
@@ -39,7 +38,7 @@ least 8 when it is always used with a second one.
 ## The sign-up policy
 
 `sign_up.json` is the sign-up policy, checked before a sign-up in your
-login creates a user. `zitadel setup` writes it as Zitadel's default:
+login creates a user. `zitadel project create` writes it as Zitadel's default:
 
 ``` json
 {
@@ -62,6 +61,74 @@ a sign-in provider are not challenged: each needs an account at the provider.
 
 Users your backend creates through the API are never challenged: its
 credentials already name the caller.
+
+## The authentication and factor enrollment policies
+
+Two more policies set what a session has to prove and how a user enrolls an
+authentication method. You add the files yourself; `zitadel project create`
+writes neither. Zitadel accepts and deploys both, but no sign-in and no enrollment
+evaluates them yet, so their settings change neither. You can already test
+the authentication policy, as [Testing a policy](#testing-a-policy) shows.
+
+`authentication.json` is the authentication policy:
+
+``` json
+{
+  "$schema": "../meta/policy.json",
+  "policy": "authentication",
+  "config": { "mfa_enabled": true }
+}
+```
+
+| Setting | What it does | Values |
+| --- | --- | --- |
+| `mfa_enabled` | A session has to prove at least two different factor types. | `true` or `false` |
+
+`factor_enrollment.json` is the factor enrollment policy:
+
+``` json
+{
+  "$schema": "../meta/policy.json",
+  "policy": "factor_enrollment",
+  "config": { "first_enrollment": "none", "factor_enrollment_link_seconds": 86400 }
+}
+```
+
+| Setting | What it does | Values |
+| --- | --- | --- |
+| `first_enrollment` | Whether a user needs an administrator to enroll the first method of a factor type. `none`: the user needs no administrator. | `none` |
+| `factor_enrollment_link_seconds` | How many seconds an enrollment link is valid after an administrator issues it. | 1 to 2147483647 |
+
+With `"mfa_enabled": true`, a release is refused unless all of these hold:
+
+- `factor_enrollment.json` sets `first_enrollment`.
+- Every user schema that enables `password`, `passkey` or `sso` in
+  `x-auth-methods` also enables `passkey`. Only a passkey meets `mfa_enabled`
+  so far.
+- Every flow definition of a checked schema offers a passkey. Its `login`
+  purpose, if it has one, reaches a step with a `kind: passkey` action. Its
+  `register` purpose, if it has one, reaches a step with a
+  `kind: passkey_register` action. When the flow definition has both purposes,
+  a step that one purpose reaches only by changing to the other does not
+  count. Under `login`, a step reached only through `user_already_exists` does
+  not count either. A flow definition without one of the two purposes is still
+  checked for it when a step routes `user_already_exists` (to sign-in), or
+  `user_not_found` or `sso_user_not_found` (to sign-up). The check then starts
+  at the step that the transition points to. A purpose that reaches only
+  steps with `complete` is not checked.
+
+The error shows the policy, the schema or the flow definition to change. For
+a flow definition it lists the steps that count.
+
+The default login flow has no passkey action, so it cannot be deployed with
+`"mfa_enabled": true`. To fix it, edit the flow file in `.zitadel/flows/`. Add
+a `passkey` action to a login step and a `passkey_register` action to a
+register step, each with a transition of the same name. The section "Offer a
+password or a passkey" in `.zitadel/flows/README.md` shows how. The
+`passkey-first` preset's flow is a complete example.
+
+`zitadel policy test` takes `authentication.test.json`. It takes no test file
+for the factor enrollment policy yet.
 
 ## Publishing
 
@@ -123,6 +190,58 @@ reports the ones that do not hold. Your editor validates the file against
   errors on the password field.
 - A test of the sign-up policy, `sign_up.test.json`, names the challenge
   each sign-up solved: `"input": { "solved_challenge": "zitadel_pow" }`.
+
+A test of the authentication policy, `authentication.test.json`, has no
+`input`. Each case names the `operation` (`auth.attempt.hand_off`,
+`token.refresh` or `session.read`) and states the checks the user completed
+in `facts.completed_factors`, in the form an attempt returns them:
+
+``` json
+{
+  "$schema": "../meta/policy-test.json",
+  "policy": "authentication",
+  "cases": [
+    {
+      "name": "password only",
+      "operation": "auth.attempt.hand_off",
+      "facts": {
+        "completed_factors": [
+          { "method": "password", "verified_at": "2026-04-28T15:32:00Z" }
+        ]
+      },
+      "expect": { "allowed": false, "violations": ["mfa"] }
+    },
+    {
+      "name": "passkey with user verification",
+      "operation": "auth.attempt.hand_off",
+      "facts": {
+        "completed_factors": [
+          {
+            "method": "passkey",
+            "verified_at": "2026-04-28T15:32:00Z",
+            "payload": {
+              "method": "passkey",
+              "credential_id": "Y3JlZGVudGlhbDE",
+              "user_verified": true
+            }
+          }
+        ]
+      },
+      "expect": { "allowed": true }
+    }
+  ]
+}
+```
+
+- With `"mfa_enabled": true` the checks must prove two factor types. A
+  password is one type and a passkey is the other. A passkey with
+  `"user_verified": true` counts as both.
+- The `identifier` and `sso` checks count as no factor type. A passkey that
+  is enrolled during the sign-in is stated as a `passkey` check.
+- A `passkey` check needs its `payload`. A `payload` names the same `method`
+  as its check. Every check needs `verified_at`, which the rule does not
+  read.
+- A refusal has the violation `mfa` and no `code`.
 
 `zitadel policy test --release <id>` runs the same cases against the policy a
 release pins. Test the files before `zitadel preview` or `deploy`: a pull

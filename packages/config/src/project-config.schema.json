@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ZitadelProjectConfig",
-  "description": "The project configuration `zitadel setup` writes to `zitadel.json` at the app's root. The CLI reads it; the server never does.",
+  "description": "The project configuration `zitadel project create` writes to `zitadel.json` at the app's root. The CLI reads it; the server never does.",
   "type": "object",
   "required": ["project"],
   "additionalProperties": true,
@@ -25,12 +25,12 @@
       "type": "object",
       "required": ["id"],
       "additionalProperties": true,
-      "description": "The framework integration `zitadel setup` scaffolded.",
+      "description": "The framework integration an earlier CLI scaffolded. `project create` does not write it.",
       "properties": {
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "The framework's id, as `zitadel setup --framework` takes it.",
+          "description": "The framework's id, such as `next`.",
           "examples": ["next"]
         }
       }
@@ -84,12 +84,12 @@
       }
     },
     "preset": {
-      "enum": ["password-first", "passkey-first"],
-      "description": "The sign-in preset `zitadel setup` scaffolded. Guidance only: the schema and flow files decide behavior."
+      "enum": ["password-first", "passkey-first", "password-passkey"],
+      "description": "The sign-in preset `zitadel project create --preset` started from. Guidance only: the schema and flow files decide behavior."
     },
     "useCase": {
       "enum": ["minimal", "consumer", "business"],
-      "description": "Who signs in, as `zitadel setup --use-case` recorded it. Guidance only: the schema and flow files decide behavior."
+      "description": "Who signs in, as `zitadel project create --use-case` recorded it. Guidance only: the schema and flow files decide behavior."
     }
   }
 }

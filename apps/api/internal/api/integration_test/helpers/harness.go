@@ -60,6 +60,7 @@ type Harness struct {
 	NoOperatorsNamed bool
 
 	clientDocumentHost dependency[*ClientDocumentHost]
+	assertionIssuer    dependency[*AssertionIssuer]
 	clientDirectory    dependency[*service.ClientDirectory]
 	// clientDocumentProjects are the projects a test opted in to client
 	// documents (AdmitClientDocuments).
