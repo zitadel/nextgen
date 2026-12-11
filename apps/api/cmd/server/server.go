@@ -767,6 +767,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		mounts = append(mounts, mountMCP(securityHandler, mcpDiscovery))
 	}
 
+	// Read by every client address the server records: sessions, events,
+	// rate limits.
+	httputil.SetTrustedProxyHops(cfg.Server.TrustedProxyHops)
 	mux, err := buildHTTPMux(cfg.Server, idgen.NewULID(), apiServers,
 		api.NewIDPCallbackHandler(ssoCallback),
 		withConsoleAnalytics(
