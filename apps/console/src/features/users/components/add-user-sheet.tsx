@@ -1,20 +1,10 @@
-<<<<<<< HEAD
-import { Link } from "@tanstack/react-router";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-=======
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
->>>>>>> c22c2290f (refactor(console): keep activation invites on user Authentication tab)
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
 import { FormSheet, FormSheetForm, SHEET_SECTION } from "@/components/form-sheet";
-<<<<<<< HEAD
-import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-=======
-import { Field, FieldLabel } from "@/components/ui/field";
->>>>>>> c22c2290f (refactor(console): keep activation invites on user Authentication tab)
 import { Separator } from "@/components/ui/separator";
 import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import { fetchAllSchemas } from "@/features/schemas/api";
@@ -72,12 +62,8 @@ export interface AddUserTeam {
 
 export function AddUserSheet({
   children,
-<<<<<<< HEAD
   team,
-  open: openProp,
-=======
   open,
->>>>>>> c22c2290f (refactor(console): keep activation invites on user Authentication tab)
   onOpenChange,
   onCreated,
 }: {
@@ -91,52 +77,19 @@ export function AddUserSheet({
   onCreated: (user: { id: string }) => void | Promise<void>;
 }) {
   return (
-<<<<<<< HEAD
-    <FormSheet trigger={children} open={open} onOpenChange={handleOpenChange}>
-      {(close) => (
-        <AddUserForm
-          team={team}
-          onUserCreated={(id) => {
-            createdId.current = id;
-          }}
-          notifyCreated={notifyCreated}
-          refreshCreated={(userId) => onCreated({ id: userId })}
-          onClose={close}
-        />
-      )}
-=======
     <FormSheet trigger={children} open={open} onOpenChange={onOpenChange}>
-      {(close) => <AddUserForm onCreated={onCreated} onClose={close} />}
->>>>>>> c22c2290f (refactor(console): keep activation invites on user Authentication tab)
+      {(close) => <AddUserForm team={team} onCreated={onCreated} onClose={close} />}
     </FormSheet>
   );
 }
 
 function AddUserForm({
-<<<<<<< HEAD
   team,
-  notifyCreated,
-  refreshCreated,
-  onUserCreated,
-  onClose,
-}: {
-  team?: AddUserTeam;
-  /** Reports the new user to the list exactly once. */
-  notifyCreated: (userId: string) => void | Promise<void>;
-  /**
-   * Refreshes the caller after an activation invite is minted (e.g. the user
-   * detail page already opened behind this sheet from search). Unlike
-   * `notifyCreated`, this may run again after create already notified.
-   */
-  refreshCreated: (userId: string) => void | Promise<void>;
-  /** Remembers the id as soon as create succeeds, before the invite step. */
-  onUserCreated: (userId: string) => void;
-=======
   onCreated,
   onClose,
 }: {
+  team?: AddUserTeam;
   onCreated: (user: { id: string }) => void | Promise<void>;
->>>>>>> c22c2290f (refactor(console): keep activation invites on user Authentication tab)
   onClose: () => void;
 }) {
   const projectId = useRequiredProjectScope();
