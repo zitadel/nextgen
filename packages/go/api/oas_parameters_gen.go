@@ -263,6 +263,17 @@ type GetBrandingParams struct {
 	BrandingID string
 }
 
+// GetDelegationParams is parameters of getDelegation operation.
+type GetDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // GetDeploymentParams is parameters of getDeployment operation.
 type GetDeploymentParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1099,6 +1110,14 @@ type QueryApplicationsParams struct {
 	ProjectID ProjectID
 }
 
+// QueryDelegationsParams is parameters of queryDelegations operation.
+type QueryDelegationsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
+	ProjectID ProjectID
+}
+
 // QueryGrantsParams is parameters of queryGrants operation.
 type QueryGrantsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
@@ -1148,6 +1167,17 @@ type RemoveProjectOriginParams struct {
 type RemoveProjectPreviewParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup` also
 	// prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// RevokeDelegationParams is parameters of revokeDelegation operation.
+type RevokeDelegationParams struct {
+	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
+	// lists, and the `delegation_id` claim of every token issued under it.
+	DelegationID DelegationID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints it
+	// as "Project id" in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
+	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
 }
 

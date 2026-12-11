@@ -294,6 +294,15 @@ var grantAccess = resourceAccess{
 	denied:    domain.ErrGrantPermissionDenied,
 }
 
+// delegationAccess gates the delegation operations, all of them for the
+// project's admins. Delegations are not in resource_scope_index; every op
+// takes project_id from the query, as grants do.
+var delegationAccess = resourceAccess{
+	readMiss:  domain.ErrDelegationNotFound,
+	writeMiss: domain.ErrDelegationNotFound,
+	denied:    domain.ErrDelegationPermissionDenied,
+}
+
 // invitationAccess gates invitation admin ops. Invitations are not in
 // resource_scope_index; every op takes project_id from the query (same as grants).
 var invitationAccess = resourceAccess{

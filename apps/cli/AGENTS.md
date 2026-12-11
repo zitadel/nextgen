@@ -303,7 +303,9 @@
 - A command returns its result and never calls `this.emit`; the base command emits it once
   (`biome-plugins/no-command-emit.grit`).
 - Compose a command's mixins in one order, outermost first: `Tabulatable`, `Destructive`,
-  `Promptable`, `LocalServerCommand`, `Previewable`, `ServerCommand`, then its base.
+  `Promptable`, `OnAProject`, `LocalServerCommand`, `Previewable`, `ServerCommand`, then its base.
+- Add `OnAProject` (`--project`, acting as the signed-in person) only to a command that reads
+  `connect().projectId` for everything it does: today the resource commands and `api`.
 - A command that changes anything extends `Previewable(...)` (`src/cli/core/previewable.ts`):
   it takes `--dry-run`, and the compiler requires its `preview` and `apply`. Never write
   `execute` on one, and never read `--dry-run` on a command that is not one.

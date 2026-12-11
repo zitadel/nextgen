@@ -57,12 +57,14 @@ but these and its own root paths; every other path is the website's, whose
 function. A launcher test (`apps/cloud/launcher`) resolves each of the
 server's paths through `vercel.json`.
 
-`/telemetry/mixpanel/*` and `/telemetry/datadog/*` go to the cloud's
-functions: the first relays to Mixpanel's EU API, `api-eu.mixpanel.com`
-(`apps/cloud-functions/src/telemetry.ts`), the second the console's Datadog
-RUM batches to `DD_SITE`'s browser intake (`src/rum-relay.ts`). The CLI's usage analytics and
+`/telemetry/mixpanel/*` goes to the cloud's functions, which relay it to
+Mixpanel's EU API, `api-eu.mixpanel.com`
+(`apps/cloud-functions/src/telemetry.ts`). The CLI's usage analytics and
 the server's service ping send to Mixpanel through it once Mixpanel is no
 longer paused: keep it, ahead of the website's catch-all.
+`/telemetry/sentry` goes there too: the console's Sentry tunnel, which
+forwards only envelopes for the project `CONSOLE_SENTRY_DSN` names, without
+the visitor's address (`apps/cloud-functions/src/sentry-relay.ts`).
 
 The docs' live examples mock the flow API in the browser with a service
 worker scoped to `/docs/`, so the mock never answers for the console on the
@@ -283,17 +285,20 @@ Environment variables (add secrets with
 | `CRON_SECRET` | Production; sensitive | `openssl rand -hex 32`, kept in 1Password: the token the [event retention](#operating) cron job sends the server; the build fails without it |
 | `CRON_SECRET` | Preview; sensitive | another one: a preview's build fails without it too, although no cron job runs there; it starts a run on a preview by hand |
 | `CONSOLE_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the share of console page loads that send Speed Insights, `0` to `1`; unset sends every one |
-| `CONSOLE_DATADOG_RUM_APPLICATION_ID` | Production, Preview; optional | the Datadog RUM application the cloud's console reports to (`zitadel.console`). Set, the console build carries Datadog RUM (`apps/cloud-console/src/datadog-rum.ts`): every session, no replay, views named by route, no query strings, generated ids and variable names masked in every URL and error (`user_*`), no anonymous id, posted through `/telemetry/datadog/*`, whose relay signs each batch with `DATADOG_RUM_CLIENT_TOKEN`, so the page holds no Datadog credential and Datadog never sees the visitor's address; unset, the build has none and the relay answers 404, so unsetting it and redeploying stops both. Read at build time: a change takes the next deployment. Name Datadog in the console notice and the subprocessor list before setting it in Production |
 | `DOCS_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the same for the docs |
 | `WEBSITE_SPEED_INSIGHTS_SAMPLE_RATE` | Production, Preview | `0.01`: the same for the website |
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Production; sensitive | production's `admin-user.b64`: the root admin document |
 | `BOOTSTRAP_ADMIN_USER_JSON_B64` | Preview; sensitive | preview's `admin-user.b64` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of the telemetry backend, without a signal path (Datadog EU: `https://vercel.integrations.otlp.datadoghq.eu`; Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Set, the launcher turns on the server's trace, metric (delta) and log export to it; unset, the server exports nothing (**Traces and metrics** under [Operating](#operating)) |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (Datadog: `dd-api-key=<API key>`; Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
-| `DATADOG_RUM_CLIENT_TOKEN` | Production, Preview; sensitive; needed with `CONSOLE_DATADOG_RUM_APPLICATION_ID` | the client token (`pub…`) of the `zitadel.console` RUM application (Datadog: Digital Experience > Manage Applications > zitadel.console > Settings). The relay at `/telemetry/datadog/*` signs each RUM batch with it; Datadog's browser intake answers 403 to an API key such as `DD_API_KEY`. Unset, the relay answers 404 and the console's batches are dropped. Read at runtime: a change takes the next deployment |
-| `DD_API_KEY`, `DD_SITE` | Production and Preview; set by the Datadog Vercel integration | a deployment that names no OTLP endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`, a signal's own, or a `NEXTGEN_INSTRUMENTATION_*_EXPORTER_ENDPOINT`) exports to that Datadog site's Vercel OTLP intake (`https://vercel.integrations.otlp.<DD_SITE>`) with `dd-api-key=<DD_API_KEY>`, replacing any `OTEL_EXPORTER_OTLP_HEADERS`; the key never goes to another endpoint. Without `DD_SITE` the server serves and exports nothing. A local run ignores both |
-| `DATADOG_PRODUCT_ANALYTICS_APPLICATION_ID` | Production or Preview; optional | the id of a Datadog Product Analytics application. Set together with `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS`, the product analytics relay (`/telemetry/mixpanel/*`, `apps/cloud-functions/src/telemetry.ts`) also copies each tracked event of those projects there as a server-side event (at most 50 a request; the service ping, which names no one, is not copied), with `DD_API_KEY` to `DD_SITE`'s browser intake; unset, it forwards to Mixpanel only. Name Datadog in the CLI and console telemetry notices before setting it in Production |
-| `DATADOG_PRODUCT_ANALYTICS_MIXPANEL_TOKENS` | Production or Preview; with the application id | the Mixpanel project tokens, comma-separated, whose events the relay copies: the CLI's and the console's production token in Production, their development token in Preview. Events for any other project are forwarded to Mixpanel and never copied |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Any; optional | the OTLP/HTTP endpoint of the telemetry backend, without a signal path (for example Grafana Cloud: `https://otlp-gateway-prod-<region>.grafana.net/otlp`). Set, the launcher turns on the server's trace, metric and log export to it; unset, the server exports nothing (**Traces and metrics** under [Operating](#operating)) |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Any; sensitive; with the endpoint | the backend's credentials, kept in 1Password (for example Grafana Cloud: `Authorization=Basic%20<base64 of instanceID:token>`) |
+| `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` | Any; optional | `delta` for a backend that takes only delta metrics; unset, metrics are cumulative, OpenTelemetry's default |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | Any; optional | a signal's own endpoint, for a backend that takes some signals only. Sentry takes traces and logs, no OTLP metrics: `https://o919045.ingest.us.sentry.io/api/4512578674622464/integration/otlp/v1/traces` and `…/v1/logs` (project `nextgen-server`), with `OTEL_EXPORTER_OTLP_HEADERS` `x-sentry-auth=sentry%20sentry_key%3D<public key>` and no generic endpoint, so OTLP metrics stay off (with `SENTRY_DSN` they go to Sentry through its SDK) |
+| `SENTRY_DSN` | Any; optional | the server's Sentry project (`nextgen-server`, Client Keys in its settings): every `ERROR` line, a server fault or a panic, also becomes a Sentry issue (**Errors** under [Operating](#operating)) |
+| `CONSOLE_SENTRY_DSN` | Any; optional | the console's Sentry project (`nextgen-console`): its errors, page load traces and masked session replays, through `/telemetry/sentry`. The console's build and the functions' relay both read it; a DSN's key is public by design |
+| `PLANETSCALE_ORG` | Production; optional | `zitadel`: the PlanetScale organization whose branches the [database metrics](#operating) cron job scrapes |
+| `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password |
+| `PLANETSCALE_METRICS_OTLP_ENDPOINT` | Production; optional | the full OTLP/HTTP metrics URL the job sends to, for Axiom `https://eu-central-1.aws.edge.axiom.co/v1/metrics`. Without it or the three above, the job answers 503 and sends nothing |
+| `PLANETSCALE_METRICS_OTLP_HEADERS` | Production; sensitive; with the endpoint | its headers, in `OTEL_EXPORTER_OTLP_HEADERS` form: for Axiom `Authorization=Bearer%20<ingest token>,X-Axiom-Metrics-Dataset=planetscale-metrics` |
 | `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
@@ -334,7 +339,6 @@ project's Vercel Firewall, each counting per address in a fixed window of
 | `credential-free-operations` | `createProject` and `getProjectClaimWindow`, with and without the API's prefix | 30 |
 | `cloud-account-ensure` | `POST /cloud/api/account/ensure`, which can start workflow runs | 20 |
 | `telemetry-proxy` | `/telemetry/mixpanel/*` | 300 |
-| (none yet) | `/telemetry/datadog/*`, the console's RUM batches: add one like `telemetry-proxy` once a week of traffic shows its rate | |
 
 - **Log first.** Published on 2026-11-10 with the exceed action `log`, which
   blocks nothing. A rule enforces once a week of traffic shows nobody
@@ -758,7 +762,7 @@ the root admin.
   `req_`. On a protected preview the response's `x-vercel-id` names an outer
   hop that Vercel does not log; search for `X-Request-Id`, without `req_`,
   instead. The project's log drain forwards these lines to the telemetry
-  backend (Datadog's integration names them `service:cloud`), together with
+  backend, together with
   the lines only Vercel writes, its request reports and the launcher's own
   errors. The server therefore exports no log records over OTLP on Vercel by
   default, or each would arrive twice; `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`,
@@ -768,8 +772,8 @@ the root admin.
   trace ID, which is the server's own since the server continues Vercel's
   trace. On Vercel the launcher turns on
   `instrumentation.log.errors.stack_trace`, so an `ERROR` line carries
-  `error.stackTrace`, the stack where its error was raised; Datadog's Error
-  Tracking groups by it and links its frames to the commit on GitHub.
+  `error.stackTrace`, the stack where its error was raised, so a backend can
+  group errors by it and link its frames to the commit on GitHub.
 - **Errors:** Vercel tags every line of the Go function `info`, whatever
   stream it is written to and whatever its `level` field says, Vercel's own
   crash messages included, so the dashboard's level filter finds no error.
@@ -785,9 +789,23 @@ the root admin.
 
   A server that fails to start shows up the same way: the request that
   started the instance answers 500, and its lines end with the launcher's
-  error. The JSON line's `level` field, which Datadog reads, keeps each
+  error. The JSON line's `level` field, which a log backend reads, keeps each
   record's level, and its `version` field the commit the deployment was
   built from, as the server's spans carry it.
+
+  With `SENTRY_DSN` set, each `ERROR` line is also a Sentry event
+  ([`zsentry`](../../apps/api/internal/instrumentation/zsentry/zsentry.go)):
+  its error's cause chain, the stack it was raised with, the line's
+  attributes and the trace it was written in, which links the issue to the
+  server's spans when they go to Sentry too. Its environment is
+  `VERCEL_ENV` and its release the version the spans carry. While no
+  OTLP metrics endpoint is set, the SDK also carries the server's metrics,
+  which Sentry takes no other way (Sentry's **Explore > Metrics**, names as in
+  the [metrics catalogue](../quick-start/configuration.md#metrics)); with
+  `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` (or the generic one) they go there
+  instead. Nothing else goes to
+  Sentry from the server's SDK: no spans, no logs, no request, no user. The
+  server flushes it with the telemetry (idle flush, SIGTERM).
 
 - **Memory:** a Vercel function's VM has no cgroup memory limit the server
   could read, so the launcher sets the Go memory limit (and `GOMEMLIMIT`) to 90% of the VM's memory,
@@ -796,11 +814,11 @@ the root admin.
   the project wins.
 
 - **Traces and metrics:** the server exports them itself, over OTLP/HTTP,
-  to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` names, or else to the
-  Datadog site the Vercel integration's `DD_API_KEY` and `DD_SITE` name;
-  with neither it exports nothing. The launcher sets
+  to the backend `OTEL_EXPORTER_OTLP_ENDPOINT` (or a signal's own endpoint)
+  names; without one it exports nothing. The launcher sets
   the service name `zitadel.server`, exports spans every second and
-  metrics every 10 seconds as deltas, which Datadog's intake requires
+  metrics every 10 seconds, cumulative unless
+  `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE` says otherwise
   ([`cmd/cloud-launcher`](../../apps/api/cmd/cloud-launcher/main.go)). The
   server samples every request (`instrumentation.trace.fraction` 1). On
   Vercel (production and preview) the launcher also turns on
@@ -835,23 +853,19 @@ the root admin.
     down.
   - Preview and production export under the same service name; the
     launcher sets `deployment.environment.name` to `VERCEL_ENV`, which
-    Datadog shows as `env`.
+    tells them apart.
   - The launcher sets the version telemetry carries
     (`instrumentation.service_version`) to the first 12 characters of the
-    commit the deployment was built from, which Datadog shows as `version`
-    on spans and logs and compares deployments by; the release stays in the
+    commit the deployment was built from, which spans and logs carry so a
+    backend can compare deployments by it; the release stays in the
     logs. Metrics carry no `version`: one per commit made every preview
     deploy new custom-metric series of every instrument. Every
-    signal also names the full commit and the repository, which Datadog
-    links errors and spans to the source on GitHub by.
-  - Vercel's own request metrics (`vercel.*` in Datadog) come from the
-    Vercel integration, not from the server: compare their request count
-    with the server's spans to see what an export lost.
+    signal also names the full commit and the repository, by which a
+    backend links errors and spans to the source on GitHub.
   - While spans export, the launcher drops the request and statement
-    duration histograms (`instrumentation.metric.drop`): Datadog bills
-    about 16 custom metrics per route or statement for each, and derives
-    the same latency from the spans as `trace.*` metrics, which are not
-    custom metrics. Set `NEXTGEN_INSTRUMENTATION_METRIC_DROP` to change the
+    duration histograms (`instrumentation.metric.drop`): a backend that
+    bills per series pays about 16 series per route or statement for each,
+    and the spans carry the same latency. Set `NEXTGEN_INSTRUMENTATION_METRIC_DROP` to change the
     list; set it empty to keep both.
 
 - **Policy violations:** a browser's report of a Content-Security-Policy
@@ -928,6 +942,22 @@ the root admin.
       WHERE created_at < now() - interval '30 days' LIMIT 50000);
     ```
 
+- **Database metrics:** a Vercel Cron Job calls
+  `/cloud/cron/planetscale-metrics` on the production deployment every
+  minute. It lists every branch's Prometheus endpoint from PlanetScale's
+  service discovery, scrapes each, and sends the series
+  [`SELECTED`](../../apps/cloud-functions/src/planetscale-metrics.ts) names
+  as OTLP metrics to `PLANETSCALE_METRICS_OTLP_ENDPOINT` (Axiom's
+  `planetscale-metrics` dataset): one resource per branch, with
+  `planetscale.database` and `planetscale.branch`, metric names and labels as
+  PlanetScale's. One run covers every database, preview's included.
+  - Gauges go as gauges, counters as cumulative sums: query them with
+    `prom::rate`, which handles resets.
+  - Each run answers with the branches it found and scraped and the points
+    it sent; a branch that fails logs `planetscale metrics: <database>/<branch>: <cause>`.
+    Start a run on a preview by hand as for event retention, at
+    `/cloud/cron/planetscale-metrics`, with the PlanetScale variables set for
+    preview.
 - **Analytics:** the console reports page views and Web Vitals per route
   pattern (`/console/users/$userId`), the docs and the website per page,
   to the project's Analytics and Speed Insights tabs. Speed Insights samples

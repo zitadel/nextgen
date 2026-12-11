@@ -40,7 +40,14 @@ type authorizationServerMetadata struct {
 	// draft's: a client may present the URL of its document as its client
 	// ID.
 	ClientIDMetadataDocumentSupported bool `json:"client_id_metadata_document_supported,omitempty"`
+	// AuthorizationGrantProfilesSupported is the identity assertion JWT
+	// authorization grant draft's: the jwt-bearer grant takes an ID-JAG.
+	AuthorizationGrantProfilesSupported []string `json:"authorization_grant_profiles_supported,omitempty"`
 }
+
+// IDJAGGrantProfile names the ID-JAG profile of the jwt-bearer grant in an
+// authorization server's metadata.
+const IDJAGGrantProfile = "urn:ietf:params:oauth:grant-profile:id-jag"
 
 // ClientDocumentAdmission says whether a project's issuer admits clients that
 // present a client ID metadata document (ADR 082 §9).
@@ -96,6 +103,14 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		}
 	}
 	urls := m.endpoints.For(issuer)
+	grantTypes := []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken}
+	var grantProfiles []string
+	if issuer.Platform && m.platformAPI != nil && m.platformAPI.Asserted != "" {
+		// The platform's people reach Zitadel's own MCP endpoint on an
+		// identity assertion of an issuer an id_jag connection trusts.
+		grantTypes = append(grantTypes, oidc.GrantTypeBearer)
+		grantProfiles = []string{IDJAGGrantProfile}
+	}
 	return op.NewResponse(authorizationServerMetadata{
 		Issuer:                 issuer.URL.String(),
 		AuthorizationEndpoint:  urls.Authorization,
@@ -104,7 +119,7 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		ScopesSupported:        scopes,
 		ResponseTypesSupported: []oidc.ResponseType{oidc.ResponseTypeCode},
 		ResponseModesSupported: []oidc.ResponseMode{oidc.ResponseModeQuery},
-		GrantTypesSupported:    []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken},
+		GrantTypesSupported:    grantTypes,
 		// A public client authenticates with nothing (`none`).
 		TokenEndpointAuthMethodsSupported:          []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		CodeChallengeMethodsSupported:              []oidc.CodeChallengeMethod{oidc.CodeChallengeMethodS256},
@@ -112,6 +127,7 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		RevocationEndpointAuthMethodsSupported:     []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		AuthorizationResponseIssParameterSupported: true,
 		ClientIDMetadataDocumentSupported:          admitsDocuments,
+		AuthorizationGrantProfilesSupported:        grantProfiles,
 	}), nil
 }
 

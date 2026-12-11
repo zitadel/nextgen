@@ -12,6 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog/extractors"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog/replacers"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/instrumentation/zsentry"
 	"github.com/zitadel/sloggcp"
 )
 
@@ -30,6 +31,9 @@ type Config struct {
 	// the instance. It bounds that export; no response waits for it. Zero,
 	// the default, leaves exports to the exporters' own cadence.
 	IdleFlush time.Duration `mapstructure:"idle_flush"`
+	// Sentry turns every Error log line (a server fault or a panic) into a
+	// Sentry issue, beside the OTLP export; off without a DSN.
+	Sentry zsentry.Config `mapstructure:"sentry"`
 }
 
 type LogConfig struct {

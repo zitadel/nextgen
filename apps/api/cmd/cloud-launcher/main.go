@@ -775,35 +775,8 @@ func prepareServer(extra []string) ([]string, error) {
 		args = append(args, admin...)
 	}
 
-	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
-	// the project. A deployment that names no OTLP endpoint of its own, for
-	// any signal, exports to that site's Vercel OTLP intake with that key; the
-	// key never goes to another backend, and replaces any headers meant for
-	// one. Telemetry is not worth an outage: without DD_SITE the server runs
-	// and exports nothing. A local run never exports to Datadog.
-	if deployed(r.env) && !otlpEndpointSet() {
-		key := strings.TrimSpace(os.Getenv("DD_API_KEY"))
-		site := strings.TrimSpace(os.Getenv("DD_SITE"))
-		switch {
-		case key == "":
-		case site == "":
-			fmt.Fprintln(os.Stderr, "launcher: DD_API_KEY is set without DD_SITE, the Datadog site to export to; exporting no telemetry")
-		default:
-			for k, v := range map[string]string{
-				"OTEL_EXPORTER_OTLP_ENDPOINT": "https://vercel.integrations.otlp." + site,
-				"OTEL_EXPORTER_OTLP_HEADERS":  "dd-api-key=" + key,
-			} {
-				if err := os.Setenv(k, v); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-
 	// An OTLP endpoint on the environment makes that backend the telemetry
-	// sink, for spans, metrics and logs (Datadog:
-	// https://vercel.integrations.otlp.datadoghq.eu with
-	// OTEL_EXPORTER_OTLP_HEADERS=dd-api-key=<key>). The OTLP SDK reads it and
+	// sink, for spans, metrics and logs. The OTLP SDK reads it and
 	// OTEL_EXPORTER_OTLP_HEADERS, the backend's credentials, itself, so the
 	// exporters' own endpoint stays unset; an environment without it exports
 	// nothing rather than retry localhost:4318.
@@ -813,8 +786,9 @@ func prepareServer(extra []string) ([]string, error) {
 	// next request, and is lost if Vercel shuts the instance down instead.
 	// The server shuts its exporters down on SIGTERM, which flushes them if
 	// Vercel's grace period outlasts the shutdown.
-	// Metrics are deltas: Datadog's OTLP intake rejects cumulative ones, and a
-	// delta also loses only its own interval when an instance goes away.
+	// Metric temporality is OpenTelemetry's default (cumulative) unless the
+	// environment names the one its backend wants
+	// (OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE).
 	// A signal exports when the generic endpoint or its own is set; one with
 	// neither stays off, and an exporter type set explicitly wins.
 	generic := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
@@ -849,8 +823,7 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel.server",
-			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME": "zitadel.server",
 		} {
 			if err := setDefault(key, value); err != nil {
 				return nil, err
@@ -858,8 +831,8 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 		// A release spans many deployments, so the version telemetry carries
 		// is the commit each was built from: the backend tells deployments
-		// apart by it and compares one with the one before (Datadog's
-		// version). The resource names the full commit besides.
+		// apart by it and compares one with the one before. The resource
+		// names the full commit besides.
 		if commit := buildCommit(); build.Stamped(commit) {
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", shortCommit(commit)); err != nil {
 				return nil, err
@@ -877,7 +850,7 @@ func prepareServer(extra []string) ([]string, error) {
 			}
 		}
 		// Preview and production share the service name; the environment
-		// tells them apart (Datadog's env).
+		// (deployment.environment.name) tells them apart.
 		if deployed(r.env) {
 			// Every request reaches the server through Vercel's edge, which
 			// hands the function the traceparent of the trace a Trace Drain
@@ -910,16 +883,43 @@ func prepareServer(extra []string) ([]string, error) {
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
-				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
-					return nil, err
-				}
+			}
+			// Each region runs its own instances, so a slow or failing
+			// region shows on its own: VERCEL_REGION is the function's
+			// region (iad1, fra1, ...) on every signal, metrics included.
+			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
+				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
+			}
+			if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+				return nil, err
+			}
+		}
+	}
+	// SENTRY_DSN, a Sentry project's client key, turns each Error line (a
+	// server fault or a panic) into a Sentry issue as well
+	// (internal/instrumentation/zsentry). It names the same service and
+	// version as the spans, so the issue and the trace it links to agree, and
+	// the deployment's environment.
+	if dsn := os.Getenv("SENTRY_DSN"); dsn != "" {
+		defaults := map[string]string{
+			"NEXTGEN_INSTRUMENTATION_SENTRY_DSN":   dsn,
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME": "zitadel.server",
+		}
+		if commit := buildCommit(); build.Stamped(commit) {
+			defaults["NEXTGEN_INSTRUMENTATION_SERVICE_VERSION"] = shortCommit(commit)
+		}
+		if deployed(r.env) {
+			defaults["NEXTGEN_INSTRUMENTATION_SENTRY_ENVIRONMENT"] = r.env
+		}
+		for key, value := range defaults {
+			if err := setDefault(key, value); err != nil {
+				return nil, err
 			}
 		}
 	}
 	// An error line carries the stack where its error was raised, so the
 	// backend groups errors by code location and links each frame to the
-	// commit on GitHub (Datadog's Error Tracking and source code
-	// integration). On Vercel the log drain carries the lines whatever the
+	// commit on GitHub. On Vercel the log drain carries the lines whatever the
 	// server exports, so this holds without an exporter too. Only Error lines
 	// print it, a 5xx or a panic; the capture is one debug.Stack() per
 	// constructed error (ADR 030).
@@ -956,26 +956,6 @@ func exportsSpans() bool {
 		return false
 	}
 	return true
-}
-
-// otlpEndpointSet reports whether the environment names an OTLP endpoint,
-// for every signal or for one, in OpenTelemetry's variables or the server's
-// own exporter configuration.
-func otlpEndpointSet() bool {
-	for _, key := range []string{
-		"OTEL_EXPORTER_OTLP_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
-	} {
-		if os.Getenv(key) != "" {
-			return true
-		}
-	}
-	return false
 }
 
 // consoleOrigins is configured, comma separated, followed by every host

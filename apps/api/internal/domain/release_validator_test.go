@@ -147,6 +147,29 @@ func TestValidateReleaseSchemaSSOProviders(t *testing.T) {
 	assert.NoError(t, domain.ValidateRelease(content))
 }
 
+// An id_jag connection trusts an issuer of identity assertions and signs
+// nobody in: a schema or flow that offers it as a provider is refused.
+func TestValidateReleaseRefusesIDJAGConnectionAsProvider(t *testing.T) {
+	t.Parallel()
+
+	claude := &domain.IDPConnection{ID: "idp_2", Slug: "google", RevisionID: "idprev_2",
+		Document: []byte(`{"slug":"google","protocol":"id_jag","display_name":"Claude","id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`)}
+	content := domain.ReleaseContent{
+		Schemas:        []*domain.JSONSchema{humanUser(humanUserWithGoogle)},
+		IDPConnections: []*domain.IDPConnection{claude},
+	}
+	requireUnresolved(t, domain.ValidateRelease(content),
+		"schema human-user: x-auth-methods.sso.providers google is an id_jag connection, which signs nobody in")
+
+	flow := loginFlow()
+	flow.Steps[0].SSOProviders = []string{"google"}
+	requireUnresolved(t, domain.ValidateRelease(domain.ReleaseContent{
+		Schemas:         []*domain.JSONSchema{humanUser(humanUserDocument)},
+		FlowDefinitions: []*domain.FlowDefinition{flow},
+		IDPConnections:  []*domain.IDPConnection{claude},
+	}), "flow_definition default-login: step identify sso_providers google is an id_jag connection, which signs nobody in")
+}
+
 func TestValidateReleaseIgnoresDisabledSSOProviders(t *testing.T) {
 	t.Parallel()
 

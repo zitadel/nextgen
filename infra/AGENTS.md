@@ -1,6 +1,6 @@
 # infra
 
-OpenTofu for the hosted cloud's AWS accounts and Datadog. Layout and the
+OpenTofu for the hosted cloud's AWS accounts. Layout and the
 bootstrap order are in [README.md](README.md); operations are in the
 [AWS databases runbook](../docs/runbooks/aws-databases.md).
 

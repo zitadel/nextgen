@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -490,6 +492,33 @@ func TestResolveExistingIDP_HistoricalMatchReuses(t *testing.T) {
 	got, err := service.ResolveExistingIDP(svc, t.Context(), stmts, stale, want)
 	require.NoError(t, err)
 	assert.Equal(t, "idprev_2", got.Connection.RevisionID)
+}
+
+// An id_jag connection is decided by its newest revision, so a document
+// equal to an older one revises it rather than reusing that one: a release
+// that turns the connection off must turn it off.
+func TestResolveExistingIDP_IDJAGIgnoresHistoricalMatch(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	svc := service.NewIDPConnectionServiceForTest(nil, nil)
+
+	idjag := func(enabled bool) []byte {
+		return []byte(fmt.Sprintf(`{"slug":"claude","protocol":"id_jag","id_jag":{"issuer":"https://identity.example/issuers/a","domains":["example.com"],"enabled":%t}}`, enabled))
+	}
+	newest := &domain.IDPConnection{
+		ProjectID:  idpProjectID,
+		ID:         "idp_1",
+		Slug:       "claude",
+		RevisionID: "idprev_2",
+		Document:   idjag(true),
+	}
+	// No ListIDPConnectionRevisions: the older revision that turned it off
+	// is never looked for. The lock and re-read come first, then the revise.
+	stmts.EXPECT().LockIDPConnection(gomock.Any(), idpProjectID, "idp_1").Return(errors.New("revise reached"))
+
+	_, err := service.ResolveExistingIDP(svc, t.Context(), stmts, newest, idjag(false))
+	require.ErrorContains(t, err, "revise reached")
 }
 
 func TestResolveExistingIDP_PostLockEqualitySkipsRevise(t *testing.T) {
