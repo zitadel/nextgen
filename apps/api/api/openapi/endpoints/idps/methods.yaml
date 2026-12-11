@@ -23,7 +23,18 @@ post:
     revision updates `subject_claim` to a different value than the one set
     during creation, the request is rejected.
 
-    OIDC is the only protocol.
+    Two protocols exist. `oidc` is an identity provider users sign in with.
+    `id_jag` is an issuer of identity assertions (ID-JAG), such as a Claude
+    organization: its assertions get tokens for the project's existing users
+    with the JWT bearer grant. It is no sign-in provider, so a user schema or
+    flow that names one is refused when it is released. On the platform
+    project, it lets an organization's people use Zitadel's MCP endpoint,
+    read-only, as their own platform users. A project trusts an issuer on one
+    connection at most: a second connection with the same issuer is refused
+    with `409 idp.issuer_taken`. Every new revision of an `id_jag`
+    connection revokes the delegations granted on its assertions, each with
+    an `authz.delegation.revoked` event (reason `idp_revised`); set
+    `id_jag.enabled` to `false` to turn it off.
 
     The document is validated against the `idp-connection.json` schema before
     anything is stored. The rules the server applies when it starts a sign-in
@@ -110,6 +121,20 @@ post:
                     - openid
                     - profile
                     - email
+          id_jag:
+            summary: A Claude organization's issuer of identity assertions
+            description: |
+              Trusts the organization's ID-JAGs for the project's users whose
+              email is at `example.com`. Nobody signs in with it.
+            value:
+              idp:
+                slug: claude
+                protocol: id_jag
+                display_name: Claude
+                id_jag:
+                  issuer: https://identity.anthropic.com/issuers/example
+                  domains:
+                    - example.com
   responses:
     '200':
       description: |

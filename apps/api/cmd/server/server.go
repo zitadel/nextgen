@@ -35,6 +35,7 @@ import (
 	"go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/zitadel/nextgen/api/client"
@@ -220,12 +221,37 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 
 	slog.Info("building server")
 
+	// Errors carry the version spans carry: the commit on a deployment, the
+	// release the binary was built as otherwise.
+	release := cfg.Instrumentation.ServiceVersion
+	if release == "" {
+		release = build.Version()
+	}
+	// The reporter comes first: the meter provider reads into it, and the
+	// shutdown funcs run in reverse, so the provider's last export reaches
+	// the reporter before the reporter closes.
+	reporter, err := zsentry.New(cfg.Instrumentation.Sentry, release, cfg.Instrumentation.ServiceName,
+		zsentry.AttributeReplacer(cfg.Instrumentation.Log.Mask.AttributeReplacer()))
+	if err != nil {
+		return fmt.Errorf("failed to create error reporter: %w", err)
+	}
+	sfs.Add(reporter.Shutdown)
+
+	// Sentry takes no OTLP metrics, so the reporter carries them, but only
+	// while no exporter does: one backend gets each point once.
+	var metricReaders []sdkmetric.Reader
+	if !cfg.Instrumentation.Metric.Exporter.ExportsMetrics() {
+		if reader := reporter.MetricReader(); reader != nil {
+			metricReaders = append(metricReaders, reader)
+		}
+	}
 	telemetry, err := zotel.NewOtelMetrics(ctx, zotel.MetricsConfig{
 		ServiceName:     cfg.Instrumentation.ServiceName,
 		ServiceVersion:  cfg.Instrumentation.ServiceVersion,
 		TraceIdFraction: cfg.Instrumentation.Trace.Fraction,
 		TraceExporter:   cfg.Instrumentation.Trace.Exporter,
 		MetricExporter:  cfg.Instrumentation.Metric.Exporter,
+		MetricReaders:   metricReaders,
 		DropMetrics:     cfg.Instrumentation.Metric.Drop,
 		LogExporter:     cfg.Instrumentation.Log.Exporter,
 	})
@@ -233,19 +259,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to create otel metrics: %w", err)
 	}
 	sfs.Add(telemetry.Shutdown)
-
-	// Errors carry the version spans carry: the commit on a deployment, the
-	// release the binary was built as otherwise.
-	release := cfg.Instrumentation.ServiceVersion
-	if release == "" {
-		release = build.Version()
-	}
-	reporter, err := zsentry.New(cfg.Instrumentation.Sentry, release, cfg.Instrumentation.ServiceName,
-		zsentry.AttributeReplacer(cfg.Instrumentation.Log.Mask.AttributeReplacer()))
-	if err != nil {
-		return fmt.Errorf("failed to create error reporter: %w", err)
-	}
-	sfs.Add(reporter.Shutdown)
 	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider(), reporter)
 	setMemoryLimit()
 
@@ -501,6 +514,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
+	// A trusted issuer's discovery document and keys are fetched the same
+	// way, for an issuer an id_jag connection trusts only, within the bounds
+	// of those documents.
+	issuerKeysConfig := clientDocumentConfig
+	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
+	issuerKeysClient, err := issuerKeysConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the trusted issuer http client: %w", err)
+	}
+	issuerKeysClient.Transport = zotel.ClientSpans(issuerKeysClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -723,7 +746,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
+				// An identity assertion (ID-JAG) of an id_jag connection's
+				// issuer gets a token for the MCP endpoint alone, with read
+				// scopes.
+				Asserted:       endpointAudience(publicBase),
+				AssertedScopes: api.AssertionScopes,
 			},
+			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
+			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
@@ -1227,6 +1257,9 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// SENTRY_DSN.
 	v.SetDefault("instrumentation.sentry.dsn", "")
 	v.SetDefault("instrumentation.sentry.environment", "")
+	// With a DSN, the metric points go to Sentry Metrics this often, as
+	// often as the OTLP exporter sends them on a deployment; 0 sends none.
+	v.SetDefault("instrumentation.sentry.metric_interval", "10s")
 
 	// AutomaticEnv only resolves nested keys viper already knows about
 	// (via default, config file, fields of config struct or explicit BindEnv).

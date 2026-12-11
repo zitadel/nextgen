@@ -64,6 +64,8 @@ func TestExportClientSendsOnlyOnceMore(t *testing.T) {
 	if _, err := exportClient("TRACES").Post(server.URL, "application/x-protobuf", strings.NewReader("spans")); err == nil {
 		t.Fatal("export succeeded against a server that drops every connection")
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if calls != 2 {
 		t.Fatalf("server got %d requests, want 2", calls)
 	}

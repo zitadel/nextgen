@@ -1,0 +1,7 @@
+type: string
+description: |
+  How the delegation came about:
+  - `id_jag`: the client traded an identity assertion (ID-JAG) of an issuer
+    the project trusts for a token for the user (jwt-bearer grant).
+enum:
+  - id_jag

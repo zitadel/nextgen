@@ -185,6 +185,25 @@ nothing; `data.skills` and `data.directories` say what it added where.
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
+- **Acting as the person signed in.** Every resource command and `api` take
+  `--project <id>`; no other command does. They send the folder's
+  `ZITADEL_PROJECT_SECRET` only to the folder's own project. Anywhere else they
+  act as the person who signed in with `zitadel login` at that server, with
+  their access token and the scopes they granted: on the project `--project`
+  names when it is not the folder's; and, for a read only, on the folder's
+  project when the folder holds no secret, else on their home project, the
+  platform project (`proj_platform`) their account lives in. A change (create,
+  update, delete, or an `api` operation that is not a read) acts as the person
+  only on a project `--project` names: without it, a folder that names its
+  project asks for its secret as before, and one that names none fails with
+  `E_VALIDATION`, so pass `--project proj_platform` to change the home project
+  on purpose. Where nothing names a server, that is the cloud. A project only
+  `--project` names, with nobody signed in, fails with `E_CREDENTIAL_MISSING`
+  and is never asked for its secret. Some operations take only a project
+  secret (claim, `queryProjects`): as the person they fail with `E_AUTH`, and
+  signing in again does not help. `zitadel login` needs a browser: a person
+  runs it in a terminal, and you never do. Telemetry's `credential` dimension
+  says `person` for such a run.
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
   **not** an OAuth or OIDC client id and secret, and a project `setup` made has
@@ -332,11 +351,13 @@ nothing; `data.skills` and `data.directories` say what it added where.
   from someone who holds at least what the user holds, such as a platform
   operator.
 - **Calling an operation no command covers.** `zitadel api <operation>` calls
-  any operation of the API with the server, project and project secret every
-  project command resolves (`--server`, `--env`, `--env-file`, the `.env`
-  files, `.zitadel/secret`). One that needs the secret fails with
-  `E_VALIDATION` when no `ZITADEL_URL` resolves, and with `E_AUTH` when that
-  server does not accept the secret, the hint naming the server and the variable
+  any operation of the API with the server, project and credential every
+  project command resolves (`--server`, `--project`, `--env`, `--env-file`, the
+  `.env` files, `.zitadel/secret`, else the person signed in with
+  `zitadel login`). One that needs the secret fails with
+  `E_VALIDATION` when no `ZITADEL_URL` resolves and nobody signed in, and with
+  `E_AUTH` when that server does not accept the secret or the sign-in, the hint
+  naming the server and the variable
   (a secret belongs to the project on one server); one that needs none runs
   against the cloud where nothing names a server. One
   that deletes, revokes or rolls back asks first and needs `--force` when
@@ -353,9 +374,12 @@ nothing; `data.skills` and `data.directories` say what it added where.
   takes the whole body, under the `-F` fields. `--paginate` follows
   `next_page_token` to the last page. `--dry-run` sends nothing and returns
   the request. An operation only an end user's session or the login flow's
-  cookie authenticates is refused with `E_VALIDATION`, and so is one that reads
-  the person who calls it (`auth` `person` in `api ls`, such as `getMyUser`): a
-  project secret is no person. Prefer a resource
+  cookie authenticates is refused with `E_VALIDATION`. One that reads the person
+  who calls it (`auth` `person` in `api ls`, such as `getMyUser`) goes as the
+  person signed in at the server, and fails with `E_CREDENTIAL_MISSING` when
+  nobody is: a project secret is no person. `--project` is refused for such
+  an operation; for one that needs no credential it fills the `project_id`.
+  Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.
 - **Never put secrets on the command line.** A property whose name reads as a
@@ -1419,6 +1443,48 @@ passes it, and `doctor --fix` writes none of these files into it. If its
 `src/app/app.ts`) that `doctor --fix` writes it only into an app whose scripts
 run `zitadel-ng.cjs`: restore it from version control, or run those scripts as
 `node zitadel-ng.cjs …` and run `doctor --fix` again.
+
+## Creating a project without setup
+
+`project create` makes a project and links the working directory to it, and
+does nothing to the app itself: use it when you wire sign-in in by hand (the
+SDK's own skill says how), or in a pipeline.
+
+```bash
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local --json
+```
+
+- `--origin` is the URL the app is served from, kept as its origin and
+  admitted as a primary origin; repeat it for several. The first one is the
+  issuer the env files name. `--name` defaults to the directory's name;
+  `--preset` and `--use-case` take the same values as `setup`.
+- The project's secret never reaches the output: `data` holds `project_id`,
+  `server`, `origins` and `files`, the paths it wrote. The secret goes into
+  `.zitadel/secret`, `.env.development.local` (what the CLI reads) and
+  `.env.local` (what the app reads, with `ZITADEL_ENVIRONMENT=development`),
+  each at `0600`; an env file keeps the lines it already had. `.gitignore`
+  gets what keeps them out of version control. Do not read the secret into
+  your conversation: the commands after this one read it from the files.
+- `--public-prefix` also writes the project's id and publishable key, which a
+  browser may hold, into `.env.local` under the prefix the framework hands to
+  browser code: `NEXT_PUBLIC_` (Next.js), `NUXT_PUBLIC_` (Nuxt), `VITE_` (a
+  Vite app) or `PUBLIC_` (Qwik City). The secret never gets one.
+- It writes `zitadel.json`, the default configuration under `.zitadel/`
+  (schema, login flow, password and sign-up policies, a README in each
+  directory, the editor meta-schemas) and `.mcp.json`. Nothing is deployed:
+  sign-in is refused until you run the `deploy` in `data.next_commands`, then
+  `claim` to keep the project.
+- On a local server that `zitadel start` started in this directory or a
+  parent, the project is attached to the local admin's team, as setup does:
+  `data.team_id` names the team and no `claim` is suggested. Without that
+  admin, or when attaching fails, the project is still created, a warning
+  says why, and `claim` stays the way to own it.
+- It refuses with `E_CONFLICT` a directory that already holds a project
+  (`zitadel.json` or `.zitadel/secret`), and a configuration file it would
+  replace, before it creates anything. `--dry-run` sends nothing and writes
+  nothing.
+- A server that does not take the sign-up policy yet gets a configuration
+  without it, and a warning in `warnings`.
 
 ## Testing the app
 

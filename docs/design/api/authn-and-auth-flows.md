@@ -155,7 +155,7 @@ Integration details and the full state machine of the UI orchestration layer liv
 
 ## Sequence Diagrams
 
-Three flows share the same `auth_attempts` primitives. They differ in who drives the UI and what the terminal output is.
+Three of these flows share the same `auth_attempts` primitives. They differ in who drives the UI and what the terminal output is.
 
 ### Path 1 — Web client via Flow Engine (embedded component + SSR handoff)
 
@@ -410,6 +410,36 @@ sequenceDiagram
     OIDCAdapter-->>RP: { id_token (acr: "urn:nist:aal:2") }
     RP-->>Browser: access granted
 ```
+
+### Path 4 — Claude for the platform: ID-JAG on the platform issuer
+
+The platform project has an identity provider connection with protocol `id_jag` (`publishIdp`), which trusts a Claude organization's issuer for the platform users at its email domains. Claude trades an identity assertion (RFC 7523 jwt-bearer, `typ` `oauth-id-jag+jwt`) for a read-only token for the MCP endpoint. No session stands behind the token: its `delegation_id` does, and the verifier checks that delegation and the user on every call. Code: `apps/api/internal/oauth/assertion.go`, `apps/api/internal/service/assertion_grant.go`, `apps/api/internal/service/access_token.go`, `apps/api/internal/domain/idjag_connection.go`. Guide: [Let your Claude organization read Zitadel](../../../apps/docs/content/docs/guides/claude-connection.mdx).
+
+```mermaid
+sequenceDiagram
+    participant U as Platform user
+    participant C as Claude
+    participant A as Claude identity service
+    participant Z as Zitadel platform issuer
+    participant M as Zitadel MCP endpoint
+    U->>C: Which projects do I own?
+    C->>A: Ask for an assertion for the user and Zitadel
+    A-->>C: ID-JAG (iss = organization issuer, aud = Zitadel's issuer, email)
+    C->>Z: POST /oauth/token, grant_type=jwt-bearer, assertion
+    Z->>Z: One enabled id_jag connection trusts the issuer; signature, aud, client_id, exp and jti hold
+    Z->>Z: The email is at one of the connection's domains; find the active user with it
+    Z->>Z: Record an id_jag delegation (idp_connection_id = the connection)
+    Z-->>C: Read-only token for the MCP endpoint (sub = user, delegation_id)
+    C->>M: listMyProjects with the token
+    M->>M: Delegation and user still stand; scopes and roles allow it
+    M-->>C: The user's projects
+```
+
+- The assertion's `jti` is recorded (`assertion_jtis`) in its own transaction before the user is looked up or anything is written, so a replay fails even when the grant fails later. The assertion, the client, the target and the scopes are checked before it.
+- Two connections of the project with the same issuer, or a disabled one, trust nobody; a new connection with a taken issuer is refused (`idp.issuer_taken`), and `id_jag.issuer` is immutable. `aud_tenant`, when the assertion names one, must be the connection's `id`.
+- Requested scopes are narrowed to the read scopes (`api.AssertionScopes`), and to the assertion's `scope` when it names one; `invalid_scope` only when none is left.
+- The grant locks the connection (`FOR SHARE`) and re-reads its newest revision in the transaction that records the delegation. A new revision locks it `FOR UPDATE` and revokes its delegations (`idp_revised`), so a concurrent revision either waits or sees the delegation and revokes it.
+- `api.AssertionScopes` are the person scopes ending in `.read`, without those that read a secret. No refresh token; lifetime `domain.AccessTokenTTL`.
 
 ## See also
 

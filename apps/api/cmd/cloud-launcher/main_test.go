@@ -172,6 +172,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"VERCEL_ENV",
 		"VERCEL_GIT_COMMIT_REF",
 		"VERCEL_PROJECT_PRODUCTION_URL",
+		"VERCEL_REGION",
 		"VERCEL_URL",
 	} {
 		// Unset, not empty: an empty NEXTGEN_INSTRUMENTATION_METRIC_DROP is
@@ -613,7 +614,8 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 // The cron job is the only caller of the audit event purge in the cloud, so
 // its path is the server's trigger, and nothing routes it anywhere but the
 // server: a redirect would end the run, which a cron job does not follow, and
-// another service would answer 404.
+// another service would answer 404. The database metrics cron is the cloud
+// functions' own, under their `/cloud/` prefix.
 func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -633,13 +635,19 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 2)
+	require.Len(t, config.Crons, 3)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
 	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
 	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
+	assert.Equal(t, "/cloud/cron/planetscale-metrics", config.Crons[2].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[2].Schedule, "every minute, one point per series")
 
-	for _, path := range []string{audit.RetentionTriggerPath, jobs.TriggerPath} {
+	for path, want := range map[string]string{
+		audit.RetentionTriggerPath:        "server",
+		jobs.TriggerPath:                  "server",
+		"/cloud/cron/planetscale-metrics": "cloud-functions",
+	} {
 		for _, redirect := range config.Redirects {
 			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
@@ -657,7 +665,7 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 				break
 			}
 		}
-		assert.Equal(t, "server", service, "the first rewrite that matches %s", path)
+		assert.Equal(t, want, service, "the first rewrite that matches %s", path)
 	}
 }
 
@@ -996,6 +1004,14 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 	t.Run("an idle flush of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
 		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
+	})
+	t.Run("the resource names the environment and the region", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_REGION", "fra1")
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production,cloud.region=fra1", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
+	t.Run("attributes of its own win", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_REGION", "fra1", "OTEL_RESOURCE_ATTRIBUTES", "deployment.environment.name=staging,cloud.region=eu")
+		assert.Equal(t, "deployment.environment.name=staging,cloud.region=eu", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
 	})
 	t.Run("an export timeout of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "OTEL_EXPORTER_OTLP_TIMEOUT", "5000")

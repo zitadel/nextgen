@@ -111,7 +111,7 @@ export const VIEW_DESCRIPTION: Record<EventView, string> = {
  * (`category`). `signal` is an audit category too, and the audit view reads
  * it, but nothing writes one yet, so it is not offered to narrow to.
  */
-export const AUDIT_CATEGORIES = ["auth", "session", "admin", "entity", "policy"] as const;
+export const AUDIT_CATEGORIES = ["auth", "authz", "session", "admin", "entity", "policy"] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 /** Every category the audit view reads: all but `request`. */
@@ -198,6 +198,8 @@ export const EVENT_TYPES = [
   "auth.sso.exchange.succeeded",
   "auth.token.issued",
   "auth.token.revoked",
+  "authz.delegation.created",
+  "authz.delegation.revoked",
   "authz.granted",
   "authz.revoked",
   "branding.created",

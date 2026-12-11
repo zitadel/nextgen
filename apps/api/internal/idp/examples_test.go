@@ -19,8 +19,9 @@ import (
 // An example connection is the first thing a reader copies, and the OpenAPI
 // lint checks it only against the mirror the spec exposes. This runs every
 // connection document in the idps endpoint examples through what a create
-// runs: the connection schema, then the engine's parse. An example the
-// server would refuse fails here instead of shipping.
+// runs: the connection schema, then the engine's parse, or for an id_jag
+// connection, which signs nobody in, its own. An example the server would
+// refuse fails here instead of shipping.
 func TestIDPEndpointExamplesAreAccepted(t *testing.T) {
 	validator, err := domain.NewSchemaValidator("https://example.com/api/schemas")
 	require.NoError(t, err)
@@ -53,6 +54,12 @@ func TestIDPEndpointExamplesAreAccepted(t *testing.T) {
 			require.NoError(t, schema.Validate(connection.document), "the connection schema refuses an example")
 			body, err := json.Marshal(connection.document)
 			require.NoError(t, err)
+			if connection.document["protocol"] == domain.IDPProtocolIDJAG {
+				parsed, err := domain.ParseIDJAGConnection("", body)
+				require.NoError(t, err, "the grant refuses an example")
+				require.NotNil(t, parsed)
+				return
+			}
 			_, err = idp.ParseConnection("", body)
 			require.NoError(t, err, "the engine refuses an example")
 		})

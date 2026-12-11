@@ -1,3 +1,4 @@
+import type { SkillSource } from "../../scenarios.ts";
 import type { AgentClient } from "./agent-client.ts";
 import { settings } from "./settings.ts";
 
@@ -6,13 +7,19 @@ import { settings } from "./settings.ts";
  * actually installed in the container, reference files included, so two runs of
  * different skill text are told apart whatever branch or checkout they came from.
  */
-export async function skillVersion(agent: AgentClient): Promise<string> {
-  const source = settings.localSkill ? "local" : `${settings.repo}#${settings.branch}`;
+export async function skillVersion(agent: AgentClient, skills: SkillSource): Promise<string> {
+  const source =
+    skills === "mcp"
+      ? "mcp-local"
+      : settings.localSkill
+        ? "local"
+        : `${settings.repo}#${settings.branch}`;
+  const folder = skills === "mcp" ? "/root/.claude/skills" : "~/.agents/skills/zitadel-cli";
   const hashed = await agent.exec({
     file: "bash",
     args: [
       "-lc",
-      "cd ~/.agents/skills/zitadel-cli && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12",
+      `cd ${folder} && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12`,
     ],
   });
   return `${source}@${hashed.stdout.trim() || "unknown"}`;
