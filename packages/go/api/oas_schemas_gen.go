@@ -65123,7 +65123,12 @@ type IssueChallengeRequestPasskeyOptions struct {
 	RpID OptString `json:"rp_id"`
 	// List of allowed origins for this WebAuthn challenge. Optional; if not provided, the server may use a
 	// default value.
-	RpOrigins        []url.URL                                              `json:"rp_origins"`
+	RpOrigins []url.URL `json:"rp_origins"`
+	// The user verification the caller asks for. When the release the auth attempt was created under sets
+	// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
+	// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
+	// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
+	// `payload.public_key.user_verification` holds the value the challenge uses.
 	UserVerification OptIssueChallengeRequestPasskeyOptionsUserVerification `json:"user_verification"`
 }
 
@@ -65157,6 +65162,11 @@ func (s *IssueChallengeRequestPasskeyOptions) SetUserVerification(val OptIssueCh
 	s.UserVerification = val
 }
 
+// The user verification the caller asks for. When the release the auth attempt was created under sets
+// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
+// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
+// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
+// `payload.public_key.user_verification` holds the value the challenge uses.
 type IssueChallengeRequestPasskeyOptionsUserVerification string
 
 const (

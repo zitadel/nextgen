@@ -18,6 +18,7 @@ func passkeyChallengeParams(pc *processCtx, _ domain.FlowResolvedFields) (Challe
 		RPID:             rp.RPID,
 		RPOrigins:        rp.Origins,
 		UserVerification: passkeyDefaultUserVerification,
+		UserSchemaURL:    pc.state.UserSchemaURL,
 	}, nil
 }
 

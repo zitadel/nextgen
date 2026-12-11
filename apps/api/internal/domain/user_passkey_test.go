@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/descope/virtualwebauthn"
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -227,6 +228,44 @@ func TestPasskeyCredentialName(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, domain.GeneratePasskeyCredentialName(tt.transports, tt.backupEligible))
+		})
+	}
+}
+
+func TestPasskeyUserVerificationUnderMFA(t *testing.T) {
+	t.Parallel()
+
+	schema := func(authMethods string) *jsonschema.Schema {
+		return mustUnmarshal[jsonschema.Schema](t, `{"type": "object", "x-auth-methods": `+authMethods+`}`)
+	}
+	withPassword := schema(`{"password": {"enabled": true}, "passkey": {"enabled": true}}`)
+	withoutPassword := schema(`{"passkey": {"enabled": true}}`)
+	ssoWithoutPassword := schema(`{"sso": {"enabled": true}, "passkey": {"enabled": true}}`)
+
+	tests := []struct {
+		name      string
+		requested string
+		document  *jsonschema.Schema
+		want      string
+	}{
+		{name: "rows 1 and 4: preferred with password stays preferred", requested: "preferred", document: withPassword, want: "preferred"},
+		{name: "row 2: flow, schema without password", requested: "preferred", document: withoutPassword, want: "required"},
+		{name: "row 3: discouraged with password becomes preferred", requested: "discouraged", document: withPassword, want: "preferred"},
+		{name: "row 4: no value with password becomes preferred", requested: "", document: withPassword, want: "preferred"},
+		{name: "row 5: required with password stays required", requested: "required", document: withPassword, want: "required"},
+		{name: "row 6: discouraged without password becomes required", requested: "discouraged", document: withoutPassword, want: "required"},
+		{name: "row 6: no value without password becomes required", requested: "", document: withoutPassword, want: "required"},
+		{name: "sso and passkey without password is required", requested: "discouraged", document: ssoWithoutPassword, want: "required"},
+		{name: "unknown schema: discouraged becomes preferred", requested: "discouraged", want: "preferred"},
+		{name: "unknown schema: no value becomes preferred", requested: "", want: "preferred"},
+		{name: "unknown schema: required stays required", requested: "required", want: "required"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := domain.PasskeyUserVerificationUnderMFA(tt.requested, tt.document)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

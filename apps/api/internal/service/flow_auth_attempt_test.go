@@ -367,6 +367,7 @@ func TestFlowAuthAttempts_IssueChallenge_Passkey(t *testing.T) {
 			RPID:             "example.com",
 			RPOrigins:        []string{"https://example.com"},
 			UserVerification: "preferred",
+			UserSchemaURL:    "sch-1",
 		},
 	})
 	require.NoError(t, err)
@@ -379,6 +380,7 @@ func TestFlowAuthAttempts_IssueChallenge_Passkey(t *testing.T) {
 	require.True(t, ok, "expected a PasskeyChallenge")
 	assert.Equal(t, "example.com", challenge.RPID)
 	assert.Equal(t, "preferred", challenge.UserVerification)
+	assert.Equal(t, "sch-1", challenge.UserSchemaURL)
 	require.Len(t, challenge.RPOrigins, 1)
 	assert.Equal(t, "https://example.com", challenge.RPOrigins[0].String())
 }
