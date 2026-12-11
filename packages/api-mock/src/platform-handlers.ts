@@ -39,6 +39,7 @@ import type {
   GetSchema200Schema,
   CreateProjectClaim201,
   ListFlowDefinitions200,
+  ListMyProjects200,
   ListSchemas200,
 } from "@zitadel/api/generated/model";
 import {
@@ -140,6 +141,7 @@ import {
   ListInvitationsQueryParams,
   ListInvitationsResponse,
   ListFlowDefinitionsResponse,
+  ListMyProjectsResponse,
   ListProjectPreviewsParams,
   ListProjectPreviewsQueryParams,
   ListProjectPreviewsResponse,
@@ -2939,6 +2941,32 @@ export function setupPlatformHandlers() {
         created_at: project.createdAt,
       };
       return HttpResponse.json(responseBody, { status: 201 });
+    }),
+
+    // GET /users/me/projects — the projects the signed-in person can act on.
+    // The mock has no grants, so that is every project it holds: one page,
+    // narrowed by `name_contains` and ordered by creation time as `order` asks.
+    http.get("*/users/me/projects", ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      const term = query.get("name_contains")?.toLowerCase();
+      const newestFirst = query.get("order") === "desc";
+      const projects = [...store.projects.values()]
+        .filter((project) => !term || project.name.toLowerCase().includes(term))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt) * (newestFirst ? -1 : 1));
+      const responseBody: ListMyProjects200 = {
+        projects: projects.map((project) => ({
+          id: project.id,
+          name: project.name,
+          origins: project.origins,
+          created_at: project.createdAt,
+          updated_at: project.updatedAt,
+        })),
+      };
+      const out = parseOut(ListMyProjectsResponse, responseBody);
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data);
     }),
 
     http.get("*/projects/:project_id", ({ params }) => {

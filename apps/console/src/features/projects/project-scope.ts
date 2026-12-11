@@ -7,6 +7,7 @@ import { getPlatformProjectId } from "@/runtime/runtime";
 
 import { toProjectRef } from "./model";
 import { listMyProjectsCached, useMyProjects } from "./my-projects";
+import { readRecentProjects } from "./recent-projects";
 
 /**
  * The console's selected project (Console ADR 0004 §§1, 5–6).
@@ -86,22 +87,6 @@ function isRefusal(cause: unknown): boolean {
   return cause instanceof ApiError && (cause.status === 403 || cause.status === 404);
 }
 
-/**
- * Whether a route path is one of the root's own screens, above every project
- * (D44): Projects, Settings with its pages, and the person's profile. They
- * hold the root as the selection, never a project: the platform project for
- * someone who may act on it (D42), and none for anyone else. The `_authed`
- * guard makes it so, whatever the link carried.
- */
-export function isRootPath(path: string): boolean {
-  return (
-    path === "/projects" ||
-    path === "/account" ||
-    path === "/settings" ||
-    path.startsWith("/settings/")
-  );
-}
-
 /** `validateSearch` for the `_authed` layout: an id, or nothing. */
 export function validateProjectScopeSearch(search: Record<string, unknown>): ProjectScopeSearch {
   const project = search[PROJECT_SCOPE_PARAM];
@@ -147,6 +132,31 @@ export async function resolveDefaultProjectScope(): Promise<string | undefined> 
   }
   const { projects } = page;
   return projects.length === 1 && !page.next_page_token ? projects[0]?.id : undefined;
+}
+
+/**
+ * The project home opens in for a person with several and none selected
+ * (D93): the one they opened last on this browser, or else the first the
+ * server lists; `undefined` for a person with none. Arriving asked for no
+ * screen, so it is no question to put to them, unlike a link to a screen
+ * (`?next=`).
+ */
+export async function resolveLandingProjectScope(
+  userId: string | undefined,
+): Promise<string | undefined> {
+  let page: Awaited<ReturnType<typeof listMyProjectsCached>>;
+  try {
+    page = await listMyProjectsCached();
+  } catch {
+    return undefined;
+  }
+  const listed = new Set(page.projects.map((project) => project.id));
+  // A recent one the person can no longer act on is not listed; past the
+  // first page that cannot be told, so it is taken at its word.
+  const recent = readRecentProjects(userId).find(
+    (project) => listed.has(project.id) || (listed.size > 0 && page.next_page_token),
+  );
+  return recent?.id ?? page.projects[0]?.id;
 }
 
 /**

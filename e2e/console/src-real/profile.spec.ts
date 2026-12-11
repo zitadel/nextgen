@@ -25,14 +25,9 @@ test("shows the signed-in person's email, read-only", async ({ page, zitadel, se
   await expect(email).toHaveValue(user.email);
   await expect(email).toBeDisabled();
 
-  // Above every project, apart from the root Settings: the account's list,
-  // with no row of its own. The screen is the root's, so it holds no project
-  // and the pill names the root (D44).
-  const account = page.getByRole("navigation", { name: "Account" });
-  await expect(account.getByRole("link", { name: "Projects" })).toBeVisible();
-  await expect(account.getByRole("link", { name: "Profile" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Switch project" })).toHaveText(
-    /^(All projects|Platform)$/,
-  );
+  // It heads the account's list, which has no row for Projects (D93).
+  const list = page.getByRole("navigation", { name: "Settings" });
+  await expect(list.getByRole("link", { name: "Profile" })).toBeVisible();
+  await expect(list.getByRole("link", { name: "Projects" })).toHaveCount(0);
   await expectNoErrorBoundary(page);
 });

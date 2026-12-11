@@ -1,4 +1,4 @@
-import { Link, useMatch, useMatchRoute } from "@tanstack/react-router";
+import { Link, useMatchRoute } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -20,17 +20,22 @@ import {
 import { EventFilters, EventViewPicker } from "@/features/events/components/events-nav";
 
 import { ContextSwitcher } from "./context-switcher";
+import { PLATFORM } from "./root-name";
 import { ZitadelLogo } from "./logo";
 import { SearchDialog, SearchTrigger, useSearchShortcut } from "./search";
 import {
+  ACCOUNT_PATH,
   PROJECT_SETTINGS_PATH,
   TEAM_PATH,
   useAccountListItems,
+  useAccountSettingsListItems,
   useNavItems,
-  useSettingsListItems,
 } from "./use-nav-items";
-import { useRootSearch } from "@/features/platform/access";
-import { usePlatformSelected } from "@/features/projects/project-scope";
+import {
+  usePlatformSelected,
+  useProjectScope,
+  useSelectedProject,
+} from "@/features/projects/project-scope";
 import { cn } from "@/lib/utils";
 import type { NavView } from "@/nav";
 import { SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
@@ -66,6 +71,8 @@ export function AppShell({
   const view = useShellView();
   // The platform project is the root, so its Events search above every project.
   const atPlatform = usePlatformSelected();
+  // With no project selected there is none to search first.
+  const selected = useProjectScope();
   const [searchOpen, setSearchOpen] = useSearchShortcut();
 
   return (
@@ -74,7 +81,11 @@ export function AppShell({
         open={searchOpen}
         onOpenChange={setSearchOpen}
         userId={user?.userId}
-        allProjects={view === "account" || view === "settings" || (view === "events" && atPlatform)}
+        allProjects={
+          !selected ||
+          view === "account" ||
+          (atPlatform && (view === "settings" || view === "events"))
+        }
       />
       <AppSidebar
         view={view}
@@ -88,18 +99,12 @@ export function AppShell({
           stretches the whole page and the window scrolls sideways, rather than
           the table scrolling inside its own card. */}
       <SidebarInset className="min-w-0">
-        <ContextBar view={view} userId={user?.userId} />
+        <ContextBar userId={user?.userId} />
         {children}
       </SidebarInset>
     </SidebarProvider>
   );
 }
-
-/** The console's home: Projects, the list of every project. */
-const HOME_ROUTE = "/_authed/projects/";
-
-/** The person's profile, which the account menu opens (D42). */
-const ACCOUNT_ROUTE = "/_authed/account/";
 
 /** Events, whose list replaces the project's on the screen and under an event's drawer. */
 const EVENTS_PATH = "/events";
@@ -109,47 +114,42 @@ const EVENTS_PATH = "/events";
  * and whether the project it is drawn for is the reserved platform project,
  * whose screens are the root's (D42).
  *
- * Projects is above every project, so it lists the root's screens, and so do
- * the person's profile (`/account`) and any screen of the platform project;
- * `/settings` with anything beneath it lists Settings' pages (D29), and so do
- * the platform project's own Settings pages, which are the root's; `/project`
+ * `/settings` with anything beneath it lists Settings' pages (D29), under the
+ * person's profile, which shows that list too (D93), and so do the platform
+ * project's own Settings pages, which are the root's; `/project`
  * with anything beneath it lists the selected project's Settings pages (D40);
  * `/events` with anything beneath it lists Events' views and filters (D30);
  * a team with anything beneath it lists the team's pages (Console ADR 0005 §2);
- * everything else lists the selected project's. Deriving it from the URL
- * rather than from component state is what lets a settings or events URL
- * survive a refresh, and it keeps the shell consistent with ADR 0001's
- * route-driven nav.
+ * everything else lists the selected project's, or the root's while the
+ * platform project is the selection. Projects has no list of its own (D93):
+ * it keeps the one the person came from. Deriving it
+ * from the URL rather than from component state is what lets a settings or
+ * events URL survive a refresh, and it keeps the shell consistent with ADR
+ * 0001's route-driven nav.
  */
 function useShellView(): NavView {
   const matchRoute = useMatchRoute();
-  const atHome = !!useMatch({ from: HOME_ROUTE, shouldThrow: false });
-  // The person's profile is above every project too (D42), with no row of its own.
-  const atAccount = !!useMatch({ from: ACCOUNT_ROUTE, shouldThrow: false });
-  // So is every screen drawn for the platform project: it is the root's.
+  // Every screen drawn for the platform project is the root's.
   const atPlatform = usePlatformSelected();
   if (matchRoute({ to: SETTINGS_PATH, fuzzy: true })) return "settings";
-  if (matchRoute({ to: PROJECT_SETTINGS_PATH, fuzzy: true })) {
-    return atPlatform ? "settings" : "project-settings";
-  }
+  // The person's profile heads that list (D93).
+  if (matchRoute({ to: ACCOUNT_PATH, fuzzy: true })) return "settings";
+  // The platform project's Settings are a project's, as any other's (D93).
+  if (matchRoute({ to: PROJECT_SETTINGS_PATH, fuzzy: true })) return "project-settings";
   if (matchRoute({ to: EVENTS_PATH, fuzzy: true })) return "events";
   if (matchRoute({ to: TEAM_PATH, fuzzy: true })) return "team";
-  return atHome || atAccount || atPlatform ? "account" : "portal";
+  return atPlatform ? "account" : "portal";
 }
 
 /**
- * Home is Projects, the list of every project, from any screen. It is the
- * root's, so it holds the root rather than the project left behind (D44).
+ * Home is the selected project's Overview, from any screen (D93): `_authed`
+ * retains the selection, and picks one for a person who arrives without
+ * (`routes/_authed.tsx`). The list of every project is no screen to go home
+ * to; the project switcher opens it.
  */
 function HomeLink({ className }: { className: string }) {
-  const rootSearch = useRootSearch();
   return (
-    <Link
-      to="/projects"
-      search={rootSearch}
-      aria-label="Home"
-      className={`inline-flex items-center ${className}`}
-    >
+    <Link to="/" aria-label="Home" className={`inline-flex items-center ${className}`}>
       <ZitadelLogo className="h-[21px] w-auto" />
     </Link>
   );
@@ -246,7 +246,7 @@ const NAV_LABEL: Record<NavView, string> = {
  * reached by choosing it.
  * Settings is that row's own list, under a heading that leads back: the
  * platform project's Settings pages, then what an add-on lists
- * (`useSettingsListItems`). A row stays marked on the screens
+ * (`useAccountSettingsListItems`). A row stays marked on the screens
  * beneath it, so a resource's detail keeps its list marked. The project's
  * Settings row opens a list the same way, under a heading that leads back to
  * the project: its General and Members pages (D40).
@@ -267,29 +267,31 @@ const NAV_LABEL: Record<NavView, string> = {
 function NavList({ view }: { view: NavView }) {
   const own = useNavItems(view);
   const account = useAccountListItems();
-  const settings = useSettingsListItems();
+  const settings = useAccountSettingsListItems();
   const items = view === "account" ? account : view === "settings" ? settings : own;
   const matchRoute = useMatchRoute();
   const entrance = useListEntrance(view);
   // Whether the screen is drawn for the platform project (D42): its rows are
   // the marked ones then, and Events' list leads back to the root's.
   const atPlatform = usePlatformSelected();
+  // What a heading row's way back is called.
+  const home = atPlatform ? PLATFORM : "the project";
+  // The account's list says which project its way back leads to, by name
+  // once it is read: the bar names none there.
+  const selected = useSelectedProject();
+  const backTo = atPlatform ? PLATFORM : (selected?.name ?? "project");
 
   return (
     // Keyed by the list, so a new one mounts and plays its entrance once.
     <div key={view} className={cn("flex flex-col gap-2", entrance)}>
       <SidebarGroup role="navigation" aria-label={NAV_LABEL[view]} className="pt-2 pb-0">
         <SidebarMenu className="gap-px">
-          {/* Projects is the account list's first screen. */}
-          {view === "settings" && <ListHeading name="Settings" to="/projects" back="Projects" />}
-          {view === "project-settings" && <ListHeading name="Settings" to="/" back="the project" />}
+          {/* Home is the selection's Overview, the root's too (D93). */}
+          {/* Named as the bar names it; the way back names the project (D93). */}
+          {view === "settings" && <ListHeading name={ACCOUNT_SETTINGS} to="/" back={backTo} />}
+          {view === "project-settings" && <ListHeading name="Settings" to="/" back={home} />}
           {/* `/` is where a project lands, whichever screen that is. */}
-          {view === "events" &&
-            (atPlatform ? (
-              <ListHeading name="Events" to="/projects" back="Projects" />
-            ) : (
-              <ListHeading name="Events" to="/" back="the project" />
-            ))}
+          {view === "events" && <ListHeading name="Events" to="/" back={home} />}
           {view === "events" && <EventViewPicker />}
           {view === "team" && <ListHeading name="Team" to="/teams" back="Teams" />}
           {items.map(({ to, project, nav: { icon: Icon, label: name } }) => (
@@ -412,7 +414,7 @@ function ListHeading({
   back,
 }: {
   name: string;
-  to: "/projects" | "/" | "/teams";
+  to: "/" | "/teams";
   /** Where the row leads, as a sentence ends: "Back to Projects". */
   back: string;
 }) {
@@ -422,7 +424,7 @@ function ListHeading({
         {/* The name keeps the visible label and says where the row leads. */}
         <Link to={to} aria-label={`${name}: back to ${back}`}>
           <ChevronLeft aria-hidden />
-          <span>{name}</span>
+          <span className="truncate">{name}</span>
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -435,19 +437,32 @@ function ListHeading({
  * header. Search and the collapse toggle live in the sidebar and the theme in
  * the account menu, so the bar carries none of them.
  */
-function ContextBar({ view, userId }: { view: NavView; userId?: string }) {
-  // The root's screens: those above every project (Projects, Settings, the
-  // profile), and any drawn for the platform project (D42). The bar names the
-  // root on them, never a project (D44).
-  const atPlatform = usePlatformSelected();
-  const root = view === "account" || view === "settings" || atPlatform;
+function ContextBar({ userId }: { userId?: string }) {
+  // The root's screens are those drawn for the platform project (D42): the
+  // bar names the root on them. Everywhere else it names the selected
+  // project.
+  const root = usePlatformSelected();
+  // The person's profile and the account's Settings pages are above every
+  // project (D93): the bar names them and offers no project to switch, though
+  // the URL keeps the one the person came from for the way back.
+  const matchRoute = useMatchRoute();
+  const account =
+    !!matchRoute({ to: ACCOUNT_PATH, fuzzy: true }) ||
+    !!matchRoute({ to: SETTINGS_PATH, fuzzy: true });
   return (
     <div className={TOP_BAR}>
-      {/* The signed-in person, whose recent projects the switcher keeps. */}
-      <ContextSwitcher userId={userId} root={root} />
+      {account ? (
+        <p className="mx-auto truncate text-sm font-medium text-foreground">{ACCOUNT_SETTINGS}</p>
+      ) : (
+        // The signed-in person, whose recent projects the switcher keeps.
+        <ContextSwitcher userId={userId} root={root} />
+      )}
     </div>
   );
 }
+
+/** What the bar and the list's heading say on the profile and the account's Settings pages. */
+const ACCOUNT_SETTINGS = "Account settings";
 
 /** 56px, ruled underneath, level with the sidebar's brand header. */
 const TOP_BAR =

@@ -523,6 +523,20 @@ describe("api-mock spec conformance — sessions, projects, schemas and flow def
     });
   });
 
+  test("GET /users/me/projects lists the projects, narrowed by name", async () => {
+    for (const name of ["listed-river", "listed-delta"]) {
+      await fetch(`${API}/projects`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, seed_defaults: false }),
+      });
+    }
+    const res = await fetch(`${API}/users/me/projects?name_contains=LISTED-R`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { projects: { name: string }[] };
+    expect(body.projects.map((project) => project.name)).toEqual(["listed-river"]);
+  });
+
   test("POST /projects/:id/origins adds a pattern and is idempotent for the same kind", async () => {
     const create = await fetch(`${API}/projects`, {
       method: "POST",

@@ -46,12 +46,11 @@ import { useSearchedLoad } from "@/hooks/use-searched-load";
 /**
  * Projects overview — every project the person can act on.
  *
- * The console's home: the logo and the project switcher's `All projects` open
- * it, and it heads the account sidebar, the list of what sits above every
- * project (D27). It is where the console lands when there are several
- * projects and none is selected yet (`routes/_authed/index.tsx`), and where
- * the `_authed` guard sends a screen that needs a project while none is
- * selected, passing it as `?next=`. The page is then the way to that screen,
+ * No row of the chrome opens it (D93): home is a project, and the project
+ * switcher's `All projects` is a dialog (`ProjectsDialog`). It is where the
+ * console lands for a person with no project yet, and where the `_authed`
+ * guard sends a screen that needs a project while none is selected, passing
+ * it as `?next=`. The page is then the way to that screen,
  * `Continue to Teams` (D22), and draws the choice alone rather than the list
  * (`ProjectPicker`, D31): the same projects, search and paging, and choosing
  * one goes on there with the project selected.
@@ -80,7 +79,7 @@ import { useSearchedLoad } from "@/hooks/use-searched-load";
  * (`name_contains`), never against the rows already loaded.
  */
 export const Route = createFileRoute("/_authed/projects/")({
-  // First in the account sidebar; no `scope`, since it is above every project.
+  // No `scope`, since it is above every project; the sidebar lists no row for it (D93).
   staticData: { view: "list", nav: { label: "Projects", view: "account", order: 1, icon: Boxes } },
   // `next` is sanitized like the login screen's: only a router-relative path
   // is followed. The search lives in the URL like a filter tab, so a searched

@@ -1,5 +1,5 @@
-import { Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Link, type LinkProps } from "@tanstack/react-router";
+import { type LucideIcon, Plus } from "lucide-react";
 
 import { ProjectMark } from "@/components/project-mark";
 import { LoadMore } from "@/components/resource-list";
@@ -57,8 +57,6 @@ export function ProjectPicker({
   onSearch: (q: string) => void;
   paging: LoadMoreState;
 }) {
-  const selectTarget = useSelectProjectTarget();
-
   return (
     // The block starts under the top bar rather than centred in the window:
     // its list runs to a page of projects, and a centred block would move as
@@ -76,53 +74,127 @@ export function ProjectPicker({
       </EmptyHeader>
 
       <EmptyContent className="items-stretch gap-3 text-left text-wrap">
-        <SearchField label="Search projects" query={query} onSearch={onSearch} className="w-full" />
-
-        {projects.length === 0 ? (
-          <p className="text-muted-foreground py-6 text-center">No projects match “{searched}”.</p>
-        ) : (
-          <ul aria-label="Projects" className="flex flex-col gap-0.5">
-            {projects.map((project) => {
-              // The local machine and a preview pattern name no host; the ID
-              // always tells two projects apart.
-              const beneath = primaryHost(project.origins) ?? project.id;
-              return (
-                // The name is the link, stretched over the row (`after:inset-0`),
-                // so the whole row is the target while the link is still named
-                // by the project alone. The focus ring is drawn on that
-                // stretch, around the row.
-                <li
-                  key={project.id}
-                  className="hover:bg-accent dark:hover:bg-accent/50 relative flex min-h-9 items-center gap-2.5 rounded-md px-2 py-1.5"
-                >
-                  <ProjectMark projectId={project.id} className="size-6" />
-                  <span className="min-w-0">
-                    <Link
-                      {...selectTarget(project.id)}
-                      className="text-foreground block truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
-                    >
-                      {project.name}
-                    </Link>
-                    <span className="text-muted-foreground block truncate text-xs">{beneath}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <LoadMore paging={paging} />
-
-        <NewProjectSheet>
-          {/* On the rows' grid: their 8px inset, and the plus centred in the
-              24px column the marks take. `px-2!`: `Button`'s
-              `has-[>svg]:px-3` out-specifies a plain `px-2`. */}
-          <Button variant="ghost" className="justify-start gap-2.5 px-2!">
-            <Plus aria-hidden className="mx-1" />
-            New project
-          </Button>
-        </NewProjectSheet>
+        <ProjectChoices
+          projects={projects}
+          query={query}
+          searched={searched}
+          onSearch={onSearch}
+          paging={paging}
+        />
       </EmptyContent>
     </Empty>
+  );
+}
+
+/** A row `ProjectChoices` holds above the projects. */
+export interface PinnedChoice {
+  id: string;
+  name: string;
+  /** What the row says under its name. */
+  beneath: string;
+  icon: LucideIcon;
+}
+
+/**
+ * The choice itself, which the step above and the project switcher's dialog
+ * (`ProjectsDialog`) share: the search, the projects, `Load more` and
+ * `New project`. A row leads where choosing a project goes
+ * (`useSelectProjectTarget`), or where `linkFor` says.
+ */
+export function ProjectChoices({
+  projects,
+  query,
+  searched,
+  onSearch,
+  paging,
+  linkFor,
+  onChoose,
+  pinned,
+}: {
+  projects: ReadonlyArray<ProjectRead>;
+  query: string;
+  searched?: string;
+  onSearch: (q: string) => void;
+  paging: LoadMoreState;
+  /** Where a row leads, in place of the default. */
+  linkFor?: (projectId: string) => Pick<LinkProps, "to" | "params" | "search">;
+  /** Runs as a row is followed, for what holds the list to close. */
+  onChoose?: () => void;
+  /** A row held above the projects, whatever the search: the platform (D93). */
+  pinned?: PinnedChoice;
+}) {
+  const selectTarget = useSelectProjectTarget();
+  const target = linkFor ?? selectTarget;
+
+  return (
+    <>
+      <SearchField label="Search projects" query={query} onSearch={onSearch} className="w-full" />
+
+      {pinned && (
+        <div className="hover:bg-accent dark:hover:bg-accent/50 relative flex min-h-9 items-center gap-2.5 rounded-md px-2 py-1.5">
+          <span className="bg-muted text-foreground flex size-6 shrink-0 items-center justify-center rounded-md">
+            <pinned.icon aria-hidden className="size-3.5" />
+          </span>
+          <span className="min-w-0">
+            <Link
+              {...target(pinned.id)}
+              onClick={onChoose}
+              className="text-foreground block truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+            >
+              {pinned.name}
+            </Link>
+            <span className="text-muted-foreground block truncate text-xs">{pinned.beneath}</span>
+          </span>
+        </div>
+      )}
+
+      {projects.length === 0 ? (
+        <p className="text-muted-foreground py-6 text-center">
+          {searched ? `No projects match “${searched}”.` : "No projects yet."}
+        </p>
+      ) : (
+        <ul aria-label="Projects" className="flex flex-col gap-0.5">
+          {projects.map((project) => {
+            // The local machine and a preview pattern name no host; the ID
+            // always tells two projects apart.
+            const beneath = primaryHost(project.origins) ?? project.id;
+            return (
+              // The name is the link, stretched over the row (`after:inset-0`),
+              // so the whole row is the target while the link is still named
+              // by the project alone. The focus ring is drawn on that
+              // stretch, around the row.
+              <li
+                key={project.id}
+                className="hover:bg-accent dark:hover:bg-accent/50 relative flex min-h-9 items-center gap-2.5 rounded-md px-2 py-1.5"
+              >
+                <ProjectMark projectId={project.id} className="size-6" />
+                <span className="min-w-0">
+                  <Link
+                    {...target(project.id)}
+                    onClick={onChoose}
+                    className="text-foreground block truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+                  >
+                    {project.name}
+                  </Link>
+                  <span className="text-muted-foreground block truncate text-xs">{beneath}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <LoadMore paging={paging} />
+
+      <NewProjectSheet>
+        {/* On the rows' grid: their 8px inset, and the plus centred in the
+            24px column the marks take. `px-2!`: `Button`'s
+            `has-[>svg]:px-3` out-specifies a plain `px-2`. */}
+        <Button variant="ghost" className="justify-start gap-2.5 px-2!">
+          <Plus aria-hidden className="mx-1" />
+          New project
+        </Button>
+      </NewProjectSheet>
+    </>
   );
 }

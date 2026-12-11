@@ -266,6 +266,26 @@ the sidebar.
 > D36's kept selection, D38's pill on Projects and `/settings` and D42's
 > `All projects` for the root.
 
+> **Amendment (2026-12-10, design decision D93):** home, the logo, is the
+> selected project's Overview. `/` opened without a selection gets the only
+> project; else the platform project for someone who may act on it
+> (`readPlatformAccess`); else the one opened last on this browser, else the
+> first listed (`resolveLandingProjectScope`); only a person with none lands on Projects.
+> The root's screens no longer hold the root: Projects, `/account` and
+> `/settings` keep the selection, so the `_authed` guard sets nothing on
+> them, and Projects keeps the list it was opened from. The bar has no root crumb. The pill's
+> `All projects` opens `ProjectsDialog` over the screen in place of
+> navigating to Projects. The root's list has no Projects row and shows only
+> while the platform project is selected, with its Overview as home; headings
+> that led back to Projects lead to `/`. `/account` shows the Settings list
+> with Profile as its first row (`useAccountSettingsListItems`); the account
+> menu is the one way in. On `/account` and `/settings` the bar shows
+> `Account settings` in place of the project pill, and the list's heading
+> reads the same, leading back to the project the URL still names. `/project`
+> lists Project settings for the platform project too, and `ProjectsDialog`
+> holds the platform above the projects. This replaces D44's root selection and crumb and
+> D42's Projects row and Overview exclusion.
+
 > **Amendment (2026-11-10, design decision D35):** `/` is a screen again, the
 > project's Overview, declaring `scope: "project"` and the portal list's first
 > entry. The `_authed` guard sends it to Projects without `?next=` when no

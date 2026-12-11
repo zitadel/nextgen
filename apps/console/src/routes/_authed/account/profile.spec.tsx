@@ -113,17 +113,27 @@ describe("profile", () => {
     expect(email).toHaveAttribute("placeholder", "No email address");
   });
 
-  it("is the account's, apart from the root Settings (D42)", async () => {
+  it("heads a list of its own, with Settings' pages and no Projects (D93)", async () => {
     server.use(http.get(ME_URL, () => HttpResponse.json(me())));
     await renderAt("/account");
     await screen.findByRole("heading", { name: "Profile" });
 
-    // Drawn with the account list, no row marked: the account menu opens it,
-    // as Vercel's account settings open from the avatar.
-    const nav = screen.getByRole("navigation", { name: "Account" });
-    expect(within(nav).queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { current: "page" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Settings" })).not.toBeInTheDocument();
+    // The account menu opens it, as Vercel's account settings open from the
+    // avatar. Its list is the account's: Profile, marked, under a heading
+    // that leads back to the project, and no row for Projects.
+    const nav = screen.getByRole("navigation", { name: "Settings" });
+    expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute(
+      "data-active",
+      "true",
+    );
+    expect(
+      await within(nav).findByRole("link", { name: /^Account settings: back to / }),
+    ).toBeInTheDocument();
+    // The bar names the account, and offers no project to switch.
+    expect(screen.getAllByText("Account settings")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /^Switch project/ })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
   });
 
   it("offers the name the schema designates for display, and saves it", async () => {
