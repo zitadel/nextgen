@@ -40,6 +40,22 @@ browser. Three reasons, none of which a host can change:
 So styling is free: a card proves nothing. The one rule for a card is that
 its link must be the URL the server issued.
 
+**RECOMMENDED.** Zitadel owns the API, not the UI. What Zitadel ships for
+customers is the contract a UI needs: the operations, the login step
+payloads, the structured tool results, the words that must be right, and
+the enforcement behind them. Every pixel a customer's user sees is the
+customer's: their cards, their login steps, their pages. The only UI
+Zitadel owns is its own application, the console, and its own MCP
+server's cards, built on that same contract the way a customer would.
+Anything else Zitadel publishes as UI (a card, a component) is a
+reference, not the product. How far that goes is open (section 7).
+
+The words are part of the API, not of a card. The server writes the
+sentences a person must read correctly (what an approval does, why the
+person in the chat cannot approve, that a decision lapsed) and returns
+them beside the typed facts, so a customer's own card cannot get them
+wrong by drifting from a package release.
+
 **LOCKED.** Zitadel stays special for:
 
 1. **Zitadel's own operations that change a customer project's origins,
@@ -59,9 +75,9 @@ its link must be the URL the server issued.
 
 | Surface | Who builds it | Who sees it | What it may do |
 |---|---|---|---|
-| Card in a chat host (MCP Apps view) | Zitadel (its MCP server), the customer (their MCP server, from our default) | The person in the chat | Read, explain, link out |
+| Card in a chat host (MCP Apps view) | The customer (their MCP server); Zitadel for its own MCP server | The person in the chat | Read, explain, link out |
 | Step in the login (consent, approval) | The customer (their login, on their issuer); Zitadel for the platform issuer | The person being asked | Say yes or no, with a user-verifying passkey |
-| Page in the application (inbox, connected agents) | The customer, on the API and `@zitadel/components` | Approvers, users managing their agents | Read, start a login step |
+| Page in the application (inbox, connected agents) | The customer, on the API; Zitadel for the console | Approvers, users managing their agents | Read, start a login step |
 | Elicitation (URL mode) | The host, from the server's request | The person in the chat | Open the login step's URL |
 | Notification (email, destination) | Zitadel, the customer | Approvers who are not in the chat | Link to the login step |
 
@@ -87,10 +103,14 @@ sets project text as text, never as HTML.
 
 These stay in Go.
 
-### Shipped to customers in `@zitadel/sdk-resource/mcp`
+### On a customer's MCP server
 
-- **Approval status** (exists as `ui://zitadel/approval`, renamed, see
-  section 7). Shows a pending decision in plain words, the rule and
+`@zitadel/sdk-resource/mcp` gives a customer's server the data for these
+cards (section 7); the cards themselves are the customer's. The MVP
+branch ships one as a view in the package today; section 7 asks whether
+it stays there.
+
+- **Approval status** (exists as `ui://zitadel/approval`). Shows a pending decision in plain words, the rule and
   `given`/`required`, who may approve, and a button that opens the
   approval URL. Follows the status and tells the host when it is granted.
   It says so when the person in the chat may not approve (`apv.self`) and
@@ -277,23 +297,36 @@ closes, at most 25 seconds, and the server does not send the link again.
 
 ## 7. Packaging
 
-**RECOMMENDED.**
+**RECOMMENDED.** `@zitadel/sdk-resource/mcp` is headless. It gives a
+customer's MCP server what a card needs and no card:
 
-- `@zitadel/sdk-resource/mcp` splits into a headless part and a default
-  view. Headless: `structuredContent.approval`, the app-only status tool,
-  `readDecision`. Default view: the cards in section 3, as one built HTML
-  file per card. A customer rethemes the default (host style variables
-  for structure, the project's accent on the primary button and badges)
-  or replaces it. Keeping a default means fixes and wording (`apv.self`,
-  a lapsed decision) ship as package releases.
-- The cards share design tokens and wording with `@zitadel/components`,
-  not its runtime: Lit, liquidjs and dompurify do not belong in a one-file
-  view.
-- The view URIs lose Zitadel's name on a customer's server:
-  `ui://<server>/approval` and so on, with `<server>` set by the customer.
-  The app-only status tool follows the same naming.
-- Zitadel's MCP server embeds the same built approval HTML with
-  `go:embed` instead of running the package.
+- `structuredContent.approval` on a pending result: the ids, the status,
+  the typed facts, `retry_after`, and the server-written sentences
+  (section 1), with a stable key for each so a customer can translate or
+  restyle the text;
+- the app-only status tool, named by the customer, and `readDecision`;
+- a JSON Schema for each structured result, so a customer's card is
+  checked against the contract rather than against our HTML.
+
+Zitadel's own MCP server builds its cards on the same results.
+
+**OPEN: does Zitadel publish UI for customers at all, and in what form?**
+The same question applies to the login steps (`@zitadel/components`,
+`<zitadel-login>`), so it should be answered once for both.
+
+| Option | What we publish | For | Against |
+|---|---|---|---|
+| A. Contract only | API, headless SDK, schemas, server-written text | Clear line: we own correctness, customers own the look. Nothing of ours to retheme or fork. | Every customer builds every card and step before their first approval works. Slower time to a working demo. |
+| B. Contract plus reference | A, plus reference cards and steps as source in the docs and `demo-shop`, copied into the customer's code | Fast start without a dependency. The reference shows the contract in use. | Copied code does not get fixes; the server-written text limits what can drift. |
+| C. Contract plus default package | A, plus a themable default view package (what the MVP branch has) | Works out of the box; fixes ship as releases. | We own UI in every customer's product, and its look and its bugs. Theming becomes an API we must keep. |
+
+B fits "we own the API, not the UI" best while keeping time to a working
+login short: the reference is documentation that happens to run. If B,
+the MVP branch's approval view moves from the package to `demo-shop`.
+Whatever is published shares design tokens and wording with
+`@zitadel/components`, not its runtime: Lit, liquidjs and dompurify do
+not belong in a one-file view. View URIs on a customer's server carry the
+customer's name, not Zitadel's.
 
 ## 8. Changes this needs
 
@@ -311,10 +344,10 @@ closes, at most 25 seconds, and the server does not send the link again.
   customer's product comes later".
 - §4, MCP: a pending result carries `retry_after`; the held retry.
 - §8: `ZitadelApprovalPending.url` is on the application's origin and its
-  tool result carries `retry_after`; `./mcp` splits into headless and
-  default view.
-- §11: renamed, replaceable views; Zitadel's server embeds the same
-  approval view.
+  tool result carries `retry_after`, the typed facts and the
+  server-written text; `./mcp` is headless, with a schema per result.
+- §11: the approval view is the customer's (or a reference, section 7),
+  not part of the SDK.
 - "Not in the MVP": remove "approval inside the customer's product".
 
 ### To ADRs
@@ -378,4 +411,8 @@ not ask for secrets, and a view cannot run a passkey for the issuer.
   customer API's decisions.
 - A2UI next to MCP Apps for native rendering in Gemini, or wait for the
   MCP Apps working group's interop work.
-- The default `<server>` name in view URIs.
+- Whether Zitadel publishes UI for customers at all (section 7), decided
+  once for MCP cards and login steps.
+- Which sentences the server writes and returns (section 1), and how a
+  customer translates them: keys only, or keys plus a default text per
+  locale.
