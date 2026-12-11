@@ -396,14 +396,21 @@ func publishPasswordPasskeyFlow(t *testing.T, project *domain.Project) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
+	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: passwordPasskeyFlow(t)})
+	require.NoError(t, err)
+	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
+}
+
+// passwordPasskeyFlow reads the login flow of the password-passkey preset, on
+// the default user schema.
+func passwordPasskeyFlow(t *testing.T) api.FlowDefinition {
+	t.Helper()
 	raw, err := os.ReadFile("../../../../../packages/config/defaults/presets/password-passkey/login.json")
 	require.NoError(t, err)
 	var flow api.FlowDefinition
 	require.NoError(t, flow.UnmarshalJSON(raw))
 	flow.UserSchema = defaultSchemaURL()
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: flow})
-	require.NoError(t, err)
-	require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
+	return flow
 }
 
 // policyDenials lists the project's policy.evaluate.denied events.

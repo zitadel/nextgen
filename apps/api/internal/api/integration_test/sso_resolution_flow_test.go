@@ -5,7 +5,6 @@ package integration_test
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 
@@ -300,24 +299,28 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 		// target is the step sso_authenticated goes to.
 		target       string
 		userVerified bool
+		// noIdentifier takes the fields off the first step.
+		noIdentifier bool
 	}{
 		"a passkey enrolled with user verification completes":     {target: "passkey", userVerified: true},
 		"a passkey enrolled without user verification is refused": {target: "passkey"},
 		// The render that resolves the sign-in is the refused action. The
 		// step asks for the identifier, so the flow goes on with a new attempt.
 		"a sign-in that targets the last step is refused on the render": {target: "done"},
+		// The step keeps the user and the attempt, and the next render does
+		// not try the handoff again.
+		"a refusal on a render without an identifier field is recorded once": {target: "done", noIdentifier: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
 			publishMFAEnabled(t, f.project)
 			// The preset's login flow, with the provider on its first step.
-			raw, err := os.ReadFile("../../../../../packages/config/defaults/presets/password-passkey/login.json")
-			require.NoError(t, err)
-			var def api.FlowDefinition
-			require.NoError(t, def.UnmarshalJSON(raw))
+			def := passwordPasskeyFlow(t)
 			def.Name = "sso-login"
-			def.UserSchema = defaultSchemaURL()
 			def.Steps[0].SSOProviders = []string{"google"}
+			if tc.noIdentifier {
+				def.Steps[0].Fields = nil
+			}
 			def.Steps[0].Transitions.Value["sso_authenticated"] = api.FlowDefinitionStepTransitionsItem{Target: api.NewOptString(tc.target)}
 			published, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: f.projectID(), FlowDefinition: def})
 			require.NoError(t, err)
@@ -364,6 +367,14 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 				assert.Equal(t, userID, *recorded[0].UserID)
 			}
 
+			if tc.noIdentifier {
+				requireRefused(t, resolved.Response, 1)
+				again := f.getStep(t, flow)
+				require.IsType(t, &api.FlowResponseHeaders{}, again, helpers.MustMarshal(t, again))
+				assert.False(t, again.(*api.FlowResponseHeaders).Response.HandoffToken.Set)
+				assert.Len(t, policyDenials(t, f.project.ID), 1)
+				return
+			}
 			if tc.target == "done" {
 				assert.Equal(t, "identifier", resolved.Response.Step.Name)
 				requireRefused(t, resolved.Response, 1)
