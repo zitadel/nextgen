@@ -6,14 +6,23 @@ import { compare, inSync } from "../lib/compare.ts";
 import { resolveTarget, type Target, type Workspace } from "../lib/environments.ts";
 import { CliError } from "../lib/errors.ts";
 import { readFiles } from "../lib/files.ts";
-import { type LoginConfigApi, readLive } from "../lib/live.ts";
+import { type LoginConfigApi, type ProjectInfo, readLive } from "../lib/live.ts";
 import { type Resource, variablesIn } from "../lib/resources.ts";
 import { validate } from "./validate.ts";
 
 /** One thing `doctor` looked at. */
 type Check = Readonly<{
   /** Stable, for a caller that reads `--json`. */
-  id: "map" | "files" | "secrets_ignored" | "credential" | "connection" | "variables" | "in_sync";
+  id:
+    | "map"
+    | "files"
+    | "secrets_ignored"
+    | "credential"
+    | "server"
+    | "project"
+    | "connection"
+    | "variables"
+    | "in_sync";
   /** The environment the check is about, or `null` for the repository. */
   environment: string | null;
   status: "ok" | "warn" | "fail";
@@ -23,9 +32,26 @@ type Check = Readonly<{
   details?: readonly string[];
 }>;
 
+/** Where one environment points, as far as `doctor` could find out. */
+type EnvironmentSummary = Readonly<{
+  /** `null` without a map file. */
+  name: string | null;
+  url?: string;
+  project_id?: string;
+  project_name?: string;
+  /** Whether the server runs on this machine. */
+  local?: boolean;
+  claim?: ProjectInfo["claim"]["status"];
+  /** When an unclaimed project stops. */
+  claim_window_ends_at?: string;
+  /** Whether the project serves only loopback origins such as localhost. */
+  development?: boolean;
+}>;
+
 export type DoctorResult = Readonly<{
   /** Whether no check failed. A warning does not make it unhealthy. */
   healthy: boolean;
+  environments: readonly EnvironmentSummary[];
   checks: readonly Check[];
 }>;
 
@@ -37,7 +63,70 @@ export type DoctorOptions = Readonly<{
   connect: (target: Target) => LoginConfigApi;
   /** An error as a message and what to do about it. */
   explain: (error: unknown) => { message: string; hint?: string; details: readonly string[] };
+  /** The time a claim window is measured from; now, outside a test. */
+  now?: Date;
 }>;
+
+/** An unclaimed project this close to stopping is a warning. */
+const CLAIM_WARNING_DAYS = 3;
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Whether a URL or an origin pattern names this machine. */
+function isLoopback(url: string): boolean {
+  const host = /^[a-z][a-z0-9+.-]*:\/\/(\[[^\]]*\]|[^/:]*)/i.exec(url)?.[1]?.toLowerCase();
+  return (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "[::1]" ||
+    (host?.endsWith(".localhost") ?? false)
+  );
+}
+
+function day(timestamp: string): string {
+  return timestamp.slice(0, 10);
+}
+
+/** What the project's claim means for someone about to work on it. */
+function checkProject(
+  project: ProjectInfo,
+  target: Target,
+  environment: string | null,
+  now: Date,
+): Check {
+  const base = { id: "project", environment } as const;
+  const named = `"${project.name}" (${target.projectId})`;
+  const development =
+    project.origins.length > 0 && project.origins.every(({ pattern }) => isLoopback(pattern))
+      ? " It serves only loopback origins: a development project."
+      : "";
+  const { status, window_ends_at: ends, deletes_at: deletes } = project.claim;
+  if (status === "stopped") {
+    return {
+      ...base,
+      status: "fail",
+      message: `${named} is stopped: nobody claimed it${ends ? ` by ${day(ends)}` : ""}${deletes ? `, and it is deleted on ${day(deletes)}` : ""}.`,
+    };
+  }
+  if (status === "claimed") {
+    return { ...base, status: "ok", message: `${named} is claimed.${development}` };
+  }
+  if (!ends) {
+    return { ...base, status: "ok", message: `${named} is not claimed.${development}` };
+  }
+  const left = Math.ceil((Date.parse(ends) - now.getTime()) / DAY);
+  return left <= CLAIM_WARNING_DAYS
+    ? {
+        ...base,
+        status: "warn",
+        message: `${named} is not claimed and stops ${left <= 0 ? "today" : `in ${left} day${left === 1 ? "" : "s"}`}, on ${day(ends)}.${development}`,
+        hint: "Hand a person the project's claim link (createProjectClaim) before then.",
+      }
+    : {
+        ...base,
+        status: "ok",
+        message: `${named} is not claimed; it stops on ${day(ends)} unless a person claims it.${development}`,
+      };
+}
 
 /** Whether git ignores `file`; `undefined` when git cannot say. */
 function ignoredByGit(root: string, file: string): Promise<boolean | undefined> {
@@ -115,19 +204,37 @@ async function checkEnvironment(
   options: DoctorOptions,
   environment: string | undefined,
   files: readonly Resource[],
-): Promise<Check[]> {
+): Promise<{ summary: EnvironmentSummary; checks: Check[] }> {
   const name = environment ?? null;
   const checks: Check[] = [];
+  const mapped =
+    environment === undefined ? undefined : options.workspace.environments[environment];
+  let summary: EnvironmentSummary = {
+    name,
+    ...(mapped?.url ? { url: mapped.url, local: isLoopback(mapped.url) } : {}),
+    ...(mapped?.project_id ? { project_id: mapped.project_id } : {}),
+  };
 
   let target: Target;
   try {
     target = resolveTarget(options.workspace, environment, options.variables);
   } catch (error) {
     const { message, hint } = options.explain(error);
-    return [
-      { id: "credential", environment: name, status: "fail", message, ...(hint ? { hint } : {}) },
-    ];
+    checks.push({
+      id: "credential",
+      environment: name,
+      status: "fail",
+      message,
+      ...(hint ? { hint } : {}),
+    });
+    return { summary, checks };
   }
+  summary = {
+    ...summary,
+    url: target.url,
+    local: isLoopback(target.url),
+    project_id: target.projectId,
+  };
   checks.push({
     id: "credential",
     environment: name,
@@ -136,6 +243,55 @@ async function checkEnvironment(
   });
 
   const api = options.connect(target);
+  try {
+    await api.ready();
+  } catch (error) {
+    const { message, hint } = options.explain(error);
+    checks.push({
+      id: "server",
+      environment: name,
+      status: "fail",
+      message: `${target.url} is not up: ${message}`,
+      ...(hint ? { hint } : {}),
+    });
+    return { summary, checks };
+  }
+  checks.push({
+    id: "server",
+    environment: name,
+    status: "ok",
+    message: `${target.url} is up${summary.local ? ", on this machine" : ""}.`,
+  });
+
+  let project: ProjectInfo;
+  try {
+    project = await api.getProject();
+  } catch (error) {
+    const { message, hint } = options.explain(error);
+    checks.push({
+      id: "project",
+      environment: name,
+      status: "fail",
+      message: `${target.projectId} could not be read with its secret: ${message}`,
+      ...(hint ? { hint } : {}),
+    });
+    return { summary, checks };
+  }
+  const claim = checkProject(project, target, name, options.now ?? new Date());
+  checks.push(claim);
+  summary = {
+    ...summary,
+    project_name: project.name,
+    claim: project.claim.status,
+    ...(project.claim.status === "unclaimed" && project.claim.window_ends_at
+      ? { claim_window_ends_at: project.claim.window_ends_at }
+      : {}),
+    development:
+      project.origins.length > 0 && project.origins.every(({ pattern }) => isLoopback(pattern)),
+  };
+  // A stopped project answers nothing but the read above.
+  if (claim.status === "fail") return { summary, checks };
+
   let live: Awaited<ReturnType<typeof readLive>>;
   try {
     live = await readLive(api);
@@ -145,19 +301,19 @@ async function checkEnvironment(
       id: "connection",
       environment: name,
       status: "fail",
-      message: `${target.url} did not answer for ${target.projectId}: ${message}`,
+      message: `The login config of ${target.projectId} could not be read: ${message}`,
       ...(hint ? { hint } : {}),
       ...(details.length > 0 ? { details } : {}),
     });
-    return checks;
+    return { summary, checks };
   }
   checks.push({
     id: "connection",
     environment: name,
     status: "ok",
-    message: `${target.url} answers; version ${live.version} is live with ${live.resources.length + live.unreadable.length} resources.`,
+    message: `Version ${live.version} is live with ${live.resources.length + live.unreadable.length} resources.`,
   });
-  if (files.length === 0) return checks;
+  if (files.length === 0) return { summary, checks };
 
   const referenced = variablesIn(files);
   if (referenced.length > 0) {
@@ -211,14 +367,14 @@ async function checkEnvironment(
           hint: `Run \`zitadel diff${environment ? ` --env ${environment}` : ""}\` to see what an apply would change.`,
         },
   );
-  return checks;
+  return { summary, checks };
 }
 
 /**
  * Looks at everything a command depends on and says what is wrong, all at
  * once: the map file, the config files, and for each environment its secret,
- * its server, the variables the files reference and whether it holds what the
- * files hold. Reads only; changes nothing, here or on a project.
+ * whether its server is up, the project's claim, the variables the files
+ * reference and whether it holds what the files hold. Reads only; changes nothing, here or on a project.
  */
 export async function doctor(options: DoctorOptions): Promise<DoctorResult> {
   const { workspace } = options;
@@ -255,9 +411,16 @@ export async function doctor(options: DoctorOptions): Promise<DoctorResult> {
       : names.length > 0
         ? names
         : [undefined];
+  const summaries: EnvironmentSummary[] = [];
   for (const environment of environments) {
-    checks.push(...(await checkEnvironment(options, environment, files.resources)));
+    const result = await checkEnvironment(options, environment, files.resources);
+    summaries.push(result.summary);
+    checks.push(...result.checks);
   }
 
-  return { healthy: checks.every(({ status }) => status !== "fail"), checks };
+  return {
+    healthy: checks.every(({ status }) => status !== "fail"),
+    environments: summaries,
+    checks,
+  };
 }

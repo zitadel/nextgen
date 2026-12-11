@@ -116,13 +116,26 @@ One file, the same on every branch, as `.firebaserc` is for Firebase:
 | `zitadel diff --env <name>` | Shows what differs between the files and the project. |
 | `zitadel apply --env <name>` | Makes the project's login config equal to the files, after showing the difference. |
 | `zitadel validate` | Checks the files locally with `@zitadel/config`, without a server. |
-| `zitadel doctor` | Checks the whole setup at once and changes nothing: the map file, the files, and for every environment its secret, its server, the variables the files reference and whether it holds what the files hold. |
+| `zitadel doctor` | Checks the whole setup at once and changes nothing: the map file, the files, and for every environment its secret, whether its server is up, the project and its claim, the variables the files reference and whether it holds what the files hold. |
 
 `doctor` is there because the other commands report one problem at a time,
 and only when they fail: a secret that is not set, a server that does not
 answer, a variable a project lacks. A developer or an agent reads the whole
 state in one run before changing anything. It repairs nothing: what `main`'s
 `doctor --fix` repaired (scaffolded files, a local secret) no longer exists.
+
+It starts with where each environment points, and checks each in an order
+that names the cause:
+
+| Check | What it says |
+| --- | --- |
+| The overview | Each environment's project and server, and whether that server runs on this machine. |
+| `server` | Whether the server is up, asked without a credential, so a server that is down is told apart from a secret it refuses. |
+| `project` | The project's name and its claim: claimed, unclaimed with the day it stops, or stopped. An unclaimed project within three days of stopping is a warning, a stopped one a failure. A project that serves only loopback origins is named a development project. |
+| `connection`, `variables`, `in_sync` | The live version, the variables a project lacks, and whether it differs from the files. |
+
+Nothing else tells a developer that an unclaimed project is about to stop:
+every other command works until the day it does not.
 
 - `--json` keeps the one-envelope contract of ADR 004.
 - Anyone can run it: the agent, a developer, the app's build step, a pipeline.
@@ -209,7 +222,7 @@ offers no form.
 | `project`, `origin`, `variable`, `application`, `settings`, `invitation`, `personal-access-token` | MCP tools | MCP tools |
 | Resource commands (ADR 064) and `api` | MCP tools | MCP tools |
 | `auth-method` | Agent changes the login config | Agent edits the files |
-| `doctor` | Gone | `doctor`, read-only: files, secrets, servers, variables and drift per environment. No `--fix`, no package version checks |
+| `doctor` | Gone | `doctor`, read-only: where each environment points, then files, secrets, servers, claims, variables and drift per environment. No `--fix`, no package version checks |
 | `policy test` | Gone | Open, see below |
 | `login`, `logout` | Gone | Not in the first version; the project secret comes from the environment |
 

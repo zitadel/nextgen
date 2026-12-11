@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { ApiError } from "@zitadel/api/runtime/fetch";
 
-import type { ApplyBody, LoginConfigApi } from "../src/lib/live.ts";
+import type { ApplyBody, LoginConfigApi, ProjectInfo } from "../src/lib/live.ts";
 import {
   type Document,
   handleOf,
@@ -65,6 +65,12 @@ export class FakeProject implements LoginConfigApi {
   readonly variables = new Set<string>();
   /** Every apply that reached the project, in order. */
   readonly applied: ApplyBody[] = [];
+  /** What `getProject` answers. */
+  name = "Shop";
+  origins: { pattern: string }[] = [{ pattern: "https://shop.example.com" }];
+  claim: ProjectInfo["claim"] = { status: "claimed" };
+  /** Whether the server answers at all. */
+  up = true;
 
   constructor(initial: readonly { kind: Kind; document: Document }[] = []) {
     for (const { kind, document } of initial) this.#store(kind, document);
@@ -115,6 +121,14 @@ export class FakeProject implements LoginConfigApi {
         revision_id: revision,
       })),
     };
+  }
+
+  async ready(): Promise<void> {
+    if (!this.up) throw new Error("fetch failed");
+  }
+
+  async getProject(): Promise<ProjectInfo> {
+    return { name: this.name, origins: this.origins, claim: this.claim };
   }
 
   async listVariables() {

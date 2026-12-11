@@ -27,7 +27,24 @@ export type LoginConfigApi = {
    * primary origins has `primary`; a secret's value is never returned.
    */
   listVariables(): Promise<Readonly<Record<string, { primary?: unknown } | undefined>>>;
+  /** `getReady`: resolves when the server is up and ready. Needs no credential. */
+  ready(): Promise<void>;
+  /** `getProject`: the project's name, the origins it serves and its claim. */
+  getProject(): Promise<ProjectInfo>;
 };
+
+/** What `getProject` says that `doctor` reads. */
+export type ProjectInfo = Readonly<{
+  name: string;
+  origins: readonly { pattern: string }[];
+  claim: {
+    status: "unclaimed" | "claimed" | "stopped";
+    /** When an unclaimed project stops. */
+    window_ends_at?: string;
+    /** When a project nobody claimed is deleted. */
+    deletes_at?: string;
+  };
+}>;
 
 export type ApplyBody = {
   expected_version: string;
