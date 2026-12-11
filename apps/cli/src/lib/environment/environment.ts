@@ -181,7 +181,7 @@ export class Environment {
   /**
    * Whether a value is usable as an environment name: the rule the
    * `.env.<name>.local` paths require, so a name `--env` resolves can also be
-   * bound by `env add`.
+   * bound by its `.env.<name>.local`.
    *
    * @param value - The name to check.
    * @returns `true` when it can be used in a path.
@@ -213,7 +213,7 @@ export class Environment {
 
   /**
    * Publishes `.zitadel/` to a project nothing has been deployed to, the way
-   * `deploy` does. Temporary: `project create` and `env add` offer it until a project
+   * `deploy` does. Temporary: `project create` offers it until a project
    * is created with its first release.
    *
    * @param input - The project, the directory and how the run reports.

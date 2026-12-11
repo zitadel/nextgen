@@ -122,35 +122,22 @@ properties:
   # Calls to action
   snippet:
     type: string
-    values: [all, start, setup, dev, dry_run, deploy, skills]
+    values: [all, start, project_create, dry_run, deploy, skills]
     description: >-
       What a copy button copied, never its text: the CLI command it runs
-      (`start`, `setup`, `dry_run` for `deploy --dry-run`, `deploy`), `dev` for
-      the app's dev server,
+      (`start`, `project_create`, `dry_run` for `deploy --dry-run`, `deploy`),
       `skills` for the coding agents' skills, or `all` for the website's whole
       block of commands.
 
   # Journeys and actions
   flow:
     type: string
-    values: [onboarding, oidc_provider_setup]
+    values: [oidc_provider_setup]
     description: The journey an event belongs to.
   step:
     type: string
-    values:
-      - initial_checks
-      - framework_selection
-      - server_selection
-      - dev_port_selection
-      - use_case_selection
-      - preset_selection
-      - provider_selection
-      - application_setup
+    values: [provider_selection]
     description: A journey's step, on the events of a flow.
-  setup_stage:
-    type: string
-    values: [framework_resolved, project_created, files_patched, dependencies_installed]
-    description: The furthest stage `setup` reached, on its completed and failed events.
   action:
     type: string
     values: [create, update, delete, deactivate, enable, disable, test, deploy, redeploy, rollback]
@@ -175,8 +162,10 @@ properties:
       What the action acted on, a name from this list and never one a person gave it.
   entry_point:
     type: string
-    values: [onboarding, standalone]
-    description: Whether an authentication change ran inside onboarding or on its own.
+    values: [standalone]
+    description: >-
+      Where an authentication change ran: `standalone`, its own command. Kept for
+      the reports that split by it.
   method:
     type: string
     values: [password, passkey, sso]
@@ -187,13 +176,6 @@ properties:
   provider_type:
     type: string
     description: The kind of identity provider, never its name, issuer URL or client id.
-  provider_types:
-    type: list
-    description: The kinds of identity providers chosen during onboarding; empty when none.
-  server_type:
-    type: string
-    values: [local, remote]
-    description: The server chosen during onboarding.
   test_mode:
     type: string
     values: [static, live]
@@ -380,50 +362,21 @@ properties:
     description: A readable label for the install profile, built from the host agent or platform and the install id.
 
   # CLI command dimensions
-  framework:
-    type: string
-    description: The framework `setup` set up.
-  renderer:
-    type: string
-    description: The UI renderer `setup` used.
-  scaffolded_skeleton:
-    type: boolean
-    description: Whether `setup` created the app's skeleton.
-  skip_install:
-    type: boolean
-    description: Whether `setup` skipped installing dependencies.
-  dev_port_explicit:
-    type: boolean
-    description: Whether `setup` was given a dev port.
   preset:
     type: string
     description: >-
-      A fixed choice the command settled: setup's authentication preset, or
-      `application create`'s client kind (`web`, `spa` or `native`).
+      A fixed choice the command settled: `application create`'s client kind
+      (`web`, `spa` or `native`).
   is_oauth_enabled_now:
     type: boolean
     description: >-
       Whether `application create` turned the local OAuth authorization server
       on in project config on this run (takes effect on deploy).
-  use_case:
-    type: string
-    description: The use case chosen.
   sso:
     type: string
     description: >-
       An `IDP_PROVIDERS` slug, `custom` for a developer-described connection
       (never its slug), `none` or `multiple`.
-  password_policy:
-    type: string
-    description: >-
-      `set` when `setup` put a minimum length into the password policy, else
-      `empty`. Never the value.
-  files_written_count:
-    type: number
-    description: How many files `setup` wrote.
-  package_manager:
-    type: string
-    description: The package manager `setup` installed dependencies with.
   design:
     type: string
     description: The `BRANDING_DESIGNS` value `branding eject` ejected.
@@ -587,29 +540,29 @@ components:
         properties: [role, invitation_journey_id]
       flow_started:
         status: emitted
-        trigger: Onboarding begins, before its initial checks; or identity provider setup begins.
+        trigger: Identity provider setup (`auth-method sso enable`) begins.
         destinations: [mixpanel]
         properties: [flow, entry_point, provider_type]
       viewed_step:
         status: emitted
-        trigger: A setup prompt is shown.
+        trigger: A prompt of identity provider setup is shown.
         destinations: [mixpanel]
         properties: [flow, step]
       step_completed:
         status: emitted
-        trigger: A setup choice is confirmed, or resolved from the options given.
+        trigger: An identity provider setup choice is confirmed, or resolved from the options given.
         destinations: [mixpanel]
-        properties: [flow, step, framework, server_type, use_case, preset, provider_types]
+        properties: [flow, step, provider_type]
       flow_completed:
         status: emitted
-        trigger: A new application's setup succeeds; or an identity provider and its credentials are saved.
+        trigger: An identity provider and its credentials are saved.
         destinations: [mixpanel]
-        properties: [flow, duration_ms, framework, server_type, use_case, preset, provider_types, entry_point, provider_type]
+        properties: [flow, duration_ms, entry_point, provider_type]
       flow_failed:
         status: emitted
-        trigger: Setup fails; or identity provider setup fails.
+        trigger: Identity provider setup fails.
         destinations: [mixpanel]
-        properties: [flow, step, duration_ms, reason, framework, server_type, use_case, preset, provider_types, entry_point, provider_type]
+        properties: [flow, step, duration_ms, reason, entry_point, provider_type]
       action_completed:
         status: planned
         plan: "#2200"
@@ -671,7 +624,7 @@ components:
       copied_command:
         status: emitted
         trigger: >-
-          The setup command on the Projects page is on the clipboard; only the
+          The `project create` command on the Projects page is on the clipboard; only the
           cloud build sends it, like the page views.
         destinations: [vercel]
         properties: [page, snippet]

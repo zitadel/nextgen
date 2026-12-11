@@ -2,9 +2,9 @@ import { track } from "@vercel/analytics";
 
 import {
   deployCommand,
-  devCommand,
   dryRunCommand,
-  setupCommand,
+  firstDeployCommand,
+  projectCreateCommand,
   skillsCommand,
   startCommand,
 } from "./commands";
@@ -20,14 +20,14 @@ import {
 export type Placement = "hero" | "showcase" | "footer";
 
 /** What a copy button copied, never its text: `all` is the hero's whole block. */
-export type Snippet = "all" | "start" | "setup" | "dev" | "dry_run" | "deploy" | "skills";
+export type Snippet = "all" | "start" | "project_create" | "dry_run" | "deploy" | "skills";
 
 const SNIPPETS = new Map<string, Snippet>([
   [startCommand, "start"],
-  [setupCommand, "setup"],
-  [devCommand, "dev"],
+  [projectCreateCommand, "project_create"],
   [dryRunCommand, "dry_run"],
   [deployCommand, "deploy"],
+  [firstDeployCommand, "deploy"],
   [skillsCommand, "skills"],
 ]);
 

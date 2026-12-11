@@ -4,7 +4,7 @@ description: The rules Zitadel checks before an operation runs, what applies wit
 ---
 
 A policy holds the rules Zitadel checks before an operation runs. A project has
-at most one policy of each name. `zitadel setup` writes two:
+at most one policy of each name. `project create` writes two:
 
 - The password policy, `password`, checked whenever a password is set.
   It decides how long a new password must be.
@@ -15,14 +15,14 @@ at most one policy of each name. `zitadel setup` writes two:
 A policy is a file in your repository, `.zitadel/policies/<policy>.json`,
 like your schemas and flows ([Configuration as code](/docs/concepts/repo-config)).
 
-A third policy is one that `setup` does not write: `client_admission`
+A third policy is one that `project create` does not write: `client_admission`
 names the hosts whose OAuth clients an authorization server admits without
 registration, by their client ID metadata document. No project's own issuer
 admits such clients yet, so the file changes nothing in your project. On a
 server you run yourself, its setting `oauth.client_document_hosts` writes this
 policy for the server's own API and MCP endpoint.
 
-Two more policies are ones that `setup` does not write. `authentication` sets
+Two more policies are ones that `project create` does not write. `authentication` sets
 what a session has to prove, with the setting `mfa_enabled`.
 `factor_enrollment` sets how a user enrolls an authentication method, with the
 settings `first_enrollment` and `factor_enrollment_link_seconds`. Zitadel

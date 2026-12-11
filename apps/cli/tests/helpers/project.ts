@@ -140,7 +140,7 @@ export interface ProjectOrigin {
 }
 
 /**
- * The origin `zitadel setup` registers for the app it scaffolds: the development
+ * The origin `zitadel project create` registers for the app: the development
  * server, as a primary pattern, because only a primary one admits the app's own
  * requests. A fresh project already holds it.
  */
@@ -396,7 +396,7 @@ export type CustomConnection = {
   scopes?: string;
 };
 
-/** The flags describing a connection, under `--` for `auth-method sso enable` or `--sso-` for `setup`. */
+/** The flags describing a connection, under `prefix`: `--` for `auth-method sso enable`. */
 function customFlags(connection: CustomConnection, prefix: string): string[] {
   return [
     `${prefix}slug`,

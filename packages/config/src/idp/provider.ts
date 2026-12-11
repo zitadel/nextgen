@@ -71,7 +71,7 @@ export interface IdpProvider {
    * the properties the target schema actually defines.
    */
   claimMapping(schemaProperties: Iterable<string>): Record<string, string>;
-  /** The document `zitadel setup` writes to `.zitadel/idps/<slug>.json`. */
+  /** The document `auth-method sso enable` writes to `.zitadel/idps/<slug>.json`. */
   connection(options: ScaffoldOptions): Record<string, unknown>;
 }
 

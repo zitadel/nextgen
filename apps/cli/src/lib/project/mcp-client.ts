@@ -1,6 +1,6 @@
 /**
  * The MCP client configuration written beside the app (ADR 092, open
- * question 1) by `project create` and `project create`: a root `.mcp.json`, the file Claude Code and the Copilot agent
+ * question 1) by `project create`: a root `.mcp.json`, the file Claude Code and the Copilot agent
  * in VS Code read, naming the server's MCP endpoint, so that a coding agent
  * started in the project is connected to the project with no step of its own.
  *

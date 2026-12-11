@@ -27,7 +27,7 @@ type ProjectStatus =
       message: string;
       /**
        * The environment that names no project, when it is not the default
-       * development one: `project create` would not bind it, `env add` does.
+       * development one: `project create` would not bind it, its `.env.<name>.local` does.
        */
       environment?: string;
       /** The `--env-file` that names no project. */

@@ -44410,7 +44410,7 @@
       "project-id": {
         "name": "project_id",
         "in": "query",
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints\nit as \"Project id\" in its summary and as `project_id` with `--json`, and\nwrites it to `.env.local` as `ZITADEL_PROJECT_ID`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create` prints\nit in its summary and as `project_id` with `--json`, and\nwrites it to `.env.local` as `ZITADEL_PROJECT_ID`.\n",
         "required": true,
         "schema": {
           "$ref": "#/components/schemas/project-id"
@@ -44539,7 +44539,7 @@
         "name": "project_id",
         "in": "path",
         "required": true,
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup`\nalso prints as `project_id`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel project create`\nalso prints as `project_id`.\n",
         "schema": {
           "$ref": "#/components/schemas/project-id"
         },

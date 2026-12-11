@@ -219,7 +219,7 @@ connected to it always reads the ones that match the server.
   one; its `next_commands` name the step that gives the project one. A
   deployment freezes its origins: a primary origin added later serves nothing
   until the next `deploy`, also after a `deployment rollback`, and one removed
-  stops being served at once. `zitadel setup`
+  stops being served at once. The `setup` command of CLI
   0.1.0 registered the app's URL (`ZITADEL_ISSUER`) as a `preview` origin,
   which `origin add --kind primary` refuses with `E_CONFLICT`: `doctor` warns
   (`issuer-origin`) and `doctor --fix` makes it primary, which asks first;

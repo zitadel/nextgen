@@ -112,7 +112,7 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
    * asked, whatever it warned about, and whether or not `--force` spared it a
    * question. See {@link Presentation}.
    *
-   * No command sets it since `setup` was removed. A command that merely
+   * No command sets it since the scaffolding commands were removed. A command that merely
    * *does* something — `variable rm`, `user delete` — is not one of them,
    * however much it asks on the way.
    */

@@ -51,8 +51,8 @@ export class EnvironmentName implements Resolved {
 
   /**
    * Whether a value is usable as an environment name: the rule the
-   * `.env.<name>.local` paths require, shared with `env add` so a name `--env`
-   * resolves can also be bound. A `..` sequence is refused outright, and so is
+   * `.env.<name>.local` paths require, so a name `--env` resolves can also be
+   * bound by a file. A `..` sequence is refused outright, and so is
    * `local`, since `.env.local` is `project create`'s development file, and a name ending
    * in `.local`, which would read another environment's `.local` file.
    *
