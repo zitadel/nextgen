@@ -334,11 +334,27 @@ describe("zitadel", () => {
         "- map ok",
         "- files ok",
         "staging credential ok",
+        "staging server ok",
+        "staging project ok",
         "staging connection ok",
         "staging in_sync ok",
         "production credential ok",
+        "production server ok",
+        "production project ok",
         "production connection ok",
         "production in_sync ok",
+      ]);
+      expect(result.json().environments).toEqual([
+        {
+          name: "staging",
+          url: "https://s.example",
+          local: false,
+          project_id: "proj_s",
+          project_name: "Shop",
+          claim: "claimed",
+          development: false,
+        },
+        expect.objectContaining({ name: "production", project_id: "proj_p" }),
       ]);
       expect(project.applied).toEqual([]);
     });
@@ -384,20 +400,108 @@ describe("zitadel", () => {
       const root = await repository();
       const project = shop();
       await run(["pull", "--env", "staging"], { cwd: root, project });
-      project.getLoginConfig = async () => {
+      project.getProject = async () => {
         throw new ApiError(
           401,
-          "https://s.example/api/v1/login_config",
+          "https://s.example/api/v1/projects/proj_s",
           { code: "auth.unauthenticated", message: "The request lacks valid credentials." },
-          "GET /login_config returned 401",
+          "GET /projects/proj_s returned 401",
         );
       };
 
       const result = await run(["doctor", "--env", "staging"], { cwd: root, project });
 
       expect(result.code).toBe(1);
-      expect(result.out.join("\n")).toContain("FAIL  https://s.example did not answer for proj_s");
-      expect(result.out.join("\n")).toContain("Check the project secret");
+      const out = result.out.join("\n");
+      expect(out).toContain("ok    https://s.example is up.");
+      expect(out).toContain("FAIL  proj_s could not be read with its secret");
+      expect(out).toContain("Check the project secret");
+    });
+
+    it("tells a server that is down from a secret it refuses, and stops there", async () => {
+      const root = await repository();
+      const project = shop();
+      project.up = false;
+
+      const result = await run(["doctor", "--env", "staging", "--json"], { cwd: root, project });
+
+      expect(result.code).toBe(1);
+      expect(statuses(result)).toEqual([
+        "- map ok",
+        "- files warn",
+        "staging credential ok",
+        "staging server fail",
+      ]);
+      expect(result.json().environments).toEqual([
+        { name: "staging", url: "https://s.example", local: false, project_id: "proj_s" },
+      ]);
+    });
+
+    it("says where each environment points, and marks a development project", async () => {
+      const root = await repository();
+      const project = shop();
+      project.origins = [
+        { pattern: "http://localhost:3000" },
+        { pattern: "http://*.localhost:5173" },
+      ];
+      project.claim = {
+        status: "unclaimed",
+        window_ends_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
+      };
+
+      const result = await run(["doctor", "--env", "staging"], { cwd: root, project });
+
+      const until = project.claim.window_ends_at?.slice(0, 10);
+      expect(result.code).toBe(0);
+      expect(result.out.slice(0, 2)).toEqual([
+        "Environments",
+        `  staging: Shop (proj_s) on https://s.example  [unclaimed until ${until}, development]`,
+      ]);
+      expect(result.out.join("\n")).toContain(
+        `ok    "Shop" (proj_s) is not claimed; it stops on ${until} unless a person claims it. It serves only loopback origins: a development project.`,
+      );
+    });
+
+    it("warns when an unclaimed project is about to stop, and fails on a stopped one", async () => {
+      const root = await repository();
+      const soon = shop();
+      soon.claim = {
+        status: "unclaimed",
+        window_ends_at: new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString(),
+      };
+      const stopped = shop();
+      stopped.claim = {
+        status: "stopped",
+        window_ends_at: "2026-12-01T00:00:00Z",
+        deletes_at: "2026-12-08T00:00:00Z",
+      };
+
+      const warned = await run(["doctor", "--env", "staging", "--json"], {
+        cwd: root,
+        project: soon,
+      });
+      const failed = await run(["doctor", "--env", "staging", "--json"], {
+        cwd: root,
+        project: stopped,
+      });
+
+      expect(warned.code).toBe(0);
+      expect(warned.json().checks).toContainEqual(
+        expect.objectContaining({
+          id: "project",
+          status: "warn",
+          message: expect.stringContaining("stops in 2 days"),
+          hint: expect.stringContaining("claim link"),
+        }),
+      );
+      expect(failed.code).toBe(1);
+      expect(statuses(failed).at(-1)).toBe("staging project fail");
+      expect(failed.json().checks).toContainEqual(
+        expect.objectContaining({
+          message:
+            '"Shop" (proj_s) is stopped: nobody claimed it by 2026-12-01, and it is deleted on 2026-12-08.',
+        }),
+      );
     });
 
     it("lists file problems, and warns without failing when there are no files yet", async () => {
@@ -431,6 +535,10 @@ describe("zitadel", () => {
       const result = await run(["doctor"], { cwd: root, project, env });
 
       expect(result.code).toBe(0);
+      expect(result.out.slice(0, 2)).toEqual([
+        "Environments",
+        "  default: Shop (proj_1) on http://localhost:8080  [this machine, claimed]",
+      ]);
       expect(result.out.join("\n")).toContain("warn  There is no zitadel.json");
       expect(result.out.at(-1)).toBe("Nothing failed; 1 warning.");
     });

@@ -26,8 +26,12 @@ the team reviews. Then do not call `applyLoginConfig` yourself:
 
 1. `npx @zitadel/cli doctor --json`. It changes nothing and answers one
    check per finding (`status` `ok`, `warn` or `fail`, with a `hint`): the
-   files, and for each environment its secret, its server, the variables it
-   lacks and whether it differs from the files. Fix what failed, or tell the
+   files, and for each environment its secret, whether its server is up,
+   the project's claim, the variables it lacks and whether it differs from
+   the files. `environments` lists each one's server, project, `claim` and
+   whether it is a `development` project (loopback origins only). A
+   `project` warning means an unclaimed project stops within days: hand the
+   user its claim link. Fix what failed, or tell the
    user what only they can (a secret, a variable's value). If a project
    differs from the files (`in_sync`), someone changed it directly: ask the
    user whether to keep that (`npx @zitadel/cli pull`) before you go on.

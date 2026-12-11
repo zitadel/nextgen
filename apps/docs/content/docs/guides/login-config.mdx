@@ -58,7 +58,7 @@ npx @zitadel/cli pull --env staging
 | `diff` | Shows what an apply would change. `--exit-code` exits with `2` when there is a difference. |
 | `apply` | Makes the project match the files in one `applyLoginConfig`: what differs is set, what no file holds is removed. `--dry-run` only shows it. |
 | `validate` | Checks the files without a server: each is a readable resource, and each flow fits its user schema. |
-| `doctor` | Checks the whole setup and changes nothing: `zitadel.json`, the files, and for every environment its secret, its server, the variables the files reference and whether it holds what the files hold. Exits with `1` when a check fails. |
+| `doctor` | Checks the whole setup and changes nothing: `zitadel.json`, the files, and for every environment its secret, whether its server is up, the project's claim, the variables the files reference and whether it holds what the files hold. It starts with where each environment points, and warns when an unclaimed project is about to stop. Exits with `1` when a check fails. |
 
 Every command takes `--json` for one JSON object on stdout. With one environment in `zitadel.json`, `--env` can be left out. The project secret is read from `ZITADEL_PROJECT_SECRET_<ENVIRONMENT>` (such as `ZITADEL_PROJECT_SECRET_PRODUCTION`) or `ZITADEL_PROJECT_SECRET`, from the environment or a git-ignored `.env.local`. Without `zitadel.json`, the commands use `ZITADEL_PROJECT_ID` and `ZITADEL_URL`.
 

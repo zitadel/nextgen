@@ -87,8 +87,30 @@ export function renderApply(result: ApplyResult, where: string): string[] {
 
 const MARK = { ok: "ok  ", warn: "warn", fail: "FAIL" } as const;
 
+/** One line per environment: which project on which server. */
+function environmentLines(result: DoctorResult): string[] {
+  const known = result.environments.filter(({ url, project_id }) => url && project_id);
+  if (known.length === 0) return [];
+  return [
+    "Environments",
+    ...known.map((environment) => {
+      const marks = [
+        environment.local ? "this machine" : undefined,
+        environment.claim === "unclaimed" && environment.claim_window_ends_at
+          ? `unclaimed until ${environment.claim_window_ends_at.slice(0, 10)}`
+          : environment.claim,
+        environment.development ? "development" : undefined,
+      ].filter((mark) => mark !== undefined);
+      const project = environment.project_name
+        ? `${environment.project_name} (${environment.project_id})`
+        : environment.project_id;
+      return `  ${environment.name ?? "default"}: ${project} on ${environment.url}${marks.length > 0 ? `  [${marks.join(", ")}]` : ""}`;
+    }),
+  ];
+}
+
 export function renderDoctor(result: DoctorResult): string[] {
-  const lines: string[] = [];
+  const lines: string[] = environmentLines(result);
   let section: string | null | undefined;
   for (const check of result.checks) {
     if (check.environment !== section) {
