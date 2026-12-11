@@ -157,6 +157,61 @@ database. `bootstrap` applies the file over the API with the
 generated client, then proves it by walking one login journey and one user
 read, so a fixture that cannot be driven fails before anything is measured.
 
+## Smoke
+
+The harness is a nested Go module, so `go build ./...` and `go test ./...` at
+the repository root never compile it, and a renamed wire field, a changed
+helper signature or a changed flow step would break it unnoticed. The
+`bench#smoke` task is what notices: the root `ci` script runs it beside
+`//#smoke-upgrade` whenever the harness or the server build is affected, and
+locally
+
+```sh
+turbo run smoke --filter=bench
+```
+
+builds the harness and the server, then runs [`smoke.mjs`](smoke.mjs): it
+starts the server build (`dist/server/nextgen`) on a fresh temporary SQLite
+data dir, migrated, with the console off and the log at warn without the
+request stream (the wrapper owns that lifecycle, as the lane's provisioning
+tool; the harness never starts a server), runs
+
+```sh
+dist/k6 x nextgen smoke --base <url> --fixtures fixtures/local.json --declare dialect=sqlite --declare image_tag=<sha> --declare replicas=1 --declare log_level=warn
+```
+
+and stops the server again, printing its output when the lane fails. The
+smoke checks the server answers, runs `doctor`, bootstraps the smallest
+fixture, runs **every registered scenario** at 5 VUs for 10 s each, asserts
+the summary and discards it, then cleans up and asserts the target returned to
+its starting counts (users, projects; the manifest lists nothing). Scenarios
+come from the Go registry ([`harness/scenarios.go`](harness/scenarios.go),
+`k6 x nextgen scenarios`), never from a list in the wrapper: a scenario added
+there is covered at once, and one registered without a function of its name in
+`scripts/bench.js` fails the lane.
+
+**It is not a performance gate.** No assertion is about how fast anything is —
+no latency threshold, no throughput floor, no comparison with a previous run —
+because a shared runner under contention cannot support one. It asserts that
+the harness builds, runs, and emits what it claims to:
+
+- one run per registered scenario, none missing, none extra;
+- every operation of the scenario has samples, and its trends carry a full
+  percentile set (a trend with no samples fails; it is not a zero);
+- `http_req_failed` and the classified `nextgen_errors` counter at zero, no
+  session cache misses or failed refreshes;
+- the run metadata is populated: commit, lane, k6 version, and the doctor
+  report with dialect, image tag, replicas and logging — facts the server does
+  not report, so the wrapper declares them (`--declare`) and a missing one
+  fails;
+- the distinct time-series count is within a bound that grows with the
+  operation list and never with the request volume (a path or id leaking into
+  a tag fails it).
+
+The lane never reports success without executing: the task is `cache: false`.
+No artefact is uploaded and the temporary directory is removed
+(`smoke --out DIR` keeps it for debugging).
+
 ## Layout
 
 | Path                                   | What                                                                                                   |

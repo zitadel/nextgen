@@ -84,6 +84,18 @@
       "cache": false,
       "dependsOn": ["build"],
       "command": ["dist/k6", "x", "nextgen", "summarize"]
+    },
+    // Proves the harness still runs: smoke.mjs starts the server build
+    // `//#smoke-upgrade` also uses (dist/server/nextgen) on a fresh SQLite
+    // data dir, runs `k6 x nextgen smoke` against it (every registered
+    // scenario, briefly, no performance assertion) and stops it. The root
+    // `ci` script runs it beside //#smoke-upgrade; GITHUB_SHA is the image
+    // tag it declares.
+    "smoke": {
+      "cache": false,
+      "dependsOn": ["build", "@zitadel/server#build"],
+      "command": ["node", "smoke.mjs"],
+      "passThroughEnv": ["GITHUB_SHA"]
     }
   }
 }
