@@ -19,7 +19,6 @@ test("previews the project's own login beside the settings", async ({ page, zita
 
   await page.goto("/branding");
 
-  // Level 1: the settings panel is titled "Branding" too, per the design.
   await expect(page.getByRole("heading", { name: "Branding", level: 1 })).toBeVisible();
 
   // Inside the widget's shadow root: Playwright pierces it, and reaching the

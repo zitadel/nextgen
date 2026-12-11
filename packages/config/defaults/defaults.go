@@ -42,14 +42,14 @@ func DefaultLoginFlowDefinition() []byte {
 }
 
 // DefaultPasswordPolicy returns a copy of the recommended password policy:
-// the one `setup` writes when given no minimum, and the platform project's.
+// the one `project create` writes, and the platform project's.
 func DefaultPasswordPolicy() []byte {
 	return append([]byte(nil), defaultPasswordPolicy...)
 }
 
 // DefaultUserCreatePolicy returns a copy of the free sign-up protection every
 // project starts with: the guard's own built-in challenge, written down as a
-// policy (ADR 088 §5). `setup` writes it and the platform project deploys
+// policy (ADR 088 §5). `project create` writes it and the platform project deploys
 // it; a server test keeps it equal to the guard, so deleting it loosens
 // nothing.
 func DefaultUserCreatePolicy() []byte {
@@ -57,13 +57,13 @@ func DefaultUserCreatePolicy() []byte {
 }
 
 // SchemasReadme returns the README content the CLI copies to
-// `.zitadel/schemas/README.md` at setup time.
+// `.zitadel/schemas/README.md` when it creates a project.
 func SchemasReadme() []byte {
 	return append([]byte(nil), schemasReadme...)
 }
 
 // FlowsReadme returns the README content the CLI copies to
-// `.zitadel/flows/README.md` at setup time.
+// `.zitadel/flows/README.md` when it creates a project.
 func FlowsReadme() []byte {
 	return append([]byte(nil), flowsReadme...)
 }

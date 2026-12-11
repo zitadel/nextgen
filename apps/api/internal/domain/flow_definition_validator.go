@@ -49,6 +49,12 @@ func ValidateFlowDefinition(userSchema *jsonschema.Schema, flowDefinition FlowDe
 		return nil, err
 	}
 
+	// 3c. sso_providers is step-shaped, so the per-field check never sees it
+	// either.
+	if err := validateSSOProvidersEnabled(NewSchemaReader(userSchema), flowDefinition.Steps); err != nil {
+		return nil, err
+	}
+
 	// 4. validate the graph structure: every step reachable from an initial step, no unreachable steps
 	pivotingTargets, err := validateGraph(flowDefinition)
 	if err != nil {
@@ -172,6 +178,27 @@ func validatePasskeyActionsEnabled(sr SchemaReader, steps []FlowDefinitionStep) 
 					`step %q: action %q offers passkey but "passkey" is not an enabled authentication method`,
 					step.Name, a.Name), nil)
 			}
+		}
+	}
+	return nil
+}
+
+// validateSSOProvidersEnabled rejects a step that offers sso_providers when
+// the user schema does not enable "sso". The flow engine offers the step's
+// providers without reading x-auth-methods.sso, so this is the only gate.
+func validateSSOProvidersEnabled(sr SchemaReader, steps []FlowDefinitionStep) error {
+	authMethods, err := sr.AuthMethods()
+	if err != nil {
+		return ErrFlowDefinitionInvalid(fmt.Sprintf("user schema: %v", err), nil)
+	}
+	if authMethods.IsEnabled("sso") {
+		return nil
+	}
+	for _, step := range steps {
+		if len(step.SSOProviders) > 0 {
+			return ErrFlowDefinitionInvalid(fmt.Sprintf(
+				`step %q: offers sso_providers but "sso" is not an enabled authentication method`,
+				step.Name), nil)
 		}
 	}
 	return nil

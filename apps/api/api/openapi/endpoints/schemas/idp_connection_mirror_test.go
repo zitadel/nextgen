@@ -42,13 +42,30 @@ func TestIdPConnectionMirrorMatchesSchema(t *testing.T) {
 	mirrorProperties["protocol"] = readYAML(t, "../idps/idp-protocol.yaml")
 
 	// A root allOf turns the whole object into an untyped field, so the mirror
-	// does not state it. That the oidc protocol requires its block is enforced
-	// by the server against the schema. The body is pinned because the mirror
-	// header restates it in prose.
+	// does not state it. That `protocol` and the `oidc` block come together,
+	// and that a connection without them needs `id_jag` and takes no sign-in
+	// field, is enforced by the server against the schema. The body is pinned
+	// because the mirror header restates it in prose.
 	require.Equal(t, []any{
 		map[string]any{
-			"if":   map[string]any{"properties": map[string]any{"protocol": map[string]any{"const": "oidc"}}, "required": []any{"protocol"}},
+			"if":   map[string]any{"required": []any{"protocol"}},
 			"then": map[string]any{"required": []any{"oidc"}},
+		},
+		map[string]any{
+			"if":   map[string]any{"required": []any{"oidc"}},
+			"then": map[string]any{"required": []any{"protocol"}},
+		},
+		map[string]any{
+			"if": map[string]any{"not": map[string]any{"required": []any{"oidc"}}},
+			"then": map[string]any{
+				"required": []any{"id_jag"},
+				"properties": map[string]any{
+					"subject_claim":   false,
+					"claim_mapping":   false,
+					"verified_claims": false,
+					"provisioning":    false,
+				},
+			},
 		},
 	}, schema["allOf"], "the root allOf changed; update the mirror header")
 	delete(schema, "allOf")

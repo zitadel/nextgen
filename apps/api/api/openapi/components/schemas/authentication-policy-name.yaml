@@ -1,0 +1,5 @@
+title: AuthenticationPolicyName
+type: string
+description: The name of the authentication policy.
+enum:
+  - authentication

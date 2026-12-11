@@ -6,6 +6,7 @@ import { describe, expect } from "vitest";
 import { LocalRuntime } from "@/lib/server";
 import { it } from "@tests/fixtures";
 import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
+import { Folder } from "@/lib/folder";
 
 describe("console", () => {
   it("points at `zitadel start` when no local admin exists", async ({ dir: cwd }) => {
@@ -28,7 +29,7 @@ describe("console", () => {
   });
 
   it("names the server the directory recorded even where it refuses", async ({ dir: cwd }) => {
-    await LocalRuntime.write(cwd, {
+    await LocalRuntime.write(Folder.of(cwd), {
       schema_version: 1,
       backend: "docker",
       container_name: LocalRuntime.containerName(cwd),
@@ -53,7 +54,7 @@ describe("console", () => {
   it("signs in as the admin of a parent directory when run from an app inside it", async ({
     dir: parent,
   }) => {
-    const { admin } = await LocalRuntime.forFolder(parent, {
+    const { admin } = await LocalRuntime.forFolder(Folder.of(parent), {
       cliVersion: "0.0.0-test",
     }).ensureAdmin();
     const app = join(parent, "my-app");
@@ -67,7 +68,7 @@ describe("console", () => {
   });
 
   it("names the sign-in link it would mint on a dry run", async ({ dir: parent }) => {
-    await LocalRuntime.forFolder(parent, { cliVersion: "0.0.0-test" }).ensureAdmin();
+    await LocalRuntime.forFolder(Folder.of(parent), { cliVersion: "0.0.0-test" }).ensureAdmin();
 
     const res = await runCliForTest(["console", "--cwd", parent, "--json", "--dry-run"]);
 
@@ -135,7 +136,9 @@ describe("console", () => {
   it("keeps to the local console when a local server was started, whatever the project names", async ({
     dir,
   }) => {
-    const { admin } = await LocalRuntime.forFolder(dir, { cliVersion: "0.0.0-test" }).ensureAdmin();
+    const { admin } = await LocalRuntime.forFolder(Folder.of(dir), {
+      cliVersion: "0.0.0-test",
+    }).ensureAdmin();
 
     const res = await runCliForTest(["console", "--cwd", dir, "--json", "--dry-run"], {
       HOME: dir,

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, X } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 
 import { ROW_HOVER } from "@/components/resource-list";
@@ -143,18 +143,16 @@ function PropertyRow({
         )}
       </TableCell>
       <TableCell className={`${BODY_CELL} text-muted-foreground`}>{property.type}</TableCell>
-      <TableCell className={`${BODY_CELL} pr-2`}>
-        {property.required ? (
-          <>
-            <Check className="size-4 text-foreground" aria-hidden />
-            <span className="sr-only">Required</span>
-          </>
-        ) : (
-          <>
-            <X className="size-4 text-muted-foreground" aria-hidden />
-            <span className="sr-only">Optional</span>
-          </>
+      {/* Words, not a tick and a cross: most schema fields are optional, and a
+          cross on each of them reads as an error. */}
+      <TableCell
+        className={cn(
+          BODY_CELL,
+          "pr-2",
+          property.required ? "text-foreground" : "text-muted-foreground",
         )}
+      >
+        {property.required ? "Yes" : "No"}
       </TableCell>
     </TableRow>
   );

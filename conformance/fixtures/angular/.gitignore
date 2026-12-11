@@ -42,7 +42,7 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
-.zitadel/secret
+.zitadel/secret*
 .env*
 !.env.example
 /src/app/zitadel-project.ts

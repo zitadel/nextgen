@@ -42,8 +42,13 @@ export function idpClientId(definition: IdpDefinition): string | undefined {
 
 const PROTOCOL_LABELS: Record<string, string> = { oidc: "OIDC" };
 
-/** `oidc` → `OIDC`. An unknown protocol renders verbatim rather than blank. */
-export function idpProtocolLabel(protocol: string): string {
+/**
+ * `oidc` → `OIDC`. A connection without a protocol signs nobody in and only
+ * trusts an issuer for Cross App Access (its `id_jag` block). An unknown
+ * protocol renders verbatim rather than blank.
+ */
+export function idpProtocolLabel(protocol: string | undefined): string {
+  if (protocol === undefined) return "Cross App Access";
   return PROTOCOL_LABELS[protocol] ?? protocol;
 }
 

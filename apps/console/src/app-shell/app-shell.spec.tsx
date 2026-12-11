@@ -1122,6 +1122,54 @@ describe("team switcher", () => {
     expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" });
   });
 
+  it("keeps the team's page when switching to another team", async () => {
+    server.use(
+      http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
+      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+        HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
+      ),
+      http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
+    );
+    const router = renderShell(scopedPath("/teams/team_a/users", "proj_1"));
+    const switcher = await screen.findByRole("button", { name: "Switch team" });
+    await waitFor(() => expect(switcher).toHaveTextContent("Acme Inc"));
+
+    await userEvent.click(switcher);
+    const list = within(await screen.findByRole("list", { name: "Switch team" }));
+    await userEvent.click(list.getByRole("link", { name: "Acme Billing" }));
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b/users"),
+    );
+    // Members is the absence of `relation`.
+    expect(router.state.resolvedLocation?.search).not.toHaveProperty("relation");
+  });
+
+  it("keeps the relation a team's Users shows when switching to another team", async () => {
+    server.use(
+      http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
+      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+        HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
+      ),
+      http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
+    );
+    const router = renderShell(scopedPath("/teams/team_a/users?relation=owned", "proj_1"));
+    const switcher = await screen.findByRole("button", { name: "Switch team" });
+    await waitFor(() => expect(switcher).toHaveTextContent("Acme Inc"));
+
+    await userEvent.click(switcher);
+    const list = within(await screen.findByRole("list", { name: "Switch team" }));
+    await userEvent.click(list.getByRole("link", { name: "Acme Billing" }));
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_b/users"),
+    );
+    expect(router.state.resolvedLocation?.search).toMatchObject({
+      relation: "owned",
+      project: "proj_1",
+    });
+  });
+
   it("adds a team from beneath the list and opens it", async () => {
     const created: unknown[] = [];
     server.use(
@@ -1454,6 +1502,42 @@ describe("project pill", () => {
     await waitFor(() => expect(pill).toHaveTextContent("Delta"));
     expect(screen.queryByRole("listbox", { name: "Projects" })).not.toBeInTheDocument();
     await waitFor(() => expect(queried).toEqual(["proj_1", "proj_2"]));
+  });
+
+  it("leaves a team's page for the new project's Overview: the team is the old project's", async () => {
+    server.use(
+      http.get(MY_PROJECTS, RIVER_AND_DELTA),
+      http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: [] })),
+      http.get("*/api/v1/teams/team_a", () =>
+        HttpResponse.json({
+          id: "team_a",
+          name: "Acme Inc",
+          status: "active",
+          created_at: "",
+          updated_at: "",
+        }),
+      ),
+      // Delta's Overview reads it.
+      http.get("*/api/v1/projects/proj_2", () =>
+        HttpResponse.json({
+          id: "proj_2",
+          name: "Delta",
+          origins: [],
+          created_at: "2026-01-01T00:00:00Z",
+          updated_at: "2026-01-01T00:00:00Z",
+          owning_team_id: null,
+        }),
+      ),
+    );
+    const router = renderShell(scopedPath("/teams/team_a", "proj_1"));
+
+    const { list } = await openList("River");
+    await userEvent.click(within(list).getByRole("option", { name: /^Delta/ }));
+
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_2" }),
+    );
+    expect(router.state.resolvedLocation?.pathname).toBe("/");
   });
 
   it("lands on the new project's Overview when chosen from an unscoped one", async () => {

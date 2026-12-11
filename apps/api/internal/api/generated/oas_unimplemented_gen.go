@@ -75,9 +75,11 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
 // fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
 // checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. A
-// handle that resolves neither in the bundle nor in the project answers `rel.unresolved_reference`,
-// naming the pointer and the handle. Add the missing resource to the bundle.
+// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
+// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
+// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
+// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
+// Add the missing resource to the bundle.
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
@@ -498,6 +500,15 @@ func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params Creat
 //   - Every flow is validated as on save, against the user schema revision in the release. A flow that
 //     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
 //     again.
+//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
+//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
+//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
+//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
+//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
+//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
+//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
+//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
+//     that count in `details`.
 //
 // The call is idempotent on the set of revisions: the same revisions with a different `message` answer
 // `200` with the existing release. A new release answers `201`.
@@ -811,8 +822,8 @@ func (UnimplementedHandler) DeleteWebhook(ctx context.Context, params DeleteWebh
 // EvaluatePolicy implements evaluatePolicy operation.
 //
 // Evaluates a policy config against one request, without side effects, and answers the decision the
-// operation would reach. A policy holds a project's rules for one operation, such as setting a
-// password.
+// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
+// setting a password.
 //
 // Nothing is read from or written to the project. The config is the one in the body, checked exactly
 // as a publish checks it, so an invalid config answers `pol.invalid` with the same violations. Fix the
@@ -921,6 +932,18 @@ func (UnimplementedHandler) GetAuthAttempt(ctx context.Context, params GetAuthAt
 //
 // GET /branding/{branding_id}
 func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingParams) (r GetBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetDelegation implements getDelegation operation.
+//
+// Returns a delegation, revoked, expired or not.
+//
+// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
+// `delegation.read` scope and the admin role on the project.
+//
+// GET /delegations/{delegation_id}
+func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegationParams) (r GetDelegationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1163,8 +1186,8 @@ func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAut
 //
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
-// A policy holds a project's rules for one operation, such as setting a password. Pass the `id` that
-// `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
+// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+// Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
@@ -1646,9 +1669,9 @@ func (UnimplementedHandler) ListMyTeams(ctx context.Context, params ListMyTeamsP
 //
 // Lists the project's policies, one per policy name, each as its newest revision.
 //
-// A policy holds a project's rules for one operation, such as setting a password. The list is ordered
-// by `created_at` (first publish) and then `id`. Filter by `policy` to read the policy of one name; a
-// project that never published one gets an empty list.
+// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+// The list is ordered by `created_at` (first publish) and then `id`. Filter by `policy` to read the
+// policy of one name; a project that never published one gets an empty list.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -1929,14 +1952,26 @@ func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *Crea
 // attempts stay pinned to the revision they captured.
 //
 // Identity fields are fixed for the life of the identity provider and a revision that changes one is
-// rejected: `protocol`, `subject_claim`, and `issuer`, the field that names the authority. Their
-// values decide which provider account a stored subject belongs to, so changing one would silently
-// repoint existing identities at a different provider.
+// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
+// authority. Their values decide which provider account a stored subject belongs to, so changing one
+// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
+// the `id_jag` block stays; a revision may add the block or drop it.
 //
 // `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
-// OIDC is the only protocol.
+// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
+// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
+// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
+// tokens for the project's existing users with the JWT bearer grant. A connection with only an
+// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
+// refused when it is released. On the platform project, the block lets an organization's people use
+// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
+// connection at most: a second `id_jag` block with the same issuer is refused with
+// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
+// `false` to turn Cross App Access off.
 //
 // The document is validated against the `idp-connection.json` schema before anything is stored. The
 // rules the server applies when it starts a sign-in then run on the document, so a document that could
@@ -1959,8 +1994,8 @@ func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpReques
 // publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
 // so a stricter password policy applies the next time a password is set.
 //
-// A policy holds a project's rules for one operation, such as setting a password. The first publish
-// records a `policy.created` event and every later one a `policy.updated` event.
+// A policy holds a project's rules for the operations that evaluate it, such as setting a password.
+// The first publish records a `policy.created` event and every later one a `policy.updated` event.
 //
 // The request is typed by `policy`. An unknown policy name or setting, or a value of the wrong type or
 // outside its bounds, answers `req.invalid` like any malformed request.
@@ -2016,6 +2051,23 @@ func (UnimplementedHandler) PublishSchema(ctx context.Context, req PublishSchema
 //
 // POST /applications/query
 func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (r QueryApplicationsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// QueryDelegations implements queryDelegations operation.
+//
+// Returns a page of a project's delegations: which client acts for which user, on an identity
+// assertion of an issuer the project trusts.
+//
+// Delegations of every state are returned, revoked and expired ones too; each says whether it is
+// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
+// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
+// `created_at` or `expires_at` with a comparison.
+//
+// Requires the `delegation.read` scope and the admin role on the project.
+//
+// POST /delegations/query
+func (UnimplementedHandler) QueryDelegations(ctx context.Context, req *QueryDelegationsRequest, params QueryDelegationsParams) (r QueryDelegationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2154,6 +2206,21 @@ func (UnimplementedHandler) RemoveProjectOrigin(ctx context.Context, req *Remove
 //
 // POST /projects/{project_id}/previews/remove
 func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (r RemoveProjectPreviewRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeDelegation implements revokeDelegation operation.
+//
+// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
+// token issued under one is refused from its next call after the revoke. It writes
+// `authz.delegation.revoked` with `reason` `admin_revoked`.
+//
+// It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
+// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
+// `delegation.delete` scope and the admin role on the project.
+//
+// POST /delegations/{delegation_id}/revoke
+func (UnimplementedHandler) RevokeDelegation(ctx context.Context, params RevokeDelegationParams) (r RevokeDelegationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

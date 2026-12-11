@@ -11,7 +11,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { type CheckResult, evalAssertion } from "../../src/grading.ts";
+import {
+  type CheckResult,
+  evalAssertion,
+  type SecretCheck,
+  showsSecret,
+} from "../../src/grading.ts";
 import type { Assertion, Journey, Stage } from "../../src/journey.ts";
 import type { AgentClient } from "./agent-client.ts";
 
@@ -102,6 +107,42 @@ export async function runStageChecks(
     ),
   );
   return results;
+}
+
+const parseJsonOrNothing = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Records whether the stage's stream shows the project's secret. The secret is
+ * read inside the container, where the CLI wrote it for its own user, and
+ * only the verdict is kept: the secret itself never reaches the results.
+ */
+export async function checkSecretKept(
+  agent: AgentClient,
+  stageId: number,
+  stageFile: string,
+  resultsDir: string,
+): Promise<SecretCheck> {
+  const read = await agent.exec({ file: "cat", args: [".zitadel/secret"] });
+  const secret =
+    read.status === 0
+      ? (parseJsonOrNothing(read.stdout) as { readonly project_secret?: unknown } | undefined)
+          ?.project_secret
+      : undefined;
+  const check: SecretCheck =
+    typeof secret === "string" && secret !== ""
+      ? {
+          checked: true,
+          leaked: showsSecret(existsSync(stageFile) ? readFileSync(stageFile, "utf8") : "", secret),
+        }
+      : { checked: false, leaked: false };
+  writeFileSync(join(resultsDir, `secret-stage${stageId}.json`), JSON.stringify(check));
+  return check;
 }
 
 const humanUserSchema = (workspace: string): string | undefined => {

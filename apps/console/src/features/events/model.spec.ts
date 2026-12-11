@@ -137,7 +137,7 @@ describe("eventFields", () => {
 });
 
 /** Every category but the requests', which the audit view asks for. */
-const AUDIT = ["auth", "session", "admin", "entity", "policy", "signal"];
+const AUDIT = ["auth", "authz", "session", "admin", "entity", "policy", "signal"];
 
 describe("parseEventsSearch", () => {
   it("opens on the audit events with nothing narrowing them", () => {

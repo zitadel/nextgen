@@ -1,5 +1,5 @@
 /**
- * The dialect meta-schemas `zitadel setup` copies into a project's
+ * The dialect meta-schemas `zitadel project create` copies into a project's
  * `.zitadel/meta/` so the flow/schema dialect is machine-readable offline:
  * editors validate flow files against `flow-definition.json` via a relative
  * `$schema` pointer, and agents read the dialect files before authoring
@@ -34,7 +34,7 @@ import userPropertyMetaSchema from "../meta-schemas/user-property.json" with { t
 import userSchemaMetaSchema from "../meta-schemas/user-schema.json" with { type: "json" };
 import projectConfigSchema from "./project-config.schema.json" with { type: "json" };
 
-/** Project-relative directory setup writes the meta-schemas to. */
+/** Project-relative directory `project create` writes the meta-schemas to. */
 export const META_SCHEMA_DIR = ".zitadel/meta";
 
 /**
