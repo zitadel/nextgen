@@ -159,7 +159,7 @@ export class Project {
 
   /**
    * Whether the project has been initialized, that is, a committed
-   * `zitadel.json` exists. Decides whether setup should run or skip.
+   * `zitadel.json` exists. Decides whether `project create` should run or skip.
    *
    * @returns `true` when the file exists.
    */

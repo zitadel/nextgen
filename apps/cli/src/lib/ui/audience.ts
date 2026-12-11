@@ -20,7 +20,7 @@ export type Audience = {
    * The command's `--force`, which answers a destructive confirmation yes
    * without asking. Only `Consent.request` asks one, through
    * {@link Ui.confirmer}; no question a command asks for itself is answered by
-   * it, so a command whose `--force` means something else (setup's overwrites
+   * it, so a command whose `--force` means something else (`project create`'s overwrites
    * files) needs nothing special.
    */
   readonly force: boolean;

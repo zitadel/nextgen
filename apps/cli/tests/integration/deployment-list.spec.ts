@@ -162,7 +162,7 @@ describe("deployment list", () => {
                 deployed_at: expect.stringMatching(TIMESTAMP),
                 metadata: {
                   reason: "deploy",
-                  message: "Initial deployment from setup",
+                  message: "Default configuration",
                   rollback_to: null,
                   deployed_by: null,
                   deployed_by_type: "service",
@@ -337,7 +337,7 @@ describe("deployment list", () => {
                 deployed_at: expect.stringMatching(TIMESTAMP),
                 metadata: {
                   reason: "deploy",
-                  message: "Initial deployment from setup",
+                  message: "Default configuration",
                   rollback_to: null,
                   deployed_by: null,
                   deployed_by_type: "service",

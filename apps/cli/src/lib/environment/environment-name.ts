@@ -53,7 +53,7 @@ export class EnvironmentName implements Resolved {
    * Whether a value is usable as an environment name: the rule the
    * `.env.<name>.local` paths require, shared with `env add` so a name `--env`
    * resolves can also be bound. A `..` sequence is refused outright, and so is
-   * `local`, since `.env.local` is setup's development file, and a name ending
+   * `local`, since `.env.local` is `project create`'s development file, and a name ending
    * in `.local`, which would read another environment's `.local` file.
    *
    * @param value - The name to check.
@@ -93,11 +93,11 @@ export class EnvironmentName implements Resolved {
 
   /**
    * The dotenv files read for an environment, highest priority first.
-   * `.env.local` is setup's development project, so only the development
+   * `.env.local` is `project create`'s development project, so only the development
    * environment reads it: another name falling through to it would quietly
    * address the development project.
    *
-   * @param setupFiles - Whether the files setup created are read.
+   * @param setupFiles - Whether the files `project create` created are read.
    * @returns The files' names, in the project's root.
    */
   files(setupFiles: boolean): readonly string[] {

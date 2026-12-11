@@ -72,7 +72,7 @@ export class Environment {
    * value from the first source that supplies it: `--server`, `--env-file`,
    * the process environment, `.env.<env>.local`, `.env.local`, `.env.<env>`,
    * `.env`, then `.zitadel/secret`. `.env.local` and `.zitadel/secret` hold
-   * the project setup created, so only the default development environment,
+   * the project `project create` created, so only the default development environment,
    * without `--env-file`, reads them.
    *
    * `--env-file` outranks the process environment because a path typed on this
@@ -121,13 +121,13 @@ export class Environment {
       sources.push({ source: `--env-file ${input.envFile}`, values });
     }
     sources.push({ source: "process environment", values: Dotenv.pick(input.env) });
-    // `.env.local` and `.zitadel/secret` hold the project setup created, which
+    // `.env.local` and `.zitadel/secret` hold the project `project create` created, which
     // is the development one. A named environment or an explicit --env-file
     // that lacks a value must fail naming it, not borrow the development
     // project's id or credential and send it to another server.
     // An --env-file names its file outright, so no `.env.*` file fills its
     // gaps: with no --env the name is `development`, and
-    // `.env.development.local` is setup's development project too.
+    // `.env.development.local` is `project create`'s development project too.
     const setupFiles = name.value === "development" && input.envFile === undefined;
     if (input.envFile === undefined) {
       for (const file of name.files(setupFiles)) {
@@ -213,7 +213,7 @@ export class Environment {
 
   /**
    * Publishes `.zitadel/` to a project nothing has been deployed to, the way
-   * `deploy` does. Temporary: `setup` and `env add` offer it until a project
+   * `deploy` does. Temporary: `project create` and `env add` offer it until a project
    * is created with its first release.
    *
    * @param input - The project, the directory and how the run reports.
@@ -243,13 +243,11 @@ export class Environment {
         return entry.source;
       })
       .join(", ")}.`;
-    // The file to set the value in. An --env-file run reads that file; an
-    // environment already bound by `env add` has its `.env.<name>.local`. Only
-    // an environment with no project at all is pointed at `env add` (or
-    // `setup` for development): re-running `env add` on a bound one would
-    // refuse, and with --force replace the binding with a new project, and
-    // creating one where the process environment already names a project
-    // would pair that project with another's credential.
+    // The file to set the value in. An --env-file run reads that file; a bound
+    // environment has its `.env.<name>.local`. Only a development environment
+    // with no project at all is pointed at `project create`: creating one where
+    // the process environment already names a project would pair that project
+    // with another's credential.
     const boundFile = Project.envFileName(name);
     const bound = this.consulted.some((entry) => {
       return entry.source === boundFile && entry.present;
@@ -259,17 +257,16 @@ export class Environment {
     const elsewhere = this.cwd === process.cwd() ? {} : { cwd: this.cwd };
     throw new ZitadelError("E_VALIDATION", `${key} is not set for the ${name} environment`, {
       hint: unbound
-        ? `${consulted} Set ${key} in ${boundFile} or the process environment, or run \`zitadel env add ${name}\`.`
+        ? `${consulted} Set ${key} in ${boundFile} or the process environment${name === "development" ? ", or create the project" : ""}.`
         : `${consulted} Set ${key} in ${file ?? `${boundFile} or the process environment`}${file === undefined ? "" : " or the process environment"}.`,
       ...(unbound
         ? {
             // Run in the directory this run addressed, which need not be the
-            // shell's: `setup` and `env add` both write their files there.
-            nextCommands: [
+            // shell's: `project create` writes its files there.
+            nextCommands:
               name === "development"
-                ? { id: "setup", flags: elsewhere }
-                : { id: "env:add", args: { name }, flags: elsewhere },
-            ],
+                ? [{ id: "project:create", flags: { origin: "<url>", ...elsewhere } }]
+                : [],
           }
         : {}),
       details: {

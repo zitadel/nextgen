@@ -550,7 +550,6 @@ components:
       properties: [surface, cli_version, server_kind, command, status, reason, host_agent, <dimension>, non_interactive]
       # Each answers one question the hosted intake's copy can.
       dimensions:
-        setup: framework # Which frameworks do people set up, and which fail?
         claim: claim_outcome # Do claims complete in the browser, or expire or time out?
         doctor: failed_checks # Which checks fail? Doctor fails whenever one does.
         api: operation # Which operations do people call without a command of their own?
@@ -638,19 +637,6 @@ components:
     # them. Keyed by command id; a command may also re-record a header or
     # context property.
     dimensions:
-      setup:
-        - framework
-        - renderer
-        - scaffolded_skeleton
-        - skip_install
-        - dev_port_explicit
-        - preset
-        - use_case
-        - sso
-        - password_policy
-        - setup_stage
-        - files_written_count
-        - package_manager
       branding:eject: [design]
       auth-method:sso:enable: [provider_type]
       auth-method:sso:disable: [provider_type]

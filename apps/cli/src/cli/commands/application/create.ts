@@ -573,7 +573,7 @@ const DECLARED_SLUG_REFUSAL = {
 /** How a missing ZITADEL_ISSUER is refused before questions or a dry run. */
 const MISSING_ISSUER_REFUSAL = {
   message: "ZITADEL_ISSUER is not set for this environment",
-  hint: "Set ZITADEL_ISSUER to the origin your app serves from (for example http://localhost:3000), or run setup first.",
+  hint: "Set ZITADEL_ISSUER to the origin your app serves from (for example http://localhost:3000), or run `zitadel project create` first.",
 } as const satisfies Refusal;
 
 /** How missing required flags are refused in one shot. */

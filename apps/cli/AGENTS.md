@@ -19,20 +19,11 @@
   - Judge a file-access change or review finding against that policy, and test
     it in `tests/unit/lib/folder/folder.test.ts`, not at a caller.
 - `start`, `stop`, `status`, `logs`, `reset`, `console`, `doctor` and how
-  `setup` finds a local server:
+  `project create` finds a local server:
   [`src/lib/server/local/AGENTS.md`](src/lib/server/local/AGENTS.md).
 - No `let` in `src` or `tests`: `biome-plugins/no-let.grit` rejects it; the only escape is a
   `// biome-ignore lint/plugin: <reason>` stating the mechanism.
-- `src/lib/orca/patchers` edits and drops code into the customer's project, so no
-  style or lint sweep may touch it: [`src/lib/orca/AGENTS.md`](src/lib/orca/AGENTS.md).
 - Imports: reach `src/` with `@/` (`@/lib/errors`), never `../`; `./` stays for siblings.
-- Scaffold posture: [ADR 044](../../docs/adrs/044-scaffold-embedding-posture-defaults.md)
-  (`src/lib/orca/patchers/posture.ts`); scaffolded-file drift:
-  [ADR 042](../../docs/adrs/042-scaffolded-file-ownership-and-drift-detection.md)
-  (`src/lib/orca/scaffold-manifest.ts`).
-- Run a framework CLI only at its pin in
-  `src/lib/orca/scaffolders/framework-clis/package.json`, never a dist-tag;
-  Dependabot bumps it there, and a bump needs a changeset.
 - Claim: [ADR 046](../../docs/adrs/046-claim-lifecycle-v2.md).
 - The fresh-app journey: [`e2e/journey/AGENTS.md`](../../e2e/journey/AGENTS.md).
 - Never write a suggested command (`next.commands`, `nextCommands`, a `retry`) as a
@@ -66,7 +57,7 @@
 - A GritQL rule (`biome-plugins/no-raw-next-commands.grit`) rejects a
   hand-written `next_commands:` or `next_actions:` key under `apps/cli/src`.
 - Set `nextShown` only when the result's own output showed the steps
-  (`setup`'s box).
+  (a wizard's box).
 - Build a result's `pretty` with a factory from `src/lib/oclif/rendering.ts`,
   never a bare string: each spells out what it is given the way that shape
   takes, so no command escapes anything of its own.
@@ -116,7 +107,7 @@
   one place the command declares its flags. Only a flag every command takes
   (`serverFlag`, `plainFlag`, the environment flags) has a const, because it
   has no single site.
-- Never share one across topics: `start`, `setup` and `doctor` each declare
+- Never share one across topics: `start`, `project create` and `doctor` each declare
   `--port`. Within a topic, share it where duplicating would copy real logic —
   `variable/name.ts` holds one argument three variable commands take.
 - Name a `Refused` for its flag (`PORT`, `TTL`) and a `Refusal` for what it
@@ -131,7 +122,7 @@
     `tests/unit/cli/core/refusal-wording.test.ts` weighs every refusal.
 - No `flags/`, `args/` or `rules/` directory, and no helper module beside a
   command, with one exception: a command that runs as a wizard.
-  - A wizard command (`setup`, `auth-method sso enable`) keeps one class per step under its own
+  - A wizard command (`auth-method sso enable`) keeps one class per step under its own
     `steps/`, built on `WizardStep` (`src/lib/wizard`), named for what it does
     (`publish-credentials`, `make-initial-commit`). Beside `index.ts` it may have one `shared.ts`,
     for the types the steps are wired with and for what two or more steps use; whatever one step
@@ -269,8 +260,8 @@
   command. Reviewers: reject a prompt that is not one.
   - Write "What is the client ID of your Google OAuth app?", not "Client ID" and
     not "Enter the client ID".
-  - Write "Would you like to deploy now?" or "Should we scaffold the app?" for
-    a yes or no, and "Which framework would you like to scaffold?" for a choice.
+  - Write "Would you like to deploy now?" or "Should we create the project?" for
+    a yes or no, and "Which preset would you like to use?" for a choice.
   - Add where the answer comes from or where it goes, in the same message: "It
     will be stored on the project as GOOGLE_CLIENT_SECRET."
   - A confirmation that acts on something may be a short direct question, as
@@ -312,7 +303,7 @@
 - A command that deletes, revokes or rolls back extends `Destructive(Previewable(...))`
   (`src/cli/core/destructive.ts`), which takes `--force`, and does it in `this.confirmed({ ... })`
   inside `apply`. Declare no `--force` of your own unless it means something else
-  (`setup` overwriting files).
+  (`project create` overwriting files).
 - Ask for consent only in a command, with `confirmed()` or `this.consent(gate)`; `lib/`
   takes a `Consent`, never asks. The backend services do not check it.
 - An update that sets a field to `null` removes it, so it asks as a deletion does and
@@ -320,7 +311,7 @@
 - The dry run of such an update warns and suggests the real run with `--force`.
 - A plain yes or no is `this.ask.yesNo(...)`, which `--force` never answers; only
   `Consent` asks a `confirm`, so a command whose `--force` means something else
-  (`setup` overwriting files) needs no asker of its own.
+  (`project create` overwriting files) needs no asker of its own.
 - `biome-plugins/no-consent-bypass.grit` keeps one client and one transport, and
   rejects a forged `Consent`: casts, `Consent.request` outside the mixin.
 - The flag surface follows the [WebCLI spec](https://webcli.com/). Record a new

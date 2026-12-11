@@ -155,7 +155,6 @@
     "build": "tsdown && oclif manifest",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run --coverage",
-    "check-advisories": "vitest run --config vitest.advisories.config.ts",
     "readme": "oclif readme",
     "prepack": "publint --strict",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/cli --reporter symbols --reporter github-actions"

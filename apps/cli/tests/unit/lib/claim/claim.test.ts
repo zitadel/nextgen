@@ -13,7 +13,10 @@ const SUGGEST = aSuggest();
 const CLAIM = SUGGEST({ id: "claim" });
 
 /** The `setup` command a closed window points the reader at. */
-const SETUP = SUGGEST({ id: "setup", flags: { cwd: Claim.FRESH_DIRECTORY } });
+const CREATE = SUGGEST({
+  id: "project:create",
+  flags: { origin: "<url>", cwd: Claim.FRESH_DIRECTORY },
+});
 
 /** The state of a claim read from `input`. */
 function claimState(input: Parameters<typeof Claim.state>[0]): ReturnType<typeof Claim.state> {
@@ -246,25 +249,27 @@ describe("claim copy", () => {
   // The closed-window counterpart stays reconciliatory: the local record can
   // be stale (claimed from another machine reads detached), so it keeps
   // quoting the claim command as the safe authoritative check alongside the
-  // fresh-setup pointer.
+  // pointer to a new project.
   it("frames a closed window as reconciliation, not a verdict", () => {
-    const closed = Claim.windowClosedNudge(CLAIM, SETUP);
+    const closed = Claim.windowClosedNudge(CLAIM, CREATE);
     expect(closed).toContain("claim window has closed");
     expect(closed).toContain("npx @zitadel/cli@0.1.0 claim");
     expect(closed).toContain("no longer be claimed");
-    expect(closed).toContain(
-      "npx @zitadel/cli@0.1.0 setup --cwd '<new-directory>' in a fresh directory",
-    );
+    expect(closed).toContain("npx @zitadel/cli@0.1.0 project create");
+    expect(closed).toContain("--cwd '<new-directory>' in a fresh directory");
     expect(closed).not.toMatch(/delete|removed|expire/i);
   });
 
-  it("points the fresh setup at a new directory, not the one the run was given", () => {
+  it("points the new project at a new directory, not the one the run was given", () => {
     expect(
       Claim.windowClosedNudge(
         CLAIM,
-        aSuggest({ cwd: "app" })({ id: "setup", flags: { cwd: Claim.FRESH_DIRECTORY } }),
+        aSuggest({ cwd: "app" })({
+          id: "project:create",
+          flags: { origin: "<url>", cwd: Claim.FRESH_DIRECTORY },
+        }),
       ),
-    ).toContain("setup --cwd '<new-directory>' in a fresh directory");
+    ).toContain("--cwd '<new-directory>' in a fresh directory");
   });
 
   // `unclaimed` is banned from the public docs by the vocabulary gate; keeping
@@ -272,7 +277,7 @@ describe("claim copy", () => {
   it("stays on the vocabulary the claim command established", () => {
     expect(Claim.nudge(CLAIM, undefined)).not.toMatch(/\bunclaimed\b/i);
     expect(Claim.boxNudge(CLAIM, undefined).text).not.toMatch(/\bunclaimed\b/i);
-    expect(Claim.windowClosedNudge(CLAIM, SETUP)).not.toMatch(/\bunclaimed\b/i);
+    expect(Claim.windowClosedNudge(CLAIM, CREATE)).not.toMatch(/\bunclaimed\b/i);
   });
 });
 

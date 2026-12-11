@@ -1,4 +1,3 @@
-import { configuredIssuer } from "@/cli/commands/doctor/patch-context";
 import {
   createZitadelClient,
   DeploymentService,
@@ -12,7 +11,8 @@ import { warnings } from "@/lib/ui";
 
 import type { CheckContext, CheckOutcome, SanityCheck } from "./types";
 import { Project, type ProjectSecret } from "@/lib/project";
-import { LocalRuntime } from "@/lib/server";
+import { Environment } from "@/lib/environment";
+import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
 import type { Folder } from "@/lib/folder";
 
 /** What {@link inspect} found: a pass, or the preview issuer `fix` makes primary. */
@@ -28,8 +28,8 @@ type Finding =
 
 /**
  * Warns when the project has no primary origin but holds its issuer
- * (`ZITADEL_ISSUER`, the URL setup registers) as a preview origin, the way
- * `zitadel setup` 0.1.0 registered it. `deploy` lands only on primary origins,
+ * (`ZITADEL_ISSUER`, the URL `project create` registers) as a preview origin, the way
+ * The `setup` command of CLI 0.1.0 registered it. `deploy` lands only on primary origins,
  * so such a project cannot deploy, and `origin add --kind primary` refuses the
  * stored pattern. `--fix` makes it primary.
  *
@@ -229,4 +229,28 @@ async function inspect(folder: Folder, signal: AbortSignal): Promise<Finding> {
         ? "The project has a primary origin to deploy to"
         : `${issuer} is not a preview origin of the project`,
   };
+}
+
+/**
+ * The issuer recorded for the development project (`ZITADEL_ISSUER`), from its
+ * files alone: a production issuer exported in the shell, or a `ZITADEL_ENV`
+ * naming another environment, must never stand in for it. `undefined` when no
+ * file sets it, or one the resolver cannot read.
+ *
+ * @param folder - The project's folder.
+ * @returns The issuer, if a file sets one.
+ */
+async function configuredIssuer(folder: Folder): Promise<string | undefined> {
+  return Environment.resolve({
+    servers: ZitadelRuntime,
+    folder: folder,
+    env: {},
+  }).then(
+    ({ values }) => {
+      return values.ZITADEL_ISSUER?.value;
+    },
+    () => {
+      return undefined;
+    },
+  );
 }

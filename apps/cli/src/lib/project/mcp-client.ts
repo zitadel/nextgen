@@ -1,6 +1,6 @@
 /**
  * The MCP client configuration written beside the app (ADR 092, open
- * question 1) by `project create` and setup: a root `.mcp.json`, the file Claude Code and the Copilot agent
+ * question 1) by `project create` and `project create`: a root `.mcp.json`, the file Claude Code and the Copilot agent
  * in VS Code read, naming the server's MCP endpoint, so that a coding agent
  * started in the project is connected to the project with no step of its own.
  *
@@ -11,23 +11,23 @@
  * whose `${ZITADEL_PROJECT_SECRET:-}` it fills from the environment it was
  * started in. Where both apply, the helper's header replaces the static one.
  *
- * A configuration someone wrote stays as it is: setup adds its server to a
+ * A configuration someone wrote stays as it is: `project create` adds its server to a
  * file that names no server of that name, and leaves alone a file it cannot
  * read as JSON.
  */
 import { apiBaseUrl } from "@/lib/backend/transport";
 import { isObject, parseJsonOrUndefined, setJsonValue } from "@/lib/json";
 
-/** The file setup writes, at the project's root. */
+/** The file `project create` writes, at the project's root. */
 export const MCP_CONFIG_FILE = ".mcp.json";
 
 /** The name the endpoint is configured under: a client's tools are `mcp__zitadel__…`. */
-export const MCP_SERVER_NAME = "zitadel";
+const MCP_SERVER_NAME = "zitadel";
 
 /**
  * The command Claude Code runs for the endpoint's headers: it prints the
  * project secret of `.zitadel/secret` as a bearer, as the JSON object of
- * headers Claude Code reads from it. Node is there in every app setup
+ * headers Claude Code reads from it. Node is there in every app `project create`
  * supports, and it runs in the directory `.mcp.json` is in.
  */
 export const MCP_HEADERS_HELPER =
@@ -41,7 +41,7 @@ export const MCP_HEADERS_HELPER =
  */
 const STATIC_AUTHORIZATION = "Bearer ${ZITADEL_PROJECT_SECRET:-}";
 
-/** The server entry setup writes, in the order a person reads it. */
+/** The server entry `project create` writes, in the order a person reads it. */
 type McpServerEntry = Readonly<{
   type: "http";
   url: string;
@@ -50,7 +50,7 @@ type McpServerEntry = Readonly<{
 }>;
 
 /**
- * @param server - The server setup created the project on.
+ * @param server - The server `project create` created the project on.
  * @returns The endpoint's URL on it, or `undefined` for a server that is not
  * one (`mock`), which has no endpoint to connect to.
  */
@@ -84,9 +84,9 @@ export function mcpServerEntry(url: string): McpServerEntry {
  *
  * @remarks
  * Only a missing entry is added: a file that already names a server
- * `zitadel`, whatever it says, was written by someone, perhaps setup on an
+ * `zitadel`, whatever it says, was written by someone, perhaps `project create` on an
  * earlier run, and is theirs. A file that is no JSON object, or whose
- * `mcpServers` is no object, is left as it is too: setup does not rewrite what
+ * `mcpServers` is no object, is left as it is too: `project create` does not rewrite what
  * it cannot read. Pure and idempotent, so the file-writer writes nothing when
  * the answer is the source.
  *

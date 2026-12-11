@@ -559,7 +559,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
 
   /**
    * On a local server that hosts the platform, attaches the project to the
-   * local admin's team, as setup does, so the local console lists it and no
+   * local admin's team, as `project create` does, so the local console lists it and no
    * claim is left to do. It is best-effort: the project and its files are
    * already there, so a failure is a warning and the claim stays the way to
    * own it.
