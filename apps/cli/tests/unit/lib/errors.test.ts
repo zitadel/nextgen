@@ -101,6 +101,10 @@ describe("toZitadelError", () => {
     ],
     ["EOUTSIDE", "Name a path inside the project; the CLI does not read or write outside it."],
     [
+      "EALIAS",
+      "Use the file's full name, with no trailing dot or space, no `:` and no short form such as `ZITADE~1`.",
+    ],
+    [
       "ELOOP",
       "Replace one of the links the message names with a real file or folder, then run the command again.",
     ],

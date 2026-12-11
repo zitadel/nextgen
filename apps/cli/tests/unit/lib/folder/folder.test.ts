@@ -45,7 +45,44 @@ const acrossDevices = it.extend<{ away: string }>({
 });
 
 describe("Folder", () => {
+  describe("isWindowsAlias", () => {
+    it.for([
+      ".zitadel.",
+      "secret ",
+      "secret...",
+      "secret::$DATA",
+      ".env:stream",
+      "ZITADE~1",
+      "env~1.loc",
+    ])("says %j can stand for another name", (name) => {
+      expect(Folder.isWindowsAlias(name)).toBe(true);
+    });
+
+    it.for([
+      ".zitadel",
+      "secret",
+      ".env.local",
+      "my file.json",
+      "notes~",
+      "a~b.json",
+      "report~202601.md",
+    ])("says %j is only itself", (name) => {
+      expect(Folder.isWindowsAlias(name)).toBe(false);
+    });
+  });
+
   describe("readIfExists", () => {
+    it("refuses a name that Windows reads as another file", async ({ dir, terminal }) => {
+      terminal.platform("win32");
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).readIfExists(".zitadel./secret");
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "EALIAS" });
+    });
+
     it("reads a file inside its folder", async ({ dir }) => {
       await writeFile(join(dir, "a.txt"), "hello");
 

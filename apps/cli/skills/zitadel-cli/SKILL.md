@@ -388,6 +388,8 @@ connected to it always reads the ones that match the server.
   refused the same way, as is a local server log `.zitadel/local/server.log` that is a link.
   `logs` reads only that log, whatever `log_path` `.zitadel/local/runtime.json` holds, and
   `logs --follow` refuses it when it is a link.
+  On Windows, a file name that Windows can read as another file (a trailing dot or space, a `:`,
+  or a short name such as `ZITADE~1`) is refused with `details.original.code` `EALIAS`.
   `stop`, `reset` and `start` signal the process a binary record names only when `ps` shows it
   serving that folder's own `.zitadel/local/nextgen-data`, whatever `data_dir` the record holds;
   otherwise the record is `stale` and nothing is signalled. A record with a pid of 1 or less is
@@ -682,7 +684,8 @@ Each invocation prints one JSON object:
   `*.test.json` test files, and any file a branding descriptor's `$file`
   inlines. A `$file` that names a secret file (`.env*` other than
   `.env.example`, `.zitadel/secret` or anything under `.zitadel/local/`) is
-  refused as `E_VALIDATION`. Review it before you deploy. `files` is `[]` when nothing changed
+  refused as `E_VALIDATION`, and so on Windows is one with a name Windows can
+  read as another file, such as `ENV~1.LOC`. Review it before you deploy. `files` is `[]` when nothing changed
   and `null` when there is nothing to diff against, with `diff.note` saying
   why. The diff is against the commit the live release recorded, not against
   what the server holds. A deploy from uncommitted `.zitadel/` changes records an
