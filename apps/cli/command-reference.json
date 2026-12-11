@@ -3983,6 +3983,78 @@
       ]
     },
     {
+      "id": "project create",
+      "group": "Project settings",
+      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "The project's name. Defaults to the folder's name.",
+          "type": "option"
+        },
+        {
+          "name": "origin",
+          "description": "The URL the app is served from, admitted as a primary origin; repeat it for several. The first is the issuer the env files name.",
+          "type": "option",
+          "required": true,
+          "multiple": true
+        },
+        {
+          "name": "preset",
+          "description": "Which sign-in method the default login flow starts with.",
+          "type": "option",
+          "options": [
+            "password-first",
+            "passkey-first",
+            "password-passkey"
+          ],
+          "default": "password-first"
+        },
+        {
+          "name": "use-case",
+          "description": "Which fields the default user schema asks for: who signs in to the app.",
+          "type": "option",
+          "options": [
+            "minimal",
+            "consumer",
+            "business"
+          ],
+          "default": "minimal"
+        },
+        {
+          "name": "public-prefix",
+          "description": "Also write the project's id and publishable key, which a browser may hold, into .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js, NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.",
+          "type": "option",
+          "options": [
+            "NEXT_PUBLIC_",
+            "NUXT_PUBLIC_",
+            "VITE_",
+            "PUBLIC_"
+          ]
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project create --origin http://localhost:3000"
+        },
+        {
+          "command": "project create --name shop --origin http://localhost:5173 --preset passkey-first --server local"
+        }
+      ]
+    },
+    {
       "id": "project get",
       "group": "Project settings",
       "description": "Get one project by id.",

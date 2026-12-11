@@ -1444,6 +1444,48 @@ passes it, and `doctor --fix` writes none of these files into it. If its
 run `zitadel-ng.cjs`: restore it from version control, or run those scripts as
 `node zitadel-ng.cjs …` and run `doctor --fix` again.
 
+## Creating a project without setup
+
+`project create` makes a project and links the working directory to it, and
+does nothing to the app itself: use it when you wire sign-in in by hand (the
+SDK's own skill says how), or in a pipeline.
+
+```bash
+npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local --json
+```
+
+- `--origin` is the URL the app is served from, kept as its origin and
+  admitted as a primary origin; repeat it for several. The first one is the
+  issuer the env files name. `--name` defaults to the directory's name;
+  `--preset` and `--use-case` take the same values as `setup`.
+- The project's secret never reaches the output: `data` holds `project_id`,
+  `server`, `origins` and `files`, the paths it wrote. The secret goes into
+  `.zitadel/secret`, `.env.development.local` (what the CLI reads) and
+  `.env.local` (what the app reads, with `ZITADEL_ENVIRONMENT=development`),
+  each at `0600`; an env file keeps the lines it already had. `.gitignore`
+  gets what keeps them out of version control. Do not read the secret into
+  your conversation: the commands after this one read it from the files.
+- `--public-prefix` also writes the project's id and publishable key, which a
+  browser may hold, into `.env.local` under the prefix the framework hands to
+  browser code: `NEXT_PUBLIC_` (Next.js), `NUXT_PUBLIC_` (Nuxt), `VITE_` (a
+  Vite app) or `PUBLIC_` (Qwik City). The secret never gets one.
+- It writes `zitadel.json`, the default configuration under `.zitadel/`
+  (schema, login flow, password and sign-up policies, a README in each
+  directory, the editor meta-schemas) and `.mcp.json`. Nothing is deployed:
+  sign-in is refused until you run the `deploy` in `data.next_commands`, then
+  `claim` to keep the project.
+- On a local server that `zitadel start` started in this directory or a
+  parent, the project is attached to the local admin's team, as setup does:
+  `data.team_id` names the team and no `claim` is suggested. Without that
+  admin, or when attaching fails, the project is still created, a warning
+  says why, and `claim` stays the way to own it.
+- It refuses with `E_CONFLICT` a directory that already holds a project
+  (`zitadel.json` or `.zitadel/secret`), and a configuration file it would
+  replace, before it creates anything. `--dry-run` sends nothing and writes
+  nothing.
+- A server that does not take the sign-up policy yet gets a configuration
+  without it, and a warning in `warnings`.
+
 ## Testing the app
 
 When the developer wants automated tests of the sign-in, or of pages behind

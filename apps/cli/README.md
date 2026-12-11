@@ -195,6 +195,7 @@ which ships in this package.
 * [`zitadel preview`](#zitadel-preview)
 * [`zitadel preview list`](#zitadel-preview-list)
 * [`zitadel preview rm URL`](#zitadel-preview-rm-url)
+* [`zitadel project create`](#zitadel-project-create)
 * [`zitadel project get ID`](#zitadel-project-get-id)
 * [`zitadel project list`](#zitadel-project-list)
 * [`zitadel project update ID`](#zitadel-project-update-id)
@@ -3038,6 +3039,57 @@ EXAMPLES
   $ zitadel preview rm https://acme-git-sso-acmeinc.vercel.app
 
   $ zitadel preview rm https://acme-git-sso-acmeinc.vercel.app --force
+```
+
+## `zitadel project create`
+
+Create a project and link this folder to it.
+
+```
+USAGE
+  $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
+    [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
+    password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_]
+
+FLAGS
+  -c, --cwd=<value>             Project directory to operate on.
+  -n, --non-interactive         Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>          Override the resolved server URL.
+  -v, --verbose                 Verbose logging.
+      --[no-]color              Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored
+                                too.
+      --debug                   Debug logging.
+      --dry-run                 Preview without mutating files or the platform.
+      --input=<value>           The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
+                                names; positional arguments go under "args". Only the global flags may stand beside it.
+      --name=<value>            The project's name. Defaults to the folder's name.
+      --origin=<value>...       (required) The URL the app is served from, admitted as a primary origin; repeat it for
+                                several. The first is the issuer the env files name.
+      --preset=<option>         [default: password-first] Which sign-in method the default login flow starts with.
+                                <options: password-first|passkey-first|password-passkey>
+      --public-prefix=<option>  Also write the project's id and publishable key, which a browser may hold, into
+                                .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
+                                NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.
+                                <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
+      --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
+      --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
+                                app.
+                                <options: minimal|consumer|business>
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Create a project and link this folder to it.
+
+  Writes the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the
+  default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.
+
+EXAMPLES
+  $ zitadel project create --origin http://localhost:3000
+
+  $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
 ```
 
 ## `zitadel project get ID`

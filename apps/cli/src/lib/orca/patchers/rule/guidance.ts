@@ -9,7 +9,7 @@
 import { PROXY_PATH } from "@/lib/orca/patchers/rule/proxy";
 import type { PatchContext } from "@/lib/orca/patchers/types";
 import { Spelling } from "@/lib/suggestion";
-import { MCP_CONFIG_FILE, MCP_SERVER_NAME, mcpEndpointOf } from "./mcp-client";
+import { MCP_CONFIG_FILE, MCP_SERVER_NAME, mcpEndpointOf } from "@/lib/project/mcp-client";
 
 const MARKER_BEGIN = "<!-- zitadel:guidance:begin -->";
 const MARKER_END = "<!-- zitadel:guidance:end -->";
