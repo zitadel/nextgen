@@ -736,6 +736,9 @@ in the MVP; section 2 has how the grant uses it.
 
 ## 11. Views (MCP Apps)
 
+> The concept beyond the MVP (approval as a step of the customer's login,
+> channels, packaging) is in [`mcp-apps.md`](mcp-apps.md).
+
 Zitadel's own MCP server and `@zitadel/sdk-resource/mcp` show a few
 read-only views inline in hosts that support MCP Apps (the extension of
 SEP-1865; Claude does), so a person sees who an agent is, what it did and

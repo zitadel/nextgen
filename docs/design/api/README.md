@@ -35,6 +35,7 @@ Individual decisions are marked inline in each doc:
 9. [`security-and-origins.md`](security-and-origins.md) — environment-gated origin wildcards, CORS, CSRF.
 10. [`resource-map.md`](resource-map.md) — the full endpoint surface grouped by concern.
 11. [`agent-authority.md`](agent-authority.md) — the MVP contracts for agents acting through Zitadel: protected APIs, delegation, decisions, approvals, events, destinations, the resource SDK.
+12. [`mcp-apps.md`](mcp-apps.md) — where consent, approval and MCP Apps cards live: cards show and explain, the yes happens in a login on the asked person's issuer.
 
 ## Sibling doc sets
 
