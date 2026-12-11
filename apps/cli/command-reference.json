@@ -2874,13 +2874,12 @@
         },
         {
           "name": "protocol",
-          "description": "(required) The protocol of the connection.",
+          "description": "The sign-in protocol of the connection: `oidc`, with the `oidc` block.",
           "type": "option",
           "options": [
-            "oidc",
-            "id_jag"
+            "oidc"
           ],
-          "helpGroup": "REQUIRED FIELD"
+          "helpGroup": "OPTIONAL FIELD"
         },
         {
           "name": "template",

@@ -19,8 +19,8 @@ properties:
     enum:
       - id_jag
     description: |
-      `id_jag` when an identity assertion from the issuer of an `id_jag`
-      identity provider connection was exchanged with the jwt-bearer grant.
+      `id_jag` when an identity assertion from the issuer of an identity
+      provider connection with an `id_jag` block was exchanged with the jwt-bearer grant.
   client_id:
     type: string
     description: The client that acts for the user.
@@ -42,7 +42,7 @@ properties:
     description: The issuer of the identity assertion it was given on.
   idp_id:
     type: string
-    description: The `id_jag` identity provider connection whose issuer signed the assertion.
+    description: The identity provider connection with an `id_jag` block whose issuer signed the assertion.
   expires_at:
     type: string
     format: date-time

@@ -3,7 +3,7 @@ title: Let your Claude organization read Zitadel
 description: Connect your Claude organization to the platform, so its people read Zitadel through Claude without signing in again.
 ---
 
-Claude Team and Enterprise organizations can sign their people in to an MCP server without a sign-in page. Claude's identity service signs an **identity assertion** (an ID-JAG) that says which person is asking, and Zitadel trades it for a token for its own [MCP endpoint](/docs/guides/connect-an-agent). You connect the organization once, as an identity provider of the platform project, the project your console account belongs to, and choose the email domains it may act for.
+Claude Team and Enterprise organizations can sign their people in to an MCP server without a sign-in page. Claude's identity service signs an **identity assertion** (an ID-JAG) that says which person is asking, and Zitadel trades it for a token for its own [MCP endpoint](/docs/guides/connect-an-agent). This is Cross App Access, which other identity providers call XAA. You connect the organization once, as an identity provider of the platform project, the project your console account belongs to, and choose the email domains it may act for.
 
 A token from an assertion only **reads**. Each call is checked against the person's own roles, so they read what they could read in the console and nothing more. Changes still go through the console, the CLI or a [personal access token](/docs/guides/personal-access-tokens).
 
@@ -11,7 +11,7 @@ Here is what happens on each new token:
 
 1. Claude asks its identity service for an assertion for the person and Zitadel. The assertion names your organization's issuer, Zitadel's issuer as its audience, and the person's email.
 2. Claude sends the assertion to Zitadel's token endpoint with the JWT bearer grant.
-3. Zitadel finds the platform's `id_jag` connection for the issuer and checks that it is on, and the assertion's signature, audience, client, lifetime and ID.
+3. Zitadel finds the platform's Cross App Access connection for the issuer and checks that it is on, and the assertion's signature, audience, client, lifetime and ID.
 4. Zitadel checks that the email is at one of the connection's domains, finds the active platform user with that email, records an `id_jag` delegation for them, and answers with a read-only token for its MCP endpoint.
 5. On every tool call, the MCP endpoint checks that the delegation and the user's account still stand.
 
@@ -29,7 +29,6 @@ Here is what happens on each new token:
    {
      "idp": {
        "slug": "claude",
-       "protocol": "id_jag",
        "display_name": "Claude",
        "id_jag": {
          "issuer": "<issuer>",
@@ -44,7 +43,7 @@ Here is what happens on each new token:
 
 Check it: someone asks Claude "which Zitadel projects can I act on?". Claude calls `listMyProjects` without asking them to sign in. `queryDelegations` with `type` `id_jag` then shows a delegation for them, with `idp_id` set to the connection's `id`.
 
-The connection is an identity provider like any other: `getIdp` reads it and `listIdpRevisions` shows its history. Its `issuer` is fixed once published, and the platform trusts an issuer on one connection at most, so a second connection with the same issuer answers `409 idp.issuer_taken`. It signs nobody in on a login page: a user schema or flow that names it is refused when it is released.
+The connection is an identity provider like any other: `getIdp` reads it and `listIdpRevisions` shows its history. Its `id_jag` block is what trusts Claude, and the connection has no `protocol`, so it signs nobody in on a login page: a user schema or flow that names it is refused when it is released. The block's `issuer` is fixed once published, and the platform trusts an issuer on one connection at most, so a second connection with the same issuer answers `409 idp.issuer_taken`.
 
 ## What a person can do
 
@@ -54,12 +53,12 @@ The connection is an identity provider like any other: `getIdp` reads it and `li
 
 ## End access
 
-Publish the connection again to change who it lets in. Every new revision revokes the delegations granted on it, so the next call of every token fails and Claude asks for a new one, which the new revision decides:
+Publish the connection again to change who it lets in. A revision that changes the `id_jag` block revokes the delegations granted on it, so the next call of every token fails and Claude asks for a new one, which the new revision decides:
 
 - set `"enabled": false` in `id_jag` to turn it off for everyone;
 - drop a domain to keep its people out.
 
-A person's access also ends on the next call when their account is deactivated. `queryDelegations` shows revoked delegations with a `revoked_reason`, `idp_revised` for a new revision. Revoking one delegation with `revokeDelegation` ends only the token issued under it: each new token gets a delegation of its own, so deactivate the person, or drop their domain, to keep them out.
+A person's access also ends on the next call when their account is deactivated. `queryDelegations` shows revoked delegations with a `revoked_reason`, `idp_revised` for a revision that changed the `id_jag` block. Revoking one delegation with `revokeDelegation` ends only the token issued under it: each new token gets a delegation of its own, so deactivate the person, or drop their domain, to keep them out.
 
 ## Troubleshooting
 
