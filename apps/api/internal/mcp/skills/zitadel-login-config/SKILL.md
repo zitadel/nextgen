@@ -17,7 +17,68 @@ it; `applyLoginConfig` changes it and it is live when the call returns;
 `undoLoginConfig` goes back one change. There is no build, release or deploy
 to run.
 
-## How to change it
+## Files in the repository come first
+
+Before the first change, look for `zitadel.json` at the root of the user's
+repository. When it is there, the login config also lives as files beside it
+(in `zitadel/`, or the directory its `config` names), and the files are what
+the team reviews. Then do not call `applyLoginConfig` yourself:
+
+1. `npx @zitadel/cli doctor --json`. It changes nothing and answers one
+   check per finding (`status` `ok`, `warn` or `fail`, with a `hint`): the
+   files, and for each environment its secret, whether its server is up,
+   the project's claim, the variables it lacks and whether it differs from
+   the files. `environments` lists each one's server, project, `claim` and
+   whether it is a `development` project (loopback origins only). A
+   `project` warning means an unclaimed project stops within days: hand the
+   user its claim link. Fix what failed, or tell the
+   user what only they can (a secret, a variable's value). If a project
+   differs from the files (`in_sync`), someone changed it directly: ask the
+   user whether to keep that (`npx @zitadel/cli pull`) before you go on.
+2. Edit the files. Each holds one resource in the shape of "The resources"
+   below, named after its handle: `schemas/<objectType>.json`,
+   `flows/<name>.json`, `policies/<policy>.json`, `idps/<slug>.json`,
+   `applications/<slug>.json`, and `branding.json`, `oauth.json`,
+   `email.json`, `authorization.json`.
+3. `npx @zitadel/cli validate`, then `npx @zitadel/cli diff` and show the
+   user what would change.
+4. `npx @zitadel/cli apply -m "<what changed>"` once they agree. It is live
+   when the command returns, and a file you deleted removes its resource
+   (except `email.json`: remove email settings directly).
+5. When `apply` says a file leaves out a setting the server fills in, run
+   `npx @zitadel/cli pull` so the file holds it.
+
+`zitadel.json` names the project of each environment
+(`{"environments": {"staging": {"project_id": "proj_…", "url": "https://…"}}}`).
+With several, `pull`, `diff` and `apply` take `--env <name>` (`doctor`
+checks all without it): ask the user
+which one, and apply to production only when they say so. The secret comes
+from `ZITADEL_PROJECT_SECRET_<NAME>` or `ZITADEL_PROJECT_SECRET`, in the
+environment or the git-ignored `.env.local`; never write it into
+`zitadel.json`. `--json` answers one JSON object.
+
+A change you apply directly while files exist is undone by the next
+`apply` from the files. If you had to (the user asked, or sign-in was
+broken), run `npx @zitadel/cli pull` right after and tell the user to commit
+it.
+
+Without `zitadel.json`, change the project directly as below. When the user
+wants the config in their repository, write `zitadel.json` with the
+project's id and URL and run `npx @zitadel/cli pull`.
+
+Secrets stay variables either way (`setVariables`); a file holds
+`${{ NAME }}` and is safe to commit. Each project needs its own values:
+before the first apply to another environment, set there every variable
+`doctor` reports as missing. Email settings cannot be read back:
+`pull` does not write `email.json`, so write it by hand when the project
+sends real mail; `apply` sends it every time.
+
+The same files go to every environment, and a variable cannot stand in a
+client's `redirect_uris` or an API's `identifier`. List every environment's
+redirect URI on the client; tell the user when an API identifier would have
+to differ between environments.
+
+## How to change it directly
 
 1. `getLoginConfig` with the project's `project_id`. Note its `version`.
 2. Read each resource you change, by the `revision_id` the config lists

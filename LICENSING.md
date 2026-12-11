@@ -61,6 +61,7 @@ apps/api/api/
 docs/
 skills/
 apps/docs/
+apps/cli/
 apps/demo-next/
 apps/demo-nuxt/
 packages/api/

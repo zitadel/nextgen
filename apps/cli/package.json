@@ -1,0 +1,32 @@
+{
+  "name": "@zitadel/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Moves a Zitadel project's login config between files in a repository and the project: pull, diff, apply and validate.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "zitadel": "./dist/bin.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
+    "lint": "biome check . && knip --directory ../.. --workspace @zitadel/cli --reporter symbols --reporter github-actions"
+  },
+  "dependencies": {
+    "@zitadel/api": "workspace:*",
+    "@zitadel/config": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@zitadel/vitest-config": "workspace:*",
+    "tsdown": "catalog:",
+    "tslib": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
