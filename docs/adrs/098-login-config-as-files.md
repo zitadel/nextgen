@@ -163,60 +163,21 @@ Until the server has them, the CLI in `apps/cli` does this itself:
   project's own default schema and flow, which share their handles with any
   starting files.
 
-### 9. The console inspects what runs, and stays read-only for configuration
+### 9. The console stays read-only for configuration
 
 The console never writes the login config. A change comes from the files or
 from an agent, so the console cannot become a second writer beside them.
 
-The direction is the one Firebase's Emulator UI takes: configuration lives in
-files and is moved by a CLI, and the UI shows what is there. The console
-becomes an inspector, not an admin panel.
+What the console shows beyond the MVP's pages is not settled, and nothing
+waits on it:
 
-**What stays.** The MVP's pages, unchanged. Each is something a person does
-themselves and an agent cannot:
-
-| Page | What a person does there |
+| Candidate | Why it could earn a screen |
 | --- | --- |
-| Sign-in | Signs in to the server. |
-| Claim | Takes over a project an agent created without an account. |
-| Invitations | Accepts an invitation to a project. |
-| Approvals, consents | Approves what an agent asked to do, or may do for them. |
-| Account | Sees and revokes what they allowed. |
-| Home | Finds the MCP endpoint and their projects. |
+| Runtime resources (users, teams, events) | Support and incidents, without a model in between. |
+| Configuration for review (branding, flows, schemas) | Branding is easiest to judge by looking at it. Enterprise customers, and people who do not want to work through MCP alone, expect to see what is live. |
 
-**What is added.** Read-only inspection of a claimed project, for the person
-who operates it or reviews it:
-
-| View | Why it earns a screen |
-| --- | --- |
-| Users and sessions | Support and incidents, without a model in between. |
-| Events and failed sign-ins | Why someone could not sign in, by browsing rather than by asking. |
-| The live login config and its versions | What is live, per kind, and what each change did. A screen reads what the project serves and offers no form. |
-| The login with the project's branding | Branding is judged by looking at it. Enterprise customers, and people who do not want to work through MCP alone, expect to see what is live. |
-
-**Where it runs first.** On a claimed project, which on the hosted cloud is
-every project that is live. A person is signed in there, so the views need
-nothing new: the session cookie already reads these resources, and what a
-person sees is what their grants allow. The views belong to the core console,
-not to the cloud add-on, because a self-hoster has the same need; the add-on
-keeps what only the cloud needs (sign-up, billing, support).
-
-**What it leaves out, for now.**
-
-- **Local development.** An unclaimed project has nobody to sign in, and that
-  is the phase an emulator-style UI serves best. Until the local server can
-  show the inspector without a sign-in, a developer inspects through the
-  agent, `zitadel doctor` and `zitadel diff`. A local mode would also add the
-  dev inbox, which matters less on a project that sends real mail.
-- **Drift against the files.** The console cannot read a repository. Whether a
-  project holds what the files hold is `zitadel diff` and `zitadel doctor`; the
-  console shows what is live and its history.
-- **Actions on runtime data**, such as ending a session or creating a test
-  user. Read-only is settled for configuration only. An action that lets
-  someone in or locks someone out would wait for a person as it does for an
-  agent.
-
-None of this blocks the files or the CLI, and nothing waits on it.
+Whichever is chosen, a configuration screen reads what the project serves and
+offers no form.
 
 ## Comparison
 
@@ -235,7 +196,7 @@ None of this blocks the files or the CLI, and nothing waits on it.
 | Rollback | To any earlier deployment; revoke a release | `undoLoginConfig`, one change back, ends the sessions it let in | Revert the files and apply; undo for emergencies, then `pull` |
 | Runs without a model | Yes | No | Yes |
 | Config in the repository | All of it | None | All of it, optional |
-| Console | Management screens, Deployments among them | Sign-in, claim, account, approvals | The MVP's pages, plus read-only inspection of a claimed project: users, events, the live login config, the branded login (§9) |
+| Console | Management screens, Deployments among them | Sign-in, claim, account, approvals | The MVP's pages; read-only for configuration, further scope open (§9) |
 | First run | Scaffold, start a local server, deploy | One prompt, no account | Same as the MVP |
 
 ### The CLI
@@ -269,8 +230,7 @@ None of this blocks the files or the CLI, and nothing waits on it.
 - A developer reads the files to see what the agent did.
 - The MVP's first run, its server model and its console are untouched.
 - The console has one writer fewer to reason about: it never changes
-  configuration. It grows by read-only views of a claimed project, on top of
-  the MVP's pages.
+  configuration, whatever it ends up showing.
 - The CLI comes back, at five commands with their logic on the server.
 - There are two ways to change sign-in. The rule that picks one is the
   presence of the files, and the skill has to teach it.
@@ -314,10 +274,7 @@ None of this blocks the files or the CLI, and nothing waits on it.
 
 - Binding a project to a repository on the server, and refusing direct
   applies to it.
-- The console's inspection views beyond their direction (§9): their order,
-  whether the local server shows them without a sign-in, whether they allow
-  actions on runtime data, and whether they share an implementation with the
-  MCP views (the user card, a user's events, who allowed an agent), which
-  show the same things inside an agent's host.
+- What the console shows beyond the MVP's pages: runtime resources,
+  configuration for review, or both (§9). It blocks nothing today.
 - Showing in the console which commit is live on which project.
 - Whether this lands inside the MVP branch or after it.
