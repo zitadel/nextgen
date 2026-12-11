@@ -48,6 +48,17 @@ get:
           schema:
             $ref: ../../../components/flows/flow-response.yaml
     '409':
+      x-zitadel-error-codes:
+        - att.already_handed_off
+        - att.invalid_state
+        - att.not_completed
+        - flow.restart_required
+        - flow.sso_user_schema_mismatch
+        - proj.last_owner
+        - rel.not_deployed
+        - rel.revoked
+        - user.already_exists
+        - user.conflict
       x-zitadel-status-override: true
       description: |
         The flow cannot continue: the flow's authentication attempt (one
@@ -68,6 +79,14 @@ get:
                 code: rel.revoked
                 message: 'the release this attempt runs on was revoked'
     '404':
+      x-zitadel-error-codes:
+        - app.client_not_found
+        - att.not_found
+        - dep.not_found
+        - flow.not_found
+        - idp.not_found
+        - rel.not_found
+        - user.not_found
       x-zitadel-status-override: true
       description: The flow was not found.
       content:
@@ -75,6 +94,8 @@ get:
           schema:
             $ref: ../../../components/error-details.yaml
     '410':
+      x-zitadel-error-codes:
+        - flow.completed
       x-zitadel-status-override: true
       description: The flow has already completed.
       content:
@@ -82,6 +103,8 @@ get:
           schema:
             $ref: ../../../components/error-details.yaml
     '429':
+      x-zitadel-error-codes:
+        - flow.rate_limited
       description: |
         The server is hashing or checking as many passwords as it allows right
         now and could not take on another within its wait. Nothing was changed;

@@ -73,6 +73,8 @@ post:
                     handle: default
                     revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
     '409':
+      x-zitadel-error-codes:
+        - rel.in_use
       description: |
         At least one origin still serves the release. `details.origins`
         names each such origin, the newest deployment to it and whether it

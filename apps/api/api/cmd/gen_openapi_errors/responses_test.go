@@ -342,3 +342,38 @@ post:
 		t.Errorf("got the responses at line %d, want those of getThing at line 2", start)
 	}
 }
+
+func TestSetErrorCodeListsReplacesTheListOnAHandWrittenResponse(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "methods.yaml")
+	if err := os.WriteFile(path, []byte(methodsFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set := func(codes map[int][]string) string {
+		t.Helper()
+		if err := setErrorCodeLists(path, "getThing", codes); err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(got)
+	}
+
+	set(map[int][]string{409: {"thing.old"}})
+	text := set(map[int][]string{409: {"thing.taken", "thing.in_use"}})
+	want := "'409':\n      x-zitadel-error-codes:\n        - thing.in_use\n        - thing.taken\n      x-zitadel-status-override: true"
+	if !strings.Contains(text, want) || strings.Contains(text, "thing.old") {
+		t.Errorf("want %q in:\n%s", want, text)
+	}
+	custom, err := customizedStatuses(path, "getThing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if custom[409].codes["thing.taken"] {
+		t.Error("the list counts as what the response's schema admits")
+	}
+	if text := set(nil); text != methodsFile {
+		t.Errorf("want the file as written, got:\n%s", text)
+	}
+}

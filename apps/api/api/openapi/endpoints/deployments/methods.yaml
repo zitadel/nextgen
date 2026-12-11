@@ -165,6 +165,9 @@ post:
                   deployed_by: null
                   deployed_by_type: service
     '400':
+      x-zitadel-error-codes:
+        - evt.invalid
+        - var.document_too_deep
       description: 'The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.'
       content:
         application/json:

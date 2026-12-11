@@ -235,6 +235,22 @@ post:
                     handle: default
                     revision_id: oauthset_01KWHG3M5QZ27F0N9WD3P2E4YM
     '400':
+      x-zitadel-error-codes:
+        - app.field_immutable
+        - app.invalid
+        - evt.invalid
+        - flowdef.invalid
+        - idp.field_immutable
+        - pol.invalid
+        - rel.invalid
+        - rel.revision_unpinnable
+        - rel.unresolved_reference
+        - req.invalid
+        - sch.fetch_denied
+        - sch.fetch_downgrade
+        - sch.fetch_timeout
+        - sch.fetch_too_large
+        - sch.fetch_too_many_redirects
       description: |
         The bundle cannot build a release. A bundle whose resources fail
         validation answers `rel.invalid` with every failing resource in

@@ -264,6 +264,10 @@ post:
                     static_authorize_parameters:
                       prompt: select_account
     '400':
+      x-zitadel-error-codes:
+        - evt.invalid
+        - idp.field_immutable
+        - req.invalid
       x-zitadel-status-override: true
       description: |
         The document failed schema validation, the server could not start a

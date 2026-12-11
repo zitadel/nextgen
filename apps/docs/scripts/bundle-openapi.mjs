@@ -95,8 +95,12 @@ function operationErrorSets(document, knownCodes) {
         if (Number(status) < 400) {
           continue;
         }
-        const body = resolveRef(document, response).content?.["application/json"]?.schema;
-        collectCodes(document, body, codes);
+        const resolved = resolveRef(document, response);
+        collectCodes(document, resolved.content?.["application/json"]?.schema, codes);
+        // A hand-written response names here the codes its schema leaves open.
+        for (const code of resolved["x-zitadel-error-codes"] ?? []) {
+          codes.add(code);
+        }
       }
       const listed = [...codes].filter((code) => knownCodes.has(code)).sort();
       if (listed.length > 0) {

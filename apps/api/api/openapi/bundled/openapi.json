@@ -2714,6 +2714,15 @@
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
           "404": {
+            "x-zitadel-error-codes": [
+              "app.client_not_found",
+              "att.not_found",
+              "dep.not_found",
+              "flow.not_found",
+              "idp.not_found",
+              "rel.not_found",
+              "user.not_found"
+            ],
             "x-zitadel-status-override": true,
             "description": "The flow was not found.",
             "content": {
@@ -2725,6 +2734,18 @@
             }
           },
           "409": {
+            "x-zitadel-error-codes": [
+              "att.already_handed_off",
+              "att.invalid_state",
+              "att.not_completed",
+              "flow.restart_required",
+              "flow.sso_user_schema_mismatch",
+              "proj.last_owner",
+              "rel.not_deployed",
+              "rel.revoked",
+              "user.already_exists",
+              "user.conflict"
+            ],
             "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
             "content": {
@@ -2745,6 +2766,9 @@
             }
           },
           "410": {
+            "x-zitadel-error-codes": [
+              "flow.completed"
+            ],
             "x-zitadel-status-override": true,
             "description": "The flow has already completed.",
             "content": {
@@ -2756,6 +2780,9 @@
             }
           },
           "429": {
+            "x-zitadel-error-codes": [
+              "flow.rate_limited"
+            ],
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
             "headers": {
               "Retry-After": {
@@ -2849,6 +2876,19 @@
             }
           },
           "400": {
+            "x-zitadel-error-codes": [
+              "att.invalid_request",
+              "evt.invalid",
+              "flow.auth_request_invalid",
+              "flow.consent_scopes_invalid",
+              "flow.invalid_action",
+              "flow.unsupported",
+              "req.invalid",
+              "user.invalid",
+              "user.password_empty",
+              "user.password_policy_violation",
+              "user.password_too_long"
+            ],
             "description": "The submission was refused, in one of two shapes:\n\n- The same step with an `error` field, when validation or proof\n  verification of the input failed. The session token and cookie are\n  still rotated. Correct the input and submit the step again.\n- An error, when the request was refused before the step could take\n  it. It sets no `Set-Cookie`, so the flow cookie stays as it was:\n  `req.invalid` for a field that\n  does not decode, or an sso submission whose `return_target` is\n  missing, does not parse or is not on the request's `Origin`;\n  `flow.invalid_action` for an action the step does not offer;\n  `flow.consent_scopes_invalid` for a consent `accept` whose\n  `fields.scopes` the request did not ask for, that grants no API\n  scope, or that is missing while the request asks for an API scope;\n  `flow.unsupported` for a submission the flow cannot take yet.\n  Fix the request; the step is unchanged.\n",
             "headers": {
               "Set-Cookie": {
@@ -2887,6 +2927,9 @@
             "description": "Conflict. The flow session moved on under another request\n(`flow.session_conflict`), the flow's authentication attempt expired or\nwas already handed off (`flow.restart_required`): start a new flow, the\nprovider's identity is linked to a user of a schema this flow does not\nserve (`flow.sso_user_schema_mismatch`), which a new flow does not\nfix, or the sealed release was revoked (`rel.revoked`). A submission\nracing the request that hands the attempt off can still fail with\n`att.already_handed_off`.\n"
           },
           "429": {
+            "x-zitadel-error-codes": [
+              "flow.rate_limited"
+            ],
             "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n",
             "headers": {
               "Retry-After": {
@@ -7697,6 +7740,11 @@
             }
           },
           "400": {
+            "x-zitadel-error-codes": [
+              "evt.invalid",
+              "idp.field_immutable",
+              "req.invalid"
+            ],
             "x-zitadel-status-override": true,
             "description": "The document failed schema validation, the server could not start a\nsign-in with it, or it revises an existing identity provider and\nchanges a field that is fixed for its life. Fix the document and send\nit again.\n",
             "content": {
@@ -10477,6 +10525,23 @@
             }
           },
           "400": {
+            "x-zitadel-error-codes": [
+              "app.field_immutable",
+              "app.invalid",
+              "evt.invalid",
+              "flowdef.invalid",
+              "idp.field_immutable",
+              "pol.invalid",
+              "rel.invalid",
+              "rel.revision_unpinnable",
+              "rel.unresolved_reference",
+              "req.invalid",
+              "sch.fetch_denied",
+              "sch.fetch_downgrade",
+              "sch.fetch_timeout",
+              "sch.fetch_too_large",
+              "sch.fetch_too_many_redirects"
+            ],
             "description": "The bundle cannot build a release. A bundle whose resources fail\nvalidation answers `rel.invalid` with every failing resource in\n`details.resources`.\n",
             "content": {
               "application/json": {
@@ -10804,6 +10869,9 @@
             "$ref": "#/components/responses/revokeRelease-not-found"
           },
           "409": {
+            "x-zitadel-error-codes": [
+              "rel.in_use"
+            ],
             "description": "At least one origin still serves the release. `details.origins`\nnames each such origin, the newest deployment to it and whether it\nserves the release as a primary origin or a preview.\n",
             "content": {
               "application/json": {
@@ -12869,6 +12937,10 @@
             }
           },
           "400": {
+            "x-zitadel-error-codes": [
+              "evt.invalid",
+              "var.document_too_deep"
+            ],
             "description": "The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.",
             "content": {
               "application/json": {

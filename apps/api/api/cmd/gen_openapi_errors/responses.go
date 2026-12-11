@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -481,6 +482,50 @@ func setErrorResponses(path, operationID string, written map[int]string, default
 
 	rebuilt := append([]string{}, lines[:start+1]...)
 	rebuilt = append(rebuilt, out...)
+	rebuilt = append(rebuilt, lines[end:]...)
+	return os.WriteFile(path, []byte(strings.Join(rebuilt, "\n")), 0o644)
+}
+
+// errorCodesKey lists, on a hand-written response, the error codes the server
+// sends with its status that the response's schema does not name.
+const errorCodesKey = "x-zitadel-error-codes:"
+
+// setErrorCodeLists writes each status's codes onto its hand-written response in
+// methods.yaml, and removes a list no status in codes still needs. The rest of
+// the response is left as written.
+func setErrorCodeLists(path, operationID string, codes map[int][]string) error {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(string(content), "\n")
+	start, end, base, entries, err := operationResponses(lines, operationID)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+
+	pad := strings.Repeat(" ", base+4)
+	rebuilt := append([]string{}, lines[:start+1]...)
+	for _, e := range entries {
+		status, _ := strconv.Atoi(e.key)
+		listing := false
+		for _, line := range e.lines {
+			if listing && indent(line) > base+4 {
+				continue
+			}
+			listing = line == pad+errorCodesKey
+			if listing {
+				continue
+			}
+			rebuilt = append(rebuilt, line)
+			if len(codes[status]) > 0 && responseKeyLine.MatchString(line) && indent(line) == base+2 {
+				rebuilt = append(rebuilt, pad+errorCodesKey)
+				for _, code := range slices.Sorted(slices.Values(codes[status])) {
+					rebuilt = append(rebuilt, pad+"  - "+code)
+				}
+			}
+		}
+	}
 	rebuilt = append(rebuilt, lines[end:]...)
 	return os.WriteFile(path, []byte(strings.Join(rebuilt, "\n")), 0o644)
 }

@@ -74,7 +74,9 @@ taxonomy and producer contract:
   - Errors every operation answers alike are shared: `components/responses/`.
   - An operation's own are in `endpoints/**/errors/<operationId>-<status>.yaml`.
   - It fails on a mapping it cannot read.
-- Never hand-edit the generated error entries in `methods.yaml`;
+- It writes `x-zitadel-error-codes` on a hand-written error response: the codes its schema
+  does not name.
+- Never hand-edit the generated error entries or code lists in `methods.yaml`;
   `@zitadel/server#check-generate` fails on it.
 - Set `x-zitadel-status-override: true` on a hand-written error response its handler answers
   with another status than `internal/api` maps; the code stays listed at its mapped status too.

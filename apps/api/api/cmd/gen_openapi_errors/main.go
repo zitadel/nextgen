@@ -432,12 +432,16 @@ func writeErrorResponses(
 			fail()
 		}
 		byStatus := map[int][]ErrorCode{}
+		handWrittenCodes := map[int][]string{}
 		for _, errorCode := range errorCodes {
 			status := errorstatus.For(statuses, errorCode.Code)
 			if handWritten, ok := customized[status]; ok {
 				if !handWritten.admits(errorCode.Code) {
 					unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)] = append(
 						unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)], errorCode.Code)
+				}
+				if !handWritten.codes[errorCode.Code] {
+					handWrittenCodes[status] = append(handWrittenCodes[status], errorCode.Code)
 				}
 				continue
 			}
@@ -484,6 +488,10 @@ func writeErrorResponses(
 
 		defaultRef := strings.Repeat("../", depth) + "components/error-details.yaml"
 		if err := setErrorResponses(endpoint.yamlPath, endpoint.operationID, written, defaultRef); err != nil {
+			_, _ = fmt.Fprintf(os.Stderr, "❌ Error updating %s: %v\n", endpoint.yamlPath, err)
+			fail()
+		}
+		if err := setErrorCodeLists(endpoint.yamlPath, endpoint.operationID, handWrittenCodes); err != nil {
 			_, _ = fmt.Fprintf(os.Stderr, "❌ Error updating %s: %v\n", endpoint.yamlPath, err)
 			fail()
 		}
