@@ -3,6 +3,7 @@
 > **Code:** [`apps/cloud/`](../../apps/cloud/), the launcher in
 > [`apps/api/cmd/cloud-launcher/`](../../apps/api/cmd/cloud-launcher/) and the
 > repo-root [`vercel.json`](../../vercel.json)
+> **Architecture:** [what each tool does and how the data ties together](../design/cloud/architecture.md)
 > **Vercel project:** `zitadel/cloud` (renamed from `nextgen-preview-cloud`).
 > Production answers at `preview.zitadel.com`, the docs' address that
 > [`skills/zitadel/SKILL.md`](../../skills/zitadel/SKILL.md) gives agents;

@@ -7,7 +7,8 @@
 > each of them. What is left already runs production; this record names it,
 > says what each piece is for, and says when to look again, so the next
 > choice starts from it instead of from scratch.
-> **Related:** [ADR 078](078-abuse-prevention-in-layers.md) (the edge),
+> **Related:** [architecture overview](../design/cloud/architecture.md),
+> [ADR 078](078-abuse-prevention-in-layers.md) (the edge),
 > [ADR 080](080-incoming-trace-context.md) (traces),
 > [ADR 084](084-hosted-cloud-business-systems.md) (Stripe and HubSpot),
 > [ADR 096](096-shared-analytics-identifier.md) (`user_hash`),
