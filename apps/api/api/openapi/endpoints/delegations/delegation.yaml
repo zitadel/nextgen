@@ -39,7 +39,7 @@ properties:
   idp_id:
     type: string
     description: |
-      The `id_jag` identity provider connection whose issuer signed the
+      The identity provider connection with an `id_jag` block whose issuer signed the
       assertion. Publishing a new revision of the connection revokes the
       delegation.
   resource:
@@ -55,7 +55,7 @@ properties:
   issuer:
     description: |
       For an `id_jag` delegation, the issuer of the identity assertion it
-      was given on: the issuer of its `id_jag` connection.
+      was given on: the issuer of its Cross App Access connection.
     oneOf:
       - type: string
       - type: 'null'
@@ -77,7 +77,7 @@ properties:
     description: |
       Why it was revoked, as `authz.delegation.revoked` records it:
       `admin_revoked` by `revokeDelegation`, `idp_revised` when a new
-      revision of its `id_jag` connection was published. Null while it is
+      revision of its Cross App Access connection was published. Null while it is
       not revoked.
     oneOf:
       - type: string

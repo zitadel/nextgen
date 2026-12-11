@@ -10,7 +10,7 @@ import { stableStringify } from "@/lib/json";
 
 import { EnvFile } from "./env-file";
 import { Gitignore, type GitignoreRule } from "./gitignore";
-import { MCP_CONFIG_FILE, mcpEndpointOf, upsertMcpServer } from "./mcp-client";
+import { configuredMcpUrl, MCP_CONFIG_FILE, mcpEndpointOf, upsertMcpServer } from "./mcp-client";
 import { ProjectConfig } from "./project-config";
 import { ProjectSecret, type ProjectSecretData } from "./project-secret";
 import { SecretFile } from "./secret-file";
@@ -298,6 +298,24 @@ export class Project {
     }
     await this.folder.writeText(MCP_CONFIG_FILE, updated);
     return true;
+  }
+
+  /**
+   * The other endpoint the root `.mcp.json` connects an agent to, when its
+   * `zitadel` server names one that is not this server's, which
+   * {@link connectMcpClient} leaves as it is.
+   *
+   * @param server - The server the project is on.
+   * @returns The URL the file names instead, or `undefined` when it names this
+   *   server's endpoint, none, or the server has no endpoint.
+   */
+  async otherMcpEndpoint(server: string): Promise<string | undefined> {
+    const url = mcpEndpointOf(server);
+    if (url === undefined) {
+      return undefined;
+    }
+    const configured = configuredMcpUrl(await this.folder.readIfExists(MCP_CONFIG_FILE));
+    return configured === undefined || configured === url ? undefined : configured;
   }
 
   /**

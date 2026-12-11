@@ -52,7 +52,8 @@ func humanUser(document []byte) *domain.JSONSchema {
 	return &domain.JSONSchema{URL: "sch_1", ObjectType: new("human-user"), Schema: document}
 }
 
-var google = &domain.IDPConnection{ID: "idp_1", Slug: "google", RevisionID: "idprev_1"}
+var google = &domain.IDPConnection{ID: "idp_1", Slug: "google", RevisionID: "idprev_1",
+	Document: []byte(`{"slug":"google","protocol":"oidc","display_name":"Google","oidc":{"issuer":"https://accounts.google.com"}}`)}
 
 func requireUnresolved(t *testing.T, err error, message string) {
 	t.Helper()
@@ -147,19 +148,21 @@ func TestValidateReleaseSchemaSSOProviders(t *testing.T) {
 	assert.NoError(t, domain.ValidateRelease(content))
 }
 
-// An id_jag connection trusts an issuer of identity assertions and signs
-// nobody in: a schema or flow that offers it as a provider is refused.
-func TestValidateReleaseRefusesIDJAGConnectionAsProvider(t *testing.T) {
+// A connection without a sign-in protocol only trusts an issuer for Cross App
+// Access and signs nobody in: a schema or flow that offers it as a provider
+// is refused. One that signs people in and trusts its issuer too is offered
+// like any other.
+func TestValidateReleaseRefusesConnectionWithoutSignInAsProvider(t *testing.T) {
 	t.Parallel()
 
 	claude := &domain.IDPConnection{ID: "idp_2", Slug: "google", RevisionID: "idprev_2",
-		Document: []byte(`{"slug":"google","protocol":"id_jag","display_name":"Claude","id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`)}
+		Document: []byte(`{"slug":"google","display_name":"Claude","id_jag":{"issuer":"https://issuer.example","domains":["example.com"]}}`)}
 	content := domain.ReleaseContent{
 		Schemas:        []*domain.JSONSchema{humanUser(humanUserWithGoogle)},
 		IDPConnections: []*domain.IDPConnection{claude},
 	}
 	requireUnresolved(t, domain.ValidateRelease(content),
-		"schema human-user: x-auth-methods.sso.providers google is an id_jag connection, which signs nobody in")
+		"schema human-user: x-auth-methods.sso.providers google has no sign-in protocol and signs nobody in")
 
 	flow := loginFlow()
 	flow.Steps[0].SSOProviders = []string{"google"}
@@ -167,7 +170,14 @@ func TestValidateReleaseRefusesIDJAGConnectionAsProvider(t *testing.T) {
 		Schemas:         []*domain.JSONSchema{humanUser(humanUserDocument)},
 		FlowDefinitions: []*domain.FlowDefinition{flow},
 		IDPConnections:  []*domain.IDPConnection{claude},
-	}), "flow_definition default-login: step identify sso_providers google is an id_jag connection, which signs nobody in")
+	}), "flow_definition default-login: step identify sso_providers google has no sign-in protocol and signs nobody in")
+
+	both := &domain.IDPConnection{ID: "idp_3", Slug: "google", RevisionID: "idprev_3",
+		Document: []byte(`{"slug":"google","protocol":"oidc","display_name":"Google","oidc":{"issuer":"https://accounts.google.com"},"id_jag":{"issuer":"https://accounts.google.com","domains":["example.com"]}}`)}
+	assert.NoError(t, domain.ValidateRelease(domain.ReleaseContent{
+		Schemas:        []*domain.JSONSchema{humanUser(humanUserWithGoogle)},
+		IDPConnections: []*domain.IDPConnection{both},
+	}))
 }
 
 func TestValidateReleaseIgnoresDisabledSSOProviders(t *testing.T) {

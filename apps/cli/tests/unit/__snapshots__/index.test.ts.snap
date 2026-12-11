@@ -949,6 +949,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "cwd",
     "debug",
     "dry-run",
+    "force",
     "input",
     "name",
     "non-interactive",

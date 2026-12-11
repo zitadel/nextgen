@@ -2652,13 +2652,12 @@
         },
         {
           "name": "protocol",
-          "description": "(required) The protocol of the connection.",
+          "description": "The sign-in protocol of the connection: `oidc`, with the `oidc` block.",
           "type": "option",
           "options": [
-            "oidc",
-            "id_jag"
+            "oidc"
           ],
-          "helpGroup": "REQUIRED FIELD"
+          "helpGroup": "OPTIONAL FIELD"
         },
         {
           "name": "template",
@@ -3810,6 +3809,11 @@
             "VITE_",
             "PUBLIC_"
           ]
+        },
+        {
+          "name": "force",
+          "description": "Replace the ZITADEL_ values the env files already hold, which name another project.",
+          "type": "boolean"
         },
         {
           "name": "server",

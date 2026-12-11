@@ -2964,7 +2964,7 @@ USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_]
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
@@ -2975,6 +2975,7 @@ FLAGS
                                 too.
       --debug                   Debug logging.
       --dry-run                 Preview without mutating files or the platform.
+      --force                   Replace the ZITADEL_ values the env files already hold, which name another project.
       --input=<value>           The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag
                                 names; positional arguments go under "args". Only the global flags may stand beside it.
       --name=<value>            The project's name. Defaults to the folder's name.
