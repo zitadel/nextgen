@@ -252,12 +252,10 @@ export default function Home() {
                 <Unbroken text={LINE} />
               </p>
               <StartButtons placement="hero" className="teaser mt-10 lg:justify-start" />
-              {/* The side door (the positioning paper): keep a login you
-                  have, and come in for agents and APIs. Then the way for
-                  an existing project. */}
+              {/* The way for an existing project. No other product named
+                  (the founder, 2026-12-11). */}
               <p className="teaser mt-5 max-w-[34rem] text-balance text-center text-sm text-text-secondary leading-6 lg:text-left">
-                On Auth0 or Clerk? Keep your login and add Zitadel for agents and APIs. Already have
-                a project? <ConnectAgentLink placement="hero" />
+                Already have a project? <ConnectAgentLink placement="hero" />
               </p>
             </div>
             {/* The agent session on the blade fan; below a laptop the fan's

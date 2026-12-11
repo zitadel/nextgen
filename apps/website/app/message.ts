@@ -23,7 +23,8 @@ export const DESCRIPTION =
 // The questions about Zitadel Next as a whole, which /llms.txt answers. The
 // first and the open-source answer are the message house's, word for word;
 // the others say what the MVP ships (zitadel-does.ts), which the message
-// house's answers predate. The feature pages keep their own.
+// house's answers predate. No question names another product (the founder,
+// 2026-12-11). The feature pages keep their own.
 export const QUESTIONS: readonly { question: string; answer: string }[] = [
   { question: "What is Zitadel Next?", answer: ANSWER },
   {
@@ -45,10 +46,5 @@ export const QUESTIONS: readonly { question: string; answer: string }[] = [
     question: "Is it open source?",
     answer:
       "Yes. The server is AGPL-3.0, and the SDKs and client libraries are MIT. It runs in Zitadel Cloud or on your servers.",
-  },
-  {
-    question: "How is it different from Auth0?",
-    answer:
-      "It is open source and self-hostable, gives each business customer a team, and the agent you already use runs every part of it. A product on Auth0 can keep its login and add Zitadel for agents and APIs.",
   },
 ];

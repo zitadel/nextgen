@@ -42,8 +42,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - The front page tells a person what Zitadel is, fast, and hands their
   agent the details, in this order and nothing else: the hero (on the left
   "The open-source auth platform", the title, one line, the ways to start,
-  and one quiet line with the side door, Auth0 or Clerk, and the
-  existing-project connection link; on the right the agent session,
+  and one quiet line with the existing-project connection link; on the right the agent session,
   `app/agent-session.tsx`, on the fan); 01 You stay in control (the three
   screens a person sees, `app/people-screens.tsx`); 02 What Zitadel does
   (the map of trust, `app/trust-map.tsx`, over a card per group of parts,
@@ -54,6 +53,10 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   those. No licence names: the footer's Licensing link has them. No line of
   what shipped last: the header's Changelog menu shows the newest entries on
   every page, and the founder found the line lost between the sections.
+- Name no other auth product, on the page or in `/llms.txt` (the founder,
+  2026-12-11). The identity providers a customer connects (Okta, Entra ID,
+  Google Workspace) and the MCP clients (Claude, ChatGPT, VS Code) are not
+  competitors and stay.
 - Name every part in the glossary's words: applications are what trust
   Zitadel, connections what Zitadel trusts, a business customer a team.
 - Say "control", Guardrails and Receipts on the page, never "authority" or
