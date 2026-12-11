@@ -76,6 +76,11 @@ const accountHandlers = [
       ],
     });
   }),
+  http.get("*/users/me/passkeys", () => {
+    return HttpResponse.json({
+      passkeys: [{ id: "upk_story", name: "Work laptop", created_at: "2026-10-12T14:05:00Z" }],
+    });
+  }),
   http.get("*/users/me/password", () => {
     return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
   }),
@@ -148,4 +153,9 @@ export const LinkedAccounts: Story = {
 /** The connected apps section on its own. */
 export const ConnectedApps: Story = {
   render: () => html`<zitadel-account variant="page" section="connected-apps"></zitadel-account>`,
+};
+
+/** The passkeys section on its own. */
+export const Passkeys: Story = {
+  render: () => html`<zitadel-account variant="page" section="passkeys"></zitadel-account>`,
 };

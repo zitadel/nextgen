@@ -712,7 +712,8 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusBadRequest,
 			domain.ErrUserInvalid().WithMessage("user is not valid according to schema").WithParent(err))
 	case domain.ErrUserNotFound().Code,
-		domain.ErrUserIdentityLinkNotFound().Code:
+		domain.ErrUserIdentityLinkNotFound().Code,
+		domain.ErrUserPasskeyNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrUserAlreadyExists().Code:
 		if taken, ok := err.Details.(domain.UserAttributesDetails); ok {
@@ -722,7 +723,9 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrUserConflict().Code,
 		domain.ErrUserLastSignInMethod().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserPermissionDenied().Code:
+	case domain.ErrUserPermissionDenied().Code,
+		// The session is still good, so no 401: an SDK clears its cookie on one.
+		domain.ErrUserSignInRequired().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserPasswordHashingBusy().Code:
 		// Retry-After is set by OgenErrorHandler: no ResponseWriter reaches

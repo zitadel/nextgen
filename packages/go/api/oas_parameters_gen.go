@@ -28,6 +28,24 @@ type CancelInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// CompleteMyPasskeyRegistrationParams is parameters of completeMyPasskeyRegistration operation.
+type CompleteMyPasskeyRegistrationParams struct {
+	// The `registration_id` that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`)
+	// returns.
+	RegistrationID AttemptID
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
 // CompleteProjectClaimParams is parameters of completeProjectClaim operation.
 type CompleteProjectClaimParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -92,6 +110,24 @@ type CreateInvitationParams struct {
 	// prints it in its summary and as `project_id` with `--json`, and writes it to `.env.local` as
 	// `ZITADEL_PROJECT_ID`.
 	ProjectID ProjectID
+}
+
+// CreateMyPasskeyRegistrationParams is parameters of createMyPasskeyRegistration operation.
+type CreateMyPasskeyRegistrationParams struct {
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+	// Standard browser `Origin` header. Its host becomes the passkey's relying party. Browsers send it
+	// automatically; a request without it is refused.
+	Origin OptURI `json:",omitempty,omitzero"`
 }
 
 // CreateProjectClaimParams is parameters of createProjectClaim operation.
@@ -185,6 +221,23 @@ type DeleteMyIdentityLinkParams struct {
 	// The ID of an identity link: the `id` that `listMyIdentityLinks` (`GET /users/me/identity_links`)
 	// returns.
 	LinkID string
+	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
+	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
+	//
+	// A session belongs to one project, while a browser sends its cookie to every app on the same host. An
+	// app passes its own project, so that a session of another project never reads or acts as one of its
+	// users, and signing out of the app never ends it. The SDKs pass it when they read the session or sign
+	// out.
+	//
+	// `sess.project_mismatch` does not mean the session is invalid: it is live in its own project, so keep
+	// its cookie.
+	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+// DeleteMyPasskeyParams is parameters of deleteMyPasskey operation.
+type DeleteMyPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID string
 	// The project the caller signs its users in to. The cookie's session is used only when it belongs to
 	// this project; a session of any other project answers `403` with `sess.project_mismatch`.
 	//

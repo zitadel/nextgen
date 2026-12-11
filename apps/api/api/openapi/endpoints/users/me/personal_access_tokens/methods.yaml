@@ -22,7 +22,7 @@ post:
     extended. It also stops working when it is revoked with
     `revokeMyPersonalAccessToken`, when its owner's password is set
     (`setUserPassword` or `changeMyPassword`), when its owner unlinks a
-    provider account (`deleteMyIdentityLink`), while its owner is not active, and when its owner is
+    provider account (`deleteMyIdentityLink`) or removes a passkey (`deleteMyPasskey`), while its owner is not active, and when its owner is
     deleted.
 
     Authenticate with a console session cookie, or an access token issued for

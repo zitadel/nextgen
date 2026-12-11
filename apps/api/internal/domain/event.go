@@ -204,6 +204,7 @@ const (
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
+	EventTypeAuthFactorPasskeyRemoved  EventType = "auth.factor.passkey.removed"
 
 	// A project's claim started: a challenge the person claiming it answers
 	// in the console (ADR 046).

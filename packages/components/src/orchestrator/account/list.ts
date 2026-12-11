@@ -41,6 +41,13 @@ export const listStyles = css`
   .account-item-detail {
     color: ${t.theme.mutedForeground};
   }
+  .account-note {
+    margin: 0;
+    font-family: ${t.font.family.sans};
+    font-size: ${t.text.sm.size};
+    line-height: ${t.text.sm.leading};
+    color: ${t.theme.mutedForeground};
+  }
   .account-actions {
     display: flex;
     flex-wrap: wrap;

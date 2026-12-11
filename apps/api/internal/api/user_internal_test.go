@@ -248,6 +248,14 @@ func (s *stubQueryUsersService) UnlinkMyIdentity(context.Context, service.Unlink
 	return errors.New("unexpected UnlinkMyIdentity")
 }
 
+func (s *stubQueryUsersService) RequireRecentSignIn(context.Context, service.RecentSignInInput) error {
+	return errors.New("unexpected RequireRecentSignIn")
+}
+
+func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteMyPasskeyInput) error {
+	return errors.New("unexpected DeleteMyPasskey")
+}
+
 func (s *stubQueryUsersService) SearchUsers(context.Context, service.SearchUsersInput) (*service.SearchUsersOutput, error) {
 	return nil, errors.New("unexpected SearchUsers")
 }

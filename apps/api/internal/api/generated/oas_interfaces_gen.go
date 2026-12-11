@@ -45,6 +45,10 @@ type AuthFactorPasskeyEnrolledRes interface {
 	authFactorPasskeyEnrolledRes()
 }
 
+type AuthFactorPasskeyRemovedRes interface {
+	authFactorPasskeyRemovedRes()
+}
+
 type AuthFactorPasswordSetRes interface {
 	authFactorPasswordSetRes()
 }
@@ -117,6 +121,10 @@ type ClaimCompletedRes interface {
 	claimCompletedRes()
 }
 
+type CompleteMyPasskeyRegistrationRes interface {
+	completeMyPasskeyRegistrationRes()
+}
+
 type CompleteProjectClaimRes interface {
 	completeProjectClaimRes()
 }
@@ -151,6 +159,10 @@ type CreateGrantRes interface {
 
 type CreateInvitationRes interface {
 	createInvitationRes()
+}
+
+type CreateMyPasskeyRegistrationRes interface {
+	createMyPasskeyRegistrationRes()
 }
 
 type CreateMyPersonalAccessTokenRes interface {
@@ -199,6 +211,10 @@ type DeleteGrantRes interface {
 
 type DeleteMyIdentityLinkRes interface {
 	deleteMyIdentityLinkRes()
+}
+
+type DeleteMyPasskeyRes interface {
+	deleteMyPasskeyRes()
 }
 
 type DeleteTeamMembershipRes interface {

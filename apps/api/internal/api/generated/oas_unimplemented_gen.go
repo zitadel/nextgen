@@ -110,6 +110,26 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 	return r, ht.ErrNotImplemented
 }
 
+// CompleteMyPasskeyRegistration implements completeMyPasskeyRegistration operation.
+//
+// Verifies the browser's answer from `navigator.credentials.create()` and stores the new passkey for
+// the signed-in user. `registration_id` is the one `createMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations`) returned. Emits `auth.factor.passkey.enrolled`.
+//
+// The session must still have signed in within the last 15 minutes, or the request answers
+// `403 user.sign_in_required`: sign in again and start over.
+//
+// A rejected attestation leaves the registration open for a retry. An expired one answers
+// `att.stale_challenge`: begin a new one. An unknown or used registration ID answers `att.not_found`.
+//
+// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// POST /users/me/passkeys/registrations/{registration_id}
+func (UnimplementedHandler) CompleteMyPasskeyRegistration(ctx context.Context, req *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (r CompleteMyPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CompleteProjectClaim implements completeProjectClaim operation.
 //
 // Completes a claim by attaching the project to the signed-in developer's personal team.
@@ -399,6 +419,28 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 	return r, ht.ErrNotImplemented
 }
 
+// CreateMyPasskeyRegistration implements createMyPasskeyRegistration operation.
+//
+// Starts a WebAuthn registration for the signed-in user and returns the options for
+// `navigator.credentials.create()`. Complete it with `completeMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations/{registration_id}`) within five minutes. Passkeys the user
+// already has are excluded.
+//
+// A passkey is a new way into the account, so the session must have signed in within the last 15
+// minutes, and since the user's current password was set. Otherwise the request answers
+// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
+// failed.
+//
+// The relying party is the host of the request's `Origin` header, which browsers send automatically
+// and the project must admit. With `project_id`, the registration starts only when the session belongs
+// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
+// returns.
+//
+// POST /users/me/passkeys/registrations
+func (UnimplementedHandler) CreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (r CreateMyPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
 //
 // Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -412,7 +454,8 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
 // (`setUserPassword` or `changeMyPassword`), when its owner unlinks a provider account
-// (`deleteMyIdentityLink`), while its owner is not active, and when its owner is deleted.
+// (`deleteMyIdentityLink`) or removes a passkey (`deleteMyPasskey`), while its owner is not active,
+// and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -715,6 +758,32 @@ func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantP
 //
 // DELETE /users/me/identity_links/{link_id}
 func (UnimplementedHandler) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (r DeleteMyIdentityLinkRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteMyPasskey implements deleteMyPasskey operation.
+//
+// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
+// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
+// password the project lets them use and no linked account, the request answers `409`
+// `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count as a
+// way in here. A passkey that does not exist, or belongs to another user, answers `404`
+// `user.passkey_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `auth.factor.passkey.removed`. Their sessions stay open. The browser or password manager still holds
+// its copy of the passkey.
+//
+// With `project_id`, the passkey is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// DELETE /users/me/passkeys/{passkey_id}
+func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (r DeleteMyPasskeyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -1,0 +1,11 @@
+name: passkey_id
+in: path
+required: true
+description: |
+  The ID of a passkey: the `id` that `listMyPasskeys`
+  (`GET /users/me/passkeys`) returns.
+schema:
+  type: string
+  pattern: '^upk_[a-zA-Z0-9_-]+$'
+  x-zitadel-pattern-message: "must be a passkey ID: upk_ followed by letters, digits, _ or -"
+example: upk_01KWH3B5Q8Z6V4N2M0X9C7R1TD

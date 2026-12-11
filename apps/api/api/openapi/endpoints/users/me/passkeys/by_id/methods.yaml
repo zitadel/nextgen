@@ -1,0 +1,71 @@
+delete:
+  operationId: deleteMyPasskey
+  x-zitadel-self: true
+  x-zitadel-destructive: true
+  summary: Remove one of my passkeys
+  description: |
+    Removes one passkey from the signed-in user, so it no longer signs them in.
+    The `id` is the one `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+
+    The session must have signed in within the last 15 minutes, and since the
+    user's current password was set. Otherwise the request answers
+    `403 user.sign_in_required`: sign in again and retry.
+
+    The last way to sign in cannot be removed: when the passkey is the only one
+    the user has, with no password the project lets them use and no linked
+    account, the request answers `409` `user.last_sign_in_method` and changes
+    nothing. A magic link or an email code does not count as a way in here. A
+    passkey that does not exist, or belongs to another user, answers `404`
+    `user.passkey_not_found`.
+
+    Removing it ends the user's personal access tokens, as setting a password
+    does, and emits `auth.factor.passkey.removed`. Their sessions stay open.
+    The browser or password manager still holds its copy of the passkey.
+
+    With `project_id`, the passkey is removed only when the session belongs to
+    that project. The request carries the `X-Zitadel-CSRF` header that
+    `GET /sessions/me/csrf` returns.
+  tags:
+    - Users
+  parameters:
+    - $ref: ../../../../../components/parameters/passkey-id.yaml
+    - $ref: ../../../../../components/parameters/session-project-id.yaml
+  security:
+    - sessionCookie: []
+  responses:
+    '204':
+      description: The passkey was removed.
+    '401':
+      description: Missing or invalid session.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '403':
+      description: |
+        `user.sign_in_required`: sign in again. Otherwise the session belongs
+        to a different project than `project_id`, or the CSRF token is missing.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '404':
+      description: The user has no passkey with this ID.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '409':
+      description: The passkey is the only way the user can sign in.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '500':
+      description: Something went wrong on the server. This was not your fault.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    default:
+      $ref: deleteMyPasskey-error-response.yaml

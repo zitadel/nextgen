@@ -4019,66 +4019,6 @@
             },
             {
               "kind": "method",
-              "name": "getCredential",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "Promise<PublicKeyCredential | null>"
-                }
-              },
-              "description": "`navigator.credentials.get()` — authentication ceremony."
-            },
-            {
-              "kind": "method",
-              "name": "createCredential",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "Promise<PublicKeyCredential | null>"
-                }
-              },
-              "description": "`navigator.credentials.create()` — registration ceremony."
-            },
-            {
-              "kind": "method",
-              "name": "decodeCredentialDescriptors",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "PublicKeyCredentialDescriptor[]"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "descriptors",
-                  "type": {
-                    "text": "Array<Record<string, unknown>> | undefined"
-                  }
-                }
-              ],
-              "description": "Decode a list of credential descriptors from the server's base64url\nformat to the browser's ArrayBuffer format."
-            },
-            {
-              "kind": "method",
-              "name": "serializeCredential",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": "ZlPasskeyResultDetail[\"proof\"]"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "credential",
-                  "type": {
-                    "text": "PublicKeyCredential"
-                  }
-                }
-              ],
-              "description": "Serialize a `PublicKeyCredential` to the JSON shape defined in\n`passkey-proof.yaml`. All `ArrayBuffer` fields are base64url-encoded."
-            },
-            {
-              "kind": "method",
               "name": "emitResult",
               "privacy": "private",
               "return": {
@@ -4237,10 +4177,6 @@
           },
           "tagName": "zl-passkey",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "proof"
         },
         {
           "kind": "variable",
@@ -6843,6 +6779,111 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/internal/webauthn.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "getPasskeyCredential",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "options",
+              "type": {
+                "text": "Record<string, unknown>"
+              },
+              "description": "The server's `PublicKeyCredentialRequestOptions`."
+            },
+            {
+              "name": "signal",
+              "optional": true,
+              "type": {
+                "text": "AbortSignal"
+              },
+              "description": "Aborts the browser's prompt."
+            }
+          ],
+          "description": "Asks the browser to use a passkey (`navigator.credentials.get()`)."
+        },
+        {
+          "kind": "function",
+          "name": "createPasskeyCredential",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "options",
+              "type": {
+                "text": "Record<string, unknown>"
+              },
+              "description": "The server's `PublicKeyCredentialCreationOptions`."
+            },
+            {
+              "name": "signal",
+              "optional": true,
+              "type": {
+                "text": "AbortSignal"
+              },
+              "description": "Aborts the browser's prompt."
+            }
+          ],
+          "description": "Asks the browser to make a new passkey (`navigator.credentials.create()`)."
+        },
+        {
+          "kind": "function",
+          "name": "serializePasskeyCredential",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "credential",
+              "type": {
+                "text": "PublicKeyCredential"
+              },
+              "description": "What a ceremony resolved to."
+            }
+          ],
+          "description": "Serializes a `PublicKeyCredential` to the JSON shape defined in `passkey-proof.yaml`. All\n`ArrayBuffer` fields are base64url-encoded."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "getPasskeyCredential",
+          "declaration": {
+            "name": "getPasskeyCredential",
+            "module": "src/internal/webauthn.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "createPasskeyCredential",
+          "declaration": {
+            "name": "createPasskeyCredential",
+            "module": "src/internal/webauthn.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "serializePasskeyCredential",
+          "declaration": {
+            "name": "serializePasskeyCredential",
+            "module": "src/internal/webauthn.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/locales.ts",
       "declarations": [
         {
@@ -7241,7 +7282,7 @@
         {
           "kind": "variable",
           "name": "listStyles",
-          "default": "css` .account-list { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; margin: 0; padding: 0; list-style: none; } .account-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: ${t.spacing[\"2\"]}; border-bottom: 1px solid ${t.theme.border}; padding-bottom: ${t.spacing[\"4\"]}; } .account-item-body { display: flex; flex-direction: column; align-items: flex-start; gap: ${t.spacing[\"0-5\"]}; min-width: 0; flex: 1; overflow-wrap: anywhere; font-family: ${t.font.family.sans}; font-size: ${t.text.sm.size}; line-height: ${t.text.sm.leading}; color: ${t.theme.foreground}; } .account-item-detail { color: ${t.theme.mutedForeground}; } .account-actions { display: flex; flex-wrap: wrap; gap: ${t.spacing[\"2\"]}; } .account-confirm { display: flex; flex-direction: column; gap: ${t.spacing[\"2\"]}; font-family: ${t.font.family.sans}; font-size: ${t.text.sm.size}; line-height: ${t.text.sm.leading}; color: ${t.theme.foreground}; } `",
+          "default": "css` .account-list { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; margin: 0; padding: 0; list-style: none; } .account-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: ${t.spacing[\"2\"]}; border-bottom: 1px solid ${t.theme.border}; padding-bottom: ${t.spacing[\"4\"]}; } .account-item-body { display: flex; flex-direction: column; align-items: flex-start; gap: ${t.spacing[\"0-5\"]}; min-width: 0; flex: 1; overflow-wrap: anywhere; font-family: ${t.font.family.sans}; font-size: ${t.text.sm.size}; line-height: ${t.text.sm.leading}; color: ${t.theme.foreground}; } .account-item-detail { color: ${t.theme.mutedForeground}; } .account-note { margin: 0; font-family: ${t.font.family.sans}; font-size: ${t.text.sm.size}; line-height: ${t.text.sm.leading}; color: ${t.theme.mutedForeground}; } .account-actions { display: flex; flex-wrap: wrap; gap: ${t.spacing[\"2\"]}; } .account-confirm { display: flex; flex-direction: column; gap: ${t.spacing[\"2\"]}; font-family: ${t.font.family.sans}; font-size: ${t.text.sm.size}; line-height: ${t.text.sm.leading}; color: ${t.theme.foreground}; } `",
           "description": "Styles of the lists the account sections show, such as the sessions: one row per entry, with its\ntext on the left and its actions on the right. Every section shares the element's shadow root,\nso one section naming these styles is enough for all of them."
         },
         {
@@ -7279,6 +7320,31 @@
           "declaration": {
             "name": "formatTimestamp",
             "module": "src/orchestrator/account/list.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/account/passkeys.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "passkeysSection",
+          "type": {
+            "text": "AccountSection<readonly ListMyPasskeys200PasskeysItem[]>"
+          },
+          "default": "{ id: \"passkeys\", title: \"Passkeys\", styles: listStyles, load(context) { return context.read((client, init) => { return listPasskeys(client, context.projectId, init); }); }, render(passkeys, context) { return html` ${ passkeys.length === 0 ? html`<p class=\"account-note\">You have no passkeys.</p>` : html`<ul class=\"account-list\"> ${passkeys.map((passkey) => { return renderPasskey(passkey, context); })} </ul>` } <div class=\"account-actions\"> <zl-button data-add size=\"small\" label=\"Add passkey\" .disabled=${context.busy} @click=${() => { void context.write( (client, init) => { return register(client, context.projectId, init); }, { errorMessage: addRefusal, successMessage: \"Your passkey was added.\" }, ); }} ></zl-button> </div> `; }, }",
+          "description": "The passkeys the signed-in user can sign in with, with a way to add and remove them."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "passkeysSection",
+          "declaration": {
+            "name": "passkeysSection",
+            "module": "src/orchestrator/account/passkeys.ts"
           }
         }
       ]
@@ -7421,7 +7487,7 @@
           "type": {
             "text": "readonly AccountSection[]"
           },
-          "default": "[ profileSection, sessionsSection, passwordSection, linkedAccountsSection, connectedAppsSection, ]",
+          "default": "[ profileSection, sessionsSection, passwordSection, passkeysSection, linkedAccountsSection, connectedAppsSection, ]",
           "description": "The sections of `<zitadel-account>`, in the order the navigation lists them. The first one is\nshown until the visitor picks another. With none, the element shows who is signed in and nothing\nelse."
         }
       ],
@@ -8082,6 +8148,159 @@
             }
           ],
           "description": "Disconnects every app at once: revokes all consents and ends every refresh token any client\nholds for the user (`DELETE /users/me/consents`)."
+        },
+        {
+          "kind": "function",
+          "name": "listPasskeys",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options each request is sent with."
+            }
+          ],
+          "description": "Reads every passkey of the signed-in user (`GET /users/me/passkeys`), newest first."
+        },
+        {
+          "kind": "function",
+          "name": "createPasskeyRegistration",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Starts a passkey registration for the signed-in user (`POST /users/me/passkeys/registrations`).\nThe browser's `Origin` header names the relying party."
+        },
+        {
+          "kind": "function",
+          "name": "completePasskeyRegistration",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "registrationId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id that {@link createPasskeyRegistration}returned.\n * "
+            },
+            {
+              "name": "body",
+              "type": {
+                "text": "CompleteMyPasskeyRegistrationBody"
+              },
+              "description": "The serialized credential."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Finishes a passkey registration with the browser's answer\n(`POST /users/me/passkeys/registrations/{registration_id}`)."
+        },
+        {
+          "kind": "function",
+          "name": "deletePasskey",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "passkeyId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The passkey to remove."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Removes one passkey of the signed-in user (`DELETE /users/me/passkeys/{passkey_id}`). A passkey\nthat is already gone resolves."
         }
       ],
       "exports": [
@@ -8242,6 +8461,38 @@
           "name": "revokeAllConsents",
           "declaration": {
             "name": "revokeAllConsents",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "listPasskeys",
+          "declaration": {
+            "name": "listPasskeys",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "createPasskeyRegistration",
+          "declaration": {
+            "name": "createPasskeyRegistration",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "completePasskeyRegistration",
+          "declaration": {
+            "name": "completePasskeyRegistration",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "deletePasskey",
+          "declaration": {
+            "name": "deletePasskey",
             "module": "src/orchestrator/api-client.ts"
           }
         }

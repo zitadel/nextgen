@@ -1,0 +1,74 @@
+post:
+  operationId: createMyPasskeyRegistration
+  x-zitadel-self: true
+  summary: Begin registering a passkey for me
+  description: |
+    Starts a WebAuthn registration for the signed-in user and returns the
+    options for `navigator.credentials.create()`. Complete it with
+    `completeMyPasskeyRegistration`
+    (`POST /users/me/passkeys/registrations/{registration_id}`) within five
+    minutes. Passkeys the user already has are excluded.
+
+    A passkey is a new way into the account, so the session must have signed
+    in within the last 15 minutes, and since the user's current password was
+    set. Otherwise the request answers `403 user.sign_in_required`: sign in
+    again and retry. `details.details.reason` says which rule failed.
+
+    The relying party is the host of the request's `Origin` header, which
+    browsers send automatically and the project must admit. With `project_id`,
+    the registration starts only when the session belongs to that project. The
+    request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
+    returns.
+  tags:
+    - Users
+  parameters:
+    - $ref: ../../../../../components/parameters/session-project-id.yaml
+    - name: Origin
+      in: header
+      required: false
+      description: |
+        Standard browser `Origin` header. Its host becomes the passkey's
+        relying party. Browsers send it automatically; a request without it is
+        refused.
+      schema:
+        type: string
+        format: uri
+        example: https://www.acme.com
+  security:
+    - sessionCookie: []
+  responses:
+    '201':
+      description: The started registration.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../by_id/passkeys/registrations/begin-user-passkey-registration-response.yaml
+    '400':
+      description: The request was not valid, or carried no `Origin`.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '401':
+      description: Missing or invalid session.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '403':
+      description: |
+        `user.sign_in_required`: sign in again. Otherwise the session belongs
+        to a different project than `project_id`, the CSRF token is missing,
+        or the project does not admit the `Origin`.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    '500':
+      description: Something went wrong on the server. This was not your fault.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml
+    default:
+      $ref: createMyPasskeyRegistration-error-response.yaml

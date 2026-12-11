@@ -391,6 +391,10 @@ The sections, by id:
   fires `zitadel-signout`, as `<zitadel-logout>` does.
 - `password`: changes the password, given the current one. A user without a
   password is told so; a first password cannot be set here.
+- `passkeys`: the user's passkeys, with a button that adds one through the
+  browser's passkey prompt and a Remove button that asks first. Adding and
+  removing need a sign-in within the last 15 minutes, and the user's only way
+  to sign in cannot be removed.
 - `linked-accounts`: the identity provider accounts linked to the user, each
   with an Unlink button that asks first. The user's only way to sign in cannot
   be unlinked.

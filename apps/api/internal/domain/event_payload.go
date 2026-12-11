@@ -147,6 +147,10 @@ const AuthTokenRevokedReasonPasswordSet = "password_set"
 // a person's personal access tokens when they unlink a provider account.
 const AuthTokenRevokedReasonIdentityUnlinked = "identity_unlinked"
 
+// AuthTokenRevokedReasonPasskeyRemoved is the reason of the event that ends
+// a person's personal access tokens when they remove a passkey.
+const AuthTokenRevokedReasonPasskeyRemoved = "passkey_removed"
+
 // AuthTokenRevokedReasonAppsDisconnected is the reason of the event that
 // ends a person's refresh grants when they disconnect every app at once.
 const AuthTokenRevokedReasonAppsDisconnected = "apps_disconnected"

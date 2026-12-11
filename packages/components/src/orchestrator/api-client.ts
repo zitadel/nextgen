@@ -18,6 +18,10 @@
  * - `PUT    /users/me/password` — `updateMyPassword`
  * - `GET    /users/me/identity_links` — `listMyIdentityLinks`
  * - `DELETE /users/me/identity_links/{id}` — `deleteMyIdentityLink`
+ * - `GET    /users/me/passkeys` — `listMyPasskeys`
+ * - `POST   /users/me/passkeys/registrations` — `createMyPasskeyRegistration`
+ * - `POST   /users/me/passkeys/registrations/{id}` — `completeMyPasskeyRegistration`
+ * - `DELETE /users/me/passkeys/{id}` — `deleteMyPasskey`
  * - `GET    /users/me/consents`      — `listMyConsents`
  * - `DELETE /users/me/consents`      — `revokeMyConsents`
  * - `DELETE /users/me/consents/{id}` — `revokeMyConsent`
@@ -38,8 +42,11 @@
  * orval gives the start-of-flow response.
  */
 import {
+  completeMyPasskeyRegistration,
   createFlow,
+  createMyPasskeyRegistration,
   deleteMyIdentityLink,
+  deleteMyPasskey,
   exchangeHandoff,
   getFlowStep,
   getMyPasswordState,
@@ -49,6 +56,7 @@ import {
   getMyUserSchema,
   listMyConsents,
   listMyIdentityLinks,
+  listMyPasskeys,
   listMySessions,
   revokeMyConsent,
   revokeMyConsents,
@@ -59,6 +67,9 @@ import {
   updateMyUser,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
+  CompleteMyPasskeyRegistrationBody,
+  CreateMyPasskeyRegistration201,
+  ListMyPasskeys200PasskeysItem,
   CreateFlow201,
   CreateFlowBody,
   ExchangeHandoff200,
@@ -494,4 +505,89 @@ export async function revokeAllConsents(
   init: RequestInit,
 ): Promise<void> {
   await revokeMyConsents(client, projectParams(projectId), init);
+}
+
+/**
+ * Reads every passkey of the signed-in user (`GET /users/me/passkeys`), newest first.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options each request is sent with.
+ * @returns The passkeys.
+ * @throws ApiError when the server refuses a read.
+ */
+export async function listPasskeys(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<ListMyPasskeys200PasskeysItem[]> {
+  return readAllPages(async (pageToken) => {
+    const params = { ...projectParams(projectId), page_token: pageToken };
+    const page = await listMyPasskeys(client, params, init);
+    return { items: page.passkeys, next: page.next_page_token };
+  });
+}
+
+/**
+ * Starts a passkey registration for the signed-in user (`POST /users/me/passkeys/registrations`).
+ * The browser's `Origin` header names the relying party.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @returns The registration's id and the options for `navigator.credentials.create()`.
+ * @throws ApiError when the server refuses, such as when the sign-in is not recent.
+ */
+export async function createPasskeyRegistration(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<CreateMyPasskeyRegistration201> {
+  return createMyPasskeyRegistration(client, projectParams(projectId), init);
+}
+
+/**
+ * Finishes a passkey registration with the browser's answer
+ * (`POST /users/me/passkeys/registrations/{registration_id}`).
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param registrationId - The id that {@link createPasskeyRegistration} returned.
+ * @param body - The serialized credential.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the server refuses the credential.
+ */
+export async function completePasskeyRegistration(
+  client: ZitadelClient,
+  projectId: string,
+  registrationId: string,
+  body: CompleteMyPasskeyRegistrationBody,
+  init: RequestInit,
+): Promise<void> {
+  await completeMyPasskeyRegistration(client, registrationId, body, projectParams(projectId), init);
+}
+
+/**
+ * Removes one passkey of the signed-in user (`DELETE /users/me/passkeys/{passkey_id}`). A passkey
+ * that is already gone resolves.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param passkeyId - The passkey to remove.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the server refuses, such as for the user's only way to sign in.
+ */
+export async function deletePasskey(
+  client: ZitadelClient,
+  projectId: string,
+  passkeyId: string,
+  init: RequestInit,
+): Promise<void> {
+  try {
+    await deleteMyPasskey(client, passkeyId, projectParams(projectId), init);
+  } catch (error) {
+    if (apiErrorCode(error) !== "user.passkey_not_found") {
+      throw error;
+    }
+  }
 }

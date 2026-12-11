@@ -7375,6 +7375,497 @@ func (s *AuthFactorPasskeyEnrolledEventDelegationType) UnmarshalText(data []byte
 
 // Merged schema.
 // Ref: #
+type AuthFactorPasskeyRemovedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category AuthFactorPasskeyRemovedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilAuthFactorPasskeyRemovedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptAuthFactorPasskeyRemovedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                      `json:"delegation_id"`
+	Grantor        OptString                                      `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       AuthFactorPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *AuthFactorPasskeyRemovedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *AuthFactorPasskeyRemovedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *AuthFactorPasskeyRemovedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *AuthFactorPasskeyRemovedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *AuthFactorPasskeyRemovedEvent) GetCategory() AuthFactorPasskeyRemovedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *AuthFactorPasskeyRemovedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AuthFactorPasskeyRemovedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *AuthFactorPasskeyRemovedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *AuthFactorPasskeyRemovedEvent) GetActorType() OptNilAuthFactorPasskeyRemovedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *AuthFactorPasskeyRemovedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *AuthFactorPasskeyRemovedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *AuthFactorPasskeyRemovedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *AuthFactorPasskeyRemovedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *AuthFactorPasskeyRemovedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *AuthFactorPasskeyRemovedEvent) GetDelegationType() OptAuthFactorPasskeyRemovedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *AuthFactorPasskeyRemovedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *AuthFactorPasskeyRemovedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *AuthFactorPasskeyRemovedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *AuthFactorPasskeyRemovedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *AuthFactorPasskeyRemovedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *AuthFactorPasskeyRemovedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *AuthFactorPasskeyRemovedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *AuthFactorPasskeyRemovedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *AuthFactorPasskeyRemovedEvent) GetPayload() AuthFactorPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *AuthFactorPasskeyRemovedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *AuthFactorPasskeyRemovedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *AuthFactorPasskeyRemovedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *AuthFactorPasskeyRemovedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *AuthFactorPasskeyRemovedEvent) SetCategory(val AuthFactorPasskeyRemovedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *AuthFactorPasskeyRemovedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AuthFactorPasskeyRemovedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *AuthFactorPasskeyRemovedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *AuthFactorPasskeyRemovedEvent) SetActorType(val OptNilAuthFactorPasskeyRemovedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *AuthFactorPasskeyRemovedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *AuthFactorPasskeyRemovedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *AuthFactorPasskeyRemovedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *AuthFactorPasskeyRemovedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *AuthFactorPasskeyRemovedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *AuthFactorPasskeyRemovedEvent) SetDelegationType(val OptAuthFactorPasskeyRemovedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *AuthFactorPasskeyRemovedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *AuthFactorPasskeyRemovedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *AuthFactorPasskeyRemovedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *AuthFactorPasskeyRemovedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *AuthFactorPasskeyRemovedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *AuthFactorPasskeyRemovedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *AuthFactorPasskeyRemovedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *AuthFactorPasskeyRemovedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *AuthFactorPasskeyRemovedEvent) SetPayload(val AuthFactorPayload) {
+	s.Payload = val
+}
+
+type AuthFactorPasskeyRemovedEventActorType string
+
+const (
+	AuthFactorPasskeyRemovedEventActorTypeHuman   AuthFactorPasskeyRemovedEventActorType = "human"
+	AuthFactorPasskeyRemovedEventActorTypeService AuthFactorPasskeyRemovedEventActorType = "service"
+	AuthFactorPasskeyRemovedEventActorTypeSystem  AuthFactorPasskeyRemovedEventActorType = "system"
+	AuthFactorPasskeyRemovedEventActorTypeAgent   AuthFactorPasskeyRemovedEventActorType = "agent"
+)
+
+// AllValues returns all AuthFactorPasskeyRemovedEventActorType values.
+func (AuthFactorPasskeyRemovedEventActorType) AllValues() []AuthFactorPasskeyRemovedEventActorType {
+	return []AuthFactorPasskeyRemovedEventActorType{
+		AuthFactorPasskeyRemovedEventActorTypeHuman,
+		AuthFactorPasskeyRemovedEventActorTypeService,
+		AuthFactorPasskeyRemovedEventActorTypeSystem,
+		AuthFactorPasskeyRemovedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyRemovedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyRemovedEventActorTypeHuman:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventActorTypeService:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventActorTypeSystem:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyRemovedEventActorType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyRemovedEventActorType(data) {
+	case AuthFactorPasskeyRemovedEventActorTypeHuman:
+		*s = AuthFactorPasskeyRemovedEventActorTypeHuman
+		return nil
+	case AuthFactorPasskeyRemovedEventActorTypeService:
+		*s = AuthFactorPasskeyRemovedEventActorTypeService
+		return nil
+	case AuthFactorPasskeyRemovedEventActorTypeSystem:
+		*s = AuthFactorPasskeyRemovedEventActorTypeSystem
+		return nil
+	case AuthFactorPasskeyRemovedEventActorTypeAgent:
+		*s = AuthFactorPasskeyRemovedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type AuthFactorPasskeyRemovedEventCategory string
+
+const (
+	AuthFactorPasskeyRemovedEventCategoryRequest AuthFactorPasskeyRemovedEventCategory = "request"
+	AuthFactorPasskeyRemovedEventCategoryAuth    AuthFactorPasskeyRemovedEventCategory = "auth"
+	AuthFactorPasskeyRemovedEventCategorySession AuthFactorPasskeyRemovedEventCategory = "session"
+	AuthFactorPasskeyRemovedEventCategoryAdmin   AuthFactorPasskeyRemovedEventCategory = "admin"
+	AuthFactorPasskeyRemovedEventCategoryEntity  AuthFactorPasskeyRemovedEventCategory = "entity"
+	AuthFactorPasskeyRemovedEventCategorySignal  AuthFactorPasskeyRemovedEventCategory = "signal"
+	AuthFactorPasskeyRemovedEventCategoryPolicy  AuthFactorPasskeyRemovedEventCategory = "policy"
+	AuthFactorPasskeyRemovedEventCategoryAuthz   AuthFactorPasskeyRemovedEventCategory = "authz"
+)
+
+// AllValues returns all AuthFactorPasskeyRemovedEventCategory values.
+func (AuthFactorPasskeyRemovedEventCategory) AllValues() []AuthFactorPasskeyRemovedEventCategory {
+	return []AuthFactorPasskeyRemovedEventCategory{
+		AuthFactorPasskeyRemovedEventCategoryRequest,
+		AuthFactorPasskeyRemovedEventCategoryAuth,
+		AuthFactorPasskeyRemovedEventCategorySession,
+		AuthFactorPasskeyRemovedEventCategoryAdmin,
+		AuthFactorPasskeyRemovedEventCategoryEntity,
+		AuthFactorPasskeyRemovedEventCategorySignal,
+		AuthFactorPasskeyRemovedEventCategoryPolicy,
+		AuthFactorPasskeyRemovedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyRemovedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyRemovedEventCategoryRequest:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventCategoryAuth:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventCategorySession:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventCategoryAdmin:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventCategoryEntity:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventCategorySignal:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventCategoryPolicy:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyRemovedEventCategory) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyRemovedEventCategory(data) {
+	case AuthFactorPasskeyRemovedEventCategoryRequest:
+		*s = AuthFactorPasskeyRemovedEventCategoryRequest
+		return nil
+	case AuthFactorPasskeyRemovedEventCategoryAuth:
+		*s = AuthFactorPasskeyRemovedEventCategoryAuth
+		return nil
+	case AuthFactorPasskeyRemovedEventCategorySession:
+		*s = AuthFactorPasskeyRemovedEventCategorySession
+		return nil
+	case AuthFactorPasskeyRemovedEventCategoryAdmin:
+		*s = AuthFactorPasskeyRemovedEventCategoryAdmin
+		return nil
+	case AuthFactorPasskeyRemovedEventCategoryEntity:
+		*s = AuthFactorPasskeyRemovedEventCategoryEntity
+		return nil
+	case AuthFactorPasskeyRemovedEventCategorySignal:
+		*s = AuthFactorPasskeyRemovedEventCategorySignal
+		return nil
+	case AuthFactorPasskeyRemovedEventCategoryPolicy:
+		*s = AuthFactorPasskeyRemovedEventCategoryPolicy
+		return nil
+	case AuthFactorPasskeyRemovedEventCategoryAuthz:
+		*s = AuthFactorPasskeyRemovedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type AuthFactorPasskeyRemovedEventDelegationType string
+
+const (
+	AuthFactorPasskeyRemovedEventDelegationTypeDirect    AuthFactorPasskeyRemovedEventDelegationType = "direct"
+	AuthFactorPasskeyRemovedEventDelegationTypeDelegated AuthFactorPasskeyRemovedEventDelegationType = "delegated"
+	AuthFactorPasskeyRemovedEventDelegationTypePatShared AuthFactorPasskeyRemovedEventDelegationType = "pat_shared"
+	AuthFactorPasskeyRemovedEventDelegationTypeExchanged AuthFactorPasskeyRemovedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all AuthFactorPasskeyRemovedEventDelegationType values.
+func (AuthFactorPasskeyRemovedEventDelegationType) AllValues() []AuthFactorPasskeyRemovedEventDelegationType {
+	return []AuthFactorPasskeyRemovedEventDelegationType{
+		AuthFactorPasskeyRemovedEventDelegationTypeDirect,
+		AuthFactorPasskeyRemovedEventDelegationTypeDelegated,
+		AuthFactorPasskeyRemovedEventDelegationTypePatShared,
+		AuthFactorPasskeyRemovedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AuthFactorPasskeyRemovedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case AuthFactorPasskeyRemovedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case AuthFactorPasskeyRemovedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AuthFactorPasskeyRemovedEventDelegationType) UnmarshalText(data []byte) error {
+	switch AuthFactorPasskeyRemovedEventDelegationType(data) {
+	case AuthFactorPasskeyRemovedEventDelegationTypeDirect:
+		*s = AuthFactorPasskeyRemovedEventDelegationTypeDirect
+		return nil
+	case AuthFactorPasskeyRemovedEventDelegationTypeDelegated:
+		*s = AuthFactorPasskeyRemovedEventDelegationTypeDelegated
+		return nil
+	case AuthFactorPasskeyRemovedEventDelegationTypePatShared:
+		*s = AuthFactorPasskeyRemovedEventDelegationTypePatShared
+		return nil
+	case AuthFactorPasskeyRemovedEventDelegationTypeExchanged:
+		*s = AuthFactorPasskeyRemovedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
 type AuthFactorPasswordSetEvent struct {
 	// The event ID, in the form `evt_<opaque>`.
 	ID        string    `json:"id"`
@@ -12200,14 +12691,15 @@ func (s *AuthTokenRevokedEventDelegationType) UnmarshalText(data []byte) error {
 }
 
 // Payload for `auth.token.revoked` events. Empty for one revoked token and for a session's tokens.
-// When setting a person's password, or unlinking a provider account, ended their personal access
-// tokens, one event stands for all of them and says so. When a refresh grant ended because someone
-// revoked it, `reason` says who.
+// When setting a person's password, unlinking a provider account or removing a passkey ended their
+// personal access tokens, one event stands for all of them and says so. When a refresh grant ended
+// because someone revoked it, `reason` says who.
 // Ref: #
 type AuthTokenRevokedPayload struct {
 	// Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
 	// `identity_unlinked`: the person unlinked a provider account (`deleteMyIdentityLink`), which ended
-	// their personal access tokens. `apps_disconnected`: the person disconnected every app
+	// their personal access tokens. `passkey_removed`: the person removed a passkey (`deleteMyPasskey`),
+	// which ended their personal access tokens. `apps_disconnected`: the person disconnected every app
 	// (`revokeMyConsents`). `app_disconnected`: the person disconnected one app (`revokeMyConsent`), whose
 	// `client_id` the event names. `admin_revoked`: an administrator disconnected every app of the person
 	// (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
@@ -12252,7 +12744,8 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 
 // Why the tokens ended. `password_set`: a password set ended the person's personal access tokens.
 // `identity_unlinked`: the person unlinked a provider account (`deleteMyIdentityLink`), which ended
-// their personal access tokens. `apps_disconnected`: the person disconnected every app
+// their personal access tokens. `passkey_removed`: the person removed a passkey (`deleteMyPasskey`),
+// which ended their personal access tokens. `apps_disconnected`: the person disconnected every app
 // (`revokeMyConsents`). `app_disconnected`: the person disconnected one app (`revokeMyConsent`), whose
 // `client_id` the event names. `admin_revoked`: an administrator disconnected every app of the person
 // (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
@@ -12263,6 +12756,7 @@ type AuthTokenRevokedPayloadReason string
 const (
 	AuthTokenRevokedPayloadReasonPasswordSet      AuthTokenRevokedPayloadReason = "password_set"
 	AuthTokenRevokedPayloadReasonIdentityUnlinked AuthTokenRevokedPayloadReason = "identity_unlinked"
+	AuthTokenRevokedPayloadReasonPasskeyRemoved   AuthTokenRevokedPayloadReason = "passkey_removed"
 	AuthTokenRevokedPayloadReasonAppsDisconnected AuthTokenRevokedPayloadReason = "apps_disconnected"
 	AuthTokenRevokedPayloadReasonAppDisconnected  AuthTokenRevokedPayloadReason = "app_disconnected"
 	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
@@ -12275,6 +12769,7 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 	return []AuthTokenRevokedPayloadReason{
 		AuthTokenRevokedPayloadReasonPasswordSet,
 		AuthTokenRevokedPayloadReasonIdentityUnlinked,
+		AuthTokenRevokedPayloadReasonPasskeyRemoved,
 		AuthTokenRevokedPayloadReasonAppsDisconnected,
 		AuthTokenRevokedPayloadReasonAppDisconnected,
 		AuthTokenRevokedPayloadReasonAdminRevoked,
@@ -12289,6 +12784,8 @@ func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthTokenRevokedPayloadReasonPasswordSet:
 		return []byte(s), nil
 	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonPasskeyRemoved:
 		return []byte(s), nil
 	case AuthTokenRevokedPayloadReasonAppsDisconnected:
 		return []byte(s), nil
@@ -12313,6 +12810,9 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
 		*s = AuthTokenRevokedPayloadReasonIdentityUnlinked
+		return nil
+	case AuthTokenRevokedPayloadReasonPasskeyRemoved:
+		*s = AuthTokenRevokedPayloadReasonPasskeyRemoved
 		return nil
 	case AuthTokenRevokedPayloadReasonAppsDisconnected:
 		*s = AuthTokenRevokedPayloadReasonAppsDisconnected
@@ -15122,8 +15622,9 @@ func (s *BeginUserPasskeyRegistrationRequest) SetDisplayName(val OptString) {
 // The started registration ceremony.
 // Ref: #
 type BeginUserPasskeyRegistrationResponse struct {
-	// The ID of this ceremony. Pass it back as `registration_id` on
-	// `POST /users/{user_id}/passkeys/registrations/{registration_id}`, together with the attestation.
+	// The ID of this ceremony. Pass it back as `registration_id`, together with the attestation, to the
+	// operation that completes it: `POST /users/{user_id}/passkeys/registrations/{registration_id}`, or
+	// for your own passkey `POST /users/me/passkeys/registrations/{registration_id}`.
 	RegistrationID string `json:"registration_id"`
 	// The `PublicKeyCredentialCreationOptions` object, passed directly to the browser's
 	// `navigator.credentials.create()`.
@@ -15150,6 +15651,7 @@ func (s *BeginUserPasskeyRegistrationResponse) SetOptions(val BeginUserPasskeyRe
 	s.Options = val
 }
 
+func (*BeginUserPasskeyRegistrationResponse) createMyPasskeyRegistrationRes()   {}
 func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes() {}
 
 // The `PublicKeyCredentialCreationOptions` object, passed directly to the browser's
@@ -20404,6 +20906,711 @@ func (s *CompleteClaimResponse) SetClaimedAt(val time.Time) {
 }
 
 func (*CompleteClaimResponse) completeProjectClaimRes() {}
+
+type CompleteMyPasskeyRegistrationBadRequest ErrorDetails
+
+func (*CompleteMyPasskeyRegistrationBadRequest) completeMyPasskeyRegistrationRes() {}
+
+// CompleteMyPasskeyRegistrationErrorResponse represents sum type.
+type CompleteMyPasskeyRegistrationErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                        CompleteMyPasskeyRegistrationErrorResponseType
+	AttAlreadyHandedOff         AttAlreadyHandedOff
+	AttInvalidProof             AttInvalidProof
+	AttInvalidRequest           AttInvalidRequest
+	AttInvalidState             AttInvalidState
+	AttNotFound                 AttNotFound
+	AttProofRejected            AttProofRejected
+	AttStaleChallenge           AttStaleChallenge
+	AuthCsrfInvalid             AuthCsrfInvalid
+	AuthUnauthorized            AuthUnauthorized
+	EvtInvalid                  EvtInvalid
+	Internal                    Internal
+	SchNotFound                 SchNotFound
+	NotImplemented              NotImplemented
+	ReqInvalid                  ReqInvalid
+	SessProjectMismatch         SessProjectMismatch
+	Unavailable                 Unavailable
+	UserInvalid                 UserInvalid
+	UserNotFound                UserNotFound
+	UserPasswordEmpty           UserPasswordEmpty
+	UserPasswordHashingBusy     UserPasswordHashingBusy
+	UserPasswordPolicyViolation UserPasswordPolicyViolation
+	UserPasswordTooLong         UserPasswordTooLong
+	UserSignInRequired          UserSignInRequired
+}
+
+// CompleteMyPasskeyRegistrationErrorResponseType is oneOf type of CompleteMyPasskeyRegistrationErrorResponse.
+type CompleteMyPasskeyRegistrationErrorResponseType string
+
+// Possible values for CompleteMyPasskeyRegistrationErrorResponseType.
+const (
+	AttAlreadyHandedOffCompleteMyPasskeyRegistrationErrorResponse         CompleteMyPasskeyRegistrationErrorResponseType = "att.already_handed_off"
+	AttInvalidProofCompleteMyPasskeyRegistrationErrorResponse             CompleteMyPasskeyRegistrationErrorResponseType = "att.invalid_proof"
+	AttInvalidRequestCompleteMyPasskeyRegistrationErrorResponse           CompleteMyPasskeyRegistrationErrorResponseType = "att.invalid_request"
+	AttInvalidStateCompleteMyPasskeyRegistrationErrorResponse             CompleteMyPasskeyRegistrationErrorResponseType = "att.invalid_state"
+	AttNotFoundCompleteMyPasskeyRegistrationErrorResponse                 CompleteMyPasskeyRegistrationErrorResponseType = "att.not_found"
+	AttProofRejectedCompleteMyPasskeyRegistrationErrorResponse            CompleteMyPasskeyRegistrationErrorResponseType = "att.proof_rejected"
+	AttStaleChallengeCompleteMyPasskeyRegistrationErrorResponse           CompleteMyPasskeyRegistrationErrorResponseType = "att.stale_challenge"
+	AuthCsrfInvalidCompleteMyPasskeyRegistrationErrorResponse             CompleteMyPasskeyRegistrationErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedCompleteMyPasskeyRegistrationErrorResponse            CompleteMyPasskeyRegistrationErrorResponseType = "auth.unauthorized"
+	EvtInvalidCompleteMyPasskeyRegistrationErrorResponse                  CompleteMyPasskeyRegistrationErrorResponseType = "evt.invalid"
+	InternalCompleteMyPasskeyRegistrationErrorResponse                    CompleteMyPasskeyRegistrationErrorResponseType = "internal"
+	SchNotFoundCompleteMyPasskeyRegistrationErrorResponse                 CompleteMyPasskeyRegistrationErrorResponseType = "sch.not_found"
+	NotImplementedCompleteMyPasskeyRegistrationErrorResponse              CompleteMyPasskeyRegistrationErrorResponseType = "not_implemented"
+	ReqInvalidCompleteMyPasskeyRegistrationErrorResponse                  CompleteMyPasskeyRegistrationErrorResponseType = "req.invalid"
+	SessProjectMismatchCompleteMyPasskeyRegistrationErrorResponse         CompleteMyPasskeyRegistrationErrorResponseType = "sess.project_mismatch"
+	UnavailableCompleteMyPasskeyRegistrationErrorResponse                 CompleteMyPasskeyRegistrationErrorResponseType = "unavailable"
+	UserInvalidCompleteMyPasskeyRegistrationErrorResponse                 CompleteMyPasskeyRegistrationErrorResponseType = "user.invalid"
+	UserNotFoundCompleteMyPasskeyRegistrationErrorResponse                CompleteMyPasskeyRegistrationErrorResponseType = "user.not_found"
+	UserPasswordEmptyCompleteMyPasskeyRegistrationErrorResponse           CompleteMyPasskeyRegistrationErrorResponseType = "user.password_empty"
+	UserPasswordHashingBusyCompleteMyPasskeyRegistrationErrorResponse     CompleteMyPasskeyRegistrationErrorResponseType = "user.password_hashing_busy"
+	UserPasswordPolicyViolationCompleteMyPasskeyRegistrationErrorResponse CompleteMyPasskeyRegistrationErrorResponseType = "user.password_policy_violation"
+	UserPasswordTooLongCompleteMyPasskeyRegistrationErrorResponse         CompleteMyPasskeyRegistrationErrorResponseType = "user.password_too_long"
+	UserSignInRequiredCompleteMyPasskeyRegistrationErrorResponse          CompleteMyPasskeyRegistrationErrorResponseType = "user.sign_in_required"
+)
+
+// IsAttAlreadyHandedOff reports whether CompleteMyPasskeyRegistrationErrorResponse is AttAlreadyHandedOff.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttInvalidProof reports whether CompleteMyPasskeyRegistrationErrorResponse is AttInvalidProof.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAttInvalidProof() bool {
+	return s.Type == AttInvalidProofCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttInvalidRequest reports whether CompleteMyPasskeyRegistrationErrorResponse is AttInvalidRequest.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAttInvalidRequest() bool {
+	return s.Type == AttInvalidRequestCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttInvalidState reports whether CompleteMyPasskeyRegistrationErrorResponse is AttInvalidState.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttNotFound reports whether CompleteMyPasskeyRegistrationErrorResponse is AttNotFound.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAttNotFound() bool {
+	return s.Type == AttNotFoundCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttProofRejected reports whether CompleteMyPasskeyRegistrationErrorResponse is AttProofRejected.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAttProofRejected() bool {
+	return s.Type == AttProofRejectedCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttStaleChallenge reports whether CompleteMyPasskeyRegistrationErrorResponse is AttStaleChallenge.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAttStaleChallenge() bool {
+	return s.Type == AttStaleChallengeCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsAuthCsrfInvalid reports whether CompleteMyPasskeyRegistrationErrorResponse is AuthCsrfInvalid.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CompleteMyPasskeyRegistrationErrorResponse is AuthUnauthorized.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsEvtInvalid reports whether CompleteMyPasskeyRegistrationErrorResponse is EvtInvalid.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsInternal reports whether CompleteMyPasskeyRegistrationErrorResponse is Internal.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsInternal() bool {
+	return s.Type == InternalCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsSchNotFound reports whether CompleteMyPasskeyRegistrationErrorResponse is SchNotFound.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsSchNotFound() bool {
+	return s.Type == SchNotFoundCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsNotImplemented reports whether CompleteMyPasskeyRegistrationErrorResponse is NotImplemented.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsReqInvalid reports whether CompleteMyPasskeyRegistrationErrorResponse is ReqInvalid.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsSessProjectMismatch reports whether CompleteMyPasskeyRegistrationErrorResponse is SessProjectMismatch.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsUnavailable reports whether CompleteMyPasskeyRegistrationErrorResponse is Unavailable.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserInvalid reports whether CompleteMyPasskeyRegistrationErrorResponse is UserInvalid.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsUserInvalid() bool {
+	return s.Type == UserInvalidCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserNotFound reports whether CompleteMyPasskeyRegistrationErrorResponse is UserNotFound.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserPasswordEmpty reports whether CompleteMyPasskeyRegistrationErrorResponse is UserPasswordEmpty.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsUserPasswordEmpty() bool {
+	return s.Type == UserPasswordEmptyCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserPasswordHashingBusy reports whether CompleteMyPasskeyRegistrationErrorResponse is UserPasswordHashingBusy.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsUserPasswordHashingBusy() bool {
+	return s.Type == UserPasswordHashingBusyCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserPasswordPolicyViolation reports whether CompleteMyPasskeyRegistrationErrorResponse is UserPasswordPolicyViolation.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsUserPasswordPolicyViolation() bool {
+	return s.Type == UserPasswordPolicyViolationCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserPasswordTooLong reports whether CompleteMyPasskeyRegistrationErrorResponse is UserPasswordTooLong.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsUserPasswordTooLong() bool {
+	return s.Type == UserPasswordTooLongCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserSignInRequired reports whether CompleteMyPasskeyRegistrationErrorResponse is UserSignInRequired.
+func (s CompleteMyPasskeyRegistrationErrorResponse) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredCompleteMyPasskeyRegistrationErrorResponse
+}
+
+// SetAttAlreadyHandedOff sets CompleteMyPasskeyRegistrationErrorResponse to AttAlreadyHandedOff.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffCompleteMyPasskeyRegistrationErrorResponse
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AttAlreadyHandedOff.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffCompleteMyPasskeyRegistrationErrorResponse(v AttAlreadyHandedOff) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidProof sets CompleteMyPasskeyRegistrationErrorResponse to AttInvalidProof.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAttInvalidProof(v AttInvalidProof) {
+	s.Type = AttInvalidProofCompleteMyPasskeyRegistrationErrorResponse
+	s.AttInvalidProof = v
+}
+
+// GetAttInvalidProof returns AttInvalidProof and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AttInvalidProof.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAttInvalidProof() (v AttInvalidProof, ok bool) {
+	if !s.IsAttInvalidProof() {
+		return v, false
+	}
+	return s.AttInvalidProof, true
+}
+
+// NewAttInvalidProofCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AttInvalidProof.
+func NewAttInvalidProofCompleteMyPasskeyRegistrationErrorResponse(v AttInvalidProof) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAttInvalidProof(v)
+	return s
+}
+
+// SetAttInvalidRequest sets CompleteMyPasskeyRegistrationErrorResponse to AttInvalidRequest.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAttInvalidRequest(v AttInvalidRequest) {
+	s.Type = AttInvalidRequestCompleteMyPasskeyRegistrationErrorResponse
+	s.AttInvalidRequest = v
+}
+
+// GetAttInvalidRequest returns AttInvalidRequest and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AttInvalidRequest.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAttInvalidRequest() (v AttInvalidRequest, ok bool) {
+	if !s.IsAttInvalidRequest() {
+		return v, false
+	}
+	return s.AttInvalidRequest, true
+}
+
+// NewAttInvalidRequestCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AttInvalidRequest.
+func NewAttInvalidRequestCompleteMyPasskeyRegistrationErrorResponse(v AttInvalidRequest) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAttInvalidRequest(v)
+	return s
+}
+
+// SetAttInvalidState sets CompleteMyPasskeyRegistrationErrorResponse to AttInvalidState.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateCompleteMyPasskeyRegistrationErrorResponse
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AttInvalidState.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AttInvalidState.
+func NewAttInvalidStateCompleteMyPasskeyRegistrationErrorResponse(v AttInvalidState) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttNotFound sets CompleteMyPasskeyRegistrationErrorResponse to AttNotFound.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAttNotFound(v AttNotFound) {
+	s.Type = AttNotFoundCompleteMyPasskeyRegistrationErrorResponse
+	s.AttNotFound = v
+}
+
+// GetAttNotFound returns AttNotFound and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AttNotFound.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAttNotFound() (v AttNotFound, ok bool) {
+	if !s.IsAttNotFound() {
+		return v, false
+	}
+	return s.AttNotFound, true
+}
+
+// NewAttNotFoundCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AttNotFound.
+func NewAttNotFoundCompleteMyPasskeyRegistrationErrorResponse(v AttNotFound) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAttNotFound(v)
+	return s
+}
+
+// SetAttProofRejected sets CompleteMyPasskeyRegistrationErrorResponse to AttProofRejected.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAttProofRejected(v AttProofRejected) {
+	s.Type = AttProofRejectedCompleteMyPasskeyRegistrationErrorResponse
+	s.AttProofRejected = v
+}
+
+// GetAttProofRejected returns AttProofRejected and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AttProofRejected.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAttProofRejected() (v AttProofRejected, ok bool) {
+	if !s.IsAttProofRejected() {
+		return v, false
+	}
+	return s.AttProofRejected, true
+}
+
+// NewAttProofRejectedCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AttProofRejected.
+func NewAttProofRejectedCompleteMyPasskeyRegistrationErrorResponse(v AttProofRejected) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAttProofRejected(v)
+	return s
+}
+
+// SetAttStaleChallenge sets CompleteMyPasskeyRegistrationErrorResponse to AttStaleChallenge.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAttStaleChallenge(v AttStaleChallenge) {
+	s.Type = AttStaleChallengeCompleteMyPasskeyRegistrationErrorResponse
+	s.AttStaleChallenge = v
+}
+
+// GetAttStaleChallenge returns AttStaleChallenge and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AttStaleChallenge.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAttStaleChallenge() (v AttStaleChallenge, ok bool) {
+	if !s.IsAttStaleChallenge() {
+		return v, false
+	}
+	return s.AttStaleChallenge, true
+}
+
+// NewAttStaleChallengeCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AttStaleChallenge.
+func NewAttStaleChallengeCompleteMyPasskeyRegistrationErrorResponse(v AttStaleChallenge) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetAuthCsrfInvalid sets CompleteMyPasskeyRegistrationErrorResponse to AuthCsrfInvalid.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCompleteMyPasskeyRegistrationErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AuthCsrfInvalid.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCompleteMyPasskeyRegistrationErrorResponse(v AuthCsrfInvalid) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CompleteMyPasskeyRegistrationErrorResponse to AuthUnauthorized.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCompleteMyPasskeyRegistrationErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CompleteMyPasskeyRegistrationErrorResponse is AuthUnauthorized.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCompleteMyPasskeyRegistrationErrorResponse(v AuthUnauthorized) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets CompleteMyPasskeyRegistrationErrorResponse to EvtInvalid.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCompleteMyPasskeyRegistrationErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CompleteMyPasskeyRegistrationErrorResponse is EvtInvalid.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from EvtInvalid.
+func NewEvtInvalidCompleteMyPasskeyRegistrationErrorResponse(v EvtInvalid) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets CompleteMyPasskeyRegistrationErrorResponse to Internal.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalCompleteMyPasskeyRegistrationErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CompleteMyPasskeyRegistrationErrorResponse is Internal.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from Internal.
+func NewInternalCompleteMyPasskeyRegistrationErrorResponse(v Internal) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetSchNotFound sets CompleteMyPasskeyRegistrationErrorResponse to SchNotFound.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundCompleteMyPasskeyRegistrationErrorResponse
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if CompleteMyPasskeyRegistrationErrorResponse is SchNotFound.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from SchNotFound.
+func NewSchNotFoundCompleteMyPasskeyRegistrationErrorResponse(v SchNotFound) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetSchNotFound(v)
+	return s
+}
+
+// SetNotImplemented sets CompleteMyPasskeyRegistrationErrorResponse to NotImplemented.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedCompleteMyPasskeyRegistrationErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if CompleteMyPasskeyRegistrationErrorResponse is NotImplemented.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from NotImplemented.
+func NewNotImplementedCompleteMyPasskeyRegistrationErrorResponse(v NotImplemented) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets CompleteMyPasskeyRegistrationErrorResponse to ReqInvalid.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCompleteMyPasskeyRegistrationErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CompleteMyPasskeyRegistrationErrorResponse is ReqInvalid.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from ReqInvalid.
+func NewReqInvalidCompleteMyPasskeyRegistrationErrorResponse(v ReqInvalid) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets CompleteMyPasskeyRegistrationErrorResponse to SessProjectMismatch.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchCompleteMyPasskeyRegistrationErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if CompleteMyPasskeyRegistrationErrorResponse is SessProjectMismatch.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchCompleteMyPasskeyRegistrationErrorResponse(v SessProjectMismatch) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets CompleteMyPasskeyRegistrationErrorResponse to Unavailable.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCompleteMyPasskeyRegistrationErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CompleteMyPasskeyRegistrationErrorResponse is Unavailable.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from Unavailable.
+func NewUnavailableCompleteMyPasskeyRegistrationErrorResponse(v Unavailable) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserInvalid sets CompleteMyPasskeyRegistrationErrorResponse to UserInvalid.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetUserInvalid(v UserInvalid) {
+	s.Type = UserInvalidCompleteMyPasskeyRegistrationErrorResponse
+	s.UserInvalid = v
+}
+
+// GetUserInvalid returns UserInvalid and true boolean if CompleteMyPasskeyRegistrationErrorResponse is UserInvalid.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetUserInvalid() (v UserInvalid, ok bool) {
+	if !s.IsUserInvalid() {
+		return v, false
+	}
+	return s.UserInvalid, true
+}
+
+// NewUserInvalidCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from UserInvalid.
+func NewUserInvalidCompleteMyPasskeyRegistrationErrorResponse(v UserInvalid) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetUserInvalid(v)
+	return s
+}
+
+// SetUserNotFound sets CompleteMyPasskeyRegistrationErrorResponse to UserNotFound.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundCompleteMyPasskeyRegistrationErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if CompleteMyPasskeyRegistrationErrorResponse is UserNotFound.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from UserNotFound.
+func NewUserNotFoundCompleteMyPasskeyRegistrationErrorResponse(v UserNotFound) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserPasswordEmpty sets CompleteMyPasskeyRegistrationErrorResponse to UserPasswordEmpty.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetUserPasswordEmpty(v UserPasswordEmpty) {
+	s.Type = UserPasswordEmptyCompleteMyPasskeyRegistrationErrorResponse
+	s.UserPasswordEmpty = v
+}
+
+// GetUserPasswordEmpty returns UserPasswordEmpty and true boolean if CompleteMyPasskeyRegistrationErrorResponse is UserPasswordEmpty.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetUserPasswordEmpty() (v UserPasswordEmpty, ok bool) {
+	if !s.IsUserPasswordEmpty() {
+		return v, false
+	}
+	return s.UserPasswordEmpty, true
+}
+
+// NewUserPasswordEmptyCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from UserPasswordEmpty.
+func NewUserPasswordEmptyCompleteMyPasskeyRegistrationErrorResponse(v UserPasswordEmpty) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetUserPasswordEmpty(v)
+	return s
+}
+
+// SetUserPasswordHashingBusy sets CompleteMyPasskeyRegistrationErrorResponse to UserPasswordHashingBusy.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetUserPasswordHashingBusy(v UserPasswordHashingBusy) {
+	s.Type = UserPasswordHashingBusyCompleteMyPasskeyRegistrationErrorResponse
+	s.UserPasswordHashingBusy = v
+}
+
+// GetUserPasswordHashingBusy returns UserPasswordHashingBusy and true boolean if CompleteMyPasskeyRegistrationErrorResponse is UserPasswordHashingBusy.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetUserPasswordHashingBusy() (v UserPasswordHashingBusy, ok bool) {
+	if !s.IsUserPasswordHashingBusy() {
+		return v, false
+	}
+	return s.UserPasswordHashingBusy, true
+}
+
+// NewUserPasswordHashingBusyCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from UserPasswordHashingBusy.
+func NewUserPasswordHashingBusyCompleteMyPasskeyRegistrationErrorResponse(v UserPasswordHashingBusy) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetUserPasswordHashingBusy(v)
+	return s
+}
+
+// SetUserPasswordPolicyViolation sets CompleteMyPasskeyRegistrationErrorResponse to UserPasswordPolicyViolation.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetUserPasswordPolicyViolation(v UserPasswordPolicyViolation) {
+	s.Type = UserPasswordPolicyViolationCompleteMyPasskeyRegistrationErrorResponse
+	s.UserPasswordPolicyViolation = v
+}
+
+// GetUserPasswordPolicyViolation returns UserPasswordPolicyViolation and true boolean if CompleteMyPasskeyRegistrationErrorResponse is UserPasswordPolicyViolation.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetUserPasswordPolicyViolation() (v UserPasswordPolicyViolation, ok bool) {
+	if !s.IsUserPasswordPolicyViolation() {
+		return v, false
+	}
+	return s.UserPasswordPolicyViolation, true
+}
+
+// NewUserPasswordPolicyViolationCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from UserPasswordPolicyViolation.
+func NewUserPasswordPolicyViolationCompleteMyPasskeyRegistrationErrorResponse(v UserPasswordPolicyViolation) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetUserPasswordPolicyViolation(v)
+	return s
+}
+
+// SetUserPasswordTooLong sets CompleteMyPasskeyRegistrationErrorResponse to UserPasswordTooLong.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetUserPasswordTooLong(v UserPasswordTooLong) {
+	s.Type = UserPasswordTooLongCompleteMyPasskeyRegistrationErrorResponse
+	s.UserPasswordTooLong = v
+}
+
+// GetUserPasswordTooLong returns UserPasswordTooLong and true boolean if CompleteMyPasskeyRegistrationErrorResponse is UserPasswordTooLong.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetUserPasswordTooLong() (v UserPasswordTooLong, ok bool) {
+	if !s.IsUserPasswordTooLong() {
+		return v, false
+	}
+	return s.UserPasswordTooLong, true
+}
+
+// NewUserPasswordTooLongCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from UserPasswordTooLong.
+func NewUserPasswordTooLongCompleteMyPasskeyRegistrationErrorResponse(v UserPasswordTooLong) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+// SetUserSignInRequired sets CompleteMyPasskeyRegistrationErrorResponse to UserSignInRequired.
+func (s *CompleteMyPasskeyRegistrationErrorResponse) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredCompleteMyPasskeyRegistrationErrorResponse
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if CompleteMyPasskeyRegistrationErrorResponse is UserSignInRequired.
+func (s CompleteMyPasskeyRegistrationErrorResponse) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredCompleteMyPasskeyRegistrationErrorResponse returns new CompleteMyPasskeyRegistrationErrorResponse from UserSignInRequired.
+func NewUserSignInRequiredCompleteMyPasskeyRegistrationErrorResponse(v UserSignInRequired) CompleteMyPasskeyRegistrationErrorResponse {
+	var s CompleteMyPasskeyRegistrationErrorResponse
+	s.SetUserSignInRequired(v)
+	return s
+}
+
+// CompleteMyPasskeyRegistrationErrorResponseStatusCode wraps CompleteMyPasskeyRegistrationErrorResponse with StatusCode.
+type CompleteMyPasskeyRegistrationErrorResponseStatusCode struct {
+	StatusCode int
+	Response   CompleteMyPasskeyRegistrationErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *CompleteMyPasskeyRegistrationErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *CompleteMyPasskeyRegistrationErrorResponseStatusCode) GetResponse() CompleteMyPasskeyRegistrationErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *CompleteMyPasskeyRegistrationErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CompleteMyPasskeyRegistrationErrorResponseStatusCode) SetResponse(val CompleteMyPasskeyRegistrationErrorResponse) {
+	s.Response = val
+}
+
+func (*CompleteMyPasskeyRegistrationErrorResponseStatusCode) completeMyPasskeyRegistrationRes() {}
+
+type CompleteMyPasskeyRegistrationForbidden ErrorDetails
+
+func (*CompleteMyPasskeyRegistrationForbidden) completeMyPasskeyRegistrationRes() {}
+
+type CompleteMyPasskeyRegistrationInternalServerError ErrorDetails
+
+func (*CompleteMyPasskeyRegistrationInternalServerError) completeMyPasskeyRegistrationRes() {}
+
+type CompleteMyPasskeyRegistrationNotFound ErrorDetails
+
+func (*CompleteMyPasskeyRegistrationNotFound) completeMyPasskeyRegistrationRes() {}
+
+type CompleteMyPasskeyRegistrationUnauthorized ErrorDetails
+
+func (*CompleteMyPasskeyRegistrationUnauthorized) completeMyPasskeyRegistrationRes() {}
 
 type CompleteProjectClaimBadRequest ErrorDetails
 
@@ -27644,6 +28851,511 @@ type CreateInvitationUnauthorized ErrorDetails
 
 func (*CreateInvitationUnauthorized) createInvitationRes() {}
 
+type CreateMyPasskeyRegistrationBadRequest ErrorDetails
+
+func (*CreateMyPasskeyRegistrationBadRequest) createMyPasskeyRegistrationRes() {}
+
+// CreateMyPasskeyRegistrationErrorResponse represents sum type.
+type CreateMyPasskeyRegistrationErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 CreateMyPasskeyRegistrationErrorResponseType
+	AttAlreadyHandedOff  AttAlreadyHandedOff
+	AttInvalidRequest    AttInvalidRequest
+	AttInvalidState      AttInvalidState
+	AttNotFound          AttNotFound
+	AuthCsrfInvalid      AuthCsrfInvalid
+	AuthUnauthorized     AuthUnauthorized
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ProjOriginNotAllowed ProjOriginNotAllowed
+	ProjPreviewNotLive   ProjPreviewNotLive
+	ReqInvalid           ReqInvalid
+	SessProjectMismatch  SessProjectMismatch
+	Unavailable          Unavailable
+	UserNotFound         UserNotFound
+	UserSignInRequired   UserSignInRequired
+}
+
+// CreateMyPasskeyRegistrationErrorResponseType is oneOf type of CreateMyPasskeyRegistrationErrorResponse.
+type CreateMyPasskeyRegistrationErrorResponseType string
+
+// Possible values for CreateMyPasskeyRegistrationErrorResponseType.
+const (
+	AttAlreadyHandedOffCreateMyPasskeyRegistrationErrorResponse  CreateMyPasskeyRegistrationErrorResponseType = "att.already_handed_off"
+	AttInvalidRequestCreateMyPasskeyRegistrationErrorResponse    CreateMyPasskeyRegistrationErrorResponseType = "att.invalid_request"
+	AttInvalidStateCreateMyPasskeyRegistrationErrorResponse      CreateMyPasskeyRegistrationErrorResponseType = "att.invalid_state"
+	AttNotFoundCreateMyPasskeyRegistrationErrorResponse          CreateMyPasskeyRegistrationErrorResponseType = "att.not_found"
+	AuthCsrfInvalidCreateMyPasskeyRegistrationErrorResponse      CreateMyPasskeyRegistrationErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedCreateMyPasskeyRegistrationErrorResponse     CreateMyPasskeyRegistrationErrorResponseType = "auth.unauthorized"
+	EvtInvalidCreateMyPasskeyRegistrationErrorResponse           CreateMyPasskeyRegistrationErrorResponseType = "evt.invalid"
+	InternalCreateMyPasskeyRegistrationErrorResponse             CreateMyPasskeyRegistrationErrorResponseType = "internal"
+	NotImplementedCreateMyPasskeyRegistrationErrorResponse       CreateMyPasskeyRegistrationErrorResponseType = "not_implemented"
+	ProjOriginNotAllowedCreateMyPasskeyRegistrationErrorResponse CreateMyPasskeyRegistrationErrorResponseType = "proj.origin_not_allowed"
+	ProjPreviewNotLiveCreateMyPasskeyRegistrationErrorResponse   CreateMyPasskeyRegistrationErrorResponseType = "proj.preview_not_live"
+	ReqInvalidCreateMyPasskeyRegistrationErrorResponse           CreateMyPasskeyRegistrationErrorResponseType = "req.invalid"
+	SessProjectMismatchCreateMyPasskeyRegistrationErrorResponse  CreateMyPasskeyRegistrationErrorResponseType = "sess.project_mismatch"
+	UnavailableCreateMyPasskeyRegistrationErrorResponse          CreateMyPasskeyRegistrationErrorResponseType = "unavailable"
+	UserNotFoundCreateMyPasskeyRegistrationErrorResponse         CreateMyPasskeyRegistrationErrorResponseType = "user.not_found"
+	UserSignInRequiredCreateMyPasskeyRegistrationErrorResponse   CreateMyPasskeyRegistrationErrorResponseType = "user.sign_in_required"
+)
+
+// IsAttAlreadyHandedOff reports whether CreateMyPasskeyRegistrationErrorResponse is AttAlreadyHandedOff.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsAttAlreadyHandedOff() bool {
+	return s.Type == AttAlreadyHandedOffCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttInvalidRequest reports whether CreateMyPasskeyRegistrationErrorResponse is AttInvalidRequest.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsAttInvalidRequest() bool {
+	return s.Type == AttInvalidRequestCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttInvalidState reports whether CreateMyPasskeyRegistrationErrorResponse is AttInvalidState.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsAttInvalidState() bool {
+	return s.Type == AttInvalidStateCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsAttNotFound reports whether CreateMyPasskeyRegistrationErrorResponse is AttNotFound.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsAttNotFound() bool {
+	return s.Type == AttNotFoundCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsAuthCsrfInvalid reports whether CreateMyPasskeyRegistrationErrorResponse is AuthCsrfInvalid.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsAuthUnauthorized reports whether CreateMyPasskeyRegistrationErrorResponse is AuthUnauthorized.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsEvtInvalid reports whether CreateMyPasskeyRegistrationErrorResponse is EvtInvalid.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsInternal reports whether CreateMyPasskeyRegistrationErrorResponse is Internal.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsInternal() bool {
+	return s.Type == InternalCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsNotImplemented reports whether CreateMyPasskeyRegistrationErrorResponse is NotImplemented.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsProjOriginNotAllowed reports whether CreateMyPasskeyRegistrationErrorResponse is ProjOriginNotAllowed.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsProjOriginNotAllowed() bool {
+	return s.Type == ProjOriginNotAllowedCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsProjPreviewNotLive reports whether CreateMyPasskeyRegistrationErrorResponse is ProjPreviewNotLive.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsProjPreviewNotLive() bool {
+	return s.Type == ProjPreviewNotLiveCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsReqInvalid reports whether CreateMyPasskeyRegistrationErrorResponse is ReqInvalid.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsSessProjectMismatch reports whether CreateMyPasskeyRegistrationErrorResponse is SessProjectMismatch.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsUnavailable reports whether CreateMyPasskeyRegistrationErrorResponse is Unavailable.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserNotFound reports whether CreateMyPasskeyRegistrationErrorResponse is UserNotFound.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundCreateMyPasskeyRegistrationErrorResponse
+}
+
+// IsUserSignInRequired reports whether CreateMyPasskeyRegistrationErrorResponse is UserSignInRequired.
+func (s CreateMyPasskeyRegistrationErrorResponse) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredCreateMyPasskeyRegistrationErrorResponse
+}
+
+// SetAttAlreadyHandedOff sets CreateMyPasskeyRegistrationErrorResponse to AttAlreadyHandedOff.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetAttAlreadyHandedOff(v AttAlreadyHandedOff) {
+	s.Type = AttAlreadyHandedOffCreateMyPasskeyRegistrationErrorResponse
+	s.AttAlreadyHandedOff = v
+}
+
+// GetAttAlreadyHandedOff returns AttAlreadyHandedOff and true boolean if CreateMyPasskeyRegistrationErrorResponse is AttAlreadyHandedOff.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetAttAlreadyHandedOff() (v AttAlreadyHandedOff, ok bool) {
+	if !s.IsAttAlreadyHandedOff() {
+		return v, false
+	}
+	return s.AttAlreadyHandedOff, true
+}
+
+// NewAttAlreadyHandedOffCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from AttAlreadyHandedOff.
+func NewAttAlreadyHandedOffCreateMyPasskeyRegistrationErrorResponse(v AttAlreadyHandedOff) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetAttAlreadyHandedOff(v)
+	return s
+}
+
+// SetAttInvalidRequest sets CreateMyPasskeyRegistrationErrorResponse to AttInvalidRequest.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetAttInvalidRequest(v AttInvalidRequest) {
+	s.Type = AttInvalidRequestCreateMyPasskeyRegistrationErrorResponse
+	s.AttInvalidRequest = v
+}
+
+// GetAttInvalidRequest returns AttInvalidRequest and true boolean if CreateMyPasskeyRegistrationErrorResponse is AttInvalidRequest.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetAttInvalidRequest() (v AttInvalidRequest, ok bool) {
+	if !s.IsAttInvalidRequest() {
+		return v, false
+	}
+	return s.AttInvalidRequest, true
+}
+
+// NewAttInvalidRequestCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from AttInvalidRequest.
+func NewAttInvalidRequestCreateMyPasskeyRegistrationErrorResponse(v AttInvalidRequest) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetAttInvalidRequest(v)
+	return s
+}
+
+// SetAttInvalidState sets CreateMyPasskeyRegistrationErrorResponse to AttInvalidState.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetAttInvalidState(v AttInvalidState) {
+	s.Type = AttInvalidStateCreateMyPasskeyRegistrationErrorResponse
+	s.AttInvalidState = v
+}
+
+// GetAttInvalidState returns AttInvalidState and true boolean if CreateMyPasskeyRegistrationErrorResponse is AttInvalidState.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetAttInvalidState() (v AttInvalidState, ok bool) {
+	if !s.IsAttInvalidState() {
+		return v, false
+	}
+	return s.AttInvalidState, true
+}
+
+// NewAttInvalidStateCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from AttInvalidState.
+func NewAttInvalidStateCreateMyPasskeyRegistrationErrorResponse(v AttInvalidState) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttNotFound sets CreateMyPasskeyRegistrationErrorResponse to AttNotFound.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetAttNotFound(v AttNotFound) {
+	s.Type = AttNotFoundCreateMyPasskeyRegistrationErrorResponse
+	s.AttNotFound = v
+}
+
+// GetAttNotFound returns AttNotFound and true boolean if CreateMyPasskeyRegistrationErrorResponse is AttNotFound.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetAttNotFound() (v AttNotFound, ok bool) {
+	if !s.IsAttNotFound() {
+		return v, false
+	}
+	return s.AttNotFound, true
+}
+
+// NewAttNotFoundCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from AttNotFound.
+func NewAttNotFoundCreateMyPasskeyRegistrationErrorResponse(v AttNotFound) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetAttNotFound(v)
+	return s
+}
+
+// SetAuthCsrfInvalid sets CreateMyPasskeyRegistrationErrorResponse to AuthCsrfInvalid.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateMyPasskeyRegistrationErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateMyPasskeyRegistrationErrorResponse is AuthCsrfInvalid.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateMyPasskeyRegistrationErrorResponse(v AuthCsrfInvalid) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets CreateMyPasskeyRegistrationErrorResponse to AuthUnauthorized.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedCreateMyPasskeyRegistrationErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if CreateMyPasskeyRegistrationErrorResponse is AuthUnauthorized.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedCreateMyPasskeyRegistrationErrorResponse(v AuthUnauthorized) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateMyPasskeyRegistrationErrorResponse to EvtInvalid.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateMyPasskeyRegistrationErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateMyPasskeyRegistrationErrorResponse is EvtInvalid.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from EvtInvalid.
+func NewEvtInvalidCreateMyPasskeyRegistrationErrorResponse(v EvtInvalid) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets CreateMyPasskeyRegistrationErrorResponse to Internal.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalCreateMyPasskeyRegistrationErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if CreateMyPasskeyRegistrationErrorResponse is Internal.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from Internal.
+func NewInternalCreateMyPasskeyRegistrationErrorResponse(v Internal) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets CreateMyPasskeyRegistrationErrorResponse to NotImplemented.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedCreateMyPasskeyRegistrationErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if CreateMyPasskeyRegistrationErrorResponse is NotImplemented.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from NotImplemented.
+func NewNotImplementedCreateMyPasskeyRegistrationErrorResponse(v NotImplemented) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjOriginNotAllowed sets CreateMyPasskeyRegistrationErrorResponse to ProjOriginNotAllowed.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
+	s.Type = ProjOriginNotAllowedCreateMyPasskeyRegistrationErrorResponse
+	s.ProjOriginNotAllowed = v
+}
+
+// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateMyPasskeyRegistrationErrorResponse is ProjOriginNotAllowed.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
+	if !s.IsProjOriginNotAllowed() {
+		return v, false
+	}
+	return s.ProjOriginNotAllowed, true
+}
+
+// NewProjOriginNotAllowedCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from ProjOriginNotAllowed.
+func NewProjOriginNotAllowedCreateMyPasskeyRegistrationErrorResponse(v ProjOriginNotAllowed) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetProjOriginNotAllowed(v)
+	return s
+}
+
+// SetProjPreviewNotLive sets CreateMyPasskeyRegistrationErrorResponse to ProjPreviewNotLive.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetProjPreviewNotLive(v ProjPreviewNotLive) {
+	s.Type = ProjPreviewNotLiveCreateMyPasskeyRegistrationErrorResponse
+	s.ProjPreviewNotLive = v
+}
+
+// GetProjPreviewNotLive returns ProjPreviewNotLive and true boolean if CreateMyPasskeyRegistrationErrorResponse is ProjPreviewNotLive.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetProjPreviewNotLive() (v ProjPreviewNotLive, ok bool) {
+	if !s.IsProjPreviewNotLive() {
+		return v, false
+	}
+	return s.ProjPreviewNotLive, true
+}
+
+// NewProjPreviewNotLiveCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from ProjPreviewNotLive.
+func NewProjPreviewNotLiveCreateMyPasskeyRegistrationErrorResponse(v ProjPreviewNotLive) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetProjPreviewNotLive(v)
+	return s
+}
+
+// SetReqInvalid sets CreateMyPasskeyRegistrationErrorResponse to ReqInvalid.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateMyPasskeyRegistrationErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateMyPasskeyRegistrationErrorResponse is ReqInvalid.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from ReqInvalid.
+func NewReqInvalidCreateMyPasskeyRegistrationErrorResponse(v ReqInvalid) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets CreateMyPasskeyRegistrationErrorResponse to SessProjectMismatch.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchCreateMyPasskeyRegistrationErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if CreateMyPasskeyRegistrationErrorResponse is SessProjectMismatch.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchCreateMyPasskeyRegistrationErrorResponse(v SessProjectMismatch) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets CreateMyPasskeyRegistrationErrorResponse to Unavailable.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableCreateMyPasskeyRegistrationErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if CreateMyPasskeyRegistrationErrorResponse is Unavailable.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from Unavailable.
+func NewUnavailableCreateMyPasskeyRegistrationErrorResponse(v Unavailable) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserNotFound sets CreateMyPasskeyRegistrationErrorResponse to UserNotFound.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundCreateMyPasskeyRegistrationErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if CreateMyPasskeyRegistrationErrorResponse is UserNotFound.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from UserNotFound.
+func NewUserNotFoundCreateMyPasskeyRegistrationErrorResponse(v UserNotFound) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserSignInRequired sets CreateMyPasskeyRegistrationErrorResponse to UserSignInRequired.
+func (s *CreateMyPasskeyRegistrationErrorResponse) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredCreateMyPasskeyRegistrationErrorResponse
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if CreateMyPasskeyRegistrationErrorResponse is UserSignInRequired.
+func (s CreateMyPasskeyRegistrationErrorResponse) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredCreateMyPasskeyRegistrationErrorResponse returns new CreateMyPasskeyRegistrationErrorResponse from UserSignInRequired.
+func NewUserSignInRequiredCreateMyPasskeyRegistrationErrorResponse(v UserSignInRequired) CreateMyPasskeyRegistrationErrorResponse {
+	var s CreateMyPasskeyRegistrationErrorResponse
+	s.SetUserSignInRequired(v)
+	return s
+}
+
+// CreateMyPasskeyRegistrationErrorResponseStatusCode wraps CreateMyPasskeyRegistrationErrorResponse with StatusCode.
+type CreateMyPasskeyRegistrationErrorResponseStatusCode struct {
+	StatusCode int
+	Response   CreateMyPasskeyRegistrationErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *CreateMyPasskeyRegistrationErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *CreateMyPasskeyRegistrationErrorResponseStatusCode) GetResponse() CreateMyPasskeyRegistrationErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *CreateMyPasskeyRegistrationErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *CreateMyPasskeyRegistrationErrorResponseStatusCode) SetResponse(val CreateMyPasskeyRegistrationErrorResponse) {
+	s.Response = val
+}
+
+func (*CreateMyPasskeyRegistrationErrorResponseStatusCode) createMyPasskeyRegistrationRes() {}
+
+type CreateMyPasskeyRegistrationForbidden ErrorDetails
+
+func (*CreateMyPasskeyRegistrationForbidden) createMyPasskeyRegistrationRes() {}
+
+type CreateMyPasskeyRegistrationInternalServerError ErrorDetails
+
+func (*CreateMyPasskeyRegistrationInternalServerError) createMyPasskeyRegistrationRes() {}
+
+type CreateMyPasskeyRegistrationUnauthorized ErrorDetails
+
+func (*CreateMyPasskeyRegistrationUnauthorized) createMyPasskeyRegistrationRes() {}
+
 type CreateMyPersonalAccessTokenBadRequest ErrorDetails
 
 func (*CreateMyPersonalAccessTokenBadRequest) createMyPersonalAccessTokenRes() {}
@@ -33579,6 +35291,408 @@ type DeleteMyIdentityLinkUnauthorized ErrorDetails
 
 func (*DeleteMyIdentityLinkUnauthorized) deleteMyIdentityLinkRes() {}
 
+type DeleteMyPasskeyConflict ErrorDetails
+
+func (*DeleteMyPasskeyConflict) deleteMyPasskeyRes() {}
+
+// DeleteMyPasskeyErrorResponse represents sum type.
+type DeleteMyPasskeyErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 DeleteMyPasskeyErrorResponseType
+	AuthCsrfInvalid      AuthCsrfInvalid
+	AuthUnauthorized     AuthUnauthorized
+	EvtInvalid           EvtInvalid
+	Internal             Internal
+	NotImplemented       NotImplemented
+	ReqInvalid           ReqInvalid
+	SessProjectMismatch  SessProjectMismatch
+	Unavailable          Unavailable
+	UserLastSignInMethod UserLastSignInMethod
+	UserNotFound         UserNotFound
+	UserPasskeyNotFound  UserPasskeyNotFound
+	UserSignInRequired   UserSignInRequired
+}
+
+// DeleteMyPasskeyErrorResponseType is oneOf type of DeleteMyPasskeyErrorResponse.
+type DeleteMyPasskeyErrorResponseType string
+
+// Possible values for DeleteMyPasskeyErrorResponseType.
+const (
+	AuthCsrfInvalidDeleteMyPasskeyErrorResponse      DeleteMyPasskeyErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedDeleteMyPasskeyErrorResponse     DeleteMyPasskeyErrorResponseType = "auth.unauthorized"
+	EvtInvalidDeleteMyPasskeyErrorResponse           DeleteMyPasskeyErrorResponseType = "evt.invalid"
+	InternalDeleteMyPasskeyErrorResponse             DeleteMyPasskeyErrorResponseType = "internal"
+	NotImplementedDeleteMyPasskeyErrorResponse       DeleteMyPasskeyErrorResponseType = "not_implemented"
+	ReqInvalidDeleteMyPasskeyErrorResponse           DeleteMyPasskeyErrorResponseType = "req.invalid"
+	SessProjectMismatchDeleteMyPasskeyErrorResponse  DeleteMyPasskeyErrorResponseType = "sess.project_mismatch"
+	UnavailableDeleteMyPasskeyErrorResponse          DeleteMyPasskeyErrorResponseType = "unavailable"
+	UserLastSignInMethodDeleteMyPasskeyErrorResponse DeleteMyPasskeyErrorResponseType = "user.last_sign_in_method"
+	UserNotFoundDeleteMyPasskeyErrorResponse         DeleteMyPasskeyErrorResponseType = "user.not_found"
+	UserPasskeyNotFoundDeleteMyPasskeyErrorResponse  DeleteMyPasskeyErrorResponseType = "user.passkey_not_found"
+	UserSignInRequiredDeleteMyPasskeyErrorResponse   DeleteMyPasskeyErrorResponseType = "user.sign_in_required"
+)
+
+// IsAuthCsrfInvalid reports whether DeleteMyPasskeyErrorResponse is AuthCsrfInvalid.
+func (s DeleteMyPasskeyErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteMyPasskeyErrorResponse
+}
+
+// IsAuthUnauthorized reports whether DeleteMyPasskeyErrorResponse is AuthUnauthorized.
+func (s DeleteMyPasskeyErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedDeleteMyPasskeyErrorResponse
+}
+
+// IsEvtInvalid reports whether DeleteMyPasskeyErrorResponse is EvtInvalid.
+func (s DeleteMyPasskeyErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteMyPasskeyErrorResponse
+}
+
+// IsInternal reports whether DeleteMyPasskeyErrorResponse is Internal.
+func (s DeleteMyPasskeyErrorResponse) IsInternal() bool {
+	return s.Type == InternalDeleteMyPasskeyErrorResponse
+}
+
+// IsNotImplemented reports whether DeleteMyPasskeyErrorResponse is NotImplemented.
+func (s DeleteMyPasskeyErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedDeleteMyPasskeyErrorResponse
+}
+
+// IsReqInvalid reports whether DeleteMyPasskeyErrorResponse is ReqInvalid.
+func (s DeleteMyPasskeyErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteMyPasskeyErrorResponse
+}
+
+// IsSessProjectMismatch reports whether DeleteMyPasskeyErrorResponse is SessProjectMismatch.
+func (s DeleteMyPasskeyErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchDeleteMyPasskeyErrorResponse
+}
+
+// IsUnavailable reports whether DeleteMyPasskeyErrorResponse is Unavailable.
+func (s DeleteMyPasskeyErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableDeleteMyPasskeyErrorResponse
+}
+
+// IsUserLastSignInMethod reports whether DeleteMyPasskeyErrorResponse is UserLastSignInMethod.
+func (s DeleteMyPasskeyErrorResponse) IsUserLastSignInMethod() bool {
+	return s.Type == UserLastSignInMethodDeleteMyPasskeyErrorResponse
+}
+
+// IsUserNotFound reports whether DeleteMyPasskeyErrorResponse is UserNotFound.
+func (s DeleteMyPasskeyErrorResponse) IsUserNotFound() bool {
+	return s.Type == UserNotFoundDeleteMyPasskeyErrorResponse
+}
+
+// IsUserPasskeyNotFound reports whether DeleteMyPasskeyErrorResponse is UserPasskeyNotFound.
+func (s DeleteMyPasskeyErrorResponse) IsUserPasskeyNotFound() bool {
+	return s.Type == UserPasskeyNotFoundDeleteMyPasskeyErrorResponse
+}
+
+// IsUserSignInRequired reports whether DeleteMyPasskeyErrorResponse is UserSignInRequired.
+func (s DeleteMyPasskeyErrorResponse) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredDeleteMyPasskeyErrorResponse
+}
+
+// SetAuthCsrfInvalid sets DeleteMyPasskeyErrorResponse to AuthCsrfInvalid.
+func (s *DeleteMyPasskeyErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteMyPasskeyErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteMyPasskeyErrorResponse is AuthCsrfInvalid.
+func (s DeleteMyPasskeyErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteMyPasskeyErrorResponse(v AuthCsrfInvalid) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets DeleteMyPasskeyErrorResponse to AuthUnauthorized.
+func (s *DeleteMyPasskeyErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedDeleteMyPasskeyErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteMyPasskeyErrorResponse is AuthUnauthorized.
+func (s DeleteMyPasskeyErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedDeleteMyPasskeyErrorResponse(v AuthUnauthorized) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets DeleteMyPasskeyErrorResponse to EvtInvalid.
+func (s *DeleteMyPasskeyErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteMyPasskeyErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteMyPasskeyErrorResponse is EvtInvalid.
+func (s DeleteMyPasskeyErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from EvtInvalid.
+func NewEvtInvalidDeleteMyPasskeyErrorResponse(v EvtInvalid) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets DeleteMyPasskeyErrorResponse to Internal.
+func (s *DeleteMyPasskeyErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalDeleteMyPasskeyErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if DeleteMyPasskeyErrorResponse is Internal.
+func (s DeleteMyPasskeyErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from Internal.
+func NewInternalDeleteMyPasskeyErrorResponse(v Internal) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets DeleteMyPasskeyErrorResponse to NotImplemented.
+func (s *DeleteMyPasskeyErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedDeleteMyPasskeyErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if DeleteMyPasskeyErrorResponse is NotImplemented.
+func (s DeleteMyPasskeyErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from NotImplemented.
+func NewNotImplementedDeleteMyPasskeyErrorResponse(v NotImplemented) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteMyPasskeyErrorResponse to ReqInvalid.
+func (s *DeleteMyPasskeyErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteMyPasskeyErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteMyPasskeyErrorResponse is ReqInvalid.
+func (s DeleteMyPasskeyErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from ReqInvalid.
+func NewReqInvalidDeleteMyPasskeyErrorResponse(v ReqInvalid) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets DeleteMyPasskeyErrorResponse to SessProjectMismatch.
+func (s *DeleteMyPasskeyErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchDeleteMyPasskeyErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if DeleteMyPasskeyErrorResponse is SessProjectMismatch.
+func (s DeleteMyPasskeyErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchDeleteMyPasskeyErrorResponse(v SessProjectMismatch) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets DeleteMyPasskeyErrorResponse to Unavailable.
+func (s *DeleteMyPasskeyErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableDeleteMyPasskeyErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if DeleteMyPasskeyErrorResponse is Unavailable.
+func (s DeleteMyPasskeyErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from Unavailable.
+func NewUnavailableDeleteMyPasskeyErrorResponse(v Unavailable) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserLastSignInMethod sets DeleteMyPasskeyErrorResponse to UserLastSignInMethod.
+func (s *DeleteMyPasskeyErrorResponse) SetUserLastSignInMethod(v UserLastSignInMethod) {
+	s.Type = UserLastSignInMethodDeleteMyPasskeyErrorResponse
+	s.UserLastSignInMethod = v
+}
+
+// GetUserLastSignInMethod returns UserLastSignInMethod and true boolean if DeleteMyPasskeyErrorResponse is UserLastSignInMethod.
+func (s DeleteMyPasskeyErrorResponse) GetUserLastSignInMethod() (v UserLastSignInMethod, ok bool) {
+	if !s.IsUserLastSignInMethod() {
+		return v, false
+	}
+	return s.UserLastSignInMethod, true
+}
+
+// NewUserLastSignInMethodDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from UserLastSignInMethod.
+func NewUserLastSignInMethodDeleteMyPasskeyErrorResponse(v UserLastSignInMethod) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetUserLastSignInMethod(v)
+	return s
+}
+
+// SetUserNotFound sets DeleteMyPasskeyErrorResponse to UserNotFound.
+func (s *DeleteMyPasskeyErrorResponse) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundDeleteMyPasskeyErrorResponse
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if DeleteMyPasskeyErrorResponse is UserNotFound.
+func (s DeleteMyPasskeyErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from UserNotFound.
+func NewUserNotFoundDeleteMyPasskeyErrorResponse(v UserNotFound) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserPasskeyNotFound sets DeleteMyPasskeyErrorResponse to UserPasskeyNotFound.
+func (s *DeleteMyPasskeyErrorResponse) SetUserPasskeyNotFound(v UserPasskeyNotFound) {
+	s.Type = UserPasskeyNotFoundDeleteMyPasskeyErrorResponse
+	s.UserPasskeyNotFound = v
+}
+
+// GetUserPasskeyNotFound returns UserPasskeyNotFound and true boolean if DeleteMyPasskeyErrorResponse is UserPasskeyNotFound.
+func (s DeleteMyPasskeyErrorResponse) GetUserPasskeyNotFound() (v UserPasskeyNotFound, ok bool) {
+	if !s.IsUserPasskeyNotFound() {
+		return v, false
+	}
+	return s.UserPasskeyNotFound, true
+}
+
+// NewUserPasskeyNotFoundDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from UserPasskeyNotFound.
+func NewUserPasskeyNotFoundDeleteMyPasskeyErrorResponse(v UserPasskeyNotFound) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetUserPasskeyNotFound(v)
+	return s
+}
+
+// SetUserSignInRequired sets DeleteMyPasskeyErrorResponse to UserSignInRequired.
+func (s *DeleteMyPasskeyErrorResponse) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredDeleteMyPasskeyErrorResponse
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if DeleteMyPasskeyErrorResponse is UserSignInRequired.
+func (s DeleteMyPasskeyErrorResponse) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredDeleteMyPasskeyErrorResponse returns new DeleteMyPasskeyErrorResponse from UserSignInRequired.
+func NewUserSignInRequiredDeleteMyPasskeyErrorResponse(v UserSignInRequired) DeleteMyPasskeyErrorResponse {
+	var s DeleteMyPasskeyErrorResponse
+	s.SetUserSignInRequired(v)
+	return s
+}
+
+// DeleteMyPasskeyErrorResponseStatusCode wraps DeleteMyPasskeyErrorResponse with StatusCode.
+type DeleteMyPasskeyErrorResponseStatusCode struct {
+	StatusCode int
+	Response   DeleteMyPasskeyErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *DeleteMyPasskeyErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *DeleteMyPasskeyErrorResponseStatusCode) GetResponse() DeleteMyPasskeyErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *DeleteMyPasskeyErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *DeleteMyPasskeyErrorResponseStatusCode) SetResponse(val DeleteMyPasskeyErrorResponse) {
+	s.Response = val
+}
+
+func (*DeleteMyPasskeyErrorResponseStatusCode) deleteMyPasskeyRes() {}
+
+type DeleteMyPasskeyForbidden ErrorDetails
+
+func (*DeleteMyPasskeyForbidden) deleteMyPasskeyRes() {}
+
+type DeleteMyPasskeyInternalServerError ErrorDetails
+
+func (*DeleteMyPasskeyInternalServerError) deleteMyPasskeyRes() {}
+
+// DeleteMyPasskeyNoContent is response for DeleteMyPasskey operation.
+type DeleteMyPasskeyNoContent struct{}
+
+func (*DeleteMyPasskeyNoContent) deleteMyPasskeyRes() {}
+
+type DeleteMyPasskeyNotFound ErrorDetails
+
+func (*DeleteMyPasskeyNotFound) deleteMyPasskeyRes() {}
+
+type DeleteMyPasskeyUnauthorized ErrorDetails
+
+func (*DeleteMyPasskeyUnauthorized) deleteMyPasskeyRes() {}
+
 type DeleteTeamMembershipBadRequest ErrorDetails
 
 func (*DeleteTeamMembershipBadRequest) deleteTeamMembershipRes() {}
@@ -37341,6 +39455,7 @@ type Event struct {
 	AuthCheckSucceededEvent             AuthCheckSucceededEvent
 	AuthConsentGrantedEvent             AuthConsentGrantedEvent
 	AuthFactorPasskeyEnrolledEvent      AuthFactorPasskeyEnrolledEvent
+	AuthFactorPasskeyRemovedEvent       AuthFactorPasskeyRemovedEvent
 	AuthFactorPasswordSetEvent          AuthFactorPasswordSetEvent
 	AuthRequestCreatedEvent             AuthRequestCreatedEvent
 	AuthRequestExchangeFailedEvent      AuthRequestExchangeFailedEvent
@@ -37416,6 +39531,7 @@ const (
 	AuthCheckSucceededEventEvent             EventType = "auth.check.succeeded"
 	AuthConsentGrantedEventEvent             EventType = "auth.consent.granted"
 	AuthFactorPasskeyEnrolledEventEvent      EventType = "auth.factor.passkey.enrolled"
+	AuthFactorPasskeyRemovedEventEvent       EventType = "auth.factor.passkey.removed"
 	AuthFactorPasswordSetEventEvent          EventType = "auth.factor.password.set"
 	AuthRequestCreatedEventEvent             EventType = "auth.request.created"
 	AuthRequestExchangeFailedEventEvent      EventType = "auth.request.exchange.failed"
@@ -37506,6 +39622,11 @@ func (s Event) IsAuthConsentGrantedEvent() bool { return s.Type == AuthConsentGr
 // IsAuthFactorPasskeyEnrolledEvent reports whether Event is AuthFactorPasskeyEnrolledEvent.
 func (s Event) IsAuthFactorPasskeyEnrolledEvent() bool {
 	return s.Type == AuthFactorPasskeyEnrolledEventEvent
+}
+
+// IsAuthFactorPasskeyRemovedEvent reports whether Event is AuthFactorPasskeyRemovedEvent.
+func (s Event) IsAuthFactorPasskeyRemovedEvent() bool {
+	return s.Type == AuthFactorPasskeyRemovedEventEvent
 }
 
 // IsAuthFactorPasswordSetEvent reports whether Event is AuthFactorPasswordSetEvent.
@@ -37889,6 +40010,27 @@ func (s Event) GetAuthFactorPasskeyEnrolledEvent() (v AuthFactorPasskeyEnrolledE
 func NewAuthFactorPasskeyEnrolledEventEvent(v AuthFactorPasskeyEnrolledEvent) Event {
 	var s Event
 	s.SetAuthFactorPasskeyEnrolledEvent(v)
+	return s
+}
+
+// SetAuthFactorPasskeyRemovedEvent sets Event to AuthFactorPasskeyRemovedEvent.
+func (s *Event) SetAuthFactorPasskeyRemovedEvent(v AuthFactorPasskeyRemovedEvent) {
+	s.Type = AuthFactorPasskeyRemovedEventEvent
+	s.AuthFactorPasskeyRemovedEvent = v
+}
+
+// GetAuthFactorPasskeyRemovedEvent returns AuthFactorPasskeyRemovedEvent and true boolean if Event is AuthFactorPasskeyRemovedEvent.
+func (s Event) GetAuthFactorPasskeyRemovedEvent() (v AuthFactorPasskeyRemovedEvent, ok bool) {
+	if !s.IsAuthFactorPasskeyRemovedEvent() {
+		return v, false
+	}
+	return s.AuthFactorPasskeyRemovedEvent, true
+}
+
+// NewAuthFactorPasskeyRemovedEventEvent returns new Event from AuthFactorPasskeyRemovedEvent.
+func NewAuthFactorPasskeyRemovedEventEvent(v AuthFactorPasskeyRemovedEvent) Event {
+	var s Event
+	s.SetAuthFactorPasskeyRemovedEvent(v)
 	return s
 }
 
@@ -41183,6 +43325,7 @@ func (s *FinishUserPasskeyRegistrationResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
+func (*FinishUserPasskeyRegistrationResponse) completeMyPasskeyRegistrationRes()   {}
 func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes() {}
 
 // Scopes which teams or apps this flow definition applies to. Empty or omitted fields mean "no
@@ -49425,10 +51568,12 @@ type GetFlowStepErrorResponse struct {
 	UserInvalid                 UserInvalid
 	UserLastSignInMethod        UserLastSignInMethod
 	UserNotFound                UserNotFound
+	UserPasskeyNotFound         UserPasskeyNotFound
 	UserPasswordEmpty           UserPasswordEmpty
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
+	UserSignInRequired          UserSignInRequired
 }
 
 // GetFlowStepErrorResponseType is oneOf type of GetFlowStepErrorResponse.
@@ -49484,10 +51629,12 @@ const (
 	UserInvalidGetFlowStepErrorResponse                 GetFlowStepErrorResponseType = "user.invalid"
 	UserLastSignInMethodGetFlowStepErrorResponse        GetFlowStepErrorResponseType = "user.last_sign_in_method"
 	UserNotFoundGetFlowStepErrorResponse                GetFlowStepErrorResponseType = "user.not_found"
+	UserPasskeyNotFoundGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "user.passkey_not_found"
 	UserPasswordEmptyGetFlowStepErrorResponse           GetFlowStepErrorResponseType = "user.password_empty"
 	UserPasswordHashingBusyGetFlowStepErrorResponse     GetFlowStepErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationGetFlowStepErrorResponse GetFlowStepErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongGetFlowStepErrorResponse         GetFlowStepErrorResponseType = "user.password_too_long"
+	UserSignInRequiredGetFlowStepErrorResponse          GetFlowStepErrorResponseType = "user.sign_in_required"
 )
 
 // IsAppClientNotFound reports whether GetFlowStepErrorResponse is AppClientNotFound.
@@ -49730,6 +51877,11 @@ func (s GetFlowStepErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetFlowStepErrorResponse
 }
 
+// IsUserPasskeyNotFound reports whether GetFlowStepErrorResponse is UserPasskeyNotFound.
+func (s GetFlowStepErrorResponse) IsUserPasskeyNotFound() bool {
+	return s.Type == UserPasskeyNotFoundGetFlowStepErrorResponse
+}
+
 // IsUserPasswordEmpty reports whether GetFlowStepErrorResponse is UserPasswordEmpty.
 func (s GetFlowStepErrorResponse) IsUserPasswordEmpty() bool {
 	return s.Type == UserPasswordEmptyGetFlowStepErrorResponse
@@ -49748,6 +51900,11 @@ func (s GetFlowStepErrorResponse) IsUserPasswordPolicyViolation() bool {
 // IsUserPasswordTooLong reports whether GetFlowStepErrorResponse is UserPasswordTooLong.
 func (s GetFlowStepErrorResponse) IsUserPasswordTooLong() bool {
 	return s.Type == UserPasswordTooLongGetFlowStepErrorResponse
+}
+
+// IsUserSignInRequired reports whether GetFlowStepErrorResponse is UserSignInRequired.
+func (s GetFlowStepErrorResponse) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredGetFlowStepErrorResponse
 }
 
 // SetAppClientNotFound sets GetFlowStepErrorResponse to AppClientNotFound.
@@ -50758,6 +52915,27 @@ func NewUserNotFoundGetFlowStepErrorResponse(v UserNotFound) GetFlowStepErrorRes
 	return s
 }
 
+// SetUserPasskeyNotFound sets GetFlowStepErrorResponse to UserPasskeyNotFound.
+func (s *GetFlowStepErrorResponse) SetUserPasskeyNotFound(v UserPasskeyNotFound) {
+	s.Type = UserPasskeyNotFoundGetFlowStepErrorResponse
+	s.UserPasskeyNotFound = v
+}
+
+// GetUserPasskeyNotFound returns UserPasskeyNotFound and true boolean if GetFlowStepErrorResponse is UserPasskeyNotFound.
+func (s GetFlowStepErrorResponse) GetUserPasskeyNotFound() (v UserPasskeyNotFound, ok bool) {
+	if !s.IsUserPasskeyNotFound() {
+		return v, false
+	}
+	return s.UserPasskeyNotFound, true
+}
+
+// NewUserPasskeyNotFoundGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from UserPasskeyNotFound.
+func NewUserPasskeyNotFoundGetFlowStepErrorResponse(v UserPasskeyNotFound) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetUserPasskeyNotFound(v)
+	return s
+}
+
 // SetUserPasswordEmpty sets GetFlowStepErrorResponse to UserPasswordEmpty.
 func (s *GetFlowStepErrorResponse) SetUserPasswordEmpty(v UserPasswordEmpty) {
 	s.Type = UserPasswordEmptyGetFlowStepErrorResponse
@@ -50839,6 +53017,27 @@ func (s GetFlowStepErrorResponse) GetUserPasswordTooLong() (v UserPasswordTooLon
 func NewUserPasswordTooLongGetFlowStepErrorResponse(v UserPasswordTooLong) GetFlowStepErrorResponse {
 	var s GetFlowStepErrorResponse
 	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+// SetUserSignInRequired sets GetFlowStepErrorResponse to UserSignInRequired.
+func (s *GetFlowStepErrorResponse) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredGetFlowStepErrorResponse
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if GetFlowStepErrorResponse is UserSignInRequired.
+func (s GetFlowStepErrorResponse) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredGetFlowStepErrorResponse returns new GetFlowStepErrorResponse from UserSignInRequired.
+func NewUserSignInRequiredGetFlowStepErrorResponse(v UserSignInRequired) GetFlowStepErrorResponse {
+	var s GetFlowStepErrorResponse
+	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -76570,6 +78769,52 @@ func (o OptAuthFactorPasskeyEnrolledEventDelegationType) Or(d AuthFactorPasskeyE
 	return d
 }
 
+// NewOptAuthFactorPasskeyRemovedEventDelegationType returns new OptAuthFactorPasskeyRemovedEventDelegationType with value set to v.
+func NewOptAuthFactorPasskeyRemovedEventDelegationType(v AuthFactorPasskeyRemovedEventDelegationType) OptAuthFactorPasskeyRemovedEventDelegationType {
+	return OptAuthFactorPasskeyRemovedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAuthFactorPasskeyRemovedEventDelegationType is optional AuthFactorPasskeyRemovedEventDelegationType.
+type OptAuthFactorPasskeyRemovedEventDelegationType struct {
+	Value AuthFactorPasskeyRemovedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptAuthFactorPasskeyRemovedEventDelegationType was set.
+func (o OptAuthFactorPasskeyRemovedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAuthFactorPasskeyRemovedEventDelegationType) Reset() {
+	var v AuthFactorPasskeyRemovedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAuthFactorPasskeyRemovedEventDelegationType) SetTo(v AuthFactorPasskeyRemovedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAuthFactorPasskeyRemovedEventDelegationType) Get() (v AuthFactorPasskeyRemovedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAuthFactorPasskeyRemovedEventDelegationType) Or(d AuthFactorPasskeyRemovedEventDelegationType) AuthFactorPasskeyRemovedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAuthFactorPasswordSetEventDelegationType returns new OptAuthFactorPasswordSetEventDelegationType with value set to v.
 func NewOptAuthFactorPasswordSetEventDelegationType(v AuthFactorPasswordSetEventDelegationType) OptAuthFactorPasswordSetEventDelegationType {
 	return OptAuthFactorPasswordSetEventDelegationType{
@@ -86054,6 +88299,74 @@ func (o OptNilAuthFactorPasskeyEnrolledEventActorType) Get() (v AuthFactorPasske
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthFactorPasskeyEnrolledEventActorType) Or(d AuthFactorPasskeyEnrolledEventActorType) AuthFactorPasskeyEnrolledEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilAuthFactorPasskeyRemovedEventActorType returns new OptNilAuthFactorPasskeyRemovedEventActorType with value set to v.
+func NewOptNilAuthFactorPasskeyRemovedEventActorType(v AuthFactorPasskeyRemovedEventActorType) OptNilAuthFactorPasskeyRemovedEventActorType {
+	return OptNilAuthFactorPasskeyRemovedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilAuthFactorPasskeyRemovedEventActorType is optional nullable AuthFactorPasskeyRemovedEventActorType.
+type OptNilAuthFactorPasskeyRemovedEventActorType struct {
+	Value AuthFactorPasskeyRemovedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilAuthFactorPasskeyRemovedEventActorType was set.
+func (o OptNilAuthFactorPasskeyRemovedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilAuthFactorPasskeyRemovedEventActorType) Reset() {
+	var v AuthFactorPasskeyRemovedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilAuthFactorPasskeyRemovedEventActorType) SetTo(v AuthFactorPasskeyRemovedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilAuthFactorPasskeyRemovedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilAuthFactorPasskeyRemovedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v AuthFactorPasskeyRemovedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilAuthFactorPasskeyRemovedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilAuthFactorPasskeyRemovedEventActorType) Get() (v AuthFactorPasskeyRemovedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilAuthFactorPasskeyRemovedEventActorType) Or(d AuthFactorPasskeyRemovedEventActorType) AuthFactorPasskeyRemovedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -98442,6 +100755,52 @@ func (o OptUserNotFoundDetails) Or(d UserNotFoundDetails) UserNotFoundDetails {
 	return d
 }
 
+// NewOptUserPasskeyNotFoundDetails returns new OptUserPasskeyNotFoundDetails with value set to v.
+func NewOptUserPasskeyNotFoundDetails(v UserPasskeyNotFoundDetails) OptUserPasskeyNotFoundDetails {
+	return OptUserPasskeyNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserPasskeyNotFoundDetails is optional UserPasskeyNotFoundDetails.
+type OptUserPasskeyNotFoundDetails struct {
+	Value UserPasskeyNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserPasskeyNotFoundDetails was set.
+func (o OptUserPasskeyNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserPasskeyNotFoundDetails) Reset() {
+	var v UserPasskeyNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserPasskeyNotFoundDetails) SetTo(v UserPasskeyNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserPasskeyNotFoundDetails) Get() (v UserPasskeyNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserPasskeyNotFoundDetails) Or(d UserPasskeyNotFoundDetails) UserPasskeyNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUserPasswordEmptyDetails returns new OptUserPasswordEmptyDetails with value set to v.
 func NewOptUserPasswordEmptyDetails(v UserPasswordEmptyDetails) OptUserPasswordEmptyDetails {
 	return OptUserPasswordEmptyDetails{
@@ -98850,6 +101209,52 @@ func (o OptUserSchemaProperties) Get() (v UserSchemaProperties, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptUserSchemaProperties) Or(d UserSchemaProperties) UserSchemaProperties {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptUserSignInRequiredDetails returns new OptUserSignInRequiredDetails with value set to v.
+func NewOptUserSignInRequiredDetails(v UserSignInRequiredDetails) OptUserSignInRequiredDetails {
+	return OptUserSignInRequiredDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserSignInRequiredDetails is optional UserSignInRequiredDetails.
+type OptUserSignInRequiredDetails struct {
+	Value UserSignInRequiredDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserSignInRequiredDetails was set.
+func (o OptUserSignInRequiredDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserSignInRequiredDetails) Reset() {
+	var v UserSignInRequiredDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserSignInRequiredDetails) SetTo(v UserSignInRequiredDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserSignInRequiredDetails) Get() (v UserSignInRequiredDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserSignInRequiredDetails) Or(d UserSignInRequiredDetails) UserSignInRequiredDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -128641,10 +131046,12 @@ type SubmitFlowStepErrorResponse struct {
 	UserInvalid                 UserInvalid
 	UserLastSignInMethod        UserLastSignInMethod
 	UserNotFound                UserNotFound
+	UserPasskeyNotFound         UserPasskeyNotFound
 	UserPasswordEmpty           UserPasswordEmpty
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
+	UserSignInRequired          UserSignInRequired
 }
 
 // SubmitFlowStepErrorResponseType is oneOf type of SubmitFlowStepErrorResponse.
@@ -128703,10 +131110,12 @@ const (
 	UserInvalidSubmitFlowStepErrorResponse                 SubmitFlowStepErrorResponseType = "user.invalid"
 	UserLastSignInMethodSubmitFlowStepErrorResponse        SubmitFlowStepErrorResponseType = "user.last_sign_in_method"
 	UserNotFoundSubmitFlowStepErrorResponse                SubmitFlowStepErrorResponseType = "user.not_found"
+	UserPasskeyNotFoundSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "user.passkey_not_found"
 	UserPasswordEmptySubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "user.password_empty"
 	UserPasswordHashingBusySubmitFlowStepErrorResponse     SubmitFlowStepErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationSubmitFlowStepErrorResponse SubmitFlowStepErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "user.password_too_long"
+	UserSignInRequiredSubmitFlowStepErrorResponse          SubmitFlowStepErrorResponseType = "user.sign_in_required"
 )
 
 // IsAppClientNotFound reports whether SubmitFlowStepErrorResponse is AppClientNotFound.
@@ -128964,6 +131373,11 @@ func (s SubmitFlowStepErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundSubmitFlowStepErrorResponse
 }
 
+// IsUserPasskeyNotFound reports whether SubmitFlowStepErrorResponse is UserPasskeyNotFound.
+func (s SubmitFlowStepErrorResponse) IsUserPasskeyNotFound() bool {
+	return s.Type == UserPasskeyNotFoundSubmitFlowStepErrorResponse
+}
+
 // IsUserPasswordEmpty reports whether SubmitFlowStepErrorResponse is UserPasswordEmpty.
 func (s SubmitFlowStepErrorResponse) IsUserPasswordEmpty() bool {
 	return s.Type == UserPasswordEmptySubmitFlowStepErrorResponse
@@ -128982,6 +131396,11 @@ func (s SubmitFlowStepErrorResponse) IsUserPasswordPolicyViolation() bool {
 // IsUserPasswordTooLong reports whether SubmitFlowStepErrorResponse is UserPasswordTooLong.
 func (s SubmitFlowStepErrorResponse) IsUserPasswordTooLong() bool {
 	return s.Type == UserPasswordTooLongSubmitFlowStepErrorResponse
+}
+
+// IsUserSignInRequired reports whether SubmitFlowStepErrorResponse is UserSignInRequired.
+func (s SubmitFlowStepErrorResponse) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredSubmitFlowStepErrorResponse
 }
 
 // SetAppClientNotFound sets SubmitFlowStepErrorResponse to AppClientNotFound.
@@ -130055,6 +132474,27 @@ func NewUserNotFoundSubmitFlowStepErrorResponse(v UserNotFound) SubmitFlowStepEr
 	return s
 }
 
+// SetUserPasskeyNotFound sets SubmitFlowStepErrorResponse to UserPasskeyNotFound.
+func (s *SubmitFlowStepErrorResponse) SetUserPasskeyNotFound(v UserPasskeyNotFound) {
+	s.Type = UserPasskeyNotFoundSubmitFlowStepErrorResponse
+	s.UserPasskeyNotFound = v
+}
+
+// GetUserPasskeyNotFound returns UserPasskeyNotFound and true boolean if SubmitFlowStepErrorResponse is UserPasskeyNotFound.
+func (s SubmitFlowStepErrorResponse) GetUserPasskeyNotFound() (v UserPasskeyNotFound, ok bool) {
+	if !s.IsUserPasskeyNotFound() {
+		return v, false
+	}
+	return s.UserPasskeyNotFound, true
+}
+
+// NewUserPasskeyNotFoundSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from UserPasskeyNotFound.
+func NewUserPasskeyNotFoundSubmitFlowStepErrorResponse(v UserPasskeyNotFound) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetUserPasskeyNotFound(v)
+	return s
+}
+
 // SetUserPasswordEmpty sets SubmitFlowStepErrorResponse to UserPasswordEmpty.
 func (s *SubmitFlowStepErrorResponse) SetUserPasswordEmpty(v UserPasswordEmpty) {
 	s.Type = UserPasswordEmptySubmitFlowStepErrorResponse
@@ -130136,6 +132576,27 @@ func (s SubmitFlowStepErrorResponse) GetUserPasswordTooLong() (v UserPasswordToo
 func NewUserPasswordTooLongSubmitFlowStepErrorResponse(v UserPasswordTooLong) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+// SetUserSignInRequired sets SubmitFlowStepErrorResponse to UserSignInRequired.
+func (s *SubmitFlowStepErrorResponse) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredSubmitFlowStepErrorResponse
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if SubmitFlowStepErrorResponse is UserSignInRequired.
+func (s SubmitFlowStepErrorResponse) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from UserSignInRequired.
+func NewUserSignInRequiredSubmitFlowStepErrorResponse(v UserSignInRequired) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetUserSignInRequired(v)
 	return s
 }
 
@@ -133350,6 +135811,7 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 	s.Response = val
 }
 
+func (*TooManyRequestsHeaders) completeMyPasskeyRegistrationRes()   {}
 func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes() {}
 func (*TooManyRequestsHeaders) getFlowStepRes()                     {}
 func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
@@ -139084,6 +141546,59 @@ func (s *UserNotFoundDetails) init() UserNotFoundDetails {
 
 // Merged schema.
 // Ref: #
+type UserPasskeyNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserPasskeyNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserPasskeyNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserPasskeyNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserPasskeyNotFound) GetDetails() OptUserPasskeyNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserPasskeyNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserPasskeyNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserPasskeyNotFound) SetDetails(val OptUserPasskeyNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserPasskeyNotFoundDetails map[string]jx.Raw
+
+func (s *UserPasskeyNotFoundDetails) init() UserPasskeyNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type UserPasswordEmpty struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -139797,6 +142312,59 @@ func (s *UserSchemaProperties) init() UserSchemaProperties {
 	m := *s
 	if m == nil {
 		m = map[string]UserProperty{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type UserSignInRequired struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserSignInRequiredDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserSignInRequired) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserSignInRequired) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserSignInRequired) GetDetails() OptUserSignInRequiredDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserSignInRequired) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserSignInRequired) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserSignInRequired) SetDetails(val OptUserSignInRequiredDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserSignInRequiredDetails map[string]jx.Raw
+
+func (s *UserSignInRequiredDetails) init() UserSignInRequiredDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
 		*s = m
 	}
 	return m
@@ -143195,6 +145763,7 @@ func (*WebhookDelivered) authCheckFailedRes()                {}
 func (*WebhookDelivered) authCheckSucceededRes()             {}
 func (*WebhookDelivered) authConsentGrantedRes()             {}
 func (*WebhookDelivered) authFactorPasskeyEnrolledRes()      {}
+func (*WebhookDelivered) authFactorPasskeyRemovedRes()       {}
 func (*WebhookDelivered) authFactorPasswordSetRes()          {}
 func (*WebhookDelivered) authRequestCreatedRes()             {}
 func (*WebhookDelivered) authRequestExchangeFailedRes()      {}
@@ -143279,6 +145848,7 @@ func (*WebhookNotDelivered) authCheckFailedRes()                {}
 func (*WebhookNotDelivered) authCheckSucceededRes()             {}
 func (*WebhookNotDelivered) authConsentGrantedRes()             {}
 func (*WebhookNotDelivered) authFactorPasskeyEnrolledRes()      {}
+func (*WebhookNotDelivered) authFactorPasskeyRemovedRes()       {}
 func (*WebhookNotDelivered) authFactorPasswordSetRes()          {}
 func (*WebhookNotDelivered) authRequestCreatedRes()             {}
 func (*WebhookNotDelivered) authRequestExchangeFailedRes()      {}
