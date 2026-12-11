@@ -18,7 +18,7 @@ import (
 // same validation a schema write goes through. The designation rules are
 // Go-side semantics the meta JSON Schema cannot express, so the TypeScript
 // meta-schema tests cannot stand in for this: a shipped schema that only they
-// accept would fail at upload time, breaking `zitadel setup`.
+// accept would fail at upload time, breaking `zitadel project create`.
 func TestShippedUserSchemasPassServerValidation(t *testing.T) {
 	v := newTestValidator(t)
 	roots := []string{

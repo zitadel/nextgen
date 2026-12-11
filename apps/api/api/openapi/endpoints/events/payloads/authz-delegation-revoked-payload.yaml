@@ -1,0 +1,34 @@
+title: AuthzDelegationRevokedPayload
+type: object
+description: |
+  Payload for `authz.delegation.revoked` events: why the delegation ended,
+  and whose it was. The envelope's `user_id` is the user acted for; its
+  actor and `client_id` are those of the request that revoked it.
+required:
+  - reason
+  - client_id
+  - grantor
+  - issuer
+  - idp_id
+properties:
+  reason:
+    type: string
+    enum:
+      - admin_revoked
+      - idp_revised
+    description: |
+      `admin_revoked` when an administrator ended it (`revokeDelegation`).
+      `idp_revised` when a new revision of the identity provider connection with an
+      `id_jag` block it was granted on was published.
+  client_id:
+    type: string
+    description: The client that acted for the user under the delegation.
+  grantor:
+    type: string
+    description: The user who allowed it.
+  issuer:
+    type: string
+    description: The issuer of the identity assertion it was given on.
+  idp_id:
+    type: string
+    description: The identity provider connection with an `id_jag` block whose issuer signed the assertion.

@@ -73,6 +73,26 @@ test("renames OpenAPI example to examples without clobbering an explicit list", 
   assert.deepEqual(properties.listed, { type: "string", examples: ["x", "y"] });
 });
 
+test("drops OpenAPI's discriminator, whose mapping names YAML files", () => {
+  const { schema } = generate(
+    {
+      "a.yaml": [
+        "x-meta-schema: true",
+        "oneOf:",
+        "  - $ref: b.yaml",
+        "discriminator:",
+        "  propertyName: kind",
+        "  mapping:",
+        "    b: b.yaml",
+      ].join("\n"),
+      "b.yaml": "type: object",
+    },
+    "a.yaml",
+  );
+  assert.equal(schema.discriminator, undefined);
+  assert.deepEqual(schema.oneOf, [{ $ref: "#/$defs/B" }]);
+});
+
 test("lets an x-local: file field hold its value or a $file reference, annotations outside", () => {
   const { schema } = generate(
     {

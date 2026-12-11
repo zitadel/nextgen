@@ -19,14 +19,14 @@ A runtime is where Zitadel runs. There are two kinds, and the type says which:
 
 An address alone is never manageable, even `http://localhost:8080`, because
 only a folder says which server it started. `kind` says where a runtime is
-(telemetry and setup read it); the class says what the CLI may do to it.
+(telemetry and `project create` read it); the class says what the CLI may do to it.
 Passing a `CloudRuntime` where a `LocalRuntime` is wanted fails to compile,
 which is why `stop`, `logs` and `status` ask for a `LocalRuntime`.
 
 ## Why a folder, and why walking up
 
 A local server belongs to the folder `zitadel start` ran in, which is often a
-parent of the app. Readers (`console`, `logs`, `setup`, `doctor`) find it by
+parent of the app. Readers (`console`, `logs`, `project create`, `doctor`) find it by
 walking up to the nearest `.zitadel/local/runtime.json`; writers (`start`,
 `stop`, `reset`) act on exactly the folder they are given. Mixing the two
 manages the wrong server: see [`local/AGENTS.md`](local/AGENTS.md).
@@ -41,7 +41,7 @@ manages the wrong server: see [`local/AGENTS.md`](local/AGENTS.md).
 - Setup asks about this machine through the `LocalMachine` interface
   (`local-machine.ts`). Production passes `RealMachine`; tests pass the real,
   in-memory `FakeMachine` (`tests/helpers/local-machine.ts`). That is why
-  setup's tests need no `vi.mock` of the server.
+  its callers' tests need no `vi.mock` of the server.
 - `doctor` owns its own probes (`DoctorMachine`, `src/cli/commands/doctor/checks/machine.ts`);
   the server package has no interface for them.
 

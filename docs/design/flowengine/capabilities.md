@@ -30,7 +30,7 @@ to be a fast answer to "can I build flow X right now?"
 
 ### Definitions
 
-- `FlowDefinitionStatements` over Postgres, Spanner, and SQLite (the storage layer).
+- `FlowDefinitionStatements` over Postgres and SQLite (the storage layer).
 - Per-definition `user_schema` URL, captured into `flowengine.State` at `Start`.
 
 ### Steps & state machine

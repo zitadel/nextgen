@@ -375,6 +375,10 @@ type accessTokenGrant struct {
 	// that is for the client.
 	Resource string
 	Scopes   []string
+	// DelegationID is the delegation a token issued on an identity
+	// assertion stands on, in place of a session: such a token names no
+	// session and no grant, and lives as long as its delegation.
+	DelegationID string
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
@@ -387,23 +391,35 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 		return "", "", 0, err
 	}
 	expiresAt := now.Add(domain.AccessTokenTTL)
-	if grant.GrantID == "" && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
+	if grant.GrantID == "" && session != nil && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
 		expiresAt = session.ExpiresAt
 	}
 	// The token is for the API the request named (RFC 8707), and for the
 	// client when it named none (ADR 082 §5): an API must not take a token
 	// that was issued for a client, nor a client's backend one for an API.
 	audience := []string{grant.ClientID}
-	if grant.Resource != "" {
+	// A token for an API names the session it was issued in and the grant
+	// it was issued from, which the API reads to check that grant, or the
+	// session when there is none, on every call ([AccessTokenVerifier]). A
+	// token for the client names them too, so userinfo can check it.
+	var private map[string]any
+	// A token issued on an identity assertion names its delegation instead.
+	switch {
+	case grant.Resource != "" && grant.DelegationID != "":
+		audience = []string{grant.Resource}
+		private = map[string]any{AccessTokenDelegationClaim: grant.DelegationID}
+	case grant.Resource != "":
 		audience = []string{grant.Resource}
 	}
 	// The token names the session it was issued in and the grant it was
 	// issued from. Whoever takes it, an API or userinfo for a token for the
 	// client, reads them to check that grant, or the session when there is
 	// none, on every call ([AccessTokenVerifier]).
-	private := map[string]any{AccessTokenSessionClaim: grant.SessionID}
-	if grant.GrantID != "" {
-		private[AccessTokenGrantClaim] = grant.GrantID
+	if grant.DelegationID == "" {
+		private = map[string]any{AccessTokenSessionClaim: grant.SessionID}
+		if grant.GrantID != "" {
+			private[AccessTokenGrantClaim] = grant.GrantID
+		}
 	}
 	scopes := grant.Scopes
 	if scopes == nil {

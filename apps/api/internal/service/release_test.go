@@ -88,7 +88,8 @@ func expectHandleReads(statements *servicemocks.MockAllStatements) {
 		Return(loginFlow(), nil).AnyTimes()
 	statements.EXPECT().
 		GetIDPConnectionRevision(gomock.Any(), "proj_1", "idprev_1").
-		Return(&domain.IDPConnection{ProjectID: "proj_1", ID: "idp_1", Slug: "google", RevisionID: "idprev_1"}, nil).AnyTimes()
+		Return(&domain.IDPConnection{ProjectID: "proj_1", ID: "idp_1", Slug: "google", RevisionID: "idprev_1",
+			Document: []byte(`{"slug":"google","protocol":"oidc","display_name":"Google","oidc":{"issuer":"https://accounts.google.com"}}`)}, nil).AnyTimes()
 	statements.EXPECT().
 		GetBrandingByID(gomock.Any(), "proj_1", "brnd_1").
 		Return(&domain.Branding{ProjectID: "proj_1", ID: "brnd_1"}, nil).AnyTimes()

@@ -289,7 +289,7 @@ project default.
 
 ## Presets
 
-`zitadel setup` scaffolds this folder from a preset: `password-first` (the
+`zitadel project create` writes this folder from a preset: `password-first` (the
 default root files), `--preset passkey-first` or `--preset password-passkey`.
 The passkey-first flow definition enters login on a fields-less passkey step
 with an email → password fallback path. The password-passkey flow definition

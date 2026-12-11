@@ -1,6 +1,5 @@
 import { ZitadelRuntime } from "@/lib/server";
 import { Spelling } from "@/lib/suggestion";
-import { Skills } from "@/lib/skills";
 import { isObject } from "@/lib/json";
 import { Output, style, type Summary, type Ui, warnings } from "@/lib/ui";
 import { stripColumnMarks } from "@/lib/ui/layout";
@@ -42,10 +41,6 @@ export type PresentedRun = Readonly<{
    * Whether the command draws a chain and ends on a summary box.
    */
   wizard: boolean;
-  /**
-   * Whether the skills offer has not been made yet on this machine.
-   */
-  skillsOffered: boolean;
   /**
    * Whether the run only plans its changes.
    */
@@ -170,15 +165,12 @@ export class Presenter {
         ? (result.warnings ?? []).map(warningLine)
         : []),
     ];
-    return this.withOverview(
-      {
-        ...own,
-        ...(extras.length === 0 ? {} : { extras }),
-        ...(steps.length === 0 ? {} : { next: steps }),
-        ...(ran === undefined ? {} : { ran }),
-      },
-      result.status === "ok",
-    );
+    return this.withOverview({
+      ...own,
+      ...(extras.length === 0 ? {} : { extras }),
+      ...(steps.length === 0 ? {} : { next: steps }),
+      ...(ran === undefined ? {} : { ran }),
+    });
   }
 
   /**
@@ -200,7 +192,7 @@ export class Presenter {
    * in which case it is written as it is and the ending never decorates it.
    *
    * Two things make it so. A command that took its own ending away as text
-   * (`setup`, through `Ui.ending`) has already said everything an ending
+   * (`project create`, through `Ui.ending`) has already said everything an ending
    * says. And off a terminal a normal command's answer is the machine form it
    * chose for itself — `--plain` is implied there, so a list is tab-separated
    * rows and a record is the record — which `cut`, `awk` and `wc -l` read and
@@ -220,12 +212,9 @@ export class Presenter {
    * already knowing it exists. A summary that names it already keeps its own.
    *
    * @param summary - The ending as the command stated it.
-   * @param changed - Whether the run did its work. Only one that did spends the
-   * skills offer, which a machine gets once: a skip or a no leaves it for the
-   * next run that changes something.
-   * @returns The summary with its overview and, once, the skills offer.
+   * @returns The summary with its overview.
    */
-  private withOverview(summary: Summary, changed: boolean): Summary {
+  private withOverview(summary: Summary): Summary {
     const steps = summary.next ?? [];
     if (!this.summarises()) {
       return {
@@ -243,23 +232,9 @@ export class Presenter {
             command: Spelling.at(this.context.version).command(""),
           },
         ];
-    const skills =
-      this.context.skillsOffered && changed
-        ? [
-            new Skills(process.env, !this.context.meta.nonInteractive).claim(
-              this.context.suggest({ id: "skills:add" }),
-            ),
-          ]
-        : [];
     return {
       ...summary,
-      next: [
-        ...steps,
-        ...overview,
-        ...skills.filter((step) => {
-          return step !== undefined;
-        }),
-      ],
+      next: [...steps, ...overview],
     };
   }
 

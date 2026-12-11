@@ -1,7 +1,7 @@
 # @zitadel/config
 
 Versioned Zitadel local config schemas and defaults — the contract behind the
-`.zitadel/` directory that `zitadel setup` scaffolds into your project.
+`.zitadel/` directory that `zitadel project create` writes into your project.
 
 ## What's in here
 
@@ -22,7 +22,7 @@ Versioned Zitadel local config schemas and defaults — the contract behind the
 
 ## The customer-facing part
 
-`zitadel setup` copies the defaults into your repo as
+`zitadel project create` copies the defaults into your repo as
 `.zitadel/{schemas,flows,policies,branding}/`, each with a README explaining
 how to edit it (`defaults/README-schemas.md`, `README-flows.md`,
 `README-policies.md`, `README-branding.md` in this package become those

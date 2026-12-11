@@ -1063,6 +1063,232 @@ func TestAuthAttemptService_IssuePasskeyChallenge(t *testing.T) {
 	assert.Equal(t, passkeyRPID, challenge.RPID)
 }
 
+// Under a release whose authentication policy sets mfa_enabled, the user
+// schema of the challenge decides its user verification. The release is the
+// one stored on the attempt.
+func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T) {
+	const (
+		releaseID     = "rel-1"
+		policyRevID   = "polrev-1"
+		userSchemaID  = "sch-user"
+		pinnedSchema  = "sch-pinned"
+		schemaHandle  = "human-user"
+		withPassword  = `{"type": "object", "x-auth-methods": {"password": {"enabled": true}, "passkey": {"enabled": true}}}`
+		passkeyOnly   = `{"type": "object", "x-auth-methods": {"passkey": {"enabled": true}}}`
+		mfaEnabled    = `{"mfa_enabled": true}`
+		mfaNotEnabled = `{"mfa_enabled": false}`
+	)
+	readErr := errors.New("read failed")
+	policyPin := domain.ReleasePointer{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyAuthentication, RevisionID: policyRevID}
+	schemaPin := domain.ReleasePointer{Kind: domain.ReleasePointerKindSchema, Handle: schemaHandle, RevisionID: pinnedSchema}
+	release := func(pointers ...domain.ReleasePointer) func(*mocks.MockAllStatements) {
+		return func(stmts *mocks.MockAllStatements) {
+			stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(&domain.Release{ID: releaseID, Pointers: pointers}, nil)
+		}
+	}
+	policy := func(config string) func(*mocks.MockAllStatements) {
+		return func(stmts *mocks.MockAllStatements) {
+			stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+				Return(&domain.Policy{Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(config)}, nil)
+		}
+	}
+	schema := func(id, document string) func(*mocks.MockAllStatements) {
+		return func(stmts *mocks.MockAllStatements) {
+			stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", id).
+				Return(&domain.JSONSchema{URL: id, ObjectType: new(schemaHandle), Schema: []byte(document)}, nil)
+		}
+	}
+	user := func(stmts *mocks.MockAllStatements) {
+		stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(&domain.User{ProjectID: "proj", ID: passkeyUserID, SchemaURL: userSchemaID}, nil)
+		expectListUserPasskeys(stmts, nil)
+	}
+
+	tests := []struct {
+		name          string
+		releaseID     string
+		withUser      bool
+		userSchemaURL string
+		requested     string
+		expect        []func(*mocks.MockAllStatements)
+		want          string
+		wantErr       error
+	}{
+		{
+			name:      "no release keeps the caller's value",
+			requested: "discouraged",
+			want:      "discouraged",
+		},
+		{
+			name:      "no release keeps an empty value empty",
+			requested: "",
+			want:      "",
+		},
+		{
+			name:      "no authentication policy keeps the caller's value",
+			releaseID: releaseID,
+			requested: "discouraged",
+			expect:    []func(*mocks.MockAllStatements){release(schemaPin)},
+			want:      "discouraged",
+		},
+		{
+			name:      "mfa_enabled false keeps the caller's value",
+			releaseID: releaseID,
+			requested: "discouraged",
+			expect:    []func(*mocks.MockAllStatements){release(policyPin, schemaPin), policy(mfaNotEnabled)},
+			want:      "discouraged",
+		},
+		{
+			name:      "mfa_enabled without a user raises discouraged to preferred",
+			releaseID: releaseID,
+			requested: "discouraged",
+			expect:    []func(*mocks.MockAllStatements){release(policyPin, schemaPin), policy(mfaEnabled)},
+			want:      "preferred",
+		},
+		{
+			name:      "mfa_enabled with a schema the release does not pin raises discouraged to preferred",
+			releaseID: releaseID,
+			withUser:  true,
+			requested: "discouraged",
+			expect:    []func(*mocks.MockAllStatements){release(policyPin), policy(mfaEnabled), user, schema(userSchemaID, passkeyOnly)},
+			want:      "preferred",
+		},
+		{
+			name:      "mfa_enabled reads the revision the release pins, not the user's",
+			releaseID: releaseID,
+			withUser:  true,
+			requested: "preferred",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled), user,
+				schema(userSchemaID, withPassword), schema(pinnedSchema, passkeyOnly),
+			},
+			want: "required",
+		},
+		{
+			name:          "mfa_enabled reads the flow's schema without a user",
+			releaseID:     releaseID,
+			userSchemaURL: pinnedSchema,
+			requested:     "preferred",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled),
+				func(stmts *mocks.MockAllStatements) {
+					stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Times(2).
+						Return(&domain.JSONSchema{URL: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(passkeyOnly)}, nil)
+				},
+			},
+			want: "required",
+		},
+		{
+			name:          "mfa_enabled reads the flow's schema, not the user's",
+			releaseID:     releaseID,
+			withUser:      true,
+			userSchemaURL: pinnedSchema,
+			requested:     "preferred",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled),
+				func(stmts *mocks.MockAllStatements) {
+					expectListUserPasskeys(stmts, nil)
+					stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Times(2).
+						Return(&domain.JSONSchema{URL: pinnedSchema, ObjectType: new(schemaHandle), Schema: []byte(withPassword)}, nil)
+				},
+			},
+			want: "preferred",
+		},
+		{
+			name:      "mfa_enabled with a user row not found treats the schema as not known",
+			releaseID: releaseID,
+			withUser:  true,
+			requested: "discouraged",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled),
+				func(stmts *mocks.MockAllStatements) {
+					expectListUserPasskeys(stmts, nil)
+					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, new(database.NoRowFoundError))
+				},
+			},
+			want: "preferred",
+		},
+		{
+			name:      "a failed user read is an internal error",
+			releaseID: releaseID,
+			withUser:  true,
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled),
+				func(stmts *mocks.MockAllStatements) {
+					expectListUserPasskeys(stmts, nil)
+					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, readErr)
+				},
+			},
+			wantErr: domain.ErrInternal(nil),
+		},
+		{
+			name:      "a failed release read is an internal error",
+			releaseID: releaseID,
+			expect: []func(*mocks.MockAllStatements){func(stmts *mocks.MockAllStatements) {
+				stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(nil, readErr)
+			}},
+			wantErr: domain.ErrInternal(nil),
+		},
+		{
+			name:      "a failed policy read is an internal error",
+			releaseID: releaseID,
+			expect: []func(*mocks.MockAllStatements){release(policyPin), func(stmts *mocks.MockAllStatements) {
+				stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).Return(nil, readErr)
+			}},
+			wantErr: domain.ErrInternal(nil),
+		},
+		{
+			name:      "a failed schema read is an internal error",
+			releaseID: releaseID,
+			withUser:  true,
+			expect: []func(*mocks.MockAllStatements){release(policyPin, schemaPin), policy(mfaEnabled), user, schema(userSchemaID, passkeyOnly), func(stmts *mocks.MockAllStatements) {
+				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", pinnedSchema).Return(nil, readErr)
+			}},
+			wantErr: domain.ErrInternal(nil),
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			attempt := &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: tt.releaseID}
+			if tt.withUser {
+				attempt.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}}
+			}
+			var setChallenge domain.AuthChallenge
+			stmts := mocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)
+			stmts.EXPECT().SetAuthAttemptChallenge(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, c domain.AuthChallenge) error {
+					setChallenge = c
+					return nil
+				}).MaxTimes(1)
+			for _, expect := range tt.expect {
+				expect(stmts)
+			}
+
+			svc := newAuthAttemptSvc(ctrl, stmts, nil, nil)
+			_, err := svc.IssueChallenge(t.Context(), service.IssueChallengeInput{
+				ProjectID: "proj",
+				AttemptID: "att-1",
+				Challenge: service.PasskeyChallenge{
+					UserVerification: tt.requested,
+					UserSchemaURL:    tt.userSchemaURL,
+					RPID:             passkeyRPID,
+					RPOrigins:        []url.URL{{Scheme: "https", Host: passkeyRPID}},
+				},
+			})
+			if tt.wantErr != nil {
+				require.ErrorIs(t, err, tt.wantErr)
+				assert.Nil(t, setChallenge)
+				return
+			}
+			require.NoError(t, err)
+			require.IsType(t, &domain.AuthChallengePasskey{}, setChallenge)
+			assert.Equal(t, tt.want, setChallenge.(*domain.AuthChallengePasskey).UserVerification)
+		})
+	}
+}
+
 func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 	t.Run("verifies assertion and persists success", func(t *testing.T) {
 		ctrl := gomock.NewController(t)

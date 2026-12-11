@@ -1,0 +1,43 @@
+title: FactorEnrollmentPolicy
+type: object
+# Policies are specified in ADR 066, authentication requirements in ADR 097.
+description: |
+  One revision of a project's `factor_enrollment` policy. `id` is shared
+  by every revision of the policy; `revision_id` names this
+  revision.
+required:
+  - id
+  - revision_id
+  - project_id
+  - policy
+  - config
+  - created_at
+  - updated_at
+properties:
+  id:
+    readOnly: true
+    $ref: ../../components/schemas/policy-id.yaml
+  revision_id:
+    readOnly: true
+    $ref: ../../components/schemas/policy-revision-id.yaml
+  project_id:
+    readOnly: true
+    description: The project the policy belongs to.
+    $ref: ../../components/schemas/project-id.yaml
+  policy:
+    readOnly: true
+    description: The name of the policy.
+    $ref: ../../components/schemas/factor-enrollment-policy-name.yaml
+  config:
+    readOnly: true
+    $ref: factor-enrollment-config.yaml
+  created_at:
+    type: string
+    format: date-time
+    readOnly: true
+    description: When the policy was first published.
+  updated_at:
+    type: string
+    format: date-time
+    readOnly: true
+    description: When this revision was published.

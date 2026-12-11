@@ -94,7 +94,9 @@ func ParseConnection(revisionID string, body []byte) (Connection, error) {
 	if err := json.Unmarshal(body, &stored); err != nil {
 		return Connection{}, domain.ErrInternal(fmt.Errorf("decode connection revision: %w", err))
 	}
-	if stored.Protocol != "oidc" {
+	// A connection without a protocol only trusts an issuer for Cross App
+	// Access: it has no oidc block to sign anyone in with.
+	if stored.Protocol != "" && stored.Protocol != "oidc" {
 		return Connection{}, domain.ErrInternal(fmt.Errorf("unknown protocol %q", stored.Protocol))
 	}
 	if stored.OIDC == nil {

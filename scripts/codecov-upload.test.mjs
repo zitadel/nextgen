@@ -36,11 +36,17 @@ test("finds each package's report, outside node_modules, flagged by its unscoped
   ]);
 });
 
-test("uploads every report and the repo-relative Go profile, warns on a failure and notifies last", async () => {
+test("uploads every report and each lane's repo-relative Go profile, warns on a failure and notifies last", async () => {
   await put(
     "apps/server/test-output/go/unit.out",
     "mode: set\ngithub.com/zitadel/nextgen/internal/x.go:1.1,2.2 1 1\n",
   );
+  await put(
+    "apps/server/test-output/go/sqlite.out",
+    "mode: set\ngithub.com/zitadel/nextgen/internal/y.go:1.1,2.2 1 1\n",
+  );
+  // A lane whose tests failed leaves only this.
+  await put("apps/server/test-output/go/postgres.partial", "mode: set\n");
   const calls = [];
   const warnings = [];
   const cli = async (args) => {
@@ -50,7 +56,10 @@ test("uploads every report and the repo-relative Go profile, warns on a failure 
 
   const done = await uploadCoverage({ root, tmp: root, cli, warn: (m) => warnings.push(m) });
 
-  assert.deepEqual(done, { uploaded: ["sdk-a", "source", "server-unit"], failed: ["sdk-a"] });
+  assert.deepEqual(done, {
+    uploaded: ["sdk-a", "source", "server-sqlite", "server-unit"],
+    failed: ["sdk-a"],
+  });
   assert.deepEqual(warnings, ["The coverage upload of sdk-a failed"]);
   assert.deepEqual(calls.at(-1), [
     "send-notifications",
@@ -62,6 +71,11 @@ test("uploads every report and the repo-relative Go profile, warns on a failure 
   assert.equal(
     await readFile(go.at(-1), "utf8"),
     "mode: set\napps/api/internal/x.go:1.1,2.2 1 1\n",
+  );
+  const sqlite = calls.find((args) => args.includes("server-sqlite"));
+  assert.equal(
+    await readFile(sqlite.at(-1), "utf8"),
+    "mode: set\napps/api/internal/y.go:1.1,2.2 1 1\n",
   );
 });
 

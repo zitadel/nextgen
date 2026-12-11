@@ -94,6 +94,10 @@
       "description": "Grants give a user or a team the project.viewer, project.editor or\nproject.admin role on a project. These operations create, get, query and\nrevoke grants. There is no operation to change a grant's role yet.\n"
     },
     {
+      "name": "Delegations",
+      "description": "A delegation is one client's authority to act for one user, given by an\nidentity assertion (ID-JAG) of an issuer a team of the project trusts.\nThese operations query, get and revoke a project's delegations.\n"
+    },
+    {
       "name": "Invitations",
       "description": "Invitations are 72-hour links that grant a project role (or, later, a team\nrole) to whoever redeems them. These operations create, list, read and\ncancel invitations, and look up, accept or decline one by its token.\n"
     },
@@ -6935,7 +6939,7 @@
         "operationId": "publishIdp",
         "x-zitadel-cli": "idp create",
         "summary": "Publish an identity provider",
-        "description": "Creates or revises an identity provider, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new identity provider is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the identity provider and a\nrevision that changes one is rejected: `protocol`, `subject_claim`, and\n`issuer`, the field that names the authority. Their values decide which provider\naccount a stored subject belongs to, so changing one would silently\nrepoint existing identities at a different provider.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nOIDC is the only protocol.\n\nThe document is validated against the `idp-connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `idp.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n",
+        "description": "Creates or revises an identity provider, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new identity provider is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the identity provider and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is an identity provider\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 idp.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `idp_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `idp-connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `idp.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n",
         "tags": [
           "Identity Providers"
         ],
@@ -7027,6 +7031,56 @@
                           "openid",
                           "profile",
                           "email"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "id_jag": {
+                  "summary": "A Claude organization's issuer, for Cross App Access",
+                  "description": "Trusts the organization's ID-JAGs for the project's users whose\nemail is at `example.com`. It has no `protocol`, so nobody signs\nin with it.\n",
+                  "value": {
+                    "idp": {
+                      "slug": "claude",
+                      "display_name": "Claude",
+                      "id_jag": {
+                        "issuer": "https://identity.anthropic.com/issuers/example",
+                        "domains": [
+                          "example.com"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "okta": {
+                  "summary": "A company's Okta, for sign-in and Cross App Access",
+                  "description": "People sign in with Okta, and Okta's ID-JAGs get tokens for the\nsame people, at `example.com`, without a sign-in in Zitadel.\n",
+                  "value": {
+                    "idp": {
+                      "slug": "okta",
+                      "protocol": "oidc",
+                      "template": "okta",
+                      "display_name": "Okta",
+                      "claim_mapping": {
+                        "email": "email"
+                      },
+                      "verified_claims": {
+                        "email": "email_verified"
+                      },
+                      "oidc": {
+                        "issuer": "https://example.okta.com",
+                        "client_id": "${{ OKTA_CLIENT_ID }}",
+                        "client_secret": "${{ OKTA_CLIENT_SECRET }}",
+                        "scopes": [
+                          "openid",
+                          "profile",
+                          "email"
+                        ]
+                      },
+                      "id_jag": {
+                        "issuer": "https://example.okta.com",
+                        "domains": [
+                          "example.com"
                         ]
                       }
                     }
@@ -8676,7 +8730,7 @@
         "operationId": "listPolicies",
         "x-zitadel-cli": "policy list",
         "summary": "List policies",
-        "description": "Lists the project's policies, one per policy name, each as its newest\nrevision.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The list is ordered by `created_at` (first publish) and then\n`id`. Filter by `policy` to read the policy of one name; a project\nthat never published one gets an empty list.\n\nThe lookup is scoped to the project in `project_id`.\n",
+        "description": "Lists the project's policies, one per policy name, each as its newest\nrevision.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. The list is ordered by `created_at` (first\npublish) and then `id`. Filter by `policy` to read the policy of one name; a project\nthat never published one gets an empty list.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -8749,7 +8803,7 @@
       "post": {
         "operationId": "publishPolicy",
         "summary": "Publish a policy",
-        "description": "Publishes one policy of the project as a new immutable\nrevision, creating the policy on its first publish. A revision applies\nonce a deployed release pins it. Nothing already stored is\nre-evaluated, so a stricter password policy applies the next time a\npassword is set.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. The first publish records a `policy.created` event and every\nlater one a `policy.updated` event.\n\nThe request is typed by `policy`. An unknown policy name or setting, or\na value of the wrong type or outside its bounds, answers `req.invalid`\nlike any malformed request.\n\nThe template of the policy then checks the config again, together with the\nrules that relate settings to each other (a `min_length` above\n`max_length`), and answers `pol.invalid`. Its `details.details.violations`\nlists everything that failed, settings first, then rules.\n`{\"setting\": \"min_length\"}` names one setting. `{\"config_rule\":\n\"min_length_not_above_max_length\", \"settings\": [\"min_length\",\n\"max_length\"]}` names a rule across settings, with the settings it reads.\nFix what the violations list and publish again. To check a config without\npublishing it, call `evaluatePolicy` (`POST /policies/evaluate`).\n\nA setting left out is off, and `{}` switches every rule off; there are no\ndefaults.\n",
+        "description": "Publishes one policy of the project as a new immutable\nrevision, creating the policy on its first publish. A revision applies\nonce a deployed release pins it. Nothing already stored is\nre-evaluated, so a stricter password policy applies the next time a\npassword is set.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. The first publish records a `policy.created`\nevent and every later one a `policy.updated` event.\n\nThe request is typed by `policy`. An unknown policy name or setting, or\na value of the wrong type or outside its bounds, answers `req.invalid`\nlike any malformed request.\n\nThe template of the policy then checks the config again, together with the\nrules that relate settings to each other (a `min_length` above\n`max_length`), and answers `pol.invalid`. Its `details.details.violations`\nlists everything that failed, settings first, then rules.\n`{\"setting\": \"min_length\"}` names one setting. `{\"config_rule\":\n\"min_length_not_above_max_length\", \"settings\": [\"min_length\",\n\"max_length\"]}` names a rule across settings, with the settings it reads.\nFix what the violations list and publish again. To check a config without\npublishing it, call `evaluatePolicy` (`POST /policies/evaluate`).\n\nA setting left out is off, and `{}` switches every rule off; there are no\ndefaults.\n",
         "tags": [
           "Policies"
         ],
@@ -8847,7 +8901,7 @@
         "operationId": "evaluatePolicy",
         "x-zitadel-read-only": true,
         "summary": "Evaluate a policy",
-        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for one operation, such as setting a password.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
+        "description": "Evaluates a policy config against one request, without side effects, and\nanswers the decision the operation would reach. A policy holds a\nproject's rules for the operations that evaluate it, such as setting a\npassword.\n\nNothing is read from or written to the project. The config is the one in\nthe body, checked exactly as a publish checks it, so an invalid config\nanswers `pol.invalid` with the same violations. Fix the settings the\nviolations list and send the request again.\n\n`input` is what the operation's request carries, in the operation's own\nterms (a password, not its length). The server derives what the policy\nchecks with the code the live operation runs, guards included. `facts`\nstates what the operation would look up at runtime, such as whether the\ncandidate matches one of the user's kept passwords. The `authentication`\npolicy has no `input`: the request names the operation in `operation` and\nstates the completed checks in `facts`. Its refusal has `violations` and\nno `code`.\n\nThe decision and the names of the failed rules hold wherever the\noperation runs. `code` and `violations` are what an API call answers. A\nlogin flow shows the same rules as field errors on the password field\n(`error.x-auth-methods#password_<rule>` in `step.error`).\n\nThis operation does not choose which policy a project or release applies.\nRead that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.\n\nThe caller needs read access to the project in `project_id`.\n",
         "tags": [
           "Policies"
         ],
@@ -8931,6 +8985,29 @@
                       "client_id": "https://client.example.com/oauth/client-metadata.json"
                     }
                   }
+                },
+                "mfa": {
+                  "summary": "A handoff after a passkey with user verification",
+                  "value": {
+                    "policy": "authentication",
+                    "config": {
+                      "mfa_enabled": true
+                    },
+                    "operation": "auth.attempt.hand_off",
+                    "facts": {
+                      "completed_factors": [
+                        {
+                          "method": "passkey",
+                          "verified_at": "2026-04-28T15:32:00Z",
+                          "payload": {
+                            "method": "passkey",
+                            "credential_id": "Y3JlZGVudGlhbDE=",
+                            "user_verified": true
+                          }
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -8967,6 +9044,15 @@
                       "allowed": false,
                       "code": "user.password_empty"
                     }
+                  },
+                  "mfa": {
+                    "summary": "The checks prove one factor type",
+                    "value": {
+                      "allowed": false,
+                      "violations": {
+                        "mfa": true
+                      }
+                    }
                   }
                 }
               }
@@ -8983,7 +9069,7 @@
         "operationId": "getPolicy",
         "x-zitadel-cli": "policy get",
         "summary": "Get a policy by ID",
-        "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for one operation, such as setting a\npassword. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
+        "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
         "tags": [
           "Policies"
         ],
@@ -9118,7 +9204,7 @@
       "post": {
         "operationId": "createRelease",
         "summary": "Create a release",
-        "description": "Creates a release from existing revisions, given as `(kind, revision_id)`\npairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)\n(`POST /releases/build`).\n\nA release is a snapshot of the project's configuration: it pins one\nrevision of each resource it includes, and it is not tied to an origin.\nTake each `revision_id` from the operation that created the revision, for\nexample the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.\n\nEach revision must exist in the project and is recorded under the handle\nit declares. The release must be complete and consistent:\n\n- Every handle its revisions name must be in the release: a flow's\n  `user_schema`, and the identity provider (IdP) connections named by a\n  flow step's `sso_providers` or a schema's `x-auth-methods.sso.providers`.\n  A missing one answers `rel.unresolved_reference`, naming the resource and\n  the handle, for example `flow_definition default-login: user_schema\n  human-user not found`. Add the missing revision to the request.\n- Every flow is validated as on save, against the user schema revision in\n  the release. A flow that fails answers `rel.invalid`, with the reason in\n  `details`. Fix the flow and send the request again.\n\nThe call is idempotent on the set of revisions: the same revisions with a\ndifferent `message` answer `200` with the existing release. A new release\nanswers `201`.\n\nCreating a release does not deploy it. Pass the returned `id` to\n`createDeployment` (`POST /deployments`) to make the release live.\n",
+        "description": "Creates a release from existing revisions, given as `(kind, revision_id)`\npairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)\n(`POST /releases/build`).\n\nA release is a snapshot of the project's configuration: it pins one\nrevision of each resource it includes, and it is not tied to an origin.\nTake each `revision_id` from the operation that created the revision, for\nexample the `id` that `publishBranding` (`POST /branding`) or `publishFlowDefinition` (`POST /flow_definitions`) returns.\n\nEach revision must exist in the project and is recorded under the handle\nit declares. The release must be complete and consistent:\n\n- Every handle its revisions name must be in the release: a flow's\n  `user_schema`, and the identity provider (IdP) connections named by a\n  flow step's `sso_providers` or a schema's `x-auth-methods.sso.providers`.\n  A missing one answers `rel.unresolved_reference`, naming the resource and\n  the handle, for example `flow_definition default-login: user_schema\n  human-user not found`. Add the missing revision to the request.\n- Every flow is validated as on save, against the user schema revision in\n  the release. A flow that fails answers `rel.invalid`, with the reason in\n  `details`. Fix the flow and send the request again.\n- With `mfa_enabled: true` in the `authentication` policy, the\n  `factor_enrollment` policy must set `first_enrollment`, and every user\n  schema whose users sign in must enable `passkey` in `x-auth-methods`.\n  A release that fails answers `rel.invalid` with the message\n  `policy factor_enrollment: invalid` or `schema <object type>: invalid`,\n  and the fix in `details`. Each flow of such a schema must also reach a\n  step with a `passkey` action under its `login` purpose and a step with\n  a `passkey_register` action under its `register` purpose. A purpose the\n  flow does not serve, or one that reaches only steps with `complete`, is\n  not checked. A flow that fails answers `rel.invalid` with the message\n  `flow_definition <name>: invalid`, and the steps that count in\n  `details`.\n\nThe call is idempotent on the set of revisions: the same revisions with a\ndifferent `message` answer `200` with the existing release. A new release\nanswers `201`.\n\nCreating a release does not deploy it. Pass the returned `id` to\n`createDeployment` (`POST /deployments`) to make the release live.\n",
         "tags": [
           "Releases"
         ],
@@ -9433,7 +9519,7 @@
         "operationId": "buildRelease",
         "x-zitadel-cli": "deploy",
         "summary": "Build a release from files",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. A handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
         "tags": [
           "Releases"
         ],
@@ -10361,6 +10447,230 @@
         }
       }
     },
+    "/delegations/query": {
+      "post": {
+        "operationId": "queryDelegations",
+        "x-zitadel-cli": "delegation list",
+        "x-zitadel-read-only": true,
+        "summary": "Query delegations",
+        "description": "Returns a page of a project's delegations: which client acts for which\nuser, on an identity assertion of an issuer the project trusts.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come by `created_at`, oldest\nfirst, unless `sorting` says otherwise. Filter by `user_id`,\n`client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with\n`equals`, and by `created_at` or `expires_at` with a comparison.\n\nRequires the `delegation.read` scope and the admin role on the project.\n",
+        "x-zitadel-agent-note": "To trace what an agent did for a user, filter by `user_id` and read\n`client_id`, `issuer` and `resource`; revokeDelegation ends one.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "requestBody": {
+          "description": "Request to query the delegations of a project.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/query-delegations-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A page of the project's delegations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/query-delegations-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, for example an unsupported filter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/queryDelegations-error-response"
+          }
+        }
+      }
+    },
+    "/delegations/{delegation_id}": {
+      "get": {
+        "operationId": "getDelegation",
+        "x-zitadel-cli": "delegation get",
+        "summary": "Get a delegation by ID",
+        "description": "Returns a delegation, revoked, expired or not.\n\nSend `project_id` as well as the delegation ID; one of another project\nanswers `404`. Requires the `delegation.read` scope and the admin role on\nthe project.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/delegation-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delegation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/delegation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Delegation not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/getDelegation-error-response"
+          }
+        }
+      }
+    },
+    "/delegations/{delegation_id}/revoke": {
+      "post": {
+        "operationId": "revokeDelegation",
+        "x-zitadel-cli": "delegation revoke",
+        "x-zitadel-destructive": true,
+        "summary": "Revoke a delegation",
+        "description": "Revokes a delegation. Once this server answers the JWT bearer grant\nthat creates delegations, the token issued under one is refused from\nits next call after the revoke. It writes `authz.delegation.revoked`\nwith `reason` `admin_revoked`.\n\nIt answers the delegation as it is afterwards. Revoking one that is\nalready revoked changes nothing and answers it as it is. Send\n`project_id` as well as the delegation ID. Requires the\n`delegation.delete` scope and the admin role on the project.\n",
+        "tags": [
+          "Delegations"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "delegation.delete"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/delegation-id"
+          },
+          {
+            "$ref": "#/components/parameters/project-id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delegation, revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/delegation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Delegation not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/revokeDelegation-error-response"
+          }
+        }
+      }
+    },
     "/invitations": {
       "post": {
         "operationId": "createInvitation",
@@ -11088,7 +11398,8 @@
                   "admin",
                   "entity",
                   "signal",
-                  "policy"
+                  "policy",
+                  "authz"
                 ]
               }
             }
@@ -12460,6 +12771,64 @@
     }
   },
   "webhooks": {
+    "authz.delegation.created": {
+      "post": {
+        "operationId": "authzDelegationCreated",
+        "summary": "authz.delegation.created",
+        "description": "A client was given a user's authority: an identity assertion (ID-JAG)\nfrom the issuer of an identity provider connection with an `id_jag`\nblock was exchanged for a token for the user. The payload names the\nclient, the issuer, the connection and what the token is for.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-delegation-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "authz.delegation.revoked": {
+      "post": {
+        "operationId": "authzDelegationRevoked",
+        "summary": "authz.delegation.revoked",
+        "description": "A delegation ended before it expired, with the token issued under it.\nThe payload says why.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/authz-delegation-revoked-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "flow.signup_challenge.issued": {
       "post": {
         "operationId": "flowSignupChallengeIssued",
@@ -14380,6 +14749,8 @@
               "grant.create": "Permission to create grants",
               "grant.read": "Permission to read grants",
               "grant.delete": "Permission to delete grants",
+              "delegation.read": "Permission to read delegations (who acts for which user)",
+              "delegation.delete": "Permission to revoke delegations and the tokens issued under them",
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
@@ -14445,6 +14816,8 @@
               "grant.create": "Permission to create grants",
               "grant.read": "Permission to read grants",
               "grant.delete": "Permission to delete grants",
+              "delegation.read": "Permission to read delegations (who acts for which user)",
+              "delegation.delete": "Permission to revoke delegations and the tokens issued under them",
               "branding.read": "Permission to read branding revisions",
               "branding.write": "Permission to publish branding revisions",
               "oauth_settings.read": "Permission to read OAuth settings revisions",
@@ -19148,6 +19521,7 @@
               },
               "user_verification": {
                 "type": "string",
+                "description": "The user verification the caller asks for. When the release the auth\nattempt was created under sets `mfa_enabled: true` in its\n`authentication` policy, the server raises it. It becomes `required`\nwhen the user of the attempt is known and their user schema does not\nenable `password`. Otherwise it becomes at least `preferred`, also for\na challenge issued before a user is known. The response field\n`payload.public_key.user_verification` holds the value the challenge\nuses.\n",
                 "enum": [
                   "required",
                   "preferred",
@@ -22262,7 +22636,7 @@
         "enum": [
           "oidc"
         ],
-        "description": "The protocol used by the identity provider. OIDC is the only protocol."
+        "description": "The sign-in protocol of the connection: `oidc`, with the `oidc` block. A connection without one signs nobody in and only trusts an issuer for Cross App Access (`id_jag`). Fixed for the life of the connection, absent included."
       },
       "idp-connection": {
         "title": "IdentityProviderConnection",
@@ -22270,7 +22644,6 @@
         "type": "object",
         "required": [
           "slug",
-          "protocol",
           "display_name"
         ],
         "additionalProperties": false,
@@ -22477,6 +22850,41 @@
                 "description": "Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and `client_assertion` are rejected as they could be appended to the public authorize URL."
               }
             }
+          },
+          "id_jag": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Cross App Access settings: an issuer whose identity assertions (ID-JAG, the identity assertion JWT authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523). It may sit on a sign-in connection, such as a company's Okta that also issues ID-JAGs, or alone on a connection without `protocol`, such as a Claude organization's `https://identity.anthropic.com/issuers/<id>`. On the platform project, it lets that organization's people use Zitadel's MCP endpoint, read-only, as their own platform users. It creates no users. An assertion names its user by `email`: an active user of the project whose email is that address, at one of `domains`. A revision that changes this block, or drops it, revokes every delegation granted on the connection's assertions; a revision that leaves it as it was revokes none.",
+            "required": [
+              "issuer",
+              "domains"
+            ],
+            "properties": {
+              "issuer": {
+                "type": "string",
+                "maxLength": 512,
+                "pattern": "^https://[^\\s/?#@]+(/[^\\s?#]*)?$",
+                "x-zitadel-pattern-message": "must be an https URL without user info, a query or a fragment",
+                "description": "The assertions' `iss`, compared as an exact string. Their keys come from the issuer's discovery document (`.well-known/openid-configuration`). Fixed while the block is there; a project trusts an issuer on one connection at most. Set it even where it equals `oidc.issuer`: an Okta org can issue the assertions while people sign in through one of its custom authorization servers."
+              },
+              "domains": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "maxLength": 253,
+                  "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+                  "x-zitadel-pattern-message": "must be a lowercase domain name such as example.com"
+                },
+                "description": "The email domains whose users the issuer may name, compared exactly with the part of the assertion's `email` after the `@`, lowercased: `example.com` does not cover `sub.example.com`. An assertion for an address elsewhere gets no token, even when a user has it."
+              },
+              "enabled": {
+                "type": "boolean",
+                "default": true,
+                "description": "Whether assertions of the issuer get tokens. `false` turns the connection off; the revision that does so also revokes its delegations."
+              }
+            }
           }
         }
       },
@@ -22545,6 +22953,26 @@
               "code": {
                 "type": "string",
                 "const": "idp.revision_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "idp-issuer_taken": {
+        "description": "Identity provider connection: another connection of the project already trusts this issuer\n\nError code: idp.issuer_taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "idp.issuer_taken"
               }
             },
             "required": [
@@ -23283,7 +23711,9 @@
         "type": "string",
         "description": "The name of a policy; the policy catalog lists them.",
         "enum": [
+          "authentication",
           "client_admission",
+          "factor_enrollment",
           "password",
           "sign_up"
         ]
@@ -23341,6 +23771,76 @@
         "pattern": "^polrev_[a-zA-Z0-9_-]+$",
         "x-zitadel-pattern-message": "must be a policy revision ID: polrev_ followed by letters, digits, _ or -",
         "example": "polrev_01KXA4F3Q8R7F0N9WD3P2E4YM6"
+      },
+      "authentication-policy-name": {
+        "title": "AuthenticationPolicyName",
+        "type": "string",
+        "description": "The name of the authentication policy.",
+        "enum": [
+          "authentication"
+        ]
+      },
+      "authentication-config": {
+        "title": "AuthenticationPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of an `authentication` policy: what every session in the\nproject has to prove. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
+        "properties": {
+          "mfa_enabled": {
+            "type": "boolean",
+            "description": "Whether a session has to prove at least two different factor types.\n"
+          }
+        }
+      },
+      "authentication-policy": {
+        "title": "AuthenticationPolicy",
+        "type": "object",
+        "description": "One revision of a project's `authentication` policy. `id` is shared\nby every revision of the policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "policy",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "policy": {
+            "readOnly": true,
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/authentication-policy-name"
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/authentication-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
       },
       "client-admission-policy-name": {
         "title": "ClientAdmissionPolicyName",
@@ -23406,6 +23906,85 @@
           "config": {
             "readOnly": true,
             "$ref": "#/components/schemas/client-admit-config"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When the policy was first published."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true,
+            "description": "When this revision was published."
+          }
+        }
+      },
+      "factor-enrollment-policy-name": {
+        "title": "FactorEnrollmentPolicyName",
+        "type": "string",
+        "description": "The name of the factor enrollment policy.",
+        "enum": [
+          "factor_enrollment"
+        ]
+      },
+      "factor-enrollment-config": {
+        "title": "FactorEnrollmentPolicyConfig",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The settings of a `factor_enrollment` policy: how a user enrolls an\nauthentication method. Every setting is optional; a setting left out\nswitches its rule off, and `{}` switches every rule off. There are no\ndefaults.\n",
+        "properties": {
+          "first_enrollment": {
+            "type": "string",
+            "enum": [
+              "none"
+            ],
+            "description": "Whether a user needs an administrator to enroll the first method of a\nfactor type. `none`: the user needs no administrator.\n"
+          },
+          "factor_enrollment_link_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "How many seconds an enrollment link is valid after an administrator\nissues it.\n"
+          }
+        }
+      },
+      "factor-enrollment-policy": {
+        "title": "FactorEnrollmentPolicy",
+        "type": "object",
+        "description": "One revision of a project's `factor_enrollment` policy. `id` is shared\nby every revision of the policy; `revision_id` names this\nrevision.\n",
+        "required": [
+          "id",
+          "revision_id",
+          "project_id",
+          "policy",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-id"
+          },
+          "revision_id": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/policy-revision-id"
+          },
+          "project_id": {
+            "readOnly": true,
+            "description": "The project the policy belongs to.",
+            "$ref": "#/components/schemas/project-id"
+          },
+          "policy": {
+            "readOnly": true,
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/factor-enrollment-policy-name"
+          },
+          "config": {
+            "readOnly": true,
+            "$ref": "#/components/schemas/factor-enrollment-config"
           },
           "created_at": {
             "type": "string",
@@ -23583,7 +24162,13 @@
         "description": "One revision of a policy of a project, typed by `policy`.\n`id` is shared by every revision of the policy; `revision_id`\nnames this revision.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/authentication-policy"
+          },
+          {
             "$ref": "#/components/schemas/client-admit-policy"
+          },
+          {
+            "$ref": "#/components/schemas/factor-enrollment-policy"
           },
           {
             "$ref": "#/components/schemas/password-set-policy"
@@ -23595,7 +24180,9 @@
         "discriminator": {
           "propertyName": "policy",
           "mapping": {
+            "authentication": "#/components/schemas/authentication-policy",
             "client_admission": "#/components/schemas/client-admit-policy",
+            "factor_enrollment": "#/components/schemas/factor-enrollment-policy",
             "password": "#/components/schemas/password-set-policy",
             "sign_up": "#/components/schemas/user-create-policy"
           }
@@ -23627,6 +24214,24 @@
           }
         }
       },
+      "authentication-policy-input": {
+        "title": "AuthenticationPolicyInput",
+        "type": "object",
+        "description": "A publish of the authentication policy, which sets what a session has to\nprove.\n",
+        "required": [
+          "policy",
+          "config"
+        ],
+        "properties": {
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/authentication-policy-name"
+          },
+          "config": {
+            "$ref": "#/components/schemas/authentication-config"
+          }
+        }
+      },
       "client-admit-policy-input": {
         "title": "ClientAdmitPolicyInput",
         "type": "object",
@@ -23642,6 +24247,24 @@
           },
           "config": {
             "$ref": "#/components/schemas/client-admit-config"
+          }
+        }
+      },
+      "factor-enrollment-policy-input": {
+        "title": "FactorEnrollmentPolicyInput",
+        "type": "object",
+        "description": "A publish of the factor enrollment policy, which sets how a user enrolls an authentication method.",
+        "required": [
+          "policy",
+          "config"
+        ],
+        "properties": {
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/factor-enrollment-policy-name"
+          },
+          "config": {
+            "$ref": "#/components/schemas/factor-enrollment-config"
           }
         }
       },
@@ -23686,7 +24309,13 @@
         "description": "One publish of a policy of the project. `policy` selects\nthe template, and `config` sets that template's settings. A\nsetting left out is off, and `{}` switches every rule off. The policy catalog\nlists the settings each policy accepts.\n",
         "oneOf": [
           {
+            "$ref": "#/components/schemas/authentication-policy-input"
+          },
+          {
             "$ref": "#/components/schemas/client-admit-policy-input"
+          },
+          {
+            "$ref": "#/components/schemas/factor-enrollment-policy-input"
           },
           {
             "$ref": "#/components/schemas/password-set-policy-input"
@@ -23698,7 +24327,9 @@
         "discriminator": {
           "propertyName": "policy",
           "mapping": {
+            "authentication": "#/components/schemas/authentication-policy-input",
             "client_admission": "#/components/schemas/client-admit-policy-input",
+            "factor_enrollment": "#/components/schemas/factor-enrollment-policy-input",
             "password": "#/components/schemas/password-set-policy-input",
             "sign_up": "#/components/schemas/user-create-policy-input"
           }
@@ -23888,9 +24519,62 @@
           }
         }
       },
+      "authentication-evaluate-operation": {
+        "title": "AuthenticationEvaluateOperation",
+        "type": "string",
+        "enum": [
+          "auth.attempt.hand_off",
+          "token.refresh",
+          "session.read"
+        ],
+        "description": "The operation to evaluate the policy for."
+      },
+      "authentication-evaluate-facts": {
+        "title": "AuthenticationEvaluateFacts",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What the operation looks up instead of reading from the request: the\nchecks the user completed. A dry run has no sign-in, so they are stated\nhere.\n",
+        "properties": {
+          "completed_factors": {
+            "type": "array",
+            "default": [],
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/completed-factor"
+            },
+            "description": "The verified checks, in the form of an attempt's `completed_factors`.\nA `passkey` check needs its `payload`, which has `user_verified`. A\npasskey enrolled in the sign-in is stated as a `passkey` check.\n"
+          }
+        }
+      },
+      "authentication-evaluate-request": {
+        "title": "AuthenticationEvaluateRequest",
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A dry run of the authentication policy for the checks of one sign-in. The\npolicy has no `input`: its operations carry nothing the rules read.\n",
+        "required": [
+          "policy",
+          "config",
+          "operation"
+        ],
+        "properties": {
+          "policy": {
+            "description": "The name of the policy.",
+            "$ref": "#/components/schemas/authentication-policy-name"
+          },
+          "config": {
+            "$ref": "#/components/schemas/authentication-config"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/authentication-evaluate-operation"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/authentication-evaluate-facts"
+          }
+        }
+      },
       "evaluate-policy-request": {
         "title": "EvaluatePolicyRequest",
-        "description": "One dry run of a policy. `policy` selects the policy's\ntemplate. `config` is the policy to evaluate, checked exactly as a publish\nchecks it. `input` is what the operation's request carries, in the\noperation's own terms. `facts` states what the operation would look up at\nruntime. The policy catalog lists the fields each policy accepts.\n",
+        "description": "One dry run of a policy. `policy` selects the policy's\ntemplate. `config` is the policy to evaluate, checked exactly as a publish\nchecks it. `input` is what the operation's request carries, in the\noperation's own terms. `facts` states what the operation would look up at\nruntime. A policy that several operations evaluate names the operation in\n`operation`. The policy catalog lists the fields each policy accepts.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/client-admit-evaluate-request"
@@ -23900,6 +24584,9 @@
           },
           {
             "$ref": "#/components/schemas/user-create-evaluate-request"
+          },
+          {
+            "$ref": "#/components/schemas/authentication-evaluate-request"
           }
         ],
         "discriminator": {
@@ -23907,7 +24594,8 @@
           "mapping": {
             "client_admission": "#/components/schemas/client-admit-evaluate-request",
             "password": "#/components/schemas/password-set-evaluate-request",
-            "sign_up": "#/components/schemas/user-create-evaluate-request"
+            "sign_up": "#/components/schemas/user-create-evaluate-request",
+            "authentication": "#/components/schemas/authentication-evaluate-request"
           }
         }
       },
@@ -23925,12 +24613,12 @@
           },
           "code": {
             "type": "string",
-            "description": "The error code an API call of the operation would answer with, set\nonly when it would refuse, for example `user.password_empty`,\n`user.password_policy_violation`, for a sign-up `flow.proof_invalid`,\nor for a client `clientdoc.not_admitted`.\n"
+            "description": "The error code an API call of the operation would answer with, set\nonly when it would refuse and the operation has an error code for the\nrefusal, for example `user.password_empty`,\n`user.password_policy_violation`, for a sign-up `flow.proof_invalid`,\nor for a client `clientdoc.not_admitted`.\n"
           },
           "violations": {
             "type": "object",
             "additionalProperties": true,
-            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. It matches the live\nerror's `details.violations`. Set only with\n`user.password_policy_violation`.\n"
+            "description": "Every failed rule keyed by name, with the value of the setting it\nreads, for example `{\"min_length\": 12}`. With\n`user.password_policy_violation` it matches the live error's\n`details.violations`. The `authentication` policy sets it without a\n`code`, for example `{\"mfa\": true}`.\n"
           }
         }
       },
@@ -25097,6 +25785,282 @@
           }
         }
       },
+      "delegation-sort-field": {
+        "type": "string",
+        "description": "Field to sort delegations by. Default is `created_at` ascending with `id`\nas the tiebreaker.\n",
+        "enum": [
+          "created_at",
+          "expires_at",
+          "id"
+        ]
+      },
+      "delegation-filter-field": {
+        "type": "string",
+        "description": "Field to filter delegations by.\n- `user_id`: the user the client acts for. `equals`.\n- `client_id`: the client that acts. `equals`.\n- `idp_id`: the identity provider connection with an `id_jag` block whose issuer signed\n  the assertion. `equals`.\n- `resource`: the API's identifier. `equals`.\n- `type`: `id_jag`. `equals`.\n- `issuer`: the issuer of the identity assertion it was given on. `equals`.\n- `active`: `true` for the delegations not revoked and not expired at the\n  time of the request, `false` for the others. `equals`.\n- `created_at`, `expires_at`: an RFC 3339 time, with `equals`,\n  `less_than`, `greater_than` or `greater_than_or_equal`.\n",
+        "enum": [
+          "user_id",
+          "client_id",
+          "idp_id",
+          "resource",
+          "type",
+          "issuer",
+          "active",
+          "created_at",
+          "expires_at"
+        ]
+      },
+      "query-delegations-request": {
+        "type": "object",
+        "description": "Request to query the delegations of a project.",
+        "properties": {
+          "limit": {
+            "$ref": "#/components/schemas/limit"
+          },
+          "page_token": {
+            "description": "Token to retrieve the next page of results. Must be sent with the same\n`sorting` as the request that issued the token.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sorting": {
+            "type": "object",
+            "required": [
+              "field",
+              "direction"
+            ],
+            "properties": {
+              "field": {
+                "$ref": "#/components/schemas/delegation-sort-field",
+                "description": "The field to sort by."
+              },
+              "direction": {
+                "$ref": "#/components/schemas/sort-direction",
+                "description": "The direction to sort by."
+              }
+            }
+          },
+          "filter": {
+            "type": "array",
+            "description": "Filter criteria for querying delegations. Combined with AND.",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "operation"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "#/components/schemas/delegation-filter-field",
+                  "description": "The field to filter by."
+                },
+                "value": {
+                  "$ref": "#/components/schemas/filter-value"
+                },
+                "operation": {
+                  "$ref": "#/components/schemas/filter-operation"
+                }
+              }
+            }
+          }
+        }
+      },
+      "dlg-not_found": {
+        "description": "Delegation: not found\n\nError code: dlg.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dlg.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dlg-permission_denied": {
+        "description": "Delegation: permission denied\n\nError code: dlg.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dlg.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "delegation-id": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be one or more letters, digits, _ or -",
+        "description": "The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations`\n(`POST /delegations/query`) lists, and the `delegation_id` claim of every\ntoken issued under it.\n",
+        "example": "dlg_01KWH9D4R2V7F0N9WD3P2E4YM8"
+      },
+      "delegation-type": {
+        "type": "string",
+        "description": "How the delegation came about:\n- `id_jag`: the client traded an identity assertion (ID-JAG) of an issuer\n  the project trusts for a token for the user (jwt-bearer grant).\n",
+        "enum": [
+          "id_jag"
+        ]
+      },
+      "delegation": {
+        "title": "Delegation",
+        "description": "One client's authority to act for one user: an identity assertion of an\nissuer the project trusts that the client traded for a token. Every token\nissued under it carries its `id` as `delegation_id`, and stops working\nwhen it is revoked.\n",
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "type",
+          "user_id",
+          "client_id",
+          "grantor",
+          "idp_id",
+          "scopes",
+          "created_at",
+          "expires_at",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/delegation-id"
+          },
+          "project_id": {
+            "type": "string",
+            "description": "The project the delegation belongs to."
+          },
+          "type": {
+            "$ref": "#/components/schemas/delegation-type"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user the client acts for."
+          },
+          "client_id": {
+            "type": "string",
+            "description": "Who acts: the client that presented the identity assertion."
+          },
+          "grantor": {
+            "type": "string",
+            "description": "The user who allowed it: for an identity assertion, the user it\nnames.\n"
+          },
+          "idp_id": {
+            "type": "string",
+            "description": "The identity provider connection with an `id_jag` block whose issuer signed the\nassertion. Publishing a new revision of the connection revokes the\ndelegation.\n"
+          },
+          "resource": {
+            "description": "The API the delegation is for, by its identifier, as the token's audience names it.",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "description": "The scopes the client holds under it.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "issuer": {
+            "description": "For an `id_jag` delegation, the issuer of the identity assertion it\nwas given on: the issuer of its Cross App Access connection.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the delegation was given."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the delegation ends on its own, with the token issued under it."
+          },
+          "revoked_at": {
+            "description": "When it was revoked. Null while it is not.",
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_reason": {
+            "description": "Why it was revoked, as `authz.delegation.revoked` records it:\n`admin_revoked` by `revokeDelegation`, `idp_revised` when a new\nrevision of its Cross App Access connection was published. Null while it is\nnot revoked.\n",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether the delegation stands at the time of the answer: not revoked\nand not expired.\n"
+          }
+        }
+      },
+      "query-delegations-response": {
+        "type": "object",
+        "description": "Paginated list of delegations.",
+        "required": [
+          "delegations"
+        ],
+        "properties": {
+          "delegations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/delegation"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "invitation-status": {
         "title": "InvitationStatus",
         "type": "string",
@@ -26088,7 +27052,8 @@
               "admin",
               "entity",
               "signal",
-              "policy"
+              "policy",
+              "authz"
             ],
             "example": "entity"
           },
@@ -26897,6 +27862,150 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/auth-token-revoked-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-delegation-created-payload": {
+        "title": "AuthzDelegationCreatedPayload",
+        "type": "object",
+        "description": "Payload for `authz.delegation.created` events: a client was given a user's\nauthority. The envelope's `user_id` is the user acted for and its\n`client_id` the client that acts; the delegation is the entity.\n",
+        "required": [
+          "type",
+          "client_id",
+          "grantor",
+          "resource",
+          "scopes",
+          "issuer",
+          "idp_id",
+          "expires_at"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "id_jag"
+            ],
+            "description": "`id_jag` when an identity assertion from the issuer of an identity\nprovider connection with an `id_jag` block was exchanged with the jwt-bearer grant.\n"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The client that acts for the user."
+          },
+          "grantor": {
+            "type": "string",
+            "description": "The user who allowed it. For `id_jag`, the user acted for: the\nproject trusts the issuer to name them.\n"
+          },
+          "resource": {
+            "type": "string",
+            "description": "The API the token issued under it is for."
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The scopes the token holds."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The issuer of the identity assertion it was given on."
+          },
+          "idp_id": {
+            "type": "string",
+            "description": "The identity provider connection with an `id_jag` block whose issuer signed the assertion."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it ends, unless it is revoked first."
+          }
+        }
+      },
+      "authz-delegation-created-event": {
+        "title": "AuthzDelegationCreatedEvent",
+        "description": "An event of type authz.delegation.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.delegation.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-delegation-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "authz-delegation-revoked-payload": {
+        "title": "AuthzDelegationRevokedPayload",
+        "type": "object",
+        "description": "Payload for `authz.delegation.revoked` events: why the delegation ended,\nand whose it was. The envelope's `user_id` is the user acted for; its\nactor and `client_id` are those of the request that revoked it.\n",
+        "required": [
+          "reason",
+          "client_id",
+          "grantor",
+          "issuer",
+          "idp_id"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "admin_revoked",
+              "idp_revised"
+            ],
+            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`).\n`idp_revised` when a new revision of the identity provider connection with an\n`id_jag` block it was granted on was published.\n"
+          },
+          "client_id": {
+            "type": "string",
+            "description": "The client that acted for the user under the delegation."
+          },
+          "grantor": {
+            "type": "string",
+            "description": "The user who allowed it."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The issuer of the identity assertion it was given on."
+          },
+          "idp_id": {
+            "type": "string",
+            "description": "The identity provider connection with an `id_jag` block whose issuer signed the assertion."
+          }
+        }
+      },
+      "authz-delegation-revoked-event": {
+        "title": "AuthzDelegationRevokedEvent",
+        "description": "An event of type authz.delegation.revoked, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "authz.delegation.revoked"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/authz-delegation-revoked-payload"
               }
             }
           }
@@ -28945,6 +30054,12 @@
             "$ref": "#/components/schemas/auth-token-revoked-event"
           },
           {
+            "$ref": "#/components/schemas/authz-delegation-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/authz-delegation-revoked-event"
+          },
+          {
             "$ref": "#/components/schemas/authz-granted-event"
           },
           {
@@ -29107,6 +30222,8 @@
             "auth.sso.exchange.succeeded": "#/components/schemas/auth-sso-exchange-succeeded-event",
             "auth.token.issued": "#/components/schemas/auth-token-issued-event",
             "auth.token.revoked": "#/components/schemas/auth-token-revoked-event",
+            "authz.delegation.created": "#/components/schemas/authz-delegation-created-event",
+            "authz.delegation.revoked": "#/components/schemas/authz-delegation-revoked-event",
             "authz.granted": "#/components/schemas/authz-granted-event",
             "authz.revoked": "#/components/schemas/authz-revoked-event",
             "branding.created": "#/components/schemas/branding-created-event",
@@ -30999,6 +32116,13 @@
           "message": "identity provider connection: another revision of the same connection was created at the same instant"
         }
       },
+      "idp-issuer_taken": {
+        "summary": "idp.issuer_taken",
+        "value": {
+          "code": "idp.issuer_taken",
+          "message": "identity provider connection: another connection of the project already trusts this issuer"
+        }
+      },
       "app-client_id_taken": {
         "summary": "app.client_id_taken",
         "value": {
@@ -31179,6 +32303,20 @@
         "value": {
           "code": "grant.project_unclaimed",
           "message": "claim the project before granting access to it"
+        }
+      },
+      "dlg-not_found": {
+        "summary": "dlg.not_found",
+        "value": {
+          "code": "dlg.not_found",
+          "message": "delegation: not found"
+        }
+      },
+      "dlg-permission_denied": {
+        "summary": "dlg.permission_denied",
+        "value": {
+          "code": "dlg.permission_denied",
+          "message": "delegation: permission denied"
         }
       },
       "inv-not_found": {
@@ -39061,6 +40199,9 @@
                   "$ref": "#/components/schemas/idp-endpoints_partial"
                 },
                 {
+                  "$ref": "#/components/schemas/idp-issuer_taken"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -39084,6 +40225,7 @@
                   "idp.permission_denied": "#/components/schemas/idp-permission_denied",
                   "idp.revision_conflict": "#/components/schemas/idp-revision_conflict",
                   "idp.endpoints_partial": "#/components/schemas/idp-endpoints_partial",
+                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
@@ -39115,6 +40257,9 @@
               },
               "idp.endpoints_partial": {
                 "$ref": "#/components/examples/idp-endpoints_partial"
+              },
+              "idp.issuer_taken": {
+                "$ref": "#/components/examples/idp-issuer_taken"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -40602,6 +41747,9 @@
                   "$ref": "#/components/schemas/idp-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/idp-issuer_taken"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -40672,6 +41820,7 @@
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "idp.field_immutable": "#/components/schemas/idp-field_immutable",
                   "idp.not_found": "#/components/schemas/idp-not_found",
+                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
                   "internal": "#/components/schemas/internal",
                   "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
                   "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
@@ -40724,6 +41873,9 @@
               },
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
+              },
+              "idp.issuer_taken": {
+                "$ref": "#/components/examples/idp-issuer_taken"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -41325,6 +42477,235 @@
               },
               "grant.permission_denied": {
                 "$ref": "#/components/examples/grant-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "queryDelegations-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dlg.not_found": "#/components/schemas/dlg-not_found",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "getDelegation-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dlg.not_found": "#/components/schemas/dlg-not_found",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              }
+            }
+          }
+        }
+      },
+      "revokeDelegation-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dlg-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "dlg.not_found": "#/components/schemas/dlg-not_found",
+                  "dlg.permission_denied": "#/components/schemas/dlg-permission_denied",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "unavailable": "#/components/schemas/unavailable"
+                }
+              }
+            },
+            "examples": {
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "dlg.not_found": {
+                "$ref": "#/components/examples/dlg-not_found"
+              },
+              "dlg.permission_denied": {
+                "$ref": "#/components/examples/dlg-permission_denied"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -43119,7 +44500,7 @@
       "project-id": {
         "name": "project_id",
         "in": "query",
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel setup` prints\nit as \"Project id\" in its summary and as `project_id` with `--json`, and\nwrites it to `.env.local` as `ZITADEL_PROJECT_ID`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns. `zitadel project create` prints\nit in its summary and as `project_id` with `--json`, and\nwrites it to `.env.local` as `ZITADEL_PROJECT_ID`.\n",
         "required": true,
         "schema": {
           "$ref": "#/components/schemas/project-id"
@@ -43248,7 +44629,7 @@
         "name": "project_id",
         "in": "path",
         "required": true,
-        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel setup`\nalso prints as `project_id`.\n",
+        "description": "The project ID: the `id` that `createProject` (`POST /projects`) returns, which `zitadel project create`\nalso prints as `project_id`.\n",
         "schema": {
           "$ref": "#/components/schemas/project-id"
         },
@@ -43418,6 +44799,16 @@
           "type": "string"
         },
         "example": "asgn_01KWH9D4R2V7F0N9WD3P2E4YM8"
+      },
+      "delegation-id": {
+        "name": "delegation_id",
+        "in": "path",
+        "required": true,
+        "description": "The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations`\n(`POST /delegations/query`) lists, and the `delegation_id` claim of every\ntoken issued under it.\n",
+        "schema": {
+          "$ref": "#/components/schemas/delegation-id"
+        },
+        "example": "dlg_01KWH9D4R2V7F0N9WD3P2E4YM8"
       },
       "invitation-id": {
         "name": "invitation_id",

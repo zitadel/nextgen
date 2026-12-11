@@ -1,16 +1,45 @@
 import { createZitadelClient } from "@/lib/backend";
-import { LocalRuntime } from "@/lib/server";
+import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
 import { Environment, type ServerAddresses } from "@/lib/environment";
 import { resolveCwd } from "@/lib/paths";
+import { SignIn } from "@/lib/sign-in";
 import { BaseCommand, type Facts, type MetaOptions } from "./base";
-import { CREDENTIALS, type CredentialKind } from "./credentials";
+import { CREDENTIALS, type CredentialKind, HOME_PROJECT_ID } from "./credentials";
+import { EFFECT } from "./effect";
 import { environmentFlags } from "./environment-flags";
 import { byName } from "@/lib/names";
+import { type Refusal, refusalError } from "./refusal";
 import type { Connection, ConnectOptions, GlobalOptions } from "./types";
 
 export type { Connection } from "./types";
 
 import { Runtime } from "@/lib/runtime";
+import { Folder } from "@/lib/folder";
+
+/**
+ * How a command is refused a project `--project` named when nobody signed in
+ * to act on it as: the folder's secret, if it holds one, is for its own
+ * project alone, and another project's secret is never asked for here, so it
+ * never ends up in this folder's `.env.<name>.local`.
+ */
+const NOT_SIGNED_IN_FOR_PROJECT_REFUSAL = {
+  code: "E_CREDENTIAL_MISSING",
+  message: "You are not signed in to {server}, so {project} cannot be acted on as you",
+  hint: "Sign in at {server} in a terminal first. A project secret in this folder is sent only to the project the folder names.",
+  next: [{ id: "login" }],
+} as const satisfies Refusal;
+
+/**
+ * How a change is refused when you are signed in but nothing names the
+ * project: the home project is acted on unasked only by a read, so a command
+ * run in the wrong folder never changes the platform project.
+ */
+const UNNAMED_PROJECT_REFUSAL = {
+  code: "E_VALIDATION",
+  message:
+    "Nothing names the project to change on {server}, and a change acts as you only on a project you name",
+  hint: "Pass --project with the project's id, such as --project proj_platform for your home project, or run in the folder of a project that holds its secret.",
+} as const satisfies Refusal;
 
 /**
  * A command that talks to a project. The server, the project and the
@@ -21,11 +50,41 @@ import { Runtime } from "@/lib/runtime";
  *
  * Which credential it authenticates with is `static credential`; the project
  * secret unless a subclass says otherwise.
+ *
+ * A command that takes `--project` (`static targetsProject`) also acts as the
+ * person signed in with `zitadel login`: on the project `--project` names,
+ * which the folder's secret never reaches unless it is the folder's own. A
+ * read also acts as you on the folder's project when the folder holds no
+ * secret and, where nothing names a project, on your home project, the
+ * platform project your account lives in. A change acts as you only on a
+ * project `--project` names. Without a sign-in it asks for the secret as
+ * before.
  */
 export abstract class EnvironmentCommand extends BaseCommand {
   static override baseFlags = { ...BaseCommand.baseFlags, ...environmentFlags };
 
   static credential: CredentialKind = "project";
+
+  /**
+   * Whether the command takes `--project`, and so may act on a project as the
+   * signed-in person. Set by `OnAProject`, which adds the flag.
+   */
+  static targetsProject = false;
+
+  /** The project `--project` named, for a command that takes it. */
+  protected projectFlag: string | undefined;
+
+  /**
+   * Whether this run changes the project, which decides whether it may act
+   * as you on a project only the folder, or nothing, names. A command that
+   * changes anything is `Previewable`; one whose effect depends on what it
+   * calls, as `api` does, says so itself.
+   *
+   * @returns Whether the run changes the project.
+   */
+  protected changesProject(): boolean {
+    return (this as { readonly [EFFECT]?: string })[EFFECT] === "changes";
+  }
 
   private readonly connections = new Map<string, Promise<Connection>>();
   private credentialUsed: { credential: string; hasEnvFile: boolean } | undefined;
@@ -78,17 +137,23 @@ export abstract class EnvironmentCommand extends BaseCommand {
     if (options.environment === false) {
       return super.toMeta(given, { source: options.source });
     }
+    const { targetsProject } = this.constructor as typeof EnvironmentCommand;
+    this.projectFlag = targetsProject ? text(flags.project) : undefined;
     this.environment = await Environment.resolve({
       servers: this.servers(),
-      cwd: resolveCwd(text(flags.cwd)),
+      folder: Folder.of(resolveCwd(text(flags.cwd))),
       env: process.env,
       serverFlag: options.source ?? text(flags.server),
       envName: text(flags.env),
       envFile: text(flags.envFile),
     });
 
+    // A project named outright, in a folder that names no server, is on the
+    // cloud, as everything that acts as you is.
     return super.toMeta(given, {
-      source: this.environment.values.ZITADEL_URL?.value ?? "",
+      source:
+        this.environment.values.ZITADEL_URL?.value ??
+        (this.projectFlag === undefined ? "" : ZitadelRuntime.DEFAULT),
     });
   }
 
@@ -178,6 +243,10 @@ export abstract class EnvironmentCommand extends BaseCommand {
   private async openConnection(options: ConnectOptions): Promise<Connection> {
     const { credential } = this.constructor as typeof EnvironmentCommand;
     const { environment } = this;
+    const asYou = await this.connectAsYou(options);
+    if (asYou !== undefined) {
+      return asYou;
+    }
     // Kept before anything is required, so a run stopped for a missing value
     // still says which credential it was after.
     this.credentialUsed = { credential, hasEnvFile: environment.envFile !== undefined };
@@ -213,6 +282,96 @@ export abstract class EnvironmentCommand extends BaseCommand {
       server,
       environment,
     };
+  }
+
+  /**
+   * The connection of a run that acts as the person signed in with
+   * `zitadel login`, or undefined for one that uses the project secret.
+   *
+   * It acts as you only for a command that takes `--project` and
+   * authenticates with the project secret, and only where the folder's
+   * secret does not fit: `--project` names another project than the
+   * folder's, or the folder holds no secret. The project is `--project`; for
+   * a read, else the folder's, else your home project, the platform project
+   * your account lives in. A change acts as you only on a project
+   * `--project` names: without it, a folder that names its project asks for
+   * the secret as before, and one that names none is refused. The server is
+   * the one the environment names, else the cloud; the sign-in is kept per
+   * server, so it only ever reaches its own.
+   *
+   * With nobody signed in there, a project only `--project` named is refused,
+   * so no secret for it is asked for in a folder that is not its own; any
+   * other run goes on to ask for the secret as before.
+   *
+   * @param options - How to connect, as {@link connect} takes them.
+   * @returns The connection, or undefined when the run uses the project secret.
+   * @throws {ZitadelError} When `--project` names a project and nobody signed in, or a change names none.
+   */
+  private async connectAsYou(options: ConnectOptions): Promise<Connection | undefined> {
+    const { credential, targetsProject } = this.constructor as typeof EnvironmentCommand;
+    if (!targetsProject || credential !== "project") {
+      return undefined;
+    }
+    const { environment, projectFlag } = this;
+    const folderProject = environment.values.ZITADEL_PROJECT_ID?.value;
+    const secret = environment.values[CREDENTIALS[credential]]?.value;
+    if (secret !== undefined && (projectFlag === undefined || projectFlag === folderProject)) {
+      return undefined;
+    }
+    const named = environment.values.ZITADEL_URL?.value ?? ZitadelRuntime.DEFAULT;
+    const token = await this.personToken(named);
+    if (token === undefined) {
+      if (projectFlag === undefined) {
+        return undefined;
+      }
+      throw refusalError(NOT_SIGNED_IN_FOR_PROJECT_REFUSAL, {
+        server: named,
+        project: projectFlag,
+      });
+    }
+    if (projectFlag === undefined && this.changesProject()) {
+      if (folderProject !== undefined) {
+        return undefined;
+      }
+      throw refusalError(UNNAMED_PROJECT_REFUSAL, { server: named });
+    }
+    this.credentialUsed = { credential: "person", hasEnvFile: environment.envFile !== undefined };
+    // The run is about the server it acts on as you, the cloud included,
+    // which the environment may not have named.
+    this.meta.source ||= named;
+    const server = await LocalRuntime.addressFor(this.cwd, named);
+    const projectId = projectFlag ?? folderProject ?? HOME_PROJECT_ID;
+    this.ui.ranAgainst(projectId, server);
+
+    return {
+      client: createZitadelClient({
+        userAgent: Runtime.current().userAgent(),
+        baseUrl: server,
+        token,
+        signal: this.signal,
+        ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+      }),
+      projectId,
+      server,
+      environment,
+      asYou: true,
+    };
+  }
+
+  /**
+   * Your access token at `server`, from the sign-in `zitadel login` kept. A
+   * dry run sends nothing, so it takes the token as it was stored rather than
+   * refresh it; a machine with no config directory has nobody signed in.
+   *
+   * @param server - The server, as the environment names it.
+   * @returns The token, or undefined when nobody signed in there.
+   */
+  protected async personToken(server: string): Promise<string | undefined> {
+    const signIn = SignIn.findAt(server, { env: this.env, signal: this.signal });
+    if (signIn === undefined) {
+      return undefined;
+    }
+    return this.meta.dryRun ? (await signIn.stored())?.access_token : signIn.accessToken();
   }
 }
 

@@ -1,0 +1,11 @@
+{
+  "policy": "authentication",
+  "operations": {
+    "auth.attempt.hand_off": ["mfa"],
+    "token.refresh": ["mfa"],
+    "session.read": ["mfa"]
+  },
+  "config": { "mfa_enabled": { "type": "boolean" } },
+  "context": { "proof": { "factor_types": "int" } },
+  "rules": [{ "name": "mfa", "expression": "!config.mfa_enabled || proof.factor_types >= 2" }]
+}

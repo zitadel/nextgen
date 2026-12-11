@@ -5,7 +5,8 @@ description: |
   test` evaluates against the policy in the sibling `<policy>.json`, or
   against the one a release pins. Each case states the operation's input
   and, where it matters, the facts the operation would look up, and the
-  decision it expects. The server evaluates every case
+  decision it expects. A case of the `authentication` policy has no input:
+  it names the operation and states the completed checks in its facts. The server evaluates every case
   (`POST /policies/evaluate`); `zitadel deploy` does not carry test files.
 type: object
 properties:
@@ -18,4 +19,5 @@ oneOf:
   - $ref: policy-test-client-admit.yaml
   - $ref: policy-test-password-set.yaml
   - $ref: policy-test-user-create.yaml
+  - $ref: policy-test-authentication.yaml
 unevaluatedProperties: false
