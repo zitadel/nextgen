@@ -48,7 +48,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		require.True(t, slices.ContainsFunc(listed.Schemas, func(s api.Schema) bool { return s.ID == seeded }),
 			"the platform project is seeded with defaults: %s", helpers.MustMarshal(t, listed.Schemas))
 
-		got, err := session.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: seeded})
+		got, err := session.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(projectID), SchemaID: seeded})
 		require.NoError(t, err)
 		require.IsType(t, &api.Schema{}, got, helpers.MustMarshal(t, got))
 	})
@@ -61,7 +61,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		require.NotEmpty(t, listed.FlowDefinitions, "the platform project is seeded with defaults")
 
-		got, err := session.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{FlowDefinitionID: listed.FlowDefinitions[0].ID})
+		got, err := session.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: api.ProjectID(projectID), FlowDefinitionID: listed.FlowDefinitions[0].ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, got, helpers.MustMarshal(t, got))
 	})
@@ -87,7 +87,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 			return item.ID == revision.ID
 		}), helpers.MustMarshal(t, listed))
 
-		got, err := session.GetBranding(t.Context(), api.GetBrandingParams{BrandingID: revision.ID})
+		got, err := session.GetBranding(t.Context(), api.GetBrandingParams{ProjectID: api.ProjectID(projectID), BrandingID: revision.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.BrandingRevisionResponse{}, got, helpers.MustMarshal(t, got))
 	})
@@ -297,7 +297,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		renamed := helpers.TeamName()
 		updated, err := session.UpdateTeam(t.Context(),
 			&api.UpdateTeamRequest{Name: api.NewOptString(renamed)},
-			api.UpdateTeamParams{TeamID: api.TeamID(team.ID)})
+			api.UpdateTeamParams{ProjectID: api.ProjectID(projectID), TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
 		got, ok := updated.(*api.TeamResponse)
 		require.True(t, ok, helpers.MustMarshal(t, updated))
@@ -319,22 +319,22 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		user, ok := created.(*api.User)
 		require.True(t, ok, helpers.MustMarshal(t, created))
 
-		got, err := session.GetUser(t.Context(), api.GetUserParams{UserID: user.ID})
+		got, err := session.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(projectID), UserID: user.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, got, helpers.MustMarshal(t, got))
 
-		password, err := session.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{UserID: user.ID})
+		password, err := session.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{ProjectID: api.ProjectID(projectID), UserID: user.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.UserPasswordState{}, password, helpers.MustMarshal(t, password))
 
 		patched, err := session.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"attributes": map[string]any{"nickname": "Patched"},
-		}), api.UpdateUserParams{UserID: user.ID})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(projectID), UserID: user.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, patched, helpers.MustMarshal(t, patched))
 		assert.Equal(t, "Patched", userProp(t, *patched.(*api.User), "nickname"))
 
-		deleted, err := session.DeleteUser(t.Context(), api.DeleteUserParams{UserID: user.ID})
+		deleted, err := session.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(projectID), UserID: user.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, deleted, helpers.MustMarshal(t, deleted))
 	})
@@ -350,7 +350,7 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 
 		resp, err := session.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"attributes": map[string]any{"nickname": "Patched"},
-		}), api.UpdateUserParams{UserID: api.UserID(targetID)})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(projectID), UserID: api.UserID(targetID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, "Patched", userProp(t, *resp.(*api.User), "nickname"))
@@ -694,16 +694,16 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 
 	t.Run("user", func(t *testing.T) {
 		t.Parallel()
-		resp, err := session.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(customerUserID)})
+		resp, err := session.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(customerUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
 
 		// The user detail page's Authentication tab reads the passkeys and the
 		// linked provider accounts too.
-		passkeys, err := session.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{UserID: api.UserID(customerUserID)})
+		passkeys, err := session.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(customerUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserPasskeysResponse{}, passkeys, helpers.MustMarshal(t, passkeys))
-		links, err := session.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: api.UserID(customerUserID)})
+		links, err := session.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(customerUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksResponse{}, links, helpers.MustMarshal(t, links))
 	})
@@ -736,7 +736,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		// authored as a file and applied, so publish does not take the
 		// session, even with the CSRF token the console would send.
 		status, body := consoleCall(t, platformSessionCookie(t, operatorID), http.MethodPost,
-			"/policies?project_id="+customer.ID,
+			"/projects/"+customer.ID+"/policies",
 			`{"policy": "password", "config": {"min_length": 1}}`)
 		assert.Equal(t, http.StatusUnauthorized, status, body)
 		got, err = session.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: customerProjectID, PolicyID: published.ID})
@@ -746,13 +746,13 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 
 	t.Run("team read and update", func(t *testing.T) {
 		t.Parallel()
-		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(customerTeamID)})
+		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(customerProjectID), TeamID: api.TeamID(customerTeamID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.TeamResponse{}, resp, helpers.MustMarshal(t, resp))
 
 		renamed := helpers.TeamName()
 		updated, err := session.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(renamed)},
-			api.UpdateTeamParams{TeamID: api.TeamID(customerTeamID)})
+			api.UpdateTeamParams{ProjectID: api.ProjectID(customerProjectID), TeamID: api.TeamID(customerTeamID)})
 		require.NoError(t, err)
 		got, ok := updated.(*api.TeamResponse)
 		require.True(t, ok, helpers.MustMarshal(t, updated))
@@ -762,7 +762,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 	t.Run("user delete", func(t *testing.T) {
 		t.Parallel()
 		doomedID, _ := harness.CreateUserOwnedByTeam(t, customer.ID)
-		resp, err := session.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(doomedID)})
+		resp, err := session.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(customerProjectID), UserID: api.UserID(doomedID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -795,7 +795,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		require.True(t, ok, helpers.MustMarshal(t, listed))
 		require.NotEmpty(t, flows.FlowDefinitions)
 
-		resp, err := session.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{FlowDefinitionID: flows.FlowDefinitions[0].ID})
+		resp, err := session.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: api.ProjectID(customerProjectID), FlowDefinitionID: flows.FlowDefinitions[0].ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -809,7 +809,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		revision, ok := created.(*api.BrandingRevisionResponse)
 		require.True(t, ok, helpers.MustMarshal(t, created))
 
-		resp, err := session.GetBranding(t.Context(), api.GetBrandingParams{BrandingID: revision.ID})
+		resp, err := session.GetBranding(t.Context(), api.GetBrandingParams{ProjectID: api.ProjectID(customerProjectID), BrandingID: revision.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.BrandingRevisionResponse{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -871,11 +871,11 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		strangerID, _ := harness.CreateUserOwnedByTeam(t, console.ID)
 		stranger := sessionClientForUser(t, strangerID)
 
-		user, err := stranger.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(customerUserID)})
+		user, err := stranger.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(customerProjectID), UserID: api.UserID(customerUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetUserNotFound{}, user, helpers.MustMarshal(t, user))
 
-		team, err := stranger.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(customerTeamID)})
+		team, err := stranger.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(customerProjectID), TeamID: api.TeamID(customerTeamID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetTeamNotFound{}, team, helpers.MustMarshal(t, team))
 	})
@@ -889,7 +889,7 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		require.NoError(t, err)
 		harness.SetProjectSecretOnApiClient(t, secret, console)
 
-		resp, err := secret.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(customerUserID)})
+		resp, err := secret.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(customerProjectID), UserID: api.UserID(customerUserID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetUserNotFound{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -985,7 +985,7 @@ func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 	// grant and its roster answers not found before any membership gate
 	// (#2112); TestConsoleSessionByIDTeamFilterNeedsProjectRead pins the gate.
 	t.Run("list user teams", func(t *testing.T) {
-		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(memberID)})
+		resp, err := session.ListUserTeams(t.Context(), api.ListUserTeamsParams{ProjectID: api.ProjectID(customer.ID), UserID: api.UserID(memberID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserTeamsNotFound{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(resp.(*api.ListUserTeamsNotFound).Type))
@@ -1153,8 +1153,9 @@ func TestConsoleSessionProjectViewerReadsMemberships(t *testing.T) {
 
 	t.Run("by id with team_id", func(t *testing.T) {
 		read, err := session.GetUser(t.Context(), api.GetUserParams{
-			UserID: api.UserID(memberID),
-			TeamID: api.NewOptTeamID(api.TeamID(teamID)),
+			ProjectID: api.ProjectID(customer.ID),
+			UserID:    api.UserID(memberID),
+			TeamID:    api.NewOptTeamID(api.TeamID(teamID)),
 		})
 		require.NoError(t, err)
 		user, ok := read.(*api.User)
@@ -1164,8 +1165,9 @@ func TestConsoleSessionProjectViewerReadsMemberships(t *testing.T) {
 		// Past the gate, the parameter answers the membership question: not a
 		// member of that team is 404, not 403.
 		miss, err := session.GetUser(t.Context(), api.GetUserParams{
-			UserID: api.UserID(memberID),
-			TeamID: api.NewOptTeamID(api.TeamID(otherTeamID)),
+			ProjectID: api.ProjectID(customer.ID),
+			UserID:    api.UserID(memberID),
+			TeamID:    api.NewOptTeamID(api.TeamID(otherTeamID)),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetUserNotFound{}, miss, helpers.MustMarshal(t, miss))
@@ -1181,7 +1183,7 @@ func TestConsoleManagementBearerIgnoresStaleCookie(t *testing.T) {
 
 	console := harness.EnsurePlatformProject(t)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/teams?project_id="+console.ID,
+		harness.APIBaseURL(t)+"/projects/"+console.ID+"/teams",
 		strings.NewReader(`{"name":"`+helpers.TeamName()+`"}`))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
@@ -1213,7 +1215,7 @@ func TestConsoleSessionRevokedStopsAuthorizing(t *testing.T) {
 	queryUsers := func() int {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-			harness.APIBaseURL(t)+"/users/query?project_id="+home.ID, strings.NewReader(`{}`))
+			harness.APIBaseURL(t)+"/projects/"+home.ID+"/users/query", strings.NewReader(`{}`))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 		req.AddCookie(cookie)

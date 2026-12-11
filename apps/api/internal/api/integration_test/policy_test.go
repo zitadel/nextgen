@@ -50,7 +50,7 @@ func passwordSetPolicy(t *testing.T, resp any) api.PasswordSetPolicy {
 func publishRawPolicy(t *testing.T, token, projectID, body string) (int, api.ErrorCode) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/policies?project_id="+url.QueryEscape(projectID),
+		harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(projectID)+"/policies",
 		strings.NewReader(body),
 	)
 	require.NoError(t, err)
@@ -367,7 +367,7 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "policy.enforced@example.com"),
 		})
 		require.NoError(t, err)
-		params := api.SetUserPasswordParams{UserID: api.UserID(user.ID)}
+		params := api.SetUserPasswordParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)}
 
 		resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "short-pass"}, params)
 		require.NoError(t, err)
@@ -415,7 +415,7 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 				"email":                   jx.Raw(`"policy-register@example.com"`),
 				"x-auth-methods#password": jx.Raw(`"short-pass"`),
 			}),
-		}, api.SubmitFlowStepParams{FlowID: flowHeaders.Response.ID})
+		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowHeaders.Response.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
 		badStep := badRequestStep(t, submitResp)
@@ -514,7 +514,7 @@ func TestPasswordPolicyFollowsTheNewestPrimaryDeployment(t *testing.T) {
 		Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "newest-primary-policy@example.com"),
 	})
 	require.NoError(t, err)
-	set, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "short-pass"}, api.SetUserPasswordParams{UserID: api.UserID(user.ID)})
+	set, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "short-pass"}, api.SetUserPasswordParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)})
 	require.NoError(t, err)
 	assert.IsType(t, &api.SetUserPasswordNoContent{}, set, helpers.MustMarshal(t, set))
 }
@@ -560,7 +560,7 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	})
 	require.NoError(t, err)
 	setFrom := func(origin string) api.SetUserPasswordRes {
-		params := api.SetUserPasswordParams{UserID: api.UserID(user.ID)}
+		params := api.SetUserPasswordParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)}
 		if origin != "" {
 			parsed, err := url.Parse(origin)
 			require.NoError(t, err)

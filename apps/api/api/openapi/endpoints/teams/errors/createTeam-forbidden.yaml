@@ -5,17 +5,21 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/auth-csrf_invalid.yaml'
+        - $ref: '../../../components/schemas/errors/auth-project_mismatch.yaml'
         - $ref: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
         - $ref: '../../../components/schemas/errors/team-permission_denied.yaml'
       discriminator:
         propertyName: code
         mapping:
           auth.csrf_invalid: '../../../components/schemas/errors/auth-csrf_invalid.yaml'
+          auth.project_mismatch: '../../../components/schemas/errors/auth-project_mismatch.yaml'
           auth.scope_insufficient: '../../../components/schemas/errors/auth-scope_insufficient.yaml'
           team.permission_denied: '../../../components/schemas/errors/team-permission_denied.yaml'
     examples:
       auth.csrf_invalid:
         $ref: '../../../components/examples/errors/auth-csrf_invalid.yaml'
+      auth.project_mismatch:
+        $ref: '../../../components/examples/errors/auth-project_mismatch.yaml'
       auth.scope_insufficient:
         $ref: '../../../components/examples/errors/auth-scope_insufficient.yaml'
       team.permission_denied:

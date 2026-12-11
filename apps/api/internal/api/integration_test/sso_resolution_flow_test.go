@@ -303,7 +303,7 @@ func TestSSOResolutionSubmitAfterHandoffReturns409(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"alice@example.com"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flow.id})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flow.id})
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepConflict{}, resp, helpers.MustMarshal(t, resp))
 	assert.Equal(t, "flow.restart_required", string(resp.(*api.SubmitFlowStepConflict).Type))

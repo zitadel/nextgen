@@ -65,6 +65,9 @@ type operation struct {
 	returnsSecret  bool
 	takesSecret    bool
 	appPlane       bool
+	// platformTwin is a /platform path (x-zitadel-platform-of): the project
+	// operation it names is the tool, for the platform project too.
+	platformTwin bool
 	// self says the operation is a person's own (x-zitadel-self): only the
 	// person, with their session or a token issued for them, calls it, and
 	// no project secret can.
@@ -89,6 +92,11 @@ type parameter struct {
 	// one the document shares: its description is then the operation's own
 	// word on what the parameter means.
 	own bool
+	// credentials says the call never names it: the credential's project
+	// fills it in. A person's own operation is held to the project the
+	// session or token belongs to, so a project_id a tool took could only
+	// refuse the call, and would read as the project to act on.
+	credentials bool
 }
 
 type requestBody struct {
@@ -167,6 +175,7 @@ type documentOperation struct {
 	TakesSecret   bool                        `json:"x-zitadel-takes-secret"`
 	Self          bool                        `json:"x-zitadel-self"`
 	Plane         string                      `json:"x-zitadel-plane"`
+	PlatformOf    string                      `json:"x-zitadel-platform-of"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
 	Lists         string                      `json:"x-zitadel-lists"`
 	Tags          []string                    `json:"tags"`
@@ -255,6 +264,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		returnsSecret:  declared.ReturnsSecret,
 		takesSecret:    declared.TakesSecret,
 		appPlane:       declared.Plane == "app",
+		platformTwin:   declared.PlatformOf != "",
 		self:           declared.Self,
 		tags:           declared.Tags,
 	}
@@ -282,6 +292,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		p := parameter{name: param.Name, required: param.Required, description: param.Description, schema: param.Schema, own: own}
 		switch param.In {
 		case "path":
+			p.credentials = op.self && p.name == projectArgument
 			op.pathParams = append(op.pathParams, p)
 		case "query":
 			op.queryParams = append(op.queryParams, p)
@@ -438,7 +449,7 @@ func objectSchema(schema map[string]any) bool {
 // decides who is shown it: a person's own reads are a person's token's, never
 // a project secret's (ADR 094 §6).
 func (op operation) offered() bool {
-	return op.bearer && !op.cookie && !op.appPlane
+	return op.bearer && !op.cookie && !op.appPlane && !op.platformTwin
 }
 
 // bodyArgument is the argument a tool takes its JSON body under.
@@ -464,6 +475,9 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 	properties := map[string]any{}
 	var required []string
 	for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
+		if param.credentials {
+			continue
+		}
 		if param.name == bodyArgument || param.name == fieldsArgument {
 			return nil, fmt.Errorf("%s has a parameter called %s, which its tool keeps for itself", op.id, param.name)
 		}

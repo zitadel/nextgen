@@ -307,7 +307,7 @@ func (f releaseFixture) postRaw(t *testing.T, body string) (int, *api.ErrorDetai
 	t.Helper()
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/releases?project_id="+url.QueryEscape(f.project),
+		harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(f.project)+"/releases",
 		strings.NewReader(body),
 	)
 	require.NoError(t, err)

@@ -42,7 +42,7 @@ func exchangeForSessionCookie(t *testing.T, projectID, projectSecret, handoffTok
 	body, err := json.Marshal(map[string]string{"handoff_token": handoffToken})
 	require.NoError(t, err)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/sessions/exchange?project_id="+projectID, bytes.NewReader(body))
+		harness.APIBaseURL(t)+"/projects/"+projectID+"/sessions/exchange", bytes.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+projectSecret)
@@ -186,7 +186,7 @@ func TestClaimHappyPath(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + userEmail + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(platform.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
 	idOK := idResp.(*api.FlowResponseHeaders)
@@ -198,7 +198,7 @@ func TestClaimHappyPath(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + userPass + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(platform.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
 	pwOK := pwResp.(*api.FlowResponseHeaders)

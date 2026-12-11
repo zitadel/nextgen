@@ -32,6 +32,10 @@ type Servers struct {
 	// Root answers every operation at its root path until 1.0.0, and marks
 	// its spans and metrics with RootPathAttribute.
 	Root Router
+	// PlatformProjectID is the platform project, which serves the platform's
+	// own paths (/platform/users and the like). Its project paths are
+	// refused.
+	PlatformProjectID string
 }
 
 // RootPathAttribute marks the spans and metrics of an operation a request
@@ -81,14 +85,14 @@ func MountAPI(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler
 	// Exact path ahead of the prefix catch-all; observe only so tools need
 	// no CSRF or session cookie.
 	mux.Handle(openapibundled.Path, observe(openAPIDocumentHandler()))
-	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(servers.API), client.PathPrefix))
+	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(servers.API), client.PathPrefix, servers.PlatformProjectID))
 	mux.Handle(client.PathPrefix+"/", prefixed)
 	mux.Handle(client.PathPrefix, prefixed)
 	probes := chain(servers.Probes)
 	for _, path := range probePaths {
 		mux.Handle(path, probes)
 	}
-	mux.Handle("/", chain(withRootPathDeprecation(withPathProjects(withLegacyPrimaryTargets(servers.Root), ""))))
+	mux.Handle("/", chain(withRootPathDeprecation(withPathProjects(withLegacyPrimaryTargets(servers.Root), "", servers.PlatformProjectID))))
 }
 
 // rootPathDeprecatedSince is the day the API moved under client.PathPrefix,

@@ -84,7 +84,7 @@ func TestUserCreatePolicy(t *testing.T) {
 			Action:     "submit",
 			Fields:     api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)}),
 			GateProofs: currentSignupProofs(t, client, start.Response.ID, cookie),
-		}, api.SubmitFlowStepParams{FlowID: start.Response.ID})
+		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: start.Response.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, done, helpers.MustMarshal(t, done))
 		assert.Equal(t, "done", done.(*api.FlowResponseHeaders).Response.Step.Name)

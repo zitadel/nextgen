@@ -248,7 +248,7 @@ func TestCreateUser(t *testing.T) {
 			})
 
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-				harness.APIBaseURL(t)+"/users?project_id="+project.ID, strings.NewReader(body))
+				harness.APIBaseURL(t)+"/projects/"+project.ID+"/users", strings.NewReader(body))
 			require.NoError(t, err)
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Authorization", "Bearer "+harness.ProjectSecret(t, project))
@@ -320,18 +320,19 @@ func TestCreateUser_LifecycleOwner(t *testing.T) {
 	}
 	ownedBy := api.NewOptTeamID(api.TeamID(owner.ID))
 
-	resp := create(t, "testcreateuser.lifecycleowner@example.com", api.CreateUserParams{LifecycleOwnerTeamID: ownedBy})
+	resp := create(t, "testcreateuser.lifecycleowner@example.com", api.CreateUserParams{ProjectID: api.ProjectID(project.ID), LifecycleOwnerTeamID: ownedBy})
 	require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
 	created := resp.(*api.User)
 	assert.Equal(t, api.NewOptNilString(owner.ID), created.Metadata.LifecycleOwnerTeamID)
 
-	roster, err := client.ListUserTeams(t.Context(), api.ListUserTeamsParams{UserID: api.UserID(created.ID)})
+	roster, err := client.ListUserTeams(t.Context(), api.ListUserTeamsParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(created.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.ListUserTeamsResponse{}, roster, helpers.MustMarshal(t, roster))
 	require.Len(t, roster.(*api.ListUserTeamsResponse).Teams, 1, "the owner has the user on its roster")
 	assert.Equal(t, owner.ID, roster.(*api.ListUserTeamsResponse).Teams[0].ID)
 
 	differing := create(t, "testcreateuser.lifecycleowner.differing@example.com", api.CreateUserParams{
+		ProjectID:            api.ProjectID(project.ID),
 		TeamID:               api.NewOptTeamID(api.TeamID(other.ID)),
 		LifecycleOwnerTeamID: ownedBy,
 	})
@@ -343,12 +344,12 @@ func TestCreateUser_LifecycleOwner(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, domain.UserStatusDeactivated, got.Metadata.Status)
 
-	late := create(t, "testcreateuser.lifecycleowner.late@example.com", api.CreateUserParams{LifecycleOwnerTeamID: ownedBy})
+	late := create(t, "testcreateuser.lifecycleowner.late@example.com", api.CreateUserParams{ProjectID: api.ProjectID(project.ID), LifecycleOwnerTeamID: ownedBy})
 	require.IsType(t, &api.CreateUserBadRequest{}, late, helpers.MustMarshal(t, late))
 	assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), api.ErrorCode(late.(*api.CreateUserBadRequest).Type))
 
 	// Nor does it take on a new member.
-	member := create(t, "testcreateuser.lifecycleowner.latemember@example.com", api.CreateUserParams{TeamID: ownedBy})
+	member := create(t, "testcreateuser.lifecycleowner.latemember@example.com", api.CreateUserParams{ProjectID: api.ProjectID(project.ID), TeamID: ownedBy})
 	require.IsType(t, &api.CreateUserBadRequest{}, member, helpers.MustMarshal(t, member))
 	assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), api.ErrorCode(member.(*api.CreateUserBadRequest).Type))
 }
@@ -379,7 +380,8 @@ func TestDeleteUser(t *testing.T) {
 
 			// ACT
 			deleteParams := api.DeleteUserParams{
-				UserID: api.UserID(user.ID),
+				ProjectID: api.ProjectID(project.ID),
+				UserID:    api.UserID(user.ID),
 			}
 			deleteResp, err := client.DeleteUser(t.Context(), deleteParams)
 			require.NoError(t, err)
@@ -388,7 +390,8 @@ func TestDeleteUser(t *testing.T) {
 			assert.IsType(t, &api.DeleteUserNoContent{}, deleteResp, helpers.MustMarshal(t, deleteResp))
 
 			getUserParams := api.GetUserParams{
-				UserID: api.UserID(user.ID),
+				ProjectID: api.ProjectID(project.ID),
+				UserID:    api.UserID(user.ID),
 			}
 			getResp, err := client.GetUser(t.Context(), getUserParams)
 			require.NoError(t, err)
@@ -401,7 +404,8 @@ func TestDeleteUser(t *testing.T) {
 
 			// ACT
 			deleteParams := api.DeleteUserParams{
-				UserID: api.UserID("user_idwhichdoesnotexist"),
+				ProjectID: api.ProjectID(project.ID),
+				UserID:    api.UserID("user_idwhichdoesnotexist"),
 			}
 			deleteResp, err := client.DeleteUser(t.Context(), deleteParams)
 			require.NoError(t, err)
@@ -442,7 +446,8 @@ func TestDeleteUser(t *testing.T) {
 
 			// ACT
 			deleteParams := api.DeleteUserParams{
-				UserID: api.UserID(userID),
+				ProjectID: api.ProjectID(project.ID),
+				UserID:    api.UserID(userID),
 			}
 			deleteResp, err := client.DeleteUser(t.Context(), deleteParams)
 			require.NoError(t, err)
@@ -451,7 +456,8 @@ func TestDeleteUser(t *testing.T) {
 			assert.IsType(t, &api.DeleteUserNoContent{}, deleteResp, helpers.MustMarshal(t, deleteResp))
 
 			getUserParams := api.GetUserParams{
-				UserID: api.UserID(userID),
+				ProjectID: api.ProjectID(project.ID),
+				UserID:    api.UserID(userID),
 			}
 			getResp, err := client.GetUser(t.Context(), getUserParams)
 			require.NoError(t, err)
@@ -476,7 +482,7 @@ func TestGetUserPasswordState(t *testing.T) {
 		Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "testgetuserpassword@example.com"),
 	})
 	require.NoError(t, err)
-	params := api.GetUserPasswordStateParams{UserID: api.UserID(user.ID)}
+	params := api.GetUserPasswordStateParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)}
 	setAt := func(t *testing.T) api.OptDateTime {
 		t.Helper()
 		resp, err := client.GetUserPasswordState(t.Context(), params)
@@ -488,7 +494,7 @@ func TestGetUserPasswordState(t *testing.T) {
 
 	deployPrimary(t, project.ID)
 	resp, err := client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "fake-password"},
-		api.SetUserPasswordParams{UserID: params.UserID})
+		api.SetUserPasswordParams{ProjectID: api.ProjectID(project.ID), UserID: params.UserID})
 	require.NoError(t, err)
 	require.IsType(t, &api.SetUserPasswordNoContent{}, resp, helpers.MustMarshal(t, resp))
 
@@ -498,7 +504,7 @@ func TestGetUserPasswordState(t *testing.T) {
 	assert.WithinDuration(t, time.Now(), got.Value, time.Minute)
 
 	t.Run("unknown user", func(t *testing.T) {
-		resp, err := client.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{UserID: "user_unknown"})
+		resp, err := client.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{ProjectID: api.ProjectID(project.ID), UserID: "user_unknown"})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetUserPasswordStateNotFound{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(resp.(*api.GetUserPasswordStateNotFound).Type))
@@ -529,7 +535,8 @@ func TestSetUserPassword(t *testing.T) {
 		})
 		require.NoError(t, err)
 		return api.SetUserPasswordParams{
-			UserID: api.UserID(user.ID),
+			ProjectID: api.ProjectID(project.ID),
+			UserID:    api.UserID(user.ID),
 		}, user.StringAttribute("email")
 	}
 
@@ -695,7 +702,8 @@ func TestSetUserPassword(t *testing.T) {
 				Password: "fake-password",
 			}
 			params := api.SetUserPasswordParams{
-				UserID: api.UserID("user_does-not-exist"),
+				ProjectID: api.ProjectID(project.ID),
+				UserID:    api.UserID("user_does-not-exist"),
 			}
 
 			resp, err := projClient.SetUserPassword(t.Context(), request, params)
@@ -724,7 +732,8 @@ func TestGetUser(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	params := api.GetUserParams{
-		UserID: api.UserID(user.ID),
+		ProjectID: api.ProjectID(project.ID),
+		UserID:    api.UserID(user.ID),
 	}
 
 	resp, err := client.GetUser(t.Context(), params)
@@ -766,7 +775,7 @@ func TestPatchUser(t *testing.T) {
 				"email":    "testpatchuser.ok.patched@example.com",
 				"nickname": "Patched",
 			},
-		}), api.UpdateUserParams{UserID: api.UserID(user.ID)})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
 
@@ -778,7 +787,7 @@ func TestPatchUser(t *testing.T) {
 	t.Run("null deletes an attribute", func(t *testing.T) {
 		t.Parallel()
 		user := createUser(t, "testpatchuser.null@example.com")
-		params := api.UpdateUserParams{UserID: api.UserID(user.ID)}
+		params := api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)}
 
 		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"attributes": map[string]any{"nickname": "Ephemeral"},
@@ -801,7 +810,7 @@ func TestPatchUser(t *testing.T) {
 
 		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"attributes": map[string]any{"email": 5},
-		}), api.UpdateUserParams{UserID: api.UserID(user.ID)})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		// Answered like request validation: the field is named, its value is not.
@@ -817,7 +826,7 @@ func TestPatchUser(t *testing.T) {
 
 		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"schema": "https://example.com/schemas/does-not-exist",
-		}), api.UpdateUserParams{UserID: api.UserID(user.ID)})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)})
 		require.NoError(t, err)
 		assert.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -860,7 +869,7 @@ func TestPatchUser(t *testing.T) {
 	}
 	getUser := func(t *testing.T, userID string) *api.User {
 		t.Helper()
-		resp, err := client.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(userID)})
+		resp, err := client.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
 		return resp.(*api.User)
@@ -876,7 +885,7 @@ func TestPatchUser(t *testing.T) {
 	t.Run("an older revision is validated like a newer one", func(t *testing.T) {
 		t.Parallel()
 		user := createRevisionUser(t, "testpatchuser.olderrevision@example.com")
-		params := api.UpdateUserParams{UserID: api.UserID(user.ID)}
+		params := api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)}
 
 		// Forward: v2 requires country and does not declare nickname.
 		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
@@ -928,7 +937,7 @@ func TestPatchUser(t *testing.T) {
 
 		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"attributes": map[string]any{"email": "testpatchuser.taken@example.com"},
-		}), api.UpdateUserParams{UserID: api.UserID(userB.ID)})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(userB.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateUserConflict{}, resp, helpers.MustMarshal(t, resp))
 		// The taken attribute is named, the user holding it is not.
@@ -942,7 +951,7 @@ func TestPatchUser(t *testing.T) {
 
 		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, map[string]any{
 			"attributes": map[string]any{"nickname": "Nobody"},
-		}), api.UpdateUserParams{UserID: api.UserID("user_does-not-exist")})
+		}), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID("user_does-not-exist")})
 		require.NoError(t, err)
 		assert.IsType(t, &api.UpdateUserNotFound{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -1118,7 +1127,7 @@ func TestPatchUserFailedMigration(t *testing.T) {
 			if tc.collide {
 				body["attributes"] = map[string]any{"username": taken, "preferredLanguage": "en"}
 			}
-			resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, body), api.UpdateUserParams{UserID: api.UserID(user.ID)})
+			resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, body), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(user.ID)})
 			require.NoError(t, err)
 			require.IsType(t, tc.wantStatus, resp, helpers.MustMarshal(t, resp))
 			assertAuthzError(t, resp, tc.wantCode)
@@ -1184,7 +1193,7 @@ func TestPatchMyUser(t *testing.T) {
 			"attributes": map[string]any{"nickname": "Myself"},
 		}))))
 
-		resp, err := client.UpdateMyUser(t.Context(), patch, api.UpdateMyUserParams{})
+		resp, err := client.UpdateMyUser(t.Context(), patch, api.UpdateMyUserParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, "Myself", userProp(t, *resp.(*api.User), "nickname"))
@@ -1266,7 +1275,8 @@ func TestListUserTeams(t *testing.T) {
 		return res.(*api.ListUserTeamsResponse)
 	}
 	rosterParams := api.ListUserTeamsParams{
-		UserID: api.UserID("user_roster-01"),
+		ProjectID: api.ProjectID(project.ID),
+		UserID:    api.UserID("user_roster-01"),
 	}
 
 	// The whole roster, ordered by team name, each entry naming its team.
@@ -1286,8 +1296,9 @@ func TestListUserTeams(t *testing.T) {
 
 	// The window walks the roster one page at a time, in the same order.
 	page := listTeams(t, api.ListUserTeamsParams{
-		UserID: rosterParams.UserID,
-		Limit:  api.NewOptLimit(1),
+		ProjectID: api.ProjectID(project.ID),
+		UserID:    rosterParams.UserID,
+		Limit:     api.NewOptLimit(1),
 	})
 	require.Len(t, page.Teams, 1)
 	assert.Equal(t, alpha.ID, page.Teams[0].ID)
@@ -1295,6 +1306,7 @@ func TestListUserTeams(t *testing.T) {
 	require.True(t, ok, "a full page carries a cursor")
 
 	page = listTeams(t, api.ListUserTeamsParams{
+		ProjectID: api.ProjectID(project.ID),
 		UserID:    rosterParams.UserID,
 		Limit:     api.NewOptLimit(1),
 		PageToken: api.NewOptPageToken(pageToken),
@@ -1304,7 +1316,8 @@ func TestListUserTeams(t *testing.T) {
 
 	// The user endpoint answers the other question, and answers it differently.
 	userResp, err := client.GetUser(t.Context(), api.GetUserParams{
-		UserID: rosterParams.UserID,
+		ProjectID: api.ProjectID(project.ID),
+		UserID:    rosterParams.UserID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.User{}, userResp, helpers.MustMarshal(t, userResp))
@@ -1313,7 +1326,8 @@ func TestListUserTeams(t *testing.T) {
 
 	// An unknown user is a 404, not an empty roster.
 	missing, err := client.ListUserTeams(t.Context(), api.ListUserTeamsParams{
-		UserID: api.UserID("user_does-not-exist"),
+		ProjectID: api.ProjectID(project.ID),
+		UserID:    api.UserID("user_does-not-exist"),
 	})
 	require.NoError(t, err)
 	assert.IsType(t, &api.ListUserTeamsNotFound{}, missing, helpers.MustMarshal(t, missing))
@@ -1371,7 +1385,7 @@ func TestGetMyUser(t *testing.T) {
 		// GET USER USING TOKEN
 
 		client.SetSessionToken(sessionToken)
-		resp, err := client.GetMyUser(t.Context(), api.GetMyUserParams{})
+		resp, err := client.GetMyUser(t.Context(), api.GetMyUserParams{ProjectID: api.ProjectID(project.ID)})
 		assert.NoError(t, err)
 
 		assert.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
@@ -1571,7 +1585,8 @@ func TestListPasskeys(t *testing.T) {
 			harness.RegisterPasskey(t, project.ID, userID, "second passkey")
 
 			params := api.ListUserPasskeysParams{
-				UserID: api.UserID(userID),
+				ProjectID: api.ProjectID(project.ID),
+				UserID:    api.UserID(userID),
 			}
 
 			resp, err := client.ListUserPasskeys(t.Context(), params)
@@ -1594,10 +1609,11 @@ func TestListPasskeys(t *testing.T) {
 		t.Run("empty passkeys", func(t *testing.T) {
 			t.Parallel()
 
-			_, user, client := dependencies(t)
+			project, user, client := dependencies(t)
 
 			params := api.ListUserPasskeysParams{
-				UserID: api.UserID(user.ID),
+				ProjectID: api.ProjectID(project.ID),
+				UserID:    api.UserID(user.ID),
 			}
 
 			resp, err := client.ListUserPasskeys(t.Context(), params)
@@ -1613,8 +1629,9 @@ func TestListPasskeys(t *testing.T) {
 	t.Run("a malformed page token is the caller's error", func(t *testing.T) {
 		t.Parallel()
 
-		_, user, client := dependencies(t)
+		project, user, client := dependencies(t)
 		resp, err := client.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{
+			ProjectID: api.ProjectID(project.ID),
 			UserID:    api.UserID(user.ID),
 			PageToken: api.NewOptPageToken("not-a-token"),
 		})
@@ -1634,7 +1651,8 @@ func TestListPasskeys(t *testing.T) {
 		harness.SetProjectSecretOnApiClient(t, client, project)
 
 		resp, err := client.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{
-			UserID: "user_does_not_exist",
+			ProjectID: api.ProjectID(project.ID),
+			UserID:    "user_does_not_exist",
 		})
 		require.NoError(t, err)
 		assert.IsType(t, &api.ListUserPasskeysNotFound{}, resp, helpers.MustMarshal(t, resp))
@@ -1750,7 +1768,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 		first := link(t, fixture.project.ID, google.ID, "google-subject", user.ID)
 		second := link(t, fixture.project.ID, github.ID, "github-subject", user.ID)
 
-		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: api.UserID(user.ID)})
+		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{ProjectID: api.ProjectID(fixture.project.ID), UserID: api.UserID(user.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksResponse{}, resp, helpers.MustMarshal(t, resp))
 		links := resp.(*api.ListUserIdentityLinksResponse).IdentityLinks
@@ -1773,8 +1791,9 @@ func TestListUserIdentityLinks(t *testing.T) {
 		link(t, fixture.project.ID, github.ID, "github-subject", user.ID)
 
 		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{
-			UserID: api.UserID(user.ID),
-			Limit:  api.NewOptLimit(1),
+			ProjectID: api.ProjectID(fixture.project.ID),
+			UserID:    api.UserID(user.ID),
+			Limit:     api.NewOptLimit(1),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksResponse{}, resp, helpers.MustMarshal(t, resp))
@@ -1783,6 +1802,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 		require.True(t, page.NextPageToken.IsSet())
 
 		resp, err = fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{
+			ProjectID: api.ProjectID(fixture.project.ID),
 			UserID:    api.UserID(user.ID),
 			Limit:     api.NewOptLimit(1),
 			PageToken: api.NewOptPageToken(page.NextPageToken.Value),
@@ -1799,7 +1819,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 		t.Parallel()
 
 		fixture, user := dependencies(t)
-		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: api.UserID(user.ID)})
+		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{ProjectID: api.ProjectID(fixture.project.ID), UserID: api.UserID(user.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksResponse{}, resp, helpers.MustMarshal(t, resp))
 		assert.Empty(t, resp.(*api.ListUserIdentityLinksResponse).IdentityLinks)
@@ -1809,7 +1829,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 		t.Parallel()
 
 		fixture := newIdpFixture(t)
-		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: "user_does_not_exist"})
+		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{ProjectID: api.ProjectID(fixture.project.ID), UserID: "user_does_not_exist"})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserIdentityLinksNotFound{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("user.not_found"), api.ErrorCode(resp.(*api.ListUserIdentityLinksNotFound).Type))
@@ -1820,6 +1840,7 @@ func TestListUserIdentityLinks(t *testing.T) {
 
 		fixture, user := dependencies(t)
 		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{
+			ProjectID: api.ProjectID(fixture.project.ID),
 			UserID:    api.UserID(user.ID),
 			PageToken: api.NewOptPageToken("not-a-token"),
 		})

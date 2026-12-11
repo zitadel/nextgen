@@ -1030,9 +1030,16 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				Security    []map[string][]string `json:"security"`
 				ReadOnly    bool                  `json:"x-zitadel-read-only"`
 				Self        bool                  `json:"x-zitadel-self"`
+				PlatformOf  string                `json:"x-zitadel-platform-of"`
 			}
 			if err := json.Unmarshal(raw, &op); err != nil {
 				return nil, fmt.Errorf("%s %s: %w", method, path, err)
+			}
+			// A /platform twin is never routed: the router puts its request
+			// on the platform project's path (platform_paths.go), and
+			// TestPlatformTwinsMirrorTheirProjectOperation checks it.
+			if op.PlatformOf != "" {
+				continue
 			}
 			if op.OperationID == "" {
 				return nil, fmt.Errorf("%s %s has no operationId", method, path)

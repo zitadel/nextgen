@@ -678,6 +678,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build api servers: %w", err)
 	}
+	// The platform answers at /platform, never at its project path.
+	apiServers.PlatformProjectID = cfg.Platform.ResolvedProjectID()
 
 	// The OAuth authorization server (ADR 081), behind oauth.enabled. A
 	// project's primary origins are its issuers, and the release deployed to
@@ -1588,7 +1590,9 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			MountPath:  mcp.Path,
 			// Marked as the endpoint's own, so a token issued for the
 			// endpoint is taken on these calls and on no other.
-			API: api.ThroughEndpoint(chain(servers.API)),
+			// The path's project goes into the context as the API's mount
+			// puts it there (api.PathProject).
+			API: api.ThroughEndpoint(chain(api.WithToolPathProjects(servers.API))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.

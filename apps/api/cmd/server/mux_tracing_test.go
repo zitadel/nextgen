@@ -87,7 +87,7 @@ func TestBuildHTTPMuxTracesTheAuditEventUnderTheServerSpan(t *testing.T) {
 			require.NoError(t, err)
 			handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
 
-			r := httptest.NewRequest(http.MethodPatch, "/api/v1/users/user_1", strings.NewReader(tt.body))
+			r := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/proj_1/users/user_1", strings.NewReader(tt.body))
 			r.Header.Set("Authorization", "Bearer secret")
 			r.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
@@ -150,8 +150,8 @@ func TestBuildHTTPMuxGivesEveryRequestOneServerSpan(t *testing.T) {
 		{name: "an operation under the prefix", method: http.MethodGet, path: "/api/v1/livez", wantStatus: http.StatusOK, wantName: "GetLive", wantRoute: "/livez"},
 		{name: "a probe at the root", method: http.MethodGet, path: "/livez", wantStatus: http.StatusOK, wantName: "GetLive", wantRoute: "/livez"},
 		{
-			name: "an operation at its root path", method: http.MethodGet, path: "/sessions/me", wantStatus: http.StatusUnauthorized,
-			wantName: "GetMySession", wantRoute: "/sessions/me", wantAttrs: []attribute.KeyValue{api.RootPathAttribute},
+			name: "an operation at its root path", method: http.MethodGet, path: "/projects/proj_1/sessions/me", wantStatus: http.StatusUnauthorized,
+			wantName: "GetMySession", wantRoute: "/projects/{project_id}/sessions/me", wantAttrs: []attribute.KeyValue{api.RootPathAttribute},
 		},
 		{name: "an operation that fails", method: http.MethodGet, path: "/api/v1/readyz", wantStatus: http.StatusInternalServerError, wantName: "GetReady", wantRoute: "/readyz"},
 		{name: "a path the API lacks", method: http.MethodGet, path: "/api/v1/no-such-page", wantStatus: http.StatusNotFound},

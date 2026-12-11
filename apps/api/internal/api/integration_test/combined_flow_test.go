@@ -63,7 +63,8 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 			"email": jx.Raw(`"` + newEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, flipResp, helpers.MustMarshal(t, flipResp))
@@ -82,7 +83,8 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 			"email": jx.Raw(`"` + newEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
@@ -98,7 +100,8 @@ func TestCombinedFlowLoginFlipToRegister(t *testing.T) {
 			"x-auth-methods#password": jx.Raw(`"` + newPass + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))

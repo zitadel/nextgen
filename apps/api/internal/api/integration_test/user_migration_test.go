@@ -80,7 +80,7 @@ func TestPatchUserMigration(t *testing.T) {
 		if len(attributes) > 0 {
 			body["attributes"] = attributes
 		}
-		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, body), api.UpdateUserParams{UserID: userID})
+		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, body), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: userID})
 		require.NoError(t, err)
 		return resp
 	}
@@ -90,7 +90,7 @@ func TestPatchUserMigration(t *testing.T) {
 	assertUser := func(t *testing.T, resp api.UpdateUserRes, userID api.UserID, wantSchema string, wantAttributes map[string]any) {
 		t.Helper()
 		require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
-		got, err := client.GetUser(t.Context(), api.GetUserParams{UserID: userID})
+		got, err := client.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: userID})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, got, helpers.MustMarshal(t, got))
 
@@ -119,7 +119,7 @@ func TestPatchUserMigration(t *testing.T) {
 			assert.True(t, strings.HasPrefix(field, "attributes"), "field %q is not an attribute", field)
 		}
 
-		got, err := client.GetUser(t.Context(), api.GetUserParams{UserID: userID})
+		got, err := client.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: userID})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, got, helpers.MustMarshal(t, got))
 		assert.Equal(t, wantSchema, got.(*api.User).Schema)
@@ -326,7 +326,7 @@ func TestPatchUserMigration(t *testing.T) {
 			"current_object_type": "migration-cross-type-from"
 		}`, string(invalid.UserInvalid.Details.Value["details"]))
 
-		got, err := client.GetUser(t.Context(), api.GetUserParams{UserID: userID})
+		got, err := client.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: userID})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, got, helpers.MustMarshal(t, got))
 		assert.Equal(t, from, got.(*api.User).Schema, "the user stays on its schema")
@@ -443,7 +443,7 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 			"color":     nil,
 		},
 	}))))
-	resp, err := f.client.UpdateUser(t.Context(), req, api.UpdateUserParams{UserID: api.UserID(userID)})
+	resp, err := f.client.UpdateUser(t.Context(), req, api.UpdateUserParams{ProjectID: api.ProjectID(f.project.ID), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.User{}, resp, helpers.MustMarshal(t, resp))
 
@@ -477,7 +477,7 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 		})
 		require.Contains(t, completedMethods(passworded), api.FactorMethodPassword)
 
-		handoff, err := f.client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
+		handoff, err := f.client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{ProjectID: api.ProjectID(f.project.ID), AttemptID: attemptID})
 		require.NoError(t, err)
 		require.IsType(t, &api.HandoffResponse{}, handoff, helpers.MustMarshal(t, handoff))
 	})
@@ -485,7 +485,7 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 	t.Run("signs in with the passkey", func(t *testing.T) {
 		flow := f.startFlow(t, nil)
 		issued, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), &api.FlowSubmitRequest{Action: "passkey"},
-			api.SubmitFlowStepParams{FlowID: flow.id, Origin: api.NewOptURI(*rpOrigin)})
+			api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flow.id, Origin: api.NewOptURI(*rpOrigin)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
 		issuedOK := issued.(*api.FlowResponseHeaders)
@@ -508,7 +508,7 @@ func TestPatchUserMigrationKeepsIdentity(t *testing.T) {
 				Method:      api.NewOptString("passkey"),
 				Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
 			}),
-		}, api.SubmitFlowStepParams{FlowID: flow.id})
+		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flow.id})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, verified, helpers.MustMarshal(t, verified))
 		assert.True(t, verified.(*api.FlowResponseHeaders).Response.HandoffToken.Set, "a passkey sign-in hands off")
@@ -595,7 +595,7 @@ func TestPatchUserDryRun(t *testing.T) {
 	}
 	read := func(t *testing.T, id api.UserID) *api.User {
 		t.Helper()
-		got, err := client.GetUser(t.Context(), api.GetUserParams{UserID: id})
+		got, err := client.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: id})
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, got, helpers.MustMarshal(t, got))
 		return got.(*api.User)
@@ -606,7 +606,7 @@ func TestPatchUserDryRun(t *testing.T) {
 			body = maps.Clone(body)
 			body["dry_run"] = true
 		}
-		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, body), api.UpdateUserParams{UserID: id})
+		resp, err := client.UpdateUser(t.Context(), patchUserRequest(t, body), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: id})
 		require.NoError(t, err)
 		return resp
 	}
@@ -711,9 +711,9 @@ func TestPatchUserDryRun(t *testing.T) {
 		body := map[string]any{"attributes": map[string]any{"email": "guarded2@example.com"}}
 		dryBody := maps.Clone(body)
 		dryBody["dry_run"] = true
-		dry, err := outsider.UpdateUser(t.Context(), patchUserRequest(t, dryBody), api.UpdateUserParams{UserID: id})
+		dry, err := outsider.UpdateUser(t.Context(), patchUserRequest(t, dryBody), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: id})
 		require.NoError(t, err)
-		real, err := outsider.UpdateUser(t.Context(), patchUserRequest(t, body), api.UpdateUserParams{UserID: id})
+		real, err := outsider.UpdateUser(t.Context(), patchUserRequest(t, body), api.UpdateUserParams{ProjectID: api.ProjectID(project.ID), UserID: id})
 		require.NoError(t, err)
 		_, allowed := dry.(*api.User)
 		assert.False(t, allowed, helpers.MustMarshal(t, dry))

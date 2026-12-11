@@ -68,7 +68,7 @@ func personOn(t *testing.T, seed func(testing.TB, string, string) *domain.AuthzA
 func TestAccessTokenOnTheAPI(t *testing.T) {
 	t.Parallel()
 	project, session := personOn(t, harness.SeedProjectAdmin)
-	queryUsers := "/users/query?project_id=" + project.ID
+	queryUsers := "/projects/" + project.ID + "/users/query"
 
 	t.Run("a scope the token has, on a project the person is granted", func(t *testing.T) {
 		t.Parallel()
@@ -80,7 +80,7 @@ func TestAccessTokenOnTheAPI(t *testing.T) {
 	t.Run("a scope the token lacks is refused, whatever the person may do", func(t *testing.T) {
 		t.Parallel()
 		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
-		status, body := bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		status, body := bearerCall(t, token, http.MethodPost, "/projects/"+project.ID+"/teams", `{"name":"`+helpers.RandString(8)+`"}`)
 		require.Equal(t, http.StatusForbidden, status, body)
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
 		assert.Contains(t, body, "team.write", "the answer names the scope to ask for")
@@ -110,8 +110,8 @@ func TestAccessTokenOnTheAPI(t *testing.T) {
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
-		status, body := bearerCall(t, token, http.MethodPost, "/users/query?project_id="+other.ID, `{}`)
-		cookieStatus, cookieBody := consoleCall(t, sessionCookieOf(t, session), http.MethodPost, "/users/query?project_id="+other.ID, `{}`)
+		status, body := bearerCall(t, token, http.MethodPost, "/projects/"+other.ID+"/users/query", `{}`)
+		cookieStatus, cookieBody := consoleCall(t, sessionCookieOf(t, session), http.MethodPost, "/projects/"+other.ID+"/users/query", `{}`)
 		assert.Equal(t, cookieStatus, status, "as the person's own session is answered")
 		assert.Equal(t, errorCode([]byte(cookieBody)), errorCode([]byte(body)))
 		assert.NotEqual(t, http.StatusOK, status, body)
@@ -121,7 +121,7 @@ func TestAccessTokenOnTheAPI(t *testing.T) {
 		t.Parallel()
 		viewed, viewer := personOn(t, harness.SeedProjectViewer)
 		token := harness.AccessToken(t, viewer, helpers.APIAudience, "team.write", "team.read")
-		status, body := bearerCall(t, token, http.MethodPost, "/teams?project_id="+viewed.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		status, body := bearerCall(t, token, http.MethodPost, "/projects/"+viewed.ID+"/teams", `{"name":"`+helpers.RandString(8)+`"}`)
 		require.Equal(t, http.StatusForbidden, status, body)
 		assert.NotEqual(t, "auth.scope_insufficient", errorCode([]byte(body)), "the scope is there; the grant is not")
 	})
@@ -154,7 +154,7 @@ func TestAccessTokenEndsWithItsSession(t *testing.T) {
 	t.Parallel()
 	project, session := personOn(t, harness.SeedProjectAdmin)
 	token := harness.AccessToken(t, session, helpers.APIAudience, "user.read")
-	path := "/users/query?project_id=" + project.ID
+	path := "/projects/" + project.ID + "/users/query"
 
 	status, body := bearerCall(t, token, http.MethodPost, path, `{}`)
 	require.Equal(t, http.StatusOK, status, body)
@@ -178,7 +178,7 @@ func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
 
 	for _, read := range []struct{ path, scope string }{
 		{"/users/me", "user.read"},
-		{"/users/me/projects", "project.read"},
+		{"/platform/me/projects", "project.read"},
 		{"/users/me/teams", "team.read"},
 		{"/users/me/schema", "schema.read"},
 		{"/users/me/passkeys", "user.read"},
@@ -230,7 +230,7 @@ func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(body), &me))
 		assert.Equal(t, *session.UserID, me.ID)
 
-		status, body = bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "project.read"), http.MethodGet, "/users/me/projects", "")
+		status, body = bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "project.read"), http.MethodGet, "/platform/me/projects", "")
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Contains(t, body, project.ID, "the project the person administers, not only their home project")
 	})
@@ -379,7 +379,7 @@ func TestAccessTokenThroughTheMCPEndpoint(t *testing.T) {
 func TestAccessTokenSearchesWithinItsScopes(t *testing.T) {
 	t.Parallel()
 	project, session := personOn(t, harness.SeedProjectAdmin)
-	search := "/search?project_id=" + project.ID
+	search := "/platform/search?project_id=" + project.ID
 	token := func(scopes ...string) string {
 		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
 	}
@@ -411,7 +411,7 @@ func TestAccessTokenWorksOnInvitationsWithTheGrantScopes(t *testing.T) {
 	t.Parallel()
 	project, session := personOn(t, harness.SeedProjectAdmin)
 	claimProject(t, project.ID)
-	invitations := "/invitations?project_id=" + project.ID
+	invitations := "/projects/" + project.ID + "/invitations"
 	const viewer = `{"type":"project_member","project_member":{"role":"viewer"}}`
 	token := func(scopes ...string) string {
 		return harness.AccessToken(t, session, helpers.APIAudience, scopes...)
@@ -535,7 +535,7 @@ func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
 		t.Helper()
 		return redeemGranted(t, requests, platform.ID, session, resource, scopes, nil)
 	}
-	queryUsers := "/users/query?project_id=" + project.ID
+	queryUsers := "/projects/" + project.ID + "/users/query"
 
 	t.Run("for the API", func(t *testing.T) {
 		t.Parallel()
@@ -543,7 +543,7 @@ func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
 		status, body := bearerCall(t, token, http.MethodPost, queryUsers, `{}`)
 		require.Equal(t, http.StatusOK, status, body)
 
-		status, body = bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+		status, body = bearerCall(t, token, http.MethodPost, "/projects/"+project.ID+"/teams", `{"name":"`+helpers.RandString(8)+`"}`)
 		require.Equal(t, http.StatusForbidden, status, body)
 		assert.Equal(t, "auth.scope_insufficient", errorCode([]byte(body)))
 	})
@@ -554,7 +554,7 @@ func TestTheTokenEndpointsTokenOnTheAPI(t *testing.T) {
 	t.Run("for the scopes the person granted", func(t *testing.T) {
 		t.Parallel()
 		createTeam := func(token string) (int, string) {
-			return bearerCall(t, token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+helpers.RandString(8)+`"}`)
+			return bearerCall(t, token, http.MethodPost, "/projects/"+project.ID+"/teams", `{"name":"`+helpers.RandString(8)+`"}`)
 		}
 		requested := []string{"user.read", "team.write"}
 

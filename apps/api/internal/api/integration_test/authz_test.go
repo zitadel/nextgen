@@ -570,12 +570,12 @@ func TestListAuthzTeamScopedOnlyPartialView(t *testing.T) {
 	require.True(t, expandedFlows[0].UserSchema.Set, "expand was requested, so the property must be present")
 	assert.True(t, expandedFlows[0].UserSchema.Null, "the caller cannot read the schema, so it embeds as null")
 
-	usersResp, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
+	usersResp, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.QueryUsersResponse{}, usersResp, helpers.MustMarshal(t, usersResp))
 	assert.Empty(t, usersResp.(*api.QueryUsersResponse).Users, "user RSI team_id is NULL so team-scoped lists are empty")
 
-	getUser, err := client.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(userIn)})
+	getUser, err := client.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(userIn)})
 	require.NoError(t, err)
 	assertAuthzError(t, getUser, "user.not_found")
 }
@@ -624,11 +624,11 @@ func TestGetAuthzTeamScopedOnlyAllow(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	got, err := client.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(team.ID)})
+	got, err := client.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(project.ID), TeamID: api.TeamID(team.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.TeamResponse{}, got, helpers.MustMarshal(t, got))
 
-	denied, err := client.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(other.ID)})
+	denied, err := client.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(project.ID), TeamID: api.TeamID(other.ID)})
 	require.NoError(t, err)
 	assertAuthzError(t, denied, "team.team_not_found")
 

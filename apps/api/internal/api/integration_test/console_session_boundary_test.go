@@ -108,15 +108,15 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 		// Project-scoped: a foreign project vs a project that does not exist.
 		{"get project", http.MethodGet, "/projects/" + proj, "/projects/" + noProj, "", 0},
 		{"patch project", http.MethodPatch, "/projects/" + proj, "/projects/" + noProj, `{"name":"x"}`, 0},
-		{"query users", http.MethodPost, "/users/query?project_id=" + proj, "/users/query?project_id=" + noProj, `{}`, 0},
-		{"create user", http.MethodPost, "/users?project_id=" + proj, "/users?project_id=" + noProj, userBody, http.StatusBadRequest},
-		{"query teams", http.MethodPost, "/teams/query?project_id=" + proj, "/teams/query?project_id=" + noProj, `{}`, 0},
-		{"create team", http.MethodPost, "/teams?project_id=" + proj, "/teams?project_id=" + noProj, `{"name":"x"}`, 0},
-		{"list schemas", http.MethodGet, "/schemas?project_id=" + proj, "/schemas?project_id=" + noProj, "", 0},
-		{"list flow definitions", http.MethodGet, "/flow_definitions?project_id=" + proj, "/flow_definitions?project_id=" + noProj, "", 0},
-		{"list branding", http.MethodGet, "/branding?project_id=" + proj, "/branding?project_id=" + noProj, "", 0},
-		{"query role assignments", http.MethodPost, "/role_assignments/query?project_id=" + proj, "/role_assignments/query?project_id=" + noProj, `{}`, 0},
-		{"create role assignment", http.MethodPost, "/role_assignments?project_id=" + proj, "/role_assignments?project_id=" + noProj, grantBody, 0},
+		{"query users", http.MethodPost, "/projects/" + proj + "/users/query", "/projects/" + noProj + "/users/query", `{}`, 0},
+		{"create user", http.MethodPost, "/projects/" + proj + "/users", "/projects/" + noProj + "/users", userBody, http.StatusBadRequest},
+		{"query teams", http.MethodPost, "/projects/" + proj + "/teams/query", "/projects/" + noProj + "/teams/query", `{}`, 0},
+		{"create team", http.MethodPost, "/projects/" + proj + "/teams", "/projects/" + noProj + "/teams", `{"name":"x"}`, 0},
+		{"list schemas", http.MethodGet, "/projects/" + proj + "/schemas", "/projects/" + noProj + "/schemas", "", 0},
+		{"list flow definitions", http.MethodGet, "/projects/" + proj + "/flow_definitions", "/projects/" + noProj + "/flow_definitions", "", 0},
+		{"list branding", http.MethodGet, "/projects/" + proj + "/branding", "/projects/" + noProj + "/branding", "", 0},
+		{"query role assignments", http.MethodPost, "/projects/" + proj + "/role_assignments/query", "/projects/" + noProj + "/role_assignments/query", `{}`, 0},
+		{"create role assignment", http.MethodPost, "/projects/" + proj + "/role_assignments", "/projects/" + noProj + "/role_assignments", grantBody, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -165,15 +165,15 @@ func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 		path   string
 		body   string
 	}{
-		{"create user", http.MethodPost, "/users?project_id=" + proj, helpers.MustMarshal(t, map[string]any{
+		{"create user", http.MethodPost, "/projects/" + proj + "/users", helpers.MustMarshal(t, map[string]any{
 			"schema":     test_data.UserSchemaURL,
 			"attributes": map[string]any{"email": "foothold-" + viewerID + "@example.com", "password": "my-strong-password"},
 		})},
 		{"delete user", http.MethodDelete, "/users/" + otherUserID, ""},
 		{"update team", http.MethodPatch, "/teams/" + otherTeamID, `{"name":"x"}`},
-		{"create team", http.MethodPost, "/teams?project_id=" + proj, `{"name":"x"}`},
+		{"create team", http.MethodPost, "/projects/" + proj + "/teams", `{"name":"x"}`},
 		{"patch project", http.MethodPatch, "/projects/" + proj, `{"name":"x"}`},
-		{"create role assignment", http.MethodPost, "/role_assignments?project_id=" + proj, `{"principal_type":"user","principal_id":"` + otherUserID + `","role":"editor"}`},
+		{"create role assignment", http.MethodPost, "/projects/" + proj + "/role_assignments", `{"principal_type":"user","principal_id":"` + otherUserID + `","role":"editor"}`},
 		{"delete role assignment", http.MethodDelete, "/role_assignments/" + grant.ID + "?project_id=" + proj, ""},
 	}
 	for _, tc := range tests {

@@ -64,7 +64,7 @@ func TestQueryTeamsSessionAuthorization(t *testing.T) {
 		})
 		assert.Equal(t, []string{foreignTeam.ID}, listTeams(t, &api.QueryTeamsRequest{},
 			api.QueryTeamsParams{ProjectID: api.ProjectID(foreign.ID)}))
-		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{}))
+		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: api.ProjectID(foreign.ID)}))
 	})
 
 	t.Run("a resource grant exposes only the granted team until revoked", func(t *testing.T) {
@@ -136,7 +136,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 	})
 
 	t.Run("getTeam returns the claimer's team", func(t *testing.T) {
-		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(claimerTeamID)})
+		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(console.ID), TeamID: api.TeamID(claimerTeamID)})
 		require.NoError(t, err)
 		got, ok := resp.(*api.TeamResponse)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -157,7 +157,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 			return team.ID == claimerTeamID
 		}))
 
-		getResp, err := secret.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(claimerTeamID)})
+		getResp, err := secret.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(console.ID), TeamID: api.TeamID(claimerTeamID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.TeamResponse{}, getResp, helpers.MustMarshal(t, getResp))
 	})
@@ -167,7 +167,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 	// That pins the spec half -- adding sessionCookie to its security block
 	// breaks it.
 	t.Run("team delete does not offer the session scheme", func(t *testing.T) {
-		_, err := session.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(claimerTeamID)})
+		_, err := session.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: api.ProjectID(console.ID), TeamID: api.TeamID(claimerTeamID)})
 		require.Error(t, err, "deactivateTeam must not accept the session cookie")
 	})
 
@@ -223,7 +223,7 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	// status and code, because "not a TeamResponse" is also true of a 500.
 	// getTeam declares no 403 in its spec, so it arrives as its default error.
 	t.Run("cannot read its own team without a grant", func(t *testing.T) {
-		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(strangerTeamID)})
+		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(console.ID), TeamID: api.TeamID(strangerTeamID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
 		denied := resp.(*api.GetTeamForbidden)
@@ -231,7 +231,7 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	})
 
 	t.Run("cannot read a team in a project it has no foothold in", func(t *testing.T) {
-		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{TeamID: api.TeamID(foreignTeamID)})
+		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(console.ID), TeamID: api.TeamID(foreignTeamID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.GetTeamNotFound{}, resp, helpers.MustMarshal(t, resp))
 	})

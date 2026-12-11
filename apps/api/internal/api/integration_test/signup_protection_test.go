@@ -57,7 +57,7 @@ func TestSignupProofRequiredAndCompletedCookieRejected(t *testing.T) {
 	require.False(t, gate.Challenge.IsSet(), "Submit announces the gate; GET issues the puzzle")
 	cookie := mustExtractZflow(t, step.SetCookie)
 	req := &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)})}
-	params := api.SubmitFlowStepParams{FlowID: start.Response.ID}
+	params := api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: start.Response.ID}
 	withCookie := helpers.WithFlowCookie(t.Context(), cookie)
 	missing, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)

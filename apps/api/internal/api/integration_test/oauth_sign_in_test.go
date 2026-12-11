@@ -250,13 +250,13 @@ func (f signInFixture) authorize(t *testing.T, clientID string, set url.Values) 
 func (f signInFixture) startFromTheClient(t *testing.T, clientID string, set url.Values, page map[string]any, cookies ...*http.Cookie) (*http.Response, flowAnswer) {
 	t.Helper()
 	handle, binding := f.authorize(t, clientID, set)
-	sent := map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": handle}
+	sent := map[string]any{"purpose": "login", "auth_request_id": handle}
 	for k, v := range page {
 		sent[k] = v
 	}
 	body, err := json.Marshal(sent)
 	require.NoError(t, err)
-	resp, raw := browser(t, http.MethodPost, "/api/v1/flows", body, append([]*http.Cookie{binding}, cookies...)...)
+	resp, raw := browser(t, http.MethodPost, "/api/v1/projects/"+f.project.ID+"/flows", body, append([]*http.Cookie{binding}, cookies...)...)
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
 	var flow flowAnswer
 	require.NoError(t, json.Unmarshal(raw, &flow))
@@ -313,9 +313,9 @@ func authRequestFor(t *testing.T, f signInFixture, clientID string) (*domain.Aut
 // startSignIn opens a login flow for the request from origin, with cookie.
 func startSignIn(t *testing.T, f signInFixture, requestID, origin string, cookie *http.Cookie) (*http.Response, []byte) {
 	t.Helper()
-	body, err := json.Marshal(map[string]string{"project_id": f.project.ID, "purpose": "login", "auth_request_id": requestID})
+	body, err := json.Marshal(map[string]string{"purpose": "login", "auth_request_id": requestID})
 	require.NoError(t, err)
-	return postFlow(t, "/flows", body, origin, cookie)
+	return postFlow(t, "/projects/"+f.project.ID+"/flows", body, origin, cookie)
 }
 
 // signedIn is a flow after its last submission: the answer, and the cookie
@@ -323,6 +323,8 @@ func startSignIn(t *testing.T, f signInFixture, requestID, origin string, cookie
 type signedIn struct {
 	flowAnswer
 	cookie *http.Cookie
+	// project is the project the flow runs in, which its path names.
+	project string
 }
 
 // submit sends action to the flow and returns what it answers.
@@ -334,7 +336,7 @@ func (s signedIn) submit(t *testing.T, action string, fields map[string]any) (*h
 	}
 	body, err := json.Marshal(submission)
 	require.NoError(t, err)
-	return postFlow(t, "/flows/"+s.ID+"/submit", body, signInIssuerOrigin, s.cookie)
+	return postFlow(t, "/projects/"+s.project+"/flows/"+s.ID+"/submit", body, signInIssuerOrigin, s.cookie)
 }
 
 // next is submit for a step the flow takes.
@@ -342,7 +344,7 @@ func (s signedIn) next(t *testing.T, action string, fields map[string]any) signe
 	t.Helper()
 	resp, raw := s.submit(t, action, fields)
 	require.Equal(t, http.StatusOK, resp.StatusCode, string(raw))
-	next := signedIn{cookie: s.cookie}
+	next := signedIn{cookie: s.cookie, project: s.project}
 	require.NoError(t, json.Unmarshal(raw, &next.flowAnswer))
 	// A terminal step clears the cookie; any other one replaces it.
 	if next.Step.Complete == "" {
@@ -357,7 +359,7 @@ func signIn(t *testing.T, f signInFixture, request *domain.AuthRequest, cookie *
 	t.Helper()
 	resp, opened := startSignIn(t, f, request.ID, signInIssuerOrigin, cookie)
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(opened))
-	flow := signedIn{cookie: flowCookieFrom(t, resp)}
+	flow := signedIn{cookie: flowCookieFrom(t, resp), project: f.project.ID}
 	require.NoError(t, json.Unmarshal(opened, &flow.flowAnswer))
 	require.Equal(t, "identifier", flow.Step.Name)
 	// Every response names the client the person signs in to (ADR 081 §8.6).
@@ -506,7 +508,7 @@ func TestSignInAsksForConsent(t *testing.T) {
 		requireConsent(t, asked.flowAnswer)
 
 		// A reload shows the step again.
-		reload, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/flows/"+asked.ID, nil)
+		reload, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/projects/"+f.project.ID+"/flows/"+asked.ID, nil)
 		require.NoError(t, err)
 		reload.Header.Set("Origin", signInIssuerOrigin)
 		reload.AddCookie(asked.cookie)
@@ -638,7 +640,7 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 		t.Helper()
 		raw, err := json.Marshal(body)
 		require.NoError(t, err)
-		resp, answered := browser(t, http.MethodPost, "/api/v1"+path, raw, cookies...)
+		resp, answered := browser(t, http.MethodPost, "/api/v1/projects/"+f.project.ID+path, raw, cookies...)
 		require.Contains(t, []int{http.StatusOK, http.StatusCreated}, resp.StatusCode, string(answered))
 		var answer flowAnswer
 		require.NoError(t, json.Unmarshal(answered, &answer))
@@ -651,7 +653,7 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 	consent := func(t *testing.T) (flowAnswer, *http.Cookie) {
 		t.Helper()
 		handle, binding := f.authorize(t, signInPartnerClient, answersEveryRun)
-		flow, cookie := step(t, "/flows", map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": handle}, binding)
+		flow, cookie := step(t, "/flows", map[string]any{"purpose": "login", "auth_request_id": handle}, binding)
 		require.Equal(t, "identifier", flow.Step.Name)
 		submit := "/flows/" + flow.ID + "/submit"
 		flow, cookie = step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"email": f.email}}, cookie)
@@ -746,10 +748,10 @@ func TestOAuthSignInFromTheAuthorizationEndpointToAToken(t *testing.T) {
 		t.Parallel()
 		handle, _ := f.authorize(t, signInPartnerClient, answersEveryRun)
 		_, other := f.authorize(t, signInPartnerClient, answersEveryRun)
-		raw, err := json.Marshal(map[string]any{"project_id": f.project.ID, "purpose": "login", "auth_request_id": handle})
+		raw, err := json.Marshal(map[string]any{"purpose": "login", "auth_request_id": handle})
 		require.NoError(t, err)
 		// It holds a binding cookie, of its own request.
-		resp, body := browser(t, http.MethodPost, "/api/v1/flows", raw, other)
+		resp, body := browser(t, http.MethodPost, "/api/v1/projects/"+f.project.ID+"/flows", raw, other)
 		require.Equal(t, http.StatusBadRequest, resp.StatusCode, string(body))
 		assert.Equal(t, domain.ErrFlowAuthRequestInvalid().Code, errorCode(body))
 	})
@@ -778,7 +780,7 @@ func TestOAuthSignInAsTheRequestAsks(t *testing.T) {
 		t.Parallel()
 		resp, flow := f.startFromTheClient(t, signInOwnClient, url.Values{"prompt": {"consent"}}, nil)
 		require.Equal(t, "identifier", flow.Step.Name)
-		in := signedIn{flowAnswer: flow, cookie: flowCookieFrom(t, resp)}
+		in := signedIn{flowAnswer: flow, cookie: flowCookieFrom(t, resp), project: f.project.ID}
 		in = in.next(t, "submit", map[string]any{"email": f.email})
 		require.Equal(t, "password", in.Step.Name)
 		in = in.next(t, "submit", map[string]any{"x-auth-methods#password": f.password})
@@ -861,9 +863,9 @@ func TestOAuthSignInFromALiveSession(t *testing.T) {
 	})
 	t.Run("a page's hint too long for the flow's cookie is refused", func(t *testing.T) {
 		t.Parallel()
-		body, err := json.Marshal(map[string]any{"project_id": f.project.ID, "purpose": "login", "hint": map[string]any{"login_name": strings.Repeat("a", 255)}})
+		body, err := json.Marshal(map[string]any{"purpose": "login", "hint": map[string]any{"login_name": strings.Repeat("a", 255)}})
 		require.NoError(t, err)
-		resp, raw := browser(t, http.MethodPost, "/api/v1/flows", body)
+		resp, raw := browser(t, http.MethodPost, "/api/v1/projects/"+f.project.ID+"/flows", body)
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, string(raw))
 		assert.Empty(t, resp.Header.Values("Set-Cookie"))
 	})

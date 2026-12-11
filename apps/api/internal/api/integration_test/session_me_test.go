@@ -90,7 +90,7 @@ func TestGetMySession_Identity(t *testing.T) {
 	exchangeBody, err := json.Marshal(map[string]string{"handoff_token": plainToken})
 	require.NoError(t, err)
 	exchangeReq, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/sessions/exchange?project_id="+project.ID, bytes.NewReader(exchangeBody))
+		harness.APIBaseURL(t)+"/projects/"+project.ID+"/sessions/exchange", bytes.NewReader(exchangeBody))
 	require.NoError(t, err)
 	exchangeReq.Header.Set("Content-Type", "application/json")
 
@@ -173,7 +173,7 @@ func TestGetMySession_ExpiredSessionIsSignedOut(t *testing.T) {
 	})
 	require.NoError(t, err)
 	exchangeReq, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/sessions/exchange?project_id="+project.ID, bytes.NewReader(exchangeBody))
+		harness.APIBaseURL(t)+"/projects/"+project.ID+"/sessions/exchange", bytes.NewReader(exchangeBody))
 	require.NoError(t, err)
 	exchangeReq.Header.Set("Content-Type", "application/json")
 	exchangeReq.Header.Set("Authorization", "Bearer "+projectSecret)
@@ -246,7 +246,7 @@ func TestMySession_HoldsTheSessionToTheNamedProject(t *testing.T) {
 	exchangeBody, err := json.Marshal(map[string]string{"handoff_token": plainToken})
 	require.NoError(t, err)
 	exchangeReq, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/sessions/exchange?project_id="+project.ID, bytes.NewReader(exchangeBody))
+		harness.APIBaseURL(t)+"/projects/"+project.ID+"/sessions/exchange", bytes.NewReader(exchangeBody))
 	require.NoError(t, err)
 	exchangeReq.Header.Set("Content-Type", "application/json")
 	exchangeReq.Header.Set("Authorization", "Bearer "+projectSecret)

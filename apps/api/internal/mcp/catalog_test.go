@@ -21,8 +21,10 @@ import (
 const (
 	// readListBudget is the most the list a default consent yields may
 	// weigh, in bytes of JSON: a person's token with every scope that reads,
-	// which is what the consent screen starts with ticked.
-	readListBudget = 80_000
+	// which is what the consent screen starts with ticked. Raised from 80,000
+	// when every project operation moved under /projects/{project_id}: each
+	// tool's description names the longer path.
+	readListBudget = 84_000
 )
 
 func embeddedCatalog(t *testing.T) *catalog {
@@ -486,7 +488,7 @@ func TestToolDescriptionCarriesTheAgentNote(t *testing.T) {
 	require.NotEmpty(t, op.agentNote)
 	assert.NotContains(t, op.agentNote, "\n")
 	description := tool(op, nil).Description
-	assert.True(t, strings.HasPrefix(description, op.does()+" API: POST /search. "+op.agentNote), description)
+	assert.True(t, strings.HasPrefix(description, op.does()+" API: POST /platform/search. "+op.agentNote), description)
 }
 
 // An operation that answers with a credential is a tool like any other, and

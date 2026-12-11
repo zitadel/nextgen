@@ -88,7 +88,7 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		require.NoError(t, err)
 		h.SetProjectSecretOnApiClient(t, secret, platform)
 		reset, err := secret.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
-			api.SetUserPasswordParams{UserID: api.UserID(rootID)})
+			api.SetUserPasswordParams{ProjectID: api.ProjectID(domain.PlatformProjectID), UserID: api.UserID(rootID)})
 		require.NoError(t, err)
 		answered, ok := reset.(*api.SetUserPasswordForbidden)
 		require.True(t, ok, helpers.MustMarshal(t, reset))

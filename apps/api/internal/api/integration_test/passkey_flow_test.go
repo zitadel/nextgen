@@ -177,8 +177,9 @@ func TestPasskeyFlowLogin(t *testing.T) {
 	issueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
-		Origin: api.NewOptURI(*rpOriginURL),
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
+		Origin:    api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, issueResp, helpers.MustMarshal(t, issueResp))
@@ -212,7 +213,8 @@ func TestPasskeyFlowLogin(t *testing.T) {
 			},
 		),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, verifyResp, helpers.MustMarshal(t, verifyResp))

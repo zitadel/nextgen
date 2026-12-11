@@ -112,7 +112,7 @@ func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.F
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + email + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: created.Response.ID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: created.Response.ID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	return created.Response.ID, resp.(*api.FlowResponseHeaders)

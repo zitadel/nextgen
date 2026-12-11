@@ -96,7 +96,8 @@ func TestPasswordLoginFlow(t *testing.T) {
 			"email": jx.Raw(`"` + userEmail + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
@@ -111,7 +112,8 @@ func TestPasswordLoginFlow(t *testing.T) {
 			"x-auth-methods#password": jx.Raw(`"` + userPass + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, pwResp, helpers.MustMarshal(t, pwResp))
@@ -216,7 +218,8 @@ func TestPasswordLoginFlow_UnknownEmail(t *testing.T) {
 			"email": jx.Raw(`"ghost-pwlogin@example.com"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
@@ -273,7 +276,8 @@ func TestPasswordRegisterFlow(t *testing.T) {
 			"x-auth-methods#password": jx.Raw(`"` + newPass + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
@@ -340,7 +344,8 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 			"x-auth-methods#password": jx.Raw(`"` + strings.Repeat("a", domain.MaxPasswordLength+1) + `"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.SubmitFlowStepBadRequestHeaders{}, submitResp, helpers.MustMarshal(t, submitResp))
@@ -361,7 +366,8 @@ func TestPasswordRegisterFlow_PasswordOverTheCap(t *testing.T) {
 			"x-auth-methods#password": jx.Raw(`"some-strong-password"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, retryResp, helpers.MustMarshal(t, retryResp))
@@ -422,7 +428,8 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 			"x-auth-methods#password": jx.Raw(`"some-strong-password"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	// Without a user_already_exists transition the engine surfaces the error
@@ -447,7 +454,8 @@ func TestPasswordRegisterFlow_DuplicateEmail(t *testing.T) {
 			"x-auth-methods#password": jx.Raw(`"some-strong-password"`),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, retryResp, helpers.MustMarshal(t, retryResp))

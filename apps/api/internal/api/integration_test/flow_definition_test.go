@@ -459,6 +459,7 @@ func TestGetFlowDefinition(t *testing.T) {
 		{
 			name: "get flow definition by id succeeds",
 			req: api.GetFlowDefinitionParams{
+				ProjectID:        api.ProjectID(project.ID),
 				FlowDefinitionID: flowDef.ID,
 			},
 			wantResp: flowDef,
@@ -466,6 +467,7 @@ func TestGetFlowDefinition(t *testing.T) {
 		{
 			name: "create response matches get for empty collections",
 			req: api.GetFlowDefinitionParams{
+				ProjectID:        api.ProjectID(project.ID),
 				FlowDefinitionID: emptyCollectionsDef.ID,
 			},
 			wantResp: emptyCollectionsDef,
@@ -473,6 +475,7 @@ func TestGetFlowDefinition(t *testing.T) {
 		{
 			name: "non-existing flow definition",
 			req: api.GetFlowDefinitionParams{
+				ProjectID:        api.ProjectID(project.ID),
 				FlowDefinitionID: "non-existing-id",
 			},
 			wantResp: &api.GetFlowDefinitionNotFound{
@@ -561,13 +564,14 @@ func TestListFlowDefinitionsPagination(t *testing.T) {
 
 		// A request that omits limit must bound its page at the server default
 		// instead of returning every flow definition in the project.
-		first := listFlowDefinitions(t, api.ListFlowDefinitionsParams{})
+		first := listFlowDefinitions(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID)})
 		require.Len(t, first.FlowDefinitions, defaultFlowDefinitionPageSize)
 		firstToken, ok := first.NextPageToken.Get()
 		require.True(t, ok, "a full page carries a cursor")
 
 		// The remainder is shorter than a page, so it closes the walk.
 		rest := listFlowDefinitions(t, api.ListFlowDefinitionsParams{
+			ProjectID: api.ProjectID(project.ID),
 			PageToken: api.NewOptPageToken(firstToken),
 		})
 		require.Len(t, rest.FlowDefinitions, totalFlowDefinitions-defaultFlowDefinitionPageSize)
@@ -585,6 +589,7 @@ func TestListFlowDefinitionsPagination(t *testing.T) {
 		for range totalFlowDefinitions {
 			// iterate over all pages (with size one)
 			page := listFlowDefinitions(t, api.ListFlowDefinitionsParams{
+				ProjectID: api.ProjectID(project.ID),
 				Limit:     api.NewOptLimit(1),
 				PageToken: pageToken,
 			})
@@ -671,10 +676,11 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 	latestParam := api.NewOptListFlowDefinitionsRevisions(api.ListFlowDefinitionsRevisionsLatest)
 
 	t.Run("all is the default and keeps every revision", func(t *testing.T) {
-		got := ids(list(t, api.ListFlowDefinitionsParams{Name: api.NewOptString("revisions-login")}))
+		got := ids(list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Name: api.NewOptString("revisions-login")}))
 		assert.Equal(t, []string{loginV2, loginV1}, got, "newest first")
 
 		explicit := ids(list(t, api.ListFlowDefinitionsParams{
+			ProjectID: api.ProjectID(project.ID),
 			Name:      api.NewOptString("revisions-login"),
 			Revisions: api.NewOptListFlowDefinitionsRevisions(api.ListFlowDefinitionsRevisionsAll),
 		}))
@@ -682,7 +688,7 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 	})
 
 	t.Run("latest keeps one revision per name", func(t *testing.T) {
-		got := ids(list(t, api.ListFlowDefinitionsParams{Revisions: latestParam}))
+		got := ids(list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Revisions: latestParam}))
 		assert.Contains(t, got, loginV2)
 		assert.Contains(t, got, registerV1)
 		assert.NotContains(t, got, loginV1, "a superseded revision is not current")
@@ -690,6 +696,7 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 
 	t.Run("latest narrows to one row when a name is given", func(t *testing.T) {
 		got := ids(list(t, api.ListFlowDefinitionsParams{
+			ProjectID: api.ProjectID(project.ID),
 			Name:      api.NewOptString("revisions-login"),
 			Revisions: latestParam,
 		}))
@@ -702,6 +709,7 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 		for pages := 0; ; pages++ {
 			require.Less(t, pages, 20, "paging did not terminate")
 			page := list(t, api.ListFlowDefinitionsParams{
+				ProjectID: api.ProjectID(project.ID),
 				Revisions: latestParam,
 				Limit:     api.NewOptLimit(1),
 				PageToken: pageToken,
@@ -721,7 +729,7 @@ func TestListFlowDefinitionsRevisions(t *testing.T) {
 	// Both modes sort by the same columns, so the keyset predicate alone cannot
 	// tell that the row set underneath it changed. The token carries the mode.
 	t.Run("a token from the other mode is rejected", func(t *testing.T) {
-		first := list(t, api.ListFlowDefinitionsParams{Limit: api.NewOptLimit(1)})
+		first := list(t, api.ListFlowDefinitionsParams{ProjectID: api.ProjectID(project.ID), Limit: api.NewOptLimit(1)})
 		token, ok := first.NextPageToken.Get()
 		require.True(t, ok, "a full page carries a cursor")
 
@@ -991,7 +999,7 @@ func TestListFlowDefinitionsExpandUserSchema(t *testing.T) {
 	require.IsType(t, &api.FlowDefinitionResponse{}, created, helpers.MustMarshal(t, created))
 	flowID := created.(*api.FlowDefinitionResponse).ID
 
-	schemaRes, err := client.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: schemaURI})
+	schemaRes, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(project.ID), SchemaID: schemaURI})
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, schemaRes, helpers.MustMarshal(t, schemaRes))
 	wantSchema := *schemaRes.(*api.Schema)

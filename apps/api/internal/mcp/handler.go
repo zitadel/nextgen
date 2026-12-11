@@ -839,7 +839,7 @@ func callOf(req *sdk.CallToolRequest, outer *http.Request, confirmed bool) Call 
 // operation says.
 func (op operation) defaultsProject(args map[string]json.RawMessage) bool {
 	for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
-		if param.name != projectArgument {
+		if param.name != projectArgument || param.credentials {
 			continue
 		}
 		if !param.required && (param.own || op.answers.kind != answersPage) {
@@ -901,6 +901,10 @@ func (op operation) request(ctx context.Context, prefix string, args map[string]
 	known := map[string]bool{}
 	path := op.path
 	for _, param := range op.pathParams {
+		if param.credentials {
+			path = strings.ReplaceAll(path, "{"+param.name+"}", url.PathEscape(from.credential.ProjectID))
+			continue
+		}
 		known[param.name] = true
 		value, err := scalar(args[param.name])
 		if err != nil {

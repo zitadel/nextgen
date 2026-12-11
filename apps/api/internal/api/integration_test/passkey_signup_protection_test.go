@@ -67,7 +67,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 	issued, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, start.SetCookie)), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"email": jx.Raw(`"passkey-signup@example.com"`)}),
-	}, api.SubmitFlowStepParams{FlowID: flowID, Origin: api.NewOptURI(*origin)})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID, Origin: api.NewOptURI(*origin)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
 	ceremony := issued.(*api.FlowResponseHeaders)
@@ -94,7 +94,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(attestation),
 		}),
 	}
-	params := api.SubmitFlowStepParams{FlowID: flowID}
+	params := api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID}
 	withCookie := helpers.WithFlowCookie(t.Context(), cookie)
 
 	missing, err := client.SubmitFlowStep(withCookie, req, params)
@@ -125,7 +125,7 @@ func TestPasskeySignupRequiresTheSignupProof(t *testing.T) {
 	taken, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, restart.SetCookie)), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"email": jx.Raw(`"passkey-signup@example.com"`)}),
-	}, api.SubmitFlowStepParams{FlowID: restart.Response.ID, Origin: api.NewOptURI(*origin)})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: restart.Response.ID, Origin: api.NewOptURI(*origin)})
 	require.NoError(t, err)
 	refused := badRequestStep(t, taken).Step
 	require.Equal(t, "register", refused.Name)
@@ -171,7 +171,7 @@ func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 	email := api.FlowSubmitRequestFields{"email": jx.Raw(`"passkey-fallback@example.com"`)}
 
 	issued, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, start.SetCookie)), &api.FlowSubmitRequest{Action: "passkey_register", Fields: api.NewOptFlowSubmitRequestFields(email)},
-		api.SubmitFlowStepParams{FlowID: flowID, Origin: api.NewOptURI(*origin)})
+		api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID, Origin: api.NewOptURI(*origin)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
 	ceremony := issued.(*api.FlowResponseHeaders)
@@ -181,7 +181,7 @@ func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 	proofs := currentSignupProofs(t, client, flowID, cookie)
 	require.True(t, proofs.IsSet(), "the ceremony step serves the puzzle")
 	fallback, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), cookie), &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(email), GateProofs: proofs},
-		api.SubmitFlowStepParams{FlowID: flowID})
+		api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, fallback, helpers.MustMarshal(t, fallback))
 	password := fallback.(*api.FlowResponseHeaders)
@@ -193,7 +193,7 @@ func TestPasskeySignupFallsBackToAPasswordWithTheSignupProof(t *testing.T) {
 		Action:     "submit",
 		Fields:     api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)}),
 		GateProofs: proofs,
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, done, helpers.MustMarshal(t, done))
 	require.True(t, done.(*api.FlowResponseHeaders).Response.Step.Complete.Set, helpers.MustMarshal(t, done))

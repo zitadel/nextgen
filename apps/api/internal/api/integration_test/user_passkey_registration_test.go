@@ -189,6 +189,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		resp, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
+			ProjectID:      api.ProjectID(projectID),
 			UserID:         api.UserID(otherID),
 			RegistrationID: begun.RegistrationID,
 		})
@@ -207,6 +208,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 
 		// The internal ceremony attempt can neither be read as an attempt...
 		got, err := client.GetAuthAttempt(t.Context(), api.GetAuthAttemptParams{
+			ProjectID: api.ProjectID(projectID),
 			AttemptID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
@@ -215,6 +217,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 
 		// ...nor be handed off toward a session.
 		handedOff, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{
+			ProjectID: api.ProjectID(projectID),
 			AttemptID: api.AttemptID(begun.RegistrationID),
 		})
 		require.NoError(t, err)
@@ -232,6 +235,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 			})},
 		} {
 			issued, err := client.CreateAuthAttemptChallenge(t.Context(), req, api.CreateAuthAttemptChallengeParams{
+				ProjectID: api.ProjectID(projectID),
 				AttemptID: api.AttemptID(begun.RegistrationID),
 			})
 			require.NoError(t, err)
@@ -243,6 +247,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		verified, err := client.VerifyAuthAttemptChallenge(t.Context(), &api.VerifyChallengeRequest{
 			OneOf: api.NewPasswordProofVerifyChallengeRequestSum(api.PasswordProof{Password: "irrelevant"}),
 		}, api.VerifyAuthAttemptChallengeParams{
+			ProjectID:   api.ProjectID(projectID),
 			AttemptID:   api.AttemptID(begun.RegistrationID),
 			ChallengeID: api.ChallengeID("ch_" + helpers.RandString(16)),
 		})
@@ -259,6 +264,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		finished, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
+			ProjectID:      api.ProjectID(projectID),
 			UserID:         api.UserID(userID),
 			RegistrationID: begun.RegistrationID,
 		})
@@ -268,12 +274,13 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 
 	t.Run("consumed_ceremony_cannot_be_finished_again", func(t *testing.T) {
 		t.Parallel()
-		_, userID, client := seedMgmtPasskeyUser(t)
+		projectID, userID, client := seedMgmtPasskeyUser(t)
 
 		begun := beginMgmtRegistration(t, client, userID)
 		first, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
+			ProjectID:      api.ProjectID(projectID),
 			UserID:         api.UserID(userID),
 			RegistrationID: begun.RegistrationID,
 		})
@@ -283,6 +290,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		second, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
 			Attestation: attestMgmtRegistration(t, begun.Options),
 		}, api.CompleteUserPasskeyRegistrationParams{
+			ProjectID:      api.ProjectID(projectID),
 			UserID:         api.UserID(userID),
 			RegistrationID: begun.RegistrationID,
 		})

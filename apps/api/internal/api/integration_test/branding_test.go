@@ -50,6 +50,7 @@ func TestBranding(t *testing.T) {
 
 	t.Run("get by id round-trips the stored configuration", func(t *testing.T) {
 		getResp, err := client.GetBranding(t.Context(), api.GetBrandingParams{
+			ProjectID:  api.ProjectID(project.ID),
 			BrandingID: rev1.ID,
 		})
 		require.NoError(t, err)
@@ -61,6 +62,7 @@ func TestBranding(t *testing.T) {
 
 	t.Run("unknown revision id is a 404", func(t *testing.T) {
 		getResp, err := client.GetBranding(t.Context(), api.GetBrandingParams{
+			ProjectID:  api.ProjectID(project.ID),
 			BrandingID: "brnd_does_not_exist",
 		})
 		require.NoError(t, err)
@@ -100,6 +102,7 @@ func TestBranding(t *testing.T) {
 		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(createErr.Type))
 
 		getResp, err := foreign.GetBranding(t.Context(), api.GetBrandingParams{
+			ProjectID:  api.ProjectID(project.ID),
 			BrandingID: "brnd_irrelevant",
 		})
 		require.NoError(t, err)
@@ -176,7 +179,7 @@ func TestBranding(t *testing.T) {
 	postBranding := func(t *testing.T, body string) (int, string) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-			harness.APIBaseURL(t)+"/branding?project_id="+project.ID,
+			harness.APIBaseURL(t)+"/projects/"+project.ID+"/branding",
 			strings.NewReader(body))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
@@ -277,7 +280,7 @@ func TestBranding(t *testing.T) {
 		require.IsType(t, &api.BrandingRevisionResponse{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
 		created := resp.(*api.BrandingRevisionResponse)
 
-		getResp, err := ownClient.GetBranding(t.Context(), api.GetBrandingParams{BrandingID: created.ID})
+		getResp, err := ownClient.GetBranding(t.Context(), api.GetBrandingParams{ProjectID: api.ProjectID(ownProject.ID), BrandingID: created.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.BrandingRevisionResponse{}, getResp, "get branding: %s", helpers.MustMarshal(t, getResp))
 		got := getResp.(*api.BrandingRevisionResponse).Branding

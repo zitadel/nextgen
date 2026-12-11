@@ -133,7 +133,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		t.Helper()
 		token := h.AccessToken(t, h.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "variable.write")
 		name := "AGENT_" + strings.ToUpper(helpers.RandString(8))
-		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/variables?project_id="+platform.ID, `{"`+name+`":"set"}`)
+		status, body := reservedBearerCall(t, h, token, http.MethodPatch, "/projects/"+platform.ID+"/variables", `{"`+name+`":"set"}`)
 		if status == http.StatusOK {
 			removed, answer := reservedBearerCall(t, h, token, http.MethodDelete, "/variables/"+name+"?project_id="+platform.ID, "")
 			require.Less(t, removed, 300, answer)
@@ -168,7 +168,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		require.NoError(t, err)
 		h.SetProjectSecretOnApiClient(t, secret, platform)
 		reset, err := secret.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a long enough password 1!"},
-			api.SetUserPasswordParams{UserID: api.UserID(reservedUser(t, h))})
+			api.SetUserPasswordParams{ProjectID: api.ProjectID(domain.PlatformProjectID), UserID: api.UserID(reservedUser(t, h))})
 		require.NoError(t, err)
 		// The project has no deployment, so the password policy the write
 		// reads next is not found: that answer comes from the service, past
@@ -272,7 +272,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		secret, err := helpers.NewApiClient(h.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		h.SetProjectSecretOnApiClient(t, secret, platform)
-		resp, err := secret.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(lifecycleTeamID)})
+		resp, err := secret.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: api.ProjectID(domain.PlatformProjectID), TeamID: api.TeamID(lifecycleTeamID)})
 		require.NoError(t, err)
 		refused, ok := resp.(*api.DeactivateTeamForbidden)
 		require.True(t, ok, "deactivating a team that owns accounts' lifecycles is an operator's: %s", helpers.MustMarshal(t, resp))
@@ -283,7 +283,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		// that names only the owner, this is the handler's one check on the
 		// team the user ends up in.
 		status, body := reservedCall(t, h, admin, http.MethodPost,
-			"/users?project_id="+platform.ID+"&lifecycle_owner_team_id="+lifecycleTeamID,
+			"/projects/"+platform.ID+"/users"+"?lifecycle_owner_team_id="+lifecycleTeamID,
 			string(helpers.MustMarshal(t, map[string]any{
 				"schema":     test_data.UserSchemaURL,
 				"attributes": h.EnsureTestData(t).Generator.GenerateUser(t, "cover.lifecycleowner@example.com"),

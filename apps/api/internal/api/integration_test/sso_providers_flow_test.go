@@ -45,14 +45,15 @@ func TestFlowStepRendersSSOProvidersFromConnection(t *testing.T) {
 	f.revise(t, renamed)
 
 	stepResp, err := f.client.GetFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flowHeaders.SetCookie)), api.GetFlowStepParams{
-		FlowID: flowHeaders.Response.ID,
+		ProjectID: f.projectID(),
+		FlowID:    flowHeaders.Response.ID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, stepResp, helpers.MustMarshal(t, stepResp))
 	require.Equal(t, []api.SSOProvider{{ID: "google", Name: "Google", Template: ""}}, stepResp.(*api.FlowResponseHeaders).Response.Step.SSOProviders,
 		"a revision reaches a flow only through a deployed release")
 
-	getResp, err := f.client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{FlowDefinitionID: definitionID})
+	getResp, err := f.client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: f.projectID(), FlowDefinitionID: definitionID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, getResp, helpers.MustMarshal(t, getResp))
 	require.Equal(t, []string{"google"}, getResp.(*api.FlowDefinitionResponse).FlowDefinition.Steps[0].SSOProviders,

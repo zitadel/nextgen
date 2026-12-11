@@ -289,7 +289,8 @@ func TestGetSchema(t *testing.T) {
 			t.Parallel()
 
 			resp, err := client.GetSchema(t.Context(), api.GetSchemaParams{
-				SchemaID: "does-not-exist",
+				ProjectID: api.ProjectID(project.ID),
+				SchemaID:  "does-not-exist",
 			})
 			assert.NoError(t, err)
 
@@ -527,7 +528,7 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
 	assert.NotEmpty(t, created.ID)
 	assert.False(t, created.Metadata.CreatedAt.IsZero(), "the answer carries when the schema was created")
 
-	read, err := client.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: created.ID})
+	read, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(project.ID), SchemaID: created.ID})
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, read, helpers.MustMarshal(t, read))
 	assert.JSONEq(t, helpers.MustMarshal(t, read), helpers.MustMarshal(t, created))

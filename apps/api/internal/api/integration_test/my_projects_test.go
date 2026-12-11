@@ -334,6 +334,6 @@ func getMyProjectsRaw(t *testing.T, sessionToken string) (int, *api.ErrorDetails
 	if sessionToken != "" {
 		cookie = &http.Cookie{Name: "__Host-zitadel_session", Value: sessionToken}
 	}
-	status, body := cookieRequest(t, cookie, http.MethodGet, "/users/me/projects", "", nil)
+	status, body := cookieRequest(t, cookie, http.MethodGet, "/platform/me/projects", "", nil)
 	return status, helpers.MustUnmarshal[api.ErrorDetails](t, []byte(body))
 }

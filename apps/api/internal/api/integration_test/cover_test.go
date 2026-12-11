@@ -110,7 +110,7 @@ func TestCoverCheck(t *testing.T) {
 	})
 
 	t.Run("an admin of the platform project does not create a user into a customer's owning team", func(t *testing.T) {
-		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/users?project_id="+platform.ID+"&team_id="+owningTeam.ID,
+		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/projects/"+platform.ID+"/users"+"?team_id="+owningTeam.ID,
 			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "user.permission_denied", code)
@@ -125,7 +125,7 @@ func TestCoverCheck(t *testing.T) {
 		harness.SeedProjectAdmin(t, customer.ID, outsiderID)
 		outsider := platformSessionCookie(t, outsiderID)
 
-		status, body := consoleCall(t, outsider, http.MethodPost, "/users?project_id="+customer.ID+"&team_id="+owningTeam.ID,
+		status, body := consoleCall(t, outsider, http.MethodPost, "/projects/"+customer.ID+"/users"+"?team_id="+owningTeam.ID,
 			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
 		require.Equal(t, http.StatusBadRequest, status, body)
 		assert.Contains(t, body, `"code":"user.invalid"`)

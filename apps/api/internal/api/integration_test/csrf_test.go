@@ -59,7 +59,7 @@ func TestSessionCSRF(t *testing.T) {
 	createTeam := func() string {
 		return `{"name":"` + helpers.TeamName() + `"}`
 	}
-	teamsPath := "/teams?project_id=" + home.ID
+	teamsPath := "/projects/" + home.ID + "/teams"
 	// requireCSRFRefused pins the refusal to the CSRF check itself: a 403 alone
 	// would also pass for an authorization denial.
 	requireCSRFRefused := func(t *testing.T, status int, body string) {
@@ -152,12 +152,12 @@ func TestSessionCSRF(t *testing.T) {
 		userID, _ := harness.CreateUserOwnedByTeam(t, harness.EnsurePlatformProject(t).ID)
 		cleanupPlatformUserAndTeam(t, userID)
 		platformCookie := platformSessionCookie(t, userID)
-		status, body := cookieRequest(t, platformCookie, http.MethodPost, "/invitations/lookup", `{"token":"t"}`, map[string]string{
+		status, body := cookieRequest(t, platformCookie, http.MethodPost, "/platform/invitations/lookup", `{"token":"t"}`, map[string]string{
 			"Sec-Fetch-Site": "same-origin",
 		})
 		assert.Equal(t, http.StatusNotFound, status, body)
 
-		status, body = cookieRequest(t, platformCookie, http.MethodPost, "/invitations/lookup", `{"token":"t"}`, map[string]string{
+		status, body = cookieRequest(t, platformCookie, http.MethodPost, "/platform/invitations/lookup", `{"token":"t"}`, map[string]string{
 			"Sec-Fetch-Site": "cross-site",
 			"Origin":         "https://evil.example",
 		})
@@ -202,7 +202,7 @@ func TestSessionCSRF(t *testing.T) {
 
 		patch := &api.PatchMyUserRequest{}
 		require.NoError(t, patch.UnmarshalJSON([]byte(`{"attributes":{"nickname":"Myself"}}`)))
-		me, err := session.UpdateMyUser(t.Context(), patch, api.UpdateMyUserParams{})
+		me, err := session.UpdateMyUser(t.Context(), patch, api.UpdateMyUserParams{ProjectID: api.ProjectID(home.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateMyUserForbidden{}, me, helpers.MustMarshal(t, me))
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(me.(*api.UpdateMyUserForbidden).Type))

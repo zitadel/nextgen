@@ -83,7 +83,7 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 				})
 			require.Contains(t, completedMethods(passworded), api.FactorMethodPassword)
 
-			handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
+			handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{ProjectID: api.ProjectID(project.ID), AttemptID: attemptID})
 			require.NoError(t, err)
 			require.IsType(t, &api.HandoffResponse{}, handoffResp, helpers.MustMarshal(t, handoffResp))
 			require.NotEmpty(t, handoffResp.(*api.HandoffResponse).HandoffToken)

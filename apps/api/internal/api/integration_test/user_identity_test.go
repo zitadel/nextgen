@@ -71,7 +71,7 @@ func TestUserResponses_CarryDerivedIdentity(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	t.Run("query rows carry each schema's own resolution", func(t *testing.T) {
-		res, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
+		res, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		page, ok := res.(*api.QueryUsersResponse)
 		require.True(t, ok, helpers.MustMarshal(t, res))
@@ -93,7 +93,7 @@ func TestUserResponses_CarryDerivedIdentity(t *testing.T) {
 	})
 
 	t.Run("get by id carries the resolution", func(t *testing.T) {
-		res, err := client.GetUser(t.Context(), api.GetUserParams{UserID: api.UserID(displayUser.ID)})
+		res, err := client.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(displayUser.ID)})
 		require.NoError(t, err)
 		got, ok := res.(*api.User)
 		require.True(t, ok, helpers.MustMarshal(t, res))

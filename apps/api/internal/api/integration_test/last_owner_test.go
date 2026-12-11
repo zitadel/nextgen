@@ -89,7 +89,7 @@ func TestLastProjectOwner(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, f.platform.ID)
 		createLastOwnerGrant(t, f.customerClient, f.customer.ID, userIDRoleAssignment(userID, api.CreateRoleAssignmentRequestRoleAdmin))
 
-		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(f.customer.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -103,7 +103,7 @@ func TestLastProjectOwner(t *testing.T) {
 		addTeamMember(t, f.platformClient, team.ID, userID)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
-		resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+		resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(f.customer.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeleteTeamMembershipConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -129,7 +129,7 @@ func TestLastProjectOwner(t *testing.T) {
 		responses := make([]api.DeleteTeamMembershipRes, len(members))
 		for i, userID := range members {
 			wg.Go(func() {
-				resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+				resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(f.customer.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 				assert.NoError(t, err)
 				responses[i] = resp
 			})
@@ -173,7 +173,7 @@ func TestLastProjectOwner(t *testing.T) {
 		responses := make([]api.DeleteTeamMembershipRes, 8)
 		for i := range responses {
 			wg.Go(func() {
-				resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
+				resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(f.customer.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
 				assert.NoError(t, err)
 				responses[i] = resp
 			})
@@ -209,7 +209,7 @@ func TestLastProjectOwner(t *testing.T) {
 		team := createLastOwnerTeam(t, f.platform.ID, userID)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
-		resp, err := f.platformClient.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(team.ID)})
+		resp, err := f.platformClient.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: api.ProjectID(f.customer.ID), TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeactivateTeamConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
