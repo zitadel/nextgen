@@ -7,7 +7,7 @@
 > matched platform user. It raised who may see every project, how that is
 > granted, and what a connection may grant on its own.
 > **Amends:** [ADR 075](075-platform-operators.md) §1, §4 and §7 (operators are
-> renamed platform admins and through the API, not configuration; the root account is
+> renamed platform admins and granted through the API, not configuration; the root account is
 > configuration's only grant), [ADR 094](094-project-permission-model.md) §5
 > (a credential class for operations only the person's own session may call)
 > and §9 (`listPlatformOperators`, renamed `listPlatformAdmins`, gains writes), and the `id_jag` connection
