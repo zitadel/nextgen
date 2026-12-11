@@ -1,5 +1,5 @@
-import cli from "../../cli/package.json";
-import server from "../../server/package.json";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { links, origin } from "./links";
 import { COMPANY, PRODUCT, SENTENCE } from "./message";
 
@@ -10,6 +10,22 @@ import { COMPANY, PRODUCT, SENTENCE } from "./message";
 // package.json, which turbo.json lists as the build's inputs). No offers and
 // no ratings: there are none, and a price of 0 would misstate the cloud's
 // plans.
+
+// A sibling app's package.json, read at build time as the changelog reads
+// the packages' CHANGELOG.md (changelog/entries.ts): an import would leave
+// the package, which `turbo boundaries` refuses. The build runs in
+// apps/website.
+function siblingPackage(app: string): { version: string; license: string } {
+  return JSON.parse(
+    readFileSync(
+      /* turbopackIgnore: true */ join(process.cwd(), "..", app, "package.json"),
+      "utf8",
+    ),
+  );
+}
+
+const cli = siblingPackage("cli");
+const server = siblingPackage("server");
 
 // The GitHub organization the repository belongs to.
 const githubOrganization = links.github.split("/").slice(0, 4).join("/");

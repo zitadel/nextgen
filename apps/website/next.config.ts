@@ -67,9 +67,9 @@ const config: NextConfig = {
       { source: "/operate", destination: "/platform/releases", permanent: true },
       { source: "/investigate", destination: "/platform/events", permanent: true },
       { source: "/govern", destination: "/platform/agent-identity", permanent: true },
-      // The overview of every feature went: the front page's section 02 lists
-      // them.
-      { source: "/platform", destination: "/#what-you-get", permanent: true },
+      // The overview of every feature went: the front page's What Zitadel
+      // does explains them.
+      { source: "/platform", destination: "/#what-zitadel-does", permanent: true },
       // The page's first name, before it was about every way to sign in.
       {
         source: "/platform/passkeys-and-passwords",

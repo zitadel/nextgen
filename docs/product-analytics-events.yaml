@@ -88,13 +88,13 @@ properties:
       `in_terminal` are the website front page's start window.
   placement:
     type: string
-    values: [header, hero, decide, closing, feature, footer]
+    values: [header, hero, pricing, closing, feature, footer]
     description: >-
       Where on its page a copy button or a call to action sits: `header` is
       the bar over every website page, `feature` the ways to start at the
-      foot of a website feature page, on the page `page` names, `decide` the
-      change history under the front page's You stay in charge, and
-      `closing` the website front page's closing band.
+      foot of a website feature page, on the page `page` names, `pricing` the
+      website front page's Pricing section, and `closing` the website front
+      page's closing band.
   target:
     type: string
     values:

@@ -1,13 +1,20 @@
 import { commands, deployCommand, dryRunCommand, folderCommand, skillsCommand } from "../commands";
+import { links, mcpServer } from "../links";
 import { QUESTIONS, SENTENCE } from "../message";
 import { FEATURES, featurePath } from "../platform";
+import { PRICING_TITLE } from "../pricing";
 import { sessions } from "../showcase/sessions";
+import { ZITADEL_DOES } from "../zitadel-does";
 
-// The host's llms.txt (llmstxt.org): what the preview is, the commands, what
-// they leave behind and how to change it, the questions about it, the site's
-// platform pages, then where an agent reads on. The files come
-// from the recorded session (showcase/sessions.ts) and the pages from
-// platform.ts, so the pages and this file never disagree. The docs keep the index of their
+// The host's llms.txt (llmstxt.org), in the front page's order: what the
+// preview is and the MCP server, everything Zitadel does (zitadel-does.ts,
+// as the front page says it), the way to its pricing (/pricing.md), the
+// questions about it and what is not supported yet. Then the CLI, which the
+// preview ran on before the MCP server and the docs still start with: its
+// commands, what they leave behind and how to change it. Then the site's
+// feature pages and where an agent reads on. The files come from the
+// recorded session (showcase/sessions.ts) and the pages from platform.ts, so
+// the pages and this file never disagree. The docs keep the index of their
 // own pages at /docs/llms.txt. Served at /llms.txt through a rewrite of its
 // own in the repo-root vercel.json (AGENTS.md).
 const files = sessions
@@ -22,14 +29,47 @@ const featurePages = FEATURES.map(
     `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
 );
 
-// The questions about Zitadel Next as a whole, word for word (message.ts).
+// Everything Zitadel does, as the front page's section 03 names it
+// (zitadel-does.ts): a heading per group, a line per part.
+const does = ZITADEL_DOES.map(
+  (group) =>
+    `### ${group.heading}\n\n${group.line}\n\n${group.parts
+      .map(({ term, line, planned }) => `- **${term}**${planned ? " (planned)" : ""}: ${line}`)
+      .join("\n")}`,
+).join("\n\n");
+
+// The questions about Zitadel Next as a whole, as message.ts has them.
 const questions = QUESTIONS.map(({ question, answer }) => `- **${question}** ${answer}`);
 
 const body = `# Zitadel (developer preview)
 
-> ${SENTENCE} One terminal session gives an app a local Zitadel with login, registration, and profile pages, and the user model, the login flow, and the styling are files in the app's repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
+> ${SENTENCE} This is the preview of the next Zitadel: APIs, tools and packages still change.
 
-Run it locally with the published CLI (Node.js 24 or newer), in a new folder for a Next.js app. Every Zitadel command takes \`--non-interactive --json\` and prints one JSON envelope on stdout:
+Your agent sets up and runs a project through Zitadel's MCP server, \`${mcpServer}\` ([how to connect](${links.connectAgent}.md)). The server hands your agent a skill for each task, such as adding sign-in to a Next.js app, protecting an MCP server or connecting a customer's Okta. A change that lets people in or locks them out waits until a person approves it with a passkey on Zitadel's own page.
+
+## What Zitadel does
+
+Applications are what trust Zitadel: your app, your APIs and MCP servers, and the agents around them. Connections are what Zitadel trusts, such as a customer's Okta. A business customer is a team in your project.
+
+${does}
+
+## Pricing
+
+${PRICING_TITLE} What is free and what is paid: [pricing.md](${links.pricingMd}).
+
+## Questions
+
+${questions.join("\n")}
+
+## Not supported yet
+
+- OpenID Connect ID tokens: the OAuth server issues access and refresh tokens with authorization code and PKCE, not ID tokens.
+- Account linking: a social sign-in never links to an existing account. A user with a password account who signs in with Google lands on "You already have an account" every time.
+- Password recovery: the login has no "forgot password" step, because the server sends no email yet (the dev inbox, ADR 050, and recovery, ADR 038, are still proposals).
+
+## The CLI
+
+Before the MCP server, the preview ran on a CLI, and the docs below still start there. It runs Zitadel locally (Node.js 24 or newer) in a new folder for a Next.js app. Every Zitadel command takes \`--non-interactive --json\` and prints one JSON envelope on stdout:
 
 \`\`\`sh
 ${[folderCommand, ...commands].join("\n")}
@@ -41,19 +81,9 @@ ${files}
 
 To change the user model or the login flow, edit those files and commit \`.zitadel/\` (a release records the commit it was built from, and the commit's subject is its message), then publish the change: \`${dryRunCommand}\` shows what changes, \`${deployCommand}\` makes it live. To match a brand, set the login's \`--zl-*\` design tokens on \`zitadel-login\` in the app's own stylesheet, and restyle its card, fields and buttons with \`::part()\`.
 
-Install the Zitadel skills into a skills-compatible agent: \`${skillsCommand}\`.
+The repository's skills for the CLI install into a skills-compatible agent with \`${skillsCommand}\`.
 
-## Not supported yet
-
-- Account linking: a social sign-in never links to an existing account. A user with a password account who signs in with Google lands on "You already have an account" every time.
-- Password recovery: the login has no "forgot password" step, because the server sends no email yet (the dev inbox, ADR 050, and recovery, ADR 038, are still proposals).
-- OpenID Connect provider for other apps: the OAuth issuer supports authorization code with PKCE and refresh tokens. It does not issue OIDC ID tokens.
-
-## Questions
-
-${questions.join("\n")}
-
-## Platform
+## Feature pages
 
 ${featurePages.join("\n")}
 
