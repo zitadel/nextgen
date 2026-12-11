@@ -740,4 +740,159 @@ describe("<zitadel-login> with identity providers", () => {
 
     expect(element.shadowRoot?.querySelector("zl-sso-providers")).toBeNull();
   });
+
+  it("auto-starts SSO from step.auto_action", async () => {
+    // Engine narrowed enrollment to one linked provider and declared auto_action.
+    // The orchestrator submits that provider once so return_target is attached.
+    let ssoBody: { action?: string; sso_provider_id?: string; return_target?: string } | undefined;
+    server.use(
+      http.post("*/flows", () =>
+        HttpResponse.json(
+          {
+            id: "flow_idp_only",
+            session_token: "st_idp_only",
+            step: {
+              name: "password",
+              texts: { title_key: "password.title" },
+              fields: [],
+              actions: [],
+              sso_providers: [GOOGLE],
+              auto_action: { kind: "sso", provider_id: GOOGLE.id },
+              gates: {},
+            },
+            branding: {},
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post("*/flows/*/submit", async ({ request }) => {
+        ssoBody = (await request.json()) as typeof ssoBody;
+        return HttpResponse.json({
+          id: "flow_idp_only",
+          session_token: "st_idp_only",
+          step: {
+            name: "sso-redirect",
+            texts: { title_key: "sso.redirect.title" },
+            fields: [],
+            actions: [],
+            gates: {},
+            redirect_url: "https://idp.mock.invalid/authorize",
+          },
+          branding: {},
+        });
+      }),
+    );
+
+    const navigations = await withStubbedNavigation(async () => {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      host.appendChild(element);
+      await waitFor(() => (ssoBody ? true : null));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(ssoBody?.action).toBe("sso");
+    expect(ssoBody?.sso_provider_id).toBe(GOOGLE.id);
+    expect(ssoBody?.return_target).toContain("flow=flow_idp_only");
+    expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
+  });
+
+  it("does not re-submit auto_action when a 400 echoes the IdP-only step", async () => {
+    let submitCount = 0;
+    const idpOnlyStep = {
+      name: "password",
+      texts: { title_key: "password.title" },
+      fields: [] as [],
+      actions: [] as [],
+      sso_providers: [GOOGLE],
+      auto_action: { kind: "sso" as const, provider_id: GOOGLE.id },
+      gates: {},
+      error: "error.sso_unavailable",
+    };
+    server.use(
+      http.post("*/flows", () =>
+        HttpResponse.json(
+          {
+            id: "flow_idp_loop",
+            session_token: "st_idp_loop",
+            step: { ...idpOnlyStep, error: undefined },
+            branding: {},
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post("*/flows/*/submit", async () => {
+        submitCount += 1;
+        return HttpResponse.json(
+          {
+            id: "flow_idp_loop",
+            session_token: "st_idp_loop",
+            step: idpOnlyStep,
+            branding: {},
+          },
+          { status: 400 },
+        );
+      }),
+    );
+
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    host.appendChild(element);
+    await waitFor(() => (submitCount >= 1 ? true : null));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await element.updateComplete;
+
+    expect(submitCount).toBe(1);
+  });
+
+  it("does not sniff IdP-only shape without auto_action", async () => {
+    let submitCount = 0;
+    server.use(
+      http.post("*/flows", () =>
+        HttpResponse.json(
+          {
+            id: "flow_idp_no_auto",
+            session_token: "st_idp_no_auto",
+            step: {
+              name: "password",
+              texts: { title_key: "password.title" },
+              fields: [],
+              actions: [],
+              sso_providers: [GOOGLE],
+              gates: {},
+            },
+            branding: {},
+          },
+          { status: 201 },
+        ),
+      ),
+      http.post("*/flows/*/submit", async () => {
+        submitCount += 1;
+        return HttpResponse.json({
+          id: "flow_idp_no_auto",
+          session_token: "st_idp_no_auto",
+          step: {
+            name: "sso-redirect",
+            texts: { title_key: "sso.redirect.title" },
+            fields: [],
+            actions: [],
+            gates: {},
+            redirect_url: "https://idp.mock.invalid/authorize",
+          },
+          branding: {},
+        });
+      }),
+    );
+
+    const element = document.createElement("zitadel-login") as ZitadelLogin;
+    element.purpose = "login";
+    element.project = testProject;
+    host.appendChild(element);
+    await waitFor(() => element.shadowRoot?.querySelector("zl-sso-providers"));
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(submitCount).toBe(0);
+  });
 });

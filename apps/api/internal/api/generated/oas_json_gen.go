@@ -75927,6 +75927,12 @@ func (s *FlowStep) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AutoAction.Set {
+			e.FieldStart("auto_action")
+			s.AutoAction.Encode(e)
+		}
+	}
+	{
 		if s.Consent.Set {
 			e.FieldStart("consent")
 			s.Consent.Encode(e)
@@ -75934,7 +75940,7 @@ func (s *FlowStep) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowStep = [14]string{
+var jsonFieldsNameOfFlowStep = [15]string{
 	0:  "name",
 	1:  "texts",
 	2:  "purpose",
@@ -75948,7 +75954,8 @@ var jsonFieldsNameOfFlowStep = [14]string{
 	10: "gates",
 	11: "sso_providers",
 	12: "challenge",
-	13: "consent",
+	13: "auto_action",
+	14: "consent",
 }
 
 // Decode decodes FlowStep from json.
@@ -76115,6 +76122,16 @@ func (s *FlowStep) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"challenge\"")
+			}
+		case "auto_action":
+			if err := func() error {
+				s.AutoAction.Reset()
+				if err := s.AutoAction.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"auto_action\"")
 			}
 		case "consent":
 			if err := func() error {
@@ -76371,6 +76388,157 @@ func (s FlowStepActionKind) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FlowStepActionKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FlowStepAutoAction) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FlowStepAutoAction) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		if s.ProviderID.Set {
+			e.FieldStart("provider_id")
+			s.ProviderID.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfFlowStepAutoAction = [2]string{
+	0: "kind",
+	1: "provider_id",
+}
+
+// Decode decodes FlowStepAutoAction from json.
+func (s *FlowStepAutoAction) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FlowStepAutoAction to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "kind":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "provider_id":
+			if err := func() error {
+				s.ProviderID.Reset()
+				if err := s.ProviderID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"provider_id\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FlowStepAutoAction")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFlowStepAutoAction) {
+					name = jsonFieldsNameOfFlowStepAutoAction[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FlowStepAutoAction) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FlowStepAutoAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FlowStepAutoActionKind as json.
+func (s FlowStepAutoActionKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FlowStepAutoActionKind from json.
+func (s *FlowStepAutoActionKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FlowStepAutoActionKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FlowStepAutoActionKind(v) {
+	case FlowStepAutoActionKindPasskey:
+		*s = FlowStepAutoActionKindPasskey
+	case FlowStepAutoActionKindSSO:
+		*s = FlowStepAutoActionKindSSO
+	default:
+		*s = FlowStepAutoActionKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FlowStepAutoActionKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FlowStepAutoActionKind) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -84501,6 +84669,38 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AttProofRejectedGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("att.proof_rejected")
+		{
+			s := s.AttProofRejected
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AttStaleChallengeGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("att.stale_challenge")
+		{
+			s := s.AttStaleChallenge
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthreqCodeNotIssuedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("authreq.code_not_issued")
@@ -84981,6 +85181,22 @@ func (s GetFlowStepErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case InvNotFoundGetFlowStepErrorResponse:
+		e.FieldStart("code")
+		e.Str("inv.not_found")
+		{
+			s := s.InvNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InvProjectUnclaimedGetFlowStepErrorResponse:
 		e.FieldStart("code")
 		e.Str("inv.project_unclaimed")
@@ -85297,6 +85513,12 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "att.not_found":
 					s.Type = AttNotFoundGetFlowStepErrorResponse
 					found = true
+				case "att.proof_rejected":
+					s.Type = AttProofRejectedGetFlowStepErrorResponse
+					found = true
+				case "att.stale_challenge":
+					s.Type = AttStaleChallengeGetFlowStepErrorResponse
+					found = true
 				case "authreq.code_not_issued":
 					s.Type = AuthreqCodeNotIssuedGetFlowStepErrorResponse
 					found = true
@@ -85387,6 +85609,9 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 				case "inv.inviter_not_admin":
 					s.Type = InvInviterNotAdminGetFlowStepErrorResponse
 					found = true
+				case "inv.not_found":
+					s.Type = InvNotFoundGetFlowStepErrorResponse
+					found = true
 				case "inv.project_unclaimed":
 					s.Type = InvProjectUnclaimedGetFlowStepErrorResponse
 					found = true
@@ -85474,6 +85699,14 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case AttNotFoundGetFlowStepErrorResponse:
 		if err := s.AttNotFound.Decode(d); err != nil {
+			return err
+		}
+	case AttProofRejectedGetFlowStepErrorResponse:
+		if err := s.AttProofRejected.Decode(d); err != nil {
+			return err
+		}
+	case AttStaleChallengeGetFlowStepErrorResponse:
+		if err := s.AttStaleChallenge.Decode(d); err != nil {
 			return err
 		}
 	case AuthreqCodeNotIssuedGetFlowStepErrorResponse:
@@ -85594,6 +85827,10 @@ func (s *GetFlowStepErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case InvInviterNotAdminGetFlowStepErrorResponse:
 		if err := s.InvInviterNotAdmin.Decode(d); err != nil {
+			return err
+		}
+	case InvNotFoundGetFlowStepErrorResponse:
+		if err := s.InvNotFound.Decode(d); err != nil {
 			return err
 		}
 	case InvProjectUnclaimedGetFlowStepErrorResponse:
@@ -128011,6 +128248,39 @@ func (s OptFlowSignupChallengeIssuedEventDelegationType) MarshalJSON() ([]byte, 
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptFlowSignupChallengeIssuedEventDelegationType) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FlowStepAutoAction as json.
+func (o OptFlowStepAutoAction) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FlowStepAutoAction from json.
+func (o *OptFlowStepAutoAction) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptFlowStepAutoAction to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptFlowStepAutoAction) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptFlowStepAutoAction) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

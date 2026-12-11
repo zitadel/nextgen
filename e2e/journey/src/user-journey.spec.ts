@@ -19,6 +19,7 @@ import {
   gotoLogin,
   loginUrl,
   logout,
+  profileUrl,
   registrationProfile,
 } from "./support";
 
@@ -119,14 +120,32 @@ if (preset === "passkey-first" && process.env.JOURNEY_ENABLE_PASSKEY !== "0") {
 
     await logout(page);
 
-    // Returning user: one tap on the entry step's primary action — the
-    // discoverable credential signs in without typing an email. Wait for
-    // the re-rendered entry step first: right after the logout redirect the
-    // login component is still hydrating.
+    // Returning user: discoverable-credential one-tap. Prefer auto_action /
+    // auto-issued challenge completing to /profile without a click — a click
+    // that races an in-flight ceremony can blank the SPA (seen on
+    // remote/react behind the https edge). Only drive the helper when the
+    // entry action is still up after that window. Fresh-visit single-button
+    // regression is covered above.
     await gotoLogin(page);
-    await expect(passkeyButtons.first()).toBeVisible({ timeout: 30_000 });
-    await expect(passkeyButtons).toHaveCount(1);
-    await loginWithPasskey(page);
+    let autoSignedIn = false;
+    try {
+      await expect
+        .poll(
+          () => {
+            const url = page.url();
+            return Boolean(url) && profileUrl.test(url);
+          },
+          { timeout: 20_000 },
+        )
+        .toBe(true);
+      autoSignedIn = true;
+    } catch {
+      // Auto-start did not finish; fall through to the entry action.
+    }
+    if (!autoSignedIn) {
+      await expect(passkeyButtons.first()).toBeVisible({ timeout: 15_000 });
+      await loginWithPasskey(page);
+    }
     await expectSignedIn(page);
     await expectSessionCookie(page);
     await expect.poll(() => authenticator.credentialCount()).toBe(1);

@@ -557,6 +557,9 @@ func toFlowStep(step *flowengine.Step) api.FlowStep {
 	if step.Challenge != nil {
 		out.Challenge = api.NewOptFlowStepChallenge(toFlowStepChallenge(*step.Challenge))
 	}
+	if step.AutoAction != nil {
+		out.AutoAction = api.NewOptFlowStepAutoAction(toFlowStepAutoAction(*step.AutoAction))
+	}
 	if step.Identifier != nil {
 		out.Identifier = api.NewOptFlowStepIdentifier(api.FlowStepIdentifier{
 			Value:        step.Identifier.Value,
@@ -598,6 +601,16 @@ func toFlowStepConsent(c flowengine.StepConsent) api.FlowStepConsent {
 			item.Group = api.NewOptString(scope.Group)
 		}
 		out.Scopes = append(out.Scopes, item)
+	}
+	return out
+}
+
+func toFlowStepAutoAction(a flowengine.StepAutoAction) api.FlowStepAutoAction {
+	out := api.FlowStepAutoAction{
+		Kind: api.FlowStepAutoActionKind(a.Kind),
+	}
+	if a.ProviderID != "" {
+		out.ProviderID = api.NewOptString(a.ProviderID)
 	}
 	return out
 }

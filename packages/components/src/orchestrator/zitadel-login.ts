@@ -35,6 +35,10 @@ import type { ResolvedTheme } from "./theme-controller.js";
 import type { Branding } from "./branding.js";
 import { stampExportparts } from "./exportparts.js";
 import { CONSENT_SCOPES_FIELD } from "./consent-choices.js";
+// Side-effect: move `#token=` off the address bar before the flow starts.
+import "./capture-invitation-token.js";
+import { INVITATION_FIELD } from "./invitation-token.js";
+import { maybeAutoRedeemInvitation, syncInvitationToken } from "./invitation-flow.js";
 import { createLiquidEngine, localiseFlowErrorKeys, stepNotice, stepTexts } from "./liquid.js";
 import { type Locale, Translations } from "./locales/index.js";
 import { patchMandatoryGates } from "./mandatory-gates.js";
@@ -862,6 +866,8 @@ export class ZitadelLogin extends ZitadelSurface {
     if (!initial || this.variant === "page") {
       this.moveFocusToFirstField(initial && this.variant === "page");
     }
+    await this.maybeAutoRedeemInvitation();
+    this.maybeRunAutoAction();
   }
 
   /**
@@ -1070,9 +1076,25 @@ export class ZitadelLogin extends ZitadelSurface {
   /** The step error the fresh flow opens with, set by the refusal that restarted it. */
   private restartNotice = "error.flow_restart_required";
 
+  /**
+   * Set after an invite redeem auto-submit for the current flow, so a refused
+   * or retried paint of the same invitation step does not loop. Cleared when
+   * a fresh flow starts.
+   */
+  private invitationAutoSubmitted = false;
+
+  /**
+   * Fingerprint of the last `auto_action` this instance ran (`flow:step:kind:provider`).
+   * A 400 that echoes the same IdP-only / passkey-only step keeps this value so
+   * hydrate does not re-submit. Cleared when a fresh flow starts.
+   */
+  private autoActionFingerprint: string | null = null;
+
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
+    this.invitationAutoSubmitted = false;
+    this.autoActionFingerprint = null;
     try {
       // Resolve inside the try so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
@@ -1227,6 +1249,8 @@ export class ZitadelLogin extends ZitadelSurface {
     // Defaults seed every declared field; existing entries (typed input,
     // carry-over from prior steps) win on conflict.
     this.formValues = { ...collectInitialValues(wire.step), ...this.formValues };
+    // Clears / returns only — redeem owns seeding the invitation field.
+    syncInvitationToken(wire, this.purpose);
 
     // A preview never leaves the step it shows: it takes no history entry,
     // makes no trip to a provider, exchanges no handoff and tells no host the
@@ -1241,6 +1265,72 @@ export class ZitadelLogin extends ZitadelSurface {
 
     if (await this.maybeRedirectToProvider(wire)) return;
     void this.maybeCompleteFlow(wire);
+  }
+
+  /**
+   * Runs the server's `auto_action` once per step fingerprint. Replaces
+   * client-side IdP-only shape sniffing: the engine already narrowed enrollment
+   * and declares passkey-only or single-SSO here.
+   *
+   * Runs from {@link hydrateStepAfterRender} after `loading` has settled:
+   * {@link applyResponse} is entered while `startFlow`/`submit` still hold
+   * `loading`, and {@link submit} refuses work while that flag is set.
+   */
+  private maybeRunAutoAction(): void {
+    if (this.preview || this.loading || !this.response) return;
+    const step = this.response.step;
+    const action = step.auto_action;
+    if (!action || step.complete || step.redirect_url) return;
+    const fingerprint = `${this.response.id}:${step.name}:${action.kind}:${action.provider_id ?? ""}`;
+    if (fingerprint === this.autoActionFingerprint) return;
+    this.autoActionFingerprint = fingerprint;
+
+    switch (action.kind) {
+      case "sso": {
+        const providerId = action.provider_id;
+        if (!providerId) return;
+        void this.submit(SSO_ACTION, undefined, providerId);
+        return;
+      }
+      case "passkey": {
+        // Engine may already have issued the ceremony on this step; `<zl-passkey>`
+        // starts from `challenge`. Only submit when the action still needs issuing.
+        if (step.challenge) return;
+        const passkey =
+          step.actions?.find((candidate) => candidate.kind === "passkey")?.name ?? "passkey";
+        void this.submit(passkey);
+        return;
+      }
+      default: {
+        const _exhaustive: never = action.kind;
+        void _exhaustive;
+      }
+    }
+  }
+
+  /**
+   * When `purpose=invite` and a stored token exists on a step that collects
+   * `x-auth-methods#invitation`, fills that field and submits the primary
+   * action so the visitor lands on the password (or passkey) step without
+   * pasting the token. Runs after the step has rendered so the hidden field
+   * participates in submit. One attempt per flow; a refused redeem clears the
+   * token in {@link syncInvitationToken}.
+   */
+  private async maybeAutoRedeemInvitation(): Promise<void> {
+    const started = await maybeAutoRedeemInvitation({
+      preview: this.preview,
+      loading: this.loading,
+      alreadySubmitted: this.invitationAutoSubmitted,
+      response: this.response,
+      purpose: this.purpose,
+      findPrimaryAction: () => this.findPrimaryAction(),
+      applyInvitationField: (token) => {
+        this.formValues = { ...this.formValues, [INVITATION_FIELD]: token };
+        this.applyValuesToFields();
+      },
+      submit: (action) => this.submit(action),
+    });
+    if (started) this.invitationAutoSubmitted = true;
   }
 
   /**
@@ -1639,7 +1729,10 @@ export class ZitadelLogin extends ZitadelSurface {
     const current = this.captureFieldValues();
     const fields: SubmitFlowStepBodyFields = {};
     for (const f of this.response?.step.fields ?? []) {
-      const value = current.get(f.name) ?? "";
+      // Prefer the live atom; fall back to `formValues` for a hidden field the
+      // invite redeem path seeded before the atom painted, or when a template
+      // omits the atom and mandatory gates have not rebuilt it yet.
+      const value = current.get(f.name) ?? this.formValues[f.name] ?? "";
       // A `checkbox` maps to a JSON `boolean` schema property. The atom carries
       // its value token when checked and "" when unchecked (native-checkbox
       // semantics), but the server validates the property as a real boolean and
@@ -2035,7 +2128,12 @@ export class ZitadelLogin extends ZitadelSurface {
       // state across steps (e.g. email for the signed-in greeting), but
       // collectSubmitFields keys off the step's declared fields, so a step
       // without fields yields an empty map and never leaks prior values.
-      const fields = this.collectSubmitFields();
+      // A passkey sign-in with a blank identifier is discoverable: the server
+      // scopes allowCredentials from an identifier when one is present, and
+      // otherwise lets the assertion carry the user handle. Sending `email: ""`
+      // fails its required check; omitting the empty field is what the engine
+      // treats as "no identifier" (see flowengine identifierFieldsOnly).
+      const fields = fieldsForPasskeyAction(action, this.collectSubmitFields());
       const body: SubmitFlowStepBody = {
         session_token,
         action: action ?? "submit",
@@ -2407,6 +2505,25 @@ function previewResponse(
       ? fieldRuleErrorKeys(base.step, new Map()).join("; ")
       : "error.sign_in_server";
   return { ...base, step: { ...base.step, error } };
+}
+
+/**
+ * Drop empty string fields from a passkey sign-in submit. The engine treats an
+ * omitted identifier as discoverable login; a submitted `""` fails the field's
+ * required check before the ceremony is issued. Non-passkey actions keep their
+ * empty strings so required-checks and challenge dispatch still run.
+ */
+function fieldsForPasskeyAction(
+  action: string | null,
+  fields: SubmitFlowStepBodyFields,
+): SubmitFlowStepBodyFields {
+  if (action !== "passkey") return fields;
+  const kept: SubmitFlowStepBodyFields = {};
+  for (const [name, value] of Object.entries(fields)) {
+    if (value === "") continue;
+    kept[name] = value;
+  }
+  return kept;
 }
 
 /**

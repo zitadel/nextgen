@@ -112,10 +112,19 @@ type flowTestWorld struct {
 	createUser         *flowenginemock.MockOnSuccessHandler
 	ssoProviders       *flowenginemock.MockSSOProviderResolver
 	ssoIdentities      *flowenginemock.MockSSOIdentityService
+	enrollmentReader   *flowenginemock.MockEnrollmentReader
 	ssoRedirects       *flowenginemock.MockSSORedirectIssuer
 	passwords          *fakePasswordPolicy
 	deps               flowengine.Deps
 	sm                 *flowengine.Runtime
+	// enrollment answers the post-identifier credential probes. The zero
+	// value (nothing enrolled) leaves the authored step alone so existing
+	// tests keep their shape; adaptive-credential tests flip these.
+	enrollment struct {
+		password bool
+		passkey  bool
+		linked   []string
+	}
 }
 
 // fakePasswordPolicy answers the password length bounds; the zero value is a
@@ -155,6 +164,7 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 	createUser := flowenginemock.NewMockOnSuccessHandler(mock)
 	ssoProviders := flowenginemock.NewMockSSOProviderResolver(mock)
 	ssoIdentities := flowenginemock.NewMockSSOIdentityService(mock)
+	enrollmentReader := flowenginemock.NewMockEnrollmentReader(mock)
 	ssoRedirects := flowenginemock.NewMockSSORedirectIssuer(mock)
 	passwords := &fakePasswordPolicy{}
 
@@ -170,13 +180,14 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 		AuthAttempts:  authAttemptService,
 		SSOProviders:  ssoProviders,
 		SSOIdentities: ssoIdentities,
+		Enrollment:    enrollmentReader,
 		SSORedirects:  ssoRedirects,
 		Passwords:     passwords,
 		Now:           now,
 	}
 	sm := flowengine.New(deps)
 
-	return &flowTestWorld{
+	w := &flowTestWorld{
 		mock:               mock,
 		hasher:             hasher,
 		schemaResolver:     schemaResolver,
@@ -184,11 +195,25 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 		createUser:         createUser,
 		ssoProviders:       ssoProviders,
 		ssoIdentities:      ssoIdentities,
+		enrollmentReader:   enrollmentReader,
 		ssoRedirects:       ssoRedirects,
 		passwords:          passwords,
 		deps:               deps,
 		sm:                 sm,
 	}
+	// Adaptive credential probes: nothing enrolled by default so the step
+	// renders as authored. Tests that need a specific shape flip w.enrollment.
+	enrollmentReader.EXPECT().
+		LoadEnrolledFactors(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, string) (flowengine.EnrolledFactors, error) {
+			return flowengine.EnrolledFactors{
+				Password:            w.enrollment.password,
+				Passkey:             w.enrollment.passkey,
+				LinkedConnectionIDs: w.enrollment.linked,
+			}, nil
+		}).
+		AnyTimes()
+	return w
 }
 
 // loginDefinition builds a single-step login flow: a `credentials`

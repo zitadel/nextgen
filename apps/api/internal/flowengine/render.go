@@ -104,9 +104,21 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 			return p.ConnectionID == conflict
 		})
 	}
-	offerPasskey, err := r.offersPasskey(ctx, state, step)
+	// One enrollment policy when a user is bound: load factors once, filter
+	// when anything among the step's methods is enrolled, and fold the SSO
+	// conflict passkey gate into that same result (no second probe).
+	enrolled, factors, filterByEnrollment, err := r.loadEnrolledCredentials(ctx, state, step, providers)
 	if err != nil {
 		return nil, err
+	}
+	offerPasskey := true
+	if state.CollectedData.UserID != "" &&
+		conflict != "" &&
+		stepHasActionKind(step, domain.FlowActionKindPasskey) &&
+		!filterByEnrollment {
+		// Authored chooser kept (nothing enrolled among offered methods), but
+		// a collision-bound account without a passkey must not see the action.
+		offerPasskey = factors.Passkey
 	}
 	// Surface only user-selectable actions declared on the step.
 	// Implicit outcomes (e.g. user_not_found) live in step.Transitions
@@ -136,18 +148,31 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 			TextKey: step.Name + ".action." + domain.FlowBackActionName,
 		})
 	}
-	applyAutocomplete(resolved.Fields, state.CurrentPurpose)
+	fields := resolved.Fields
+	if filterByEnrollment {
+		fields, actions, providers = applyEnrolledCredentials(fields, actions, providers, enrolled)
+	}
+	applyAutocomplete(fields, state.CurrentPurpose)
 	// A step that offers providers reaches users who have no password, and the
 	// text cannot depend on the user without revealing how the account signs in.
 	// It gets its own key; a client without that key falls back to the plain one.
+	// Passkey-only after enrollment filtering uses `.passkey` so the card does
+	// not ask for a password the field set no longer collects. Gated on
+	// filterByEnrollment so identifier (which also offers a passkey action)
+	// keeps its authored description.
 	descriptionKey := step.Name + ".description"
-	if len(providers) > 0 {
+	switch {
+	case filterByEnrollment && shouldAutoIssuePasskey(fields, actions, providers):
+		descriptionKey += ".passkey"
+	case len(providers) > 0:
 		descriptionKey += ".sso"
 	}
 	var errorKey *string
 	if failure != nil {
 		errorKey = &failure.Key
 	}
+	paired := resolved
+	paired.Fields = fields
 	return &Step{
 		Name:         step.Name,
 		Texts:        StepTexts{TitleKey: step.Name + ".title", DescriptionKey: descriptionKey},
@@ -156,10 +181,11 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 		Failure:      failure,
 		Complete:     complete,
 		RedirectURL:  redirectURL,
-		Fields:       resolved.Fields,
+		Fields:       fields,
 		Actions:      actions,
 		SSOProviders: providers,
-		Identifier:   pairedIdentifier(resolved, state.CollectedData.UserData),
+		Identifier:   pairedIdentifier(paired, state.CollectedData.UserData),
+		AutoAction:   stepAutoAction(fields, actions, providers),
 	}, nil
 }
 

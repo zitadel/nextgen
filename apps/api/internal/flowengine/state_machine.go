@@ -260,6 +260,9 @@ type Step struct {
 	// satisfy before re-submitting (e.g. a passkey assertion). Nil unless
 	// the engine just issued one.
 	Challenge *StepChallenge
+	// AutoAction tells the client to run one method immediately after the
+	// step renders. Nil when the visitor should choose. See [StepAutoAction].
+	AutoAction *StepAutoAction
 }
 
 // StepIdentifier mirrors the OpenAPI `flow-step.identifier`: the
@@ -374,6 +377,7 @@ type Runtime struct {
 	authAttempts    AuthAttemptService
 	ssoProviders    SSOProviderResolver
 	ssoIdentities   SSOIdentityService
+	enrollment      EnrollmentReader
 	ssoRedirects    SSORedirectIssuer
 	passwords       PasswordPolicy
 	authRequests    AuthRequestService
@@ -392,8 +396,11 @@ type Deps struct {
 	AuthAttempts    AuthAttemptService
 	SSOProviders    SSOProviderResolver
 	SSOIdentities   SSOIdentityService
-	SSORedirects    SSORedirectIssuer
-	Passwords       PasswordPolicy
+	// Enrollment loads durable factors for adaptive credential steps. Nil
+	// leaves every step as authored.
+	Enrollment   EnrollmentReader
+	SSORedirects SSORedirectIssuer
+	Passwords    PasswordPolicy
 	// AuthRequests answers the authorization request a flow was started
 	// for. Nil, such a flow cannot complete.
 	AuthRequests AuthRequestService
@@ -415,6 +422,7 @@ func New(deps Deps) *Runtime {
 		authAttempts:    deps.AuthAttempts,
 		ssoProviders:    deps.SSOProviders,
 		ssoIdentities:   deps.SSOIdentities,
+		enrollment:      deps.Enrollment,
 		ssoRedirects:    deps.SSORedirects,
 		passwords:       deps.Passwords,
 		authRequests:    deps.AuthRequests,
