@@ -222,6 +222,19 @@ type phases struct {
 	queue func(ctx context.Context, events []json.RawMessage) error
 }
 
+// runErrorAttrs are the attributes of the `run error` line. err's text alone
+// drops what caused it when a [domain.Error] is wrapped inside: its Error() is
+// only its message, so a failed seeding logged no more than "failed to commit
+// transaction". The domain error also goes on the line as cause, in its brief
+// shape, which carries the parent chain and where it was raised.
+func runErrorAttrs(err error) []any {
+	attrs := []any{slogctx.Err(err)}
+	if domErr, ok := errors.AsType[domain.Error](err); ok && domErr.Parent != nil {
+		attrs = append(attrs, slog.Any("cause", domErr.Brief()))
+	}
+	return attrs
+}
+
 // run is the server's lifetime. Its result is named so that the deferred report
 // sees what the caller gets. The early returns that declare err in an if or
 // case scope (`if err := f(); err != nil { return ... }`) never reached the
@@ -234,7 +247,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		// Logged before the shutdown funcs run: one of them shuts down the
 		// OTel logger provider, after which a record reaches stderr only.
 		if err != nil {
-			slog.Error("run error", slogctx.Err(err))
+			slog.Error("run error", runErrorAttrs(err)...)
 		}
 		// Kept apart from err: assigning the shutdown outcome to it would hand
 		// the caller nil after a clean shutdown of a failed start, and the
