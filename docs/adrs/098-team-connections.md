@@ -97,11 +97,11 @@ can start a registration or a sign-in through it. Other Teams are not
 affected.
 
 - `enabled` defaults to `true`.
-- It is valid only together with `team_id`. `deploy` and the server rejects it
+- It is valid only together with `team_id`. The server rejects it
   on a project connection.
 - It takes effect with a deployment. It is the planned way to retire or
   replace the provider of one Team. It is not an emergency switch.
-- Only one Team's connection has `enabled: true` in one release. Building a release with two connections with `enabled: true` is refused. A Team may have more connections that are
+- Only one connection per Team has enabled: true in one release.Building a release with two connections with `enabled: true` is refused. A Team may have more connections that are
   switched off.
 - This is a limit for the first iteration. Several enabled
   connections per Team is postponed, not rejected.
@@ -123,18 +123,37 @@ flow says what is shown (ADR 070).
 "sso_team_connection": true
 ```
 
+The lists and the switches add up. In the example, every visitor sees
+"Google", because `google` is a project connection in both lists. A visitor
+whose flow has a Team context (§4) also sees the provider of that Team. The
+switch does not replace the lists, and the lists do not replace the switch.
+
 - A team connection is offered only when both `x-auth-methods.sso.team_connections` and `sso_team_connection` are on.
-- The slug of a team connection in `providers` or `sso_providers` is a
-  validation error. `deploy` stops and names the slug.
-- With `sso.enabled: true`, the `sso` entry of the schema has a non-empty
-  `providers`, or `team_connections: true`, or both. With
-  `sso.enabled: false` it has neither.
-- For the checks on a step, the switch counts as if the step listed a
-  provider. For example, the step must say where the flow goes after an SSO
-  sign-in.
-- A step whose only input is the switch is valid. When no team connection can
-  be offered, the engine returns the step without the provider button.
-  `deploy` warns about such a step.
+- `providers` and `sso_providers` hold project connections only. The slug of
+  a team connection in one of them is a validation error. `deploy` stops and
+  names the slug.
+- A schema with SSO turned on must allow at least one kind of connection:
+
+  | `sso.enabled` | `providers` | `team_connections` | Result |
+  | --- | --- | --- | --- |
+  | `true` | `["google"]` | not set or `false` | Valid. Project connections only. |
+  | `true` | not set | `true` | Valid. Team connections only. |
+  | `true` | `["google"]` | `true` | Valid. Both. |
+  | `true` | not set | not set or `false` | Error. SSO is on, but nothing is allowed. |
+  | `false` | not set | not set | Valid. SSO is off. |
+
+  With `sso.enabled: false`, a schema that still carries `providers` or
+  `team_connections` is an error.
+
+- The validator treats a step with `sso_team_connection: true` like a step
+  with `sso_providers`. Every rule for an SSO step applies to it. For
+  example, the step must define `transitions.sso_authenticated`, which says
+  where the flow goes after the sign-in.
+- A step can have the switch and nothing else: no fields, no other buttons
+  and no `sso_providers`. Such a step is valid. It has nothing to click when
+  no team connection can be offered, for example because the visitor's Team
+  has no connection (§4 lists the cases). `deploy` warns about such a step
+  for this reason.
 
 ### 4. The Team context is `hint.team_id`, kept for the whole flow
 
@@ -200,9 +219,19 @@ Nothing else creates a membership.
 - A returning sign-in creates no membership. So a member that a Project Admin
   removed stays removed.
 - A registration with a password, or through a project connection, creates no
-  membership. This is also true when the flow has a Team context.
-- The user is self-owned. This ADR does not add a third kind of lifecycle
-  owner (ADR 024). Directory and SCIM provisioning are not changed.
+  membership. This is also true when the flow has a Team context. Such a
+  person is a user of the Project without a Team and without a role.
+- A membership alone gives no permission in Zitadel. A member cannot read or
+  change the Team, its members or other users: reading a Team needs `viewer`
+  on the Project, and changing its members needs `admin` (ADR 094 §7). A
+  member gets a role only when the Team owns a Project or has a role on one,
+  and §7 is about that case. What a membership allows inside the app is the
+  app's decision.
+- The user is self-owned (ADR 024): the Team does not own the user's
+  lifecycle. Deactivating the Team does not deactivate the user.
+- ADR 024 also describes users that a company's user directory, such as
+  Entra ID or Okta, creates in the app through SCIM. The server has no SCIM
+  today, and this ADR changes nothing about that case.
 - This is the amendment of ADR 024. Its lifecycle table lists "JIT
   provisioning" as a typical source of a team-owned user, and ADR 060 reads
   that as covering the SSO of one customer tenant. A sign-up through a team
