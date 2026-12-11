@@ -17,6 +17,10 @@
 > [ADR 092](092-mcp-server.md) §4 and §8,
 > [Console ADR 0004](../../apps/console/docs/adrs/0004-console-deployment-modes.md) §5,
 > [#3470](https://github.com/zitadel/nextgen/issues/3470)
+>
+> **Amendment (2026-12-11, proposed):** [ADR 098](098-root-account-and-platform-admins.md)
+> adds a credential class for operations only the person's own session may
+> call (§5) and gives `listPlatformOperators` writes (§9).
 
 ## Context
 

@@ -20,6 +20,11 @@
 > **Amendment (2026-10-24):** shipped in #2246 (migration
 > `000036_platform_operator.sql`, `platform.operators` in the server config),
 > with console search across every project an operator can act on (#2248).
+>
+> **Amendment (2026-12-11, proposed):** [ADR 098](098-root-account-and-platform-admins.md)
+> grants operators through the API instead of `platform.operators` (§4), adds
+> the root account as configuration's only grant, and drops the launcher's
+> default operator.
 
 ## Context
 
