@@ -454,3 +454,21 @@ func TestHandlerForwardsGateProof(t *testing.T) {
 	fields, _ := body["fields"].(map[string]any)
 	assert.NotContains(t, fields, "gate_proof.signup_pow", "and not as a field as well")
 }
+
+func TestHandlerRefusedProofAsksForAFreshPuzzle(t *testing.T) {
+	api := newFakeAPI(t)
+	api.refuseProof = true
+	app := newApp(t, testConfig(api.URL))
+	app.get("/login/")
+
+	// A stale or spent gate answer is not a dead end: the browser is sent
+	// back to the step, which hands it a new puzzle to answer. A plain 403
+	// page would take the form away and leave nothing to retry with.
+	res := app.post("/login/?flow=flow_1", url.Values{"action": {"submit-proof"}})
+	assert.Equal(t, http.StatusSeeOther, res.StatusCode)
+	assert.Equal(t, "/login/?error=error.signup_check_failed&flow=flow_1", res.Header.Get("Location"))
+
+	_, body := app.get("/login/?flow=flow_1&error=error.signup_check_failed")
+	assert.Contains(t, body, `<form method="post"`, "the step is back, not an error page")
+	assert.Contains(t, body, "create your account", "and says the attempt did not go through")
+}

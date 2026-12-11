@@ -201,6 +201,14 @@ func (h *handler) post(w http.ResponseWriter, r *http.Request) {
 		res, err = flow.Submit(r.Context(), id, r.PostForm.Get("action"), fields, challenge)
 	}
 	if err != nil {
+		// A gate answer that was stale, spent or never given is not a dead
+		// end: reading the step again issues a fresh puzzle for the browser
+		// to answer, which is the retry the sign-up glue counts on.
+		if e, ok := errors.AsType[*APIError](err); ok && e.Code == proofInvalid {
+			q := url.Values{"flow": {id}, "error": {"error.signup_check_failed"}}
+			http.Redirect(w, r, "?"+q.Encode(), http.StatusSeeOther)
+			return
+		}
 		h.fail(w, r, err)
 		return
 	}
@@ -394,6 +402,9 @@ func (h *handler) message(code string, client bool) string {
 	}
 	return h.texts.Text("error.sign_in_server.title") + " " + h.texts.Text("error.sign_in_server.body")
 }
+
+// proofInvalid is the API's code for a sign-up gate answer it will not take.
+const proofInvalid api.ErrorCode = "flow.proof_invalid"
 
 // setFlowCookie hands the browser its copy of the flow cookie, expiring
 // with the API's; an empty value clears it. Lax, not the API's Strict: a

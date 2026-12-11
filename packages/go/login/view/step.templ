@@ -51,6 +51,7 @@ templ Step(step api.FlowStep, t Texts, action string) {
 				value={ a.Name }
 				class={ "action", templ.KV("primary", a.Primary.Or(false)), templ.KV("back", a.Kind == api.FlowStepActionKindBack) }
 				data-testid={ "zitadel-action-" + a.Name }
+				data-skips-gate?={ a.Kind == api.FlowStepActionKindBack || a.Kind == api.FlowStepActionKindNavigate }
 			>
 				{ t.Text(a.TextKey.Or(a.Name)) }
 			</button>
@@ -116,6 +117,10 @@ func challengeOptions(c api.FlowStepChallenge) string {
 	return string(raw)
 }
 
+// A button that leaves the step rather than sending its fields carries
+// data-skips-gate, so the sign-up glue lets it through without waiting for
+// the puzzle.
+
 // signupPow hands the sign-up gate's puzzle to the browser, which answers it
 // into the hidden field the driver routes to `gate_proofs`. The cost belongs
 // to whoever is signing up, which is the whole point of the gate: a login
@@ -150,13 +155,8 @@ func signupGate(step api.FlowStep) (string, api.PowChallenge, bool) {
 // powChallenge is the puzzle as the JSON the browser solver takes; templ
 // escapes it like any attribute value.
 func powChallenge(c api.PowChallenge) string {
-	raw, _ := json.Marshal(map[string]any{
-		"protocol":     c.Protocol,
-		"challenge_id": c.ChallengeID,
-		"profile_id":   c.ProfileID,
-		"salt":         c.Salt,
-		"nonce":        c.Nonce,
-		"key_prefix":   c.KeyPrefix,
-	})
+	// The whole struct, by its own JSON tags: the solver refuses a puzzle
+	// without expires_at, and naming the fields here once left it out.
+	raw, _ := json.Marshal(c)
 	return string(raw)
 }

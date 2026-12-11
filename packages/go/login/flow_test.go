@@ -32,6 +32,9 @@ type fakeAPI struct {
 	// notice makes the submission that moves on carry a notice, which only
 	// that response has: a later read of the step does not.
 	notice bool
+	// refuseProof makes a submission answer the 403 the API gives a gate
+	// answer it will not take.
+	refuseProof bool
 	// createStatus, when set, is what POST /flows answers instead of a flow.
 	createStatus int
 	// submitConflict makes a submission answer the 409 that ogen decodes into
@@ -89,6 +92,12 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 				f.step(w, http.StatusOK, completeStep)
 			} else if f.notice {
 				f.step(w, http.StatusOK, passwordStep+`,"notice":"notice.user_not_found"`)
+			} else {
+				f.step(w, http.StatusOK, passwordStep)
+			}
+		case "submit-proof":
+			if f.refuseProof {
+				f.errorf(w, http.StatusForbidden, "flow.proof_invalid", "the gate answer was refused")
 			} else {
 				f.step(w, http.StatusOK, passwordStep)
 			}

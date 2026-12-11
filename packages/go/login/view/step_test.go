@@ -1,6 +1,8 @@
 package view_test
 
 import (
+	"time"
+
 	"strings"
 	"testing"
 
@@ -150,7 +152,7 @@ func TestStep(t *testing.T) {
 	assert.Contains(t, html, `<p class="error" role="alert">password:ERROR.EMAIL_REQUIRED</p><p class="error" role="alert">password:ERROR.PASSWORD_REQUIRED</p>`, "one alert per key, resolved for the step it belongs to")
 	assert.Contains(t, html, `<input id="zl-paired-identifier" class="identifier" type="text" value="a@example.com" autocomplete="username" readonly`)
 	assert.Contains(t, html, `<button type="submit" name="action" value="submit" class="action primary" data-testid="zitadel-action-submit">PASSWORD.ACTION.SIGNIN</button>`)
-	assert.Contains(t, html, `<button type="submit" name="action" value="back" class="action back" data-testid="zitadel-action-back">BACK</button>`)
+	assert.Contains(t, html, `<button type="submit" name="action" value="back" class="action back" data-testid="zitadel-action-back" data-skips-gate>BACK</button>`, "back sends no fields, so it never waits for the gate")
 	assert.Contains(t, html, `<button type="submit" name="action" value="passkey" class="action" data-testid="zitadel-action-passkey">PASSKEY</button>`, "a passkey action posts like any other")
 	assert.NotContains(t, html, "<zl-passkey", "no challenge, no atom")
 	assert.NotContains(t, html, "challenge_response")
@@ -193,6 +195,7 @@ func TestStepSignupGate(t *testing.T) {
 	challenge := api.PowChallenge{
 		Protocol: "zitadel_pow_poc_v1", ChallengeID: "chl_1",
 		ProfileID: "pbkdf2_sha256_5000_l1", Salt: "0011", Nonce: "aabb", KeyPrefix: "ffee",
+		ExpiresAt: time.Date(2026, 11, 2, 15, 5, 0, 0, time.UTC),
 	}
 
 	t.Run("a gate carrying a puzzle gives the browser what it needs", func(t *testing.T) {
@@ -209,6 +212,12 @@ func TestStepSignupGate(t *testing.T) {
 		// The puzzle is an attribute value, so templ escapes it.
 		assert.Contains(t, html, "&#34;challenge_id&#34;:&#34;chl_1&#34;")
 		assert.NotContains(t, html, `"challenge_id":"chl_1"`, "unescaped JSON would break out of the attribute")
+		// The solver refuses a puzzle with no expiry, so every field it reads
+		// has to be there, not only the ones the proof is built from.
+		assert.Contains(t, html, "&#34;expires_at&#34;:&#34;2026-11-02T15:05:00Z&#34;")
+		for _, field := range []string{"protocol", "profile_id", "salt", "nonce", "key_prefix"} {
+			assert.Contains(t, html, "&#34;"+field+"&#34;:", field)
+		}
 	})
 
 	t.Run("a gate that only announces itself asks the browser for nothing", func(t *testing.T) {
