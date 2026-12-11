@@ -29,7 +29,7 @@ const SIGNED_IN = {
 async function mount(): Promise<View> {
   const { result, dispose } = createRoot((dispose) => ({
     dispose,
-    result: bindResource("useThing", sessionStore()),
+    result: bindResource("useThing", "session"),
   }));
   return {
     keys: () => Object.keys(result).sort(),
@@ -92,7 +92,7 @@ describe("bindResource()", () => {
 
   it("throws outside a component", () => {
     expect(() => {
-      bindResource("useThing", sessionStore());
+      bindResource("useThing", "session");
     }).toThrow(/useThing\(\)/);
   });
 
@@ -100,7 +100,7 @@ describe("bindResource()", () => {
     applySession(null);
     await sessionStore().refresh();
     const holder = createRoot((dispose) => {
-      bindResource("useThing", sessionStore());
+      bindResource("useThing", "session");
       return dispose;
     });
     holder();
@@ -108,7 +108,7 @@ describe("bindResource()", () => {
     const after = createRoot((dispose) => {
       return {
         dispose,
-        bound: bindResource("useThing", sessionStore()),
+        bound: bindResource("useThing", "session"),
       };
     });
     applySession(SIGNED_IN);
@@ -124,13 +124,13 @@ describe("bindResource()", () => {
     applySession(null);
     await sessionStore().refresh();
     const holder = createRoot((dispose) => {
-      bindResource("useThing", sessionStore());
+      bindResource("useThing", "session");
       return dispose;
     });
     const late = createRoot((dispose) => {
       return {
         dispose,
-        bound: bindResource("useThing", sessionStore()),
+        bound: bindResource("useThing", "session"),
       };
     });
     holder();

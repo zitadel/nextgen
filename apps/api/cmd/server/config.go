@@ -14,6 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/httputil"
 	"github.com/zitadel/nextgen/internal/instrumentation"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
@@ -30,6 +31,7 @@ type Config struct {
 	Schema          SchemaConfig           `mapstructure:"schema"`
 	Keys            KeysConfig             `mapstructure:"keys"`
 	Session         service.SessionConfig  `mapstructure:"session"`
+	Jobs            jobs.Config            `mapstructure:"jobs"`
 	Instrumentation instrumentation.Config `mapstructure:"instrumentation"`
 	Platform        PlatformConfig         `mapstructure:"platform"`
 	Events          EventsConfig           `mapstructure:"events"`
@@ -106,7 +108,7 @@ type OAuthConfig struct {
 	// listed here, spelled as its client IDs spell it (`claude.ai`, with
 	// `:port` when they name one). Empty, the default, admits a document
 	// from any host. The list becomes the platform project's
-	// `auth.client.admit` policy, deployed with its release at start.
+	// `client_admission` policy, deployed with its release at start.
 	ClientDocumentHosts []string `mapstructure:"client_document_hosts"`
 	// ConsentSkip lets a remembered consent skip the consent step for a
 	// client whose identity is assured (ADR 082, amendment of 2026-12-02).
@@ -157,7 +159,7 @@ func (c OAuthConfig) validateFirstPartyClients() error {
 	return nil
 }
 
-// validateClientDocumentHosts holds the hosts to what the auth.client.admit
+// validateClientDocumentHosts holds the hosts to what the client_admission
 // policy takes, with the policy's own template, since the start makes that
 // policy of them. Checked here, a list the policy refuses stops the server
 // before it touches the database, and the error names the setting.
@@ -170,9 +172,9 @@ func (c OAuthConfig) validateClientDocumentHosts() error {
 		return fmt.Errorf("oauth.client_document_hosts: %w", err)
 	}
 	if err := engine.ValidateInstance(context.Background(), &policy.Instance{
-		Kind:      policy.KindPolicy,
-		Operation: service.OperationClientAdmit,
-		Config:    service.ClientAdmissionConfig(c.ClientDocumentHosts),
+		Kind:   policy.KindPolicy,
+		Name:   domain.PolicyClientAdmission,
+		Config: service.ClientAdmissionConfig(c.ClientDocumentHosts),
 	}); err != nil {
 		return fmt.Errorf("oauth.client_document_hosts %q: each entry must be a host in lower case, such as claude.ai, "+
 			"with :port only when its client IDs name one; at most 64 hosts of at most 64 characters, none twice: %w",
@@ -288,6 +290,7 @@ func (c Config) Validate() error {
 		c.Schema.Validate,
 		c.Events.Retention.Validate,
 		c.Events.Policy.Validate,
+		c.Jobs.Validate,
 		c.OAuth.Validate,
 	} {
 		if err := validate(); err != nil {
@@ -295,11 +298,6 @@ func (c Config) Validate() error {
 		}
 	}
 	return nil
-}
-
-type SessionConfig struct {
-	DefaultTTL time.Duration `mapstructure:"default_ttl"`
-	MaxTTL     time.Duration `mapstructure:"max_ttl"`
 }
 
 type ServerConfig struct {
@@ -426,8 +424,9 @@ func (c SchemaConfig) Validate() error {
 }
 
 type MasterKeyConfig struct {
-	// File is the path to a file which contains the RSA private key in either a
-	// JWK or a PEM file.
+	// File is the path to a file which contains the master key: an AES-256
+	// key as a JWK ({"kty":"oct",...}, the default), or a legacy RSA private
+	// key as a JWK or PEM.
 	//
 	// Not required when PrivateKey is provided.
 	// When PrivateKey is provided, File is ignored.
@@ -436,7 +435,11 @@ type MasterKeyConfig struct {
 	// encryption. Exactly one key must be marked for encryption, otherwise the
 	// application won't start.
 	UseForEncryption bool `mapstructure:"use_for_encryption"`
-	// PrivateKey is the RSA private key used to decrypt wrapped data.
-	// It may be provided as PEM (including OpenSSH) or as a private JWK.
+	// PrivateKey is the master key itself. An AES-256 key as a JWK
+	// ({"kty":"oct","k":...}) wraps with A256KW, which stays safe against a
+	// quantum computer, and is what generated keys use. A legacy RSA private
+	// key (PEM, including OpenSSH, or a private JWK) wraps with RSA-OAEP-256,
+	// which does not; the server warns while one encrypts. See
+	// docs/operations/encryption-keys.md.
 	PrivateKey string `mapstructure:"private_key"`
 }

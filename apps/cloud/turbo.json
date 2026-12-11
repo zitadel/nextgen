@@ -77,6 +77,9 @@
       ],
       "outputs": ["dist/cloud-schemas/**"]
     },
+    // The launcher's node:test suite writes no coverage report, which the
+    // shared `test` shape's `outputs` names.
+    "test": { "outputs": [] },
     // The cloud on localhost: `vercel dev` over vercel.json's services
     // (scripts/run-cloud.mjs). The dependencies are what the services' dev
     // servers read from disk; the script builds the same targets itself for

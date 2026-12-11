@@ -35,18 +35,16 @@ func TestActiveDefinition_RoutingAndRenderingFollowTheState(t *testing.T) {
 	active, other := navigateOnlyDefinition(), navigateThreeStepDefinition()
 	onStep2 := func(definitionID string) *flowengine.State {
 		return &flowengine.State{
-			ID:            "flow-1",
-			ProjectID:     testProjectID,
-			UserSchemaURL: defaultSchemaURL,
-			Progress: flowengine.Progress{
-				DefinitionID:   definitionID,
-				Purpose:        domain.FlowDefinitionPurposeLogin,
-				CurrentPurpose: domain.FlowDefinitionPurposeLogin,
-				CurrentStep:    "step2",
-				History:        []string{"step1"},
-				BackStack:      []flowengine.BackEntry{{StepName: "step1", Purpose: domain.FlowDefinitionPurposeLogin}},
-			},
-			AuthAttemptID: "att-1",
+			ID:             "flow-1",
+			ProjectID:      testProjectID,
+			UserSchemaURL:  defaultSchemaURL,
+			DefinitionID:   definitionID,
+			Purpose:        domain.FlowDefinitionPurposeLogin,
+			CurrentPurpose: domain.FlowDefinitionPurposeLogin,
+			CurrentStep:    "step2",
+			History:        []string{"step1"},
+			BackStack:      []flowengine.BackEntry{{StepName: "step1", Purpose: domain.FlowDefinitionPurposeLogin}},
+			AuthAttemptID:  "att-1",
 		}
 	}
 

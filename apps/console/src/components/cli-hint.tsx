@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 
 import { DEFAULT_SERVER } from "@zitadel/config/server";
 
+import { CopyButton } from "@/components/ui/copy-button";
 import { InlineCode } from "@/components/ui/inline-code";
+import { cn } from "@/lib/utils";
 
 /**
  * The CLI the footers tell an operator to run (decisions log D0b): the
@@ -18,35 +20,63 @@ export const CLI_DEPLOY = `${CLI} deploy`;
 export const CLI_VARIABLE_SET = `${CLI} variable set`;
 
 /**
- * `setup`: creates a project and connects the app in the current directory.
- * It names the server unless that is the CLI's default: the CLI takes its
- * server from `--server`, `ZITADEL_SERVER` or `zitadel.json` and otherwise
- * the hosted default, and never finds a running local server by itself. A
- * local server is recognised by its URL, so the project is attached to the
- * local admin's team as with `--server local`.
+ * The origin the `project create` command shows: a common dev server URL,
+ * which the reader replaces with their app's own.
  */
-export function cliSetup(server: string): string {
-  return server === DEFAULT_SERVER ? `${CLI} setup` : `${CLI} setup --server ${server}`;
+export const EXAMPLE_ORIGIN = "http://localhost:3000";
+
+/**
+ * `project create`: creates a project for the app in the current directory
+ * and writes its keys there. It names the server unless that is the CLI's
+ * default: the CLI takes its server from `--server`, `ZITADEL_SERVER` or
+ * `zitadel.json` and otherwise the hosted default, and never finds a running
+ * local server by itself. A local server is recognised by its URL, so the
+ * project is attached to the local admin's team as with `--server local`.
+ */
+export function cliProjectCreate(server: string): string {
+  const command = `${CLI} project create --origin ${EXAMPLE_ORIGIN}`;
+  return server === DEFAULT_SERVER ? command : `${command} --server ${server}`;
 }
 
 /**
- * The footer line under a document or a resource table that says how to change
- * what it shows from the CLI. It sits inside the bordered panel, ruled off
- * above.
+ * How to change what a panel shows from the CLI: one sentence, and under it
+ * the command with its copy button.
  *
- * Inline flow, not a flex row: the design is three auto-layout children with a
- * 4px gap, which puts a space in front of the full stop. Normal inline text
- * wraps the same way and lets the punctuation hug the command.
+ * Stacked rather than inline so a narrow panel wraps nothing mid-sentence: the
+ * command sits on its own line at every width and wraps inside its chip only
+ * where the panel is narrower than the command. The caller places it (a ruled
+ * footer, a panel's last section) through `className`.
  */
-export function CliHint({ children }: { children: ReactNode }) {
+export function CliHint({
+  children,
+  command,
+  className,
+}: {
+  /** The sentence that says what the command is for. */
+  children: ReactNode;
+  command: string;
+  className?: string;
+}) {
   return (
-    <p className="border-t border-border py-3 pr-3 pl-4 text-xs leading-4 text-muted-foreground">
-      {children}
-    </p>
+    <div
+      className={cn(
+        "flex flex-col items-start gap-1 text-xs leading-4 text-muted-foreground",
+        className,
+      )}
+    >
+      <p>{children}</p>
+      <InlineCode className="max-w-full gap-2">
+        <span className="min-w-0 wrap-anywhere">{command}</span>
+        <CopyButton value={command} label={`Copy ${command}`} className="shrink-0" />
+      </InlineCode>
+    </div>
   );
 }
 
-/** A CLI command inside a `CliHint`. */
+/** What a panel whose content is deployed says in its hint. */
+export const CLI_DEPLOY_HINT = "Edit locally and deploy via CLI.";
+
+/** A CLI command set inline in a sentence, as in an empty state. */
 export function CliCommand({ children }: { children: string }) {
   return <InlineCode className="text-[10px]">{children}</InlineCode>;
 }

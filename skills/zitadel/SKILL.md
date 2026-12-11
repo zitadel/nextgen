@@ -2,32 +2,38 @@
 name: zitadel
 description: >-
   Add, configure, and manage Zitadel authentication in a project. Start here for
-  any Zitadel task — it routes to the right skill: the `zitadel` CLI for creating
-  projects, scaffolding, config, deploys, and the local server, and the
-  per-framework SDK skills for integrating the auth UI into a Next.js, React,
-  Angular, Nuxt, Vue, Solid, Svelte, Qwik, SvelteKit, SolidStart, Qwik Router, or
-  TanStack Start app. Also use to answer questions
-  about Zitadel — its concepts, configuration, CLI, SDKs, or API — from the
-  official docs. Use whenever the user mentions Zitadel, adding
-  login/registration/sessions, or authentication in their app.
+  any Zitadel task — it routes to the right skill: `zitadel-add-login` to add
+  sign-up and sign-in to an app end to end, the `zitadel` CLI for creating
+  projects, config, deploys, and the local server, and the per-framework SDK
+  skills for integrating the auth UI into a Next.js, React, Angular, Nuxt, Vue,
+  Solid, Svelte, Qwik, SvelteKit, SolidStart, Qwik Router, or TanStack Start
+  app. Also use to answer questions about Zitadel — its concepts,
+  configuration, CLI, SDKs, or API — from the official docs. Use whenever the
+  user mentions Zitadel, adding login/registration/sessions, or authentication
+  in their app.
 ---
 
 # Zitadel
 
-This is the entry point for Zitadel work. The full set of Zitadel skills
-installs together, with `npx @zitadel/cli@latest skills add` in the project
-(the set of that CLI version) or `npx skills add zitadel/nextgen --full-depth`;
-this router then points you at the right one for the task. If a skill named
-below is not actually installed, the set was added without `--full-depth` —
-run the CLI's `skills add` to get the CLI and per-framework skills alongside
-this router.
+This is the entry point for Zitadel work. Zitadel's MCP endpoint
+(`/api/v1/mcp` on the server, `https://preview.zitadel.com/api/v1/mcp` for
+Zitadel's cloud) serves the skills named below with its tools; an agent
+connected to it reads them as `skill://<name>/SKILL.md`. The same set installs
+as files with `npx skills add zitadel/nextgen --full-depth`. If a skill named
+below is not installed and no endpoint serves it, the set was added without
+`--full-depth`: add it again with the flag.
 
 ## Route by what you are doing
 
-- **Create a project, scaffold a new app, change config, deploy, or run a local
-  Zitadel server** → use **`zitadel-cli`**. It drives the `zitadel` CLI
-  (`setup`, `deploy`, resource commands). It can scaffold a fresh app for
-  any framework below and integrate an **existing** app on any of them.
+- **Add sign-up and sign-in to an app**, new or existing → use
+  **`zitadel-add-login`**. It asks the user how their users sign in, creates
+  the project with `zitadel project create` without the secret reaching you,
+  wires the app with the framework's SDK skill, deploys and checks the result.
+  For a new app, scaffold it first with the framework's own tool.
+
+- **Create a project, change config, deploy, or run a local Zitadel server** →
+  use **`zitadel-cli`**. It drives the `zitadel` CLI (`project create`,
+  `deploy`, resource commands, `start`).
 
 - **Integrate the auth UI into an app** → use the SDK skill for that framework:
   - Next.js → **`zitadel-sdk-next`**
@@ -43,6 +49,9 @@ this router.
   - Qwik Router → **`zitadel-sdk-qwik-router`**
   - TanStack Start → **`zitadel-sdk-tanstack-start`**
 
+- **Work with a project through the MCP endpoint's tools** → use
+  **`zitadel-project`**.
+
 - **Embed, theme, or drive the `<zitadel-login>` web component directly** → use
   **`zitadel-components`**.
 
@@ -51,16 +60,11 @@ this router.
 
 ## The rule that spans all of them
 
-The CLI can **scaffold** a fresh app for every framework above and **integrate
-(patch) an existing app** on each of them: `setup` detects the framework and
-writes the routes, request boundary or root component, and stops with
-`E_CONFLICT` rather than overwrite a file of the app's. It leaves an app it does
-not support unchanged: a Next.js Pages Router app, a React app without Vite, or
-a framework older than setup supports
-([Add Zitadel to an existing app](https://preview.zitadel.com/docs/get-started/existing-app.md)
-lists the versions). For those, reach for that framework's SDK skill and add
-auth by hand: install `@zitadel/sdk-<framework>@latest`, configure it, add the
-provider/guard/routes, and drop in the login component.
+The CLI adds no code to an app. `project create` creates the project and writes
+its keys into the app's git-ignored env files; the framework's SDK skill says
+what to add to the app's own files, which you merge into what is there. Never
+read, print or copy the project secret: the CLI and the app read it from the
+files ([Add Zitadel to an existing app](https://preview.zitadel.com/docs/get-started/existing-app.md)).
 
 Each skill points you at the package's real README and TypeScript types for exact
 APIs — read those rather than guessing, since they move with the package version.

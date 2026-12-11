@@ -4,7 +4,6 @@ package platform
 
 import (
 	"crypto/rand"
-	"crypto/rsa"
 	"testing"
 
 	"github.com/go-jose/go-jose/v4"
@@ -28,11 +27,12 @@ const testSchemaBase = "https://example.com/api/schemas"
 func newTestProjects(t *testing.T, pool *service.DB) (service.ProjectService, service.KeyService) {
 	t.Helper()
 
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	material := make([]byte, domain.MasterKeySize)
+	_, err := rand.Read(material)
 	require.NoError(t, err)
-	masterKeys, err := domain.NewMasterKeys([]domain.MasterKey{
-		domain.NewMasterKey("master-key", *key, true),
-	})
+	masterKey, err := domain.NewAESMasterKey("master-key", material, true)
+	require.NoError(t, err)
+	masterKeys, err := domain.NewMasterKeys([]domain.MasterKey{masterKey})
 	require.NoError(t, err)
 
 	schemaValidator, err := domain.NewSchemaValidator(testSchemaBase)

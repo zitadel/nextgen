@@ -27,7 +27,7 @@ const (
 type refreshGrantStatements struct{ statement }
 
 func newRefreshGrantStatements(client queryExecutor) refreshGrantStatements {
-	return refreshGrantStatements{statement: statement{client: client}}
+	return refreshGrantStatements{client: client}
 }
 
 // CreateRefreshGrant implements [service.RefreshGrantStatements].
@@ -75,9 +75,12 @@ func (s refreshGrantStatements) RotateRefreshGrant(ctx context.Context, projectI
 }
 
 // DeleteRefreshGrant implements [service.RefreshGrantStatements].
-func (s refreshGrantStatements) DeleteRefreshGrant(ctx context.Context, projectID, id string) error {
-	_, err := s.client.Exec(ctx, deleteRefreshGrantStmt, projectID, id)
-	return wrapError(err)
+func (s refreshGrantStatements) DeleteRefreshGrant(ctx context.Context, projectID, id string) (bool, error) {
+	tag, err := s.client.Exec(ctx, deleteRefreshGrantStmt, projectID, id)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // DeleteRefreshGrantsBySessionID implements [service.RefreshGrantStatements].

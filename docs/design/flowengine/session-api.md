@@ -495,5 +495,4 @@ computed at runtime rather than persisted. See the current dialect migrations
 for the exact DDL:
 
 - [PostgreSQL](../../../apps/api/internal/storage/dialect/postgres/migration/sql/000007_user_agents_and_sessions.sql)
-- [Spanner](../../../apps/api/internal/storage/dialect/spanner/migration/sql/000007_user_agents_and_sessions.sql)
 - [SQLite](../../../apps/api/internal/storage/dialect/sqlite/migration/sql/000001_init.sql)

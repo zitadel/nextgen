@@ -174,9 +174,10 @@ var executeServer = func(args []string) error {
 
 // runMigrate prepares and runs deploy-time migrations. On a preview, when the
 // sticky branch database cannot remigrate after a version renumber (goose
-// out-of-order, or ADD COLUMN colliding with columns left under the old
-// version number), drop the preview database once, recreate it, and remigrate
-// from empty. Production is never dropped.
+// out-of-order, ADD COLUMN colliding with columns left under the old version
+// number, or CREATE TABLE colliding with tables left under the old version
+// number), drop the preview database once, recreate it, and remigrate from
+// empty. Production is never dropped.
 func runMigrate(extra []string) error {
 	args, err := prepareMigration(extra)
 	if err != nil {
@@ -384,15 +385,17 @@ func idlePreviewDatabases(databases []previewDatabase, cutoff time.Time) (idle [
 
 // shouldRecreatePreviewOnMigrateError reports migrate failures that a fresh
 // empty preview database would clear after a migration renumber on the branch:
-// goose out-of-order versions, or Postgres duplicate_column (42701) when the
-// sticky DB still has columns from the migration under its previous number.
+// goose out-of-order versions, Postgres duplicate_column (42701), or
+// duplicate_table (42P07) when the sticky DB still has objects from the
+// migration under its previous number.
 func shouldRecreatePreviewOnMigrateError(err error) bool {
 	if err == nil {
 		return false
 	}
 	msg := err.Error()
 	return strings.Contains(msg, "missing (out-of-order) migration") ||
-		strings.Contains(msg, "SQLSTATE 42701")
+		strings.Contains(msg, "SQLSTATE 42701") ||
+		strings.Contains(msg, "SQLSTATE 42P07")
 }
 
 // productionBranch is the branch production deploys from: main, unless
@@ -516,13 +519,13 @@ func parseServing(env string) (*serving, error) {
 	s := &serving{}
 	keyB64 := os.Getenv("MASTER_KEY_PEM_B64")
 	if keyB64 == "" {
-		return nil, errors.New("MASTER_KEY_PEM_B64 must be set (base64 of the master key PEM)")
+		return nil, errors.New("MASTER_KEY_PEM_B64 must be set (base64 of the master key: an AES-256 JSON Web Key, or a legacy RSA PEM)")
 	}
 	s.keyID = os.Getenv("MASTER_KEY_ID")
 	if !keyIDPattern.MatchString(s.keyID) {
 		return nil, fmt.Errorf("MASTER_KEY_ID must be set and match %s, got %q", keyIDPattern, s.keyID)
 	}
-	pem, err := decodePEM("MASTER_KEY_PEM_B64", keyB64)
+	pem, err := decodeMasterKey("MASTER_KEY_PEM_B64", keyB64)
 	if err != nil {
 		return nil, err
 	}
@@ -539,7 +542,7 @@ func parseServing(env string) (*serving, error) {
 		if previousID == s.keyID {
 			return nil, fmt.Errorf("MASTER_KEY_PREVIOUS_ID %q is the current key's id; the previous key is the one being rotated out", previousID)
 		}
-		if s.previousPEM, err = decodePEM("MASTER_KEY_PREVIOUS_PEM_B64", previousB64); err != nil {
+		if s.previousPEM, err = decodeMasterKey("MASTER_KEY_PREVIOUS_PEM_B64", previousB64); err != nil {
 			return nil, err
 		}
 		s.previousID = previousID
@@ -586,11 +589,11 @@ func parseServing(env string) (*serving, error) {
 		s.adminID = admin.Header.ID
 	}
 
-	// Without it a deployment would never purge: the cron job is the only
-	// caller of the purge, and the server refuses a call without the secret.
+	// Without it a deployment would never purge or drain jobs: the cron jobs
+	// are the only callers, and the server refuses a call without the secret.
 	s.cronSecret = os.Getenv("CRON_SECRET")
 	if s.cronSecret == "" && deployed(env) {
-		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron job that purges expired audit events authenticates with it", env)
+		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
 		if err := audit.CheckTriggerSecret(s.cronSecret); err != nil {
@@ -747,7 +750,7 @@ func prepareServer(extra []string) ([]string, error) {
 		fmt.Fprintf(os.Stderr, "launcher: serving the %s database%s\n", describeEnv(r.env), r.database)
 	}
 	if r.previousID != "" {
-		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID once this deployment has started\n", r.keyID, r.previousID)
+		fmt.Fprintf(os.Stderr, "launcher: master key %s, re-wrapping what %s wrapped; delete MASTER_KEY_PREVIOUS_PEM_B64 and MASTER_KEY_PREVIOUS_ID only after the runbook's re-wrap check (docs/runbooks/cloud.md, \"Rotating the master key\")\n", r.keyID, r.previousID)
 	}
 
 	args := []string{"server", "--config", r.configPath}
@@ -772,35 +775,8 @@ func prepareServer(extra []string) ([]string, error) {
 		args = append(args, admin...)
 	}
 
-	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
-	// the project. A deployment that names no OTLP endpoint of its own, for
-	// any signal, exports to that site's Vercel OTLP intake with that key; the
-	// key never goes to another backend, and replaces any headers meant for
-	// one. Telemetry is not worth an outage: without DD_SITE the server runs
-	// and exports nothing. A local run never exports to Datadog.
-	if deployed(r.env) && !otlpEndpointSet() {
-		key := strings.TrimSpace(os.Getenv("DD_API_KEY"))
-		site := strings.TrimSpace(os.Getenv("DD_SITE"))
-		switch {
-		case key == "":
-		case site == "":
-			fmt.Fprintln(os.Stderr, "launcher: DD_API_KEY is set without DD_SITE, the Datadog site to export to; exporting no telemetry")
-		default:
-			for k, v := range map[string]string{
-				"OTEL_EXPORTER_OTLP_ENDPOINT": "https://vercel.integrations.otlp." + site,
-				"OTEL_EXPORTER_OTLP_HEADERS":  "dd-api-key=" + key,
-			} {
-				if err := os.Setenv(k, v); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-
 	// An OTLP endpoint on the environment makes that backend the telemetry
-	// sink, for spans, metrics and logs (Datadog:
-	// https://vercel.integrations.otlp.datadoghq.eu with
-	// OTEL_EXPORTER_OTLP_HEADERS=dd-api-key=<key>). The OTLP SDK reads it and
+	// sink, for spans, metrics and logs. The OTLP SDK reads it and
 	// OTEL_EXPORTER_OTLP_HEADERS, the backend's credentials, itself, so the
 	// exporters' own endpoint stays unset; an environment without it exports
 	// nothing rather than retry localhost:4318.
@@ -810,8 +786,9 @@ func prepareServer(extra []string) ([]string, error) {
 	// next request, and is lost if Vercel shuts the instance down instead.
 	// The server shuts its exporters down on SIGTERM, which flushes them if
 	// Vercel's grace period outlasts the shutdown.
-	// Metrics are deltas: Datadog's OTLP intake rejects cumulative ones, and a
-	// delta also loses only its own interval when an instance goes away.
+	// Metric temporality is OpenTelemetry's default (cumulative) unless the
+	// environment names the one its backend wants
+	// (OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE).
 	// A signal exports when the generic endpoint or its own is set; one with
 	// neither stays off, and an exporter type set explicitly wins.
 	generic := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
@@ -846,8 +823,7 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel.server",
-			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME": "zitadel.server",
 		} {
 			if err := setDefault(key, value); err != nil {
 				return nil, err
@@ -855,8 +831,8 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 		// A release spans many deployments, so the version telemetry carries
 		// is the commit each was built from: the backend tells deployments
-		// apart by it and compares one with the one before (Datadog's
-		// version). The resource names the full commit besides.
+		// apart by it and compares one with the one before. The resource
+		// names the full commit besides.
 		if commit := buildCommit(); build.Stamped(commit) {
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", shortCommit(commit)); err != nil {
 				return nil, err
@@ -874,7 +850,7 @@ func prepareServer(extra []string) ([]string, error) {
 			}
 		}
 		// Preview and production share the service name; the environment
-		// tells them apart (Datadog's env).
+		// (deployment.environment.name) tells them apart.
 		if deployed(r.env) {
 			// Every request reaches the server through Vercel's edge, which
 			// hands the function the traceparent of the trace a Trace Drain
@@ -907,16 +883,21 @@ func prepareServer(extra []string) ([]string, error) {
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
-				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
-					return nil, err
-				}
+			}
+			// Each region runs its own instances, so a slow or failing
+			// region shows on its own: VERCEL_REGION is the function's
+			// region (iad1, fra1, ...) on every signal, metrics included.
+			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
+				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
+			}
+			if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+				return nil, err
 			}
 		}
 	}
 	// An error line carries the stack where its error was raised, so the
 	// backend groups errors by code location and links each frame to the
-	// commit on GitHub (Datadog's Error Tracking and source code
-	// integration). On Vercel the log drain carries the lines whatever the
+	// commit on GitHub. On Vercel the log drain carries the lines whatever the
 	// server exports, so this holds without an exporter too. Only Error lines
 	// print it, a 5xx or a panic; the capture is one debug.Stack() per
 	// constructed error (ADR 030).
@@ -955,26 +936,6 @@ func exportsSpans() bool {
 	return true
 }
 
-// otlpEndpointSet reports whether the environment names an OTLP endpoint,
-// for every signal or for one, in OpenTelemetry's variables or the server's
-// own exporter configuration.
-func otlpEndpointSet() bool {
-	for _, key := range []string{
-		"OTEL_EXPORTER_OTLP_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
-	} {
-		if os.Getenv(key) != "" {
-			return true
-		}
-	}
-	return false
-}
-
 // consoleOrigins is configured, comma separated, followed by every host
 // Vercel serves this deployment at: a browser can open the console on the
 // deployment's own URL as well as on its branch alias and, in production, the
@@ -982,7 +943,7 @@ func otlpEndpointSet() bool {
 // listed is not added again, so a second call changes nothing.
 func consoleOrigins(env, configured string) string {
 	var origins []string
-	for _, origin := range strings.Split(configured, ",") {
+	for origin := range strings.SplitSeq(configured, ",") {
 		if origin = strings.TrimSpace(origin); origin != "" {
 			origins = append(origins, origin)
 		}
@@ -1065,23 +1026,30 @@ func setDefault(key, value string) error {
 	return os.Setenv(key, value)
 }
 
-// decodePEM validates an RSA private key with the server's parser and normalizes
-// pasted PEM: no carriage returns, blank lines or stray indentation. name is
-// the variable the key came from, for the error.
-func decodePEM(name, b64 string) (string, error) {
-	raw, err := base64.StdEncoding.DecodeString(b64)
+// decodeMasterKey validates a master key with the server's parser: an
+// AES-256 key as a JSON Web Key (the default since keys went post-quantum,
+// see docs/operations/encryption-keys.md), or a legacy RSA private key as
+// PEM. Pasted PEM is normalized: no carriage returns, blank lines or stray
+// indentation. name is the variable the key came from, for the error.
+func decodeMasterKey(name, b64 string) (string, error) {
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
 	if err != nil {
 		return "", fmt.Errorf("%s is not base64: %w", name, err)
 	}
-	var lines []string
-	for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r", ""), "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			lines = append(lines, line)
+	var normalized string
+	if trimmed := strings.TrimSpace(string(raw)); strings.HasPrefix(trimmed, "{") {
+		normalized = trimmed
+	} else {
+		var lines []string
+		for line := range strings.SplitSeq(strings.ReplaceAll(string(raw), "\r", ""), "\n") {
+			if line = strings.TrimSpace(line); line != "" {
+				lines = append(lines, line)
+			}
 		}
+		normalized = strings.Join(lines, "\n") + "\n"
 	}
-	normalized := strings.Join(lines, "\n") + "\n"
-	if _, err := crypto.ParsePrivatePEMKey(normalized); err != nil {
-		return "", fmt.Errorf("%s is not an RSA private key: %w", name, err)
+	if _, err := crypto.ParseMasterKey(normalized); err != nil {
+		return "", fmt.Errorf("%s is neither an AES-256 JSON Web Key nor an RSA private key: %w", name, err)
 	}
 	return normalized, nil
 }
@@ -1104,6 +1072,7 @@ func renderConfig(s *serving) ([]byte, error) {
 	}
 	if s.cronSecret != "" {
 		config["events"] = map[string]any{"retention": map[string]any{"trigger_secret": s.cronSecret}}
+		config["jobs"] = map[string]any{"trigger_secret": s.cronSecret}
 	}
 	return yaml.Marshal(config)
 }

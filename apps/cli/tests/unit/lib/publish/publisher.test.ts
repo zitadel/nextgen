@@ -79,7 +79,6 @@ function aDryRunOf(cwd: string): PrepareRequest {
     dryRun: true,
     compare: false,
     json: true,
-    color: false,
   };
 }
 

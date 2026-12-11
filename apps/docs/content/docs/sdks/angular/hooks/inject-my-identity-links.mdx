@@ -1,0 +1,45 @@
+---
+title: injectMyIdentityLinks
+description: Read the identity provider accounts linked to the signed-in user from Angular components.
+---
+
+`injectMyIdentityLinks()` reads the identity provider accounts linked to the signed-in user, for your own account UI. It calls `GET /users/me/identity_links`. Components that call it with the same options share one read.
+
+## Usage
+
+```ts
+import { Component } from "@angular/core";
+import { injectMyIdentityLinks } from "@zitadel/sdk-angular";
+
+@Component({
+  selector: "app-linked-accounts",
+  template: `
+    @if (links.status() === "error") {
+      <p role="alert">Could not load your linked accounts.</p>
+    } @else if (links.status() === "ready") {
+      <ul>
+        @for (link of links.data()?.identity_links ?? []; track link.id) {
+          <li>{{ link.connection_id }}</li>
+        }
+      </ul>
+    }
+  `,
+})
+export class LinkedAccounts {
+  protected readonly links = injectMyIdentityLinks();
+}
+```
+
+Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `data` and `error` are read-only signals, so you read them as `links.status()`.
+
+## Options
+
+The hook takes optional `limit`, `page_token` and `project_id`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/angular/hooks/inject-session#setup) shows. Every hook reads the same configuration.
+
+## Result
+
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `identity_links`, each with `id`, the `connection_id` of the identity provider and `created_at`, and `next_page_token`.

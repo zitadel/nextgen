@@ -305,8 +305,8 @@ func dropParameters(p string) string {
 	}
 	segments := strings.Split(p, "/")
 	for i, segment := range segments {
-		if j := strings.IndexByte(segment, ';'); j >= 0 {
-			segments[i] = segment[:j]
+		if before, _, ok := strings.Cut(segment, ";"); ok {
+			segments[i] = before
 		}
 	}
 	return strings.Join(segments, "/")

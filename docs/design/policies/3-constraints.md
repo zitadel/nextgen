@@ -11,7 +11,7 @@ value of its setting:
 
 ```json
 {
-  "operation": "auth.factor.password.set",
+  "policy": "password",
   "rules": { "min_length": 12, "max_length": 32, "history_depth": 4 }
 }
 ```
@@ -81,11 +81,11 @@ projection needs a read endpoint, unauthenticated because the login form is
 pre-auth.
 
 ```http
-GET /policies/auth.factor.password.set/constraints
+GET /policies/password/constraints
 ```
 ```json
 {
-  "operation": "auth.factor.password.set",
+  "policy": "password",
   "release": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1",
   "rules": { "min_length": 12, "max_length": 32, "history_depth": 4 }
 }
@@ -94,11 +94,11 @@ GET /policies/auth.factor.password.set/constraints
 Four properties of that endpoint are load-bearing:
 
 - The path names the projection, not the document.
-  `GET /policies/{operation}` would imply the instance itself. Returning
+  `GET /policies/{policy}` would imply the instance itself. Returning
   `constraints` under its own path keeps the two apart, which matters once a
   hidden rule exists.
-- It never 404s for a catalogued operation. With no instance it answers with
-  empty `rules`. A 404 means the operation is not in the catalogue: a client
+- It never 404s for a catalogued policy. With no instance it answers with
+  empty `rules`. A 404 means the policy is not in the catalogue: a client
   bug, not an unconfigured project.
 - It is cacheable on the release. Constraints change only when a release
   is deployed, so the response carries its `release` id and that id is the

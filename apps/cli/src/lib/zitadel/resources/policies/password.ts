@@ -14,7 +14,7 @@ import type {
 } from "@/lib/zitadel/resources/document";
 import { Policy } from "@/lib/zitadel/resources/policies/policy";
 import {
-  PASSWORD_POLICY_OPERATION,
+  PASSWORD_POLICY_NAME,
   type PasswordMinLength,
   POLICY_FILE_SUFFIX,
 } from "@/lib/zitadel/resources/policies/types";
@@ -22,21 +22,21 @@ import { CONFIG_DIRECTORIES, type JsonObject } from "@/lib/zitadel/types";
 import { objectAt, withoutKey } from "@/lib/zitadel/utils/json";
 
 /**
- * The password policy under `.zitadel/policies/`: the policy of the password
- * operation, which `setup` writes and keeps, and whose minimum length it sets.
+ * The password policy under `.zitadel/policies/`: the policy a password set
+ * is checked against, which `project create` writes and keeps, and whose minimum length it sets.
  */
 export class PasswordPolicy extends Policy {
   /**
-   * The operation the password policy guards.
+   * The name of the password policy.
    */
-  static readonly OPERATION = PASSWORD_POLICY_OPERATION;
+  static readonly NAME = PASSWORD_POLICY_NAME;
 
   /**
    * Where the password policy lives, relative to the project root: the file
-   * {@link Policy.fileName} names for its operation.
+   * {@link Policy.fileName} names for its policy name.
    */
   static readonly PATH =
-    `${CONFIG_DIRECTORIES.policies}/${PASSWORD_POLICY_OPERATION}${POLICY_FILE_SUFFIX}` as const;
+    `${CONFIG_DIRECTORIES.policies}/${PASSWORD_POLICY_NAME}${POLICY_FILE_SUFFIX}` as const;
 
   /**
    * The bounds the policy contract sets on a minimum password length, so the
@@ -97,12 +97,12 @@ export class PasswordPolicy extends Policy {
   }
 
   /**
-   * The password policy `setup` writes for a new project.
+   * The password policy `project create` writes for a new project.
    *
    * @remarks
    * Not `create`, which every document takes a file to.
    *
-   * @param minLength - The minimum setup was given: a length, `null` for an
+   * @param minLength - The minimum `project create` was given: a length, `null` for an
    *   explicit "none", or `undefined` when none was given.
    * @returns A new policy at {@link PATH} with the given minimum,
    *   {@link RECOMMENDED_PASSWORD_MIN_LENGTH} when none was given, and an
@@ -113,14 +113,14 @@ export class PasswordPolicy extends Policy {
       path: PasswordPolicy.PATH,
       body: {
         $schema: POLICY_FILE_SCHEMA_REF,
-        operation: PASSWORD_POLICY_OPERATION,
+        policy: PASSWORD_POLICY_NAME,
         config: PasswordPolicy.minLengthConfig(minLength),
       },
     });
   }
 
   /**
-   * The `config` keys a minimum given to `setup` writes.
+   * The `config` keys a minimum given to `project create` writes.
    *
    * @param minLength - The minimum: a length, `null` for an explicit "none",
    *   or `undefined` when none was given.
@@ -138,7 +138,7 @@ export class PasswordPolicy extends Policy {
   }
 
   /**
-   * Read a minimum password length the way `setup` takes one, from its flag
+   * Read a minimum password length the way `project create` takes one, from its flag
    * or its prompt.
    *
    * @remarks
@@ -171,17 +171,17 @@ export class PasswordPolicy extends Policy {
    * @returns The length, or `undefined` when it enforces none.
    */
   get minLength(): number | undefined {
-    // The contract types a policy by its operation, so the password settings
+    // The contract types a policy by its policy name, so the password settings
     // are read off the password branch.
     const value = this.value;
-    if (value.operation !== PASSWORD_POLICY_OPERATION) {
+    if (value.policy !== PASSWORD_POLICY_NAME) {
       return undefined;
     }
     return value.config.min_length;
   }
 
   /**
-   * The policy with the minimum password length `setup` was given.
+   * The policy with the minimum password length `project create` was given.
    *
    * @remarks
    * Its other settings stay as the project chose them.

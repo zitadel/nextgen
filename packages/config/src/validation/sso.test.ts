@@ -122,20 +122,6 @@ type Expected = {
 /** One rule broken in one way: what to change in the valid project, and what must come back. */
 const broken: Array<{ name: string; edit: (project: Project) => void; expect: Expected[] }> = [
   {
-    name: "a step offers a provider, and the schema has sso switched off",
-    edit: (p) => {
-      schemaOf(p)["x-auth-methods"].sso = { enabled: false, providers: [] };
-    },
-    expect: [
-      {
-        rule: "sso/flow-enables-sso",
-        file: LOGIN,
-        steps: ["identifier"],
-        says: ["identifier", "not an enabled authentication method", "remove sso_providers"],
-      },
-    ],
-  },
-  {
     name: "a step offers google and the schema lists only github",
     edit: (p) => {
       schemaOf(p)["x-auth-methods"].sso.providers = ["github"];
@@ -532,12 +518,12 @@ describe("how the rules read the project", () => {
     ]);
   });
 
-  it("does not also report the missing listing when sso is off, which one error already says", () => {
+  it("does not report the missing listing when sso is off, which the flow's own rule says", () => {
     const issues = validate((p) => {
       schemaOf(p)["x-auth-methods"].sso = { enabled: false, providers: [] };
     });
 
-    expect(issues.map((issue) => issue.rule)).toEqual(["sso/flow-enables-sso"]);
+    expect(issues).toEqual([]);
   });
 
   it("collects every issue instead of stopping at the first", () => {

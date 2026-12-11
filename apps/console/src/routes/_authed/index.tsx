@@ -17,10 +17,9 @@ import { formatDate } from "@/lib/date";
  * the screen it summarizes: what the primary origins serve now (Deployments)
  * and the newest audit events (Events).
  *
- * It holds no figures. An earlier overview design was stat cards (totals and
- * their trends), and nothing can compute them: the API's lists return pages,
- * with no count or aggregate behind them (D5). Every block here is a read a
- * screen already makes, cut short.
+ * It holds no figures: the API's lists return pages, with no count or
+ * aggregate behind them (D5). Every block here is a read a screen already
+ * makes, cut short.
  *
  * `/` is where sign-in, `zitadel console`, the logo of a project and the claim
  * flow's "Open the console" land, and where choosing a project goes when no

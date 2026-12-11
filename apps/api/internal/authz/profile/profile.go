@@ -248,12 +248,7 @@ func rewriteHasAssignableLeaf(rewrite authz.Rewrite) bool {
 	case authz.RewriteDirect, authz.RewriteComputedUserset, authz.RewriteTupleToUserset:
 		return true
 	case authz.RewriteUnion:
-		for _, child := range rewrite.Children {
-			if rewriteHasAssignableLeaf(child) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(rewrite.Children, rewriteHasAssignableLeaf)
 	default:
 		return false
 	}

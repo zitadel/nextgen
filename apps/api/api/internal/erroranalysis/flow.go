@@ -423,8 +423,7 @@ func (f *frame) ret(s *ast.ReturnStmt, sig *types.Signature, out codeSet) bool {
 	// Naked return: the named error result carries the value.
 	if len(s.Results) == 0 {
 		changed := false
-		for i := range results.Len() {
-			v := results.At(i)
+		for v := range results.Variables() {
 			if v.Name() != "" && implementsError(v.Type()) {
 				changed = out.union(f.vars[v]) || changed
 			}

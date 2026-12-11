@@ -24,13 +24,13 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-const passwordSetOperation = "auth.factor.password.set"
+const passwordPolicyName = "password"
 
 func publishPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig) api.PublishPolicyRes {
 	t.Helper()
 	resp, err := client.PublishPolicy(t.Context(), api.NewPasswordSetPolicyInputPublishPolicyRequest(api.PasswordSetPolicyInput{
-		Operation: api.PasswordSetPolicyInputOperationAuthFactorPasswordSet,
-		Config:    config,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
 	}), api.PublishPolicyParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	return resp
@@ -79,13 +79,13 @@ func TestPolicies(t *testing.T) {
 	rev1 := passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 	assert.True(t, strings.HasPrefix(string(rev1.ID), "pol_"))
 	assert.True(t, strings.HasPrefix(string(rev1.RevisionID), "polrev_"))
-	assert.Equal(t, api.PasswordSetPolicyOperationAuthFactorPasswordSet, rev1.Operation)
+	assert.Equal(t, api.PasswordPolicyNamePassword, rev1.Policy)
 	assert.Equal(t, api.PasswordSetConfig{MinLength: api.NewOptInt(12)}, rev1.Config)
 	assert.True(t, rev1.CreatedAt.Equal(rev1.UpdatedAt))
 
 	rev2 := passwordSetPolicy(t, publishPolicy(t, client, project.ID,
 		api.PasswordSetConfig{MinLength: api.NewOptInt(15), HistoryDepth: api.NewOptInt(4)}))
-	assert.Equal(t, rev1.ID, rev2.ID, "a project has one policy per operation")
+	assert.Equal(t, rev1.ID, rev2.ID, "a project has one policy of each name")
 	assert.NotEqual(t, rev1.RevisionID, rev2.RevisionID)
 	assert.True(t, rev2.CreatedAt.Equal(rev1.CreatedAt))
 	assert.False(t, rev2.UpdatedAt.Before(rev1.UpdatedAt))
@@ -111,16 +111,16 @@ func TestPolicies(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				status, code := publishRawPolicy(t, client.Token(), project.ID,
-					`{"operation": "auth.factor.password.set", "config": `+config+`}`)
+					`{"policy": "password", "config": `+config+`}`)
 				assert.Equal(t, http.StatusBadRequest, status)
 				assert.Equal(t, api.ErrorCode("req.invalid"), code)
 			})
 		}
 	})
 
-	t.Run("an unknown operation is malformed", func(t *testing.T) {
+	t.Run("an unknown policy is malformed", func(t *testing.T) {
 		status, code := publishRawPolicy(t, client.Token(), project.ID,
-			`{"operation": "auth.factor.passkey.enroll", "config": {}}`)
+			`{"policy": "passkey", "config": {}}`)
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, api.ErrorCode("req.invalid"), code)
 	})
@@ -157,11 +157,11 @@ func TestPolicies(t *testing.T) {
 
 		resp, err = client.ListPolicies(t.Context(), api.ListPoliciesParams{
 			ProjectID: api.ProjectID(project.ID),
-			Operation: api.NewOptPolicyOperation(api.PolicyOperation(passwordSetOperation)),
+			Policy:    api.NewOptPolicyName(api.PolicyName(passwordPolicyName)),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, resp, helpers.MustMarshal(t, resp))
-		assert.Len(t, resp.(*api.ListPoliciesResponse).Policies, 1, "the operation filter keeps the operation's policy")
+		assert.Len(t, resp.(*api.ListPoliciesResponse).Policies, 1, "the policy filter keeps the policy of that name")
 	})
 
 	t.Run("a project without a policy lists none", func(t *testing.T) {
@@ -306,6 +306,48 @@ func TestPolicies(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.ListPoliciesResponse{}, list, helpers.MustMarshal(t, list))
 		assert.Empty(t, list.(*api.ListPoliciesResponse).Policies)
+	})
+
+	// The earlier subtests count this project's policies, so these publish
+	// last.
+	t.Run("the authentication and factor enrollment policies publish and read back", func(t *testing.T) {
+		readBack := func(t *testing.T, id api.PolicyID) *api.Policy {
+			t.Helper()
+			resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(project.ID), PolicyID: id})
+			require.NoError(t, err)
+			require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+			return resp.(*api.Policy)
+		}
+		params := api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)}
+
+		authenticationConfig := api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)}
+		resp, err := client.PublishPolicy(t.Context(), api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+			Policy: api.AuthenticationPolicyNameAuthentication,
+			Config: authenticationConfig,
+		}), params)
+		require.NoError(t, err)
+		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		authentication, ok := resp.(*api.Policy).GetAuthenticationPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		readAuthentication, ok := readBack(t, authentication.ID).GetAuthenticationPolicy()
+		require.True(t, ok)
+		assert.Equal(t, authenticationConfig, readAuthentication.Config)
+
+		enrollmentConfig := api.FactorEnrollmentConfig{
+			FirstEnrollment:             api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+			FactorEnrollmentLinkSeconds: api.NewOptInt(86400),
+		}
+		resp, err = client.PublishPolicy(t.Context(), api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+			Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+			Config: enrollmentConfig,
+		}), params)
+		require.NoError(t, err)
+		require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		enrollment, ok := resp.(*api.Policy).GetFactorEnrollmentPolicy()
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		readEnrollment, ok := readBack(t, enrollment.ID).GetFactorEnrollmentPolicy()
+		require.True(t, ok)
+		assert.Equal(t, enrollmentConfig, readEnrollment.Config)
 	})
 }
 
@@ -560,7 +602,7 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	assert.Equal(t, user.ID, *denials[0].UserID)
 	var decision domain.PolicyDecisionPayload
 	require.NoError(t, json.Unmarshal(denials[0].Payload, &decision))
-	assert.Equal(t, service.OperationPasswordSet, decision.Operation)
+	assert.Equal(t, domain.OperationPasswordSet, decision.Operation)
 	assert.NotEmpty(t, decision.RevisionID)
 	assert.EqualValues(t, 12, decision.Violations["min_length"])
 
@@ -614,10 +656,10 @@ func buildPolicies(t *testing.T, client *helpers.ApiClient, projectID string, po
 func evaluatePasswordPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig, password string, facts api.OptPasswordSetEvaluateFacts) api.EvaluatePolicyRes {
 	t.Helper()
 	resp, err := client.EvaluatePolicy(t.Context(), api.NewPasswordSetEvaluateRequestEvaluatePolicyRequest(api.PasswordSetEvaluateRequest{
-		Operation: api.PasswordSetEvaluateRequestOperationAuthFactorPasswordSet,
-		Config:    config,
-		Input:     api.PasswordSetEvaluateInput{Password: password},
-		Facts:     facts,
+		Policy: api.PasswordPolicyNamePassword,
+		Config: config,
+		Input:  api.PasswordSetEvaluateInput{Password: password},
+		Facts:  facts,
 	}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	return resp
@@ -680,6 +722,38 @@ func TestEvaluatePolicy(t *testing.T) {
 		assert.True(t, denied.Response.IsPolInvalid(), helpers.MustMarshal(t, resp))
 	})
 
+	t.Run("the authentication policy answers for the stated checks", func(t *testing.T) {
+		evaluate := func(t *testing.T, factor api.CompletedFactor) *api.EvaluatePolicyResponse {
+			t.Helper()
+			factor.VerifiedAt = time.Now()
+			resp, err := client.EvaluatePolicy(t.Context(), api.NewAuthenticationEvaluateRequestEvaluatePolicyRequest(api.AuthenticationEvaluateRequest{
+				Policy:    api.AuthenticationPolicyNameAuthentication,
+				Config:    api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+				Operation: api.AuthenticationEvaluateOperationAuthAttemptHandOff,
+				Facts:     api.NewOptAuthenticationEvaluateFacts(api.AuthenticationEvaluateFacts{CompletedFactors: []api.CompletedFactor{factor}}),
+			}), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
+			require.NoError(t, err)
+			return decision(t, resp)
+		}
+
+		got := evaluate(t, api.CompletedFactor{Method: api.FactorMethodPassword})
+		assert.False(t, got.Allowed)
+		assert.False(t, got.Code.IsSet())
+		violations, _ := got.Violations.Get()
+		assert.JSONEq(t, `true`, string(violations["mfa"]))
+
+		got = evaluate(t, api.CompletedFactor{Method: api.FactorMethodPasskey, Payload: api.NewOptCompletedFactorPayload(api.CompletedFactorPayload{
+			Type: api.PasskeyFactorPayloadCompletedFactorPayload,
+			PasskeyFactorPayload: api.PasskeyFactorPayload{
+				Method:       api.PasskeyFactorPayloadMethodPasskey,
+				CredentialID: "Y3JlZGVudGlhbDE",
+				UserVerified: true,
+			},
+		})})
+		assert.True(t, got.Allowed)
+		assert.False(t, got.Violations.IsSet())
+	})
+
 	t.Run("an oversized body is refused before evaluating", func(t *testing.T) {
 		for name, req := range map[string]api.PasswordSetEvaluateRequest{
 			"a password above 4096 characters": {Input: api.PasswordSetEvaluateInput{Password: strings.Repeat("a", 4097)}},
@@ -689,7 +763,7 @@ func TestEvaluatePolicy(t *testing.T) {
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
-				req.Operation = api.PasswordSetEvaluateRequestOperationAuthFactorPasswordSet
+				req.Policy = api.PasswordPolicyNamePassword
 				req.Config = config
 				_, err := client.EvaluatePolicy(t.Context(), api.NewPasswordSetEvaluateRequestEvaluatePolicyRequest(req), api.EvaluatePolicyParams{ProjectID: api.ProjectID(project.ID)})
 				// The generated client validates its own request, so the bound

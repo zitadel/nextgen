@@ -21,7 +21,7 @@ const (
 // stream's name unless that name is one of the line's own top-level keys:
 // a group named service would sit beside, and in a JSON line override, the
 // service every line carries, so a log backend that reads service as the
-// line's service (Datadog does) would file the line under an object.
+// line's service would file the line under an object.
 func (s Stream) group() string {
 	if s == StreamService {
 		return "svc"

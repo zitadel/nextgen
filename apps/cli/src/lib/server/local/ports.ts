@@ -1,6 +1,6 @@
 import { execa } from "execa";
 
-import { isLoopbackHost } from "@/lib/server/host";
+import { isLoopbackHost } from "@/lib/host";
 
 /**
  * How a program is run: its name, its arguments and how long to wait, answering

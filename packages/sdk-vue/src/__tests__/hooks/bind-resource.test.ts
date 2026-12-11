@@ -30,7 +30,7 @@ const SIGNED_IN = {
 async function mount(): Promise<View> {
   const scope = effectScope();
   const result = scope.run(() => {
-    return bindResource("useThing", sessionStore());
+    return bindResource("useThing", "session");
   });
   if (!result) {
     throw new Error("bindResource returned nothing inside the scope");
@@ -96,7 +96,7 @@ describe("bindResource()", () => {
 
   it("throws outside a component", () => {
     expect(() => {
-      bindResource("useThing", sessionStore());
+      bindResource("useThing", "session");
     }).toThrow(/useThing\(\)/);
   });
 
@@ -139,7 +139,7 @@ describe("bindResource()", () => {
     const bounds: { refresh: () => Promise<unknown> }[] = [];
     const Page = defineComponent({
       setup() {
-        const bound = bindResource("useThing", sessionStore());
+        const bound = bindResource("useThing", "session");
         bounds.push(bound);
         return () => h("span", bound.status.value);
       },
@@ -173,7 +173,7 @@ describe("bindResource()", () => {
     const rendered: string[] = [];
     const Probe = defineComponent({
       setup() {
-        const bound = bindResource("useThing", sessionStore());
+        const bound = bindResource("useThing", "session");
         return () => {
           rendered.push(bound.status.value);
           return h("span", bound.status.value);

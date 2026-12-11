@@ -18,6 +18,13 @@ export default defineConfig({
     name: "@zitadel/e2e",
     environment: "node",
     include: ["scripts/**/*.test.mjs"],
-    coverage: { ...baseTest.coverage, include: ["scripts/**/*.mjs"] },
+    // The reports go to the package root, where the shared `test` task's
+    // `outputs` expect them, not under this root.
+    outputFile: { junit: "../test-output/vitest/junit.xml" },
+    coverage: {
+      ...baseTest.coverage,
+      reportsDirectory: "../test-output/vitest/coverage",
+      include: ["scripts/**/*.mjs"],
+    },
   },
 });

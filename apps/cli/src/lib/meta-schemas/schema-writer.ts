@@ -1,9 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 
 import semver from "semver";
 
-import { pathExists } from "@/lib/fs";
+import type { Folder } from "@/lib/folder";
 import { mapBounded } from "@/lib/map-bounded";
 import { ZITADEL_SCOPE } from "@/lib/upgrade/defaults";
 import { Dependencies } from "@/lib/upgrade/dependencies";
@@ -38,21 +37,21 @@ type Stale = {
  * The only code that writes a meta-schema file.
  */
 export class SchemaWriter {
-  /** The project root. */
-  readonly cwd: string;
+  /** The project folder. */
+  readonly folder: Folder;
 
-  private constructor(cwd: string) {
-    this.cwd = cwd;
+  private constructor(folder: Folder) {
+    this.folder = folder;
   }
 
   /**
    * The writer for one project.
    *
-   * @param cwd - The project root.
+   * @param folder - The project folder.
    * @returns The writer.
    */
-  static at(cwd: string): SchemaWriter {
-    return new SchemaWriter(cwd);
+  static at(folder: Folder): SchemaWriter {
+    return new SchemaWriter(folder);
   }
 
   /**
@@ -78,10 +77,10 @@ export class SchemaWriter {
     files: readonly ProjectMetaSchema[],
     options: { readonly dryRun: boolean },
   ): Promise<MetaSchemaWrites> {
-    const cwd = this.cwd;
+    const folder = this.folder;
     const judged = await mapBounded(files, 1, async (file): Promise<Judged> => {
       try {
-        const state = await SchemaState.at(cwd).of(file);
+        const state = await SchemaState.at(folder).of(file);
         return { kind: "judged", file, state };
       } catch (error) {
         return { kind: "unreadable", file, reason: this.readErrorReason(error) };
@@ -99,7 +98,7 @@ export class SchemaWriter {
       }
       return [];
     });
-    const newer = await this.newerPinFor(cwd, wanted);
+    const newer = await this.newerPinFor(folder, wanted);
     const stale = newer === undefined ? wanted : [];
     const directories = [
       ...new Set(
@@ -109,7 +108,7 @@ export class SchemaWriter {
       ),
     ];
     const existing = await mapBounded(directories, 1, async (directory) => {
-      return pathExists(join(cwd, directory));
+      return (await folder.stat(directory)) !== undefined;
     });
     const created = new Set(
       directories.filter((_directory, index) => {
@@ -133,8 +132,7 @@ export class SchemaWriter {
     });
     if (!options.dryRun) {
       await mapBounded(stale, 1, async (entry) => {
-        await mkdir(join(cwd, dirname(entry.file.path)), { recursive: true });
-        await writeFile(join(cwd, entry.file.path), entry.file.contents);
+        await folder.writeText(entry.file.path, entry.file.contents);
       });
     }
     return {
@@ -155,11 +153,14 @@ export class SchemaWriter {
    * The first exact `@zitadel/*` pin newer than the CLI the files to write are
    * for, when both are releases.
    *
-   * @param cwd - The project root.
+   * @param folder - The project folder.
    * @param stale - The files to write.
    * @returns The pin, or `undefined` when there is none or nothing is to be written.
    */
-  private async newerPinFor(cwd: string, stale: readonly Stale[]): Promise<NewerPin | undefined> {
+  private async newerPinFor(
+    folder: Folder,
+    stale: readonly Stale[],
+  ): Promise<NewerPin | undefined> {
     const first = stale[0];
     if (first === undefined) {
       return undefined;
@@ -168,7 +169,7 @@ export class SchemaWriter {
     if (semver.valid(cliVersion) === null) {
       return undefined;
     }
-    const dependencies = await Dependencies.read(cwd, ZITADEL_SCOPE).catch(() => {
+    const dependencies = await Dependencies.read(folder, ZITADEL_SCOPE).catch(() => {
       return undefined;
     });
     const pin = dependencies?.exact().find((dependency) => {

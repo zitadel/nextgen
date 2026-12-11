@@ -20,6 +20,10 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 	if params.TeamID.IsSet() {
 		teamID = new(string(params.TeamID.Value))
 	}
+	var ownerTeamID *string
+	if params.LifecycleOwnerTeamID.IsSet() {
+		ownerTeamID = new(string(params.LifecycleOwnerTeamID.Value))
+	}
 
 	attributes, err := convertUsingJson[map[string]any](req.Attributes)
 	if err != nil {
@@ -32,12 +36,18 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 			return nil, err
 		}
 	}
+	if ownerTeamID != nil {
+		if err := h.requireLifecycleOwner(ctx, string(params.ProjectID)); err != nil {
+			return nil, err
+		}
+	}
 
 	user, err := h.userService.CreateUser(ctx, service.CreateUserInput{
-		ProjectID:  string(params.ProjectID),
-		TeamID:     teamID,
-		SchemaURL:  req.Schema,
-		Attributes: *attributes,
+		ProjectID:            string(params.ProjectID),
+		TeamID:               teamID,
+		LifecycleOwnerTeamID: ownerTeamID,
+		SchemaURL:            req.Schema,
+		Attributes:           *attributes,
 	})
 	if err != nil {
 		return nil, userAttributesRequestInvalid(err)

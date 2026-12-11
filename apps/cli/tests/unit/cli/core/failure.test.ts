@@ -5,6 +5,7 @@ import { ZitadelError } from "@/lib/errors";
 import { Failure } from "@/cli/core/failure";
 import { RunContext } from "@/cli/core/run-context";
 import { commandOf } from "@/lib/suggestion";
+import { localServerNotRunning } from "@/lib/server/local";
 
 const META = {
   ...RunContext.fallback("1.2.3"),
@@ -61,6 +62,16 @@ describe("Failure", () => {
       const error = new Error("plain");
 
       expect(Failure.advised(error, "/tmp")).toBe(error);
+    });
+
+    it("names the server another directory started when this one started none", () => {
+      const error = localServerNotRunning({
+        running: { directory: "/work/other", server_url: "http://localhost:8123" },
+      });
+
+      expect(Failure.advised(error, "/work/app")).toMatchObject({
+        hint: "No local server has been started in this directory or a parent. The one started in /work/other answers at http://localhost:8123: pass --server http://localhost:8123 to use it, or run `zitadel start` to give this directory its own.",
+      });
     });
   });
 });

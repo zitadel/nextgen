@@ -294,7 +294,7 @@ func (a *analyzer) indexable(p *packages.Package) bool {
 	if !strings.HasPrefix(p.PkgPath, a.cfg.ModulePrefix) {
 		return false
 	}
-	for _, seg := range strings.Split(p.PkgPath, "/") {
+	for seg := range strings.SplitSeq(p.PkgPath, "/") {
 		if seg == "mock" || seg == "mocks" {
 			return false
 		}
@@ -395,8 +395,8 @@ func (a *analyzer) analyzeHandler() []Method {
 		mset := types.NewMethodSet(ptr)
 
 		methods := make([]Method, 0, mset.Len())
-		for i := range mset.Len() {
-			fn, _ := mset.At(i).Obj().(*types.Func)
+		for method := range mset.Methods() {
+			fn, _ := method.Obj().(*types.Func)
 			if fn == nil || !fn.Exported() {
 				continue
 			}
@@ -417,8 +417,7 @@ func (a *analyzer) analyzeInterface(name string, iface *types.Interface) []Metho
 	impls := a.implementations(iface)
 
 	methods := make([]Method, 0, iface.NumMethods())
-	for i := range iface.NumMethods() {
-		ifaceMethod := iface.Method(i)
+	for ifaceMethod := range iface.Methods() {
 
 		codes := codeSet{}
 		found := false

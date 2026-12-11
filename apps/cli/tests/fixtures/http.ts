@@ -22,7 +22,7 @@ class Servers {
    * @returns The server's base URL.
    * @throws Error when the server does not expose a TCP address.
    */
-  async start(handler: RequestListener, host = "localhost"): Promise<string> {
+  async start(handler: RequestListener, host = "127.0.0.1"): Promise<string> {
     const server = createServer(handler);
     this.started.push(server);
     await new Promise<void>((resolve) => {

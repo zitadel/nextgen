@@ -22,9 +22,9 @@ describe("@zitadel/sdk-solid-start/components", () => {
   });
 
   it("re-exports the session helpers @zitadel/sdk-solid ships", () => {
-    expect(entry.createSession).toBe(ui.createSession);
+    expect(entry.useSession).toBe(ui.useSession);
     expect(entry.sessionStore).toBe(ui.sessionStore);
-    expect(entry.createUser).toBe(ui.createUser);
+    expect(entry.useUser).toBe(ui.useUser);
     expect(entry.userStore).toBe(ui.userStore);
   });
 
@@ -35,9 +35,20 @@ describe("@zitadel/sdk-solid-start/components", () => {
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",
-      "createSession",
-      "createUser",
       "sessionStore",
+      "useMyAccessTokens",
+      "useMyConsents",
+      "useMyIdentityLinks",
+      "useMyPasskeys",
+      "useMyPasswordState",
+      "useMyProfile",
+      "useMyProjects",
+      "useMySessionDetails",
+      "useMySessions",
+      "useMyTeams",
+      "useMyUserSchema",
+      "useSession",
+      "useUser",
       "userStore",
     ]);
   });
@@ -69,5 +80,18 @@ describe("the widgets @zitadel/sdk-solid-start/components re-exports", () => {
 
     await waitFor(() => expect(titleOf(container)).toBe("Create your account"));
     unmount();
+  });
+  it("re-exports the self hooks from the UI SDK, not a copy", () => {
+    expect(entry.useMyProfile).toBe(ui.useMyProfile);
+    expect(entry.useMyUserSchema).toBe(ui.useMyUserSchema);
+    expect(entry.useMySessionDetails).toBe(ui.useMySessionDetails);
+    expect(entry.useMySessions).toBe(ui.useMySessions);
+    expect(entry.useMyPasskeys).toBe(ui.useMyPasskeys);
+    expect(entry.useMyIdentityLinks).toBe(ui.useMyIdentityLinks);
+    expect(entry.useMyConsents).toBe(ui.useMyConsents);
+    expect(entry.useMyPasswordState).toBe(ui.useMyPasswordState);
+    expect(entry.useMyAccessTokens).toBe(ui.useMyAccessTokens);
+    expect(entry.useMyTeams).toBe(ui.useMyTeams);
+    expect(entry.useMyProjects).toBe(ui.useMyProjects);
   });
 });

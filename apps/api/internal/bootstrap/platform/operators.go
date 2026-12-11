@@ -128,8 +128,7 @@ func revokeOperator(ctx context.Context, pool service.StatementPool, a *domain.A
 // emitOperatorEvent writes the grant's event in the platform project, with the
 // system as its actor: configuration, not a request, made the change.
 func emitOperatorEvent(ctx context.Context, stmts service.AllStatements, typ domain.EventType, a *domain.AuthzAssignment, payload any) error {
-	system := domain.EventActorTypeSystem
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
+	return audit.EmitSystem(ctx, stmts, audit.EmitSpec{
 		Type:       typ,
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  a.ProjectID,
@@ -137,6 +136,5 @@ func emitOperatorEvent(ctx context.Context, stmts service.AllStatements, typ dom
 		EntityID:   a.ID,
 		UserID:     a.PrincipalUserID(),
 		Payload:    payload,
-		ActorType:  &system,
 	})
 }

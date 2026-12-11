@@ -116,7 +116,7 @@ func mergeSQLitePragmas(dsn string) (string, error) {
 	}
 
 	var missing []string
-	for _, pair := range strings.Split(migration.PragmaQuery, "&") {
+	for pair := range strings.SplitSeq(migration.PragmaQuery, "&") {
 		key, val, ok := strings.Cut(pair, "=")
 		if !ok {
 			continue

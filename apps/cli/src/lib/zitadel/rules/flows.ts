@@ -40,6 +40,12 @@ type FlowFinding = {
 };
 
 /**
+ * The server's rule that a step offering sso_providers needs sso enabled in
+ * the schema, which is reported here by steps and with the schema's path.
+ */
+const FLOW_ENABLES_SSO = "sso/flow-enables-sso";
+
+/**
  * What a step loses when each method is disabled, as the hint names it.
  */
 const REMOVED_PART = {
@@ -49,8 +55,8 @@ const REMOVED_PART = {
 
 /**
  * The server's flow rules, as one rule that reports each under the server's
- * own id, and the warning for a flow offering a provider that pins no local
- * schema.
+ * own id, the one of them that is reported by steps, and the warning for a
+ * flow offering a provider that pins no local schema.
  */
 export const FLOW_RULES: readonly Rule[] = [
   defineRule({
@@ -71,11 +77,49 @@ export const FLOW_RULES: readonly Rule[] = [
         });
       });
     },
+    when: (finding: FlowFinding) => {
+      return finding.issue.rule !== FLOW_ENABLES_SSO;
+    },
     file: (finding: FlowFinding) => {
       return finding.flow.path;
     },
     says: (finding: FlowFinding) => {
       return finding.issue.message;
+    },
+  }),
+  defineRule({
+    id: FLOW_ENABLES_SSO,
+    severity: "error",
+    // The server judges it and names one step in words. Its findings are
+    // grouped here so `steps` lists every step, and the schema to change is
+    // named, which the server cannot do.
+    each: (config) => {
+      return config.flows.all.flatMap((flow) => {
+        const pinned = config.flows.findSchemaOf(flow);
+        if (pinned === undefined) {
+          return [];
+        }
+        return validateFlowDefinition(flow.contractBody, pinned.contractBody).flatMap((issue) => {
+          if (issue.rule !== FLOW_ENABLES_SSO || issue.step === undefined) {
+            return [];
+          }
+          return [{ flow, step: issue.step, schemaPath: pinned.path }];
+        });
+      });
+    },
+    file: (fact) => {
+      return fact.flow.path;
+    },
+    steps: {
+      step: (fact) => {
+        return fact.step;
+      },
+      cause: () => {
+        return "";
+      },
+    },
+    says: (fact, where) => {
+      return `${where}: offers sso_providers but "sso" is not an enabled authentication method in ${fact.schemaPath}. Enable it there, or remove sso_providers.`;
     },
   }),
   defineRule({

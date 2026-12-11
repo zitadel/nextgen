@@ -26,6 +26,9 @@ export default defineConfig({
   cacheDir: ".vitest",
   test: {
     ...baseTest,
+    // shortcut: its `test` script runs without `--coverage`, because v8's remapping
+    // crashes on the Qwik optimizer's output (ast-v8-to-istanbul 1.0.7, "reading 'meta'")
+    // and fails every run; add it back once a coverage-v8 release maps Qwik's sources.
     name: "@zitadel/sdk-qwik",
     projects: [
       {

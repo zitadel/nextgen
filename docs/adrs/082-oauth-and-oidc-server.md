@@ -566,7 +566,7 @@ for that user.
   published policy every client document is admitted. A client the policy
   names is one the project vouches for.
 - The policy is **`auth.client.admit`**
-  ([catalog](../design/policies/catalog.md#authclientadmit)). Built is its
+  ([catalog](../design/policies/catalog.md#client_admission)). Built is its
   list of admitted hosts, `document_hosts`: the server asks it before it
   fetches a document, so a host it does not name is never contacted, and
   again at every refresh, so a client it stops naming is refused there

@@ -7,7 +7,7 @@ CEL rules) and a developer-authored instance (config values, revisioned in
 the release). The ADR holds the decisions and their rationale; these documents
 hold the detail an implementer or reviewer of the code needs.
 
-Status: the first consumer is `auth.factor.password.set`
+Status: the first consumer is `password`
 ([#898](https://github.com/zitadel/nextgen/issues/898)); the scope table below
 says what the policy stack ships and what follows.
 
@@ -25,12 +25,12 @@ says what the policy stack ships and what follows.
 
 | Capability | In the policy stack | Later |
 |---|---|---|
-| Template and engine | the embedded template per operation; startup checks (type, length, cost, one setting per rule named after it); config rules; evaluation of the active rules; the `constraints` projection | the read-only catalog endpoint (`GET /policies/catalog`) |
-| Instance resource | `POST /policies` (publish) and the ADR 063 reads: `GET /policies`, `GET /policies/{policy_id}`, its revisions and `GET /policies/revisions/{revision_id}`; the wire schema as a union discriminated on `operation`; every `pol.invalid` violation in `details.details.violations`; ADR 063 storage (fixed `id`, `revision_id` per publish); `policy.created` / `policy.updated` events; instances in the release bundle (`policies`, pinned under the `policy` kind); a request gets the policy its release pins, and none when it pins none | |
-| Applicability | one instance per operation per project; no instance, no policy | scoping to teams or apps with an audience model ([#1264](https://github.com/zitadel/nextgen/pull/1264) proposed one); the not-weaker-than-the-project check that comes with it |
-| `auth.factor.password.set` | `min_length` (1 to 64), `max_length` (1 to 64, below the domain's fixed cap of 64), `history_depth` (1 to 4, current password included, self-service only); all optional; NFC normalization; code-point length | a blocklist, if projects ask for one |
-| Login surface | `min_length` and `max_length` on the `x-auth-methods#password` flow field come from the policy, `max_length` capped by the domain | `GET /policies/{operation}/constraints` for clients the flow engine does not drive |
+| Template and engine | the embedded template per operation; startup checks (type, length, cost, one setting per rule); config rules; evaluation of the active rules; the `constraints` projection | the read-only catalog endpoint (`GET /policies/catalog`) |
+| Instance resource | `POST /policies` (publish) and the ADR 063 reads: `GET /policies`, `GET /policies/{policy_id}`, its revisions and `GET /policies/revisions/{revision_id}`; the wire schema as a union discriminated on `policy`; every `pol.invalid` violation in `details.details.violations`; ADR 063 storage (fixed `id`, `revision_id` per publish); `policy.created` / `policy.updated` events; instances in the release bundle (`policies`, pinned under the `policy` kind); a request gets the policy its release pins, and none when it pins none | |
+| Applicability | one instance per policy per project; no instance, no policy | scoping to teams or apps with an audience model ([#1264](https://github.com/zitadel/nextgen/pull/1264) proposed one); the not-weaker-than-the-project check that comes with it |
+| `password` | `min_length` (1 to 64), `max_length` (1 to 64, below the domain's fixed cap of 64), `history_depth` (1 to 4, current password included, self-service only); all optional; NFC normalization; code-point length | a blocklist, if projects ask for one |
+| Login surface | `min_length` and `max_length` on the `x-auth-methods#password` flow field come from the policy, `max_length` capped by the domain | `GET /policies/{policy}/constraints` for clients the flow engine does not drive |
 | Dry run | `POST /policies/evaluate`: the live operation's check on an explicit config, input and facts, answering the live code and violations; nothing read or stored | a server-side test gate on deploy, and `release` as a config source, once more than the CLI deploys; a template-test mode once users write templates |
-| CLI | `zitadel setup` writes `.zitadel/policies/auth.factor.password.set.json` with no rules, and a minimum length only when the developer gives one; `deploy` carries `.zitadel/policies/` in the release bundle; `policy list` and `policy get`; `policy test` runs `<operation>.test.json` against the files or a release | `--origin`/`--target` |
+| CLI | `zitadel setup` writes `.zitadel/policies/password.json` with no rules, and a minimum length only when the developer gives one; `deploy` carries `.zitadel/policies/` in the release bundle; `policy list` and `policy get`; `policy test` runs `<policy>.test.json` against the files or a release | `--origin`/`--target` |
 | Decision events | `policy.evaluate.denied` and `policy.evaluate.allowed`, written best-effort when the gate decides and selected by the server setting `events.policy.decisions` ([ADR 093](../../adrs/093-policy-decision-events.md), [catalog](../api/events-catalog.md)) | a per-operation selection on the template |
 | Enforcement | every active rule blocks | enforcement modes (`audit`), developer-authored rules |

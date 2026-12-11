@@ -2,14 +2,14 @@ title: ClientAdmitPolicy
 type: object
 # Policies are specified in ADR 066, client admission in ADR 082 §9.
 description: |
-  One revision of a project's `auth.client.admit` policy. `id` is shared by
-  every revision of the operation's policy; `revision_id` names this
+  One revision of a project's `client_admission` policy. `id` is shared by
+  every revision of the policy; `revision_id` names this
   revision.
 required:
   - id
   - revision_id
   - project_id
-  - operation
+  - policy
   - config
   - created_at
   - updated_at
@@ -24,12 +24,10 @@ properties:
     readOnly: true
     description: The project the policy belongs to.
     $ref: ../../components/schemas/project-id.yaml
-  operation:
-    type: string
-    enum:
-      - auth.client.admit
+  policy:
     readOnly: true
-    description: The operation the policy guards.
+    description: The name of the policy.
+    $ref: ../../components/schemas/client-admission-policy-name.yaml
   config:
     readOnly: true
     $ref: client-admit-config.yaml
@@ -37,7 +35,7 @@ properties:
     type: string
     format: date-time
     readOnly: true
-    description: When the operation's policy was first published.
+    description: When the policy was first published.
   updated_at:
     type: string
     format: date-time

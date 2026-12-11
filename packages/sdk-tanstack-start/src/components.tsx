@@ -235,3 +235,17 @@ export type {
   ZitadelUserSnapshot,
   ZitadelUserStore,
 } from "@zitadel/sdk-react";
+
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
+} from "@zitadel/sdk-react";

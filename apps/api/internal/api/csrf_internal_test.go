@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -33,9 +34,7 @@ func TestWithCSRFRequest(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			req := httptest.NewRequest(tc.method, "/teams", nil)
-			for k, v := range tc.header {
-				req.Header[k] = v
-			}
+			maps.Copy(req.Header, tc.header)
 			req.Header.Set(CSRFHeader, "the-token")
 
 			var got csrfRequest

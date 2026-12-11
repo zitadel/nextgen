@@ -16,7 +16,7 @@ import (
 const (
 	createTeamMembershipStmt       = `INSERT INTO zitadel_nextgen.team_memberships (project_id, team_id, user_id, status) VALUES ($1, $2, $3, $4) RETURNING created_at, updated_at`
 	getTeamMembershipStmt          = `SELECT project_id, team_id, user_id, status, created_at, updated_at FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND team_id = $2 AND user_id = $3`
-	updateTeamMembershipStatusStmt = `UPDATE zitadel_nextgen.team_memberships SET status = $1, updated_at = NOW() WHERE project_id = $2 AND team_id = $3 AND user_id = $4`
+	updateTeamMembershipStatusStmt = `UPDATE zitadel_nextgen.team_memberships SET status = $1, updated_at = NOW() WHERE project_id = $2 AND team_id = $3 AND user_id = $4 AND status <> $1`
 	teamMembershipQuery            = `SELECT project_id, team_id, user_id, status, created_at, updated_at FROM zitadel_nextgen.team_memberships`
 
 	// userTeamQuery is the roster read: memberships joined to the team they
@@ -32,9 +32,7 @@ type teamMembershipStatements struct{ statement }
 
 func newTeamMembershipStatements(client queryExecutor) teamMembershipStatements {
 	return teamMembershipStatements{
-		statement: statement{
-			client: client,
-		},
+		client: client,
 	}
 }
 
@@ -126,18 +124,19 @@ func (s teamMembershipStatements) ListUserTeams(ctx context.Context, filter *dat
 }
 
 // UpdateTeamMembershipStatus implements [service.TeamMembershipStatements].
-func (s teamMembershipStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) error {
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+func (s teamMembershipStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) (changed bool, err error) {
+	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
 		tag, err := tx.Exec(ctx, updateTeamMembershipStatusStmt, status.String(), projectID, teamID, userID)
 		if err != nil {
 			return wrapError(err)
 		}
-		if tag.RowsAffected() == 0 {
-			return database.NewNoRowFoundError(nil)
+		if changed = tag.RowsAffected() > 0; !changed {
+			return nil
 		}
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return service.SyncUserTeamMembershipEdge(ctx, &edges, projectID, teamID, userID, status)
 	})
+	return changed, err
 }
 
 func (s teamMembershipStatements) scanTeamMembership(row pgx.CollectableRow) (*domain.TeamMembership, error) {

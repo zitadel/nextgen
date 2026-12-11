@@ -25,7 +25,7 @@ import {
 
 /**
  * The password policy a release carries is the one sign-up enforces. Setup
- * writes `.zitadel/policies/auth.factor.password.set.json` and deploys it, so
+ * writes `.zitadel/policies/password.json` and deploys it, so
  * a fresh app refuses a password below its minimum. `zitadel policy test`
  * answers as the live sign-up does and refuses an expectation that cannot
  * pass. Deploying a higher minimum and a maximum bounds new passwords from
@@ -40,39 +40,39 @@ import {
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
 
-const POLICY = ".zitadel/policies/auth.factor.password.set.json";
-const POLICY_TEST = ".zitadel/policies/auth.factor.password.set.test.json";
+const POLICY = ".zitadel/policies/password.json";
+const POLICY_TEST = ".zitadel/policies/password.test.json";
 
 let metadata: JourneyMetadata & { localRuntimeUrl: string };
-/** The minimum setup published; the release that serves it is live when the spec starts. */
-let setupMinimum: number;
+/** The default configuration's minimum, which the first deploy made live before the spec starts. */
+let defaultMinimum: number;
 let raisedMinimum: number;
 let maximum: number;
 /** How many earlier passwords a user may not set again, once deployed. */
 const HISTORY_DEPTH = 2;
-/** A user who registered under the setup minimum, with a password exactly that long. */
+/** A user who registered under the default minimum, with a password exactly that long. */
 const earlyUser = { email: identity().email, password: "" };
 
 test.beforeAll(async () => {
   metadata = await journeyMetadataOrSkip();
   const policy = await readPolicy();
-  setupMinimum = policy.config.min_length ?? 0;
-  expect(setupMinimum, "setup publishes a minimum length").toBeGreaterThan(1);
-  raisedMinimum = setupMinimum + 5;
+  defaultMinimum = policy.config.min_length ?? 0;
+  expect(defaultMinimum, "the default configuration sets a minimum length").toBeGreaterThan(1);
+  raisedMinimum = defaultMinimum + 5;
   maximum = raisedMinimum + 5;
-  earlyUser.password = passwordOf(setupMinimum);
+  earlyUser.password = passwordOf(defaultMinimum);
 });
 
 test("policy test answers as the deployed policy does", async () => {
   await writePolicyTest([
     {
       name: "one character short is refused",
-      input: { password: passwordOf(setupMinimum - 1) },
+      input: { password: passwordOf(defaultMinimum - 1) },
       expect: { allowed: false, violations: ["min_length"] },
     },
     {
       name: "exactly the minimum is allowed",
-      input: { password: passwordOf(setupMinimum) },
+      input: { password: passwordOf(defaultMinimum) },
       expect: { allowed: true },
     },
   ]);
@@ -87,7 +87,7 @@ test("policy test refuses an expectation the policy cannot meet", async () => {
   await writePolicyTest([
     {
       name: "one character short is wrongly expected to pass",
-      input: { password: passwordOf(setupMinimum - 1) },
+      input: { password: passwordOf(defaultMinimum - 1) },
       expect: { allowed: true },
     },
   ]);
@@ -99,8 +99,15 @@ test("policy test refuses an expectation the policy cannot meet", async () => {
   await rm(join(metadata.appDir, POLICY_TEST));
 });
 
-test("sign-up refuses a password below the setup minimum and takes one at it", async ({ page }) => {
-  await expectRefused(page, earlyUser.email, passwordOf(setupMinimum - 1), tooShort(setupMinimum));
+test("sign-up refuses a password below the default minimum and takes one at it", async ({
+  page,
+}) => {
+  await expectRefused(
+    page,
+    earlyUser.email,
+    passwordOf(defaultMinimum - 1),
+    tooShort(defaultMinimum),
+  );
   await submitPassword(page, earlyUser.password);
   await expectSignedIn(page);
   await logout(page);
@@ -115,7 +122,7 @@ test("a deployed higher minimum and a maximum apply to new passwords", async ({ 
   await deploy("raise the password minimum, cap the length and keep a history");
 
   const { email } = identity();
-  await expectRefused(page, email, passwordOf(setupMinimum), tooShort(raisedMinimum));
+  await expectRefused(page, email, passwordOf(defaultMinimum), tooShort(raisedMinimum));
   await submitPassword(page, passwordOf(maximum + 1));
   await expect(page.getByText(tooLong(maximum)).first()).toBeVisible();
   await submitPassword(page, passwordOf(maximum));
@@ -162,7 +169,7 @@ test("a password set under the earlier minimum still signs in", async ({ page })
 });
 
 test("a released but undeployed minimum does not apply", async ({ page }) => {
-  await setPolicy({ min_length: setupMinimum - 1 });
+  await setPolicy({ min_length: defaultMinimum - 1 });
   await runCli(metadata, [
     "release",
     "create",
@@ -172,16 +179,16 @@ test("a released but undeployed minimum does not apply", async ({ page }) => {
     "--json",
   ]);
 
-  await expectRefused(page, identity().email, passwordOf(setupMinimum), tooShort(raisedMinimum));
+  await expectRefused(page, identity().email, passwordOf(defaultMinimum), tooShort(raisedMinimum));
 });
 
-test("rolling back brings the setup minimum back", async ({ page }) => {
+test("rolling back brings the default minimum back", async ({ page }) => {
   // Bare, rollback undoes the last deploy: the raised minimum's.
   await runCli(metadata, ["deployment", "rollback", "--force", "--non-interactive", "--json"]);
 
   const { email } = identity();
-  await expectRefused(page, email, passwordOf(setupMinimum - 1), tooShort(setupMinimum));
-  await submitPassword(page, passwordOf(setupMinimum));
+  await expectRefused(page, email, passwordOf(defaultMinimum - 1), tooShort(defaultMinimum));
+  await submitPassword(page, passwordOf(defaultMinimum));
   await expectSignedIn(page);
   await logout(page);
 });
@@ -222,7 +229,7 @@ async function setPolicy(config: PasswordPolicyConfig): Promise<void> {
 }
 
 async function writePolicyTest(cases: unknown[]): Promise<void> {
-  const file = { operation: "auth.factor.password.set", cases };
+  const file = { policy: "password", cases };
   await writeFile(join(metadata.appDir, POLICY_TEST), `${JSON.stringify(file, null, 2)}\n`);
 }
 

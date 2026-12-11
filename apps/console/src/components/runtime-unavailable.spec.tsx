@@ -23,7 +23,7 @@ describe("runtime unavailable screen", () => {
     expect(screen.getByText(/the server answered 500/)).toBeInTheDocument();
     // The state this screen exists to be told apart from.
     expect(screen.queryByText(/no project yet/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/zitadel setup/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/project create/i)).not.toBeInTheDocument();
   });
 
   it("retries discovery and reports progress while the attempt is in flight", async () => {

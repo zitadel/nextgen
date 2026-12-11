@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { zitadelSession } from "../../../lib/hooks/session";
+  import { useSession } from "../../../lib/hooks/session";
 
-  const session = zitadelSession();
+  const session = useSession();
 </script>
 
 <span>{$session.status}</span>

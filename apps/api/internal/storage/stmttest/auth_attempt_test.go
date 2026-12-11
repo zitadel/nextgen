@@ -197,7 +197,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
 				a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(signedInAt)}
 			})
-			session, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, session.ID) })
 			require.True(t, session.AuthenticatedAt().Equal(signedInAt), "the session's sign-in time: %s", session.AuthenticatedAt())
@@ -211,7 +211,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 					a.Checks[i] = factor
 				}
 			})
-			renewed, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
+			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
 			require.NoError(t, err)
 			require.Equal(t, session.ID, renewed.ID)
 			assert.NotEqual(t, session.TokenID, renewed.TokenID, "the exchange did renew the session's token")
@@ -222,7 +222,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 			plain, _ := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
 				a.Checks = []domain.AuthCheck{domain.SetAuthFactorPassword(signedInAt)}
 			})
-			session, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
+			session, _, err := d.stmts.ExchangeSession(t.Context(), projectID, plain, nil, time.Hour)
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = d.stmts.DeleteSessionByID(context.Background(), projectID, session.ID) })
 
@@ -230,7 +230,7 @@ func TestAuthAttemptStatements_InheritedFactorKeepsItsTime(t *testing.T) {
 				a.SessionID = &session.ID
 				a.Checks = []domain.AuthCheck{&domain.AuthFactorPassword{}}
 			})
-			renewed, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
+			renewed, _, err := d.stmts.ExchangeSession(t.Context(), projectID, stepUp, nil, time.Hour)
 			require.NoError(t, err)
 			assert.WithinDuration(t, time.Now(), renewed.AuthenticatedAt(), time.Minute)
 		})

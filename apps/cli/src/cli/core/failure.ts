@@ -65,6 +65,8 @@ export class Failure {
    * @param cwd - The folder this run acts on, from the settled meta.
    * @returns The error with its hint and next commands, or the error as it was.
    */
+  static advised(error: LocalServerError, cwd: string): ZitadelError;
+  static advised(error: unknown, cwd: string): unknown;
   static advised(error: unknown, cwd: string): unknown {
     if (!(error instanceof LocalServerError)) {
       return error;
@@ -107,16 +109,19 @@ export class Failure {
     const quoted = {
       ...details,
       ...Object.fromEntries(
-        ["directory", "path"].flatMap((key) => {
+        ["directory", "path", "running_directory"].flatMap((key) => {
           const value = details[key];
 
           return typeof value === "string" ? [[key, Cmd.quote(value)]] : [];
         }),
       ),
     };
-    const hint = [elsewhere && advice.elsewhere, advice.hint].find((text) => {
-      return typeof text === "string";
-    });
+    const running = typeof details.running_url === "string";
+    const hint = [elsewhere && advice.elsewhere, running && advice.running, advice.hint].find(
+      (text) => {
+        return typeof text === "string";
+      },
+    );
     const visible = {
       ...Object.fromEntries(
         Object.entries(details).filter(([key]) => {

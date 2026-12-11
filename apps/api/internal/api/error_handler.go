@@ -151,6 +151,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return userErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixTeam.ErrorCodePrefix("")):
 		return teamErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixDelegation.ErrorCodePrefix("")):
+		return delegationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixGrant.ErrorCodePrefix("")):
 		return grantErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixInvitation.ErrorCodePrefix("")):

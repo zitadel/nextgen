@@ -50,7 +50,7 @@ import {
 /** How one form lays its fields out; the fields themselves are the same everywhere. */
 export interface SchemaFieldsLayout {
   orientation: "vertical" | "responsive";
-  /** The row a label and its `Optional` marker sit in. */
+  /** The row a label and its "(optional)" marker sit in. */
   labelRow: string;
   label?: string;
   /** Width of a text input or a select. */
@@ -250,7 +250,7 @@ function useTabbedPropertyName() {
   };
 }
 
-/** One attribute: label and `Optional` marker, its control, help and error beneath. */
+/** One attribute: label and "(optional)" marker, its control, help and error beneath. */
 function ValueFieldRow({
   field,
   draft,

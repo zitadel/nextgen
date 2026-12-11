@@ -7,7 +7,7 @@ import (
 )
 
 func FuzzCompileInvariants(f *testing.F) {
-	for i := 0; i < 16; i++ {
+	for i := range 16 {
 		f.Add(authztest.Seed(i))
 	}
 	f.Add([]byte{})

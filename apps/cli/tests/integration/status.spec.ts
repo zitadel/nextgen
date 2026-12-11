@@ -247,7 +247,7 @@ describe("status", () => {
                 configured: true,
                 backend: "binary",
                 port: expect.any(Number),
-                server_url: expect.stringMatching(/^http:\/\/localhost:\d+$/),
+                server_url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/),
                 data_dir: `${app.path}/.zitadel/local/nextgen-data`,
                 created_at: expect.any(String),
                 env: { injected: ["NEXTGEN_HTTPCLIENT_ALLOW_LIST"] },
@@ -259,7 +259,7 @@ describe("status", () => {
               },
               docker: DOCKER,
               process: { pid: expect.any(Number), running: true },
-              health: { healthy: true, url: expect.stringMatching(/^http:\/\/localhost:\d+$/) },
+              health: { healthy: true, url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/) },
             },
             project: SET_UP_PROJECT,
             next_actions: [VERIFY_AUTH],
@@ -326,10 +326,7 @@ describe("status", () => {
               message: "The nope environment names no project.",
             },
             next_actions: [],
-            next_commands: [
-              expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`env add nope --cwd ${app.path}`),
-            ],
+            next_commands: [expectedPublicCliCommand(`start --cwd ${app.path}`)],
           },
           warnings: [],
         });
@@ -361,7 +358,6 @@ describe("status", () => {
             next_actions: [],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --force --cwd ${app.path}`),
               expectedPublicCliCommand(
                 `doctor --fix --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
               ),
@@ -393,7 +389,6 @@ describe("status", () => {
             next_actions: [],
             next_commands: [
               expectedPublicCliCommand(`start --cwd ${app.path}`),
-              expectedPublicCliCommand(`setup --force --cwd ${app.path}`),
               expectedPublicCliCommand(
                 `doctor --fix --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
               ),
@@ -444,7 +439,7 @@ describe("status", () => {
         const result = await app.run(["status"]);
 
         expect(result).toPrint(
-          `The local server is running and healthy at http://localhost:${app.localPortOf(started)} (binary, pid ${app.localPidOf(started)}).`,
+          `The local server is running and healthy at http://127.0.0.1:${app.localPortOf(started)} (binary, pid ${app.localPidOf(started)}).`,
         );
       });
 
