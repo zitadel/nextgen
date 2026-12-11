@@ -47,19 +47,13 @@ type GrantService struct {
 	v2Pool            *DB
 	refs              UserRefResolver
 	platformProjectID string
-	// root is the deployment's root account, which holds no grant (ADR 098
-	// §2); the zero value is none.
-	root domain.RootAccount
 }
 
-// NewGrantService builds the service. root is the deployment's root account,
-// which no grant names (ADR 098 §2); the zero value is none.
-func NewGrantService(v2Pool *DB, refs UserRefResolver, platformProjectID string, root domain.RootAccount) *GrantService {
+func NewGrantService(v2Pool *DB, refs UserRefResolver, platformProjectID string) *GrantService {
 	return &GrantService{
 		v2Pool:            v2Pool,
 		refs:              refs,
 		platformProjectID: platformProjectID,
-		root:              root,
 	}
 }
 
@@ -121,11 +115,6 @@ func (s *GrantService) createByIdentifier(ctx context.Context, input CreateGrant
 	if input.CallerUserID != "" && input.CallerUserID == userID {
 		return nil, domain.ErrGrantInvalid().WithMessage("you cannot grant access to yourself")
 	}
-	// The root account holds no grant (ADR 098 §2); answered like a miss, so
-	// the 202 says nothing about whose address it is.
-	if s.root.Is(s.locatorHome(input.ProjectID), userID) {
-		return nil, nil
-	}
 	if err := s.commitGrant(ctx, input, domain.AuthzPrincipalTypeUser, userID); err != nil &&
 		!errors.Is(err, domain.ErrGrantAlreadyExists()) {
 		return nil, err
@@ -168,11 +157,6 @@ func (s *GrantService) commitGrant(ctx context.Context, input CreateGrantInput, 
 }
 
 func (s *GrantService) writeGrant(ctx context.Context, stmts AllStatements, input CreateGrantInput, principalType domain.AuthzPrincipalType, principalID string) (*domain.AuthzAssignment, error) {
-	// Both locators resolve a user among the platform project's, where the
-	// root account lives; it holds no grant (ADR 098 §2).
-	if principalType == domain.AuthzPrincipalTypeUser && s.root.Is(s.platformProjectID, principalID) {
-		return nil, domain.ErrUserRootProtected()
-	}
 	// Waits out an accept's read-then-write in WriteUserGrant, which holds
 	// this lock, so the two never race on the unique binding.
 	if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
@@ -217,9 +201,6 @@ func (s *GrantService) WriteUserGrant(ctx context.Context, stmts AllStatements, 
 	home, err := s.resolvePrincipalHome(ctx, stmts, domain.AuthzPrincipalTypeUser, userID)
 	if err != nil {
 		return err
-	}
-	if s.root.Is(home, userID) {
-		return domain.ErrUserRootProtected()
 	}
 	if err := s.loadPrincipal(ctx, stmts, home, domain.AuthzPrincipalTypeUser, userID); err != nil {
 		return err

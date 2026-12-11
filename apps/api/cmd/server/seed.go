@@ -88,9 +88,10 @@ func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error 
 	if err := users.Import(ctx, s.pool, s.hashes, users.DialectFromConfig(cfg.Database.Raw), s.builtinBases, userFiles); err != nil {
 		return fmt.Errorf("failed to bootstrap users: %w", err)
 	}
-	// After the import, so a bootstrap admin named in platform.operators
-	// exists by the time it is granted (ADR 075 §4).
-	if err := platform.ReconcileOperators(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Operators); err != nil {
+	// After the import, so a bootstrap admin named in platform.operators, or
+	// the root account, exists by the time it is granted (ADR 075 §4, ADR
+	// 098 §2).
+	if err := platform.ReconcileOperators(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Admins()); err != nil {
 		return fmt.Errorf("failed to reconcile platform operators: %w", err)
 	}
 	return nil

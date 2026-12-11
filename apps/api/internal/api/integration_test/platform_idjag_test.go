@@ -101,7 +101,7 @@ func TestPlatformIDJAGOnTheMCPEndpoint(t *testing.T) {
 	require.NoError(t, err)
 	harness.SeedProjectViewer(t, project.ID, member.userID)
 
-	grants := service.NewAssertionGrantService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t), domain.RootAccount{})
+	grants := service.NewAssertionGrantService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t))
 	scopes, err := internalapi.AssertionScopes()
 	require.NoError(t, err)
 	grant := func(t *testing.T, email, jti string) (service.IssuedTokens, error) {

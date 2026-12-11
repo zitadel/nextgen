@@ -2,4 +2,4 @@
 summary: user.root_protected
 value:
   code: user.root_protected
-  message: 'only the root account changes itself, and it holds no team, grant or token'
+  message: 'the root account is managed by configuration: only it changes itself'

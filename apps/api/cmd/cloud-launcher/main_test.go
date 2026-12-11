@@ -1148,34 +1148,33 @@ func TestPrepareServerRendersTheBootstrapAdminDocument(t *testing.T) {
 	assert.Empty(t, os.Getenv("BOOTSTRAP_ADMIN_USER_JSON_B64"))
 }
 
-func TestPrepareServerMakesTheBootstrapAdminAnOperator(t *testing.T) {
+func TestPrepareServerMakesTheBootstrapAdminTheRootAccount(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	doc := `{"header":{"version":1,"project_id":"proj_platform","id":"user_platformadmin"},"authenticators":{}}`
 	t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(doc)))
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
 	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
+	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_OPERATORS"), "the root account is a platform admin by being root")
 }
 
-func TestPrepareServerKeepsConfiguredOperators(t *testing.T) {
+func TestPrepareServerKeepsAConfiguredRootAccount(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	doc := `{"header":{"version":1,"id":"user_platformadmin"},"authenticators":{}}`
 	t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(doc)))
-	t.Setenv("NEXTGEN_PLATFORM_OPERATORS", "user_support")
+	t.Setenv("NEXTGEN_PLATFORM_ROOT_USER_ID", "user_root")
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Equal(t, "user_support", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_root", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 }
 
-func TestPrepareServerNamesNoOperatorWithoutABootstrapAdmin(t *testing.T) {
+func TestPrepareServerNamesNoRootWithoutABootstrapAdmin(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 
 	_, err := prepareServer(nil)
 	require.NoError(t, err)
-	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
 	assert.Empty(t, os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 }
 
@@ -1357,7 +1356,7 @@ func TestPrepareServerSeedsOnlyALocalRun(t *testing.T) {
 				assert.NoFileExists(t, adminPath)
 			}
 			assert.Empty(t, os.Getenv("BOOTSTRAP_ADMIN_USER_JSON_B64"), "the server process never carries the document")
-			assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+			assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 		})
 	}
 }
@@ -1433,7 +1432,7 @@ func TestRunSeedSeedsAPreviewWithTheFunctionsConfiguration(t *testing.T) {
 	assert.Equal(t, "https://cloud-git-feature-zitadel.vercel.app", os.Getenv("NEXTGEN_SERVER_PUBLIC_BASE"),
 		"the platform project's primary origin is where the function will be reached")
 	assert.Equal(t, "true", os.Getenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT"))
-	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_OPERATORS"))
+	assert.Equal(t, "user_platformadmin", os.Getenv("NEXTGEN_PLATFORM_ROOT_USER_ID"))
 	assert.NoFileExists(t, configPath, "the build machine keeps no copy of the master key")
 	assert.NoFileExists(t, adminPath)
 }

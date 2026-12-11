@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -233,13 +234,23 @@ type PlatformConfig struct {
 	// platform project, from BootstrapProject or ProjectID.
 	Operators []string `mapstructure:"operators"`
 
-	// RootUserID names the root account (ADR 098 §2): a user of the platform
-	// project that the bootstrap import created. Nothing in the API may
-	// change it but itself; it holds no team, grant or token, and no
-	// connection matches it. The seed checks that the platform project has
-	// it, and so does every server when it starts. Empty: the deployment has
-	// none. Needs a platform project.
+	// RootUserID names the root account (ADR 098 §2): the last-resort
+	// platform admin, a user of the platform project that the bootstrap
+	// import created. Configuration makes it a platform admin at every
+	// seeding, and only configuration manages it: no one else may delete it,
+	// change it or its credentials through the API. The seed checks that the
+	// platform project has it, and so does every server when it starts.
+	// Empty: the deployment has none. Needs a platform project.
 	RootUserID string `mapstructure:"root_user_id"`
+}
+
+// Admins are the users configuration makes platform admins: the listed
+// operators and the root account.
+func (c PlatformConfig) Admins() []string {
+	if c.RootUserID == "" || slices.Contains(c.Operators, c.RootUserID) {
+		return c.Operators
+	}
+	return append(slices.Clone(c.Operators), c.RootUserID)
 }
 
 // RootAccount is the root account RootUserID names, in the platform project.

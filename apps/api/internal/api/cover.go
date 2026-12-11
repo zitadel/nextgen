@@ -93,8 +93,8 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 	if scope.PrincipalType == domain.AuthzPrincipalTypeUser && scope.PrincipalID == targetUserID && scope.ProjectID == targetProjectID {
 		return nil
 	}
-	// Nobody covers the root account but itself, a platform admin
-	// included (ADR 098 §2).
+	// Configuration manages the root account: nobody covers it but itself,
+	// a platform admin included (ADR 098 §2).
 	if err := h.refuseRoot(targetProjectID, targetUserID); err != nil {
 		return err
 	}

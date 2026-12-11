@@ -242,7 +242,7 @@ func (h *Harness) EnsureSecurityHandler(t testing.TB) *api.SecurityHandler {
 		platformID := h.platformProjectID(t)
 		h.securityHandler.value = api.NewSecurityHandler(
 			h.EnsureTokenService(t),
-		).WithPlatformProject(platformID).WithRootAccount(h.RootAccount(t)).WithAccessTokens(
+		).WithPlatformProject(platformID).WithAccessTokens(
 			service.NewAccessTokenVerifier(h.EnsureKeyService(t), h.EnsureServiceDB(t), platformID, AccessTokenIssuer),
 			APIAudience, EndpointAudience).WithPersonalAccessTokens(h.PersonalAccessTokenService(t))
 	}

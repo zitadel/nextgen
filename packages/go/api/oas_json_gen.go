@@ -324,22 +324,6 @@ func (s AcceptInvitationErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserRootProtectedAcceptInvitationErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.root_protected")
-		{
-			s := s.UserRootProtected
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -407,9 +391,6 @@ func (s *AcceptInvitationErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "unavailable":
 					s.Type = UnavailableAcceptInvitationErrorResponse
-					found = true
-				case "user.root_protected":
-					s.Type = UserRootProtectedAcceptInvitationErrorResponse
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -479,10 +460,6 @@ func (s *AcceptInvitationErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UnavailableAcceptInvitationErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
-			return err
-		}
-	case UserRootProtectedAcceptInvitationErrorResponse:
-		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -39315,22 +39292,6 @@ func (s CreateGrantErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserRootProtectedCreateGrantErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.root_protected")
-		{
-			s := s.UserRootProtected
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -39398,9 +39359,6 @@ func (s *CreateGrantErrorResponse) Decode(d *jx.Decoder) error {
 					found = true
 				case "unavailable":
 					s.Type = UnavailableCreateGrantErrorResponse
-					found = true
-				case "user.root_protected":
-					s.Type = UserRootProtectedCreateGrantErrorResponse
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -39470,10 +39428,6 @@ func (s *CreateGrantErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UnavailableCreateGrantErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
-			return err
-		}
-	case UserRootProtectedCreateGrantErrorResponse:
-		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -42410,22 +42364,6 @@ func (s CreateMyPersonalAccessTokenErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserRootProtectedCreateMyPersonalAccessTokenErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.root_protected")
-		{
-			s := s.UserRootProtected
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -42491,9 +42429,6 @@ func (s *CreateMyPersonalAccessTokenErrorResponse) Decode(d *jx.Decoder) error {
 				case "unavailable":
 					s.Type = UnavailableCreateMyPersonalAccessTokenErrorResponse
 					found = true
-				case "user.root_protected":
-					s.Type = UserRootProtectedCreateMyPersonalAccessTokenErrorResponse
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -42558,10 +42493,6 @@ func (s *CreateMyPersonalAccessTokenErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UnavailableCreateMyPersonalAccessTokenErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
-			return err
-		}
-	case UserRootProtectedCreateMyPersonalAccessTokenErrorResponse:
-		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -46336,22 +46267,6 @@ func (s CreateTeamMembershipErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserRootProtectedCreateTeamMembershipErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.root_protected")
-		{
-			s := s.UserRootProtected
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -46414,9 +46329,6 @@ func (s *CreateTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 				case "user.not_found":
 					s.Type = UserNotFoundCreateTeamMembershipErrorResponse
 					found = true
-				case "user.root_protected":
-					s.Type = UserRootProtectedCreateTeamMembershipErrorResponse
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -46477,10 +46389,6 @@ func (s *CreateTeamMembershipErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UserNotFoundCreateTeamMembershipErrorResponse:
 		if err := s.UserNotFound.Decode(d); err != nil {
-			return err
-		}
-	case UserRootProtectedCreateTeamMembershipErrorResponse:
-		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -172998,22 +172906,6 @@ func (s RevokeSessionErrorResponse) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case UserRootProtectedRevokeSessionErrorResponse:
-		e.FieldStart("code")
-		e.Str("user.root_protected")
-		{
-			s := s.UserRootProtected
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	}
 }
 
@@ -173067,9 +172959,6 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 				case "unavailable":
 					s.Type = UnavailableRevokeSessionErrorResponse
 					found = true
-				case "user.root_protected":
-					s.Type = UserRootProtectedRevokeSessionErrorResponse
-					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -173118,10 +173007,6 @@ func (s *RevokeSessionErrorResponse) Decode(d *jx.Decoder) error {
 		}
 	case UnavailableRevokeSessionErrorResponse:
 		if err := s.Unavailable.Decode(d); err != nil {
-			return err
-		}
-	case UserRootProtectedRevokeSessionErrorResponse:
-		if err := s.UserRootProtected.Decode(d); err != nil {
 			return err
 		}
 	default:

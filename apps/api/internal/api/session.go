@@ -106,8 +106,7 @@ func (h Handler) ExchangeHandoff(ctx context.Context, req *api.ExchangeRequest, 
 	// window but couple the auth path to a provisioning write; provisioning at
 	// claim instead is ruled out by ADR 046 §1, which says the claim
 	// transaction only writes the grant and never creates a team or membership.
-	// The root account belongs to no team, its own included (ADR 098 §2).
-	if h.personalTeams != nil && session.UserID != nil && !h.root.Is(session.ProjectID, *session.UserID) {
+	if h.personalTeams != nil && session.UserID != nil {
 		if err := h.personalTeams.EnsurePersonalTeam(ctx, session.ProjectID, *session.UserID); err != nil {
 			zlog.Warn(ctx, "personal team ensure failed on session exchange",
 				slog.String("project_id", session.ProjectID),
@@ -306,9 +305,6 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 		if errors.Is(err, errResourceGone) {
 			return &api.RevokeSessionNoContent{}, nil
 		}
-		return nil, err
-	}
-	if err := h.refuseRootSession(ctx, projectID, string(params.SessionID)); err != nil {
 		return nil, err
 	}
 	input := service.DeleteSessionInput{

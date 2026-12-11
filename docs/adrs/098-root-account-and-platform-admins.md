@@ -54,7 +54,9 @@ The owner decided on 2026-12-11:
 - Who is a platform admin is managed **through the API** and **auditable as
   events**; an environment variable is the wrong place.
 - The `id_jag` connection gets **JIT** user creation and **role mapping**.
-- The bootstrapped **root account is separate** from platform admins.
+- The bootstrapped **root account** is the last-resort platform admin, and
+  only configuration manages it (first decided as separate from platform
+  admins, then simplified the same day: §2).
 - **No connection grants roles automatically**: not Claude, not any other
   source. Whatever a connection creates, links or grants is a setting someone
   turned on. A connection does not take roles away either: a platform admin
@@ -68,13 +70,13 @@ The owner decided on 2026-12-11:
 
 | | Root account | Platform admin |
 |---|---|---|
-| Purpose | Bootstrap and break-glass recovery | Running the deployment day to day |
+| Purpose | Bootstrap and last-resort recovery | Running the deployment day to day |
 | How many | One per database | Any number |
-| Granted by | Deployment configuration: a user the bootstrap import created | The API, by a platform admin or the root account |
-| Removed by | Configuration (§4) | The API |
-| Reaches projects | Never, and never becomes a platform admin | Every project as `admin` (ADR 075 §1, unchanged) |
+| Granted by | Deployment configuration: a user the bootstrap import created | The API, by a platform admin |
+| Removed or changed by | Configuration only (§4); itself for its own password and attributes | The API |
+| Reaches projects | Every project as `admin`: it is a platform admin | Every project as `admin` (ADR 075 §1, unchanged) |
 | Manages platform admins | Yes | Yes |
-| Signs in | Its own password or passkey only; never through a connection or recovery flow | As the platform project's sign-in and its connections' settings allow (§5) |
+| Signs in | Like any platform user | As the platform project's sign-in and its connections' settings allow (§5) |
 
 **Naming.** ADR 075 calls this role *operator*. It is renamed *platform
 admin* everywhere: the catalog relation `platform.operator` becomes
@@ -96,59 +98,41 @@ and the resolver's path are unchanged.
   caller-chosen id (ADR 047), so the API cannot create a configured id
   first; the check does not ask the event log who created the user, since
   retention purges it.
-- **It is not a catalog relation.** Nothing stores a root row, and nothing
-  can write one. Handlers ask "is the caller the root account" by comparing
-  the principal with the configured id. The platform admin SQL, the oracle and the
-  list predicate in all three dialects stay as they are.
-- **It manages platform admins and nothing else.** It may call the platform admin
-  operations of §3. It is never a platform admin and has no project reach: root
-  actions name no person, so a root with project reach would be an anonymous
-  admin of every project on a shared login. Break-glass means the root
-  account makes a named person a platform admin.
-- **It holds nothing.** No team (the bootstrap document carries no
-  `team_id`; `team_platformadmin` goes), no grants, no personal access
-  tokens, no connection links, and no OAuth token of any kind with it as
-  subject, first-party clients included.
-- **Nothing in the API may change it except itself.** The root account sets
-  its own password and enrols its own passkeys. Every other caller, platform admins
-  included, is refused with `user.root_protected` at each of these
-  chokepoints, enforced in code and covered by one contract test:
-  - the cover check (writes to another user's attributes, identifiers and
-    credentials);
-  - `deleteUser`, deactivation and every status change;
-  - personal access tokens and OAuth tokens for it (ADR 095, ADR 082);
-  - invitations, team memberships, grants and platform admin grants naming it;
-  - the SSO link resolver, and every connection's match, link and JIT (§5).
-- **It signs in only by its own credentials.** A session for the root
-  account is created only after its own password or passkey was checked in
-  that session, whatever the project's flows, policies or identity providers
-  say. Platform admins write the platform project's sign-in configuration, and
-  nothing checks what a new flow or provider signs someone in as
-  (`requirePlatformOperatorForSignIn`), so this check sits where the session
-  is created, not in that configuration.
-- **It has no recovery path but configuration.** No password reset, recovery
-  or email-code flow starts for it, from any caller or none: those flows
-  begin unauthenticated, and whoever reads its mailbox would become root.
-  `seed --reset-root` (§4) is the only reset.
-- **Its use is loud.** Every root sign-in, failed or not, is an event in the
-  platform project. Once a passkey is enrolled, the root account signs in
-  with it.
+- **It is a platform admin, from configuration.** Every seeding grants it
+  the platform admin row with `config` as grantor, whatever
+  `platform.operators` lists, so a deployment with a root account always has
+  one platform admin the API cannot remove. It is the last resort: when every
+  other platform admin is gone or locked out, the vault entry and a
+  redeploy get the deployment back.
+- **Only configuration manages it.** Through the API no one deletes it, and
+  no one but the root account itself changes its attributes, status or
+  identifiers or sets its password, passkeys or consents: the cover check
+  and `deleteUser` refuse with `user.root_protected`, a platform admin
+  included, and one contract test covers them. The root account changes its
+  own password and attributes as any user does. The API offers no way to
+  revoke its platform admin row (§3).
+- **Otherwise it is an ordinary platform admin.** It signs in, uses the CLI
+  and MCP, holds tokens, and can join teams and hold grants like any platform
+  user. Nothing else about it is special-cased: each extra rule for the root
+  account is one more path to keep in step with every new way to sign in or
+  change a user, for a login that is used rarely.
 
 ### 3. Platform admins through the API
 
 | Operation | Gate | Scope |
 |---|---|---|
 | `GET /platform` (`getPlatform`) | any signed-in caller; `404` without a platform project | `platform.read` |
-| `GET /platform/admins` (`listPlatformAdmins`) | platform admin or root | `platform.read` |
-| `POST /platform/admins` (`createPlatformAdmin`, `{ "user_id" }`) | platform admin or root | `platform.write` |
-| `DELETE /platform/admins/{user_id}` (`deletePlatformAdmin`) | platform admin or root | `platform.write` |
+| `GET /platform/admins` (`listPlatformAdmins`) | platform admin | `platform.read` |
+| `POST /platform/admins` (`createPlatformAdmin`, `{ "user_id" }`) | platform admin | `platform.write` |
+| `DELETE /platform/admins/{user_id}` (`deletePlatformAdmin`) | platform admin | `platform.write` |
 
 - **Any platform admin manages platform admins.** A platform admin can already become any
   other platform admin (the cover check, the platform project's sign-in), so
   limiting it to the root account would contain little and put the
   break-glass login into routine use.
-- **Users only**, active, homed in the platform project. Never the root
-  account, never a team, a secret or a client (ADR 075 §2 stands).
+- **Users only**, active, homed in the platform project. Never a team, a
+  secret or a client (ADR 075 §2 stands). The root account's row is
+  configuration's: these operations neither grant nor revoke it.
 - **Never a stand-in.** Where no root account is configured, the platform
   project's admins stand in for a platform admin elsewhere (ADR 094 §7), but never
   for these operations: that role comes from role assignments, invitations
@@ -166,9 +150,8 @@ and the resolver's path are unchanged.
   left out of the scopes an assertion gets.
 - **Events.** A grant is `authz.granted` and a removal `authz.revoked` in the
   platform project, with the acting person as grantor (`grantor_type user`)
-  and `authorization.path` `platform_admin` or the new `platform_root`.
-  The new path value is a change to the generated
-  `EventMetadataAuthorizationPath` enum.
+  and `authorization.path` `platform_admin`, the root account's actions
+  included.
 - **The list shows the root account** as its first item, with `root: true`
   and `grantor: config`, so "who runs this deployment" has one answer.
 - **Removal is immediate; what they did stays.** The platform admin path reads the
@@ -183,19 +166,13 @@ and the resolver's path are unchanged.
 
 - `platform.operators` (`NEXTGEN_PLATFORM_OPERATORS`), its validation, the
   seed's reconcile, the launcher's default and `WithPlatformOperatorsNamed`
-  are removed. Pre-1.x: existing rows granted by `config`, the root account's
-  own included, are revoked when the cloud is reset.
-- `platform.root_user_id` is the only authority configuration grants.
-- **Recovering the root account** is a seed step: `seed --reset-root`
-  re-applies the bootstrap document's password to the configured root
-  account, removes its passkeys, ends its sessions and emits
-  `user.root_reset`. Moving root to a new id takes the old id as an argument
-  (`--previous-root <id>`), since nothing stores which user was root, and
-  deactivates it in the same step.
-- **What a reset cannot undo:** a platform admin can lock the root account out by
-  a sign-in policy (ADR 097). The session check of §2 ignores flows and
-  providers, not requirements; a reset clears the account, and the runbook
-  says how to check the platform project's policies afterwards.
+  are removed. Pre-1.x: existing rows granted by `config`, other than the
+  root account's, are revoked when the cloud is reset.
+- `platform.root_user_id` is the only authority configuration grants: the
+  root account's platform admin row.
+- **Recovering the root account** is configuration's, never the API's: a new
+  bootstrap document and, later, a server command that re-applies its
+  password to the configured root account.
 - **A deployment with a platform project and no root account** (self-hosted
   `zitadel start` without a bootstrap document) has no platform admins, as today.
   There the platform project's admins stand in where a platform admin is asked
@@ -228,8 +205,6 @@ below reuse its names where they overlap.
 - **The connection's domains are reserved.** Platform sign-up and
   self-service email changes refuse an address at an `id_jag` connection's
   domains, so an outsider cannot take a staff email first.
-- **The root account is never matched, linked or created** by a connection,
-  whatever its email.
 - **Linked users match by link first.** Once linked, a user is found by the
   link; the email is no longer the key.
 - **Today's email match stays** for users who are not linked: read-only, as
@@ -278,15 +253,13 @@ is where an action through Claude that is riskier than its role is bounded.
 Each step leaves the system no less safe on its own, so the guards land
 before the powers they bound. Reviewed by Fable on 2026-12-11.
 
-1. **Protect the root account.** `platform.root_user_id` and its checks; the
-   chokepoints of §2 with their contract test; the root session check; no
-   recovery flow for root; root sign-in events; `seed --reset-root`; the
-   bootstrap document drops its team; connections never match root. Root
-   keeps its `config` platform admin row and `operatorNamed()` is unchanged until
-   step 3.
+1. **The root account.** `platform.root_user_id` and its start-up check; the
+   seed makes it a platform admin; the API's refusals of §2 with their
+   contract test; the bootstrap document drops its team. `platform.operators`
+   stays beside it until step 3.
 2. **Platform admins through the API.** `getPlatform`, the platform admin list and
    writes, the own-session class with the one-hop operations, `platform.read`
-   kept out of assertion scopes, `platform_root` in the events enum, the Console page and CLI commands, and the rename
+   kept out of assertion scopes, the Console page and CLI commands, and the rename
    from operator to platform admin in the catalog, events and code.
 3. **Configuration stops granting platform admins.** Once step 2 is usable: remove
    `platform.operators` and its reconcile, switch `operatorNamed()`, revoke
@@ -298,26 +271,28 @@ before the powers they bound. Reviewed by Fable on 2026-12-11.
    the team checks at both ends, and their events.
 6. **Later.** `link_existing: by_email` once users have a verified-email
    state; group rules once the issuer sends groups; reactivation with
-   deprovisioning; writes from Claude through the decision API (§7); passkey-only root
-   sign-in; ADR 097's step-up for the own-session class.
+   deprovisioning; writes from Claude through the decision API (§7); a server command
+   that resets the root account's password; ADR 097's step-up for the own-session class.
 
 ## Consequences
 
 ### Positive
 
 - Who runs a deployment is an API answer with a history of who granted whom.
-- No platform admin can become the root account, and the root account is the
-  way back when every admin is lost.
+- No platform admin can take over or remove the root account, and the root
+  account is the way back when every admin is lost.
 - JIT and mapping cannot hand an existing account roles on an email match.
 
 ### Negative / Risks
 
-- The root account's login is shared by whoever holds the vault entry; root
-  actions name no person. The events say when it was used, not by whom.
+- The root account's login is shared by whoever holds the vault entry, and it
+  is a platform admin: its actions name no person, and the events say when
+  it was used, not by whom. Keeping it in the vault and naming people
+  platform admins for daily work is an operating rule, not a check.
 - Any platform admin can still become any other platform admin. Separation of duties
   among platform admins is not addressed.
-- The chokepoint list must grow with every new way to change a user; the
-  contract test is what keeps it honest.
+- A new way to change another user must go through the cover check, or
+  refuse the root account itself; the contract test is what keeps it honest.
 - Removing a platform admin does not undo what they did.
 - Whoever holds the issuer's signing keys, or administers its organization,
   reads every customer project through a matched platform admin, read-only.
@@ -327,8 +302,9 @@ before the powers they bound. Reviewed by Fable on 2026-12-11.
 - A JIT account outlives the person's membership of the issuer's
   organization: mapped memberships expire, but the account, its own
   credentials and what others granted it stay until someone deactivates it.
-- A platform admin can lock the root account out by sign-in policy; recovery then
-  needs the policy fixed by another platform admin or through the database.
+- A platform admin can lock the root account out by sign-in policy or end its
+  sessions; recovery then needs the policy fixed by another platform admin
+  or through the database.
 
 ## Rejected alternatives
 
@@ -342,11 +318,18 @@ global admin.
 
 The current state. Granting needs a redeploy, and the event names no person.
 
-### The root account implies platform admin, or grants it to itself
+### A root account that holds nothing and only manages platform admins
 
-Root actions name no person: a root with project reach is an anonymous admin
-of every project on a shared login. An implied arm would also need a root
-branch in the platform admin SQL of three dialects.
+The first version of this ADR kept the root account out of every project,
+refused it every token, team, grant and connection, let it sign in only by
+its own password or passkey, and gave it its own reset command and sign-in
+events. Each rule answered "a shared login with total power", and each
+review found another path to close. For a last-resort account that sits in
+the vault, the cost was a chokepoint list to keep in step with every new
+sign-in and user write. What matters is that the API cannot take it over or
+remove it; the rest is an ordinary platform admin. Its row is a `config`
+grant like any configured platform admin's, so the platform admin SQL needs
+no root branch.
 
 ### Only the root account manages platform admins
 
@@ -380,7 +363,7 @@ that email first.
 - The [cloud runbook](../runbooks/cloud.md) §2, the
   [configuration reference](../quick-start/configuration.md) and the
   [events catalog](../design/api/events-catalog.md) drop `platform.operators`
-  and describe `platform.root_user_id`, `seed --reset-root` and the platform admin
-  events.
+  and describe `platform.root_user_id`, how configuration resets the root
+  account, and the platform admin events.
 - [`system-permission-catalog.md`](../design/api/system-permission-catalog.md)
   names "platform admin" as the product word for `platform.admin`.

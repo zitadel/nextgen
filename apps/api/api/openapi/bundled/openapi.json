@@ -15543,7 +15543,7 @@
         ]
       },
       "user-root_protected": {
-        "description": "Only the root account changes itself, and it holds no team, grant or token\n\nError code: user.root_protected\n",
+        "description": "The root account is managed by configuration: only it changes itself\n\nError code: user.root_protected\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -31231,7 +31231,7 @@
         "summary": "user.root_protected",
         "value": {
           "code": "user.root_protected",
-          "message": "only the root account changes itself, and it holds no team, grant or token"
+          "message": "the root account is managed by configuration: only it changes itself"
         }
       },
       "user-conflict": {
@@ -34554,9 +34554,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
-                },
-                {
-                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -34574,8 +34571,7 @@
                   "tkn.pat_sign_in_required": "#/components/schemas/tkn-pat_sign_in_required",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
-                  "unavailable": "#/components/schemas/unavailable",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
@@ -34618,9 +34614,6 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
-              },
-              "user.root_protected": {
-                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -38194,9 +38187,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
-                },
-                {
-                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -38210,8 +38200,7 @@
                   "req.invalid": "#/components/schemas/req-invalid",
                   "sess.not_found": "#/components/schemas/sess-not_found",
                   "sess.permission_denied": "#/components/schemas/sess-permission_denied",
-                  "unavailable": "#/components/schemas/unavailable",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
@@ -38242,9 +38231,6 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
-              },
-              "user.root_protected": {
-                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -39565,9 +39551,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-not_found"
-                },
-                {
-                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -39584,8 +39567,7 @@
                   "team.permission_denied": "#/components/schemas/team-permission_denied",
                   "team.user_not_active": "#/components/schemas/team-user_not_active",
                   "unavailable": "#/components/schemas/unavailable",
-                  "user.not_found": "#/components/schemas/user-not_found",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
@@ -39625,9 +39607,6 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
-              },
-              "user.root_protected": {
-                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -42161,9 +42140,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
-                },
-                {
-                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -42182,8 +42158,7 @@
                   "internal": "#/components/schemas/internal",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "unavailable": "#/components/schemas/unavailable",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
@@ -42229,9 +42204,6 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
-              },
-              "user.root_protected": {
-                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }
@@ -43076,9 +43048,6 @@
                 },
                 {
                   "$ref": "#/components/schemas/unavailable"
-                },
-                {
-                  "$ref": "#/components/schemas/user-root_protected"
                 }
               ],
               "discriminator": {
@@ -43097,8 +43066,7 @@
                   "inv.self_accept": "#/components/schemas/inv-self_accept",
                   "not_implemented": "#/components/schemas/not_implemented",
                   "req.invalid": "#/components/schemas/req-invalid",
-                  "unavailable": "#/components/schemas/unavailable",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "unavailable": "#/components/schemas/unavailable"
                 }
               }
             },
@@ -43144,9 +43112,6 @@
               },
               "unavailable": {
                 "$ref": "#/components/examples/unavailable"
-              },
-              "user.root_protected": {
-                "$ref": "#/components/examples/user-root_protected"
               }
             }
           }

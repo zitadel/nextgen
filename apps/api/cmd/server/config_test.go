@@ -114,6 +114,11 @@ func TestPlatformConfigValidate(t *testing.T) {
 		require.NoError(t, c.Validate())
 		assert.Equal(t, domain.RootAccount{ProjectID: domain.PlatformProjectID, UserID: "user_platformadmin"}, c.RootAccount())
 		assert.Equal(t, domain.RootAccount{}, PlatformConfig{BootstrapProject: true}.RootAccount(), "none configured")
+		assert.Equal(t, []string{"user_ops", "user_platformadmin"},
+			PlatformConfig{BootstrapProject: true, Operators: []string{"user_ops"}, RootUserID: "user_platformadmin"}.Admins(),
+			"configuration makes the root account a platform admin")
+		assert.Equal(t, []string{"user_platformadmin"},
+			PlatformConfig{BootstrapProject: true, Operators: []string{"user_platformadmin"}, RootUserID: "user_platformadmin"}.Admins(), "once")
 
 		err := PlatformConfig{RootUserID: "user_platformadmin"}.Validate()
 		require.ErrorContains(t, err, "platform.root_user_id needs a platform project")

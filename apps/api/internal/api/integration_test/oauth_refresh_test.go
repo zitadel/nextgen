@@ -135,7 +135,7 @@ func TestOAuthRefreshKeepsAGrantAlive(t *testing.T) {
 	t.Parallel()
 	f := newSignInFixture(t)
 	keeper := refreshRun{f: f, clientID: signInKeeperClient}
-	refreshes := service.NewRefreshService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t), domain.RootAccount{})
+	refreshes := service.NewRefreshService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t))
 	opened := func(t *testing.T, refreshToken string) *domain.RefreshToken {
 		t.Helper()
 		token, err := refreshes.Open(t.Context(), f.project.ID, refreshToken)

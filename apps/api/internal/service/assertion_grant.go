@@ -25,16 +25,11 @@ type AssertionGrantService struct {
 	db   StatementPool
 	keys KeyService
 	now  func() time.Time
-	// root is the deployment's root account, which no connection matches
-	// (ADR 098 §2); the zero value is none.
-	root domain.RootAccount
 }
 
-// NewAssertionGrantService builds the service. root is the deployment's root
-// account: an assertion naming its email gets no token, whatever the
-// connection's domains (ADR 098 §2); the zero value is none.
-func NewAssertionGrantService(db StatementPool, keys KeyService, root domain.RootAccount) *AssertionGrantService {
-	return &AssertionGrantService{db: db, keys: keys, now: time.Now, root: root}
+// NewAssertionGrantService builds the service.
+func NewAssertionGrantService(db StatementPool, keys KeyService) *AssertionGrantService {
+	return &AssertionGrantService{db: db, keys: keys, now: time.Now}
 }
 
 // TrustedAssertionIssuer is an issuer whose identity assertions a project
@@ -241,7 +236,7 @@ func (s *AssertionGrantService) member(ctx context.Context, input AssertionGrant
 	if err != nil {
 		return "", assertionGrantError(err, "failed to find the assertion's user")
 	}
-	if len(listed.Items) != 1 || s.root.Is(input.ProjectID, listed.Items[0].ID) {
+	if len(listed.Items) != 1 {
 		return "", domain.ErrUserNotFound()
 	}
 	return listed.Items[0].ID, nil

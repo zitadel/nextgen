@@ -38,9 +38,6 @@ type SecurityHandler struct {
 	// personalAccessTokens verifies a personal access token (ADR 095). Nil
 	// refuses every one.
 	personalAccessTokens PersonalAccessTokenVerifier
-	// root is the deployment's root account, which holds no token of any
-	// kind (ADR 098 §2); the zero value is none.
-	root domain.RootAccount
 }
 
 // PersonalAccessTokenVerifier verifies a personal access token: the
@@ -62,14 +59,6 @@ func NewSecurityHandler(
 // they are.
 func (s *SecurityHandler) WithPlatformProject(projectID string) *SecurityHandler {
 	s.platformProjectID = projectID
-	return s
-}
-
-// WithRootAccount names the deployment's root account: the API takes no
-// access token and no personal access token issued for it, whichever client
-// holds it (ADR 098 §2). Its own Console session is its only credential.
-func (s *SecurityHandler) WithRootAccount(root domain.RootAccount) *SecurityHandler {
-	s.root = root
 	return s
 }
 
@@ -154,9 +143,6 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 	if err != nil {
 		return nil, introspectionFailure(err)
 	}
-	if s.root.Is(token.ProjectID, token.UserID) {
-		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-	}
 	if !s.issuedFor(ctx, token.Audience) {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
@@ -201,7 +187,7 @@ func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operatio
 	if err != nil {
 		return nil, introspectionFailure(err)
 	}
-	if token.ProjectID != s.platformProjectID || s.root.Is(token.ProjectID, token.UserID) {
+	if token.ProjectID != s.platformProjectID {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
 	// A PAT never creates one: a leaked PAT cannot outlive its own expiry

@@ -19,7 +19,6 @@ func (h *Harness) EnsureGrantService(t testing.TB) *service.GrantService {
 			db,
 			service.StatementsUserRefResolver{Pool: db},
 			h.platformProjectID(t),
-			h.RootAccount(t),
 		)
 	}
 	return h.grantService.value

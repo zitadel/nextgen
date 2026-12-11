@@ -78,10 +78,6 @@ func (h *Handler) CreateTeamMembership(ctx context.Context, req *api.CreateTeamM
 	if err != nil {
 		return nil, err
 	}
-	// The root account belongs to no team (ADR 098 §2).
-	if err := h.refuseRoot(projectID, string(req.UserID)); err != nil {
-		return nil, err
-	}
 	membership, err := h.teamService.AddMember(ctx, service.AddTeamMemberInput{
 		ProjectID: projectID,
 		TeamID:    string(params.TeamID),

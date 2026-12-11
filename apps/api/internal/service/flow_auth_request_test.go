@@ -375,25 +375,6 @@ func TestFlowAuthRequests_Answer(t *testing.T) {
 	assert.Nil(t, w.put, "nothing to remember: the person answered no step in this flow")
 }
 
-// The root account holds no OAuth token (ADR 098 §2): a request it signs in
-// for is denied, as one the person denied, and issues no code.
-func TestFlowAuthRequests_AnswerForTheRootAccount(t *testing.T) {
-	t.Parallel()
-	w := newFlowAuthRequestWorld(t)
-	w.sut.WithRootAccount(domain.RootAccount{ProjectID: flowAuthRequestInput.ProjectID, UserID: flowAuthRequestInput.UserID})
-	w.stored()
-	w.stmts.EXPECT().ExpireAuthRequest(gomock.Any(), "proj_1", "authreq_1", gomock.Any()).Return(nil)
-
-	redirect, err := w.sut.Answer(t.Context(), flowAuthRequestInput)
-	require.NoError(t, err)
-	assert.Zero(t, w.requests.calls, "no code is issued")
-	query := answered(t, redirect)
-	assert.Equal(t, "access_denied", query.Get("error"))
-	assert.False(t, query.Has("code"))
-	require.Len(t, w.events, 1, "the refusal is recorded")
-	assert.Equal(t, domain.EventTypeAuthRequestRefused, w.events[0].EventType)
-}
-
 // A denial expires the request, so no later flow answers it, and issues no
 // code.
 func TestFlowAuthRequests_Deny(t *testing.T) {

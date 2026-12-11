@@ -253,18 +253,17 @@ opens every preview.
 
 The launcher names the root admin (the document's `header.id`) the
 deployment's root account (`NEXTGEN_PLATFORM_ROOT_USER_ID`,
-[ADR 098](../adrs/098-root-account-and-platform-admins.md)) and, until
-platform admins are managed through the API, its platform operator, who
-administers every project
+[ADR 098](../adrs/098-root-account-and-platform-admins.md)): the last-resort
+platform admin, who administers every project
 ([ADR 075](../adrs/075-platform-operators.md)). It refuses to start with a
-document that names no user id. Nothing in the API changes the root account
-but itself: no one else may delete it, change its credentials, add it to a
-team, grant it a role or invite it. It holds no personal access token, the
-API takes no OAuth access token issued for it, and no connection signs in as
-it, so it signs in to the console only, with its own password or passkey.
-To name others, such as support staff, set `NEXTGEN_PLATFORM_OPERATORS` to
-their platform-project user ids, comma-separated and the root admin included;
-the server grants and revokes to match at its next start.
+document that names no user id. Configuration alone manages the root
+account: no one else may delete it, change it or set its credentials
+through the API, and every seeding makes it a platform admin again.
+Otherwise it signs in and uses the CLI like any platform admin.
+To name other platform admins, such as support staff, set
+`NEXTGEN_PLATFORM_OPERATORS` to their platform-project user ids,
+comma-separated; the server grants and revokes to match at its next start,
+and the root account stays a platform admin either way.
 
 ### 3. Vercel project
 
@@ -306,7 +305,7 @@ Environment variables (add secrets with
 | `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password |
 | `PLANETSCALE_METRICS_OTLP_ENDPOINT` | Production; optional | the full OTLP/HTTP metrics URL the job sends to, for Axiom `https://eu-central-1.aws.edge.axiom.co/v1/metrics`. Without it or the three above, the job answers 503 and sends nothing |
 | `PLANETSCALE_METRICS_OTLP_HEADERS` | Production; sensitive; with the endpoint | its headers, in `OTEL_EXPORTER_OTLP_HEADERS` form: for Axiom `Authorization=Bearer%20<ingest token>,X-Axiom-Metrics-Dataset=planetscale-metrics` |
-| `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
+| `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | further platform admins' user ids, comma-separated; the root account is one whether or not it is listed |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
 | `TURBO_PLATFORM_ENV_DISABLED` | Production, Preview | `1`: stops turbo listing, under every task, each project variable `turbo.json` does not pass; the JS builds are not meant to see them (strict environment mode) |

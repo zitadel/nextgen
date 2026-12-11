@@ -29,7 +29,7 @@ var (
 )
 
 // reservedRootID is the reserved harness's root account (ADR 098 §2), a user
-// TestRootAccountChokepoints creates: no other test names it.
+// TestRootAccountIsManagedByConfiguration creates: no other test names it.
 var reservedRootID = "user_root" + helpers.RandString(8)
 
 // reservedHarness is a deployment as `zitadel start` makes it: the reserved

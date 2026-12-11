@@ -54,7 +54,7 @@ func newMockedInvitationServiceChecking(t *testing.T, platformProjectID string, 
 	).AnyTimes()
 	keys := servicemocks.NewMockKeyService(ctrl)
 	db := service.NewPool(pool)
-	grants := service.NewGrantService(db, nil, platformProjectID, domain.RootAccount{})
+	grants := service.NewGrantService(db, nil, platformProjectID)
 	refs := &grantRefStub{byID: map[string]domain.UserRef{
 		"user_admin": {UserID: "user_admin", Identifier: "ada@example.com", IdentifierProperty: "email", Display: "Ada Lovelace"},
 	}}
@@ -75,7 +75,7 @@ func newMockedInvitationServiceWithRefs(t *testing.T) (*service.InvitationServic
 		invitationProjectID: {"user_local": {UserID: "user_local", Display: "Grace Hopper"}},
 	}}
 	db := service.NewPool(pool)
-	return service.NewInvitationService(db, nil, service.NewGrantService(db, nil, grantPlatformProjID, domain.RootAccount{}), refs, projectRoles(map[string]string{"user_admin": "admin"}), invitationConsole, grantPlatformProjID), statements, refs
+	return service.NewInvitationService(db, nil, service.NewGrantService(db, nil, grantPlatformProjID), refs, projectRoles(map[string]string{"user_admin": "admin"}), invitationConsole, grantPlatformProjID), statements, refs
 }
 
 // homedRefStub resolves a user only in the project that homes them, and

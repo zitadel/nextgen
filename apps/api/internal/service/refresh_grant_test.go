@@ -116,8 +116,6 @@ func TestRefreshService_Refresh(t *testing.T) {
 		wantErr         error
 		// wantRollback is a fault: the callback returns it.
 		wantRollback bool
-		// root is the deployment's root account.
-		root domain.RootAccount
 	}{
 		{
 			name: "current_token_rotates", reach: stepIssue, wantRotated: true,
@@ -167,12 +165,6 @@ func TestRefreshService_Refresh(t *testing.T) {
 		// The grant outlives the session it was given in and is never read
 		// for it; it ends with its user (ADR 082, amendment of 2026-12-03).
 		{name: "user_not_active", userErr: database.NewNoRowFoundError(nil), reach: stepUser, wantErr: domain.ErrRefreshTokenInvalid()},
-		{
-			// The root account holds no token (ADR 098 §2): a grant it was
-			// given before it was named ends.
-			name: "root_account", root: domain.RootAccount{ProjectID: "proj_1", UserID: "user_1"},
-			reach: stepEnd, wantErr: domain.ErrRefreshTokenInvalid(),
-		},
 		{
 			// A scope the API no longer defines leaves the grant: the next
 			// refresh token does not hold it either.
@@ -278,7 +270,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 				}
 			}
 
-			issued, err := service.NewRefreshService(service.NewPool(pool), keys, tt.root).Refresh(t.Context(), input)
+			issued, err := service.NewRefreshService(service.NewPool(pool), keys).Refresh(t.Context(), input)
 
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -397,7 +389,7 @@ func TestRefreshService_Revoke(t *testing.T) {
 				}
 			}
 
-			err := service.NewRefreshService(service.NewPool(pool), servicemocks.NewMockKeyService(ctrl), domain.RootAccount{}).Revoke(t.Context(), &fixture.current)
+			err := service.NewRefreshService(service.NewPool(pool), servicemocks.NewMockKeyService(ctrl)).Revoke(t.Context(), &fixture.current)
 
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
@@ -464,7 +456,7 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 		Return(database.NewNoRowFoundError(nil))
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 
-	issued, err := service.NewRefreshService(service.NewPool(pool), keys, domain.RootAccount{}).Refresh(t.Context(), service.RefreshInput{
+	issued, err := service.NewRefreshService(service.NewPool(pool), keys).Refresh(t.Context(), service.RefreshInput{
 		Token:    &fixture.current,
 		ClientID: "shop",
 		Defined:  []string{"user.read", "user.write"},
@@ -488,7 +480,7 @@ func TestRefreshService_RefreshWithoutKeys(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		keys := servicemocks.NewMockKeyService(ctrl)
 		keys.EXPECT().GetProjectSigner(gomock.Any(), "proj_1", domain.SigningKeyPurposeToken, gomock.Any()).Return(nil, keyErr)
-		_, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), keys, domain.RootAccount{}).Refresh(t.Context(), service.RefreshInput{Token: &fixture.current, ClientID: "shop"})
+		_, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), keys).Refresh(t.Context(), service.RefreshInput{Token: &fixture.current, ClientID: "shop"})
 		assert.Equal(t, keyErr, err)
 	})
 	t.Run("crypter", func(t *testing.T) {
@@ -498,13 +490,13 @@ func TestRefreshService_RefreshWithoutKeys(t *testing.T) {
 		signer, _ := refreshSigner(t)
 		keys.EXPECT().GetProjectSigner(gomock.Any(), "proj_1", domain.SigningKeyPurposeToken, gomock.Any()).Return(signer, nil)
 		keys.EXPECT().GetProjectCrypter(gomock.Any(), "proj_1", domain.EncryptionKeyPurposeToken).Return(nil, keyErr)
-		_, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), keys, domain.RootAccount{}).Refresh(t.Context(), service.RefreshInput{Token: &fixture.current, ClientID: "shop"})
+		_, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), keys).Refresh(t.Context(), service.RefreshInput{Token: &fixture.current, ClientID: "shop"})
 		assert.Equal(t, keyErr, err)
 	})
 	t.Run("no token", func(t *testing.T) {
 		t.Parallel()
 		ctrl := gomock.NewController(t)
-		_, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), servicemocks.NewMockKeyService(ctrl), domain.RootAccount{}).Refresh(t.Context(), service.RefreshInput{ClientID: "shop"})
+		_, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), servicemocks.NewMockKeyService(ctrl)).Refresh(t.Context(), service.RefreshInput{ClientID: "shop"})
 		assert.ErrorIs(t, err, domain.ErrInternal(nil))
 	})
 }
@@ -575,7 +567,7 @@ func TestRefreshService_Open(t *testing.T) {
 				}
 			}
 
-			token, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), keys, domain.RootAccount{}).Open(t.Context(), "proj_1", tt.sealed)
+			token, err := service.NewRefreshService(service.NewPool(servicemocks.NewMockPool(ctrl)), keys).Open(t.Context(), "proj_1", tt.sealed)
 
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)
