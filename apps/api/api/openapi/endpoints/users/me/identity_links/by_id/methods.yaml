@@ -36,34 +36,25 @@ delete:
     '204':
       description: The account was unlinked.
     '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid session.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
-    '403':
-      description: The session belongs to a different project than `project_id`.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
-    '404':
-      description: The user has no link with this ID.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
-    '409':
-      description: The link is the only way the user can sign in.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '500':
-      description: Something went wrong on the server. This was not your fault.
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: errors/deleteMyIdentityLink-bad-request.yaml
+    '403':
+      $ref: errors/deleteMyIdentityLink-forbidden.yaml
+    '404':
+      $ref: errors/deleteMyIdentityLink-not-found.yaml
+    '409':
+      $ref: errors/deleteMyIdentityLink-conflict.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
-    default:
-      $ref: deleteMyIdentityLink-error-response.yaml

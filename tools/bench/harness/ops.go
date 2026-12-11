@@ -87,11 +87,11 @@ func Login(ctx context.Context, c *api.Client, t Target) (LoginResult, error) {
 	if !ok {
 		switch r := created.(type) {
 		case *api.CreateFlowBadRequest:
-			return LoginResult{}, classifyResponse(OpCreateFlow, http.StatusBadRequest, (*api.ErrorDetails)(r))
+			return LoginResult{}, classifyResponse(OpCreateFlow, http.StatusBadRequest, r)
 		case *api.CreateFlowForbidden:
-			return LoginResult{}, classifyResponse(OpCreateFlow, http.StatusForbidden, (*api.ErrorDetails)(r))
+			return LoginResult{}, classifyResponse(OpCreateFlow, http.StatusForbidden, r)
 		case *api.CreateFlowConflict:
-			return LoginResult{}, classifyResponse(OpCreateFlow, http.StatusConflict, (*api.ErrorDetails)(r))
+			return LoginResult{}, classifyResponse(OpCreateFlow, http.StatusConflict, r)
 		default:
 			return LoginResult{}, classifyResponse(OpCreateFlow, http.StatusBadRequest, created)
 		}
@@ -167,10 +167,10 @@ func GetUser(ctx context.Context, c *api.Client, t Target) (*api.User, error) {
 	switch r := res.(type) {
 	case *api.User:
 		return r, nil
-	case *api.GetUserUnauthorized:
-		return nil, classifyResponse(OpGetUser, http.StatusUnauthorized, (*api.ErrorDetails)(r))
+	case *api.UnauthorizedResponse:
+		return nil, classifyResponse(OpGetUser, http.StatusUnauthorized, r)
 	case *api.GetUserNotFound:
-		return nil, classifyResponse(OpGetUser, http.StatusNotFound, (*api.ErrorDetails)(r))
+		return nil, classifyResponse(OpGetUser, http.StatusNotFound, r)
 	default:
 		return nil, classifyResponse(OpGetUser, 0, res)
 	}
