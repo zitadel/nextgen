@@ -20,7 +20,8 @@
 >
 > **Amendment (2026-12-11, proposed):** [ADR 098](098-root-account-and-platform-admins.md)
 > adds a credential class for operations only the person's own session may
-> call (§5) and gives `listPlatformOperators` writes (§9).
+> call (§5) and renames `listPlatformOperators` to `listPlatformAdmins`, with
+> writes (§9).
 
 ## Context
 
