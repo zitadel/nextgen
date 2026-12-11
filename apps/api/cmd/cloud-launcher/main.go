@@ -418,7 +418,7 @@ func readOpenBranches(path string) (map[string]bool, error) {
 		return nil, fmt.Errorf("read open branches: %w", err)
 	}
 	branches := map[string]bool{}
-	for _, line := range strings.Split(string(data), "\n") {
+	for line := range strings.SplitSeq(string(data), "\n") {
 		if branch := strings.TrimSpace(line); branch != "" {
 			branches[branch] = true
 		}
