@@ -24,9 +24,13 @@ repository. When it is there, the login config also lives as files beside it
 (in `zitadel/`, or the directory its `config` names), and the files are what
 the team reviews. Then do not call `applyLoginConfig` yourself:
 
-1. `npx @zitadel/cli diff`. If the project differs from the files, someone
-   changed it directly: ask the user whether to keep that
-   (`npx @zitadel/cli pull`) before you go on.
+1. `npx @zitadel/cli doctor --json`. It changes nothing and answers one
+   check per finding (`status` `ok`, `warn` or `fail`, with a `hint`): the
+   files, and for each environment its secret, its server, the variables it
+   lacks and whether it differs from the files. Fix what failed, or tell the
+   user what only they can (a secret, a variable's value). If a project
+   differs from the files (`in_sync`), someone changed it directly: ask the
+   user whether to keep that (`npx @zitadel/cli pull`) before you go on.
 2. Edit the files. Each holds one resource in the shape of "The resources"
    below, named after its handle: `schemas/<objectType>.json`,
    `flows/<name>.json`, `policies/<policy>.json`, `idps/<slug>.json`,
@@ -42,7 +46,8 @@ the team reviews. Then do not call `applyLoginConfig` yourself:
 
 `zitadel.json` names the project of each environment
 (`{"environments": {"staging": {"project_id": "proj_…", "url": "https://…"}}}`).
-With several, every command but `validate` takes `--env <name>`: ask the user
+With several, `pull`, `diff` and `apply` take `--env <name>` (`doctor`
+checks all without it): ask the user
 which one, and apply to production only when they say so. The secret comes
 from `ZITADEL_PROJECT_SECRET_<NAME>` or `ZITADEL_PROJECT_SECRET`, in the
 environment or the git-ignored `.env.local`; never write it into
@@ -60,7 +65,7 @@ project's id and URL and run `npx @zitadel/cli pull`.
 Secrets stay variables either way (`setVariables`); a file holds
 `${{ NAME }}` and is safe to commit. Each project needs its own values:
 before the first apply to another environment, set there every variable
-`npx @zitadel/cli validate` lists. Email settings cannot be read back:
+`doctor` reports as missing. Email settings cannot be read back:
 `pull` does not write `email.json`, so write it by hand when the project
 sends real mail; `apply` sends it every time.
 

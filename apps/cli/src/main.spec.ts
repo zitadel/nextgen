@@ -314,6 +314,128 @@ describe("zitadel", () => {
     expect(result.err.join("\n")).toContain("field set.policies.[0].config.min_length");
   });
 
+  describe("doctor", () => {
+    const statuses = (result: Run) =>
+      (result.json().checks as { id: string; environment: string | null; status: string }[]).map(
+        ({ id, environment, status }) => `${environment ?? "-"} ${id} ${status}`,
+      );
+
+    it("checks every environment and is healthy when all is in order", async () => {
+      const root = await repository();
+      const project = shop();
+      await run(["pull", "--env", "staging"], { cwd: root, project });
+
+      const result = await run(["doctor", "--json"], { cwd: root, project });
+
+      expect(result.code).toBe(0);
+      expect(result.out).toHaveLength(1);
+      expect(result.json()).toMatchObject({ ok: true, command: "doctor", healthy: true });
+      expect(statuses(result)).toEqual([
+        "- map ok",
+        "- files ok",
+        "staging credential ok",
+        "staging connection ok",
+        "staging in_sync ok",
+        "production credential ok",
+        "production connection ok",
+        "production in_sync ok",
+      ]);
+      expect(project.applied).toEqual([]);
+    });
+
+    it("fails for a variable the files reference that a project lacks, and names it", async () => {
+      const root = await repository();
+      const project = shop();
+      await run(["pull", "--env", "staging"], { cwd: root, project });
+      await writeJson(root, "zitadel/idps/google.json", {
+        slug: "google",
+        oidc: { client_id: "${{ GOOGLE_ID }}", client_secret: "${{ GOOGLE_SECRET }}" },
+      });
+      project.variables.add("GOOGLE_ID");
+
+      const result = await run(["doctor", "--env", "staging", "--json"], { cwd: root, project });
+
+      expect(result.code).toBe(1);
+      expect(result.json()).toMatchObject({ ok: false, healthy: false });
+      expect(result.json().checks).toContainEqual(
+        expect.objectContaining({ id: "variables", status: "fail", details: ["GOOGLE_SECRET"] }),
+      );
+      expect(statuses(result)).toContain("staging in_sync warn");
+    });
+
+    it("reports a missing secret for one environment and still checks the other", async () => {
+      const root = await repository();
+      const project = shop();
+      await run(["pull", "--env", "staging"], { cwd: root, project });
+
+      const result = await run(["doctor", "--json"], {
+        cwd: root,
+        project,
+        env: { ZITADEL_PROJECT_SECRET_STAGING: "s" },
+      });
+
+      expect(result.code).toBe(1);
+      expect(statuses(result)).toEqual(
+        expect.arrayContaining(["staging connection ok", "production credential fail"]),
+      );
+    });
+
+    it("reports a server that refuses the secret, with what to do", async () => {
+      const root = await repository();
+      const project = shop();
+      await run(["pull", "--env", "staging"], { cwd: root, project });
+      project.getLoginConfig = async () => {
+        throw new ApiError(
+          401,
+          "https://s.example/api/v1/login_config",
+          { code: "auth.unauthenticated", message: "The request lacks valid credentials." },
+          "GET /login_config returned 401",
+        );
+      };
+
+      const result = await run(["doctor", "--env", "staging"], { cwd: root, project });
+
+      expect(result.code).toBe(1);
+      expect(result.out.join("\n")).toContain("FAIL  https://s.example did not answer for proj_s");
+      expect(result.out.join("\n")).toContain("Check the project secret");
+    });
+
+    it("lists file problems, and warns without failing when there are no files yet", async () => {
+      const root = await repository();
+      const empty = await run(["doctor", "--json"], { cwd: root, project: shop() });
+      await writeJson(root, "zitadel/policies/password.json", policy("sign_up", {}));
+      const broken = await run(["doctor", "--json"], { cwd: root, project: shop() });
+
+      expect(empty.code).toBe(0);
+      expect(statuses(empty)).toContain("- files warn");
+      expect(broken.code).toBe(1);
+      expect(broken.json().checks).toContainEqual(
+        expect.objectContaining({
+          id: "files",
+          status: "fail",
+          details: [expect.stringContaining("name the file sign_up.json")],
+        }),
+      );
+    });
+
+    it("works without a map file, from the variables the app reads", async () => {
+      const root = await temporaryDirectory();
+      const project = shop();
+      const env = {
+        ZITADEL_PROJECT_ID: "proj_1",
+        ZITADEL_URL: "http://localhost:8080",
+        ZITADEL_PROJECT_SECRET: "s",
+      };
+      await run(["pull"], { cwd: root, project, env });
+
+      const result = await run(["doctor"], { cwd: root, project, env });
+
+      expect(result.code).toBe(0);
+      expect(result.out.join("\n")).toContain("warn  There is no zitadel.json");
+      expect(result.out.at(-1)).toBe("Nothing failed; 1 warning.");
+    });
+  });
+
   it("validates without a project or a secret", async () => {
     const root = await repository();
     await writeJson(root, "zitadel/policies/password.json", policy("password", { min_length: 12 }));

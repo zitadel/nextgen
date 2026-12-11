@@ -22,6 +22,11 @@ export type LoginConfigApi = {
   readRevision(kind: Kind, revisionId: string): Promise<unknown>;
   /** `applyLoginConfig`. Answers the version now live. */
   applyLoginConfig(body: ApplyBody): Promise<{ version: string }>;
+  /**
+   * `listVariables`: the project's variables by name. One with a value on
+   * primary origins has `primary`; a secret's value is never returned.
+   */
+  listVariables(): Promise<Readonly<Record<string, { primary?: unknown } | undefined>>>;
 };
 
 export type ApplyBody = {

@@ -1,12 +1,14 @@
 # Agent Instructions — `apps/cli`
 
-The `zitadel` CLI: `pull`, `diff`, `apply` and `validate` for a login config
-kept as files in a repository
+The `zitadel` CLI: `pull`, `diff`, `apply`, `validate` and `doctor` for a login
+config kept as files in a repository
 ([ADR 098](../../docs/adrs/098-login-config-as-files.md)).
 
 - Keep it to moving files: setting up a project, running a server and
   operating a project belong to the MCP server.
 - Add a command only with a change to ADR 098.
+- `doctor` reads only: never give it a repair, here or on a project.
+- A setup problem a command can only report by failing gets a `doctor` check.
 - With `--json`, print one JSON object on stdout and nothing else there;
   progress and questions go to stderr.
 - Update the MCP skills and the docs guide with every behavior change:

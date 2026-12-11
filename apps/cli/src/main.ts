@@ -5,6 +5,7 @@ import { ApiError, apiErrorCode, apiErrorMessage, NetworkError } from "@zitadel/
 
 import { apply } from "./commands/apply.ts";
 import { diff } from "./commands/diff.ts";
+import { doctor } from "./commands/doctor.ts";
 import { pull } from "./commands/pull.ts";
 import { validate } from "./commands/validate.ts";
 import { connect } from "./lib/api.ts";
@@ -15,6 +16,7 @@ import {
   differenceLines,
   renderApply,
   renderDiff,
+  renderDoctor,
   renderPull,
   renderValidate,
 } from "./lib/render.ts";
@@ -28,9 +30,11 @@ Commands:
   diff      Show what applying the files would change on the project.
   apply     Make the project's login config equal to the files.
   validate  Check the files without a server.
+  doctor    Check the setup: files, secrets, servers, variables. Changes nothing.
 
 Options:
   -e, --env <name>     The environment in zitadel.json to talk to.
+                       doctor checks every environment without it.
   -m, --message <text> apply: what the change does, recorded with its version.
       --dry-run        apply: show the change and write nothing.
   -y, --yes            apply: do not ask before writing.
@@ -116,7 +120,7 @@ function explain(error: unknown): {
       code === "rel.login_config_conflict"
         ? "Someone changed the login config in between. Run the command again."
         : code === "dep.variables_missing"
-          ? "Run `zitadel validate` to list the variables the files reference, and give each a value on this project (setVariables)."
+          ? "Run `zitadel doctor` to see which variables this project lacks, and give each a value (setVariables)."
           : error.status === 401 || error.status === 403
             ? "Check the project secret, and that it holds the login_config scopes."
             : undefined;
@@ -185,6 +189,18 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
       const result = await validate(workspace.configDir);
       print(result, renderValidate(result));
       return 0;
+    }
+    if (command === "doctor") {
+      const result = await doctor({
+        workspace,
+        variables: await readVariables(workspace.root, io.env),
+        environment: values.env,
+        connect: io.connect ?? connect,
+        explain,
+      });
+      if (json) io.out(JSON.stringify({ ok: result.healthy, command, ...result }));
+      else for (const line of renderDoctor(result)) io.out(line);
+      return result.healthy ? 0 : 1;
     }
     if (command !== "pull" && command !== "diff" && command !== "apply") {
       throw new CliError("usage", `There is no command "${command}".`, {

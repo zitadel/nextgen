@@ -1,5 +1,6 @@
 import type { ApplyResult } from "../commands/apply.ts";
 import type { DiffResult } from "../commands/diff.ts";
+import type { DoctorResult } from "../commands/doctor.ts";
 import type { PullResult } from "../commands/pull.ts";
 import type { ValidateResult } from "../commands/validate.ts";
 import type { Difference } from "./compare.ts";
@@ -82,6 +83,33 @@ export function renderApply(result: ApplyResult, where: string): string[] {
     case "declined":
       return [`Not applied. ${where} is unchanged.`, ...changes];
   }
+}
+
+const MARK = { ok: "ok  ", warn: "warn", fail: "FAIL" } as const;
+
+export function renderDoctor(result: DoctorResult): string[] {
+  const lines: string[] = [];
+  let section: string | null | undefined;
+  for (const check of result.checks) {
+    if (check.environment !== section) {
+      section = check.environment;
+      lines.push(...(lines.length > 0 ? [""] : []), section === null ? "Repository" : section);
+    }
+    lines.push(`  ${MARK[check.status]}  ${check.message}`);
+    for (const detail of check.details ?? []) lines.push(`          ${detail}`);
+    if (check.hint && check.status !== "ok") lines.push(`        ${check.hint}`);
+  }
+  const failed = result.checks.filter(({ status }) => status === "fail").length;
+  const warned = result.checks.filter(({ status }) => status === "warn").length;
+  lines.push(
+    "",
+    failed > 0
+      ? `${failed} check${failed === 1 ? "" : "s"} failed.`
+      : warned > 0
+        ? `Nothing failed; ${warned} warning${warned === 1 ? "" : "s"}.`
+        : "Everything is in order.",
+  );
+  return lines;
 }
 
 export function renderValidate(result: ValidateResult): string[] {

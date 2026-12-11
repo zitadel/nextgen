@@ -9,6 +9,7 @@ import {
   getOAuthSettings,
   getPolicyRevision,
   getSchema,
+  listVariables,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type { ApplyLoginConfigBody } from "@zitadel/api/generated/model";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
@@ -53,6 +54,7 @@ export function connect(target: Target): LoginConfigApi {
     },
     // The files are the API's documents as an author wrote them; the server,
     // not the CLI's types, says whether each is well-formed.
+    listVariables: () => listVariables(client, project),
     applyLoginConfig: (body) => applyLoginConfig(client, body as ApplyLoginConfigBody, project),
   };
 }

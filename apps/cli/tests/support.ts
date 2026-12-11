@@ -61,6 +61,8 @@ export class FakeProject implements LoginConfigApi {
   #version = 1;
   #revision = 0;
   readonly #resources = new Map<string, Stored>();
+  /** The names of the variables that have a value on the project. */
+  readonly variables = new Set<string>();
   /** Every apply that reached the project, in order. */
   readonly applied: ApplyBody[] = [];
 
@@ -113,6 +115,12 @@ export class FakeProject implements LoginConfigApi {
         revision_id: revision,
       })),
     };
+  }
+
+  async listVariables() {
+    return Object.fromEntries(
+      [...this.variables].map((name) => [name, { primary: { secret: true } }]),
+    );
   }
 
   async readRevision(kind: Kind, revisionId: string): Promise<unknown> {

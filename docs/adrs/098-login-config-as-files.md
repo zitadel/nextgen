@@ -30,7 +30,7 @@ Three versions of "how a project's sign-in is configured" are on the table.
   ([#3855](https://github.com/zitadel/nextgen/pull/3855)), and nothing of the
   configuration is in the repository.
 - **This proposal.** Keep the MVP's server model unchanged and put the login
-  config back into the repository as files, moved by a CLI of four commands.
+  config back into the repository as files, moved by a CLI of five commands.
 
 The MVP gets the first run right: working sign-in from one prompt, with no
 account, no build and no deploy. What it leaves open:
@@ -108,7 +108,7 @@ One file, the same on every branch, as `.firebaserc` is for Firebase:
 - The secret is `ZITADEL_PROJECT_SECRET_<NAME>` or `ZITADEL_PROJECT_SECRET`,
   from the environment or a git-ignored `.env.local`.
 
-### 6. The CLI is four commands
+### 6. The CLI is five commands
 
 | Command | Does |
 | --- | --- |
@@ -116,6 +116,13 @@ One file, the same on every branch, as `.firebaserc` is for Firebase:
 | `zitadel diff --env <name>` | Shows what differs between the files and the project. |
 | `zitadel apply --env <name>` | Makes the project's login config equal to the files, after showing the difference. |
 | `zitadel validate` | Checks the files locally with `@zitadel/config`, without a server. |
+| `zitadel doctor` | Checks the whole setup at once and changes nothing: the map file, the files, and for every environment its secret, its server, the variables the files reference and whether it holds what the files hold. |
+
+`doctor` is there because the other commands report one problem at a time,
+and only when they fail: a secret that is not set, a server that does not
+answer, a variable a project lacks. A developer or an agent reads the whole
+state in one run before changing anything. It repairs nothing: what `main`'s
+`doctor --fix` repaired (scaffolded files, a local secret) no longer exists.
 
 - `--json` keeps the one-envelope contract of ADR 004.
 - Anyone can run it: the agent, a developer, the app's build step, a pipeline.
@@ -202,7 +209,7 @@ offers no form.
 | `project`, `origin`, `variable`, `application`, `settings`, `invitation`, `personal-access-token` | MCP tools | MCP tools |
 | Resource commands (ADR 064) and `api` | MCP tools | MCP tools |
 | `auth-method` | Agent changes the login config | Agent edits the files |
-| `doctor` | Gone | `validate` and `diff` cover the config half |
+| `doctor` | Gone | `doctor`, read-only: files, secrets, servers, variables and drift per environment. No `--fix`, no package version checks |
 | `policy test` | Gone | Open, see below |
 | `login`, `logout` | Gone | Not in the first version; the project secret comes from the environment |
 
@@ -224,7 +231,7 @@ offers no form.
 - The MVP's first run, its server model and its console are untouched.
 - The console has one writer fewer to reason about: it never changes
   configuration, whatever it ends up showing.
-- The CLI comes back, at four commands with their logic on the server.
+- The CLI comes back, at five commands with their logic on the server.
 - There are two ways to change sign-in. The rule that picks one is the
   presence of the files, and the skill has to teach it.
 - The file layout becomes a contract. Keeping it verbatim API documents ties
@@ -254,7 +261,7 @@ offers no form.
    the MVP, so the first CLI uses `zitadel/` beside `zitadel.json`, which can
    name another directory under `config`. Is that the name to keep?
 3. `policy test` ran a project's policy test cases from files. Does it return
-   as a fifth command, or as a check `validate` runs?
+   as a command, or as a check `validate` runs?
 4. A person running the CLI by hand against a claimed project: the project
    secret, or a personal access token (ADR 095)?
 5. Per-customer branding. The flow response already describes branding as
