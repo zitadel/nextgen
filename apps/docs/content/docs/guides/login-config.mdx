@@ -31,6 +31,40 @@ A resource you leave out stays as it is live. The whole config is checked before
 
 The project's credentials need the `login_config.read` and `login_config.write` scopes. Every change is an event, with who made it and its `message` ([Find out what happened with events](/docs/guides/investigate-with-events)).
 
+## Keep it as files in your repository
+
+The login config can also live as files in your repository, so a change is reviewed like code and the same config goes to every environment. Nothing requires it: without files, your agent changes the project directly.
+
+To start, name your project in `zitadel.json` at the root of the repository and pull:
+
+```json
+{
+  "environments": {
+    "staging": { "project_id": "proj_…", "url": "https://…" },
+    "production": { "project_id": "proj_…", "url": "https://…" }
+  }
+}
+```
+
+```sh
+npx @zitadel/cli pull --env staging
+```
+
+`pull` writes one file per resource into `zitadel/`, each in the shape `applyLoginConfig` takes: `schemas/<objectType>.json`, `flows/<name>.json`, `policies/<policy>.json`, `idps/<slug>.json`, `applications/<slug>.json`, and `branding.json`, `oauth.json` and `authorization.json`. The files name no project and hold no secret, so they are safe to commit, and so is `zitadel.json`.
+
+| Command | What it does |
+| --- | --- |
+| `pull` | Writes the project's live login config into the files, and deletes the file of a resource the project no longer has. |
+| `diff` | Shows what an apply would change. `--exit-code` exits with `2` when there is a difference. |
+| `apply` | Makes the project match the files in one `applyLoginConfig`: what differs is set, what no file holds is removed. `--dry-run` only shows it. |
+| `validate` | Checks the files without a server: each is a readable resource, and each flow fits its user schema. |
+
+Every command takes `--json` for one JSON object on stdout. With one environment in `zitadel.json`, `--env` can be left out. The project secret is read from `ZITADEL_PROJECT_SECRET_<ENVIRONMENT>` (such as `ZITADEL_PROJECT_SECRET_PRODUCTION`) or `ZITADEL_PROJECT_SECRET`, from the environment or a git-ignored `.env.local`. Without `zitadel.json`, the commands use `ZITADEL_PROJECT_ID` and `ZITADEL_URL`.
+
+Once the files exist, they are where changes are made: edit them, then `apply`. Your agent follows the same rule. A change made on the project directly is put back by the next `apply`, unless you `pull` it into the files first. An apply is still one login config change, so `undoLoginConfig` goes back one; pull afterwards so the files match.
+
+`apply` can run from your machine, from your agent or from a build step; none of them is required. Email settings cannot be read back from the server, so `pull` does not write `email.json`: write it by hand, and `apply` sets it each time.
+
 ## What it holds
 
 | Kind (`set` key) | Handle | What it is |

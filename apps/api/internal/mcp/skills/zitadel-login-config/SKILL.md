@@ -17,7 +17,49 @@ it; `applyLoginConfig` changes it and it is live when the call returns;
 `undoLoginConfig` goes back one change. There is no build, release or deploy
 to run.
 
-## How to change it
+## Files in the repository come first
+
+Before the first change, look for `zitadel.json` at the root of the user's
+repository. When it is there, the login config also lives as files beside it
+(in `zitadel/`, or the directory its `config` names), and the files are what
+the team reviews. Then do not call `applyLoginConfig` yourself:
+
+1. `npx @zitadel/cli diff`. If the project differs from the files, someone
+   changed it directly: ask the user whether to keep that
+   (`npx @zitadel/cli pull`) before you go on.
+2. Edit the files. Each holds one resource in the shape of "The resources"
+   below, named after its handle: `schemas/<objectType>.json`,
+   `flows/<name>.json`, `policies/<policy>.json`, `idps/<slug>.json`,
+   `applications/<slug>.json`, and `branding.json`, `oauth.json`,
+   `email.json`, `authorization.json`.
+3. `npx @zitadel/cli validate`, then `npx @zitadel/cli diff` and show the
+   user what would change.
+4. `npx @zitadel/cli apply -m "<what changed>"` once they agree. It is live
+   when the command returns, and a file you deleted removes its resource.
+
+`zitadel.json` names the project of each environment
+(`{"environments": {"staging": {"project_id": "proj_…", "url": "https://…"}}}`).
+With several, every command but `validate` takes `--env <name>`: ask the user
+which one, and apply to production only when they say so. The secret comes
+from `ZITADEL_PROJECT_SECRET_<NAME>` or `ZITADEL_PROJECT_SECRET`, in the
+environment or the git-ignored `.env.local`; never write it into
+`zitadel.json`. `--json` answers one JSON object.
+
+A change you apply directly while files exist is undone by the next
+`apply` from the files. If you had to (the user asked, or sign-in was
+broken), run `npx @zitadel/cli pull` right after and tell the user to commit
+it.
+
+Without `zitadel.json`, change the project directly as below. When the user
+wants the config in their repository, write `zitadel.json` with the
+project's id and URL and run `npx @zitadel/cli pull`.
+
+Secrets stay variables either way (`setVariables`); a file holds
+`${{ NAME }}` and is safe to commit. Email settings cannot be read back:
+`pull` does not write `email.json`, so write it by hand when the project
+sends real mail.
+
+## How to change it directly
 
 1. `getLoginConfig` with the project's `project_id`. Note its `version`.
 2. Read each resource you change, by the `revision_id` the config lists

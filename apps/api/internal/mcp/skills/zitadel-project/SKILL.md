@@ -172,6 +172,12 @@ is made of), the login flows (the steps of sign-in and sign-up), policies,
 identity providers, applications, branding and OAuth settings. It is live on
 every primary origin of the project.
 
+If the user's repository holds `zitadel.json`, the login config lives there
+as files: edit the files and run `npx @zitadel/cli apply` instead of the
+steps below, as `skill://zitadel-login-config/SKILL.md` says under "Files in
+the repository come first". A direct change would be undone by the next apply
+from the files.
+
 1. `getLoginConfig`, then read what you change by the `revision_id` the
    config names, with the tool `skill://zitadel-login-config/SKILL.md` names
    for its kind (`getPolicyRevision`, `getIdpRevision`,

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The CLI reads `@zitadel/config`'s source, which imports the
+    // meta-schemas that package's build copies in.
+    "typecheck": {
+      "dependsOn": ["@zitadel/config#build"]
+    },
+    "build": {
+      "dependsOn": ["@zitadel/config#build"]
+    },
+    "test": {
+      "dependsOn": ["@zitadel/config#build"]
+    }
+  }
+}

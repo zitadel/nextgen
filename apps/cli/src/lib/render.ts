@@ -1,0 +1,83 @@
+import type { ApplyResult } from "../commands/apply.ts";
+import type { DiffResult } from "../commands/diff.ts";
+import type { PullResult } from "../commands/pull.ts";
+import type { ValidateResult } from "../commands/validate.ts";
+import type { Difference } from "./compare.ts";
+import { pathOf } from "./resources.ts";
+
+const SIGN: Record<Difference["change"], string> = {
+  add: "+",
+  change: "~",
+  remove: "-",
+  same: " ",
+  unknown: "?",
+};
+
+const SAYS: Record<Difference["change"], string> = {
+  add: "added to the project",
+  change: "changed on the project",
+  remove: "removed from the project: no file holds it",
+  same: "the same",
+  unknown: "set again: the server cannot read it back to compare",
+};
+
+/** The differences as lines, the ones that change nothing left out. */
+export function differenceLines(differences: readonly Difference[]): string[] {
+  const lines: string[] = [];
+  for (const difference of differences) {
+    if (difference.change === "same") continue;
+    const file = pathOf(difference.kind, difference.handle);
+    lines.push(`${SIGN[difference.change]} ${file}  ${SAYS[difference.change]}`);
+    for (const at of difference.paths ?? []) lines.push(`    ${at}`);
+  }
+  return lines;
+}
+
+function variableLines(variables: readonly string[]): string[] {
+  if (variables.length === 0) return [];
+  return [
+    "",
+    "Variables the config references. Each needs a value on every project (setVariables):",
+    ...variables.map((name) => `  ${name}`),
+  ];
+}
+
+export function renderPull(result: PullResult, where: string): string[] {
+  const lines = [`Pulled version ${result.version} of ${where}.`];
+  for (const file of result.written) lines.push(`  wrote    ${file}`);
+  for (const file of result.deleted) lines.push(`  deleted  ${file}`);
+  if (result.written.length === 0 && result.deleted.length === 0) {
+    lines.push("The files already hold it.");
+  }
+  for (const kind of result.unreadable) {
+    lines.push(`The project's ${kind} settings cannot be read back; their file is left as it is.`);
+  }
+  return [...lines, ...variableLines(result.variables)];
+}
+
+export function renderDiff(result: DiffResult, where: string): string[] {
+  if (result.in_sync) return [`The files and ${where} hold the same login config.`];
+  return [`Applying the files to ${where} would change:`, ...differenceLines(result.differences)];
+}
+
+export function renderApply(result: ApplyResult, where: string, dryRun: boolean): string[] {
+  const changes = differenceLines(result.differences);
+  if (changes.length === 0)
+    return [`Nothing to apply: ${where} already holds what the files hold.`];
+  if (result.applied)
+    return [`Applied to ${where}. Version ${result.version} is live.`, ...changes];
+  return [
+    dryRun
+      ? `A dry run. Applying to ${where} would change:`
+      : `Not applied. ${where} is unchanged.`,
+    ...changes,
+  ];
+}
+
+export function renderValidate(result: ValidateResult): string[] {
+  return [
+    `The ${result.resources} config file${result.resources === 1 ? "" : "s"} can be applied as far as a check without a server can tell.`,
+    ...result.warnings.map((warning) => `warning: ${warning}`),
+    ...variableLines(result.variables),
+  ];
+}
