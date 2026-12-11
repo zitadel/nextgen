@@ -1,7 +1,7 @@
 # Background jobs
 
 Portable SQL-backed background work for Zitadel nextgen: periodic sweeps and
-queued jobs on PostgreSQL, Spanner, and SQLite.
+queued jobs on PostgreSQL and SQLite.
 
 | Doc | What it is |
 |-----|------------|
