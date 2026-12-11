@@ -399,7 +399,9 @@ type ServerConfig struct {
 	// address is that entry, so an entry a client sent itself is ignored.
 	// 0, the default, takes the first entry, for an edge that overwrites the
 	// header, such as Vercel's. Behind a Google load balancer, which appends
-	// the client's address and its own, it is 2.
+	// the client's address and its own, it is 2. A proxy the client runs in
+	// front of that balancer, such as an SDK's, appends one more: counted or
+	// not, the entry taken is then that proxy's address, not the client's.
 	TrustedProxyHops int `mapstructure:"trusted_proxy_hops"`
 }
 

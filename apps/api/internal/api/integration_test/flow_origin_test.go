@@ -225,7 +225,7 @@ func TestOriginlessFlowContinues(t *testing.T) {
 
 	body, err := json.Marshal(map[string]string{"project_id": fixture.project, "purpose": "login"})
 	require.NoError(t, err)
-	resp, body := postFlowAtHost(t, base+"/flows", body, host, nil)
+	resp, body := postFlowAtHost(t, base+"/flows", body, host, nil, "")
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
 	var opened api.FlowResponse
 	require.NoError(t, opened.UnmarshalJSON(body), string(body))
@@ -235,16 +235,29 @@ func TestOriginlessFlowContinues(t *testing.T) {
 		"fields": map[string]string{"email": "nobody@example.test"},
 	})
 	require.NoError(t, err)
-	resp, body = postFlowAtHost(t, base+"/flows/"+opened.ID+"/submit", body, host, flowCookieFrom(t, resp))
+	cookie := flowCookieFrom(t, resp)
+
+	// A forwarded host the server cannot vouch for is any caller's to send
+	// past a load balancer: it is held to the project's origins as an Origin
+	// is, and the project registered none for it.
+	refused, refusedBody := postFlowAtHost(t, base+"/flows/"+opened.ID+"/submit", body, host, cookie, "evil.example.test")
+	assert.Equal(t, http.StatusForbidden, refused.StatusCode, string(refusedBody))
+	assert.Equal(t, domain.ErrProjectOriginNotAllowed(nil).Code, errorCode(refusedBody), string(refusedBody))
+
+	resp, body = postFlowAtHost(t, base+"/flows/"+opened.ID+"/submit", body, host, cookie, "")
 	assert.Less(t, resp.StatusCode, http.StatusBadRequest, string(body))
 }
 
-// postFlowAtHost posts to url with no Origin, as a request to host.
-func postFlowAtHost(t *testing.T, url string, body []byte, host string, cookie *http.Cookie) (*http.Response, []byte) {
+// postFlowAtHost posts to url with no Origin, as a request to host, with
+// X-Forwarded-Host set to forwardedHost unless it is "".
+func postFlowAtHost(t *testing.T, url string, body []byte, host string, cookie *http.Cookie, forwardedHost string) (*http.Response, []byte) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(body))
 	require.NoError(t, err)
 	req.Host = host
+	if forwardedHost != "" {
+		req.Header.Set("X-Forwarded-Host", forwardedHost)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	if cookie != nil {
 		req.AddCookie(cookie)

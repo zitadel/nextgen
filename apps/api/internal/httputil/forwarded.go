@@ -40,20 +40,37 @@ func forwardedProto(r *http.Request) string {
 	return "http"
 }
 
-// knownOrigins are the origins this server is reached at by configuration
-// (its public base and the console's other origins), as SetKnownOrigins
-// last named them.
-var knownOrigins atomic.Pointer[map[string]struct{}]
+// knownOrigins maps the host of each origin this server is reached at by
+// configuration (its public base and the console's other origins), as
+// SetKnownOrigins last named them, to that origin.
+var knownOrigins atomic.Pointer[map[string]string]
 
 // SetKnownOrigins names the origins this server is reached at by its own
-// configuration: an X-Forwarded-Host naming one of them is believed without
-// further proof. The server calls it once at start.
+// configuration: an X-Forwarded-Host naming one of their hosts is believed
+// without further proof. The server calls it once at start.
 func SetKnownOrigins(origins []string) {
-	known := make(map[string]struct{}, len(origins))
+	known := make(map[string]string, len(origins))
 	for _, origin := range origins {
-		known[strings.ToLower(strings.TrimRight(origin, "/"))] = struct{}{}
+		origin = strings.ToLower(strings.TrimRight(origin, "/"))
+		_, host, ok := strings.Cut(origin, "://")
+		if !ok || host == "" {
+			continue
+		}
+		known[canonicalHost(host)] = origin
 	}
 	knownOrigins.Store(&known)
+}
+
+// canonicalHost is host in lower case without a default port, so
+// "Auth.example.com:443" and "auth.example.com" name the same host.
+func canonicalHost(host string) string {
+	host = strings.ToLower(host)
+	for _, port := range []string{":443", ":80"} {
+		if trimmed, ok := strings.CutSuffix(host, port); ok {
+			return trimmed
+		}
+	}
+	return host
 }
 
 // RequestOrigin is ForwardedOrigin and whether the server can believe it
@@ -61,10 +78,12 @@ func SetKnownOrigins(origins []string) {
 // proxy in front may set it (Vercel, a scaffolded app's SDK proxy), but a
 // caller that reaches the server past such a proxy (a load balancer passes
 // the header through) chooses it. It is vouched for when there is none,
-// when it repeats Host, or when the origin is one SetKnownOrigins named.
-// Anything else is a claim: a caller that needs the origin to hold for a
-// project holds it to the project's registered origins, as the issuer and
-// a flow's passkey origin do, and one that cannot uses DirectOrigin.
+// when it repeats Host, or when it names the host of an origin
+// SetKnownOrigins named, with or without a default port; the origin is then
+// that configured origin, whatever scheme the proxy forwarded. Anything else
+// is a claim: a caller that needs the origin to hold for a project holds it
+// to the project's registered origins, as the issuer and a flow's passkey
+// origin do, and one that cannot uses DirectOrigin.
 func RequestOrigin(r *http.Request) (origin string, vouched bool) {
 	origin = ForwardedOrigin(r)
 	host := firstForwarded(r.Header.Get("X-Forwarded-Host"))
@@ -72,8 +91,8 @@ func RequestOrigin(r *http.Request) (origin string, vouched bool) {
 		return origin, true
 	}
 	if known := knownOrigins.Load(); known != nil {
-		if _, ok := (*known)[strings.ToLower(origin)]; ok {
-			return origin, true
+		if configured, ok := (*known)[canonicalHost(host)]; ok {
+			return configured, true
 		}
 	}
 	return origin, false

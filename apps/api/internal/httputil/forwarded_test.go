@@ -89,6 +89,7 @@ func TestRequestOrigin(t *testing.T) {
 		name        string
 		host        string
 		fwd         string
+		proto       string // "" sends https
 		wantOrigin  string
 		wantVouched bool
 		wantDirect  string
@@ -96,13 +97,20 @@ func TestRequestOrigin(t *testing.T) {
 		{name: "no forwarded host", host: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://cloud.example.com"},
 		{name: "forwarded host repeats host", host: "Cloud.example.com", fwd: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://Cloud.example.com"},
 		{name: "configured origin behind an internal host", host: "api-eu1.run.app", fwd: "cloud.example.com", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://api-eu1.run.app"},
+		{name: "configured host with its default port", host: "api-eu1.run.app", fwd: "Cloud.example.com:443", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "https://api-eu1.run.app"},
+		{name: "configured host forwarded without its scheme", host: "api-eu1.run.app", fwd: "cloud.example.com", proto: "http", wantOrigin: "https://cloud.example.com", wantVouched: true, wantDirect: "http://api-eu1.run.app"},
+		{name: "configured host on another port is a claim", host: "api-eu1.run.app", fwd: "cloud.example.com:8443", wantOrigin: "https://cloud.example.com:8443", wantDirect: "https://api-eu1.run.app"},
 		{name: "any other forwarded host is a claim", host: "api-eu1.run.app", fwd: "app.example.com", wantOrigin: "https://app.example.com", wantDirect: "https://api-eu1.run.app"},
 		{name: "a loopback claim is a claim", host: "api-eu1.run.app", fwd: "localhost:3000", wantOrigin: "https://localhost:3000", wantDirect: "https://api-eu1.run.app"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodGet, "/", nil)
 			r.Host = tt.host
-			r.Header.Set("X-Forwarded-Proto", "https")
+			proto := tt.proto
+			if proto == "" {
+				proto = "https"
+			}
+			r.Header.Set("X-Forwarded-Proto", proto)
 			if tt.fwd != "" {
 				r.Header.Set("X-Forwarded-Host", tt.fwd)
 			}
