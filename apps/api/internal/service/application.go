@@ -17,8 +17,10 @@ import (
 
 type CreateApplicationOutput struct {
 	Application *domain.Application
-	// Secrets holds the plaintext secret of each client this write created,
-	// in document order. Storage keeps only the hash.
+	// Secrets holds the plaintext secret of each confidential client this
+	// write created, in document order. A public client holds no secret and
+	// is left out, so match a secret to its client by Slug or ClientID, not
+	// by index. Storage keeps only the hash.
 	Secrets []ApplicationClientSecret
 	Created bool
 }
@@ -126,13 +128,14 @@ func NewApplicationService(v2Pool *DB, schemas BuiltinSchemaProvider, generator 
 
 // CreateOrReviseRegistered stores document as a new registered application when its
 // slug is new in the project, and as a new revision of the existing
-// registered application otherwise. Each client the write adds gets a secret,
-// returned once in the output. An application a release declares has the
+// registered application otherwise. Each confidential client the write adds
+// gets a secret, returned once in the output; a public client gets none. An application a release declares has the
 // release as its one writer, so its slug is refused.
 //
 // A non-empty idempotencyKey is kept for [domain.ApplicationIdempotencyKeyTTL].
 // A retry with the same key and document writes no revision: it replaces the
-// secrets of the clients the first request created and returns the new ones.
+// secrets of the confidential clients the first request created and returns
+// the new ones.
 // The same key with another document is app.idempotency_key_reused.
 func (s *applicationService) CreateOrReviseRegistered(ctx context.Context, projectID string, document []byte, idempotencyKey string) (_ *CreateApplicationOutput, err error) {
 	ctx, end := startSpan(ctx, "ApplicationService.CreateOrReviseRegistered")
@@ -202,8 +205,8 @@ func (s *applicationService) liveIdempotencyKey(ctx context.Context, key *domain
 }
 
 // replayIdempotencyKey answers a retry of the request that stored the record:
-// it replaces the secrets of the clients that request created and returns the
-// application at its newest revision.
+// it replaces the secrets of the confidential clients that request created and
+// returns the application at its newest revision.
 func (s *applicationService) replayIdempotencyKey(ctx context.Context, stored *domain.ApplicationIdempotencyKey) (*CreateApplicationOutput, error) {
 	var (
 		current      *domain.Application
@@ -264,14 +267,18 @@ func (s *applicationService) replayIdempotencyKey(ctx context.Context, stored *d
 }
 
 // storeIdempotencyKey stores key, when the request has one, for the clients
-// the write added to app.
-func storeIdempotencyKey(ctx context.Context, stmts AllStatements, key *domain.ApplicationIdempotencyKey, app *domain.Application, clients []*domain.ApplicationClient, created bool) error {
+// the write added to app that got a secret: plain[i] is the secret of
+// clients[i], empty for a public client, whose secret a retry cannot replace.
+func storeIdempotencyKey(ctx context.Context, stmts AllStatements, key *domain.ApplicationIdempotencyKey, app *domain.Application, clients []*domain.ApplicationClient, plain []string, created bool) error {
 	if key == nil {
 		return nil
 	}
 	record := *key
 	record.ApplicationID, record.Created, record.ClientIDs = app.ID, created, nil
-	for _, client := range clients {
+	for i, client := range clients {
+		if plain[i] == "" {
+			continue
+		}
 		record.ClientIDs = append(record.ClientIDs, client.ID)
 	}
 	return stmts.CreateApplicationIdempotencyKey(ctx, &record)
@@ -370,7 +377,7 @@ func (s *applicationService) createRegistered(ctx context.Context, projectID str
 		if _, err := storeClientSecrets(ctx, stmts, clients, plainSecrets); err != nil {
 			return err
 		}
-		if err := storeIdempotencyKey(ctx, stmts, key, app, clients, true); err != nil {
+		if err := storeIdempotencyKey(ctx, stmts, key, app, clients, plainSecrets, true); err != nil {
 			return err
 		}
 		return emitApplicationEvent(ctx, stmts, domain.EventTypeApplicationCreated, app, domain.ApplicationPayloadSnapshot(app, next, clients))
@@ -444,7 +451,7 @@ func (s *applicationService) reviseRegistered(ctx context.Context, projectID str
 		if _, err := storeClientSecrets(ctx, stmts, addedClients, plainSecrets); err != nil {
 			return err
 		}
-		if err := storeIdempotencyKey(ctx, stmts, key, revisedApp, addedClients, false); err != nil {
+		if err := storeIdempotencyKey(ctx, stmts, key, revisedApp, addedClients, plainSecrets, false); err != nil {
 			return err
 		}
 		return emitApplicationEvent(ctx, stmts, domain.EventTypeApplicationUpdated, revisedApp, domain.ApplicationPayloadDelta(oldDoc, newDoc, revisedApp, addedClients))
@@ -470,20 +477,25 @@ func (s *applicationService) reviseRegistered(ctx context.Context, projectID str
 }
 
 // storeClientSecrets stores the hash of plain[i] as the secret of clients[i]
-// and returns the rows it stored, with the created_at storage set. It runs
-// after the write that gave the clients their ids, in the same transaction.
+// and returns the rows it stored, in order and with the created_at storage
+// set. An empty plain[i] is a public client's, which holds no secret, so it
+// stores nothing and has no row there. It runs after the write that gave the
+// clients their ids, in the same transaction.
 //
 // It is the one writer of client secrets (TestClientSecretWriters), so a
 // client holds one secret plus those rotations kept, the rows
 // [domain.LiveApplicationClientSecrets] reads.
 func storeClientSecrets(ctx context.Context, stmts AllStatements, clients []*domain.ApplicationClient, plain []string) ([]*domain.ApplicationClientSecret, error) {
-	stored := make([]*domain.ApplicationClientSecret, len(clients))
+	stored := make([]*domain.ApplicationClientSecret, 0, len(clients))
 	for i, client := range clients {
+		if plain[i] == "" {
+			continue
+		}
 		secret := &domain.ApplicationClientSecret{ProjectID: client.ProjectID, ApplicationClientID: client.ID, SecretHash: domain.HashSecret(plain[i])}
 		if err := stmts.CreateApplicationClientSecret(ctx, secret); err != nil {
 			return nil, err
 		}
-		stored[i] = secret
+		stored = append(stored, secret)
 	}
 	return stored, nil
 }
@@ -568,9 +580,13 @@ func applicationField(field string) (domain.ApplicationField, error) {
 }
 
 func clientSecrets(clients []*domain.ApplicationClient, plain []string) []ApplicationClientSecret {
-	out := make([]ApplicationClientSecret, len(clients))
+	var out []ApplicationClientSecret
 	for i, client := range clients {
-		out[i] = ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: plain[i]}
+		// A public client holds no secret.
+		if plain[i] == "" {
+			continue
+		}
+		out = append(out, ApplicationClientSecret{Slug: client.Slug, ClientID: client.ClientID, Secret: plain[i]})
 	}
 	return out
 }
@@ -578,8 +594,9 @@ func clientSecrets(clients []*domain.ApplicationClient, plain []string) []Applic
 // declaredWriteRefusals is everything that refuses a release declaring next,
 // read on stmts inside the build's transaction and before any write, so every
 // refusal lands in the build's failures: a slug the API registered, a changed
-// client_id, a client_id another client of the project holds or once held,
-// and a secret variable another client of the project names or once named.
+// client_id or type, a client_id another client of the project holds or once
+// held, and a secret variable another client of the project names or once
+// named.
 // The error is a failed read.
 func (s *applicationService) declaredWriteRefusals(ctx context.Context, stmts AllStatements, projectID string, next domain.ApplicationDocument) ([]error, error) {
 	var (

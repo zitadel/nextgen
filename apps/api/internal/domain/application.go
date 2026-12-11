@@ -132,8 +132,8 @@ type ApplicationClient struct {
 const ApplicationIdempotencyKeyTTL = 24 * time.Hour
 
 // ApplicationIdempotencyKey records a keyed POST /applications, so a retry
-// with the same key and body rotates the secrets of the clients the first
-// request created. KeyHash and RequestHash are [HashSecret] of the key and of
+// with the same key and body rotates the secrets of the confidential clients
+// the first request created. KeyHash and RequestHash are [HashSecret] of the key and of
 // the document: no plaintext is stored.
 type ApplicationIdempotencyKey struct {
 	ProjectID     string
@@ -142,8 +142,9 @@ type ApplicationIdempotencyKey struct {
 	ApplicationID string
 	// Created is true when the first request answered 201.
 	Created bool
-	// ClientIDs are the row ids ([ApplicationClient.ID]) of the clients the
-	// first request created, in document order.
+	// ClientIDs are the row ids ([ApplicationClient.ID]) of the confidential
+	// clients the first request created, in document order: the ones a retry
+	// gives a new secret.
 	ClientIDs []string
 	CreatedAt time.Time
 	ExpiresAt time.Time
@@ -210,7 +211,7 @@ func NewRegisteredApplication(projectID string, doc ApplicationDocument, docbs [
 	clients = make([]*ApplicationClient, len(doc.Clients))
 	plainSecrets = make([]string, len(doc.Clients))
 	for i, client := range doc.Clients {
-		client, secret, err := NewApplicationClient(projectID, client.ClientID, client.Slug, secretGen)
+		client, secret, err := NewApplicationClient(projectID, client, secretGen)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -228,16 +229,23 @@ func NewRegisteredApplication(projectID string, doc ApplicationDocument, docbs [
 	return app, clients, plainSecrets, nil
 }
 
-func NewApplicationClient(projectID string, clientID *string, slug string, secretGen secrets.Generator) (client *ApplicationClient, plainSecret string, err error) {
+// NewApplicationClient is the stored row of a registered client and, for a
+// confidential one, its first secret. A public client holds no secret, so
+// its plainSecret is empty.
+func NewApplicationClient(projectID string, doc ApplicationClientDocument, secretGen secrets.Generator) (client *ApplicationClient, plainSecret string, err error) {
+	client = &ApplicationClient{
+		ProjectID: projectID,
+		Slug:      doc.Slug,
+		ClientID:  gu.Value(doc.ClientID),
+	}
+	if !doc.IsConfidential() {
+		return client, "", nil
+	}
 	secret, err := NewApplicationClientSecret(secretGen)
 	if err != nil {
 		return nil, "", err
 	}
-	return &ApplicationClient{
-		ProjectID: projectID,
-		Slug:      slug,
-		ClientID:  gu.Value(clientID),
-	}, secret, nil
+	return client, secret, nil
 }
 
 // NewApplicationClientSecret generates a registered client's secret, sk_client_….
@@ -261,10 +269,14 @@ func ReviseRegisteredApplication(oldApp *Application, newDoc ApplicationDocument
 	if err != nil {
 		return nil, nil, nil, ErrInternal(err).WithMessage("failed to parse stored application")
 	}
+	// A registered client's type decides whether it holds a stored secret,
+	// so it stays what the client was created as.
 	immutable := linq.FromSlice(removedClientIndexes(oldDoc.Clients, newDoc.Clients)).
 		Select(func(i int) string { return "/clients/" + oldDoc.Clients[i].Slug }).
 		Concat(linq.FromSlice(changedClientIDIndexes(oldDoc.Clients, newDoc.Clients)).
 			Select(func(i int) string { return fmt.Sprintf("/clients/%d/client_id", i) })).
+		Concat(linq.FromSlice(changedClientTypeIndexes(oldDoc.Clients, newDoc.Clients)).
+			Select(func(i int) string { return fmt.Sprintf("/clients/%d/type", i) })).
 		ToSlice()
 	if len(immutable) > 0 {
 		return nil, nil, nil, ErrApplicationFieldImmutable(immutable)
@@ -282,7 +294,7 @@ func ReviseRegisteredApplication(oldApp *Application, newDoc ApplicationDocument
 	clientsToAdd = make([]*ApplicationClient, len(toAdd))
 	plainSecrets = make([]string, len(toAdd))
 	for i, client := range toAdd {
-		client, secret, err := NewApplicationClient(oldApp.ProjectID, client.ClientID, client.Slug, secretGen)
+		client, secret, err := NewApplicationClient(oldApp.ProjectID, client, secretGen)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -339,8 +351,19 @@ func (app *Application) ReviseDeclaredApplication(stored []*ApplicationClient, n
 		}).
 		ToSlice()
 
+	// A client keeps its type, as it keeps its client_id. The newest revision
+	// holds the type the client has now; one that omits the client cannot
+	// tell, but a grant needs the secret it was given with whatever the type
+	// ([RefreshToken.Public]), so a client brought back as public does
+	// not renew its confidential grants.
+	newestDoc, err := ParseApplicationDocument(app.Document)
+	if err != nil {
+		return nil, nil, ErrInternal(err).WithMessage("failed to parse stored application")
+	}
 	immutable := linq.FromSlice(changedClientIDIndexes(oldClients, newDoc.Clients)).
 		Select(func(i int) string { return fmt.Sprintf("/clients/%d/client_id", i) }).
+		Concat(linq.FromSlice(changedClientTypeIndexes(newestDoc.Clients, newDoc.Clients)).
+			Select(func(i int) string { return fmt.Sprintf("/clients/%d/type", i) })).
 		ToSlice()
 	if len(immutable) > 0 {
 		return nil, nil, ErrApplicationFieldImmutable(immutable)
@@ -368,14 +391,14 @@ func (app *Application) ReviseDeclaredApplication(stored []*ApplicationClient, n
 }
 
 // ErrApplicationFieldImmutable rejects a revision that changes a client's
-// client_id or omits a stored client. fields lists the location of each: the
-// client's index in the new document, or its slug for an omitted client, which
-// has no index there.
+// client_id or type, or omits a registered application's stored client.
+// fields lists the location of each: the client's index in the new document,
+// or its slug for an omitted client, which has no index there.
 // todo (@grvijayan) : denying removal of a client is temporary until the deletion semantics are defined.
 func ErrApplicationFieldImmutable(fields []string) Error {
 	return newError(
 		PrefixApplication.ErrorCodePrefix("field_immutable"),
-		"application: a revision may not change a client's client_id or remove a client",
+		"application: a revision may not change a client's client_id or type, and a revision of a registered application may not remove a client",
 		map[string][]string{"fields": fields},
 		nil)
 }
@@ -472,7 +495,8 @@ func ParseApplicationDocument(document []byte) (ApplicationDocument, error) {
 func ValidateRegisteredApplication(doc ApplicationDocument) error {
 	failures := validateApplicationDocument(doc)
 	for i, client := range doc.Clients {
-		if client.Secret != nil {
+		// A public client's secret is refused with its own reason.
+		if !client.IsPublic() && client.Secret != nil {
 			failures[fmt.Sprintf("/clients/%d/secret", i)] = "only a client declared in a release names its secret; the server generates a registered client's secret"
 		}
 	}
@@ -518,12 +542,22 @@ func validateApplicationDocument(doc ApplicationDocument) map[string]string {
 		if slices.Contains(client.GrantTypes, grantTypeRefreshToken) && !slices.ContainsFunc(client.GrantTypes, isRefreshTokenIssuingGrant) {
 			failures[at+"/grant_types"] = "refresh_token requires a grant that issues refresh tokens"
 		}
+		if client.IsPublic() && client.Secret != nil {
+			failures[at+"/secret"] = "a public client holds no secret; only a confidential client names one"
+		}
 		if slices.Contains(client.GrantTypes, grantTypeAuthorizationCode) && len(client.RedirectURIs) == 0 {
 			failures[at+"/redirect_uris"] = "authorization_code requires at least one redirect URI"
 		}
 		for j, uri := range client.RedirectURIs {
-			if err := validateRedirectURI(uri); err != nil {
+			if err := ValidateRedirectURI(uri); err != nil {
 				failures[fmt.Sprintf("%s/redirect_uris/%d", at, j)] = err.Error()
+				continue
+			}
+			// The authorization endpoint takes a public client's http
+			// redirect only on localhost and a loopback IP address (RFC 8252
+			// §7.3), not on a name under localhost.
+			if u, _ := httputil.ParseRedirectTarget(uri); client.IsPublic() && u.Scheme == "http" && strings.HasSuffix(u.Hostname(), ".localhost") {
+				failures[fmt.Sprintf("%s/redirect_uris/%d", at, j)] = "a public client's http redirect URI must be on localhost or a loopback IP address, not on a name under localhost"
 			}
 		}
 	}
@@ -534,6 +568,19 @@ func removedClientIndexes(oldClients, newClients []ApplicationClientDocument) []
 	var indexes []int
 	for i, oldClient := range oldClients {
 		if !slices.ContainsFunc(newClients, func(c ApplicationClientDocument) bool { return c.Slug == oldClient.Slug }) {
+			indexes = append(indexes, i)
+		}
+	}
+	return indexes
+}
+
+// changedClientTypeIndexes are the indexes in newClients of the clients whose
+// type differs from the stored client with the same slug.
+func changedClientTypeIndexes(oldClients, newClients []ApplicationClientDocument) []int {
+	var indexes []int
+	for i, newClient := range newClients {
+		oldClient, ok := slice_util.FindFunc(oldClients, func(c ApplicationClientDocument) bool { return c.Slug == newClient.Slug })
+		if ok && oldClient.Type != newClient.Type {
 			indexes = append(indexes, i)
 		}
 	}
@@ -580,11 +627,11 @@ func isRefreshTokenIssuingGrant(grant string) bool {
 	return slices.Contains(refreshTokenIssuingGrants, grant)
 }
 
-// validateRedirectURI returns why uri is not a redirect URI the authorization
+// ValidateRedirectURI returns why uri is not a redirect URI the authorization
 // server accepts. Matching is exact, so only the canonical form passes: a URI
 // that re-serializes differently, or has an uppercase host, would never match
 // the one the client sends.
-func validateRedirectURI(uri string) error {
+func ValidateRedirectURI(uri string) error {
 	if strings.Contains(uri, "#") {
 		return errors.New("a redirect URI may not have a fragment")
 	}

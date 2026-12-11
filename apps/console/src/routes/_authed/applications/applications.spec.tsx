@@ -38,6 +38,15 @@ const WORKER = {
   grant_types: ["refresh_token"],
 };
 
+/** A single-page app's client, which holds no secret. */
+const SPA = {
+  slug: "spa",
+  client_id: "client_spa_5c3e",
+  type: "public",
+  grant_types: ["authorization_code"],
+  redirect_uris: ["https://shop.acme.com/spa/callback"],
+};
+
 /** `GET /applications/{id}`: the application at its newest revision. */
 function application(clients: unknown[] = [WEB, WORKER], declared = false) {
   return {
@@ -120,6 +129,15 @@ describe("application detail", () => {
     expect(within(worker).getByText("No")).toBeInTheDocument();
     expect(within(worker).queryByRole("link")).toBeNull();
     expect(within(worker).queryByText("Authorization code")).toBeNull();
+  });
+
+  it("shows a public client's type and no secret", async () => {
+    server.use(http.get(APPLICATION_URL, () => HttpResponse.json(application([SPA]))));
+    await renderAt("/applications/app_1");
+
+    const spa = await screen.findByRole("region", { name: "spa" });
+    expect(within(spa).getByText("Public")).toBeInTheDocument();
+    expect(within(spa).queryByText("Client secret")).toBeNull();
   });
 
   it("marks a registered application's source and gives no deploy hint", async () => {

@@ -148,6 +148,22 @@ func TestRefreshService_Refresh(t *testing.T) {
 			wantErr: domain.ErrRefreshTokenInvalid(),
 		},
 		{
+			// A grant given to a client that authenticated with a secret,
+			// presented by one that did not: the client was declared public
+			// since. The grant is kept for the holder of the secret.
+			name:    "confidential_grant_without_a_secret",
+			change:  func(_ *refreshFixture, in *service.RefreshInput) { in.Confidential = false },
+			wantErr: domain.ErrRefreshTokenInvalid(),
+		},
+		{
+			name: "public_grant_without_a_secret",
+			change: func(f *refreshFixture, in *service.RefreshInput) {
+				f.current.Public, in.Confidential = true, false
+			},
+			reach: stepIssue, wantRotated: true,
+			wantScopes: []string{"user.read", "user.write", oidc.ScopeOfflineAccess}, wantAccessScope: "user.read user.write",
+		},
+		{
 			name:    "token_of_another_user",
 			change:  func(f *refreshFixture, _ *service.RefreshInput) { f.current.UserID = "user_2" },
 			wantErr: domain.ErrRefreshTokenInvalid(),
@@ -206,7 +222,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 			keys.EXPECT().GetProjectCrypter(gomock.Any(), "proj_1", domain.EncryptionKeyPurposeToken).Return(testTokenCrypter, nil)
 
 			fixture := newRefreshFixture(cmpDuration(tt.rotatedAgo, time.Hour))
-			input := service.RefreshInput{ClientID: "shop", Defined: defined}
+			input := service.RefreshInput{ClientID: "shop", Confidential: true, Defined: defined}
 			if tt.change != nil {
 				tt.change(&fixture, &input)
 			}
@@ -457,9 +473,10 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil)
 
 	issued, err := service.NewRefreshService(service.NewPool(pool), keys).Refresh(t.Context(), service.RefreshInput{
-		Token:    &fixture.current,
-		ClientID: "shop",
-		Defined:  []string{"user.read", "user.write"},
+		Token:        &fixture.current,
+		ClientID:     "shop",
+		Confidential: true,
+		Defined:      []string{"user.read", "user.write"},
 	})
 
 	require.NoError(t, err)
@@ -591,8 +608,12 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 	tests := []struct {
 		name      string
 		createErr error
+		// public redeems the code as a client without a secret, whose grant
+		// then refreshes without one.
+		public bool
 	}{
 		{name: "granted"},
+		{name: "granted_to_a_public_client", public: true},
 		{name: "grant_is_not_stored", createErr: errors.New("boom")},
 	}
 	for _, tt := range tests {
@@ -650,10 +671,11 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			}
 
 			issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), service.RedeemCodeInput{
-				ProjectID:   "proj_1",
-				ClientID:    "shop",
-				Code:        redeemCode,
-				RedirectURI: "https://shop.example.com/callback",
+				ProjectID:    "proj_1",
+				ClientID:     "shop",
+				Code:         redeemCode,
+				RedirectURI:  "https://shop.example.com/callback",
+				Confidential: !tt.public,
 			})
 
 			if tt.createErr != nil {
@@ -688,6 +710,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				Issuer:    "https://zitadel.example.com/oauth",
 				Resource:  "https://zitadel.example.com/api/v1/mcp",
 				Scopes:    []string{"user.read", oidc.ScopeOfflineAccess},
+				Public:    tt.public,
 			}, token)
 
 			claims := accessTokenClaims(t, issued.AccessToken, verifyKey)

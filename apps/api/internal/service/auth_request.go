@@ -52,6 +52,9 @@ type RedeemCodeInput struct {
 	// Resource is the `resource` the token request names, empty when it
 	// names none. It must be the one the authorization request named.
 	Resource string
+	// Confidential is whether the caller authenticated with a secret. A grant
+	// the code starts remembers it ([domain.RefreshToken.Public]).
+	Confidential bool
 }
 
 type authRequestService struct {
@@ -233,6 +236,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 				Issuer:    request.Issuer,
 				Resource:  request.Resource,
 				Scopes:    request.Scopes,
+				Public:    !input.Confidential,
 			}, now)
 			if err != nil {
 				return err

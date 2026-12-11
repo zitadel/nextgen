@@ -136,6 +136,15 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 	case err != nil:
 		return nil, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
 	}
+	// The library takes a public client's loopback redirect_uri on any port
+	// (RFC 8252 §7.3), so one sent with another port was never checked as a
+	// registered one was. It is refused here, before any answer is
+	// redirected to it.
+	if uri := r.Data.RedirectURI; uri != "" && !slices.Contains(doc.RedirectURIs, uri) {
+		if err := domain.ValidateRedirectURI(uri); err != nil {
+			return nil, op.NewStatusError(oidc.ErrInvalidRequestRedirectURI().WithDescription("redirect_uri: %s", err.Error()).WithParent(err), http.StatusBadRequest)
+		}
+	}
 	// TODO(zitadel/oidc#1041): drop the placeholder once an op.Server client
 	// can allow a request without a scope, which the library refuses.
 	if len(r.Data.Scopes) == 0 {

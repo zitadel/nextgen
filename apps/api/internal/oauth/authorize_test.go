@@ -785,17 +785,20 @@ func TestAuthorizePublicClient(t *testing.T) {
 		query      map[string]string
 		wantStored bool
 		// wantError is the error the client is sent, when the redirect URI is
-		// one of its own.
-		wantError string
+		// one of its own, and wantDescription its error_description.
+		wantError       string
+		wantDescription string
 		// wantStatus is the answer when the redirect URI is refused.
 		wantStatus int
 	}{
 		{name: "loopback on the port it listens on", query: with(map[string]string{"redirect_uri": "http://127.0.0.1:51004/callback"}), wantStored: true},
 		{name: "loopback by name", query: with(map[string]string{"redirect_uri": "http://localhost:51004/callback"}), wantStored: true},
 		{name: "its https redirect", query: with(map[string]string{"redirect_uri": "https://client.example.com/callback"}), wantStored: true},
-		{name: "without PKCE", query: with(map[string]string{"redirect_uri": "http://127.0.0.1:51004/callback", "code_challenge": "", "code_challenge_method": ""}), wantError: "invalid_request"},
+		{name: "without PKCE", query: with(map[string]string{"redirect_uri": "http://127.0.0.1:51004/callback", "code_challenge": "", "code_challenge_method": ""}), wantError: "invalid_request", wantDescription: "code_challenge is required for a public client"},
 		{name: "another loopback path", query: with(map[string]string{"redirect_uri": "http://127.0.0.1:51004/other"}), wantStatus: http.StatusBadRequest},
 		{name: "another host", query: with(map[string]string{"redirect_uri": "https://evil.example.com/callback"}), wantStatus: http.StatusBadRequest},
+		{name: "loopback with a fragment", query: with(map[string]string{"redirect_uri": "http://127.0.0.1:51004/callback#x", "state": ""}), wantStatus: http.StatusBadRequest},
+		{name: "loopback with userinfo", query: with(map[string]string{"redirect_uri": "http://u@127.0.0.1:51004/callback"}), wantStatus: http.StatusBadRequest},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -816,6 +819,7 @@ func TestAuthorizePublicClient(t *testing.T) {
 				location, err := url.Parse(rec.Header().Get("Location"))
 				require.NoError(t, err)
 				assert.Equal(t, tt.wantError, location.Query().Get("error"))
+				assert.Equal(t, tt.wantDescription, location.Query().Get("error_description"))
 				assert.Empty(t, store.stored)
 				return
 			}

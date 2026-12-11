@@ -598,8 +598,9 @@ type SignupChallengePayload struct{}
 
 // ApplicationPayload is shared by application.created (snapshot),
 // application.updated (delta) and application.client_secret.rotated.
-// ClientIDs are the clients the write created: a registered application's
-// each got a secret, a declared one's name a variable. A rotation lists the
+// ClientIDs are the clients the write created: a confidential one of a
+// registered application got a secret, and of a declared one names a
+// variable; a public client holds no secret. A rotation lists the
 // clients whose secrets it replaced, and when the secrets they held before
 // stop working. The document body and the secrets stay out.
 type ApplicationPayload struct {
