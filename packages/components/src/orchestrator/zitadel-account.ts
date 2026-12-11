@@ -28,12 +28,14 @@ interface SectionState {
   readonly data?: unknown;
   readonly busy: boolean;
   readonly writeError: string;
+  readonly writeNotice: string;
 }
 
 const INITIAL_SECTION_STATE: SectionState = {
   status: "loading",
   busy: false,
   writeError: "",
+  writeNotice: "",
 };
 
 /**
@@ -323,6 +325,11 @@ export class ZitadelAccount extends ZitadelSurface {
             ? html`<p part="state" class="state" role="alert">${current.writeError}</p>`
             : nothing
         }
+        ${
+          current.writeNotice
+            ? html`<p part="state" class="state" role="status">${current.writeNotice}</p>`
+            : nothing
+        }
         ${this.renderSectionContent(section, current)}
       </section>
     `;
@@ -425,7 +432,7 @@ export class ZitadelAccount extends ZitadelSurface {
     if (this.stateOf(section).busy) {
       return false;
     }
-    this.patchState(section, { busy: true, writeError: "" });
+    this.patchState(section, { busy: true, writeError: "", writeNotice: "" });
     try {
       const { client, project } = this.resolve();
       await request(client, await csrfRequestInit(client, project.projectId));
@@ -440,7 +447,7 @@ export class ZitadelAccount extends ZitadelSurface {
       });
       return false;
     }
-    this.patchState(section, { busy: false });
+    this.patchState(section, { busy: false, writeNotice: options.successMessage ?? "" });
     if (options.reload !== false) {
       await this.load(section);
     }

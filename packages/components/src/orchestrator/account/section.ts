@@ -79,6 +79,12 @@ export interface AccountWriteOptions {
    */
   readonly errorMessage?: (error: unknown) => string | undefined;
   /**
+   * The text shown above the section once the write succeeded, such as "Your profile was saved."
+   * It stays until the next write of the section. Leave it out when the change is visible by
+   * itself.
+   */
+  readonly successMessage?: string;
+  /**
    * Whether the section reads its data again after the write succeeds. Pass `false` when there is
    * nothing left to read, as after deleting the account.
    *

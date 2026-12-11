@@ -9,6 +9,9 @@
  * - `GET    /sessions/me`       — `getMySession`
  * - `GET    /sessions/me/csrf`  — `getMySessionCsrfToken`
  * - `DELETE /sessions/me`       — `revokeMySession`
+ * - `GET    /users/me`          — `getMyUser`
+ * - `PATCH  /users/me`          — `updateMyUser`
+ * - `GET    /users/me/schema`   — `getMyUserSchema`
  *
  * The wrappers exist for one reason: every API call must run with
  * `credentials: "include"` so the stateless `_zflow_{flow_id}` and session
@@ -16,7 +19,7 @@
  * honest.
  *
  * Each operation is imported on its own and called with the element's
- * {@link ZitadelClient}, so a bundle carries these seven and none of the rest,
+ * {@link ZitadelClient}, so a bundle carries these and none of the rest,
  * and nothing another client on the page sets reaches the element's requests.
  *
  * Types come straight from `@zitadel/api/generated/model`. Orval
@@ -31,8 +34,11 @@ import {
   getFlowStep,
   getMySession,
   getMySessionCsrfToken,
+  getMyUser,
+  getMyUserSchema,
   revokeMySession,
   submitFlowStep,
+  updateMyUser,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
   CreateFlow201,
@@ -41,7 +47,10 @@ import type {
   ExchangeHandoffBody,
   ExchangeHandoffParams,
   GetMySession200,
+  GetMyUser200,
+  GetMyUserSchema200,
   SubmitFlowStepBody,
+  UpdateMyUserBodyAttributes,
 } from "@zitadel/api/generated/model";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
@@ -182,4 +191,67 @@ export async function revokeSession(client: ZitadelClient, projectId: string): P
     }
     throw error;
   }
+}
+
+/**
+ * The query that holds a request on the signed-in user to the element's project.
+ *
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @returns The parameters, or `undefined` when there is no project to name.
+ */
+function projectParams(projectId: string): { project_id: string } | undefined {
+  return projectId ? { project_id: projectId } : undefined;
+}
+
+/**
+ * Reads the signed-in user (`GET /users/me`).
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options the request is sent with.
+ * @returns The user.
+ * @throws ApiError when the server refuses the read.
+ */
+export async function readMyUser(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<GetMyUser200> {
+  return getMyUser(client, projectParams(projectId), init);
+}
+
+/**
+ * Reads the schema of the signed-in user's record (`GET /users/me/schema`).
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options the request is sent with.
+ * @returns The schema resource.
+ * @throws ApiError when the server refuses the read.
+ */
+export async function readMyUserSchema(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<GetMyUserSchema200> {
+  return getMyUserSchema(client, projectParams(projectId), init);
+}
+
+/**
+ * Merges changes into the signed-in user's attributes (`PATCH /users/me`).
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param attributes - The changed attributes only; `null` deletes one.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @returns The updated user.
+ * @throws ApiError when the server refuses the change, such as a value the schema does not allow.
+ */
+export async function patchMyUser(
+  client: ZitadelClient,
+  projectId: string,
+  attributes: UpdateMyUserBodyAttributes,
+  init: RequestInit,
+): Promise<GetMyUser200> {
+  return updateMyUser(client, { attributes }, projectParams(projectId), init);
 }

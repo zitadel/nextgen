@@ -6255,6 +6255,68 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/internal/date-time.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "localDateTimeToRfc3339",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "What the input holds."
+            }
+          ],
+          "description": "What a `date_time` field submits: `datetime-local` yields local time with no\noffset (`2026-11-03T12:00`), which the server's `date-time` format refuses.\nAn empty or unparsable value goes as it is, for the server to judge."
+        },
+        {
+          "kind": "function",
+          "name": "rfc3339ToLocalDateTime",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "What the server sent."
+            }
+          ],
+          "description": "What a `date_time` field shows for a value the server prefills: an RFC 3339\ntimestamp is no valid `datetime-local` value, so the browser would blank it\nand the next submit would clear it. Anything else goes as it is."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "localDateTimeToRfc3339",
+          "declaration": {
+            "name": "localDateTimeToRfc3339",
+            "module": "src/internal/date-time.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "rfc3339ToLocalDateTime",
+          "declaration": {
+            "name": "rfc3339ToLocalDateTime",
+            "module": "src/internal/date-time.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/internal/emit.ts",
       "declarations": [
         {
@@ -6951,6 +7013,240 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/__tests__/account-fixture.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "accountTest",
+          "description": "What a test of one `<zitadel-account>` section is given: the mock API, to add the section's own\nendpoints to, and a way to mount the element on that section."
+        },
+        {
+          "kind": "function",
+          "name": "found",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "element",
+              "type": {
+                "text": "Element"
+              },
+              "description": "The mounted element."
+            },
+            {
+              "name": "selector",
+              "type": {
+                "text": "string"
+              },
+              "description": "The node to find."
+            }
+          ],
+          "description": "Waits until the element's shadow root holds a node that matches the selector."
+        },
+        {
+          "kind": "function",
+          "name": "shows",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "element",
+              "type": {
+                "text": "Element"
+              },
+              "description": "The mounted element."
+            },
+            {
+              "name": "selector",
+              "type": {
+                "text": "string"
+              },
+              "description": "The node to read."
+            },
+            {
+              "name": "expected",
+              "type": {
+                "text": "string"
+              },
+              "description": "Its text, trimmed."
+            }
+          ],
+          "description": "Waits until the node that matches the selector reads as expected."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "accountTest",
+          "declaration": {
+            "name": "accountTest",
+            "module": "src/orchestrator/__tests__/account-fixture.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "found",
+          "declaration": {
+            "name": "found",
+            "module": "src/orchestrator/__tests__/account-fixture.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "shows",
+          "declaration": {
+            "name": "shows",
+            "module": "src/orchestrator/__tests__/account-fixture.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/account/errors.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "errorDetails",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "error",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "What the request rejected with."
+            }
+          ],
+          "description": "The error-specific context of a refusal, which the server nests as `details.details`."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "errorDetails",
+          "declaration": {
+            "name": "errorDetails",
+            "module": "src/orchestrator/account/errors.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/orchestrator/account/profile.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "profileFields",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "schema",
+              "type": {
+                "text": "JsonObject"
+              },
+              "description": "The schema document, or the schema of a nested object."
+            },
+            {
+              "name": "attributes",
+              "type": {
+                "text": "JsonObject"
+              },
+              "description": "The user's attributes at the same depth."
+            },
+            {
+              "name": "parent",
+              "default": "\"\"",
+              "description": "The path of the object being listed, empty for the root."
+            },
+            {
+              "name": "parentReadOnly",
+              "default": "false",
+              "description": "Whether the object being listed is read-only."
+            }
+          ],
+          "description": "Lists the form fields of a user schema document, with the user's current values.\n\nNested objects are flattened into their leaves. A property marked `readOnly`, one fixed by\n`const` and one of a type no input can edit, such as an array, are read-only. A property marked\n`writeOnly` is left out, because its value is not meant to be shown."
+        },
+        {
+          "kind": "function",
+          "name": "profileChanges",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "fields",
+              "type": {
+                "text": "readonly ProfileField[]"
+              },
+              "description": "The fields as they were shown."
+            },
+            {
+              "name": "inputs",
+              "type": {
+                "text": "ReadonlyMap<string, string>"
+              },
+              "description": "What each input holds now, by field path."
+            }
+          ],
+          "description": "Builds the patch of a submitted form: only the attributes whose input changed, nested as the\nschema nests them."
+        },
+        {
+          "kind": "variable",
+          "name": "profileSection",
+          "type": {
+            "text": "AccountSection<ProfileData>"
+          },
+          "default": "{ id: \"profile\", title: \"Profile\", emptyMessage: \"Your profile has no fields.\", styles: css` .profile { display: flex; flex-direction: column; gap: ${t.spacing[\"4\"]}; } `, async load(context) { const [user, schema] = await Promise.all([ context.read((client, init) => { return readMyUser(client, context.projectId, init); }), context.read((client, init) => { return readMyUserSchema(client, context.projectId, init); }), ]); const attributes: GetMyUser200Attributes = user.attributes; return { fields: profileFields(schema.schema, attributes) }; }, isEmpty(data) { return data.fields.length === 0; }, render(data, context) { return html` <form class=\"profile\" novalidate @submit=${(event: SubmitEvent) => { event.preventDefault(); void save(data, context, event.currentTarget as HTMLFormElement); }} > ${data.fields.map(renderField)} ${ data.fields.some((field) => !field.readOnly) ? html`<zl-button type=\"submit\" label=\"Save changes\" .loading=${context.busy}></zl-button>` : nothing } </form> `; }, }",
+          "description": "The signed-in user's own attributes, editable as far as their user schema allows."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "profileFields",
+          "declaration": {
+            "name": "profileFields",
+            "module": "src/orchestrator/account/profile.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "profileChanges",
+          "declaration": {
+            "name": "profileChanges",
+            "module": "src/orchestrator/account/profile.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "profileSection",
+          "declaration": {
+            "name": "profileSection",
+            "module": "src/orchestrator/account/profile.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/account/registry.ts",
       "declarations": [
         {
@@ -6959,7 +7255,7 @@
           "type": {
             "text": "readonly AccountSection[]"
           },
-          "default": "[]",
+          "default": "[profileSection]",
           "description": "The sections of `<zitadel-account>`, in the order the navigation lists them. The first one is\nshown until the visitor picks another. With none, the element shows who is signed in and nothing\nelse."
         }
       ],
@@ -7171,6 +7467,112 @@
             }
           ],
           "description": "Revokes the current session (`DELETE /sessions/me`) with credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (csrfRequestInit).\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
+        },
+        {
+          "kind": "function",
+          "name": "readMyUser",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with."
+            }
+          ],
+          "description": "Reads the signed-in user (`GET /users/me`)."
+        },
+        {
+          "kind": "function",
+          "name": "readMyUserSchema",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with."
+            }
+          ],
+          "description": "Reads the schema of the signed-in user's record (`GET /users/me/schema`)."
+        },
+        {
+          "kind": "function",
+          "name": "patchMyUser",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "attributes",
+              "type": {
+                "text": "UpdateMyUserBodyAttributes"
+              },
+              "description": "The changed attributes only; `null` deletes one."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Merges changes into the signed-in user's attributes (`PATCH /users/me`)."
         }
       ],
       "exports": [
@@ -7235,6 +7637,30 @@
           "name": "revokeSession",
           "declaration": {
             "name": "revokeSession",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "readMyUser",
+          "declaration": {
+            "name": "readMyUser",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "readMyUserSchema",
+          "declaration": {
+            "name": "readMyUserSchema",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "patchMyUser",
+          "declaration": {
+            "name": "patchMyUser",
             "module": "src/orchestrator/api-client.ts"
           }
         }
@@ -8254,6 +8680,42 @@
             }
           ],
           "description": "Localises a `step.error` payload of `error.*` catalog keys —\nfield-validation violations and general engine failures (e.g.\n`error.invalid_credentials`, `error.passkey_invalid`) alike.\nReturns `null` unless EVERY `\"; \"`-joined segment is an `error.*` key\n— the caller keeps any other payload verbatim.\n\nKeys the locale knows pass through as `text_key` entries: the template\nlocalises them via `| t`, and `fieldErrorKeys` routes the known ones\ninline to their field. Unknown keys with a recognised rule suffix are\npre-localised here from their generic FLOW_ERROR_RULE_FALLBACKS\nentry; unknown keys without one pass through as `text_key` (matching\n`| t`'s behaviour for non-validation keys such as\n`error.sign_in_server`, which localises via `.title`/`.body`)."
+        },
+        {
+          "kind": "function",
+          "name": "humaniseFieldName",
+          "return": {
+            "type": {
+              "text": "string"
+            }
+          },
+          "parameters": [
+            {
+              "name": "field",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "description": "`x-auth-methods#password` → \"password\", `givenName` → \"given name\",\n`date_of_birth` → \"date of birth\"."
+        },
+        {
+          "kind": "function",
+          "name": "capitaliseFirst",
+          "return": {
+            "type": {
+              "text": "string"
+            }
+          },
+          "parameters": [
+            {
+              "name": "text",
+              "type": {
+                "text": "string"
+              }
+            }
+          ],
+          "description": "Messages may open with a lowercase field label; sentence-case them."
         }
       ],
       "exports": [
@@ -8286,6 +8748,22 @@
           "name": "localiseFlowErrorKeys",
           "declaration": {
             "name": "localiseFlowErrorKeys",
+            "module": "src/orchestrator/liquid.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "humaniseFieldName",
+          "declaration": {
+            "name": "humaniseFieldName",
+            "module": "src/orchestrator/liquid.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "capitaliseFirst",
+          "declaration": {
+            "name": "capitaliseFirst",
             "module": "src/orchestrator/liquid.ts"
           }
         }

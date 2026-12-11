@@ -14,6 +14,7 @@ import type { Liquid, Template } from "liquidjs";
 import { Task, TaskStatus } from "@lit/task";
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { localDateTimeToRfc3339, rfc3339ToLocalDateTime } from "../internal/date-time.js";
 import { property } from "../internal/property.js";
 
 import "../atoms/index.js";
@@ -2317,28 +2318,6 @@ function errorMessage(error: unknown): string {
     : error instanceof Error
       ? error.message
       : "Unexpected error contacting the Flow API.";
-}
-
-/**
- * What a `date_time` field submits: `datetime-local` yields local time with no
- * offset (`2026-11-03T12:00`), which the server's `date-time` format refuses.
- * An empty or unparsable value goes as it is, for the server to judge.
- */
-function localDateTimeToRfc3339(value: string): string {
-  const parsed = new Date(value);
-  return value === "" || Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
-}
-
-/**
- * What a `date_time` field shows for a value the server prefills: an RFC 3339
- * timestamp is no valid `datetime-local` value, so the browser would blank it
- * and the next submit would clear it. Anything else goes as it is.
- */
-function rfc3339ToLocalDateTime(value: string): string {
-  const parsed = new Date(value);
-  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) || Number.isNaN(parsed.getTime())) return value;
-  const shifted = new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60_000);
-  return shifted.toISOString().slice(0, -1);
 }
 
 /**

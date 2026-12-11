@@ -11,8 +11,8 @@ import { ZitadelAccount } from "./zitadel-account.js";
 
 /**
  * jsdom-friendly behaviour for `<zitadel-account>`: who it says is signed in, and what it does for
- * the sections it is given. No section ships with the shell, so these tests give it their own
- * through a subclass.
+ * the sections it is given. These tests give it their own sections through a subclass; each
+ * shipped section has its own spec beside it in `account/`.
  */
 const API_BASE = "https://account.test.invalid";
 const CSRF_TOKEN = "csrf_test";
@@ -112,7 +112,7 @@ describe("<zitadel-account>", () => {
   }
 
   it("shows who is signed in and nothing else when there are no sections", async () => {
-    const element = mount("<zitadel-account></zitadel-account>");
+    const element = mount();
 
     await shows(element, ".identity-name", "alice@acme.com");
 

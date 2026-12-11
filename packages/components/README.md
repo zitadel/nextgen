@@ -377,8 +377,15 @@ design tokens and `branding.font_url` into its shadow root on each update.
 
 The signed-in user's account area. It reads the identity from `getMySession`
 (`GET /sessions/me`), shows who is signed in and lists the account sections.
-No section ships yet. When nobody is signed in it says so, and when the session
-cannot be read it shows the error and fires `zitadel-session-error`.
+When nobody is signed in it says so, and when the session cannot be read it shows
+the error and fires `zitadel-session-error`.
+
+The sections, by id:
+
+- `profile`: the user's own attributes, one input per property of their user
+  schema. Properties marked `readOnly`, fixed by `const`, or of a type no input
+  can edit are read-only; `writeOnly` ones are left out. Saving sends only what
+  changed.
 
 Set `section` to the id of one section to show only that one, without the
 navigation. The element takes `project`, `variant`, `theme` and
