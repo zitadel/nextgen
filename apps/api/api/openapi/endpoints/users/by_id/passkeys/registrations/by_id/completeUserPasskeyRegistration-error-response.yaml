@@ -24,6 +24,7 @@ content:
         - $ref: '../../../../../../components/schemas/errors/user-password_policy_violation.yaml'
         - $ref: '../../../../../../components/schemas/errors/user-password_too_long.yaml'
         - $ref: '../../../../../../components/schemas/errors/user-permission_denied.yaml'
+        - $ref: '../../../../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -47,6 +48,7 @@ content:
           user.password_policy_violation: '../../../../../../components/schemas/errors/user-password_policy_violation.yaml'
           user.password_too_long: '../../../../../../components/schemas/errors/user-password_too_long.yaml'
           user.permission_denied: '../../../../../../components/schemas/errors/user-permission_denied.yaml'
+          user.root_protected: '../../../../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       att.already_handed_off:
         $ref: '../../../../../../components/examples/errors/att-already_handed_off.yaml'
@@ -88,3 +90,5 @@ content:
         $ref: '../../../../../../components/examples/errors/user-password_too_long.yaml'
       user.permission_denied:
         $ref: '../../../../../../components/examples/errors/user-permission_denied.yaml'
+      user.root_protected:
+        $ref: '../../../../../../components/examples/errors/user-root_protected.yaml'

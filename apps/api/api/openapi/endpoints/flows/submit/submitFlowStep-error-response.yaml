@@ -57,6 +57,7 @@ content:
         - $ref: '../../../components/schemas/errors/user-password_hashing_busy.yaml'
         - $ref: '../../../components/schemas/errors/user-password_policy_violation.yaml'
         - $ref: '../../../components/schemas/errors/user-password_too_long.yaml'
+        - $ref: '../../../components/schemas/errors/user-root_protected.yaml'
       discriminator:
         propertyName: code
         mapping:
@@ -113,6 +114,7 @@ content:
           user.password_hashing_busy: '../../../components/schemas/errors/user-password_hashing_busy.yaml'
           user.password_policy_violation: '../../../components/schemas/errors/user-password_policy_violation.yaml'
           user.password_too_long: '../../../components/schemas/errors/user-password_too_long.yaml'
+          user.root_protected: '../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       app.client_not_found:
         $ref: '../../../components/examples/errors/app-client_not_found.yaml'
@@ -220,3 +222,5 @@ content:
         $ref: '../../../components/examples/errors/user-password_policy_violation.yaml'
       user.password_too_long:
         $ref: '../../../components/examples/errors/user-password_too_long.yaml'
+      user.root_protected:
+        $ref: '../../../components/examples/errors/user-root_protected.yaml'

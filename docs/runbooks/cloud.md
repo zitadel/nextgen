@@ -248,8 +248,8 @@ sh apps/cloud/setup-secrets.sh --email admin@zitadel.com production preview
 environment, an AES-256 master key (a JSON Web Key, wrapped with `A256KW`) with the id
 `cloud-<environment>-<year>-<month>`
 and a root admin ([`admin-document.mjs`](../../apps/cloud/admin-document.mjs):
-a random password, the bootstrap document with its PBKDF2 hash, the ids
-`user_platformadmin` and `team_platformadmin` in the platform project), writes
+a random password, the bootstrap document with its PBKDF2 hash, the id
+`user_platformadmin` in the platform project and no team), writes
 them owner-only under `~/.zitadel/cloud/<environment>/`, and replaces the
 three variables below for that environment on Vercel. With the 1Password CLI
 on `PATH` and `OP_VAULT` set, it stores the key as a document item and the
@@ -264,12 +264,19 @@ starts empty and its first build imports the preview root admin: one login
 opens every preview.
 
 The launcher names the root admin (the document's `header.id`) the
-deployment's platform operator, who administers every project
-([ADR 075](../adrs/075-platform-operators.md)), and refuses to start with a
-document that names no user id.
-To name others, such as support staff, set `NEXTGEN_PLATFORM_OPERATORS` to
-their platform-project user ids, comma-separated and the root admin included;
-the server grants and revokes to match at its next start.
+deployment's root account (`NEXTGEN_PLATFORM_ROOT_USER_ID`,
+[ADR 098](../adrs/098-root-account-and-platform-admins.md)): the last-resort
+platform admin, who administers every project
+([ADR 075](../adrs/075-platform-operators.md)). It refuses to start with a
+document that names no user id. Configuration alone manages the root
+account: the API deletes it, changes it or sets its credentials for no
+one, the root account itself included, and every seeding makes it a
+platform admin again.
+Otherwise it signs in and uses the CLI like any platform admin.
+To name other platform admins, such as support staff, set
+`NEXTGEN_PLATFORM_OPERATORS` to their platform-project user ids,
+comma-separated; the server grants and revokes to match at its next start,
+and the root account stays a platform admin either way.
 
 ### 3. Vercel project
 
@@ -309,7 +316,7 @@ Environment variables (add secrets with
 | `PLANETSCALE_SERVICE_TOKEN_ID`, `PLANETSCALE_SERVICE_TOKEN` | Production; sensitive; optional | a PlanetScale service token with only `read_metrics_endpoints` (Organization settings → Service tokens), kept in 1Password |
 | `PLANETSCALE_METRICS_OTLP_ENDPOINT` | Production; optional | the full OTLP/HTTP metrics URL the job sends to, for Axiom `https://eu-central-1.aws.edge.axiom.co/v1/metrics`. Without it or the three above, the job answers 503 and sends nothing |
 | `PLANETSCALE_METRICS_OTLP_HEADERS` | Production; sensitive; with the endpoint | its headers, in `OTEL_EXPORTER_OTLP_HEADERS` form: for Axiom `Authorization=Bearer%20<ingest token>,X-Axiom-Metrics-Dataset=planetscale-metrics` |
-| `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | the platform operators' user ids, comma-separated; unset means the root admin alone |
+| `NEXTGEN_PLATFORM_OPERATORS` | Production or Preview; optional | further platform admins' user ids, comma-separated; the root account is one whether or not it is listed |
 | `ENABLE_EXPERIMENTAL_COREPACK` | Production, Preview | `1`: the builds run package scripts that call `pnpm`, which must be the workspace's pinned version |
 | `TURBO_TELEMETRY_DISABLED` | Production, Preview | `1`: turbo sends no telemetry from the builds, as in CI |
 | `TURBO_PLATFORM_ENV_DISABLED` | Production, Preview | `1`: stops turbo listing, under every task, each project variable `turbo.json` does not pass; the JS builds are not meant to see them (strict environment mode) |

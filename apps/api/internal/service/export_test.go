@@ -97,3 +97,9 @@ func ResolveSchemaErrorForTest(err error) error {
 func EmitThroughRecordingSchemaStoreForTest(ctx context.Context, stmts AllStatements, schema *domain.JSONSchema) error {
 	return recordingSchemaStore{stmts}.CreateJSONSchema(ctx, schema)
 }
+
+// FlowAuthAttemptsWithRoot sets the root account NewFlowEngine passes on.
+func FlowAuthAttemptsWithRoot(a *FlowAuthAttempts, root domain.RootAccount) *FlowAuthAttempts {
+	a.root = root
+	return a
+}

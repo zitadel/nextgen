@@ -227,6 +227,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			WithOAuthSettingsService(h.EnsureOAuthSettingsService(t)).
 			WithInvitationService(h.EnsureInvitationService(t)).
 			WithPlatformOperatorsNamed(!h.NoOperatorsNamed).
+			WithRootAccount(h.RootAccount(t)).
 			WithPersonalAccessTokenService(h.PersonalAccessTokenService(t))
 	}
 	return h.handler.value

@@ -21066,6 +21066,7 @@ type CompleteUserPasskeyRegistrationErrorResponse struct {
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
 	UserPermissionDenied        UserPermissionDenied
+	UserRootProtected           UserRootProtected
 }
 
 // CompleteUserPasskeyRegistrationErrorResponseType is oneOf type of CompleteUserPasskeyRegistrationErrorResponse.
@@ -21093,6 +21094,7 @@ const (
 	UserPasswordPolicyViolationCompleteUserPasskeyRegistrationErrorResponse CompleteUserPasskeyRegistrationErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongCompleteUserPasskeyRegistrationErrorResponse         CompleteUserPasskeyRegistrationErrorResponseType = "user.password_too_long"
 	UserPermissionDeniedCompleteUserPasskeyRegistrationErrorResponse        CompleteUserPasskeyRegistrationErrorResponseType = "user.permission_denied"
+	UserRootProtectedCompleteUserPasskeyRegistrationErrorResponse           CompleteUserPasskeyRegistrationErrorResponseType = "user.root_protected"
 )
 
 // IsAttAlreadyHandedOff reports whether CompleteUserPasskeyRegistrationErrorResponse is AttAlreadyHandedOff.
@@ -21193,6 +21195,11 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) IsUserPasswordTooLong() bo
 // IsUserPermissionDenied reports whether CompleteUserPasskeyRegistrationErrorResponse is UserPermissionDenied.
 func (s CompleteUserPasskeyRegistrationErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedCompleteUserPasskeyRegistrationErrorResponse
+}
+
+// IsUserRootProtected reports whether CompleteUserPasskeyRegistrationErrorResponse is UserRootProtected.
+func (s CompleteUserPasskeyRegistrationErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCompleteUserPasskeyRegistrationErrorResponse
 }
 
 // SetAttAlreadyHandedOff sets CompleteUserPasskeyRegistrationErrorResponse to AttAlreadyHandedOff.
@@ -21612,6 +21619,27 @@ func (s CompleteUserPasskeyRegistrationErrorResponse) GetUserPermissionDenied() 
 func NewUserPermissionDeniedCompleteUserPasskeyRegistrationErrorResponse(v UserPermissionDenied) CompleteUserPasskeyRegistrationErrorResponse {
 	var s CompleteUserPasskeyRegistrationErrorResponse
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets CompleteUserPasskeyRegistrationErrorResponse to UserRootProtected.
+func (s *CompleteUserPasskeyRegistrationErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCompleteUserPasskeyRegistrationErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CompleteUserPasskeyRegistrationErrorResponse is UserRootProtected.
+func (s CompleteUserPasskeyRegistrationErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCompleteUserPasskeyRegistrationErrorResponse returns new CompleteUserPasskeyRegistrationErrorResponse from UserRootProtected.
+func NewUserRootProtectedCompleteUserPasskeyRegistrationErrorResponse(v UserRootProtected) CompleteUserPasskeyRegistrationErrorResponse {
+	var s CompleteUserPasskeyRegistrationErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -31593,6 +31621,7 @@ type CreateUserPasskeyRegistrationErrorResponse struct {
 	UserInvalid          UserInvalid
 	UserNotFound         UserNotFound
 	UserPermissionDenied UserPermissionDenied
+	UserRootProtected    UserRootProtected
 }
 
 // CreateUserPasskeyRegistrationErrorResponseType is oneOf type of CreateUserPasskeyRegistrationErrorResponse.
@@ -31613,6 +31642,7 @@ const (
 	UserInvalidCreateUserPasskeyRegistrationErrorResponse          CreateUserPasskeyRegistrationErrorResponseType = "user.invalid"
 	UserNotFoundCreateUserPasskeyRegistrationErrorResponse         CreateUserPasskeyRegistrationErrorResponseType = "user.not_found"
 	UserPermissionDeniedCreateUserPasskeyRegistrationErrorResponse CreateUserPasskeyRegistrationErrorResponseType = "user.permission_denied"
+	UserRootProtectedCreateUserPasskeyRegistrationErrorResponse    CreateUserPasskeyRegistrationErrorResponseType = "user.root_protected"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateUserPasskeyRegistrationErrorResponse is AttAlreadyHandedOff.
@@ -31678,6 +31708,11 @@ func (s CreateUserPasskeyRegistrationErrorResponse) IsUserNotFound() bool {
 // IsUserPermissionDenied reports whether CreateUserPasskeyRegistrationErrorResponse is UserPermissionDenied.
 func (s CreateUserPasskeyRegistrationErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedCreateUserPasskeyRegistrationErrorResponse
+}
+
+// IsUserRootProtected reports whether CreateUserPasskeyRegistrationErrorResponse is UserRootProtected.
+func (s CreateUserPasskeyRegistrationErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedCreateUserPasskeyRegistrationErrorResponse
 }
 
 // SetAttAlreadyHandedOff sets CreateUserPasskeyRegistrationErrorResponse to AttAlreadyHandedOff.
@@ -31950,6 +31985,27 @@ func (s CreateUserPasskeyRegistrationErrorResponse) GetUserPermissionDenied() (v
 func NewUserPermissionDeniedCreateUserPasskeyRegistrationErrorResponse(v UserPermissionDenied) CreateUserPasskeyRegistrationErrorResponse {
 	var s CreateUserPasskeyRegistrationErrorResponse
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets CreateUserPasskeyRegistrationErrorResponse to UserRootProtected.
+func (s *CreateUserPasskeyRegistrationErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedCreateUserPasskeyRegistrationErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if CreateUserPasskeyRegistrationErrorResponse is UserRootProtected.
+func (s CreateUserPasskeyRegistrationErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedCreateUserPasskeyRegistrationErrorResponse returns new CreateUserPasskeyRegistrationErrorResponse from UserRootProtected.
+func NewUserRootProtectedCreateUserPasskeyRegistrationErrorResponse(v UserRootProtected) CreateUserPasskeyRegistrationErrorResponse {
+	var s CreateUserPasskeyRegistrationErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -33616,6 +33672,7 @@ type DeleteUserErrorResponse struct {
 	Unavailable           Unavailable
 	UserNotFound          UserNotFound
 	UserPermissionDenied  UserPermissionDenied
+	UserRootProtected     UserRootProtected
 }
 
 // DeleteUserErrorResponseType is oneOf type of DeleteUserErrorResponse.
@@ -33634,6 +33691,7 @@ const (
 	UnavailableDeleteUserErrorResponse           DeleteUserErrorResponseType = "unavailable"
 	UserNotFoundDeleteUserErrorResponse          DeleteUserErrorResponseType = "user.not_found"
 	UserPermissionDeniedDeleteUserErrorResponse  DeleteUserErrorResponseType = "user.permission_denied"
+	UserRootProtectedDeleteUserErrorResponse     DeleteUserErrorResponseType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether DeleteUserErrorResponse is AuthCsrfInvalid.
@@ -33687,6 +33745,11 @@ func (s DeleteUserErrorResponse) IsUserNotFound() bool {
 // IsUserPermissionDenied reports whether DeleteUserErrorResponse is UserPermissionDenied.
 func (s DeleteUserErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedDeleteUserErrorResponse
+}
+
+// IsUserRootProtected reports whether DeleteUserErrorResponse is UserRootProtected.
+func (s DeleteUserErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedDeleteUserErrorResponse
 }
 
 // SetAuthCsrfInvalid sets DeleteUserErrorResponse to AuthCsrfInvalid.
@@ -33917,6 +33980,27 @@ func (s DeleteUserErrorResponse) GetUserPermissionDenied() (v UserPermissionDeni
 func NewUserPermissionDeniedDeleteUserErrorResponse(v UserPermissionDenied) DeleteUserErrorResponse {
 	var s DeleteUserErrorResponse
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets DeleteUserErrorResponse to UserRootProtected.
+func (s *DeleteUserErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedDeleteUserErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if DeleteUserErrorResponse is UserRootProtected.
+func (s DeleteUserErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedDeleteUserErrorResponse returns new DeleteUserErrorResponse from UserRootProtected.
+func NewUserRootProtectedDeleteUserErrorResponse(v UserRootProtected) DeleteUserErrorResponse {
+	var s DeleteUserErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -97579,6 +97663,52 @@ func (o OptUserRef) Or(d UserRef) UserRef {
 	return d
 }
 
+// NewOptUserRootProtectedDetails returns new OptUserRootProtectedDetails with value set to v.
+func NewOptUserRootProtectedDetails(v UserRootProtectedDetails) OptUserRootProtectedDetails {
+	return OptUserRootProtectedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserRootProtectedDetails is optional UserRootProtectedDetails.
+type OptUserRootProtectedDetails struct {
+	Value UserRootProtectedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserRootProtectedDetails was set.
+func (o OptUserRootProtectedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserRootProtectedDetails) Reset() {
+	var v UserRootProtectedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserRootProtectedDetails) SetTo(v UserRootProtectedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserRootProtectedDetails) Get() (v UserRootProtectedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserRootProtectedDetails) Or(d UserRootProtectedDetails) UserRootProtectedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUserSchemaProperties returns new OptUserSchemaProperties with value set to v.
 func NewOptUserSchemaProperties(v UserSchemaProperties) OptUserSchemaProperties {
 	return OptUserSchemaProperties{
@@ -119551,6 +119681,7 @@ type RevokeUserConsentsErrorResponse struct {
 	UserInvalid          UserInvalid
 	UserNotFound         UserNotFound
 	UserPermissionDenied UserPermissionDenied
+	UserRootProtected    UserRootProtected
 }
 
 // RevokeUserConsentsErrorResponseType is oneOf type of RevokeUserConsentsErrorResponse.
@@ -119567,6 +119698,7 @@ const (
 	UserInvalidRevokeUserConsentsErrorResponse          RevokeUserConsentsErrorResponseType = "user.invalid"
 	UserNotFoundRevokeUserConsentsErrorResponse         RevokeUserConsentsErrorResponseType = "user.not_found"
 	UserPermissionDeniedRevokeUserConsentsErrorResponse RevokeUserConsentsErrorResponseType = "user.permission_denied"
+	UserRootProtectedRevokeUserConsentsErrorResponse    RevokeUserConsentsErrorResponseType = "user.root_protected"
 )
 
 // IsAuthUnauthorized reports whether RevokeUserConsentsErrorResponse is AuthUnauthorized.
@@ -119612,6 +119744,11 @@ func (s RevokeUserConsentsErrorResponse) IsUserNotFound() bool {
 // IsUserPermissionDenied reports whether RevokeUserConsentsErrorResponse is UserPermissionDenied.
 func (s RevokeUserConsentsErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedRevokeUserConsentsErrorResponse
+}
+
+// IsUserRootProtected reports whether RevokeUserConsentsErrorResponse is UserRootProtected.
+func (s RevokeUserConsentsErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedRevokeUserConsentsErrorResponse
 }
 
 // SetAuthUnauthorized sets RevokeUserConsentsErrorResponse to AuthUnauthorized.
@@ -119800,6 +119937,27 @@ func (s RevokeUserConsentsErrorResponse) GetUserPermissionDenied() (v UserPermis
 func NewUserPermissionDeniedRevokeUserConsentsErrorResponse(v UserPermissionDenied) RevokeUserConsentsErrorResponse {
 	var s RevokeUserConsentsErrorResponse
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets RevokeUserConsentsErrorResponse to UserRootProtected.
+func (s *RevokeUserConsentsErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedRevokeUserConsentsErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if RevokeUserConsentsErrorResponse is UserRootProtected.
+func (s RevokeUserConsentsErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedRevokeUserConsentsErrorResponse returns new RevokeUserConsentsErrorResponse from UserRootProtected.
+func NewUserRootProtectedRevokeUserConsentsErrorResponse(v UserRootProtected) RevokeUserConsentsErrorResponse {
+	var s RevokeUserConsentsErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -125770,6 +125928,7 @@ type SetUserPasswordErrorResponse struct {
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
 	UserPermissionDenied        UserPermissionDenied
+	UserRootProtected           UserRootProtected
 }
 
 // SetUserPasswordErrorResponseType is oneOf type of SetUserPasswordErrorResponse.
@@ -125799,6 +125958,7 @@ const (
 	UserPasswordPolicyViolationSetUserPasswordErrorResponse SetUserPasswordErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongSetUserPasswordErrorResponse         SetUserPasswordErrorResponseType = "user.password_too_long"
 	UserPermissionDeniedSetUserPasswordErrorResponse        SetUserPasswordErrorResponseType = "user.permission_denied"
+	UserRootProtectedSetUserPasswordErrorResponse           SetUserPasswordErrorResponseType = "user.root_protected"
 )
 
 // IsAuthScopeInsufficient reports whether SetUserPasswordErrorResponse is AuthScopeInsufficient.
@@ -125909,6 +126069,11 @@ func (s SetUserPasswordErrorResponse) IsUserPasswordTooLong() bool {
 // IsUserPermissionDenied reports whether SetUserPasswordErrorResponse is UserPermissionDenied.
 func (s SetUserPasswordErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedSetUserPasswordErrorResponse
+}
+
+// IsUserRootProtected reports whether SetUserPasswordErrorResponse is UserRootProtected.
+func (s SetUserPasswordErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedSetUserPasswordErrorResponse
 }
 
 // SetAuthScopeInsufficient sets SetUserPasswordErrorResponse to AuthScopeInsufficient.
@@ -126370,6 +126535,27 @@ func (s SetUserPasswordErrorResponse) GetUserPermissionDenied() (v UserPermissio
 func NewUserPermissionDeniedSetUserPasswordErrorResponse(v UserPermissionDenied) SetUserPasswordErrorResponse {
 	var s SetUserPasswordErrorResponse
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets SetUserPasswordErrorResponse to UserRootProtected.
+func (s *SetUserPasswordErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedSetUserPasswordErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if SetUserPasswordErrorResponse is UserRootProtected.
+func (s SetUserPasswordErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedSetUserPasswordErrorResponse returns new SetUserPasswordErrorResponse from UserRootProtected.
+func NewUserRootProtectedSetUserPasswordErrorResponse(v UserRootProtected) SetUserPasswordErrorResponse {
+	var s SetUserPasswordErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -127384,6 +127570,7 @@ type SubmitFlowStepErrorResponse struct {
 	UserPasswordHashingBusy     UserPasswordHashingBusy
 	UserPasswordPolicyViolation UserPasswordPolicyViolation
 	UserPasswordTooLong         UserPasswordTooLong
+	UserRootProtected           UserRootProtected
 }
 
 // SubmitFlowStepErrorResponseType is oneOf type of SubmitFlowStepErrorResponse.
@@ -127444,6 +127631,7 @@ const (
 	UserPasswordHashingBusySubmitFlowStepErrorResponse     SubmitFlowStepErrorResponseType = "user.password_hashing_busy"
 	UserPasswordPolicyViolationSubmitFlowStepErrorResponse SubmitFlowStepErrorResponseType = "user.password_policy_violation"
 	UserPasswordTooLongSubmitFlowStepErrorResponse         SubmitFlowStepErrorResponseType = "user.password_too_long"
+	UserRootProtectedSubmitFlowStepErrorResponse           SubmitFlowStepErrorResponseType = "user.root_protected"
 )
 
 // IsAppClientNotFound reports whether SubmitFlowStepErrorResponse is AppClientNotFound.
@@ -127709,6 +127897,11 @@ func (s SubmitFlowStepErrorResponse) IsUserPasswordPolicyViolation() bool {
 // IsUserPasswordTooLong reports whether SubmitFlowStepErrorResponse is UserPasswordTooLong.
 func (s SubmitFlowStepErrorResponse) IsUserPasswordTooLong() bool {
 	return s.Type == UserPasswordTooLongSubmitFlowStepErrorResponse
+}
+
+// IsUserRootProtected reports whether SubmitFlowStepErrorResponse is UserRootProtected.
+func (s SubmitFlowStepErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedSubmitFlowStepErrorResponse
 }
 
 // SetAppClientNotFound sets SubmitFlowStepErrorResponse to AppClientNotFound.
@@ -128821,6 +129014,27 @@ func (s SubmitFlowStepErrorResponse) GetUserPasswordTooLong() (v UserPasswordToo
 func NewUserPasswordTooLongSubmitFlowStepErrorResponse(v UserPasswordTooLong) SubmitFlowStepErrorResponse {
 	var s SubmitFlowStepErrorResponse
 	s.SetUserPasswordTooLong(v)
+	return s
+}
+
+// SetUserRootProtected sets SubmitFlowStepErrorResponse to UserRootProtected.
+func (s *SubmitFlowStepErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedSubmitFlowStepErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if SubmitFlowStepErrorResponse is UserRootProtected.
+func (s SubmitFlowStepErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedSubmitFlowStepErrorResponse returns new SubmitFlowStepErrorResponse from UserRootProtected.
+func NewUserRootProtectedSubmitFlowStepErrorResponse(v UserRootProtected) SubmitFlowStepErrorResponse {
+	var s SubmitFlowStepErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -132119,6 +132333,7 @@ type UpdateMyUserErrorResponse struct {
 	UserConflict          UserConflict
 	UserInvalid           UserInvalid
 	UserNotFound          UserNotFound
+	UserRootProtected     UserRootProtected
 }
 
 // UpdateMyUserErrorResponseType is oneOf type of UpdateMyUserErrorResponse.
@@ -132139,6 +132354,7 @@ const (
 	UserConflictUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "user.conflict"
 	UserInvalidUpdateMyUserErrorResponse           UpdateMyUserErrorResponseType = "user.invalid"
 	UserNotFoundUpdateMyUserErrorResponse          UpdateMyUserErrorResponseType = "user.not_found"
+	UserRootProtectedUpdateMyUserErrorResponse     UpdateMyUserErrorResponseType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateMyUserErrorResponse is AuthCsrfInvalid.
@@ -132204,6 +132420,11 @@ func (s UpdateMyUserErrorResponse) IsUserInvalid() bool {
 // IsUserNotFound reports whether UpdateMyUserErrorResponse is UserNotFound.
 func (s UpdateMyUserErrorResponse) IsUserNotFound() bool {
 	return s.Type == UserNotFoundUpdateMyUserErrorResponse
+}
+
+// IsUserRootProtected reports whether UpdateMyUserErrorResponse is UserRootProtected.
+func (s UpdateMyUserErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedUpdateMyUserErrorResponse
 }
 
 // SetAuthCsrfInvalid sets UpdateMyUserErrorResponse to AuthCsrfInvalid.
@@ -132476,6 +132697,27 @@ func (s UpdateMyUserErrorResponse) GetUserNotFound() (v UserNotFound, ok bool) {
 func NewUserNotFoundUpdateMyUserErrorResponse(v UserNotFound) UpdateMyUserErrorResponse {
 	var s UpdateMyUserErrorResponse
 	s.SetUserNotFound(v)
+	return s
+}
+
+// SetUserRootProtected sets UpdateMyUserErrorResponse to UserRootProtected.
+func (s *UpdateMyUserErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedUpdateMyUserErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if UpdateMyUserErrorResponse is UserRootProtected.
+func (s UpdateMyUserErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedUpdateMyUserErrorResponse returns new UpdateMyUserErrorResponse from UserRootProtected.
+func NewUserRootProtectedUpdateMyUserErrorResponse(v UserRootProtected) UpdateMyUserErrorResponse {
+	var s UpdateMyUserErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -133396,6 +133638,7 @@ type UpdateUserErrorResponse struct {
 	UserInvalid           UserInvalid
 	UserNotFound          UserNotFound
 	UserPermissionDenied  UserPermissionDenied
+	UserRootProtected     UserRootProtected
 }
 
 // UpdateUserErrorResponseType is oneOf type of UpdateUserErrorResponse.
@@ -133416,6 +133659,7 @@ const (
 	UserInvalidUpdateUserErrorResponse           UpdateUserErrorResponseType = "user.invalid"
 	UserNotFoundUpdateUserErrorResponse          UpdateUserErrorResponseType = "user.not_found"
 	UserPermissionDeniedUpdateUserErrorResponse  UpdateUserErrorResponseType = "user.permission_denied"
+	UserRootProtectedUpdateUserErrorResponse     UpdateUserErrorResponseType = "user.root_protected"
 )
 
 // IsAuthCsrfInvalid reports whether UpdateUserErrorResponse is AuthCsrfInvalid.
@@ -133479,6 +133723,11 @@ func (s UpdateUserErrorResponse) IsUserNotFound() bool {
 // IsUserPermissionDenied reports whether UpdateUserErrorResponse is UserPermissionDenied.
 func (s UpdateUserErrorResponse) IsUserPermissionDenied() bool {
 	return s.Type == UserPermissionDeniedUpdateUserErrorResponse
+}
+
+// IsUserRootProtected reports whether UpdateUserErrorResponse is UserRootProtected.
+func (s UpdateUserErrorResponse) IsUserRootProtected() bool {
+	return s.Type == UserRootProtectedUpdateUserErrorResponse
 }
 
 // SetAuthCsrfInvalid sets UpdateUserErrorResponse to AuthCsrfInvalid.
@@ -133751,6 +134000,27 @@ func (s UpdateUserErrorResponse) GetUserPermissionDenied() (v UserPermissionDeni
 func NewUserPermissionDeniedUpdateUserErrorResponse(v UserPermissionDenied) UpdateUserErrorResponse {
 	var s UpdateUserErrorResponse
 	s.SetUserPermissionDenied(v)
+	return s
+}
+
+// SetUserRootProtected sets UpdateUserErrorResponse to UserRootProtected.
+func (s *UpdateUserErrorResponse) SetUserRootProtected(v UserRootProtected) {
+	s.Type = UserRootProtectedUpdateUserErrorResponse
+	s.UserRootProtected = v
+}
+
+// GetUserRootProtected returns UserRootProtected and true boolean if UpdateUserErrorResponse is UserRootProtected.
+func (s UpdateUserErrorResponse) GetUserRootProtected() (v UserRootProtected, ok bool) {
+	if !s.IsUserRootProtected() {
+		return v, false
+	}
+	return s.UserRootProtected, true
+}
+
+// NewUserRootProtectedUpdateUserErrorResponse returns new UpdateUserErrorResponse from UserRootProtected.
+func NewUserRootProtectedUpdateUserErrorResponse(v UserRootProtected) UpdateUserErrorResponse {
+	var s UpdateUserErrorResponse
+	s.SetUserRootProtected(v)
 	return s
 }
 
@@ -137473,6 +137743,59 @@ func (s *UserRef) SetIdentifierProperty(val OptString) {
 // SetDisplay sets the value of Display.
 func (s *UserRef) SetDisplay(val OptString) {
 	s.Display = val
+}
+
+// Merged schema.
+// Ref: #
+type UserRootProtected struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserRootProtectedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserRootProtected) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserRootProtected) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserRootProtected) GetDetails() OptUserRootProtectedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserRootProtected) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserRootProtected) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserRootProtected) SetDetails(val OptUserRootProtectedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserRootProtectedDetails map[string]jx.Raw
+
+func (s *UserRootProtectedDetails) init() UserRootProtectedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // The meta-schema that a user schema document is validated against. A user schema is the JSON Schema

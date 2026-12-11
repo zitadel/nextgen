@@ -591,8 +591,8 @@ type serving struct {
 	database string
 	// admin is the bootstrap admin document, nil when none is configured.
 	admin []byte
-	// adminID is the user id admin names, the deployment's platform operator
-	// unless NEXTGEN_PLATFORM_OPERATORS says otherwise (ADR 075).
+	// adminID is the user id admin names, the deployment's root account
+	// unless NEXTGEN_PLATFORM_ROOT_USER_ID says otherwise (ADR 098).
 	adminID string
 	// cronSecret is what the cron job that runs the audit event purge sends
 	// as its bearer token. Empty in a local run, which keeps the server's own
@@ -771,9 +771,9 @@ func render() (*rendered, error) {
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
-		// The bootstrap admin administers every project (ADR 075), unless
-		// the deployment names its platform operators itself.
-		"NEXTGEN_PLATFORM_OPERATORS": s.adminID,
+		// The bootstrap admin is the root account: the last-resort platform
+		// admin, which configuration alone manages (ADR 098 §2).
+		"NEXTGEN_PLATFORM_ROOT_USER_ID": s.adminID,
 		// A function runs only while it serves a request, so a request
 		// waits for its audit event to be written: a flush after the
 		// response may run minutes later, or never.
