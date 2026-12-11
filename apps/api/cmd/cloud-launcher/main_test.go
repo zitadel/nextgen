@@ -171,6 +171,8 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"VERCEL_PROJECT_PRODUCTION_URL",
 		"VERCEL_REGION",
 		"VERCEL_URL",
+		"WEBHOOK_WAKE_SECRET",
+		"WEBHOOK_WAKE_URL",
 	} {
 		// Unset, not empty: an empty NEXTGEN_INSTRUMENTATION_METRIC_DROP is
 		// an operator's choice. t.Setenv restores the value afterwards.
@@ -372,6 +374,121 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 	assert.Equal(t, secret, config.Events.Retention.TriggerSecret)
 	assert.Equal(t, secret, config.Jobs.TriggerSecret)
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
+}
+
+// webhookConfig reads events.webhooks from the config file prepareServer
+// wrote, as the server will.
+func webhookConfig(t *testing.T, dataDir string) audit.WebhookConfig {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dataDir, "nextgen.yaml"))
+	require.NoError(t, err)
+	var config struct {
+		Events struct {
+			Webhooks struct {
+				TriggerSecret string `yaml:"trigger_secret"`
+				Wake          struct {
+					URL    string `yaml:"url"`
+					Secret string `yaml:"secret"`
+				} `yaml:"wake"`
+			} `yaml:"webhooks"`
+		} `yaml:"events"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &config))
+	return audit.WebhookConfig{
+		TriggerSecret: config.Events.Webhooks.TriggerSecret,
+		Wake:          audit.WebhookWakeConfig{URL: config.Events.Webhooks.Wake.URL, Secret: config.Events.Webhooks.Wake.Secret},
+	}
+}
+
+const testWakeSecret = "0123456789abcdef-wake"
+
+// The delivery loop cannot run in a function either: the cron job's secret
+// is the webhook trigger's too. Without WEBHOOK_WAKE_SECRET the hourly cron
+// job is all that delivers.
+func TestPrepareServerLeavesWebhookDeliveryToTheTrigger(t *testing.T) {
+	dataDir := t.TempDir()
+	setLauncherEnv(t, dataDir)
+	t.Setenv("VERCEL_ENV", "production")
+	t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "zitadel.example")
+	t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+
+	_, err := prepareServer(nil)
+	require.NoError(t, err)
+
+	webhooks := webhookConfig(t, dataDir)
+	assert.Equal(t, testCronSecret, webhooks.TriggerSecret)
+	assert.Empty(t, webhooks.Wake)
+	require.NoError(t, webhooks.Validate())
+}
+
+// WEBHOOK_WAKE_SECRET turns the wake hook on: the server calls the
+// deployment's own functions, which queue the call to the trigger.
+func TestPrepareServerRendersTheWakeHook(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env     map[string]string
+		wantURL string
+	}{
+		"production calls its domain": {
+			env:     map[string]string{"VERCEL_ENV": "production", "VERCEL_PROJECT_PRODUCTION_URL": "zitadel.example", "VERCEL_URL": "cloud-abc.vercel.app"},
+			wantURL: "https://zitadel.example/cloud/hooks/webhook-wake",
+		},
+		"a preview calls its branch URL": {
+			env:     map[string]string{"VERCEL_ENV": "preview", "VERCEL_GIT_COMMIT_REF": branch, "VERCEL_BRANCH_URL": "cloud-git-feature.vercel.app", "VERCEL_URL": "cloud-abc.vercel.app"},
+			wantURL: "https://cloud-git-feature.vercel.app/cloud/hooks/webhook-wake",
+		},
+		"the operator's URL wins": {
+			env:     map[string]string{"VERCEL_ENV": "production", "VERCEL_PROJECT_PRODUCTION_URL": "zitadel.example", "WEBHOOK_WAKE_URL": "https://functions.example/wake?key=1"},
+			wantURL: "https://functions.example/wake?key=1",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dataDir := t.TempDir()
+			setLauncherEnv(t, dataDir)
+			t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+			t.Setenv("WEBHOOK_WAKE_URL", "")
+			t.Setenv("WEBHOOK_WAKE_SECRET", testWakeSecret)
+			for key, value := range tc.env {
+				t.Setenv(key, value)
+			}
+
+			_, err := prepareServer(nil)
+			require.NoError(t, err)
+
+			webhooks := webhookConfig(t, dataDir)
+			assert.Equal(t, testCronSecret, webhooks.TriggerSecret)
+			assert.Equal(t, audit.WebhookWakeConfig{URL: tc.wantURL, Secret: testWakeSecret}, webhooks.Wake)
+			require.NoError(t, webhooks.Validate(), "what the launcher renders, the server accepts")
+			assert.Empty(t, os.Getenv("WEBHOOK_WAKE_SECRET"), "the secret leaves the environment once it is on disk")
+			assert.Empty(t, os.Getenv("WEBHOOK_WAKE_URL"))
+		})
+	}
+}
+
+func TestPrepareServerRefusesAWakeHookItCannotRender(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env    map[string]string
+		reason string
+	}{
+		"a short secret":       {map[string]string{"WEBHOOK_WAKE_SECRET": "short"}, "WEBHOOK_WAKE_SECRET must be at least 16 printable ASCII characters"},
+		"an http URL":          {map[string]string{"WEBHOOK_WAKE_URL": "http://functions.example/wake"}, "WEBHOOK_WAKE_URL: events.webhooks.wake.url must be an https URL"},
+		"no URL to call":       {map[string]string{"VERCEL_PROJECT_PRODUCTION_URL": "", "VERCEL_URL": ""}, "set WEBHOOK_WAKE_URL"},
+		"a local run, no cron": {map[string]string{"VERCEL_ENV": "", "CRON_SECRET": "", "CLOUD_DATABASE_URL": ""}, "WEBHOOK_WAKE_SECRET needs CRON_SECRET"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setLauncherEnv(t, t.TempDir())
+			t.Setenv("VERCEL_ENV", "production")
+			t.Setenv("VERCEL_PROJECT_PRODUCTION_URL", "zitadel.example")
+			t.Setenv("CLOUD_DATABASE_URL", pooledURL)
+			t.Setenv("WEBHOOK_WAKE_URL", "")
+			t.Setenv("WEBHOOK_WAKE_SECRET", testWakeSecret)
+			for key, value := range tc.env {
+				t.Setenv(key, value)
+			}
+
+			_, err := prepareServer(nil)
+			require.ErrorContains(t, err, tc.reason)
+		})
+	}
 }
 
 func TestPrepareServerServesAPreviewFromItsOwnDatabase(t *testing.T) {
@@ -611,9 +728,11 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 // The cron job is the only caller of the audit event purge in the cloud, so
 // its path is the server's trigger, and nothing routes it anywhere but the
 // server: a redirect would end the run, which a cron job does not follow, and
-// another service would answer 404. The database metrics cron is the cloud
-// functions' own, under their `/cloud/` prefix.
-func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
+// another service would answer 404. The same holds for the hourly round of
+// webhook delivery, which makes up for a wake-up that was lost (ADR 101 §4).
+// The database metrics cron is the cloud functions' own, under their
+// `/cloud/` prefix.
+func TestVercelJSONSchedulesTheServersTriggers(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
 	var config struct {
@@ -632,16 +751,19 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 3)
+	require.Len(t, config.Crons, 4)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
-	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
-	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
-	assert.Equal(t, "/cloud/cron/planetscale-metrics", config.Crons[2].Path)
-	assert.Equal(t, "*/1 * * * *", config.Crons[2].Schedule, "every minute, one point per series")
+	assert.Equal(t, audit.WebhookTriggerPath, config.Crons[1].Path, "no query: the round is every project's")
+	assert.Equal(t, "47 * * * *", config.Crons[1].Schedule, "hourly, away from the purge")
+	assert.Equal(t, jobs.TriggerPath, config.Crons[2].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[2].Schedule, "every minute for sessions.gc")
+	assert.Equal(t, "/cloud/cron/planetscale-metrics", config.Crons[3].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[3].Schedule, "every minute, one point per series")
 
 	for path, want := range map[string]string{
 		audit.RetentionTriggerPath:        "server",
+		audit.WebhookTriggerPath:          "server",
 		jobs.TriggerPath:                  "server",
 		"/cloud/cron/planetscale-metrics": "cloud-functions",
 	} {
@@ -650,8 +772,8 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 		}
 		var service string
 		for _, rewrite := range config.Rewrites {
-			// The cron job calls the cloud's own host, so go.zitadel.com's rule
-			// does not apply; every other rule still does.
+			// The cron job calls the cloud's own host, so go.zitadel.com's
+			// rule does not apply; every other rule still does.
 			if forGoImportHost(rewrite.Has) {
 				continue
 			}
@@ -712,6 +834,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/readyz",
 		securityheaders.ReportPath,
 		audit.RetentionTriggerPath,
+		audit.WebhookTriggerPath,
 		jobs.TriggerPath,
 		mcp.Path,
 		mcp.MetadataPath,
@@ -737,6 +860,8 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 	}
 
 	others := map[string]string{
+		webhookWakePath:                     "cloud-functions",
+		"/queues/webhook-wake":              "website", // the queue's consumer is the queue's alone: no path leads to it
 		"/":                                 "website",
 		"/changelog":                        "website",
 		"/robots.txt":                       "website",
