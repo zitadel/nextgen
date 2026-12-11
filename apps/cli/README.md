@@ -29,6 +29,11 @@ npx @zitadel/cli@latest project create --origin http://localhost:3000 --server l
 npx @zitadel/cli@latest deploy --message "Default configuration"
 ```
 
+If the app's browser code reads Zitadel values, add `--public-prefix` with your
+framework's prefix (`NEXT_PUBLIC_` for Next.js, `NUXT_PUBLIC_` for Nuxt,
+`VITE_` for a Vite app, `PUBLIC_` for Qwik City). `project create` refuses to
+run again in a folder it has linked, so pass it the first time.
+
 `start` runs the `@zitadel/server` npm binary by default and stores runtime data
 under `.zitadel/local/` (SQLite by default). Use `--runtime docker`, `--image`,
 or `ZITADEL_LOCAL_IMAGE` for advanced Docker backend debugging. `start` also

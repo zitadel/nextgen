@@ -73,7 +73,11 @@ The components call `/__nextgen` on the app's own origin, so the Vite dev server
 import { defineConfig, loadEnv } from "vite";
 
 // The Zitadel server .env.local names: `project create` writes ZITADEL_URL.
-const zitadelUrl = new URL(loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL).origin;
+// Only `vite dev` forwards to it, so a build or test run without the env files
+// (CI, a fresh clone, a host) falls back to the local server's address.
+const zitadelUrl = new URL(
+  loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://localhost:8080",
+).origin;
 
 // A plain forward that adds no credential (the browser sends the publishable
 // key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
@@ -199,6 +203,8 @@ It also exports account hooks, which read the signed-in user's own data for an a
 If your app renders on the server, mount the component on the client only, after hydration. Or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings: it writes them as the `project-id` and `proxy-path` attributes. Use those hyphenated names only on a raw `<zitadel-login>` element. A component that starts before its configuration arrives shows an error instead of the flow.
 
 React 19 does not apply an object property such as `project` while hydrating a server-rendered custom element. So on a server-rendered page, pass `projectId` and `proxyPath` as strings instead of a `project` handle.
+
+The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` renders the session component, which shows who is signed in and signs them out.
 
 ## Check that sign-in works
 

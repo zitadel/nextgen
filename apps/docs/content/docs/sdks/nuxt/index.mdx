@@ -65,6 +65,34 @@ In `nuxt dev` the module reads `ZITADEL_URL`, `NUXT_PUBLIC_ZITADEL_PROJECT_ID`, 
 
 The module also loads the web components on the client and provides the business copy overlay as `useNuxtApp().$zitadelBusinessLocales`, so the app does not install or import `@zitadel/components`.
 
+## Add the login, register and profile pages
+
+The module registers the `zitadel-` elements and auto-imports `useZitadelProject()`. Render them inside `<ClientOnly>`, because they mount in the browser. `app/pages/login.vue` (or `pages/login.vue` without an `app/` directory):
+
+```vue
+<script setup lang="ts">
+const project = useZitadelProject();
+</script>
+
+<template>
+  <ClientOnly>
+    <zitadel-login variant="page" :project="project" purpose="login" post-sign-in-url="/profile" />
+  </ClientOnly>
+</template>
+```
+
+`register.vue` is the same file with `purpose="register"`. `profile.vue` renders the signed-in card:
+
+```vue
+<template>
+  <ClientOnly>
+    <zitadel-session variant="page" :project="useZitadelProject()" post-sign-out-url="/login" />
+  </ClientOnly>
+</template>
+```
+
+`app.vue` must render `<NuxtPage />` for these pages to show. `variant="page"` paints a full page; `variant="widget"` embeds the card in a layout you own.
+
 ## What the middleware does on each request
 
 <Steps>

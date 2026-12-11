@@ -221,6 +221,8 @@ Run the app through its npm scripts: `npm run build` runs `scripts/zitadel-proje
 
 If your app renders on the server, mount the component on the client only, after hydration. Or pass `projectId` and `proxyPath` to the `zitadel-auth-login` wrapper as strings: it writes them as the `project-id` and `proxy-path` attributes. Use those hyphenated names only on a raw `<zitadel-login>` element. A component that starts before its configuration arrives shows an error instead of the flow.
 
+The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` renders the session component, which shows who is signed in and signs them out.
+
 ## Check that sign-in works
 
 1. Run `npm start`, which writes `src/app/zitadel-project.ts` first.

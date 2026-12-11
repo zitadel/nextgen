@@ -161,6 +161,8 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyTeams`](/docs/sdks/tanstack-start/hooks/use-my-teams) reads the teams the signed-in user belongs to.
 - [`useMyProjects`](/docs/sdks/tanstack-start/hooks/use-my-projects) reads the projects the signed-in user can act on.
 
+The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` renders the session component, which shows who is signed in and signs them out.
+
 ## Check that sign-in works
 
 1. Run `npm run dev`. `project create` already wrote the URL, the secret and the project ID to `.env.local`.

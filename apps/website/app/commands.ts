@@ -11,8 +11,11 @@ export const appFolder = "myapp";
 export const appPath = `~/${appFolder}`;
 export const folderCommand = `npx create-next-app@latest ${appFolder} --yes && cd ${appFolder}`;
 export const startCommand = "npx @zitadel/cli@latest start";
+// --public-prefix NEXT_PUBLIC_ because the folder is a Next.js app: its
+// browser code reads the project id and publishable key under that prefix,
+// and project create cannot be run again in a linked folder to add them.
 export const projectCreateCommand =
-  "npx @zitadel/cli@latest project create --origin http://localhost:3000 --server local";
+  "npx @zitadel/cli@latest project create --origin http://localhost:3000 --public-prefix NEXT_PUBLIC_ --server local";
 export const firstDeployCommand =
   'npx @zitadel/cli@latest deploy --message "Default configuration"';
 

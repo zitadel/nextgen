@@ -77,6 +77,43 @@ Then set `ZITADEL_ISSUER` in `.env.local` and `.env.development.local` to the ne
 
 Don't change the port in only one of these places. Starting the app with `PORT=3101` or `npm run dev -- --port 3101` leaves `ZITADEL_ISSUER` and the admitted origin on the old port, and sign-in breaks.
 
+## Add the login, register and profile pages
+
+The components mount client-side only, so load them with `next/dynamic` and `ssr: false`, and build the project handle inside the same import. `app/login/page.tsx`:
+
+```tsx
+"use client";
+
+import dynamic from "next/dynamic";
+
+const Login = dynamic(
+  async () => {
+    const { ZitadelLogin, configureZitadel } = await import("@zitadel/sdk-next/components");
+    // Requests go through the "/__nextgen" path that the proxy forwards to Zitadel.
+    const project = configureZitadel({
+      projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? "",
+      proxyPath: "/__nextgen",
+    });
+    return function LoginWidget() {
+      return <ZitadelLogin variant="page" project={project} purpose="login" postSignInUrl="/profile" />;
+    };
+  },
+  { ssr: false },
+);
+
+export default function LoginPage() {
+  return <Login />;
+}
+```
+
+`app/register/page.tsx` is the same file with `purpose="register"`. `app/profile/page.tsx` renders the signed-in card the same way, with `ZitadelSession` in place of `ZitadelLogin`:
+
+```tsx
+<ZitadelSession variant="page" project={project} postSignOutUrl="/login" />
+```
+
+`NEXT_PUBLIC_ZITADEL_PROJECT_ID` is in `.env.local` when you ran `project create` with `--public-prefix NEXT_PUBLIC_`. `variant="page"` paints a full page; `variant="widget"` embeds the card in a layout you own.
+
 ## What the middleware does on each request
 
 <Steps>
