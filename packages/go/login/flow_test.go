@@ -29,6 +29,9 @@ type fakeAPI struct {
 	// noHandoff makes the completing submission a terminal step with nobody
 	// signed in, as "no account" ends.
 	noHandoff bool
+	// notice makes the submission that moves on carry a notice, which only
+	// that response has: a later read of the step does not.
+	notice bool
 	// createStatus, when set, is what POST /flows answers instead of a flow.
 	createStatus int
 	// submitConflict makes a submission answer the 409 that ogen decodes into
@@ -49,6 +52,8 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	mux.HandleFunc("GET /api/v1/flows/{flow_id}", func(w http.ResponseWriter, r *http.Request) {
 		f.requireCookie(w, r)
 		switch f.getStatus {
+		case http.StatusBadRequest:
+			f.errorf(w, f.getStatus, "flow.invalid_action", "the step does not offer that action")
 		case http.StatusUnauthorized:
 			f.errorf(w, f.getStatus, "flow.cookie_expired", "flow cookie has expired")
 		case http.StatusInternalServerError:
@@ -75,6 +80,8 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 				f.step(w, http.StatusOK, noAccountStep)
 			} else if fields["password"] != nil {
 				f.step(w, http.StatusOK, completeStep)
+			} else if f.notice {
+				f.step(w, http.StatusOK, passwordStep+`,"notice":"notice.user_not_found"`)
 			} else {
 				f.step(w, http.StatusOK, passwordStep)
 			}
