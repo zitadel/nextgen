@@ -46,7 +46,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   `app/agent-session.tsx`, on the fan; under both, the MCP clients it works
   with as words); 01 Ask your agent (the session's five asks, each at the
   moment it worked, `app/asks.tsx`); 02 You stay in control (one window
-  of receipts, a row per done state, `app/in-control.tsx`); 03 What Zitadel does
+  of events, a row per done state, `app/in-control.tsx`); 03 What Zitadel does
   (the map of trust, `app/trust-map.tsx`, over a card of keywords per group,
   `app/keyword-index.tsx`); 04 Pricing (`app/pricing.ts`); 05 For your agent
   (the MCP server with its skills, `/llms.txt`, the docs, `/pricing.md`); and a
@@ -64,6 +64,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Say "control", Guardrails and Receipts on the page, never "authority" or
   "governance": Guardrails are the positioning paper's Rules, Receipts its
   Proof (the founder, 2026-12-11).
+- Write for developers, CTOs and heads of product who need customer identity
+  (CIAM): your product's users, its business customers and their agents,
+  never your own workforce (the founder, 2026-12-11). Name the outcome each
+  of them buys, such as a customer's Okta for a head of product.
+- Receipts are the paid proof, so the free records the page shows are
+  events, never receipts.
 - Keep the hero's promise static; let only the agent session cycle, through
   the founder's five asks in his order (`app/session.ts`). It plays only in
   view, holds its ask under the pointer or focus, and its Pause button

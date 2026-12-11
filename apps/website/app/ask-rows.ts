@@ -41,7 +41,7 @@ const ROWS: readonly Ask[] = [
   {
     id: "consent",
     title: "Let your users' agents in",
-    line: "Your users' agents use your API and MCP server, each only with that user's consent.",
+    line: "Your users connect Claude or ChatGPT to your API and MCP server, each with their own consent.",
     keywords: [
       "MCP authorization",
       "OAuth 2.1",
@@ -57,7 +57,7 @@ const ROWS: readonly Ask[] = [
   {
     id: "who-allowed",
     title: "Find out who allowed what",
-    line: "Ask in your chat. The answer comes back as a card with every step that allowed it.",
+    line: "Who let it, what was it allowed, did it stay inside the limit? Ask in your chat, and a card shows every step.",
     keywords: ["Events", "MCP Apps", "Decisions", "FGA", "AuthZ checks"],
     label:
       "A chat: who allowed the support agent's $900 refund for Dana. Dana allowed refunds, the $500 limit asked a person, Priya approved it with a passkey.",
@@ -81,7 +81,7 @@ const ROWS: readonly Ask[] = [
   {
     id: "portal",
     title: "Add your other apps and agents",
-    line: "Your other applications sign in through your project. An agent acts for a person only when that person allowed it.",
+    line: "Your other apps share your users' accounts, and an agent acts for a person only when that person allowed it.",
     keywords: ["OAuth server", "OAuth 2.1", "PKCE", "Agent identity", "Delegation"],
     label:
       "The partner portal, signed in with Shop as Dana; the support agent acts for Dana, for refunds only.",

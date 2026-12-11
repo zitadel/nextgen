@@ -18,7 +18,7 @@ export const ANSWER = `The ${WHAT}`;
 // The front page's description for search engines and shares (layout.tsx):
 // what it does and for which stacks, in the words people search with.
 export const DESCRIPTION =
-  "Open-source auth that you and your agent set up and run: passkeys, SSO, teams and OAuth for Next.js, Nuxt, SvelteKit and more. Self-host it or use our cloud.";
+  "Open-source auth for your users, customers and their agents, run by your agent: passkeys, enterprise SSO, MCP and OAuth for Next.js, Nuxt, SvelteKit and more.";
 
 // The questions about Zitadel Next as a whole, which /llms.txt answers. The
 // first and the open-source answer are the message house's, word for word;

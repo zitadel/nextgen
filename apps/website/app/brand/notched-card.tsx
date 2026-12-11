@@ -80,7 +80,10 @@ function CardLabel({ label }: { label: string }) {
 
   return (
     <div className="relative inline-block p-px" ref={ref}>
-      <div className="pointer-events-none px-4 py-2 font-heading text-sm uppercase leading-5 tracking-[0.08em] opacity-0">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none px-4 py-2 font-heading text-sm uppercase leading-5 tracking-[0.08em] opacity-0"
+      >
         {label}
       </div>
       <svg aria-hidden="true" className="pointer-events-none absolute size-0">

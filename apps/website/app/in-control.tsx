@@ -2,12 +2,13 @@ import { Avatar, Tick } from "./done";
 import { Window } from "./window";
 
 // Section 02: where a person steps in, each caught done (the founder,
-// 2026-12-11), as one tape of receipts down Shop's project, as Fable's
+// 2026-12-11), as one tape of events down Shop's project, as Fable's
 // review asked over four cards: the project claimed, a login change undone,
-// a refund over the limit approved, a delegation taken back. A receipt is
+// a refund over the limit approved, a delegation taken back. A row is
 // when, who did what, what came of it in a heading and one sentence, and
 // the record Zitadel keeps of it: the event's name on the MVP branch, or
-// for the undo the login config's versions. The story is the hero
+// for the undo the login config's versions. Receipts are the paid proof
+// (pricing.ts), so the window says events. The story is the hero
 // session's (session.ts): Shop, Dana, Priya and the support agent.
 
 type Receipt = {
@@ -61,14 +62,14 @@ const RECEIPTS: readonly Receipt[] = [
 ];
 
 /**
- * The receipts in one window, a row each. From a laptop up a row reads
+ * The events in one window, a row each. From a laptop up a row reads
  * across: when, who did what, the heading over its sentence, the record.
  * Below, the avatar stands beside when, the heading, its sentence, and who
  * did what with the record.
  */
 export function InControl() {
   return (
-    <Window title="shop · receipts">
+    <Window title="shop · events">
       <ol className="divide-y divide-window-border">
         {RECEIPTS.map(({ at, title, line, did, who, letter, record }) => (
           <li

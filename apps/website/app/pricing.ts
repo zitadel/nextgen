@@ -4,17 +4,20 @@
 // founder, 2026-12-11). The front page's Pricing section and /pricing.md
 // read it, so a person and their agent read the same. Prices are not
 // published yet; the paper's "no price per user and none per connection" is
-// the founder's word. Parts the MVP leaves for later are `planned`.
+// the founder's word (an SSO connection here, which is what it prices), and
+// so is "basic safety has to be free". Parts the MVP leaves for later are
+// `planned`.
 
 export type PricePoint = { term: string; line: string; planned?: boolean };
 
-export const PRICING_TITLE = "Sign-in is free. Guardrails and receipts are what you pay for.";
+export const PRICING_TITLE =
+  "Sign-in and enterprise SSO are free. You pay for guardrails and receipts.";
 
 export const PRICING_LINE =
-  "The server is open source. Signing in your users, your customers and their agents costs nothing, in our cloud or on your own servers. You pay for the controls you need as you hand agents more to do.";
+  "The server is open source. Signing in your users, your customers and their agents costs nothing, in our cloud or on your own servers, and basic safety is free too. You pay for more control as you hand agents more to do.";
 
 /** The free plan's promise, on a line of its own under the free parts. */
-export const PRICING_PROMISE = "No price per user, and none per connection.";
+export const PRICING_PROMISE = "No price per user, and none per SSO connection.";
 
 export const FREE: readonly PricePoint[] = [
   {
@@ -46,7 +49,7 @@ export const PAID: readonly PricePoint[] = [
   },
   {
     term: "Receipts",
-    line: "Who could do what at any point in time, what was decided and why, ready for an audit.",
+    line: "Who could do what at any point in time, what was decided and why. Ask what an agent could do three months ago, and your audit gets an answer.",
     planned: true,
   },
   {

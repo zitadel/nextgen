@@ -59,7 +59,7 @@ export const SESSION: readonly SessionBeat[] = [
     done: { title: "Dana allowed Claude", note: "Her Shop orders: see and refund" },
   },
   {
-    label: "Investigate",
+    label: "Who allowed it",
     ask: "Who let the support agent refund $900 for Dana?",
     calls: [
       { name: "listEvents", note: "Dana's refund: decision asked, then approved" },
@@ -81,7 +81,7 @@ export const SESSION: readonly SessionBeat[] = [
     done: { title: "Signed in as sam@acme.com", note: "Team Acme, with Acme's Okta" },
   },
   {
-    label: "Add applications",
+    label: "Add apps",
     ask: "Our partner portal and the support agent should sign in through Shop.",
     calls: [
       { name: "applyLoginConfig", note: "applications partner-portal and support-agent" },
@@ -89,6 +89,6 @@ export const SESSION: readonly SessionBeat[] = [
     ],
     result:
       "The partner portal signs people in through Shop. The support agent acts for a user only when that user allowed it.",
-    done: { title: "Signed in with Shop", note: "Partner portal · 4 applications trust Shop" },
+    done: { title: "Signed in with Shop", note: "One account for Shop and its partner portal" },
   },
 ];
