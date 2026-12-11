@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
-  import { zitadelSession } from "../../../lib/hooks/session";
+  import { useSession } from "../../../lib/hooks/session";
 
   let status = $state("not called");
 
   onMount(() => {
-    return zitadelSession().subscribe((snapshot) => {
+    return useSession().subscribe((snapshot) => {
       status = snapshot.status;
     });
   });

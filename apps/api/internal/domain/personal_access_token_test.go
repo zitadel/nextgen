@@ -213,7 +213,7 @@ func TestSignedInRecently(t *testing.T) {
 		{name: "a second past it", factors: []AuthFactor{SetAuthFactorPassword(ago(PersonalAccessTokenSignInWindow + time.Second))}, signedInAt: ago(PersonalAccessTokenSignInWindow + time.Second)},
 		{name: "a fresh identifier does not renew an old password", factors: []AuthFactor{user(now), SetAuthFactorPassword(ago(time.Hour))}, signedInAt: ago(time.Hour)},
 		{name: "the newest credential counts", factors: []AuthFactor{SetAuthFactorPassword(ago(time.Hour)), SetAuthFactorPasskey(ago(time.Minute))}, signedInAt: ago(time.Minute), recent: true},
-		{name: "an identity provider sign-in is a credential", factors: []AuthFactor{&AuthFactorSSO{authFactor: authFactor{LastVerifiedAt: ago(time.Minute)}}}, signedInAt: ago(time.Minute), recent: true},
+		{name: "an identity provider sign-in is a credential", factors: []AuthFactor{&AuthFactorSSO{LastVerifiedAt: ago(time.Minute)}}, signedInAt: ago(time.Minute), recent: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

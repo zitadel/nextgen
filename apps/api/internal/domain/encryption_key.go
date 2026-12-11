@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -174,12 +176,28 @@ const (
 	EncryptionKeyFieldPurpose
 )
 
+// MasterKey wraps the key encryption key (KEK) of every project. It is
+// either an AES-256 key, which wraps with A256KW, or a legacy RSA key, which
+// wraps with RSA-OAEP-256. Both seal the wrapped key with A256GCM.
+//
+// New deployments use AES-256: a symmetric wrap stays secure against a
+// quantum computer, where RSA-OAEP does not (ADR 029, "Post-quantum").
+// RSA keys are still read so that a deployment can rotate from its RSA key
+// to an AES key: the RSA key, configured for decryption only, unwraps what it
+// wrapped until MigrateToLatestMasterKey has re-wrapped everything.
 type MasterKey struct {
 	ID                        string
-	key                       rsa.PrivateKey
+	rsaKey                    *rsa.PrivateKey
+	aesKey                    []byte
 	ShouldBeUsedForEncryption bool
 }
 
+// MasterKeySize is the size in bytes of an AES-256 master key.
+const MasterKeySize = 32
+
+// NewMasterKey returns a legacy RSA master key. An RSA master key is
+// quantum-vulnerable: new deployments use [NewAESMasterKey], and an RSA key
+// remains so a deployment can rotate away from it.
 func NewMasterKey(
 	id string,
 	key rsa.PrivateKey,
@@ -187,17 +205,67 @@ func NewMasterKey(
 ) MasterKey {
 	return MasterKey{
 		ID:                        id,
-		key:                       key,
+		rsaKey:                    &key,
 		ShouldBeUsedForEncryption: shouldBeUsedForEncryption,
 	}
 }
 
-// masterKeyAlgorithm and masterKeyContentEncryption are the JWE algorithms used
-// to wrap keys with a master key. RSA-OAEP-256 fixes the OAEP hash to SHA-256.
+// NewAESMasterKey returns an AES-256 master key. key must be
+// [MasterKeySize] bytes.
+func NewAESMasterKey(
+	id string,
+	key []byte,
+	shouldBeUsedForEncryption bool,
+) (MasterKey, error) {
+	if len(key) != MasterKeySize {
+		return MasterKey{}, ErrRequestInvalid().WithMessage(
+			fmt.Sprintf("an AES master key must be %d bytes, got %d", MasterKeySize, len(key)))
+	}
+	return MasterKey{
+		ID:                        id,
+		aesKey:                    slices.Clone(key),
+		ShouldBeUsedForEncryption: shouldBeUsedForEncryption,
+	}, nil
+}
+
+// masterKeyContentEncryption seals the wrapped key, whichever key wraps it.
+// RSA-OAEP-256 fixes the OAEP hash to SHA-256.
 const (
-	masterKeyAlgorithm         = jose.RSA_OAEP_256
+	masterKeyAlgorithmAES      = jose.A256KW
+	masterKeyAlgorithmRSA      = jose.RSA_OAEP_256
 	masterKeyContentEncryption = jose.A256GCM
 )
+
+// Algorithm is the JWE key management algorithm the key wraps with.
+func (k *MasterKey) Algorithm() jose.KeyAlgorithm {
+	if k.rsaKey != nil {
+		return masterKeyAlgorithmRSA
+	}
+	return masterKeyAlgorithmAES
+}
+
+// QuantumVulnerable reports whether a quantum computer could recover what the
+// key wrapped: true for a legacy RSA key.
+func (k *MasterKey) QuantumVulnerable() bool {
+	return k.rsaKey != nil
+}
+
+// encryptionKey is what the JWE encrypter wraps with: the AES key, or the RSA
+// key's public half.
+func (k *MasterKey) encryptionKey() any {
+	if k.rsaKey != nil {
+		return &k.rsaKey.PublicKey
+	}
+	return k.aesKey
+}
+
+// decryptionKey is what the JWE decrypter unwraps with.
+func (k *MasterKey) decryptionKey() any {
+	if k.rsaKey != nil {
+		return k.rsaKey
+	}
+	return k.aesKey
+}
 
 // Encrypt wraps decrypted with the master key and returns a JWE compact
 // serialization. The JWE protected header carries the master key's ID as "kid"
@@ -206,8 +274,8 @@ func (k *MasterKey) Encrypt(decrypted string) (string, error) {
 	encrypter, err := jose.NewEncrypter(
 		masterKeyContentEncryption,
 		jose.Recipient{
-			Algorithm: masterKeyAlgorithm,
-			Key:       &k.key.PublicKey,
+			Algorithm: k.Algorithm(),
+			Key:       k.encryptionKey(),
 			KeyID:     k.ID,
 		},
 		nil,
@@ -228,17 +296,20 @@ func (k *MasterKey) Encrypt(decrypted string) (string, error) {
 	return serialized, nil
 }
 
+// Decrypt unwraps a JWE this key wrapped. It accepts only the algorithm of its
+// own key type, so a value wrapped with another algorithm under the same kid
+// is refused rather than tried.
 func (k *MasterKey) Decrypt(encrypted string) (string, error) {
 	jwe, err := jose.ParseEncrypted(
 		encrypted,
-		[]jose.KeyAlgorithm{masterKeyAlgorithm},
+		[]jose.KeyAlgorithm{k.Algorithm()},
 		[]jose.ContentEncryption{masterKeyContentEncryption},
 	)
 	if err != nil {
 		return "", ErrDecryptionFailed(err)
 	}
 
-	decrypted, err := jwe.Decrypt(&k.key)
+	decrypted, err := jwe.Decrypt(k.decryptionKey())
 	if err != nil {
 		return "", ErrDecryptionFailed(err)
 	}

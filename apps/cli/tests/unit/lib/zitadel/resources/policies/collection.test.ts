@@ -20,7 +20,7 @@ const POLICY_PATH = `${CONFIG_DIRECTORIES.policies}/${PASSWORD_POLICY_FILE}`;
 const TEST_PATH = `${CONFIG_DIRECTORIES.policies}/${PASSWORD_POLICY_TEST_FILE}`;
 
 /**
- * An operation no policy file in these tests is for.
+ * A policy name no policy file in these tests has.
  */
 const UNKNOWN = "auth.unknown";
 
@@ -46,8 +46,8 @@ describe("Policies.signup", () => {
   it("is the policy at the sign-up policy's file", () => {
     const config = aConfig({
       policies: {
-        [Policy.fileName(SignupPolicy.OPERATION)]: {
-          operation: SignupPolicy.OPERATION,
+        [Policy.fileName(SignupPolicy.NAME)]: {
+          policy: SignupPolicy.NAME,
           config: { challenge: "zitadel_pow" },
         },
       },
@@ -82,7 +82,7 @@ describe("Policies.selectPolicies", () => {
     expect(issues).toEqual([]);
     expect(
       documents.map((policy) => {
-        return [policy.path, policy.operation, policy.config];
+        return [policy.path, policy.name, policy.config];
       }),
     ).toEqual([[POLICY_PATH, PASSWORD_POLICY, { min_length: 12 }]]);
   });
@@ -112,21 +112,21 @@ describe("Policies.selectPolicies", () => {
     ).toEqual([`${CONFIG_DIRECTORIES.policies}/B.json`, `${CONFIG_DIRECTORIES.policies}/a.json`]);
   });
 
-  it("reports a policy file not named after its operation", () => {
-    const config = aConfig({ policies: { "password.json": aPasswordPolicy({}) } });
+  it("reports a policy file not named after its policy", () => {
+    const config = aConfig({ policies: { "passwords.json": aPasswordPolicy({}) } });
 
     const { issues } = config.policies.selectPolicies();
 
     expect(issues).toEqual([
-      `${CONFIG_DIRECTORIES.policies}/password.json: holds the ${PASSWORD_POLICY} policy, so it must be named ${PASSWORD_POLICY_FILE}`,
+      `${CONFIG_DIRECTORIES.policies}/passwords.json: holds the ${PASSWORD_POLICY} policy, so it must be named ${PASSWORD_POLICY_FILE}`,
     ]);
   });
 
-  it("never reads another operation's policy file when one is asked for", () => {
+  it("never reads another policy's file when one is asked for", () => {
     const config = aConfig({
       policies: {
         [PASSWORD_POLICY_FILE]: aPasswordPolicy(),
-        "scratch.json": { operation: UNKNOWN, config: { nope: true } },
+        "scratch.json": { policy: UNKNOWN, config: { nope: true } },
       },
     });
 
@@ -135,12 +135,12 @@ describe("Policies.selectPolicies", () => {
     expect(issues).toEqual([]);
     expect(
       documents.map((policy) => {
-        return policy.operation;
+        return policy.name;
       }),
     ).toEqual([PASSWORD_POLICY]);
   });
 
-  it("holds nothing for an operation without a policy file", () => {
+  it("holds nothing for a policy without a file", () => {
     const config = aConfig();
 
     const policies = config.policies.selectPolicies([PASSWORD_POLICY]);
@@ -163,12 +163,12 @@ describe("Policies.selectTests", () => {
     expect(issues).toEqual([]);
     expect(
       documents.map((test) => {
-        return [test.path, test.operation, test.cases];
+        return [test.path, test.name, test.cases];
       }),
     ).toEqual([[TEST_PATH, PASSWORD_POLICY, [TOO_SHORT_CASE]]]);
   });
 
-  it("names an operation asked for that has no test file", () => {
+  it("names a policy asked for that has no test file", () => {
     const config = aConfig({ policies: { [PASSWORD_POLICY_TEST_FILE]: aPolicyTest() } });
 
     const { documents, issues } = config.policies.selectTests([UNKNOWN]);
@@ -177,7 +177,7 @@ describe("Policies.selectTests", () => {
     expect(issues).toEqual([`${CONFIG_DIRECTORIES.policies}/${UNKNOWN}.test.json does not exist`]);
   });
 
-  it("never reads another operation's test file when one is asked for", () => {
+  it("never reads another policy's test file when one is asked for", () => {
     const config = aConfig({
       policies: {
         [PASSWORD_POLICY_TEST_FILE]: aPolicyTest(),
@@ -190,19 +190,19 @@ describe("Policies.selectTests", () => {
     expect(issues).toEqual([]);
     expect(
       documents.map((test) => {
-        return test.operation;
+        return test.name;
       }),
     ).toEqual([PASSWORD_POLICY]);
   });
 
-  it("names a test file not named after its operation", () => {
-    const config = aConfig({ policies: { "password.test.json": aPolicyTest() } });
+  it("names a test file not named after its policy", () => {
+    const config = aConfig({ policies: { "passwords.test.json": aPolicyTest() } });
 
     const { documents, issues } = config.policies.selectTests();
 
     expect(documents).toEqual([]);
     expect(issues).toEqual([
-      `${CONFIG_DIRECTORIES.policies}/password.test.json: tests the ${PASSWORD_POLICY} policy, so it must be named ${PASSWORD_POLICY_TEST_FILE}`,
+      `${CONFIG_DIRECTORIES.policies}/passwords.test.json: tests the ${PASSWORD_POLICY} policy, so it must be named ${PASSWORD_POLICY_TEST_FILE}`,
     ]);
   });
 

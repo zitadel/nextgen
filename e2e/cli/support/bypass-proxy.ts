@@ -18,7 +18,7 @@ import { join } from "node:path";
  * - A tunnel to the deployment's host is answered by the proxy itself, with a
  *   certificate minted for that name for this run: each request is forwarded
  *   to the deployment with `x-vercel-protection-bypass` added.
- * - A tunnel to any other host (the npm registry `setup` scaffolds from) is
+ * - A tunnel to any other host (the npm registry, say) is
  *   passed through untouched.
  * - A request that is not a tunnel is refused: the CLI speaks https only.
  *

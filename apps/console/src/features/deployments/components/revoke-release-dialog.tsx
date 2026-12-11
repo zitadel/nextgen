@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CONFIRM_TITLE } from "@/components/confirm-dialog";
 import { FormError } from "@/components/form-error";
 import {
   DIALOG_CONTENT,
   DIALOG_FOOTER,
   DIALOG_HEADER,
-  DIALOG_TITLE,
   NoticeDialog,
 } from "@/components/notice-dialog";
 import {
@@ -135,7 +135,7 @@ function RevokeForm({
   return (
     <form onSubmit={submit}>
       <AlertDialogHeader className={DIALOG_HEADER}>
-        <AlertDialogTitle className={DIALOG_TITLE}>Revoke</AlertDialogTitle>
+        <AlertDialogTitle className={CONFIRM_TITLE}>Revoke release?</AlertDialogTitle>
         <AlertDialogDescription>
           This release will no longer be available for use after revocation.
         </AlertDialogDescription>

@@ -25,7 +25,7 @@ FROM user_totp`
 type userTOTPStatements struct{ statement }
 
 func newUserTOTPStatements(client queryExecutor) userTOTPStatements {
-	return userTOTPStatements{statement: statement{client: client}}
+	return userTOTPStatements{client: client}
 }
 
 // CreateUserTOTP implements [service.UserTOTPStatements].

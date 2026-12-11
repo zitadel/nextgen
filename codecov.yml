@@ -1,0 +1,30 @@
+# Codecov (https://docs.codecov.com/docs/codecov-yaml). CI uploads each tested
+# package's report as a flag of its own, and `--affected` leaves the packages a
+# change does not reach untested, so their flags carry forward from the last
+# upload. The uploads come one by one, so the notification (the statuses and
+# the pull request comment) waits for the explicit trigger after the last one.
+# Both statuses are informational: coverage is reported, never required.
+codecov:
+  notify:
+    manual_trigger: true
+flag_management:
+  default_rules:
+    carryforward: true
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+# Generated code, which no test targets: it would only dilute the numbers. The
+# Go entries are those of GENERATED_GLOBS (scripts/generated-outputs.mjs) that
+# compile into coverage; keep them in step with it.
+ignore:
+  - apps/api/internal/api/generated
+  - apps/api/internal/**/*_enumer.go
+  - apps/api/internal/**/*.mock.go
+  - packages/api/src/generated
+  - packages/design-tokens/src/generated
+  - apps/console/src/routeTree.gen.ts

@@ -16,6 +16,7 @@ export interface BaseTest {
   coverage: {
     provider: "v8";
     reportsDirectory: string;
+    reporter: ["text-summary", ["lcovonly", { projectRoot: string }]];
     include: string[];
   };
 }

@@ -37,7 +37,7 @@ function watch<S>(store: { subscribe: (run: (value: S) => void) => () => void })
 }
 
 async function mount(): Promise<View> {
-  const store = bindResource("useThing", sessionStore());
+  const store = bindResource("useThing", "session");
   const watched = watch(store);
   const latest = (): NonNullable<ReturnType<typeof watched.latest>> => {
     const value = watched.latest();
@@ -109,7 +109,7 @@ describe("bindResource()", () => {
   it("shares a refresh with a component that mounts after another left", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const store = bindResource("useThing", sessionStore());
+    const store = bindResource("useThing", "session");
     const first = store.subscribe(() => {});
     first();
 
@@ -129,8 +129,8 @@ describe("bindResource()", () => {
   it("shares a refresh with a component that stays after another leaves", async () => {
     applySession(null);
     await sessionStore().refresh();
-    const holder = watch(bindResource("useThing", sessionStore()));
-    const late = watch(bindResource("useThing", sessionStore()));
+    const holder = watch(bindResource("useThing", "session"));
+    const late = watch(bindResource("useThing", "session"));
     holder.unsubscribe();
     await vi.waitFor(() => {
       expect(late.latest()?.status).toBe("unauthenticated");
@@ -150,7 +150,7 @@ describe("bindResource()", () => {
     const unwarm = warm.subscribe(() => {});
     await warm.refresh();
 
-    const value = get(bindResource("useThing", sessionStore()));
+    const value = get(bindResource("useThing", "session"));
     unwarm();
 
     expect(value.status).toBe("authenticated");
@@ -163,7 +163,7 @@ describe("bindResource()", () => {
     await warm.refresh();
     const seen: string[] = [];
 
-    const stop = bindResource("useThing", sessionStore()).subscribe((value) => {
+    const stop = bindResource("useThing", "session").subscribe((value) => {
       seen.push(value.status);
     });
     await warm.settled();

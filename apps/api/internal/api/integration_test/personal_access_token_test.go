@@ -384,7 +384,7 @@ func expiredPAT(t *testing.T, userID string) string {
 	}
 	require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateToken(t.Context(), record))
 	t.Cleanup(func() {
-		_ = harness.EnsureServiceDB(t).Statements().DeleteTokenByID(context.Background(), platform.ID, record.TokenID)
+		_, _ = harness.EnsureServiceDB(t).Statements().DeleteTokenByID(context.Background(), platform.ID, record.TokenID)
 	})
 	return domain.PersonalAccessTokenString(record.TokenID, secret)
 }

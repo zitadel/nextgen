@@ -80,13 +80,13 @@ When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zita
 
 ## Reading the session in your own UI
 
-`zitadelSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```svelte
 <script lang="ts">
-  import { zitadelSession } from '@zitadel/sdk-svelte';
+  import { useSession } from '@zitadel/sdk-svelte';
 
-  const session = zitadelSession();
+  const session = useSession();
 </script>
 
 {#if $session.status === 'loading'}
@@ -120,13 +120,13 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 
 ## Reading the signed-in user
 
-`zitadelUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it is the same read as `zitadelSession()`, so a page that uses both makes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component. It returns a readable Svelte store of the result, so read it as `$user`; `refresh` is also on the store itself, as `user.refresh()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it is the same read as `useSession()`, so a page that uses both makes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component. It returns a readable Svelte store of the result, so read it as `$user`; `refresh` is also on the store itself, as `user.refresh()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```svelte
 <script lang="ts">
-  import { zitadelUser } from '@zitadel/sdk-svelte';
+  import { useUser } from '@zitadel/sdk-svelte';
 
-  const user = zitadelUser();
+  const user = useUser();
 </script>
 
 {#if $user.status === 'authenticated'}

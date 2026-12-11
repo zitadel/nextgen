@@ -61,7 +61,7 @@ const ACME = slug("acme-sso");
 /**
  * The presets whose password step enabling a provider also edits.
  */
-const PRESETS: readonly SetupPreset[] = ["passkey-first", "password-first"];
+const PRESETS: readonly SetupPreset[] = ["passkey-first", "password-first", "password-passkey"];
 
 /**
  * The use cases a flow can be scaffolded for.

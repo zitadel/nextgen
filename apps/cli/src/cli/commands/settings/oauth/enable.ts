@@ -136,7 +136,7 @@ export default class SettingsOauthEnable extends Telemetered(Previewable(BaseCom
     readonly switched: boolean;
     readonly written: readonly string[];
   }> {
-    await refuseOutsideProject(this.cwd, "the OAuth settings live under .zitadel/.");
+    await refuseOutsideProject(this.folder, "the OAuth settings live under .zitadel/.");
     const store = new DiskStore(this.cwd);
     const config = (await ZitadelConfig.loadKinds(store, ["oauth"]))
       .refuseBroken(store)
@@ -149,7 +149,7 @@ export default class SettingsOauthEnable extends Telemetered(Previewable(BaseCom
     const meta = MetaSchemas.of(this.cliVersion).only((file) => {
       return file.path === `${META_SCHEMA_DIR}/oauth-settings.json`;
     });
-    const metaWrites = await meta.write(this.cwd, { dryRun });
+    const metaWrites = await meta.write(this.folder, { dryRun });
     const metaPaths = metaWrites.written.flatMap((artifact) => {
       return artifact.kind === "file" ? [artifact.path] : [];
     });

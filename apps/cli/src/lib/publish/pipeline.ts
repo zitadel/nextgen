@@ -69,7 +69,6 @@ export type StepContext = {
    * Colour and stray stdout are both suppressed under `--json`.
    */
   readonly json: boolean;
-  readonly color: boolean;
 
   /**
    * The configuration as authored, which every check reads instead of the disk.

@@ -66,6 +66,7 @@ get:
             - entity
             - signal
             - policy
+            - authz
     - name: event_type
       in: query
       description: |

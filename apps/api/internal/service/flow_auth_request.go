@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -239,9 +240,26 @@ func (a *FlowAuthRequests) remember(ctx context.Context, in flowengine.AuthReque
 		ExpiresAt:    now.Add(domain.ConsentTTL),
 	}
 	consent.Scopes, consent.Declined = domain.RememberConsent(previous, request.Scopes, in.Scopes, never)
-	if err := a.db.Statements().PutConsent(ctx, consent); err != nil {
-		if mapped := mapStorageError(err); mapped != err {
-			return mapped
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := tx.Statements().PutConsent(ctx, consent); err != nil {
+			return err
+		}
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeAuthConsentGranted,
+			Category:   domain.EventCategoryAuth,
+			ProjectID:  consent.ProjectID,
+			EntityType: "auth_request",
+			EntityID:   request.ID,
+			UserID:     consent.UserID,
+			SessionID:  optionalString(consent.SessionID),
+			ClientID:   consent.ClientID,
+			Payload:    domain.AuthConsentGrantedPayload{Scopes: consent.Scopes, Declined: consent.Declined},
+		})
+	}); err != nil {
+		err = mapStorageError(err)
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
 		}
 		return domain.ErrInternal(err).WithMessage("failed to store the consent")
 	}
@@ -277,9 +295,9 @@ func (a *FlowAuthRequests) Answer(ctx context.Context, in flowengine.AuthRequest
 	return answerTo(target, query, request), nil
 }
 
-// Deny implements [flowengine.AuthRequestService]. The request is spent like
-// an answered one, so no later flow answers it: it gets a code that nobody
-// receives.
+// Deny implements [flowengine.AuthRequestService]. The request expires, as a
+// refused one does, so no later flow answers it, in one transaction with its
+// event: a failed write leaves the request as it was, to deny again.
 func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestInput) (_ string, err error) {
 	ctx, end := startSpan(ctx, "FlowAuthRequests.Deny")
 	defer end(&err)
@@ -288,12 +306,21 @@ func (a *FlowAuthRequests) Deny(ctx context.Context, in flowengine.AuthRequestIn
 	if err != nil {
 		return "", err
 	}
-	if _, err := a.issueCode(ctx, in, nil); err != nil {
+	// Join before spend: a failed refusal still puts request.api on the
+	// request's chain, as AdmitAuthRequest does on load.
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	// RFC 6749 §4.1.2.1: the resource owner denied the request.
+	const denied = "access_denied"
+	if err := a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if err := spendAuthRequest(ctx, tx.Statements(), request); err != nil {
+			return err
+		}
+		return emitAuthRequestRefused(ctx, tx.Statements(), request, in, denied)
+	}); err != nil {
 		return "", err
 	}
 	query := target.Query()
-	// RFC 6749 §4.1.2.1: the resource owner denied the request.
-	query.Set("error", "access_denied")
+	query.Set("error", denied)
 	return answerTo(target, query, request), nil
 }
 
@@ -306,7 +333,40 @@ func (a *FlowAuthRequests) Refuse(ctx context.Context, in flowengine.AuthRequest
 	if err != nil {
 		return "", err
 	}
-	return refuseAuthRequest(ctx, a.db.Statements(), request, refusal)
+	// Join before spend: a failed refusal still puts request.api on the
+	// request's chain, as AdmitAuthRequest does on load.
+	audit.JoinCorrelation(ctx, request.CorrelationID)
+	var answer string
+	err = a.db.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		if answer, err = refuseAuthRequest(ctx, tx.Statements(), request, refusal); err != nil {
+			return err
+		}
+		return emitAuthRequestRefused(ctx, tx.Statements(), request, in, refusal)
+	})
+	return answer, err
+}
+
+// emitAuthRequestRefused writes the auth.request.refused event of request,
+// which its client is told it was refused with refusal.
+func emitAuthRequestRefused(ctx context.Context, stmts AllStatements, request *domain.AuthRequest, in flowengine.AuthRequestInput, refusal string) error {
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthRequestRefused,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  request.ProjectID,
+		EntityType: "auth_request",
+		EntityID:   request.ID,
+		UserID:     in.UserID,
+		SessionID:  optionalString(in.SessionID),
+		ClientID:   request.ClientID,
+		Payload:    domain.AuthRequestRefusedPayload{Error: refusal},
+	}); err != nil {
+		err = mapStorageError(err)
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
+		}
+		return domain.ErrInternal(err).WithMessage("failed to record the refused authorization request")
+	}
+	return nil
 }
 
 // refuseAuthRequest spends request and returns the redirect that tells its
@@ -318,19 +378,28 @@ func refuseAuthRequest(ctx context.Context, stmts AllStatements, request *domain
 	if err != nil {
 		return "", domain.ErrInternal(err).WithMessage("the authorization request holds a redirect URI that does not parse")
 	}
-	if err := stmts.ExpireAuthRequest(ctx, request.ProjectID, request.ID, time.Now().UTC()); err != nil {
-		// It expired, or another flow answered it a moment ago.
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return "", domain.ErrFlowAuthRequestInvalid()
-		}
-		if mapped := mapStorageError(err); mapped != err {
-			return "", mapped
-		}
-		return "", domain.ErrInternal(err).WithMessage("failed to spend the authorization request")
+	if err := spendAuthRequest(ctx, stmts, request); err != nil {
+		return "", err
 	}
 	query := target.Query()
 	query.Set("error", refusal)
 	return answerTo(target, query, request), nil
+}
+
+// spendAuthRequest expires request, so no flow answers it any more. A request
+// that expired, or that another flow answered a moment ago, is
+// [domain.ErrFlowAuthRequestInvalid].
+func spendAuthRequest(ctx context.Context, stmts AllStatements, request *domain.AuthRequest) error {
+	if err := stmts.ExpireAuthRequest(ctx, request.ProjectID, request.ID, time.Now().UTC()); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrFlowAuthRequestInvalid()
+		}
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to spend the authorization request")
+	}
+	return nil
 }
 
 // requestingClient finds the client that sent request. A client gone since
@@ -390,3 +459,11 @@ func answerTo(target *url.URL, query url.Values, request *domain.AuthRequest) st
 }
 
 var _ flowengine.AuthRequestService = (*FlowAuthRequests)(nil)
+
+// optionalString is s, or nil when s is empty.
+func optionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}

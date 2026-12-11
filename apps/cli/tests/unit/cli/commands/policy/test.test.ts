@@ -10,9 +10,17 @@ import PolicyTestCommand, {
   type PolicyUnderTest,
 } from "@/cli/commands/policy/test";
 import { PolicyService, type ZitadelClient } from "@/lib/backend";
-import { CLIENT_ADMIT_POLICY_OPERATION, Policy, PolicyTest, SignupPolicy } from "@/lib/zitadel";
+import {
+  AUTHENTICATION_POLICY_NAME,
+  CLIENT_ADMISSION_POLICY_NAME,
+  Policy,
+  PolicyTest,
+  SignupPolicy,
+} from "@/lib/zitadel";
 import { PASSWORD_POLICY } from "@tests/helpers/config";
-import { answering } from "@tests/helpers/api-answers";
+import { ZitadelError } from "@/lib/errors";
+import { answering, refusal } from "@tests/helpers/api-answers";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 import { it } from "@tests/fixtures";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { PROJECT_ID } from "@tests/helpers/records";
@@ -57,11 +65,11 @@ const FAILED = {
  */
 class ReachablePolicyTest extends PolicyTestCommand {
   /**
-   * Evaluates every case of every test file against its operation's policy.
+   * Evaluates every case of every test file against its policy.
    *
    * @param service - Where each case is evaluated.
    * @param tests - The test files.
-   * @param policies - The policy each operation is evaluated against.
+   * @param policies - The policy each test file is evaluated against.
    * @returns Each test file's outcome, in file and case order.
    * @throws {@link ZitadelError} When the server cannot evaluate a case.
    */
@@ -106,7 +114,7 @@ function aTestFile(path: string, passwords: readonly string[]): PolicyTest {
   return PolicyTest.of({
     path,
     body: {
-      operation: PASSWORD_POLICY,
+      policy: PASSWORD_POLICY,
       cases: passwords.map((password) => {
         return { name: password, input: { password }, expect: { allowed: true } };
       }),
@@ -130,7 +138,7 @@ function answeringBackwards(
 ): PolicyService {
   const waiting: { readonly length: number; readonly answer: () => void }[] = [];
   answering(server, "evaluatePolicy", ({ body }) => {
-    const length = "password" in body.input ? body.input.password.length : 0;
+    const length = "input" in body && "password" in body.input ? body.input.password.length : 0;
     return new Promise((resolve) => {
       waiting.push({
         length,
@@ -179,7 +187,7 @@ const TWO_FILES = [
 const POLICY_FILE = { file: `.zitadel/policies/${PASSWORD_POLICY}.json` };
 
 /**
- * The password policy, requiring twelve characters, by its operation.
+ * The password policy, requiring twelve characters, by its name.
  */
 const POLICIES = new Map([[PASSWORD_POLICY, { config: { min_length: 12 }, source: POLICY_FILE }]]);
 
@@ -233,8 +241,8 @@ describe("PolicyTestCommand.runPolicyTests", () => {
     });
   });
 
-  describe("with a policy for the operation", () => {
-    it("evaluates each case against the operation's policy", async ({ server, client }) => {
+  describe("with a policy of the name", () => {
+    it("evaluates each case against the policy", async ({ server, client }) => {
       const evaluated = answering(server, "evaluatePolicy", { allowed: true });
       const service = new PolicyService(client, PROJECT_ID);
 
@@ -244,7 +252,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
         [
           PROJECT_ID,
           {
-            operation: PASSWORD_POLICY,
+            policy: PASSWORD_POLICY,
             config: { min_length: 12 },
             input: { password: "long enough" },
           },
@@ -263,6 +271,73 @@ describe("PolicyTestCommand.runPolicyTests", () => {
     });
   });
 
+  describe("when the server refuses a case as invalid", () => {
+    it("names the case and its policy", async ({ server, client }) => {
+      answering(server, "evaluatePolicy", ({ body }) => {
+        return "input" in body && "password" in body.input && body.input.password === "bb"
+          ? refusal(400, "req.invalid", "the server's reason")
+          : { allowed: true };
+      });
+      const service = new PolicyService(client, PROJECT_ID);
+
+      const thrown = await rejectionOf(() => {
+        return aCommand().runCases(service, TWO_FILES, POLICIES);
+      });
+
+      expect(thrown).toBeInstanceOf(ZitadelError);
+      expect(thrown).toMatchObject({
+        code: "E_VALIDATION",
+        message: `The server refused the case "bb" of the ${PASSWORD_POLICY} policy: the server's reason`,
+      });
+    });
+  });
+
+  describe("with an authentication test file", () => {
+    it("sends each case with its operation and facts, and no input", async ({ server, client }) => {
+      const evaluated = answering(server, "evaluatePolicy", {
+        allowed: false,
+        violations: { mfa: true },
+      });
+      const service = new PolicyService(client, PROJECT_ID);
+      const completed_factors = [{ method: "password", verified_at: "2026-04-28T15:32:00Z" }];
+      const test = PolicyTest.of({
+        path: PolicyTest.fileName(AUTHENTICATION_POLICY_NAME),
+        body: {
+          policy: AUTHENTICATION_POLICY_NAME,
+          cases: [
+            {
+              name: "password only",
+              operation: "auth.attempt.hand_off",
+              facts: { completed_factors },
+              expect: { allowed: false, violations: ["mfa"] },
+            },
+          ],
+        },
+      });
+      const policies = new Map<string, PolicyUnderTest>([
+        [
+          AUTHENTICATION_POLICY_NAME,
+          {
+            config: { mfa_enabled: true },
+            source: { file: ".zitadel/policies/authentication.json" },
+          },
+        ],
+      ]);
+
+      const results = await aCommand().runCases(service, [test], policies);
+
+      expect(evaluated.map(({ body }) => body)).toEqual([
+        {
+          policy: AUTHENTICATION_POLICY_NAME,
+          config: { mfa_enabled: true },
+          operation: "auth.attempt.hand_off",
+          facts: { completed_factors },
+        },
+      ]);
+      expect(results[0]?.cases[0]?.passed).toBe(true);
+    });
+  });
+
   describe("with a sign-up test file", () => {
     it("sends each case in the operation's own shape, with its policy and no facts", async ({
       server,
@@ -271,9 +346,9 @@ describe("PolicyTestCommand.runPolicyTests", () => {
       const evaluated = answering(server, "evaluatePolicy", { allowed: true });
       const service = new PolicyService(client, PROJECT_ID);
       const test = PolicyTest.of({
-        path: PolicyTest.fileName(SignupPolicy.OPERATION),
+        path: PolicyTest.fileName(SignupPolicy.NAME),
         body: {
-          operation: SignupPolicy.OPERATION,
+          policy: SignupPolicy.NAME,
           cases: [
             {
               name: "the built-in proof of work",
@@ -285,7 +360,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
       });
       const policies = new Map<string, PolicyUnderTest>([
         [
-          SignupPolicy.OPERATION,
+          SignupPolicy.NAME,
           { config: { challenge: "zitadel_pow" }, source: { file: SignupPolicy.PATH } },
         ],
       ]);
@@ -296,7 +371,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
         [
           PROJECT_ID,
           {
-            operation: SignupPolicy.OPERATION,
+            policy: SignupPolicy.NAME,
             config: { challenge: "zitadel_pow" },
             input: { solved_challenge: "zitadel_pow" },
           },
@@ -309,15 +384,18 @@ describe("PolicyTestCommand.runPolicyTests", () => {
   describe("with a client admission test file", () => {
     it("sends each case with the hosts its policy names", async ({ server, client }) => {
       const evaluated = answering(server, "evaluatePolicy", ({ body }) => {
-        const admitted = "client_id" in body.input && body.input.client_id.includes("//client.");
+        const admitted =
+          "input" in body &&
+          "client_id" in body.input &&
+          body.input.client_id.includes("//client.");
         return admitted ? { allowed: true } : { allowed: false, code: "clientdoc.not_admitted" };
       });
       const service = new PolicyService(client, PROJECT_ID);
-      const path = PolicyTest.fileName(CLIENT_ADMIT_POLICY_OPERATION);
+      const path = PolicyTest.fileName(CLIENT_ADMISSION_POLICY_NAME);
       const test = PolicyTest.of({
         path,
         body: {
-          operation: CLIENT_ADMIT_POLICY_OPERATION,
+          policy: CLIENT_ADMISSION_POLICY_NAME,
           cases: [
             {
               name: "a client the policy names",
@@ -334,10 +412,10 @@ describe("PolicyTestCommand.runPolicyTests", () => {
       });
       const policies = new Map<string, PolicyUnderTest>([
         [
-          CLIENT_ADMIT_POLICY_OPERATION,
+          CLIENT_ADMISSION_POLICY_NAME,
           {
             config: { document_hosts: ["client.example.com"] },
-            source: { file: Policy.fileName(CLIENT_ADMIT_POLICY_OPERATION) },
+            source: { file: Policy.fileName(CLIENT_ADMISSION_POLICY_NAME) },
           },
         ],
       ]);
@@ -346,12 +424,12 @@ describe("PolicyTestCommand.runPolicyTests", () => {
 
       expect(evaluated.map(({ body }) => body)).toEqual([
         {
-          operation: CLIENT_ADMIT_POLICY_OPERATION,
+          policy: CLIENT_ADMISSION_POLICY_NAME,
           config: { document_hosts: ["client.example.com"] },
           input: { client_id: "https://client.example.com/oauth/client-metadata.json" },
         },
         {
-          operation: CLIENT_ADMIT_POLICY_OPERATION,
+          policy: CLIENT_ADMISSION_POLICY_NAME,
           config: { document_hosts: ["client.example.com"] },
           input: { client_id: "https://other.example.com/oauth/client-metadata.json" },
         },
@@ -359,13 +437,13 @@ describe("PolicyTestCommand.runPolicyTests", () => {
       expect(results[0]?.cases.map((result) => result.passed)).toEqual([true, true]);
     });
 
-    it("sends no list when the operation has no policy", async ({ server, client }) => {
+    it("sends no list when there is no policy of the name", async ({ server, client }) => {
       const evaluated = answering(server, "evaluatePolicy", { allowed: true });
       const service = new PolicyService(client, PROJECT_ID);
       const test = PolicyTest.of({
-        path: PolicyTest.fileName(CLIENT_ADMIT_POLICY_OPERATION),
+        path: PolicyTest.fileName(CLIENT_ADMISSION_POLICY_NAME),
         body: {
-          operation: CLIENT_ADMIT_POLICY_OPERATION,
+          policy: CLIENT_ADMISSION_POLICY_NAME,
           cases: [
             {
               name: "any client",
@@ -387,7 +465,7 @@ describe("PolicyTestCommand.runPolicyTests", () => {
 describe("PolicyTestCommand.renderPolicyTestResults", () => {
   it("names the policy file and each case, and the totals", () => {
     const suite = {
-      operation: PASSWORD_POLICY,
+      name: PASSWORD_POLICY,
       file: `.zitadel/policies/${PASSWORD_POLICY}.test.json`,
       policy: POLICY_FILE,
       cases: [PASSED, FAILED],
@@ -411,7 +489,7 @@ describe("PolicyTestCommand.renderPolicyTestResults", () => {
       ["no release", undefined, "(no policy file, nothing enforced)"],
       ["a release", "rel_1", "(release rel_1 pins no policy, nothing enforced)"],
     ])("says nothing is enforced, against %s", (_against, release, said) => {
-      const suite = { operation: PASSWORD_POLICY, file: "", policy: null, cases: [PASSED] };
+      const suite = { name: PASSWORD_POLICY, file: "", policy: null, cases: [PASSED] };
 
       const rendered = aCommand().render([suite], release);
 
@@ -422,7 +500,7 @@ describe("PolicyTestCommand.renderPolicyTestResults", () => {
   describe("with a release's policy", () => {
     it("names the release and the revision it pins", () => {
       const suite = {
-        operation: PASSWORD_POLICY,
+        name: PASSWORD_POLICY,
         file: "",
         policy: { revision_id: "polrev_1" },
         cases: [PASSED],
@@ -437,7 +515,7 @@ describe("PolicyTestCommand.renderPolicyTestResults", () => {
   describe("when only the code differs", () => {
     it("shows both codes", () => {
       const suite = {
-        operation: PASSWORD_POLICY,
+        name: PASSWORD_POLICY,
         file: "",
         policy: null,
         cases: [

@@ -78,7 +78,7 @@ ORDER BY from_object_type, from_relation, to_object_type, to_relation`
 type authzCatalogStatements struct{ statement }
 
 func newAuthzCatalogStatements(client queryExecutor) authzCatalogStatements {
-	return authzCatalogStatements{statement: statement{client: client}}
+	return authzCatalogStatements{client: client}
 }
 
 // PersistCatalogVersion implements [service.AuthzCatalogStatements].

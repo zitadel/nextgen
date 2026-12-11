@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
 import { CliCommand, CLI_DEPLOY } from "@/components/cli-hint";
 import {
   CARD_ACTION_BUTTON,
@@ -61,9 +62,13 @@ function LiveDeployment({ deployment }: { deployment: Deployment }) {
           <Link
             to="/releases/$releaseId"
             params={{ releaseId: deployment.release_id }}
-            className="min-w-0 text-sm text-foreground hover:underline"
+            className={`${SECONDARY_LINK} flex min-w-0`}
           >
-            <IdText id={deployment.release_id} title={deployment.release_id} />
+            <IdText
+              id={deployment.release_id}
+              title={deployment.release_id}
+              className={MONO_VALUE}
+            />
           </Link>
           <DeploymentStatusBadge status={deployment.status} />
         </span>

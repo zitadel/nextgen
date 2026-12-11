@@ -309,6 +309,30 @@ export function toZitadelError(error: unknown): ZitadelError {
         details,
       });
     }
+    if (error.code === "ELINK") {
+      return new ZitadelError("E_VALIDATION", error.message, {
+        hint: "Replace the link the message names with a real file or folder inside the project, then run the command again.",
+        details,
+      });
+    }
+    if (error.code === "ELOOP") {
+      return new ZitadelError("E_VALIDATION", error.message, {
+        hint: "Replace one of the links the message names with a real file or folder, then run the command again.",
+        details,
+      });
+    }
+    if (error.code === "EALIAS") {
+      return new ZitadelError("E_VALIDATION", error.message, {
+        hint: "Use the file's full name, with no trailing dot or space, no `:` and no short form such as `ZITADE~1`.",
+        details,
+      });
+    }
+    if (error.code === "EOUTSIDE") {
+      return new ZitadelError("E_VALIDATION", error.message, {
+        hint: "Name a path inside the project; the CLI does not read or write outside it.",
+        details,
+      });
+    }
   }
 
   if (isZodLikeError(error)) {

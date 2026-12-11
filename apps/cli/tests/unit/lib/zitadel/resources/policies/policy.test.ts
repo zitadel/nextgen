@@ -48,7 +48,7 @@ describe("Policy.of", () => {
   });
 
   it("refuses a body the policy contract refuses", () => {
-    const file = aFile("policies", PASSWORD_POLICY_FILE, { operation: PASSWORD_POLICY });
+    const file = aFile("policies", PASSWORD_POLICY_FILE, { policy: PASSWORD_POLICY });
 
     const error = thrownBy(() => {
       return Policy.of(file);
@@ -87,11 +87,11 @@ describe("Policy.fileName", () => {
   });
 });
 
-describe("Policy.operation", () => {
+describe("Policy.name", () => {
   it("reads the operation the policy guards", () => {
     const policy = Policy.of(aFile("policies", PASSWORD_POLICY_FILE, aPasswordPolicy()));
 
-    const operation = policy.operation;
+    const operation = policy.name;
 
     expect(operation).toBe(PASSWORD_POLICY);
   });
@@ -129,7 +129,7 @@ describe("Policy.check", () => {
   });
 
   it("names the file a policy must have when it has another", () => {
-    const policy = Policy.of(aFile("policies", "password.json", aPasswordPolicy()));
+    const policy = Policy.of(aFile("policies", "passwords.json", aPasswordPolicy()));
 
     const problems = policy.check({});
 
@@ -137,7 +137,7 @@ describe("Policy.check", () => {
       {
         severity: "error",
         rule: "contract/policy",
-        file: `${CONFIG_DIRECTORIES.policies}/password.json`,
+        file: `${CONFIG_DIRECTORIES.policies}/passwords.json`,
         message: `holds the ${PASSWORD_POLICY} policy, so it must be named ${PASSWORD_POLICY_FILE}`,
       },
     ]);

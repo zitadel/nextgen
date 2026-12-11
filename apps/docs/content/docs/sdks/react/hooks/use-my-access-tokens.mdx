@@ -1,0 +1,40 @@
+---
+title: useMyAccessTokens
+description: Read the signed-in user's personal access tokens from React components.
+---
+
+`useMyAccessTokens()` reads the signed-in user's personal access tokens, for your own account UI. It calls `GET /users/me/personal_access_tokens`. Components that call it with the same options share one read.
+
+## Usage
+
+```tsx
+import { useMyAccessTokens } from "@zitadel/sdk-react";
+
+export function TokenList() {
+  const { status, data } = useMyAccessTokens();
+  return (
+    <>
+      {status === "error" && <p role="alert">Could not load your access tokens.</p>}
+      {status === "ready" && (
+        <ul>
+          {data?.personal_access_tokens.map((token) => <li key={token.id}>{token.name} expires at {token.expires_at}</li>)}
+        </ul>
+      )}
+    </>
+  );
+}
+```
+
+Call it inside a component and read the fields from the result. Destructuring is safe, because every render reads the latest snapshot.
+
+## Options
+
+The hook takes optional `limit` and `page_token`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+
+## Setup
+
+Set up the SDK as the [session hook's setup](/docs/sdks/react/hooks/use-session#setup) shows. Every hook reads the same configuration.
+
+## Result
+
+The hook returns `status`, `data`, `error` and `refresh()`, as [Account hook result](/docs/sdks/hooks#account-hook-result) describes. `data` holds `personal_access_tokens`, each with `id`, `name`, `scopes`, `created_at`, `expires_at` and `client_id`, and `next_page_token`. The list never holds a token's secret value.

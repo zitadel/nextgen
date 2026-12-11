@@ -190,6 +190,20 @@ export const it: Locale = {
   "passkey-first.action.passkey": "Continua con passkey",
   "passkey-first.action.email_fallback": "Accedi in un altro modo",
 
+  // --- Step: passkey (dopo la password nel preset password-passkey) ---
+  "passkey.title": "Continua con una passkey",
+  "passkey.description": "Usa la tua passkey o creane una per questo account",
+  "passkey.action.passkey": "Usa una passkey",
+  "passkey.action.passkey_register": "Crea una passkey",
+  "passkey.action.skip": "Salta per ora",
+
+  // --- Step: register-passkey (dopo la password alla registrazione) ---
+  "register-passkey.title": "Configura una passkey",
+  "register-passkey.description":
+    "Accedi più velocemente la prossima volta con una passkey su questo dispositivo",
+  "register-passkey.action.passkey_register": "Crea una passkey",
+  "register-passkey.action.skip": "Salta per ora",
+
   // --- Recupero password ---
   "recover.title": "Controlla la tua e-mail",
   "recover.description":
@@ -236,6 +250,8 @@ export const it: Locale = {
   "error.sso_creation_disabled":
     "Non esiste un account per questo accesso e con questo provider non è possibile creare nuovi account.",
   "error.flow_restart_required": "Non è stato possibile proseguire l'accesso. Ricomincia da capo.",
+  "error.flow_cookie_missing":
+    "Non è stato possibile proseguire l'accesso perché questo browser non ha inviato il cookie di accesso. Ricarica la pagina oppure apri la pagina di accesso in una scheda a parte. Se continua a succedere, consenti i cookie per questo sito.",
   "error.passkey_registration_invalid":
     "Non è stato possibile verificare la nuova passkey. Riprova a registrarla.",
   "error.sso_user_schema_mismatch":

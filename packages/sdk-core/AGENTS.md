@@ -12,6 +12,8 @@ project configuration from `@zitadel/sdk-core/config`.
   with the OpenAPI document; an SDK must not change with it.
 - **Declare a name an app can see by hand,** never re-export a generated type
   (`ZitadelFlowStep`, or `ZitadelProject` in `config.ts`).
+- **Keep the generated data types for self data** (`useMy<Resource>` and
+  `getMe()`), so the SDK does not track the OpenAPI document by hand.
 - **Add a check next to every hand-written type** that the generated type still
   fits it (`types.spec.ts`, `config.spec.ts`), and keep the field set small.
 - **Keep a field out of `ZitadelFlowStep` unless an app needs it.** A
@@ -38,6 +40,11 @@ project configuration from `@zitadel/sdk-core/config`.
 A store is one shared browser read, like `sessionStore`: a `create<Name>Store()` factory in
 `src/hooks/<name>-store.ts`, and the page's one store built from it, kept for the life of the page.
 
+- **Build every store on `createStore()` in `src/hooks/store.ts`,** the session and each account read;
+  a kind supplies only its read and snapshot shapes, never an engine of its own.
+- **Account stores are the exception:** `src/resources/me.ts` keeps one internal store per kind and
+  options, keyed by the sorted options; they take options, are never exported, read again when the session
+  store's user changes, and are released through `mounted` (nanostores' `onMount`) once unused.
 - **Keep a store's state inside its factory,** read on the first subscribe, `settled()` or `refresh()`
   and never reset; never key, reference-count or time a store by hand.
 - **Give the page's store function no arguments.** It builds its store from `configureZitadel()` and
@@ -57,8 +64,8 @@ Known limits of every resource hook, from
   shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
-- A sign-in completed in place needs `refresh()` after the app's handoff exchange: the store reads again on
-  `zitadel-signout`, and on `zitadel-configured` while it holds `session.no_project`, never on `zitadel-flow-complete`, which fires before the cookie.
+- A sign-in completed in place needs `refresh()` after the app's handoff exchange (account stores follow the
+  session store): the session store reads again on `zitadel-signout`, and on `zitadel-configured` while it holds `session.no_project`, never on `zitadel-flow-complete`, which fires before the cookie.
 
 ## The contract spec and its cache
 

@@ -48,7 +48,6 @@ var createFlowCodes = []string{
 	string(api.RelRevokedCreateFlowErrorResponse),
 	string(api.ReqInvalidCreateFlowErrorResponse),
 	string(api.TknInvalidCreateFlowErrorResponse),
-	string(api.TknInvalidTknidCreateFlowErrorResponse),
 }
 
 var submitFlowStepCodes = []string{

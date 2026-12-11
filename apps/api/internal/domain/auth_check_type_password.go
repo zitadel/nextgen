@@ -16,12 +16,10 @@ func (a *AuthChallengePassword) Payload() any {
 
 func SetAuthChallengePassword(id string, lastChallengedAt, lastFailedAt time.Time, failureCount uint16) *AuthChallengePassword {
 	return &AuthChallengePassword{
-		authChallenge: authChallenge{
-			ID:               id,
-			LastChallengedAt: lastChallengedAt,
-			LastFailedAt:     lastFailedAt,
-			FailureCount:     failureCount,
-		},
+		ID:               id,
+		LastChallengedAt: lastChallengedAt,
+		LastFailedAt:     lastFailedAt,
+		FailureCount:     failureCount,
 	}
 }
 
@@ -39,9 +37,7 @@ func (a *AuthFactorPassword) Payload() any {
 
 func SetAuthFactorPassword(lastVerifiedAt time.Time) *AuthFactorPassword {
 	return &AuthFactorPassword{
-		authFactor: authFactor{
-			LastVerifiedAt: lastVerifiedAt,
-		},
+		LastVerifiedAt: lastVerifiedAt,
 	}
 }
 

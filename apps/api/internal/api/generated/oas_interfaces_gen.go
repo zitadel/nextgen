@@ -37,6 +37,10 @@ type AuthCheckSucceededRes interface {
 	authCheckSucceededRes()
 }
 
+type AuthConsentGrantedRes interface {
+	authConsentGrantedRes()
+}
+
 type AuthFactorPasskeyEnrolledRes interface {
 	authFactorPasskeyEnrolledRes()
 }
@@ -51,6 +55,10 @@ type AuthRequestCreatedRes interface {
 
 type AuthRequestExchangeFailedRes interface {
 	authRequestExchangeFailedRes()
+}
+
+type AuthRequestRefusedRes interface {
+	authRequestRefusedRes()
 }
 
 type AuthSsoAuthorizationFailedRes interface {
@@ -73,6 +81,14 @@ type AuthTokenRevokedRes interface {
 	authTokenRevokedRes()
 }
 
+type AuthzDelegationCreatedRes interface {
+	authzDelegationCreatedRes()
+}
+
+type AuthzDelegationRevokedRes interface {
+	authzDelegationRevokedRes()
+}
+
 type AuthzGrantedRes interface {
 	authzGrantedRes()
 }
@@ -91,6 +107,14 @@ type BuildReleaseRes interface {
 
 type CancelInvitationRes interface {
 	cancelInvitationRes()
+}
+
+type ClaimChallengeCreatedRes interface {
+	claimChallengeCreatedRes()
+}
+
+type ClaimCompletedRes interface {
+	claimCompletedRes()
 }
 
 type CompleteProjectClaimRes interface {
@@ -231,6 +255,10 @@ type GetAuthAttemptRes interface {
 
 type GetBrandingRes interface {
 	getBrandingRes()
+}
+
+type GetDelegationRes interface {
+	getDelegationRes()
 }
 
 type GetDeploymentRes interface {
@@ -545,6 +573,10 @@ type QueryApplicationsRes interface {
 	queryApplicationsRes()
 }
 
+type QueryDelegationsRes interface {
+	queryDelegationsRes()
+}
+
 type QueryGrantsRes interface {
 	queryGrantsRes()
 }
@@ -591,6 +623,10 @@ type RemoveProjectPreviewRes interface {
 
 type RequestApiRes interface {
 	requestApiRes()
+}
+
+type RevokeDelegationRes interface {
+	revokeDelegationRes()
 }
 
 type RevokeMyConsentRes interface {
@@ -643,6 +679,10 @@ type SessionDeletedRes interface {
 
 type SessionEstablishedRes interface {
 	sessionEstablishedRes()
+}
+
+type SessionExpiredRes interface {
+	sessionExpiredRes()
 }
 
 type SetUserPasswordRes interface {
@@ -699,6 +739,10 @@ type UserCreateFailedRes interface {
 
 type UserCreatedRes interface {
 	userCreatedRes()
+}
+
+type UserDeactivatedRes interface {
+	userDeactivatedRes()
 }
 
 type UserDeletedRes interface {

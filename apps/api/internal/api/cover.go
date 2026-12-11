@@ -350,6 +350,42 @@ func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, team
 	return h.requireTeamHeld(ctx, res, teamProjectID, teamID, held, owned, false)
 }
 
+// requireLifecycleOwner holds creating a user a team owns the lifecycle
+// of (ADR 024). On the platform project such a team is one only an operator
+// deactivates, since that deactivates a customer's account
+// (requireTeamDeactivation), so only an operator makes a team into one. A
+// team of any other project is that project's to manage.
+func (h *Handler) requireLifecycleOwner(ctx context.Context, teamProjectID string) error {
+	if !h.platformHomed(teamProjectID) {
+		return nil
+	}
+	return h.requireOperator(ctx, userAccess,
+		"a team that owns the lifecycle of an account of the platform project deactivates it when the team is deactivated: only an operator creates such an account")
+}
+
+// requireOperator refuses every caller who is not a platform operator, with
+// message. It is for the writes that take no stand-in (ADR 094 §7): where the
+// deployment names no operator its admins are refused too, and the refusal
+// says how to name one.
+func (h *Handler) requireOperator(ctx context.Context, res resourceAccess, message string) error {
+	scope, ok := GetScopeContext(ctx)
+	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
+		return res.denied()
+	}
+	operator, err := h.platformOperator(ctx, scope)
+	if err != nil {
+		return err
+	}
+	if !operator {
+		if !h.operatorNamed() {
+			message += ", and this deployment names none: list one in platform.operators"
+		}
+		return coverRefused(res, domain.AuthzRefusalOperatorsOnly, message)
+	}
+	markPlatformOperator(ctx, scope)
+	return nil
+}
+
 // requireTeamDeactivation holds deactivating a team of the platform project
 // to the roles its members hold through it (ADR 094 §7). A team that owns a
 // project is never deactivated (team.owns_project, #1231), so the service
@@ -375,20 +411,8 @@ func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, te
 		return err
 	}
 	if ownsAccounts {
-		scope, ok := GetScopeContext(ctx)
-		if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
-			return teamAccess.denied()
-		}
-		operator, err := h.platformOperatorWith(ctx, resolver.New(), scope)
-		if err != nil {
-			return err
-		}
-		if !operator {
-			return coverRefused(teamAccess, domain.AuthzRefusalOperatorsOnly,
-				"the team owns the lifecycle of accounts of the platform project, which deactivating it deactivates: only an operator does")
-		}
-		markPlatformOperator(ctx, scope)
-		return nil
+		return h.requireOperator(ctx, teamAccess,
+			"the team owns the lifecycle of accounts of the platform project, which deactivating it deactivates: only an operator does")
 	}
 	return h.requireTeamHeld(ctx, teamAccess, teamProjectID, teamID, held, nil, false)
 }

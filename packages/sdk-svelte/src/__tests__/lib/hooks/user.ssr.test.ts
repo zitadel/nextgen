@@ -6,7 +6,7 @@ import UserHarness from "./UserHarness.svelte";
 
 configureZitadel({ projectId: "svelte-user-ssr", proxyPath: "/__nextgen" });
 
-describe("zitadelUser()", () => {
+describe("useUser()", () => {
   it("renders the loading status on the server", () => {
     expect(render(UserHarness).body).toContain("loading");
   });

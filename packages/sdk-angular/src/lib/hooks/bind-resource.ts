@@ -11,6 +11,10 @@ import {
   type ZitadelBindableStore,
   createResourceBinding,
   requireHookContext,
+  resourceStore,
+  type ZitadelResourceKind,
+  type ZitadelResourceOptions,
+  type ZitadelResourceSnapshots,
   type ZitadelHookLifecycle,
   type ZitadelResourceRefresh,
 } from "@zitadel/sdk-core/session";
@@ -47,7 +51,7 @@ function inInjectionContext(): boolean {
  * @param store - The store to bind, such as `sessionStore()`.
  * @returns The snapshot's fields as signals, and `refresh`.
  */
-export function bindResource<S extends object>(
+function bindStore<S extends object>(
   hook: string,
   store: ZitadelBindableStore<S>,
 ): BoundResource<S> {
@@ -75,4 +79,21 @@ export function bindResource<S extends object>(
     });
   }
   return result;
+}
+
+/**
+ * Binds a resource, named by kind, to the framework's reactivity. Every hook of this SDK is one call
+ * of it, so a new resource needs no binding code of its own.
+ *
+ * @param hook - The hook's name, for the guard's message.
+ * @param kind - Which resource to bind, such as `session` or `myProfile`.
+ * @param options - The options of the read, for a resource that takes them.
+ * @returns The resource's fields and `refresh`, in the form this framework reads.
+ */
+export function bindResource<K extends ZitadelResourceKind>(
+  hook: string,
+  kind: K,
+  options?: ZitadelResourceOptions[K],
+): BoundResource<ZitadelResourceSnapshots[K]> {
+  return bindStore(hook, resourceStore(kind, options));
 }

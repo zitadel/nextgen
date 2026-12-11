@@ -320,7 +320,7 @@ func TestFlowAuthAttempts_VerifyPasskeyRegistration_SpendsTheSignupProof(t *test
 }
 
 func TestFlowAuthAttempts_VerifyPasskeyRegistration_RefusedProofBuildsNoUser(t *testing.T) {
-	protection := &recordingSignupProtection{stubSignupProtection: stubSignupProtection{err: domain.ErrFlowProofInvalid()}}
+	protection := &recordingSignupProtection{err: domain.ErrFlowProofInvalid()}
 	createUser := submitRegistration(t, protection, registrationInput(&flowengine.State{ID: "flow-1", ProjectID: "proj-1"}))
 
 	actions, err := createUser(t.Context(), "user_minted")

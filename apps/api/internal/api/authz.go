@@ -294,6 +294,15 @@ var grantAccess = resourceAccess{
 	denied:    domain.ErrGrantPermissionDenied,
 }
 
+// delegationAccess gates the delegation operations, all of them for the
+// project's admins. Delegations are not in resource_scope_index; every op
+// takes project_id from the query, as grants do.
+var delegationAccess = resourceAccess{
+	readMiss:  domain.ErrDelegationNotFound,
+	writeMiss: domain.ErrDelegationNotFound,
+	denied:    domain.ErrDelegationPermissionDenied,
+}
+
 // invitationAccess gates invitation admin ops. Invitations are not in
 // resource_scope_index; every op takes project_id from the query (same as grants).
 var invitationAccess = resourceAccess{
@@ -726,12 +735,7 @@ func credentialCeiling(scope ScopeContext, targetProjectID string) error {
 // project secret (project.write) may call management APIs. Preview
 // (project.read only) is browser-plane (ADR 037).
 func hasOperatorProjectWrite(granted []string) bool {
-	for _, s := range granted {
-		if s == "project.write" {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(granted, "project.write")
 }
 
 func hasGranularOrOperator(ctx context.Context, scope string) bool {

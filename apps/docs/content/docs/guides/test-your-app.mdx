@@ -11,20 +11,10 @@ The kit is in preview: until 1.0.0, a minor version can change its API, and its 
 
 ## Before you start
 
-- **A Next.js app from `zitadel setup`** ([Quickstart](/docs/get-started/quickstart)). Next.js is the only framework whose test setup an end-to-end run of this repository proves; see [Other frameworks](#other-frameworks).
+- **A Next.js app with the Next.js SDK** ([Quickstart](/docs/get-started/quickstart)), with `/profile` among its protected routes. Next.js is the only framework whose test setup an end-to-end run of this repository proves; see [Other frameworks](#other-frameworks).
 - **Node.js 24 or later**, as for the CLI.
 
-The kit does not use the project `setup` created or the runtime `zitadel start` runs. Each test run boots its own Zitadel server on a port you choose and creates a fresh project in it. When the run ends, the kit stops that server and deletes its data.
-
-## Let the CLI add the tests
-
-In a Next.js app that `setup` wired up, `tests add` writes the config and both tests this guide shows. It adds the kit and Playwright as dev dependencies, installs them, and adds a `test:e2e` script:
-
-```sh
-npx @zitadel/cli@latest tests add
-```
-
-Then follow its next steps: install Playwright's Chromium, and run `npm run test:e2e`. The sections below show what it writes, for an app you wire up by hand.
+The kit does not use the project `project create` made or the runtime `zitadel start` runs. Each test run boots its own Zitadel server on a port you choose and creates a fresh project in it. When the run ends, the kit stops that server and deletes its data.
 
 ## Install the kit
 
@@ -47,7 +37,7 @@ playwright-report/
 
 ## Configure Playwright
 
-`withZitadel()` returns the `webServer` entries that boot the test server and then your app's dev server against it. It hands the app the test server's URL, project ID and secret through environment variables, which win over the values `setup` wrote to `.env.local`:
+`withZitadel()` returns the `webServer` entries that boot the test server and then your app's dev server against it. It hands the app the test server's URL, project ID and secret through environment variables, which win over the values `project create` wrote to `.env.local`:
 
 ```ts title="playwright.config.mts"
 import { defineConfig } from "@playwright/test";
@@ -115,7 +105,7 @@ test("a signed-in user sees the profile page", async ({ authenticatedPage }) => 
 });
 ```
 
-`setup` protects `/profile`, so a signed-out visitor is sent to `/login` instead, and the test fails. `zitadel-session-logout` is the sign-out control of the session card on that page. The default `page` fixture stays signed out, for tests of the sign-in itself.
+The app protects `/profile`, so a signed-out visitor is sent to `/login` instead, and the test fails. `zitadel-session-logout` is the sign-out control of the session card on that page. The default `page` fixture stays signed out, for tests of the sign-in itself.
 
 ## Run the tests
 
@@ -136,7 +126,7 @@ The README documents each of these with an example:
 
 ## Other frameworks
 
-Only the Next.js setup above is proven by an end-to-end run. For another framework, the app must take the test server's URL, project ID and secret from the environment `withZitadel()` hands it. A Vite app from `zitadel setup` (React, Vue, Solid, Svelte or Qwik) does, so pass `viteAppEnv` as the app's `env`. Its dev proxy reads `ZITADEL_URL` from the process environment first, then from `.env.development.local`, `.env.development`, `.env.local` and `.env`. Without one, it uses the server setup ran against. A Vite app set up by an older CLI has that server fixed in `vite.config.*`. Run `zitadel doctor --fix` to make it read `ZITADEL_URL` too. The README explains the env template: [Quick start](https://github.com/zitadel/nextgen/tree/main/packages/testing#quick-start-playwright).
+Only the Next.js setup above is proven by an end-to-end run. For another framework, the app must take the test server's URL, project ID and secret from the environment `withZitadel()` hands it. A Vite app (React, Vue, Solid, Svelte or Qwik) with the dev proxy its SDK page shows does, so pass `viteAppEnv` as the app's `env`: the proxy reads `ZITADEL_URL` through Vite's `loadEnv`, where the process environment wins over the `.env` files. The README explains the env template: [Quick start](https://github.com/zitadel/nextgen/tree/main/packages/testing#quick-start-playwright).
 
 ## Limits
 

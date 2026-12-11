@@ -153,11 +153,10 @@ export async function bundleIsDirty(
 }
 
 /**
- * The coloured diff of `.zitadel/` against `sha`.
+ * The uncoloured diff of `.zitadel/` against `sha`.
  *
  * @param cwd - The project root.
  * @param sha - The commit to diff against.
- * @param color - Whether the diff is coloured.
  * @param referenced - Project-relative files the bundle inlines from outside
  *   {@link CONFIG_PATHS} — a branding descriptor's `$file` template may sit
  *   anywhere in the project. Editing only that file changes what a deploy
@@ -168,7 +167,6 @@ export async function bundleIsDirty(
 export async function diffConfigAgainst(
   cwd: string,
   sha: string,
-  color: boolean,
   referenced: readonly string[] = [],
 ): Promise<string | null> {
   const paths = [...CONFIG_PATHS, ...referenced];
@@ -176,7 +174,7 @@ export async function diffConfigAgainst(
   return Repository.answer(
     cwd,
     (repository) => {
-      return repository.diffSince(sha, paths, { color, globs: CONFIG_GLOBS, excluded: EXCLUDED });
+      return repository.diffSince(sha, paths, { globs: CONFIG_GLOBS, excluded: EXCLUDED });
     },
     null,
   );

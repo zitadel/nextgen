@@ -73,11 +73,14 @@ through any wrapping.
 - Never start a Server-kind span in a handler: every request already has one
   (`middleware.WithServerSpan`). Name it through `middleware.ServerSpan`.
 
-## Format before push
+## Format and fix before push
 
 Run `turbo run format --filter=@zitadel/server` before pushing Go changes. It
 only checks (`gofmt -l` on tracked `*.go`); on failure run `gofmt -w` on the
 listed paths and re-run it. `ci / full-pr` runs it under the server's `lint`.
+
+`turbo run fix --filter=@zitadel/server` runs `go fix -diff`, also in `lint`;
+on failure run `go fix -tags noconsole ./...` in `apps/api` until it is clean.
 
 ## Redirect targets
 

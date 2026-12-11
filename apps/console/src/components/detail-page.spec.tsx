@@ -37,6 +37,15 @@ describe("detail header", () => {
     expect(screen.queryByRole("button", { name: "Copy Created" })).not.toBeInTheDocument();
   });
 
+  it("sets the copyable id in 12px monospace, cut in the middle", () => {
+    renderHeader({
+      meta: [{ label: "User ID", value: "user_01M6HBZ0P9WR314G5H7YPQFJA0", copyable: true }],
+    });
+    const id = screen.getByTitle("user_01M6HBZ0P9WR314G5H7YPQFJA0");
+    expect(id).toHaveClass("font-mono", "text-xs");
+    expect(screen.getByText("PQFJA0")).toBeInTheDocument();
+  });
+
   it("renders the status beside the title and the subtitle beneath it", () => {
     renderHeader({ status: <span>Active</span>, subtitle: "maya@acme.com" });
     expect(screen.getByText("Active")).toBeInTheDocument();
