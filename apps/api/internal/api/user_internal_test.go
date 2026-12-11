@@ -252,6 +252,10 @@ func (s *stubQueryUsersService) RequireRecentSignIn(context.Context, service.Rec
 	return errors.New("unexpected RequireRecentSignIn")
 }
 
+func (s *stubQueryUsersService) DeleteMyUser(context.Context, service.DeleteMyUserInput) error {
+	return errors.New("unexpected DeleteMyUser")
+}
+
 func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteMyPasskeyInput) error {
 	return errors.New("unexpected DeleteMyPasskey")
 }

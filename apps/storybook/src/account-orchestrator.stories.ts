@@ -159,3 +159,8 @@ export const ConnectedApps: Story = {
 export const Passkeys: Story = {
   render: () => html`<zitadel-account variant="page" section="passkeys"></zitadel-account>`,
 };
+
+/** The delete account section on its own. */
+export const DeleteAccount: Story = {
+  render: () => html`<zitadel-account variant="page" section="delete-account"></zitadel-account>`,
+};

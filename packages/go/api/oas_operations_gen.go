@@ -34,6 +34,7 @@ const (
 	DeleteGrantOperation                     OperationName = "DeleteGrant"
 	DeleteMyIdentityLinkOperation            OperationName = "DeleteMyIdentityLink"
 	DeleteMyPasskeyOperation                 OperationName = "DeleteMyPasskey"
+	DeleteMyUserOperation                    OperationName = "DeleteMyUser"
 	DeleteTeamMembershipOperation            OperationName = "DeleteTeamMembership"
 	DeleteUserOperation                      OperationName = "DeleteUser"
 	DeleteVariableOperation                  OperationName = "DeleteVariable"

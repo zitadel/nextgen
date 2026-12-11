@@ -35693,6 +35693,360 @@ type DeleteMyPasskeyUnauthorized ErrorDetails
 
 func (*DeleteMyPasskeyUnauthorized) deleteMyPasskeyRes() {}
 
+type DeleteMyUserConflict ErrorDetails
+
+func (*DeleteMyUserConflict) deleteMyUserRes() {}
+
+// DeleteMyUserErrorResponse represents sum type.
+type DeleteMyUserErrorResponse struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                DeleteMyUserErrorResponseType
+	AuthCsrfInvalid     AuthCsrfInvalid
+	AuthUnauthorized    AuthUnauthorized
+	EvtInvalid          EvtInvalid
+	Internal            Internal
+	NotImplemented      NotImplemented
+	ProjLastOwner       ProjLastOwner
+	ReqInvalid          ReqInvalid
+	SessProjectMismatch SessProjectMismatch
+	Unavailable         Unavailable
+	UserSignInRequired  UserSignInRequired
+}
+
+// DeleteMyUserErrorResponseType is oneOf type of DeleteMyUserErrorResponse.
+type DeleteMyUserErrorResponseType string
+
+// Possible values for DeleteMyUserErrorResponseType.
+const (
+	AuthCsrfInvalidDeleteMyUserErrorResponse     DeleteMyUserErrorResponseType = "auth.csrf_invalid"
+	AuthUnauthorizedDeleteMyUserErrorResponse    DeleteMyUserErrorResponseType = "auth.unauthorized"
+	EvtInvalidDeleteMyUserErrorResponse          DeleteMyUserErrorResponseType = "evt.invalid"
+	InternalDeleteMyUserErrorResponse            DeleteMyUserErrorResponseType = "internal"
+	NotImplementedDeleteMyUserErrorResponse      DeleteMyUserErrorResponseType = "not_implemented"
+	ProjLastOwnerDeleteMyUserErrorResponse       DeleteMyUserErrorResponseType = "proj.last_owner"
+	ReqInvalidDeleteMyUserErrorResponse          DeleteMyUserErrorResponseType = "req.invalid"
+	SessProjectMismatchDeleteMyUserErrorResponse DeleteMyUserErrorResponseType = "sess.project_mismatch"
+	UnavailableDeleteMyUserErrorResponse         DeleteMyUserErrorResponseType = "unavailable"
+	UserSignInRequiredDeleteMyUserErrorResponse  DeleteMyUserErrorResponseType = "user.sign_in_required"
+)
+
+// IsAuthCsrfInvalid reports whether DeleteMyUserErrorResponse is AuthCsrfInvalid.
+func (s DeleteMyUserErrorResponse) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteMyUserErrorResponse
+}
+
+// IsAuthUnauthorized reports whether DeleteMyUserErrorResponse is AuthUnauthorized.
+func (s DeleteMyUserErrorResponse) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedDeleteMyUserErrorResponse
+}
+
+// IsEvtInvalid reports whether DeleteMyUserErrorResponse is EvtInvalid.
+func (s DeleteMyUserErrorResponse) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteMyUserErrorResponse
+}
+
+// IsInternal reports whether DeleteMyUserErrorResponse is Internal.
+func (s DeleteMyUserErrorResponse) IsInternal() bool {
+	return s.Type == InternalDeleteMyUserErrorResponse
+}
+
+// IsNotImplemented reports whether DeleteMyUserErrorResponse is NotImplemented.
+func (s DeleteMyUserErrorResponse) IsNotImplemented() bool {
+	return s.Type == NotImplementedDeleteMyUserErrorResponse
+}
+
+// IsProjLastOwner reports whether DeleteMyUserErrorResponse is ProjLastOwner.
+func (s DeleteMyUserErrorResponse) IsProjLastOwner() bool {
+	return s.Type == ProjLastOwnerDeleteMyUserErrorResponse
+}
+
+// IsReqInvalid reports whether DeleteMyUserErrorResponse is ReqInvalid.
+func (s DeleteMyUserErrorResponse) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteMyUserErrorResponse
+}
+
+// IsSessProjectMismatch reports whether DeleteMyUserErrorResponse is SessProjectMismatch.
+func (s DeleteMyUserErrorResponse) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchDeleteMyUserErrorResponse
+}
+
+// IsUnavailable reports whether DeleteMyUserErrorResponse is Unavailable.
+func (s DeleteMyUserErrorResponse) IsUnavailable() bool {
+	return s.Type == UnavailableDeleteMyUserErrorResponse
+}
+
+// IsUserSignInRequired reports whether DeleteMyUserErrorResponse is UserSignInRequired.
+func (s DeleteMyUserErrorResponse) IsUserSignInRequired() bool {
+	return s.Type == UserSignInRequiredDeleteMyUserErrorResponse
+}
+
+// SetAuthCsrfInvalid sets DeleteMyUserErrorResponse to AuthCsrfInvalid.
+func (s *DeleteMyUserErrorResponse) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteMyUserErrorResponse
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteMyUserErrorResponse is AuthCsrfInvalid.
+func (s DeleteMyUserErrorResponse) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteMyUserErrorResponse(v AuthCsrfInvalid) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthUnauthorized sets DeleteMyUserErrorResponse to AuthUnauthorized.
+func (s *DeleteMyUserErrorResponse) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedDeleteMyUserErrorResponse
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if DeleteMyUserErrorResponse is AuthUnauthorized.
+func (s DeleteMyUserErrorResponse) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from AuthUnauthorized.
+func NewAuthUnauthorizedDeleteMyUserErrorResponse(v AuthUnauthorized) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetEvtInvalid sets DeleteMyUserErrorResponse to EvtInvalid.
+func (s *DeleteMyUserErrorResponse) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteMyUserErrorResponse
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteMyUserErrorResponse is EvtInvalid.
+func (s DeleteMyUserErrorResponse) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from EvtInvalid.
+func NewEvtInvalidDeleteMyUserErrorResponse(v EvtInvalid) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetInternal sets DeleteMyUserErrorResponse to Internal.
+func (s *DeleteMyUserErrorResponse) SetInternal(v Internal) {
+	s.Type = InternalDeleteMyUserErrorResponse
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if DeleteMyUserErrorResponse is Internal.
+func (s DeleteMyUserErrorResponse) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from Internal.
+func NewInternalDeleteMyUserErrorResponse(v Internal) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetInternal(v)
+	return s
+}
+
+// SetNotImplemented sets DeleteMyUserErrorResponse to NotImplemented.
+func (s *DeleteMyUserErrorResponse) SetNotImplemented(v NotImplemented) {
+	s.Type = NotImplementedDeleteMyUserErrorResponse
+	s.NotImplemented = v
+}
+
+// GetNotImplemented returns NotImplemented and true boolean if DeleteMyUserErrorResponse is NotImplemented.
+func (s DeleteMyUserErrorResponse) GetNotImplemented() (v NotImplemented, ok bool) {
+	if !s.IsNotImplemented() {
+		return v, false
+	}
+	return s.NotImplemented, true
+}
+
+// NewNotImplementedDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from NotImplemented.
+func NewNotImplementedDeleteMyUserErrorResponse(v NotImplemented) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetNotImplemented(v)
+	return s
+}
+
+// SetProjLastOwner sets DeleteMyUserErrorResponse to ProjLastOwner.
+func (s *DeleteMyUserErrorResponse) SetProjLastOwner(v ProjLastOwner) {
+	s.Type = ProjLastOwnerDeleteMyUserErrorResponse
+	s.ProjLastOwner = v
+}
+
+// GetProjLastOwner returns ProjLastOwner and true boolean if DeleteMyUserErrorResponse is ProjLastOwner.
+func (s DeleteMyUserErrorResponse) GetProjLastOwner() (v ProjLastOwner, ok bool) {
+	if !s.IsProjLastOwner() {
+		return v, false
+	}
+	return s.ProjLastOwner, true
+}
+
+// NewProjLastOwnerDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from ProjLastOwner.
+func NewProjLastOwnerDeleteMyUserErrorResponse(v ProjLastOwner) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetReqInvalid sets DeleteMyUserErrorResponse to ReqInvalid.
+func (s *DeleteMyUserErrorResponse) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteMyUserErrorResponse
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteMyUserErrorResponse is ReqInvalid.
+func (s DeleteMyUserErrorResponse) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from ReqInvalid.
+func NewReqInvalidDeleteMyUserErrorResponse(v ReqInvalid) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetSessProjectMismatch sets DeleteMyUserErrorResponse to SessProjectMismatch.
+func (s *DeleteMyUserErrorResponse) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchDeleteMyUserErrorResponse
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if DeleteMyUserErrorResponse is SessProjectMismatch.
+func (s DeleteMyUserErrorResponse) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from SessProjectMismatch.
+func NewSessProjectMismatchDeleteMyUserErrorResponse(v SessProjectMismatch) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+// SetUnavailable sets DeleteMyUserErrorResponse to Unavailable.
+func (s *DeleteMyUserErrorResponse) SetUnavailable(v Unavailable) {
+	s.Type = UnavailableDeleteMyUserErrorResponse
+	s.Unavailable = v
+}
+
+// GetUnavailable returns Unavailable and true boolean if DeleteMyUserErrorResponse is Unavailable.
+func (s DeleteMyUserErrorResponse) GetUnavailable() (v Unavailable, ok bool) {
+	if !s.IsUnavailable() {
+		return v, false
+	}
+	return s.Unavailable, true
+}
+
+// NewUnavailableDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from Unavailable.
+func NewUnavailableDeleteMyUserErrorResponse(v Unavailable) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetUnavailable(v)
+	return s
+}
+
+// SetUserSignInRequired sets DeleteMyUserErrorResponse to UserSignInRequired.
+func (s *DeleteMyUserErrorResponse) SetUserSignInRequired(v UserSignInRequired) {
+	s.Type = UserSignInRequiredDeleteMyUserErrorResponse
+	s.UserSignInRequired = v
+}
+
+// GetUserSignInRequired returns UserSignInRequired and true boolean if DeleteMyUserErrorResponse is UserSignInRequired.
+func (s DeleteMyUserErrorResponse) GetUserSignInRequired() (v UserSignInRequired, ok bool) {
+	if !s.IsUserSignInRequired() {
+		return v, false
+	}
+	return s.UserSignInRequired, true
+}
+
+// NewUserSignInRequiredDeleteMyUserErrorResponse returns new DeleteMyUserErrorResponse from UserSignInRequired.
+func NewUserSignInRequiredDeleteMyUserErrorResponse(v UserSignInRequired) DeleteMyUserErrorResponse {
+	var s DeleteMyUserErrorResponse
+	s.SetUserSignInRequired(v)
+	return s
+}
+
+// DeleteMyUserErrorResponseStatusCode wraps DeleteMyUserErrorResponse with StatusCode.
+type DeleteMyUserErrorResponseStatusCode struct {
+	StatusCode int
+	Response   DeleteMyUserErrorResponse
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *DeleteMyUserErrorResponseStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *DeleteMyUserErrorResponseStatusCode) GetResponse() DeleteMyUserErrorResponse {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *DeleteMyUserErrorResponseStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *DeleteMyUserErrorResponseStatusCode) SetResponse(val DeleteMyUserErrorResponse) {
+	s.Response = val
+}
+
+func (*DeleteMyUserErrorResponseStatusCode) deleteMyUserRes() {}
+
+type DeleteMyUserForbidden ErrorDetails
+
+func (*DeleteMyUserForbidden) deleteMyUserRes() {}
+
+type DeleteMyUserInternalServerError ErrorDetails
+
+func (*DeleteMyUserInternalServerError) deleteMyUserRes() {}
+
+// DeleteMyUserNoContent is response for DeleteMyUser operation.
+type DeleteMyUserNoContent struct {
+	SetCookie string
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *DeleteMyUserNoContent) GetSetCookie() string {
+	return s.SetCookie
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *DeleteMyUserNoContent) SetSetCookie(val string) {
+	s.SetCookie = val
+}
+
+func (*DeleteMyUserNoContent) deleteMyUserRes() {}
+
+type DeleteMyUserUnauthorized ErrorDetails
+
+func (*DeleteMyUserUnauthorized) deleteMyUserRes() {}
+
 type DeleteTeamMembershipBadRequest ErrorDetails
 
 func (*DeleteTeamMembershipBadRequest) deleteTeamMembershipRes() {}

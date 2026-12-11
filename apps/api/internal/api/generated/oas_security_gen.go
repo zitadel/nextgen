@@ -429,6 +429,7 @@ var operationRolesSessionCookie = map[string][]string{
 	DeleteGrantOperation:                   []string{},
 	DeleteMyIdentityLinkOperation:          []string{},
 	DeleteMyPasskeyOperation:               []string{},
+	DeleteMyUserOperation:                  []string{},
 	DeleteTeamMembershipOperation:          []string{},
 	DeleteUserOperation:                    []string{},
 	EvaluatePolicyOperation:                []string{},

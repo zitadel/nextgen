@@ -1,4 +1,5 @@
 import { connectedAppsSection } from "./connected-apps.js";
+import { deleteAccountSection } from "./delete-account.js";
 import { linkedAccountsSection } from "./linked-accounts.js";
 import { passkeysSection } from "./passkeys.js";
 import { passwordSection } from "./password.js";
@@ -18,4 +19,5 @@ export const ACCOUNT_SECTIONS: readonly AccountSection[] = [
   passkeysSection,
   linkedAccountsSection,
   connectedAppsSection,
+  deleteAccountSection,
 ];

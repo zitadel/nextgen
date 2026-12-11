@@ -81,6 +81,23 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 	return &api.DeleteUserNoContent{}, nil
 }
 
+// DeleteMyUser deletes the user of the cookie's session, which needs a recent
+// sign-in, and clears the cookie: the session went with the user.
+func (h *Handler) DeleteMyUser(ctx context.Context, params api.DeleteMyUserParams) (api.DeleteMyUserRes, error) {
+	self, err := requireSelf(ctx, params.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	err = h.userService.DeleteMyUser(ctx, service.DeleteMyUserInput{
+		Self:      self,
+		SessionID: requestSessionID(ctx),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.DeleteMyUserNoContent{SetCookie: deleteSessionCookie(ctx)}, nil
+}
+
 // QueryUsers is the users list (ADR 031, #1300 §2), defaulting to the
 // credential's own project. The scope check is what keeps a browser-plane
 // preview secret out. Results are newest-first unless the request sorts

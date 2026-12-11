@@ -115,6 +115,13 @@ type RecentSignInInput struct {
 	SessionID string
 }
 
+// DeleteMyUserInput is a user deleting their own account.
+type DeleteMyUserInput struct {
+	Self domain.Self
+	// SessionID is the session that asks, whose sign-in must be recent.
+	SessionID string
+}
+
 // DeleteMyPasskeyInput is a user removing one of their own passkeys.
 type DeleteMyPasskeyInput struct {
 	// Self is the caller, from their verified session (domain.SelfFromSession).
@@ -256,6 +263,9 @@ type UserService interface {
 	// RequireRecentSignIn refuses unless the caller's session signed in
 	// recently, which a change to how they sign in needs.
 	RequireRecentSignIn(ctx context.Context, input RecentSignInInput) error
+	// DeleteMyUser deletes the caller's own account, as DeleteUser does, when
+	// their session signed in recently.
+	DeleteMyUser(ctx context.Context, input DeleteMyUserInput) error
 	// DeleteMyPasskey removes one of the caller's passkeys, unless it is the
 	// only way they can sign in. It needs a recent sign-in.
 	DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) error
@@ -431,6 +441,18 @@ func (s *userService) DeleteUser(ctx context.Context, input DeleteUserInput) (er
 
 	action := NewDeleteUserAction(input)
 	return s.ApplyActions(ctx, action)
+}
+
+// DeleteMyUser implements [UserService].
+func (s *userService) DeleteMyUser(ctx context.Context, input DeleteMyUserInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.DeleteMyUser")
+	defer end(&err)
+
+	projectID, userID := input.Self.ProjectID(), input.Self.UserID()
+	return s.ApplyActions(ctx,
+		NewRecentSignInUserAction(projectID, userID, input.SessionID),
+		NewDeleteUserAction(DeleteUserInput{ProjectID: projectID, UserID: userID}),
+	)
 }
 
 func (s *userService) ListUsers(ctx context.Context, input ListUsersInput) (_ *ListUsersOutput, err error) {

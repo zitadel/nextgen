@@ -18,6 +18,7 @@
  * - `PUT    /users/me/password` — `updateMyPassword`
  * - `GET    /users/me/identity_links` — `listMyIdentityLinks`
  * - `DELETE /users/me/identity_links/{id}` — `deleteMyIdentityLink`
+ * - `DELETE /users/me` — `deleteMyUser`
  * - `GET    /users/me/passkeys` — `listMyPasskeys`
  * - `POST   /users/me/passkeys/registrations` — `createMyPasskeyRegistration`
  * - `POST   /users/me/passkeys/registrations/{id}` — `completeMyPasskeyRegistration`
@@ -47,6 +48,7 @@ import {
   createMyPasskeyRegistration,
   deleteMyIdentityLink,
   deleteMyPasskey,
+  deleteMyUser,
   exchangeHandoff,
   getFlowStep,
   getMyPasswordState,
@@ -590,4 +592,20 @@ export async function deletePasskey(
       throw error;
     }
   }
+}
+
+/**
+ * Deletes the signed-in user's account (`DELETE /users/me`). The server clears the session cookie.
+ *
+ * @param client - The element's API client.
+ * @param projectId - The element's project, or an empty string when it names none.
+ * @param init - The options the request is sent with, including the CSRF header.
+ * @throws ApiError when the server refuses, such as for the only owner of a project.
+ */
+export async function deleteAccount(
+  client: ZitadelClient,
+  projectId: string,
+  init: RequestInit,
+): Promise<void> {
+  await deleteMyUser(client, projectParams(projectId), init);
 }

@@ -7217,6 +7217,31 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/orchestrator/account/delete-account.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "deleteAccountSection",
+          "type": {
+            "text": "AccountSection<null>"
+          },
+          "default": "{ id: \"delete-account\", title: \"Delete account\", styles: listStyles, load() { return Promise.resolve(null); }, render(_data, context) { return html` <p class=\"account-note\"> Deleting your account removes your profile and every way to sign in to it. </p> <div class=\"account-actions\"> ${renderConfirmed(context, { key: \"delete-account\", label: \"Delete account\", question: \"Delete your account? This signs you out everywhere and cannot be undone.\", run: () => { void remove(context); }, })} </div> `; }, }",
+          "description": "The way for the signed-in user to delete their account. It has nothing to read."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "deleteAccountSection",
+          "declaration": {
+            "name": "deleteAccountSection",
+            "module": "src/orchestrator/account/delete-account.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/orchestrator/account/errors.ts",
       "declarations": [
         {
@@ -7487,7 +7512,7 @@
           "type": {
             "text": "readonly AccountSection[]"
           },
-          "default": "[ profileSection, sessionsSection, passwordSection, passkeysSection, linkedAccountsSection, connectedAppsSection, ]",
+          "default": "[ profileSection, sessionsSection, passwordSection, passkeysSection, linkedAccountsSection, connectedAppsSection, deleteAccountSection, ]",
           "description": "The sections of `<zitadel-account>`, in the order the navigation lists them. The first one is\nshown until the visitor picks another. With none, the element shows who is signed in and nothing\nelse."
         }
       ],
@@ -8301,6 +8326,39 @@
             }
           ],
           "description": "Removes one passkey of the signed-in user (`DELETE /users/me/passkeys/{passkey_id}`). A passkey\nthat is already gone resolves."
+        },
+        {
+          "kind": "function",
+          "name": "deleteAccount",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "description": "The element's API client."
+            },
+            {
+              "name": "projectId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The element's project, or an empty string when it names none."
+            },
+            {
+              "name": "init",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "The options the request is sent with, including the CSRF header."
+            }
+          ],
+          "description": "Deletes the signed-in user's account (`DELETE /users/me`). The server clears the session cookie."
         }
       ],
       "exports": [
@@ -8493,6 +8551,14 @@
           "name": "deletePasskey",
           "declaration": {
             "name": "deletePasskey",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "deleteAccount",
+          "declaration": {
+            "name": "deleteAccount",
             "module": "src/orchestrator/api-client.ts"
           }
         }
@@ -11913,6 +11979,17 @@
             },
             {
               "kind": "method",
+              "name": "signedOut",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Switches to the signed-out state and tells the app, after the server ended the session."
+            },
+            {
+              "kind": "method",
               "name": "sessionEnded",
               "privacy": "private",
               "return": {
@@ -12087,7 +12164,7 @@
               "type": {
                 "text": "CustomEvent<ZitadelSignoutDetail>"
               },
-              "description": "The visitor signed this browser out in the sessions section; carries the display and identifier.",
+              "description": "The visitor signed this browser out in the sessions section, or deleted their account; carries the display and identifier.",
               "name": "zitadel-signout"
             },
             {

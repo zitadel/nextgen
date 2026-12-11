@@ -217,6 +217,10 @@ type DeleteMyPasskeyRes interface {
 	deleteMyPasskeyRes()
 }
 
+type DeleteMyUserRes interface {
+	deleteMyUserRes()
+}
+
 type DeleteTeamMembershipRes interface {
 	deleteTeamMembershipRes()
 }

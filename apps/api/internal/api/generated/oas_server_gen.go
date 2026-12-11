@@ -698,6 +698,23 @@ type Handler interface {
 	//
 	// DELETE /users/me/passkeys/{passkey_id}
 	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
+	// DeleteMyUser implements deleteMyUser operation.
+	//
+	// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does: their sessions end,
+	// their credentials, memberships and grants go, and it cannot be undone. The response clears the
+	// session cookie.
+	//
+	// The session must have signed in within the last 15 minutes, and since the user's current password
+	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	//
+	// The only owner of a project cannot delete themselves: the request answers `409 proj.last_owner` and
+	// changes nothing. Make someone else an owner first.
+	//
+	// With `project_id`, the user is deleted only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// DELETE /users/me
+	DeleteMyUser(ctx context.Context, params DeleteMyUserParams) (DeleteMyUserRes, error)
 	// DeleteTeamMembership implements deleteTeamMembership operation.
 	//
 	// Removes a user from a team, and revokes the user's grants that are limited to that team.

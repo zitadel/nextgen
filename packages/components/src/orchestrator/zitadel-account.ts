@@ -1,5 +1,6 @@
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { emit } from "../internal/emit.js";
 import { property } from "../internal/property.js";
 
 import { ACCOUNT_SECTIONS } from "./account/registry.js";
@@ -62,7 +63,7 @@ const INITIAL_SECTION_STATE: SectionState = {
  * @csspart section-title - The heading of the selected section.
  * @csspart state - A loading, signed-out, empty or error message.
  * @csspart retry - The button that reads a failed section again.
- * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The visitor signed this browser out in the sessions section; carries the display and identifier.
+ * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The visitor signed this browser out in the sessions section, or deleted their account; carries the display and identifier.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 @customElement("zitadel-account")
@@ -392,6 +393,7 @@ export class ZitadelAccount extends ZitadelSurface {
       reload: () => this.load(section),
       signOut: () => this.signOut(section),
       sessionEnded: () => this.sessionEnded(),
+      signedOut: () => this.signedOut(),
     };
   }
 
@@ -473,6 +475,17 @@ export class ZitadelAccount extends ZitadelSurface {
       return;
     }
     this.sessionEnded();
+  }
+
+  /**
+   * Switches to the signed-out state and tells the app, after the server ended the session.
+   *
+   * @returns Once every `waitUntil` of a `zitadel-signout` listener settled.
+   */
+  private async signedOut(): Promise<void> {
+    const detail = { display: this.session.display, identifier: this.session.identifier };
+    this.sessionEnded();
+    await emit(this, "zitadel-signout", detail, { waitForListeners: true });
   }
 
   private sessionEnded(): void {

@@ -1557,6 +1557,79 @@
             "$ref": "#/components/responses/updateMyUser-error-response"
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteMyUser",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Delete my account",
+        "description": "Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`)\ndoes: their sessions end, their credentials, memberships and grants go,\nand it cannot be undone. The response clears the session cookie.\n\nThe session must have signed in within the last 15 minutes, and since the\nuser's current password was set. Otherwise the request answers\n`403 user.sign_in_required`: sign in again and retry.\n\nThe only owner of a project cannot delete themselves: the request answers\n`409 proj.last_owner` and changes nothing. Make someone else an owner\nfirst.\n\nWith `project_id`, the user is deleted only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The user was deleted and the cookie cleared.",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-session-token"
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The user is the only owner of a project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong on the server. This was not your fault.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/deleteMyUser-error-response"
+          }
+        }
       }
     },
     "/users/me/consents": {
@@ -16796,6 +16869,26 @@
           }
         ]
       },
+      "user-sign_in_required": {
+        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.sign_in_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "patch-my-user-request": {
         "title": "PatchMyUserRequest",
         "description": "A partial update of the caller's own attributes, merged into the current\nstate: an omitted key stays untouched, an object merges recursively,\n`null` deletes the attribute, and any other value replaces the stored one.\nThe merged result is validated as a whole against the user's schema.\n\nUnlike `updateUser` (`PATCH /users/{user_id}`), this request cannot move\nthe user to another schema: schema upgrades are a management operation.\n",
@@ -16962,26 +17055,6 @@
               "code": {
                 "type": "string",
                 "const": "user.last_sign_in_method"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "user-sign_in_required": {
-        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "user.sign_in_required"
               }
             },
             "required": [
@@ -32166,6 +32239,13 @@
           "message": "The session belongs to a different project."
         }
       },
+      "user-sign_in_required": {
+        "summary": "user.sign_in_required",
+        "value": {
+          "code": "user.sign_in_required",
+          "message": "Sign in again, then retry."
+        }
+      },
       "consent-not_found": {
         "summary": "consent.not_found",
         "value": {
@@ -32185,13 +32265,6 @@
         "value": {
           "code": "user.last_sign_in_method",
           "message": "This is the only way the user can sign in. Set a password or add a passkey first."
-        }
-      },
-      "user-sign_in_required": {
-        "summary": "user.sign_in_required",
-        "value": {
-          "code": "user.sign_in_required",
-          "message": "Sign in again, then retry."
         }
       },
       "sch-not_found": {
@@ -34663,6 +34736,94 @@
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyUser-error-response": {
+        "description": "Error response",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/not_implemented"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-last_owner"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/unavailable"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "internal": "#/components/schemas/internal",
+                  "not_implemented": "#/components/schemas/not_implemented",
+                  "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "unavailable": "#/components/schemas/unavailable",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "not_implemented": {
+                "$ref": "#/components/examples/not_implemented"
+              },
+              "proj.last_owner": {
+                "$ref": "#/components/examples/proj-last_owner"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "unavailable": {
+                "$ref": "#/components/examples/unavailable"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }
@@ -46427,6 +46588,14 @@
         },
         "example": 1
       },
+      "set-cookie-session-token": {
+        "description": "The session cookie holding the token of the latest session:\n`__Host-zitadel_session` with `Secure`, or `zitadel_session` without it over\nplain http to a loopback host.\nThe server rotates it on every session exchange, and clients use it to authenticate API requests.\nThe server clears it when the session is revoked (sign-out).\n",
+        "schema": {
+          "type": "string",
+          "example": "__Host-zitadel_session=<session-token>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=<ttl-seconds>"
+        },
+        "required": true
+      },
       "cache-control-private-no-store": {
         "description": "Prevents browsers and shared caches from storing session-specific responses.",
         "schema": {
@@ -46458,14 +46627,6 @@
             ]
           }
         }
-      },
-      "set-cookie-session-token": {
-        "description": "The session cookie holding the token of the latest session:\n`__Host-zitadel_session` with `Secure`, or `zitadel_session` without it over\nplain http to a loopback host.\nThe server rotates it on every session exchange, and clients use it to authenticate API requests.\nThe server clears it when the session is revoked (sign-out).\n",
-        "schema": {
-          "type": "string",
-          "example": "__Host-zitadel_session=<session-token>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=<ttl-seconds>"
-        },
-        "required": true
       }
     }
   }

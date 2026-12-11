@@ -158,4 +158,10 @@ export interface AccountSectionContext {
    * Switches the element to its signed-out state, for a write that ended the session itself.
    */
   sessionEnded(): void;
+  /**
+   * Fires `zitadel-signout` and switches the element to its signed-out state, for a write that
+   * signed the visitor out for good, as deleting the account does. Unlike
+   * {@link AccountSectionContext.signOut} it sends nothing.
+   */
+  signedOut(): Promise<void>;
 }

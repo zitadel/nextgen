@@ -400,6 +400,10 @@ The sections, by id:
   be unlinked.
 - `connected-apps`: the apps the user consented to and the scopes each was
   granted, with buttons that revoke one or all of them. Both ask first.
+- `delete-account`: a button that deletes the user's account after asking. It
+  needs a sign-in within the last 15 minutes, and the only owner of a project
+  cannot delete themselves. Once deleted, the element shows as signed out and
+  fires `zitadel-signout`.
 
 Set `section` to the id of one section to show only that one, without the
 navigation. The element takes `project`, `variant`, `theme` and
