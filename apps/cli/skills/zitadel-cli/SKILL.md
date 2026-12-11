@@ -955,10 +955,9 @@ same operations and its output costs your context less.
 
 `start` reuses a server already running in the directory only when it is the
 release this CLI ships; one an earlier release started is restarted, and its
-data stays. `project create --server local` refuses a binary-runtime server
-another release started with `E_CONFLICT` before it creates anything: that
-server's API is its own release's. Its `next_commands` run `start`, then
-`project create` again.
+data stays. So run `start` before `project create --server local` after
+updating the CLI: `project create` does not compare versions, and an older
+server's API may not answer what this CLI sends.
 
 The app may also live in a subdirectory of the one `start` ran in: `project create`,
 `console`, `logs`, `--server local` and `doctor` read `.zitadel/local/` from the working

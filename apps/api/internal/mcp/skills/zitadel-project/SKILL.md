@@ -178,9 +178,10 @@ SDK for the app's framework wraps. These tools change what it asks and how it
 looks, through the flow, schema, policies and branding above. They do not
 change the app's code.
 
-- An agent with a shell in the app's repository runs `npx @zitadel/cli@latest
-  setup` there: it scaffolds the sign-in, sign-up and profile pages and writes
-  the project's configuration as files. Its `zitadel-cli` skill says the rest.
+- An agent with a shell in the app's repository reads the `zitadel-add-login`
+  skill (`skill://zitadel-add-login/SKILL.md`) and follows it: it links the
+  folder to a project with `zitadel project create`, then adds the sign-in,
+  sign-up and profile pages with the SDK skill for the app's framework.
 - Otherwise point the user at the guide for their framework:
   https://preview.zitadel.com/docs/get-started/quickstart and
   https://preview.zitadel.com/docs/sdks.
