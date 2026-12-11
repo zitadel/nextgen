@@ -110,7 +110,10 @@ sets project text as text, never as HTML.
 - `who-allowed` (`getDelegation`): the chain behind an agent's act, and
   the `revokeDelegation` call for the agent to make.
 
-These stay in Go.
+These stay in Go. An **approval status** card for Zitadel's own
+operations is added beside them in Go, on the same structured result as
+the customer's card below (a mock in the Mercury style: hero status,
+two-line rows, one link, no approval inside the card).
 
 ### On a customer's MCP server
 
@@ -120,8 +123,9 @@ branch ships one as a view in the package today; section 7 moves it to
 `apps/demo-shop` as a reference.
 
 - **Approval status** (exists as `ui://zitadel/approval`). Shows a pending decision in plain words, the rule and
-  `given`/`required`, who may approve, and a button that opens the
-  approval URL. Follows the status and tells the host when it is granted.
+  `given`/`required`, and who may approve. It shows the link to the
+  approval only when the result's `can_approve` is true; otherwise it is
+  a status card and says the approvers were told. Follows the status and tells the host when it is granted.
   It says so when the person in the chat may not approve (`apv.self`) and
   when a decision lapsed.
 - **Needs more access** (OPEN). MCP's scope step-up is HTTP: the server
@@ -306,7 +310,7 @@ closes, at most 25 seconds, and the server does not send the link again.
 
 ## 7. Packaging
 
-**RECOMMENDED.** `@zitadel/sdk-resource/mcp` is headless. It gives a
+**LOCKED (2026-12-11, ADR 098 §4).** `@zitadel/sdk-resource/mcp` is headless. It gives a
 customer's MCP server what a card needs and no card:
 
 - `structuredContent.approval` on a pending result: the ids, the status,
@@ -319,8 +323,8 @@ customer's MCP server what a card needs and no card:
 
 Zitadel's own MCP server builds its cards on the same results. It has
 no approval card today; its own operations ask through URL elicitation or
-a link (section 6), and an approval status card for it is built in Go
-like its other views if one is wanted.
+a link (section 6). It gets an approval status card in Go (section 3),
+which a host without URL elicitation shows next to the link.
 
 **LOCKED (2026-12-11): behaviour ships as packages; pixels ship as a
 default only on the issuer's login.** The question was answered once for
@@ -333,7 +337,13 @@ login's behaviour and its default look, and B for cards.
 login runner package: start, submit and restart, the mandatory gates,
 signup proof of work, the WebAuthn ceremony, the return path, the CSRF
 header and `X-Zitadel-Client`, plus a schema-driven description of a step
-the runner does not know. `<zitadel-login>` becomes the default renderer
+the runner does not know. Two pieces live outside `zitadel-login.ts`
+today and move too: the ceremony (in the `zl-passkey` atom, which becomes
+view-only) and the gates (a DOM patcher over the Liquid output, which the
+runner replaces by refusing to submit until required fields and the
+consent or approval summary are acknowledged). Native and no-JavaScript
+clients keep using the wire flow API and render every reserved step,
+approval included, themselves. `<zitadel-login>` becomes the default renderer
 on that runner and stays the one-tag start. ADR 057's fully custom model
 means a renderer on the runner, not a reimplementation of the flow API.
 The reason the login is not B: the approval step (section 5) is a
@@ -359,11 +369,12 @@ the customer's name, not Zitadel's.
 let one login look right in many applications without a deploy.
 Server-stored Liquid templates are frozen at the default template and
 deleted later if nobody uses them; a structural change is a custom
-renderer on the runner. The override ladder's tier 4 (eject) stays, but
-copies only the default renderer's markup and styles, never the runner:
-ejected atoms keep calling the runner for the WebAuthn ceremony, the
-gates and form submission, so behaviour fixes still arrive as a version
-bump.
+renderer on the runner; a small one (a disclaimer between two fields) is
+a slot. Stored templates keep rendering until deleted. The override
+ladder's tier 4 (eject) stays, but copies only the default renderer's
+markup and styles, never the runner: ejected atoms ask the runner to run
+the WebAuthn ceremony, enforce the gates and submit, so behaviour fixes
+still arrive as a version bump.
 
 **The agent path.** The skills tell a coding agent to drop in
 `<zitadel-login>` (and, once it exists, the account component); a custom
@@ -373,8 +384,10 @@ it. Two gaps remain for "any web application": an account component on
 the same runner (profile, passkeys, sessions, the agents acting for the
 user, later consents), whose operations exist on the API (`getMyUser`,
 `updateMyUser`, `listMyPasskeys`, `listMySessions`, `listMyConsents`)
-but no UI; and skills for frameworks beyond Next.js, where the SDK
-packages exist but the MCP server's skills only cover `zitadel-nextjs`.
+but no UI, built on that API rather than on the flow runner; and skills
+beyond Next.js. Every `packages/sdk-*` already ships a `SKILL.md`; the
+gap is serving them through the MCP server (which lists only
+`zitadel-nextjs` today) and proving each one with an agent-e2e lane.
 
 The full decision, with what it amends, is
 [ADR 098](../../adrs/098-behaviour-not-pixels.md).
@@ -494,6 +507,7 @@ not ask for secrets, and a view cannot run a passkey for the issuer.
 - Where the login runner lives (a new package or `sdk-core`) and its
   name.
 - When to delete server-stored Liquid templates, from usage after GA.
-- Which sentences the server writes and returns (section 1), and how a
-  customer translates them: keys only, or keys plus a default text per
-  locale.
+- The full list of sentences the server writes (section 1). How they are
+  translated is decided in ADR 098 §3: the server writes them in the
+  requested locale, with stable keys, and copy overlays cannot replace
+  them.
