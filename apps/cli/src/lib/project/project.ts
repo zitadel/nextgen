@@ -194,8 +194,9 @@ export class Project {
    * The server the project's credential is sent to: `zitadel.json`'s `server`, else the default.
    * Setup records the server beside the credential in `.env.development.local`, which is never
    * committed, so when that file names another server the committed `zitadel.json` is not trusted
-   * with the credential. `localhost`, `127.0.0.1` and `[::1]` count as one server. A project whose
-   * file records no server reads as before.
+   * with the credential. `localhost`, `127.0.0.1` and `[::1]` count as one server, and the address
+   * the file records is the one returned: another spelling can reach a different program on this
+   * machine. A project whose file records no server reads as before.
    *
    * @returns The server's origin.
    * @throws {@link ZitadelError} When there is no `zitadel.json`.
@@ -215,7 +216,7 @@ export class Project {
         },
       );
     }
-    return configured;
+    return recorded?.replace(/\/+$/, "") ?? configured;
   }
 
   /**

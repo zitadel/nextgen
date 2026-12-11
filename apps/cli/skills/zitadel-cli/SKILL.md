@@ -172,7 +172,7 @@ nothing; `data.skills` and `data.directories` say what it added where.
   the server is never read from `zitadel.json`. `doctor` and `setup --dev-port` do use
   `zitadel.json`'s `server` with `.zitadel/secret`, but only when `.env.development.local`
   records no other `ZITADEL_URL` (`localhost`, `127.0.0.1` and `[::1]` on one port are one
-  server); otherwise `doctor` skips that request and `setup` refuses
+  server, and the request goes to the address that file records); otherwise `doctor` skips that request and `setup` refuses
   with `E_VALIDATION`. `zitadel env` shows what resolved and where
   each value came from; `zitadel env add <name>` binds another environment to a
   project. The project it creates has never had a release, so the environment

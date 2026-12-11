@@ -23,7 +23,7 @@ describe("Project.server", () => {
   });
 
   it.each(["http://127.0.0.1:8080", "http://[::1]:8080"])(
-    "takes %s in the credential's file as the localhost server zitadel.json names",
+    "answers %s from the credential's file when zitadel.json names that server as localhost",
     async (recorded) => {
       const dir = await scratchDir("zitadel-project-");
       await write(dir, {
@@ -31,7 +31,7 @@ describe("Project.server", () => {
         ".env.development.local": `ZITADEL_URL=${recorded}\n`,
       });
 
-      expect(await Project.at(Folder.of(dir)).server()).toBe("http://localhost:8080");
+      expect(await Project.at(Folder.of(dir)).server()).toBe(recorded);
     },
   );
 
