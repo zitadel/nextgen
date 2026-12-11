@@ -27,6 +27,8 @@
 > the root account as configuration's only grant, and drops the launcher's
 > default operator.
 
+> **Amendment (2026-12-11, proposed):** [ADR 099](099-roles-at-every-level.md): `platform.operator` is `platform.admin`, with `platform.editor` and `platform.viewer` beside it; each holds on every team and project (§1).
+
 ## Context
 
 Every authorization path today starts from an assignment on the protected

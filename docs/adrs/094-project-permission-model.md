@@ -23,6 +23,8 @@
 > call (§5) and renames `listPlatformOperators` to `listPlatformAdmins`, with
 > writes (§9).
 
+> **Amendment (2026-12-11, proposed):** [ADR 099](099-roles-at-every-level.md): the catalog gains `platform.editor/viewer`, `team.admin/editor/viewer` and their edges to projects (§2); nobody is given a role on the platform project, so its admins no longer stand in for a platform admin (§7); the `owning_team` source becomes `team_admin` (§10).
+
 ## Context
 
 Zitadel's workload lives in projects: each one holds its own users, teams,
