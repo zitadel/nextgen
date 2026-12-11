@@ -59,7 +59,8 @@ var notIdentifierChar = regexp.MustCompile(`[^a-z0-9_]+`)
 // cleanup. Prefer extending shouldRecreatePreviewOnMigrateError before bumping.
 //
 // Epoch 5: after merging main, user_activation invitations moved from
-// postgres 072 / sqlite 059 (taken by trusted_issuers) to 076 / 063.
+// postgres 072 / sqlite 059 (taken by trusted_issuers) to 076 / 063, and
+// invite purpose to 077. Sticky preview DBs from earlier numbers are abandoned.
 const previewSchemaEpoch = "5"
 
 // previewDatabaseName is the database of a preview: one per Git branch, so a
