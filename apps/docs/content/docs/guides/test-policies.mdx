@@ -7,8 +7,8 @@ A policy test checks what a policy decides for inputs you choose. You write the 
 
 ## Before you start
 
-- **A project from `zitadel setup`** ([Quickstart](/docs/get-started/quickstart)). The server evaluates every case, so the command needs the server, project and credentials setup wrote, the same connection `deploy` uses.
-- **A policy file.** Setup writes the password policy to `.zitadel/policies/password.json`, with a minimum length of 15 characters unless you chose another:
+- **A project from `project create`** ([Quickstart](/docs/get-started/quickstart)). The server evaluates every case, so the command needs the server, project and credentials `project create` wrote, the same connection `deploy` uses.
+- **A policy file.** `project create` writes the password policy to `.zitadel/policies/password.json`, with a minimum length of 15 characters:
 
 ```json
 {

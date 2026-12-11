@@ -7,7 +7,7 @@ import { readRawBody } from "@/cli/core/crud/body";
 import { it } from "@tests/fixtures";
 
 /** What a refusal suggests: the run again. */
-const RETRY = { id: "setup" } as const;
+const RETRY = { id: "status" } as const;
 
 describe("readRawBody", () => {
   it("parses --data", async () => {
@@ -37,7 +37,7 @@ describe("readRawBody", () => {
       code: "E_VALIDATION",
       message: "--file - reads the body from a pipe, but nothing is piped in",
       hint: "Pipe a body in and pass --file -, or pass it with --file <path> or --data '<json>'.",
-      nextCommands: [{ id: "setup" }],
+      nextCommands: [{ id: "status" }],
     });
   });
 });

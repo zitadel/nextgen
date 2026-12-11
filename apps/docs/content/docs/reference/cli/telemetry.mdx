@@ -31,7 +31,6 @@ A few commands add one property of their own. When a failed command's event alre
 
 | Command | Property | What it holds |
 | --- | --- | --- |
-| `setup` | `framework` | The framework it set up. |
 | `claim` | `claim_outcome` | How the claim ended, such as `completed`, `link_issued` or `expired`. |
 | `doctor` | `failed_checks` | The names of the checks that failed, never their messages. |
 | `api` | `operation` | The operation it called, such as `listReleases`, never a path, an ID or a field. |
@@ -69,7 +68,6 @@ Some commands add what they did, as counts and fixed values:
 
 | Command | Adds |
 | --- | --- |
-| `setup` | The framework, renderer, package manager, preset and use case, the sign-in provider (its slug, `custom`, `none` or `multiple`), whether a minimum password length was set (never the value), whether it created the app, skipped the install or was given a port, how many files it wrote, and the furthest stage it reached (`setup_stage`). |
 | `deploy` | How many resources the release pinned, and how many origins it went live on. |
 | `doctor` | How many checks ran, failed and warned, and the names of the checks that failed. |
 | `policy test` | Whether it tested the policy files or a release, and how many cases ran and failed, never a case, an input or a config. |
@@ -86,8 +84,8 @@ A few journeys also send events of their own, to Mixpanel only. They carry the p
 
 | Event | When | What it adds |
 | --- | --- | --- |
-| `flow_started`, `flow_completed`, `flow_failed` | `setup` (the `onboarding` flow) or `auth-method sso enable` (the `oidc_provider_setup` flow) begins, succeeds or fails. | The flow, how long it took, the step a failure stopped at, an error code, and the choices made so far: framework, server (`local` or `remote`), use case, preset and the kinds of sign-in provider. |
-| `viewed_step`, `step_completed` | A `setup` prompt is shown, or a choice is settled. | The flow, the step, and the choice made at it. Never the port, a provider name, an issuer URL, a client ID or a secret. |
+| `flow_started`, `flow_completed`, `flow_failed` | `auth-method sso enable` (the `oidc_provider_setup` flow) begins, succeeds or fails. | The flow, how long it took, the step a failure stopped at, an error code, and the choices made so far. |
+| `viewed_step`, `step_completed` | An `auth-method sso enable` prompt is shown, or a choice is settled. | The flow, the step, and the choice made at it. Never the port, a provider name, an issuer URL, a client ID or a secret. |
 
 Mixpanel is told not to locate you by your IP address (`ip: 0`); the country comes from your timezone instead.
 

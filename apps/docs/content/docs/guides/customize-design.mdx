@@ -7,7 +7,7 @@ import { story as StyledLoginStory } from "@/components/examples/styled-login.st
 
 The login component ships with a built-in template that follows your project without any files in your repo. Its look comes from your app. Style it from your own stylesheet with [`--zl-*` tokens and CSS parts](#style-the-login-from-your-app), and put any page layout around it in your own code: a split screen, a brand pane, marketing copy.
 
-To change the login's *structure*, eject its template with `branding eject`. Ejecting means you take ownership of the template. The command copies a starter design into `.zitadel/branding/`. `zitadel setup` does not create that folder. Once you deploy it, the login renders your files ([Eject a design](#eject-a-design)).
+To change the login's *structure*, eject its template with `branding eject`. Ejecting means you take ownership of the template. The command copies a starter design into `.zitadel/branding/`. `project create` does not create that folder. Once you deploy it, the login renders your files ([Eject a design](#eject-a-design)).
 
 ## Style the login from your app
 
@@ -15,8 +15,8 @@ Two hooks reach inside the login's shadow DOM, the isolated tree its markup live
 
 Put these rules in a stylesheet that loads on every page, not in a CSS module or a scoped `<style>`.
 
-- Next.js: in an app that `zitadel setup` or `create-next-app` created, the root layout (`app/layout.tsx`) already imports `app/globals.css`. With a `src` folder, both sit under `src/app/`. In another app, use the stylesheet your root layout imports.
-- Nuxt: `zitadel setup` creates no global stylesheet. Create `app/assets/css/main.css`, or `assets/css/main.css` in an app without an `app/` folder. Then add a `css` key to `nuxt.config.ts`. Keep every key the file already has:
+- Next.js: in an app that `create-next-app` created, the root layout (`app/layout.tsx`) already imports `app/globals.css`. With a `src` folder, both sit under `src/app/`. In another app, use the stylesheet your root layout imports.
+- Nuxt: a new Nuxt app has no global stylesheet. Create `app/assets/css/main.css`, or `assets/css/main.css` in an app without an `app/` folder. Then add a `css` key to `nuxt.config.ts`. Keep every key the file already has:
 
 ```ts
 export default defineNuxtConfig({
@@ -131,15 +131,13 @@ A branding that sets only one side, such as only `theme.dark`, always shows that
 2. `theme.mode` in your branding ([Brand the light and dark themes](#brand-the-light-and-dark-themes)).
 3. The variant's default: `variant="page"` is dark, `variant="widget"` is `auto`.
 
-When `zitadel setup` adds sign-in pages to an existing Next.js or Nuxt app, the pages use `variant="widget"` and also set `theme="auto"`. That attribute wins over `theme.mode`. Remove `theme="auto"` from those pages to let your branding decide.
+A `theme` attribute on the login component wins over `theme.mode`. Leave it off your sign-in pages to let your branding decide.
 
 With `variant="widget"`, the login paints no page background. The theme sets the card's colours, which logo shows above the card, and the colour of the "Secured with Zitadel" line below it. The logo and that line sit directly on your app's page. The `minimal` design has no card, so all of its text sits on your app's page.
 
 Give the page behind the login a background that suits the active theme, or set the `theme` attribute to match your page. With a branding that sets only one side, the attribute has no effect, so only the page background helps. With `variant="page"`, the login paints the whole page in the theme.
 
-`<zitadel-session>` and `<zitadel-logout>` do not read your branding, so `theme.mode` does not reach them. In an existing Next.js or Nuxt app, the profile page that setup adds also sets `theme="auto"` on `<zitadel-session>`. Removing it there changes nothing, because the widget default is also `auto`. When setup creates the Next.js or Nuxt app itself, the profile page uses `variant="page"` and sets no `theme`, so it is dark. It stays dark when your branding makes the login light or `auto`. Set `theme="light"`, `theme="dark"` or `theme="auto"` on these two components to match the login. `theme="auto"` matches a branding with `theme.mode: "auto"` and both sides set.
-
-The sign-in, sign-up and profile pages that setup creates this way also wrap the component in a `<main>` element set to dark. When you set another theme on one of these pages, also change that wrapper's `color-scheme`, and in Next.js its `background`. In Nuxt, also change the `<style>` block in `app/app.vue`: the `color-scheme` on `:root`, and the `background` and `color` on `body`. Otherwise the page shows dark first.
+`<zitadel-session>` and `<zitadel-logout>` do not read your branding, so `theme.mode` does not reach them. With `variant="widget"` and no `theme` they are `auto`; with `variant="page"` and no `theme` they are dark, also when your branding makes the login light or `auto`. Set `theme="light"`, `theme="dark"` or `theme="auto"` on these two components to match the login. `theme="auto"` matches a branding with `theme.mode: "auto"` and both sides set.
 
 ## Put the login in your own page
 
@@ -189,7 +187,7 @@ Both render every step of your login flow: sign-in, registration, passkey ceremo
 
 ## Eject a design
 
-`zitadel setup` never applies a design: it embeds the maintained login component and publishes no branding revision. Eject the template at any time. Run the command in a project that `zitadel setup` created. In any other directory it fails with `E_VALIDATION`: "This directory is not a Zitadel project".
+`project create` never applies a design: the SDK embeds the maintained login component, and no branding revision is published. Eject the template at any time. Run the command in a directory that `project create` linked to a project. In any other directory it fails with `E_VALIDATION`: "This directory is not a Zitadel project".
 
 ```sh
 npx @zitadel/cli@latest branding eject

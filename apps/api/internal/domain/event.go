@@ -20,6 +20,9 @@ const (
 	EventCategoryEntity  EventCategory = "entity"
 	EventCategorySignal  EventCategory = "signal"
 	EventCategoryPolicy  EventCategory = "policy"
+	// EventCategoryAuthz holds the record of delegated authority: who acts
+	// for whom.
+	EventCategoryAuthz EventCategory = "authz"
 )
 
 // EventCategories lists every category an event is stored under. A read that
@@ -34,6 +37,7 @@ func EventCategories() []EventCategory {
 		EventCategoryEntity,
 		EventCategorySignal,
 		EventCategoryPolicy,
+		EventCategoryAuthz,
 	}
 }
 
@@ -106,6 +110,12 @@ const (
 	EventTypeTeamUpdated           EventType = "team.updated"
 	EventTypeTeamDeactivated       EventType = "team.deactivated"
 	EventTypeTeamMembershipUpdated EventType = "team.membership.updated"
+
+	// A client was given a user's authority: an identity assertion was
+	// exchanged for a token.
+	EventTypeAuthzDelegationCreated EventType = "authz.delegation.created"
+	// A delegation ended before it expired.
+	EventTypeAuthzDelegationRevoked EventType = "authz.delegation.revoked"
 
 	EventTypeAuthTokenIssued  EventType = "auth.token.issued"
 	EventTypeAuthTokenRevoked EventType = "auth.token.revoked"
@@ -210,7 +220,7 @@ const (
 // WrittenEventTypes is every event type the server writes: the Path A and
 // Path B types of docs/design/api/events-catalog.md. A retired type is not in
 // it, since nothing writes it any more. A webhook's filter is checked against
-// it (ADR 098 §1). The catalog's producer test keeps it in step with the
+// it (ADR 101 §1). The catalog's producer test keeps it in step with the
 // catalog.
 func WrittenEventTypes() []EventType {
 	return []EventType{
@@ -237,6 +247,7 @@ func WrittenEventTypes() []EventType {
 		EventTypeVariableSet, EventTypeVariableRemoved,
 		EventTypePreviewRemoved,
 		EventTypeAuthzGranted, EventTypeAuthzRevoked,
+		EventTypeAuthzDelegationCreated, EventTypeAuthzDelegationRevoked,
 		EventTypeAuthFactorPasswordSet, EventTypeAuthFactorPasskeyEnrolled,
 		EventTypeApplicationCreated, EventTypeApplicationUpdated, EventTypeApplicationClientSecretRotated,
 		EventTypeAuthRequestCreated, EventTypeAuthRequestExchangeFailed, EventTypeAuthRequestRefused,

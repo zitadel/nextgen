@@ -45,6 +45,7 @@ change needs a changeset, and the whole train versions together.
   key or text;** use Zitadel. The one exception is the `/__nextgen` proxy path.
 - **Give a server SDK and `sdk-core` the same `vite.config.ts`** as the others built
   with it; it reads the entries and externals from `package.json`, so never edit one copy.
+  `sdk-nuxt` is the exception ([why](sdk-nuxt/AGENTS.md#the-build)).
 - **Keep `preserveModules` and `preserveModulesRoot: "src"` in that config**: one file per
   source file, at its `src` path, keeps each `"use client"` directive, as React server
   components need.

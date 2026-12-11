@@ -1,9 +1,25 @@
 import { createZitadelClient } from "@/lib/backend";
 import { CSRF_HEADER } from "@/lib/backend/transport";
 import { Runtime } from "@/lib/runtime";
+import { AdminSession, LocalRuntime, ZitadelRuntime } from "@/lib/server";
+
+/**
+ * How long to wait for the runtime document that says whether the server hosts the platform.
+ */
+const PLATFORM_RUNTIME_TIMEOUT_MS = 1500;
 
 /** The team a project was attached to, and when. */
 export type ProjectOwner = { team_id: string; claimed_at: string };
+
+/**
+ * What attaching a new project to a local server's admin came to: the server
+ * is not a local one that hosts the platform, no local admin was found for it,
+ * or the project now belongs to the admin's team.
+ */
+export type LocalOwnership =
+  | { readonly kind: "not-local" }
+  | { readonly kind: "no-admin" }
+  | ({ readonly kind: "attached"; readonly email: string } & ProjectOwner);
 
 /**
  * Attaches a freshly created project to a local server's admin team, through
@@ -32,6 +48,53 @@ export class AdminClaim {
     this.signal = signal;
     this.sessionCookie = sessionCookie;
     this.sessionRequest = sessionRequest;
+  }
+
+  /**
+   * Attaches a new project to the admin of the local server it was created on,
+   * so the local console lists it and `zitadel claim` has nothing left to do.
+   *
+   * @remarks
+   * Only a local server that hosts the platform plane can complete a claim:
+   * `platform.bootstrap_project` pins its default project to the well-known
+   * one, and its public runtime document says so. That document fails closed:
+   * unreadable, absent or hanging (past a short timeout) reads as no platform.
+   * A server started by hand has no local admin anywhere, hence `no-admin`.
+   * The team is whichever one the platform attached the project to: the
+   * admin's earliest active membership.
+   *
+   * @param input - Where the run is, the server, the new project and the run's signal.
+   * @returns What came of it.
+   * @throws When the admin's credential cannot be read or the claim fails.
+   */
+  static async attachOnLocalServer(input: {
+    cwd: string;
+    server: string;
+    project: { id: string; project_secret: string };
+    signal: AbortSignal;
+  }): Promise<LocalOwnership> {
+    const { cwd, server, project, signal } = input;
+    const isLocal = ZitadelRuntime.fromUrl(server).kind === "local";
+    if (!isLocal || !(await LocalRuntime.readPlatform(server, PLATFORM_RUNTIME_TIMEOUT_MS))) {
+      return { kind: "not-local" };
+    }
+    const admin = await LocalRuntime.findAdminFor(cwd, server);
+    if (!admin) {
+      return { kind: "no-admin" };
+    }
+    const recordedServer = LocalRuntime.urlOf(Number(new URL(server).port) || 80);
+    const session = new AdminSession(recordedServer, admin, signal);
+    const owner = await new AdminClaim(
+      recordedServer,
+      signal,
+      () => {
+        return session.cookie();
+      },
+      (headers) => {
+        return session.request(headers);
+      },
+    ).attach({ projectId: project.id, projectSecret: project.project_secret });
+    return { kind: "attached", email: admin.email, ...owner };
   }
 
   /**

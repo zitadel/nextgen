@@ -94,7 +94,8 @@ type AuthAttempt struct {
 
 	// Internal marks a server-orchestrated ceremony (e.g. management-plane
 	// passkey enrollment, ADR 056) whose attempt row is only a state carrier:
-	// it must never be handed off, exchanged, or read through the attempt API.
+	// it must never be handed off, exchanged, or read, challenged or verified
+	// through the attempt API.
 	Internal bool
 
 	// DeploymentID and ReleaseID seal the runtime resolution for later

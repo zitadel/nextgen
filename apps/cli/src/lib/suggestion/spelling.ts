@@ -40,7 +40,7 @@ export class Spelling {
   /**
    * The command a person runs to use this CLI version, pinned to it.
    *
-   * @param args - The arguments after the binary, e.g. `setup --server local`; may be empty.
+   * @param args - The arguments after the binary, e.g. `project create --server local`; may be empty.
    * @returns `npx @zitadel/cli@<selector> <args>`.
    */
   command(args: string): string {

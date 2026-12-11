@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +31,12 @@ func googleConnection(issuer, displayName string) []byte {
 // withTemplate adds "template":"google" to a connection document.
 func withTemplate(document []byte) []byte {
 	return append([]byte(`{"template":"google",`), document[1:]...)
+}
+
+// withIDJAG adds an `id_jag` block with domains to a connection document.
+func withIDJAG(document []byte, issuer string, domains ...string) []byte {
+	block := `{"issuer":"` + issuer + `","domains":["` + strings.Join(domains, `","`) + `"]}`
+	return append([]byte(`{"id_jag":`+block+`,`), document[1:]...)
 }
 
 // idpConnectionFixture splits reads from writes: the service reads through the
@@ -242,6 +251,75 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 
 		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "Google"))
 		assert.ErrorIs(t, err, domain.ErrIDPConnectionRevisionConflict())
+	})
+
+	// A sign-in connection that trusts its issuer for Cross App Access too
+	// keeps its delegations when a revision leaves the id_jag block as it was:
+	// a rotated secret or a new display name is no reason to end them.
+	// The mock fails on a RevokeIDPDelegations call nobody expects.
+	t.Run("a revision of the sign-in settings alone keeps the delegations", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		stored := storedGoogleConnection()
+		stored.Document = withIDJAG(stored.Document, "https://accounts.google.com", "example.com")
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(stored, nil)
+		f.expectLockedRead(stored)
+		f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).Return(nil)
+
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID,
+			withIDJAG(googleConnection("https://accounts.google.com", "Sign in with Google"), "https://accounts.google.com", "example.com"))
+		require.NoError(t, err)
+	})
+
+	for name, next := range map[string][]byte{
+		"a dropped domain":       withIDJAG(googleConnection("https://accounts.google.com", "Google"), "https://accounts.google.com", "example.com"),
+		"a dropped id_jag block": googleConnection("https://accounts.google.com", "Google"),
+	} {
+		t.Run(name+" revokes the delegations", func(t *testing.T) {
+			t.Parallel()
+			f := newIDPConnectionFixture(t)
+			stored := storedGoogleConnection()
+			stored.Document = withIDJAG(stored.Document, "https://accounts.google.com", "example.com", "example.org")
+			f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(stored, nil)
+			f.expectLockedRead(stored)
+			f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).Return(nil)
+			f.tx.EXPECT().RevokeIDPDelegations(gomock.Any(), idpProjectID, stored.ID, gomock.Any(), domain.DelegationRevokedReasonIDPRevised).Return(nil, nil)
+
+			_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, next)
+			require.NoError(t, err)
+		})
+	}
+
+	// A revision that adds an id_jag block takes its issuer as a create would.
+	t.Run("an added id_jag block may not take another connection's issuer", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		stored := storedGoogleConnection()
+		other := &domain.IDPConnection{ProjectID: idpProjectID, ID: "idp_2", Slug: "claude",
+			Document: []byte(`{"slug":"claude","display_name":"Claude","id_jag":{"issuer":"https://accounts.google.com","domains":["example.com"]}}`)}
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(stored, nil)
+		f.expectLockedRead(stored)
+		f.tx.EXPECT().ListIDPConnections(gomock.Any(), gomock.Any()).
+			Return(&database.ListResult[*domain.IDPConnection]{Items: []*domain.IDPConnection{stored, other}}, nil)
+
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID,
+			withIDJAG(googleConnection("https://accounts.google.com", "Google"), "https://accounts.google.com", "example.com"))
+		assert.ErrorIs(t, err, domain.ErrIDPIssuerTaken())
+	})
+
+	// protocol is fixed, absent included: a connection that signs nobody in
+	// cannot start signing people in, and the other way round.
+	t.Run("a connection without protocol cannot gain one", func(t *testing.T) {
+		t.Parallel()
+		f := newIDPConnectionFixture(t)
+		stored := &domain.IDPConnection{ProjectID: idpProjectID, ID: "idp_1", Slug: "google",
+			Document: []byte(`{"slug":"google","display_name":"Google","id_jag":{"issuer":"https://accounts.google.com","domains":["example.com"]}}`)}
+		f.pool.EXPECT().GetIDPConnection(gomock.Any(), gomock.Any()).Return(stored, nil)
+		f.expectLockedRead(stored)
+
+		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID,
+			withIDJAG(googleConnection("https://accounts.google.com", "Google"), "https://accounts.google.com", "example.com"))
+		assert.ErrorIs(t, err, domain.ErrIDPConnectionFieldImmutable(nil))
 	})
 
 	t.Run("a project deleted before the create is not found", func(t *testing.T) {
@@ -490,6 +568,49 @@ func TestResolveExistingIDP_HistoricalMatchReuses(t *testing.T) {
 	got, err := service.ResolveExistingIDP(svc, t.Context(), stmts, stale, want)
 	require.NoError(t, err)
 	assert.Equal(t, "idprev_2", got.Connection.RevisionID)
+}
+
+// A Cross App Access connection is decided by its newest revision, so a document
+// equal to an older one revises it rather than reusing that one: a release
+// that turns the connection off must turn it off.
+func TestResolveExistingIDP_IDJAGIgnoresHistoricalMatch(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	svc := service.NewIDPConnectionServiceForTest(nil, nil)
+
+	idjag := func(enabled bool) []byte {
+		return []byte(fmt.Sprintf(`{"slug":"claude","display_name":"Claude","id_jag":{"issuer":"https://identity.example/issuers/a","domains":["example.com"],"enabled":%t}}`, enabled))
+	}
+	newest := &domain.IDPConnection{
+		ProjectID:  idpProjectID,
+		ID:         "idp_1",
+		Slug:       "claude",
+		RevisionID: "idprev_2",
+		Document:   idjag(true),
+	}
+	// No ListIDPConnectionRevisions: the older revision that turned it off
+	// is never looked for. The lock and re-read come first, then the revise.
+	stmts.EXPECT().LockIDPConnection(gomock.Any(), idpProjectID, "idp_1").Return(errors.New("revise reached"))
+
+	_, err := service.ResolveExistingIDP(svc, t.Context(), stmts, newest, idjag(false))
+	require.ErrorContains(t, err, "revise reached")
+}
+
+// A document that adds an id_jag block revises the connection even when an
+// older revision had the same block: the grant reads the newest only.
+func TestResolveExistingIDP_AddedIDJAGIgnoresHistoricalMatch(t *testing.T) {
+	t.Parallel()
+	ctrl := gomock.NewController(t)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	svc := service.NewIDPConnectionServiceForTest(nil, nil)
+
+	newest := storedGoogleConnection()
+	stmts.EXPECT().LockIDPConnection(gomock.Any(), idpProjectID, "idp_1").Return(errors.New("revise reached"))
+
+	_, err := service.ResolveExistingIDP(svc, t.Context(), stmts, newest,
+		withIDJAG(googleConnection("https://accounts.google.com", "Google"), "https://accounts.google.com", "example.com"))
+	require.ErrorContains(t, err, "revise reached")
 }
 
 func TestResolveExistingIDP_PostLockEqualitySkipsRevise(t *testing.T) {

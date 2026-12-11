@@ -22,6 +22,8 @@ oneOf:
   - $ref: types/auth-sso-exchange-succeeded-event.yaml
   - $ref: types/auth-token-issued-event.yaml
   - $ref: types/auth-token-revoked-event.yaml
+  - $ref: types/authz-delegation-created-event.yaml
+  - $ref: types/authz-delegation-revoked-event.yaml
   - $ref: types/authz-granted-event.yaml
   - $ref: types/authz-revoked-event.yaml
   - $ref: types/branding-created-event.yaml
@@ -94,6 +96,8 @@ discriminator:
     auth.sso.exchange.succeeded: types/auth-sso-exchange-succeeded-event.yaml
     auth.token.issued: types/auth-token-issued-event.yaml
     auth.token.revoked: types/auth-token-revoked-event.yaml
+    authz.delegation.created: types/authz-delegation-created-event.yaml
+    authz.delegation.revoked: types/authz-delegation-revoked-event.yaml
     authz.granted: types/authz-granted-event.yaml
     authz.revoked: types/authz-revoked-event.yaml
     branding.created: types/branding-created-event.yaml

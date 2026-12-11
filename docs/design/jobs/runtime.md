@@ -10,7 +10,7 @@ jobs.Engine                    # RegisterWorker, Start/Close, RunDueOnce / drain
         │
 service.JobStatements          # Enqueue / SetPeriodic / Take / Heartbeat / Complete / Fail / DeleteCompleted
         │
-dialect/{postgres,spanner,sqlite}/  # migrations + claim SQL
+dialect/{postgres,sqlite}/  # migrations + claim SQL
 ```
 
 - River is the **blueprint**, not a dependency.
@@ -80,7 +80,7 @@ Same `JobStatements` either way. Take always receives the registered-handler
 - Queued past `not_after`: Take marks `dead` without Perform. After Take, Engine skips Perform when `not_after <= Take.now + host elapsed` (leave lease; a later Take may expire).
 - Heartbeat `applied=false` (expired / wrong token) cancels the Perform context; Complete / Fail stay token-fenced.
 - Default lease **30s**, heartbeat **10s** — long Performs extend via Heartbeat.
-- Dialect claim SQL: Postgres `SKIP LOCKED`, Spanner jitter + lease tx, SQLite single-writer.
+- Dialect claim SQL: Postgres `SKIP LOCKED`, SQLite single-writer.
 
 ## Recipes
 
@@ -133,7 +133,7 @@ is on the Engine yet.
 
 ## Non-goals (near term)
 
-Spanner queues as SoT, version→job-kinds table, per-name fairness, OpenAPI jobs
+Version→job-kinds table, per-name fairness, OpenAPI jobs
 resource, Path A durable outbox (can Enqueue later on this ledger).
 
 ## Related

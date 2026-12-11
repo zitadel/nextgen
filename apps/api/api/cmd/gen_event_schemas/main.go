@@ -42,6 +42,9 @@ var payloadByEventType = map[string]string{
 	"team.deactivated":        "empty-event-payload.yaml",
 	"team.membership.updated": "team-membership-updated-payload.yaml",
 
+	"authz.delegation.created": "authz-delegation-created-payload.yaml",
+	"authz.delegation.revoked": "authz-delegation-revoked-payload.yaml",
+
 	"auth.token.issued":  "auth-token-issued-payload.yaml",
 	"auth.token.revoked": "auth-token-revoked-payload.yaml",
 
@@ -172,6 +175,11 @@ var webhookByEventType = map[string]webhookDoc{
 	"team.deactivated": {description: "A team was deactivated."},
 	"team.membership.updated": {description: "A user was added to a team, or removed from it. " +
 		"The payload's `status` is the membership's new state."},
+	"authz.delegation.created": {description: "A client was given a user's authority: an identity assertion " +
+		"(ID-JAG) from the issuer of an identity provider connection with an `id_jag` block was exchanged for a token for the " +
+		"user. The payload names the client, the issuer, the connection and what the token is for."},
+	"authz.delegation.revoked": {description: "A delegation ended before it expired, with the token issued under it. " +
+		"The payload says why."},
 
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +

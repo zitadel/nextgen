@@ -7,9 +7,21 @@ The Zitadel server answers the Model Context Protocol (MCP) at `/api/v1/mcp`. MC
 
 The endpoint takes the credential the API takes: your project secret, or a person's token. The credential's scopes decide which tools an agent is shown. A project secret covers every scope, so its agent is shown every tool.
 
-## Connect with the configuration setup wrote
+## Connect as yourself
 
-`zitadel setup` writes `.mcp.json` at your app's root. Claude Code and the Copilot agent in VS Code read it when you start them in that directory:
+Before your app has a project, connect with your own Zitadel account. Add the endpoint with no credential, and the client signs you in through your browser when it connects; Claude Code, for one:
+
+```sh
+claude mcp add --transport http zitadel-account https://preview.zitadel.com/api/v1/mcp
+```
+
+Give it a name other than `zitadel`. `project create` later writes a server named `zitadel` into the app's `.mcp.json`, and an entry you add with `claude mcp add` takes precedence over one of the same name there, so the agent would stay on your account's connection and never reach the new project.
+
+The agent then acts as you, with the tools your account's scopes allow, and is offered the server's skills, `zitadel-add-login` among them ([Agent setup](/docs/get-started/agents#get-the-skills-from-the-mcp-endpoint)). A server signs people in this way only where OAuth is on, as on Zitadel's cloud; a local server connects with the project secret, as below.
+
+## Connect with the configuration project create wrote
+
+`zitadel project create` writes `.mcp.json` at your app's root. Claude Code and the Copilot agent in VS Code read it when you start them in that directory:
 
 ```json
 {
@@ -31,7 +43,7 @@ The file holds no secret, so commit it with the rest of your app. Each client ge
 - **Claude Code** runs `headersHelper` in your app's directory. The command reads the project secret from `.zitadel/secret`, which git ignores. Claude Code runs it only once you trust the folder, and asks before it uses a server from `.mcp.json`.
 - **VS Code** runs no helper. It fills `${ZITADEL_PROJECT_SECRET:-}` from the environment VS Code was started in, and doesn't read `.env` files. Export the variable before you start VS Code: `.env.development.local` holds its value.
 
-Setup doesn't change a configuration you wrote. When `.mcp.json` already names a server `zitadel`, or isn't a JSON object, setup leaves the file as it is. When it names other servers, setup adds `zitadel` beside them and keeps their entries as you wrote them.
+`project create` doesn't change a configuration you wrote. When `.mcp.json` already names a server `zitadel`, or isn't a JSON object, it leaves the file as it is. When it names other servers, it adds `zitadel` beside them and keeps their entries as you wrote them.
 
 ## Connect another client
 
@@ -66,5 +78,7 @@ Use your server's address in place of `http://localhost:8080`: it's the `server`
 - **A tool's answer can hold a credential.** `publishApplication` answers with a client secret and `createInvitation` with a link that gives a role. The tool's description tells the agent to pass it to you, or store it where you keep secrets, and to write it nowhere else.
 - **A tool's request can hold a secret.** `setUserPassword` takes a password and `setVariables` a secret variable's value. The question asked before such a call doesn't show the request body, and a consent screen asks you again each time an agent wants `user.set_password` or `variable.write`.
 - **Its calls are marked.** A request an agent made through the endpoint carries `metadata.invoked_by: "mcp"` in its `request.api` event. `metadata.mcp` names the client and the MCP revision it speaks, and says when the client reported your yes to a call (the client reports it, and the server cannot check that it asked you) ([Find out what happened with events](/docs/guides/investigate-with-events)). The server's metrics count tool calls and confirmations (`zitadel.mcp.tool.calls`, `zitadel.mcp.confirmations`), including calls refused because a client can't ask you.
+
+People of a Claude Team or Enterprise organization can reach the endpoint from Claude without signing in, read-only: see [Let your Claude organization read Zitadel](/docs/guides/claude-connection).
 
 An agent with a shell can do the same work with the CLI, which costs its context less: `npx @zitadel/cli@latest api <operationId>` calls any operation.

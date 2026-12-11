@@ -232,7 +232,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to create otel metrics: %w", err)
 	}
 	sfs.Add(telemetry.Shutdown)
-
 	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
 	setMemoryLimit()
 
@@ -494,6 +493,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
+	// A trusted issuer's discovery document and keys are fetched the same
+	// way, for an issuer a Cross App Access connection trusts only, within the bounds
+	// of those documents.
+	issuerKeysConfig := clientDocumentConfig
+	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
+	issuerKeysClient, err := issuerKeysConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the trusted issuer http client: %w", err)
+	}
+	issuerKeysClient.Transport = zotel.ClientSpans(issuerKeysClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -544,7 +553,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Default project resolution ──
 	// Console ADR 0004 §2's cutover rule: until a human-usable seed transport
 	// ships, the console's sign-in project is the explicitly pinned one, or
-	// else the project the customer's integration (`zitadel setup`) created
+	// else the project the customer's integration (`zitadel project create`) created
 	// first. This is the transitional fallback, not a one-project ceiling —
 	// §1 is explicit that the data model does not enforce one. The server
 	// never creates it; it validates an explicitly pinned id up front and
@@ -568,7 +577,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
 	} else {
-		slog.Info("no project exists yet; the first project created (e.g. by `zitadel setup`) becomes the default")
+		slog.Info("no project exists yet; the first project created (e.g. by `zitadel project create`) becomes the default")
 	}
 
 	// ── HTTP Server ─────────────────
@@ -717,7 +726,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
+				// An identity assertion (ID-JAG) of a Cross App Access connection's
+				// issuer gets a token for the MCP endpoint alone, with read
+				// scopes.
+				Asserted:       endpointAudience(publicBase),
+				AssertedScopes: api.AssertionScopes,
 			},
+			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
+			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
@@ -1764,10 +1780,7 @@ func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider)
 	handler := zlog.NewHandler(
 		cfg.Level,
 		cfg.Streams,
-		slog.NewMultiHandler(
-			otelHandler,
-			stdErrHandler,
-		),
+		slog.NewMultiHandler(otelHandler, stdErrHandler),
 	)
 	logger := zlog.NewLogger(handler, instr.ServiceName, instr.ServiceVersion)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)

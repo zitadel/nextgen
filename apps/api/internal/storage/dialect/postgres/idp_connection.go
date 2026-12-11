@@ -37,6 +37,11 @@ const (
 	// revision as newest. A plain SELECT would not wait at READ COMMITTED.
 	lockIDPConnectionStmt = `SELECT id FROM zitadel_nextgen.idp_connections` +
 		` WHERE project_id = $1 AND id = $2 FOR UPDATE`
+	// FOR SHARE conflicts with that FOR UPDATE and not with itself: a
+	// revise waits for the grants under way, which do not wait for each
+	// other.
+	shareIDPConnectionStmt = `SELECT id FROM zitadel_nextgen.idp_connections` +
+		` WHERE project_id = $1 AND id = $2 FOR SHARE`
 
 	// One row per revision, carrying its connection's identity. The last column
 	// is the revision's created_at, which reads serve as UpdatedAt.
@@ -124,6 +129,12 @@ func (s idpConnectionStatements) ReviseIDPConnection(ctx context.Context, entity
 func (s idpConnectionStatements) LockIDPConnection(ctx context.Context, projectID, id string) error {
 	var locked string
 	return wrapError(s.client.QueryRow(ctx, lockIDPConnectionStmt, projectID, id).Scan(&locked))
+}
+
+// ShareIDPConnection implements [service.IDPConnectionStatements].
+func (s idpConnectionStatements) ShareIDPConnection(ctx context.Context, projectID, id string) error {
+	var locked string
+	return wrapError(s.client.QueryRow(ctx, shareIDPConnectionStmt, projectID, id).Scan(&locked))
 }
 
 // GetIDPConnection implements [service.IDPConnectionStatements].

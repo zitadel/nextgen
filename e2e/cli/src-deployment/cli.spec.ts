@@ -8,15 +8,13 @@ import { harness, onProductionDomain, start, zitadel } from "../support/cli";
 
 /**
  * The CLI against the deployment, as a developer meets the hosted cloud: from
- * an empty directory, `setup --server <deployment>` creates a project there,
+ * an empty directory, `project create --server <deployment>` creates a project there,
  * and each test after it runs the next command on that project with
  * `--non-interactive --json`, asserting what the envelope reports and what a
  * second command reads back. Only `claim` runs for a person: its link is the
  * whole instruction, printed for a terminal, and a browser follows it.
  *
- * The setup scaffolds a React app without installing it: the generated app is
- * the journey's (e2e/journey), the deployment's side of each command is this
- * suite's.
+ * No app is involved: the CLI's side of each command is this suite's.
  */
 test.describe.configure({ mode: "serial" });
 test.skip(onProductionDomain(), "each run leaves a project behind: previews only");
@@ -29,23 +27,22 @@ let projectId: string;
 const releases: string[] = [];
 
 test.beforeAll(async () => {
-  // A new empty directory for each attempt, under a name setup accepts as
-  // the new app's package name.
+  // A new empty directory for each attempt.
   app = join(await mkdtemp(join(harness().dir, "attempt-")), "cloud-app");
   await mkdir(app);
   releases.length = 0;
 });
 
-test("setup creates a project on the deployment", async () => {
-  const setup = await zitadel(
-    ["setup", "--framework", "react", "--server", deployment, "--skip-install"],
+test("project create creates a project on the deployment", async () => {
+  const created = await zitadel(
+    ["project", "create", "--origin", "http://localhost:3000", "--server", deployment],
     app,
   );
 
-  expect(setup.status, setup.transcript).toBe("ok");
-  expect(setup.data.server).toBe(deployment);
-  expect(setup.data.project.project_id).toMatch(/^proj_/);
-  projectId = setup.data.project.project_id;
+  expect(created.status, created.transcript).toBe("ok");
+  expect(created.data.server).toBe(deployment);
+  expect(created.data.project_id).toMatch(/^proj_/);
+  projectId = created.data.project_id;
 });
 
 test("deploy publishes the project's configuration as a release", async () => {

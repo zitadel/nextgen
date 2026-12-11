@@ -107,7 +107,7 @@ oracle (L4).
 ### L3 — Database persistence & dual-write properties
 
 **Target:** `PersistCatalogVersion`, `LoadCatalogMutations`, assignment / RSI /
-membership statements across Postgres, Spanner, SQLite (`stmttest`).
+membership statements across Postgres and SQLite (`stmttest`).
 
 Wave 1 already has golden persist + seed tests. Generative coverage:
 

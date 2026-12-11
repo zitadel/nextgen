@@ -601,7 +601,7 @@ type SignupChallengePayload struct{}
 // (delta: only the fields the update named, with their new values). The
 // signing secret is never part of it, plain or encrypted, and of the url
 // only the scheme and host are recorded: its path, like its query, may be the
-// receiver's credential (ADR 098 §5).
+// receiver's credential (ADR 101 §5).
 //
 // Description and Enabled are pointers so the delta can tell "not named"
 // (absent) from the empty string and false.
@@ -690,4 +690,30 @@ func applicationClientIDs(clients []*ApplicationClient) []string {
 		ids = append(ids, client.ClientID)
 	}
 	return ids
+}
+
+// AuthzDelegationCreatedPayload is the authz.delegation.created payload. The
+// envelope's `user_id` is the user acted for and its `client_id` the client
+// that acts; the delegation is the entity.
+type AuthzDelegationCreatedPayload struct {
+	Type      DelegationType `json:"type"`
+	ClientID  string         `json:"client_id"`
+	Grantor   string         `json:"grantor"`
+	Resource  string         `json:"resource"`
+	Scopes    []string       `json:"scopes"`
+	Issuer    string         `json:"issuer"`
+	IDPID     string         `json:"idp_id"`
+	ExpiresAt time.Time      `json:"expires_at"`
+}
+
+// AuthzDelegationRevokedPayload is the authz.delegation.revoked payload:
+// why the delegation ended, and whose it was. The envelope keeps the actor
+// of the request that revoked it; the delegation's own client, grantor,
+// issuer and connection are here.
+type AuthzDelegationRevokedPayload struct {
+	Reason   string `json:"reason"`
+	ClientID string `json:"client_id"`
+	Grantor  string `json:"grantor"`
+	Issuer   string `json:"issuer"`
+	IDPID    string `json:"idp_id"`
 }

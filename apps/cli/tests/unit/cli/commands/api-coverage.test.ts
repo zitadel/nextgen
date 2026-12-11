@@ -53,7 +53,7 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   // history is that command's to read. Registry CRUD would offer a `create`
   // that skips the release construction the command exists to do.
   deployments: "created and read through `zitadel deploy` orchestration, not registry CRUD (#529)",
-  // The OpenAPI contract lands first (ADR 098); the CLI commands follow.
+  // The OpenAPI contract lands first (ADR 101); the CLI commands follow.
   webhooks: "not yet exposed — `zitadel webhook` lands with the webhooks CLI surface",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
   // OAuth settings are written only through a release, so there is nothing to
@@ -70,8 +70,7 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {
   // Bootstrap and the claim flow belong to their own commands.
-  createProject:
-    "unauthenticated bootstrap minting secrets; `zitadel setup` and `zitadel env add` own it",
+  createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
   // These two are reached by nothing in the CLI at all — not the registry, not
