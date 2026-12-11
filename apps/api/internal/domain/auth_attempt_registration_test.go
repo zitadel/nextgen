@@ -91,6 +91,23 @@ func TestAuthAttempt_PreparePasskeyRegistrationChallenge(t *testing.T) {
 		}
 	})
 
+	// A verified user_activation redeem addresses that user; invite passkey
+	// enrollment may proceed without a prior credential-class factor.
+	t.Run("verified invitation proves the user for enrollment", func(t *testing.T) {
+		attempt := &domain.AuthAttempt{
+			ProjectID: "proj", ID: "att-1",
+			Checks: []domain.AuthCheck{
+				&domain.AuthFactorUser{UserID: "user-1"},
+				&domain.AuthFactorInvitation{InvitationID: "inv_1"},
+			},
+		}
+
+		userID, provisional, err := attempt.PreparePasskeyRegistrationChallenge("")
+		require.NoError(t, err)
+		assert.False(t, provisional)
+		assert.Equal(t, "user-1", userID)
+	})
+
 	t.Run("internal attempt enrols the user its caller vouched for", func(t *testing.T) {
 		attempt := &domain.AuthAttempt{
 			ProjectID: "proj", ID: "att-1", Internal: true,
