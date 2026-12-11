@@ -115,13 +115,15 @@ func TestTokenRefreshes(t *testing.T) {
 		wantInput         service.RefreshInput
 	}{
 		{
+			// A grant without a resource keeps the standard scopes that
+			// release claims from userinfo.
 			name:              "confidential_client",
 			granted:           domain.RefreshToken{ClientID: "web", Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}},
 			user:              "web",
 			password:          clientSecret,
 			wantIssuer:        Issuer{ProjectID: "proj_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_123"}},
 			wantDeploymentIDs: []string{"dep_1"},
-			wantInput:         service.RefreshInput{ClientID: "web"},
+			wantInput:         service.RefreshInput{ClientID: "web", Defined: domain.ClaimScopes},
 		},
 		{
 			// A public client holds no secret: its client ID is all it sends.
@@ -129,7 +131,7 @@ func TestTokenRefreshes(t *testing.T) {
 			granted:    domain.RefreshToken{ClientID: "native", Issuer: "https://app.example.com/oauth/proj_123", Scopes: []string{"offline_access"}},
 			set:        map[string]string{"client_id": "native"},
 			wantIssuer: Issuer{ProjectID: "proj_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_123"}},
-			wantInput:  service.RefreshInput{ClientID: "native"},
+			wantInput:  service.RefreshInput{ClientID: "native", Defined: domain.ClaimScopes},
 		},
 		{
 			// A declared client's secret is a variable of the deployment
@@ -141,7 +143,7 @@ func TestTokenRefreshes(t *testing.T) {
 			clients:           declaredRefresher{},
 			wantIssuer:        Issuer{ProjectID: "proj_123", URL: &url.URL{Scheme: "https", Host: "app.example.com", Path: "/oauth/proj_123"}},
 			wantDeploymentIDs: []string{"dep_1"},
-			wantInput:         service.RefreshInput{ClientID: "shop"},
+			wantInput:         service.RefreshInput{ClientID: "shop", Defined: domain.ClaimScopes},
 		},
 		{
 			// The platform's grant is for its API: the scopes that API still

@@ -134,6 +134,10 @@ export const de: Locale = {
   "consent.offline_hint":
     "Entferne das Häkchen, um dich jedes Mal neu anzumelden, wenn der Zugriff abläuft.",
   "consent.scope.offline_access": "Verbunden bleiben, bis deine Sitzung endet",
+  "consent.scope.profile": "Deinen Namen und deine Profilangaben",
+  "consent.scope.email": "Deine E-Mail-Adresse",
+  "consent.scope.address": "Deine Postanschrift",
+  "consent.scope.phone": "Deine Telefonnummer",
   "consent.action.accept": "Zulassen",
   "consent.action.deny": "Ablehnen",
   // Shown when the sign-in page was opened for an OAuth request that has

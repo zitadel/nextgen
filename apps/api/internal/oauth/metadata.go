@@ -15,8 +15,8 @@ import (
 // with PKCE and the refresh token grant, for confidential and public
 // clients. It is this server's own type rather than
 // [oidc.DiscoveryConfiguration], which always emits the OIDC-only
-// request_uri_parameter_supported; every field here is an RFC 8414 one and
-// an empty one is left out.
+// request_uri_parameter_supported; every field here is in RFC 8414's
+// registry and an empty one is left out.
 type authorizationServerMetadata struct {
 	Issuer                            string                     `json:"issuer"`
 	AuthorizationEndpoint             string                     `json:"authorization_endpoint,omitempty"`
@@ -40,6 +40,9 @@ type authorizationServerMetadata struct {
 	// draft's: a client may present the URL of its document as its client
 	// ID.
 	ClientIDMetadataDocumentSupported bool `json:"client_id_metadata_document_supported,omitempty"`
+	// UserinfoEndpoint is OpenID Connect Discovery's, which the RFC 8414
+	// registry holds too: clients read it from either document.
+	UserinfoEndpoint string `json:"userinfo_endpoint,omitempty"`
 	// AuthorizationGrantProfilesSupported is the identity assertion JWT
 	// authorization grant draft's: the jwt-bearer grant takes an ID-JAG.
 	AuthorizationGrantProfilesSupported []string `json:"authorization_grant_profiles_supported,omitempty"`
@@ -69,6 +72,9 @@ type metadataServer struct {
 	// clientDocuments says whether the issuer admits client documents. Nil,
 	// none does.
 	clientDocuments ClientDocumentAdmission
+	// userinfo says whether the server serves userinfo, which the metadata
+	// then names.
+	userinfo bool
 }
 
 func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.Request[op.MetadataRequest]) (*op.Response, error) {
@@ -84,9 +90,10 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		return nil, noMetadata()
 	}
 	// offline_access is listed because a client asks for it only when it is
-	// (it is what gives a grant its refresh token), and an issuer's API
-	// scopes because some clients ask for exactly this list.
-	scopes := []string{oidc.ScopeOfflineAccess}
+	// (it is what gives a grant its refresh token), the standard scopes that
+	// release claims from userinfo, and an issuer's API scopes because some
+	// clients ask for exactly this list. openid waits for the ID token.
+	scopes := append([]string{oidc.ScopeOfflineAccess}, domain.ClaimScopes...)
 	if issuer.Platform && m.platformAPI != nil {
 		defined, err := m.platformAPI.Scopes()
 		if err != nil {
@@ -103,6 +110,9 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		}
 	}
 	urls := m.endpoints.For(issuer)
+	if !m.userinfo {
+		urls.Userinfo = ""
+	}
 	grantTypes := []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken}
 	var grantProfiles []string
 	if issuer.Platform && m.platformAPI != nil && m.platformAPI.Asserted != "" {
@@ -127,6 +137,7 @@ func (m metadataServer) AuthorizationServerMetadata(ctx context.Context, _ *op.R
 		RevocationEndpointAuthMethodsSupported:     []oidc.AuthMethod{oidc.AuthMethodBasic, oidc.AuthMethodPost, oidc.AuthMethodNone},
 		AuthorizationResponseIssParameterSupported: true,
 		ClientIDMetadataDocumentSupported:          admitsDocuments,
+		UserinfoEndpoint:                           urls.Userinfo,
 		AuthorizationGrantProfilesSupported:        grantProfiles,
 	}), nil
 }

@@ -32,7 +32,13 @@ type Config struct {
 	AuthRequests    AuthRequestStore
 	// RefreshTokens renews grants. Nil, the refresh grant is not served.
 	RefreshTokens RefreshStore
-	SigningKeys   SigningKeys
+	// AccessTokens verifies the access tokens userinfo is called with. Nil,
+	// userinfo is not served.
+	AccessTokens AccessTokenVerifiers
+	// UserSchemas reads the user schemas whose x-claim annotations userinfo
+	// releases claims by. Userinfo needs it beside AccessTokens.
+	UserSchemas UserSchemaReader
+	SigningKeys SigningKeys
 	// JWKSMaxAge is how long a verifier may cache a project's JWKS: the
 	// propagation window of ADR 039 §1.
 	JWKSMaxAge time.Duration
@@ -68,6 +74,8 @@ type server struct {
 	platformEnabled bool
 	publicBase      *url.URL
 	admission       Admission
+	// servesUserinfo is whether userinfo answers, rather than 404.
+	servesUserinfo bool
 }
 
 // opServer is the OP behind the endpoints. It answers 404, with the error
@@ -79,31 +87,54 @@ type opServer struct {
 	clients         ClientResolver
 	authRequests    AuthRequestStore
 	refreshTokens   RefreshStore
-	signingKeys     SigningKeys
-	jwksMaxAge      time.Duration
-	platformAPI     *ProtectedAPI
-	platformLogin   string
-	assertions      AssertionGrants
-	issuerKeys      IssuerKeys
+	accessTokens    AccessTokenVerifiers
+	userSchemas     UserSchemaReader
+	// platformIssuer is the `iss` of the platform project's tokens; empty
+	// without a public base.
+	platformIssuer string
+	signingKeys    SigningKeys
+	jwksMaxAge     time.Duration
+	platformAPI    *ProtectedAPI
+	platformLogin  string
+	assertions     AssertionGrants
+	issuerKeys     IssuerKeys
 }
 
 // New builds the handlers. Both take the same tenant prefix and the same
 // issuer middleware, so a request to an issuer's well-known path and one
 // to its endpoints derive the same issuer.
 func New(cfg Config) *Handlers {
-	s := &server{platformEnabled: cfg.PlatformEnabled, publicBase: cfg.PublicBase, admission: cfg.Admission}
+	s := &server{
+		platformEnabled: cfg.PlatformEnabled,
+		publicBase:      cfg.PublicBase,
+		admission:       cfg.Admission,
+		servesUserinfo:  cfg.AccessTokens != nil,
+	}
 	metadata := op.RegisterMetadataServer(
-		metadataServer{settings: cfg.Settings, endpoints: NewEndpointFactory(cfg.PublicBase), platformAPI: cfg.PlatformAPI, clientDocuments: cfg.ClientDocuments},
+		metadataServer{
+			settings:        cfg.Settings,
+			endpoints:       NewEndpointFactory(cfg.PublicBase),
+			platformAPI:     cfg.PlatformAPI,
+			clientDocuments: cfg.ClientDocuments,
+			userinfo:        cfg.AccessTokens != nil,
+		},
 		op.WithTenantPrefix(Prefix),
 		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, s.withIssuer),
 		op.WithServerCORSOptions(corsOptions()),
 	)
+	platformIssuer := ""
+	if cfg.PublicBase != nil {
+		platformIssuer = PlatformIssuer(cfg.PublicBase)
+	}
 	ops := opServer{
 		platformEnabled: cfg.PlatformEnabled,
 		settings:        cfg.Settings,
 		clients:         cfg.Clients,
 		authRequests:    cfg.AuthRequests,
 		refreshTokens:   cfg.RefreshTokens,
+		accessTokens:    cfg.AccessTokens,
+		userSchemas:     cfg.UserSchemas,
+		platformIssuer:  platformIssuer,
 		signingKeys:     cfg.SigningKeys,
 		jwksMaxAge:      cfg.JWKSMaxAge,
 		platformAPI:     cfg.PlatformAPI,
@@ -113,7 +144,7 @@ func New(cfg Config) *Handlers {
 	}
 	opHandler := op.RegisterServer(ops, opEndpoints(),
 		op.WithTenantPrefix(Prefix),
-		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
+		op.WithHTTPMiddleware(httputil.WithForwardedNoStore, withoutLoggedState, s.withErrorPages, s.withIssuer, withIssuerInRefusals, withCrossSitePostAsGet),
 		op.WithServerCORSOptions(corsOptions()),
 	)
 	handlers := &Handlers{Metadata: metadata, OP: opHandler}

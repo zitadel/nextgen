@@ -111,6 +111,38 @@
 > person, or its client is gone. Signing out and changing one's own password
 > end none. The Console origin's content security policy, not a login-only
 > host, replaces §9's reliance on the session.
+>
+> **Amended 2026-12-08** (§2, §5, §7): userinfo is served before OpenID
+> Connect ships, and answers `sub` alone until step 3 grants the standard
+> scopes and releases their claims (§6). It takes an access token issued
+> without `resource`, in the Authorization header or the form body, never
+> the URL ([RFC 6750 §2](https://www.rfc-editor.org/rfc/rfc6750#section-2)),
+> and refuses a token for an API with `invalid_token`. Every access token
+> names its session in `sid`, and its grant when it has one, so userinfo
+> checks them as an API does. A token issued without a grant also checks
+> that its user is active, since deactivating a user ends no session. As
+> ADR 081 §10 asks, userinfo resolves the newest deployment to the token's
+> issuer and refuses the token once OAuth is off there or its client is
+> gone. The RFC 8414 metadata names `userinfo_endpoint`;
+> `openid-configuration` still answers 404.
+>
+> **Amended 2026-12-10** (§2, §5, §6, §8): the standard scopes are granted
+> and their claims released from userinfo before step 3. The scopes that
+> release claims are `profile`, `email`, `address` and `phone`. A request
+> without `resource` is granted those it names, and a refresh keeps them; a
+> request for an API is not, since userinfo refuses its token. `openid` is
+> not granted, and userinfo does not require it, until the ID token ships
+> in step 3. A claim comes from the property whose `x-claim` names it, in
+> the schema revision the user was written under, and is released under the
+> scope [OpenID Connect Core §5.4](https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims)
+> assigns it: a non-empty string, a number for `updated_at`, and for
+> `address` an object of the members §5.1.1 names. A value of another type
+> is left out, never sent as null. `email_verified` and
+> `phone_number_verified` are never released, since a property holds no
+> verification state. An `x-claim` that names no standard claim releases
+> nothing until scope claim rules (§6, layer 2) ship. The metadata lists the
+> four scopes in `scopes_supported`, and the consent step shows them as
+> reading the person's data.
 
 ## TL;DR
 
@@ -216,12 +248,15 @@ writes. Each path has one writer: a declared resource is read-only outside
 [Recommended sequence](#recommended-sequence)), the server is an OAuth server
 only:
 
-- It issues no ID token and serves no userinfo.
-  `/.well-known/openid-configuration` stays reserved (ADR 081 §7) and answers
-  404, while `/.well-known/oauth-authorization-server`
+- It issues no ID token. Userinfo answers `sub` and the claims of the
+  standard scopes the token carries (amendments of 2026-12-08 and
+  2026-12-10). `/.well-known/openid-configuration` stays reserved
+  (ADR 081 §7) and answers 404, while `/.well-known/oauth-authorization-server`
   ([RFC 8414](https://www.rfc-editor.org/rfc/rfc8414)) answers from step 2.
-- `openid` is not in `scopes_supported`. A standard scope the server does not
-  serve yet is ignored. The token response returns the granted `scope`
+- `openid` is not in `scopes_supported`, and a request that names it is not
+  granted it. The standard scopes that release claims are granted to a
+  request without `resource` (amendment of 2026-12-10); a request for an API
+  is not granted them. The token response returns the granted `scope`
   ([RFC 6749 §3.3](https://www.rfc-editor.org/rfc/rfc6749#section-3.3)) once
   the server grants one. Until then it grants none, and the response has no
   `scope` member, because RFC 6749 cannot express an empty scope. An
@@ -370,8 +405,8 @@ are in the release (§3), and the flow it opens seals that deployment.
   always send, and the token's `aud` is the API's identifier. A request
   without `resource` gets an access token whose `aud` is the client's
   `client_id`. Its `sub` is the user, or the client under client
-  credentials. It is for the client's own backend and, once OpenID Connect
-  ships, for userinfo. ID tokens never carry `typ: at+jwt`, so
+  credentials. It is for the client's own backend and for userinfo, which
+  refuses a token for an API. ID tokens never carry `typ: at+jwt`, so
   `protectResource` and any verifier of a no-resource token require it
   ([RFC 9068 §4](https://www.rfc-editor.org/rfc/rfc9068#section-4)). A
   request that names several resources fails.
@@ -391,7 +426,8 @@ layers:
    ([`user-property.json`](../../apps/api/api/openapi/endpoints/schemas/user-property.json)),
    beside `x-identifier` and `x-unique`, and the default schema gains them
    (`givenName` → `given_name`, and so on). Each scope the token carries
-   releases its claims (OpenID Connect Core §5.4).
+   releases its claims (OpenID Connect Core §5.4); userinfo releases them
+   before step 3 (amendment of 2026-12-10).
 2. **Claim rules** add claims for a scope or an API, from a user property or
    a constant: a scope's rules in the project's OAuth settings (§12), an
    API's in its entry of the application's document (§5).
@@ -420,7 +456,8 @@ access tokens stay out of scope. Tokens are signed with the project's keys
 ID tokens ship, since OpenID Connect Discovery requires it, and a client or
 an API may choose ES256. `sub` is
 the user's ID, and ID tokens carry `sid` so that back-channel logout can
-follow.
+follow. Access tokens carry it too, so that an API and userinfo check the
+session, or the grant the token names, on every call.
 
 An authorization code lives one minute and is redeemed once: a redemption
 that finds the code uses it up, whether it succeeds or is refused. The token

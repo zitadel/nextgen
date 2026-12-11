@@ -282,14 +282,16 @@ func postForm(t *testing.T, h http.Handler, path, host string, headers map[strin
 	return rec
 }
 
-// A request without a scope is accepted. Until the server serves the
-// standard scopes they are ignored, like any scope no client allows, so every
-// request is stored with no scopes (ADR 082 §2).
+// A request without a scope is accepted. A request without a resource is
+// granted the standard scopes that release claims from userinfo (ADR 082
+// §6). openid waits for the ID token, and any other scope is ignored, like
+// one no client allows (ADR 082 §2).
 func TestAuthorizeScopes(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name  string
-		scope string
+		name       string
+		scope      string
+		wantScopes []string
 	}{
 		{name: "none"},
 		// The library lets this through today; a version that refuses it
@@ -297,8 +299,10 @@ func TestAuthorizeScopes(t *testing.T) {
 		{name: "only_spaces", scope: " "},
 		{name: "custom", scope: "read"},
 		{name: "openid", scope: "openid"},
-		{name: "every_standard_scope", scope: "openid profile email address phone offline_access"},
-		{name: "standard_and_custom", scope: "openid read"},
+		{name: "every_standard_scope", scope: "openid profile email address phone offline_access", wantScopes: []string{"profile", "email", "address", "phone"}},
+		{name: "in_the_requests_order", scope: "email openid profile", wantScopes: []string{"email", "profile"}},
+		{name: "asked_for_twice", scope: "email email", wantScopes: []string{"email"}},
+		{name: "standard_and_custom", scope: "openid read email", wantScopes: []string{"email"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -311,7 +315,10 @@ func TestAuthorizeScopes(t *testing.T) {
 			require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
 			assert.Equal(t, "https://app.example.com/login?auth_request=authreq_1", rec.Header().Get("Location"))
 			require.Len(t, store.stored, 1)
-			assert.Empty(t, store.stored[0].Scopes)
+			if tt.wantScopes == nil {
+				tt.wantScopes = []string{}
+			}
+			assert.Equal(t, tt.wantScopes, store.stored[0].Scopes)
 		})
 	}
 }
@@ -662,18 +669,6 @@ func assertErrorPage(t *testing.T, rec *httptest.ResponseRecorder, status int) {
 	assert.NotContains(t, rec.Body.String(), `"error":`, "the library's JSON is dropped")
 }
 
-// The Basic challenge belongs to the token endpoint's 401 only. Userinfo,
-// which takes a bearer token (RFC 6750), gets none.
-func TestUserinfoRefusalNamesNoBasicChallenge(t *testing.T) {
-	t.Parallel()
-	mux := newMux(t, Config{Clients: shop, AuthRequests: &codes{}})
-
-	rec := send(t, mux, http.MethodGet, "/oauth/proj_123/userinfo", "api.example.com", nil)
-
-	require.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
-	assert.Empty(t, rec.Header().Get("WWW-Authenticate"))
-}
-
 // platformAPI is the server's own API as the platform issuer signs for it.
 var platformAPI = &ProtectedAPI{
 	Identifiers: []string{"https://api.example.com/api/v1", "https://api.example.com/api/v1/mcp"},
@@ -707,6 +702,9 @@ func TestAuthorizeForTheAPI(t *testing.T) {
 		{name: "no scope", resource: "https://api.example.com/api/v1", wantScopes: []string{}},
 		{name: "a scope asked for twice", resource: "https://api.example.com/api/v1", scope: "user.read user.read", wantScopes: []string{"user.read"}},
 		{name: "beside the standard scopes", resource: "https://api.example.com/api/v1", scope: "openid offline_access user.write", wantScopes: []string{"user.write"}},
+		// Userinfo refuses a token for an API, so a scope that releases
+		// claims there would release nothing.
+		{name: "beside the scopes that release claims", resource: "https://api.example.com/api/v1", scope: "profile email user.read", wantScopes: []string{"user.read"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -745,6 +743,7 @@ func TestAuthorizeKeepsOfflineAccessForAClientThatMayRefresh(t *testing.T) {
 		{name: "with the API's scopes", clientID: "refresh", resource: "https://api.example.com/api/v1/mcp", scope: "user.read offline_access", wantScopes: []string{"user.read", "offline_access"}},
 		{name: "asked for twice", clientID: "refresh", resource: "https://api.example.com/api/v1/mcp", scope: "offline_access user.read offline_access", wantScopes: []string{"user.read", "offline_access"}},
 		{name: "without a resource", clientID: "refresh", scope: "openid offline_access", wantScopes: []string{"offline_access"}},
+		{name: "beside scopes that release claims", clientID: "refresh", scope: "offline_access email", wantScopes: []string{"email", "offline_access"}},
 		{name: "not asked for", clientID: "refresh", resource: "https://api.example.com/api/v1/mcp", scope: "user.read", wantScopes: []string{"user.read"}},
 		{name: "a client that may not refresh", clientID: "shop", resource: "https://api.example.com/api/v1/mcp", scope: "user.read offline_access", wantScopes: []string{"user.read"}},
 	}

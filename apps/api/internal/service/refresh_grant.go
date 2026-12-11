@@ -401,7 +401,7 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	// A token for an API names the session it was issued in and the grant
 	// it was issued from, which the API reads to check that grant, or the
 	// session when there is none, on every call ([AccessTokenVerifier]). A
-	// token for the client names neither: its backend has no use for them.
+	// token for the client names them too, so userinfo can check it.
 	var private map[string]any
 	// A token issued on an identity assertion names its delegation instead.
 	switch {
@@ -410,6 +410,12 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 		private = map[string]any{AccessTokenDelegationClaim: grant.DelegationID}
 	case grant.Resource != "":
 		audience = []string{grant.Resource}
+	}
+	// The token names the session it was issued in and the grant it was
+	// issued from. Whoever takes it, an API or userinfo for a token for the
+	// client, reads them to check that grant, or the session when there is
+	// none, on every call ([AccessTokenVerifier]).
+	if grant.DelegationID == "" {
 		private = map[string]any{AccessTokenSessionClaim: grant.SessionID}
 		if grant.GrantID != "" {
 			private[AccessTokenGrantClaim] = grant.GrantID

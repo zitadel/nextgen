@@ -40,6 +40,7 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 	if h.oauthHandlers.value == nil {
 		publicBase, err := url.Parse(ConsoleOrigin)
 		require.NoError(t, err)
+		keys, db := h.EnsureKeyService(t), h.EnsureServiceDB(t)
 		h.oauthHandlers.value = oauth.New(oauth.Config{
 			PublicBase:      publicBase,
 			PlatformEnabled: true,
@@ -49,8 +50,12 @@ func (h *Harness) EnsureOAuthHandlers(t testing.TB) *oauth.Handlers {
 			ClientDocuments: h.EnsureClientDirectory(t),
 			AuthRequests:    service.NewAuthRequestService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
 			RefreshTokens:   service.NewRefreshService(h.EnsureServiceDB(t), h.EnsureKeyService(t)),
-			SigningKeys:     h.EnsureKeyService(t),
-			JWKSMaxAge:      5 * time.Minute,
+			AccessTokens: func(projectID, issuer string) service.AccessTokenVerifier {
+				return service.NewAccessTokenVerifier(keys, db, projectID, issuer)
+			},
+			UserSchemas: h.EnsureSchemaService(t),
+			SigningKeys: h.EnsureKeyService(t),
+			JWKSMaxAge:  5 * time.Minute,
 			// The platform issuer signs for the API and the MCP endpoint,
 			// by the identifiers the security handler takes, and an
 			// identity assertion gets a token for the endpoint alone.

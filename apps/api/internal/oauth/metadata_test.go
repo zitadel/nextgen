@@ -133,7 +133,7 @@ func TestMetadataServesTheAuthorizationServerDocument(t *testing.T) {
 		"authorization_endpoint": "https://app.example.com/oauth/proj_123/authorize",
 		"token_endpoint": "https://api.example.com/oauth/proj_123/token",
 		"jwks_uri": "https://api.example.com/oauth/proj_123/jwks",
-		"scopes_supported": ["offline_access"],
+		"scopes_supported": ["offline_access", "profile", "email", "address", "phone"],
 		"response_types_supported": ["code"],
 		"response_modes_supported": ["query"],
 		"grant_types_supported": ["authorization_code", "refresh_token"],
@@ -265,7 +265,8 @@ func TestMetadataEmptyTenant(t *testing.T) {
 	})
 	// A client asks for offline_access only when the document lists it, and
 	// some clients ask for exactly the scopes it lists, so the platform's
-	// document lists its API's too.
+	// document lists its API's too, after the standard scopes that release
+	// claims.
 	t.Run("with the platform's API", func(t *testing.T) {
 		t.Parallel()
 		mux := newMux(t, Config{PlatformEnabled: true, PlatformAPI: platformAPI})
@@ -273,7 +274,7 @@ func TestMetadataEmptyTenant(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		var doc map[string]any
 		require.NoError(t, decodeJSON(rec.Body.String(), &doc))
-		assert.Equal(t, []any{"offline_access", "team.read", "user.read", "user.write"}, doc["scopes_supported"])
+		assert.Equal(t, []any{"offline_access", "profile", "email", "address", "phone", "team.read", "user.read", "user.write"}, doc["scopes_supported"])
 	})
 	// A client presents its document only to a server whose metadata says
 	// it reads them, so the document says it exactly where it is true.

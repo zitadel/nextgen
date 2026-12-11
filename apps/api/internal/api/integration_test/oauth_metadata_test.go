@@ -34,10 +34,11 @@ const (
 )
 
 // rfc8414Fields are the metadata names RFC 8414 §2 defines, and those
-// registered for it since: RFC 8628's device_authorization_endpoint, RFC
-// 9207's authorization_response_iss_parameter_supported and the client ID
-// metadata document draft's client_id_metadata_document_supported. Every
-// field the server emits must be one of them.
+// registered for it since: OpenID Connect Discovery's userinfo_endpoint,
+// RFC 8628's device_authorization_endpoint, RFC 9207's
+// authorization_response_iss_parameter_supported and the client ID metadata
+// document draft's client_id_metadata_document_supported. Every field the
+// server emits must be one of them.
 var rfc8414Fields = map[string]bool{
 	"issuer": true, "authorization_endpoint": true, "token_endpoint": true, "jwks_uri": true,
 	"registration_endpoint": true, "scopes_supported": true, "response_types_supported": true,
@@ -51,6 +52,7 @@ var rfc8414Fields = map[string]bool{
 	"device_authorization_endpoint":                  true,
 	"authorization_response_iss_parameter_supported": true,
 	"client_id_metadata_document_supported":          true,
+	"userinfo_endpoint":                              true,
 	// The identity assertion JWT authorization grant draft's.
 	"authorization_grant_profiles_supported": true,
 }
@@ -107,6 +109,7 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, issuer+"/authorize", doc["authorization_endpoint"])
 	assert.Equal(t, backChannel+"/token", doc["token_endpoint"])
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
+	assert.Equal(t, backChannel+"/userinfo", doc["userinfo_endpoint"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
 	// The platform issuer also trades an identity assertion (ID-JAG) of an
 	// Cross App Access connection's issuer, for the MCP endpoint.
@@ -114,7 +117,15 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 		assert.Equal(t, []any{"authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"}, doc["grant_types_supported"])
 		assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])
 	} else {
-		assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+		// The platform issuer also trades an identity assertion (ID-JAG) of an
+		// issuer a Cross App Access connection trusts, for the MCP endpoint.
+		if issuer == helpers.ConsoleOrigin+"/oauth" {
+			assert.Equal(t, []any{"authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"}, doc["grant_types_supported"])
+			assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])
+		} else {
+			assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+			assert.NotContains(t, doc, "authorization_grant_profiles_supported")
+		}
 		assert.NotContains(t, doc, "authorization_grant_profiles_supported")
 	}
 	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])

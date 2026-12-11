@@ -17,6 +17,12 @@
 > it was given in, with an idle and an absolute lifetime of its own, and
 > ends only on the events
 > [ADR 082 lists](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant).
+>
+> **Amended 2026-12-11** (Revocation propagation): every access token the
+> OAuth server issues names its session, so where Zitadel takes the token it
+> stops at once when its session, grant or user ends. An API outside Zitadel
+> that verifies the token itself sees none of this, and the token burns out
+> there.
 
 ## Context
 
@@ -170,6 +176,16 @@ consent and a reused refresh token end grants. An access token issued from
 a grant is checked against the grant on every call, so it stops at once
 rather than burning out
 ([ADR 082](082-oauth-and-oidc-server.md#amendment-2026-12-03-what-ends-a-grant)).
+
+**Amended 2026-12-11.** Every access token the OAuth server issues names its
+session in `sid`, and its grant in `grant_id` when it has one, whether its
+audience is an API or the client itself. Where Zitadel takes the token, at
+its own API and at userinfo, it checks on every call that the session lasts,
+that the grant stands and that the user is active, so the token stops there
+at once ([ADR 082](082-oauth-and-oidc-server.md), amendment of 2026-12-08).
+An API outside Zitadel that verifies the token's signature on its own sees
+none of these events: there the token still burns out when it expires
+([ADR 082 §7](082-oauth-and-oidc-server.md)).
 
 ## Notes
 

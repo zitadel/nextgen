@@ -69,15 +69,19 @@ type AuthRequestStore interface {
 type answeredErrorKey struct{}
 
 // errorWriter records an error status and the body the library writes after
-// it. With page or token set it holds both back, so the error page can take
-// their place, or the token endpoint can answer an invalid_client as a 401.
+// it. With page, token or bearer set it holds both back, so the error page
+// can take their place, the token endpoint can answer an invalid_client as a
+// 401, or userinfo can name its challenge.
 type errorWriter struct {
 	http.ResponseWriter
 	page bool
 	// token is set at the endpoints that authenticate clients with HTTP
 	// Basic, the token endpoint and /revoke (RFC 7009 §2.1 authenticates
 	// as RFC 6749 §2.3 does), which answer a failed authentication alike.
-	token  bool
+	token bool
+	// bearer is set at userinfo, which takes an access token (RFC 6750) and
+	// names the challenge of each refusal.
+	bearer bool
 	status int
 	body   bytes.Buffer
 }
@@ -181,11 +185,10 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 		ClientID:    c.id,
 		RedirectURI: req.RedirectURI,
 		State:       req.State,
-		// The scopes of the API the request names, and offline_access. The
-		// server does not serve the other standard scopes yet, so they are
-		// ignored (ADR 082 §2).
-		// TODO(ADR 082 step 3): keep the scopes the server serves once OpenID
-		// Connect ships.
+		// The scopes of the API the request names, or without one the
+		// standard scopes that release claims, and offline_access. openid
+		// is ignored until the server issues ID tokens (ADR 082 §2).
+		// TODO(ADR 082 step 3): grant openid once OpenID Connect ships.
 		Scopes:        scopes,
 		Resource:      resource,
 		CodeChallenge: req.CodeChallenge,
@@ -444,34 +447,32 @@ func (a *ProtectedAPI) resourceOf(requested string) string {
 // issue tokens for.
 const invalidTarget = "invalid_target"
 
-// standardScopes are OpenID Connect's. The server serves offline_access and
-// none of the others yet, so a request may name those and gets none
-// (ADR 082 §2).
+// standardScopes are OpenID Connect's. A request may name any of them; one
+// it is not granted is ignored (ADR 082 §2).
 var standardScopes = []string{oidc.ScopeOpenID, oidc.ScopeProfile, oidc.ScopeEmail, oidc.ScopePhone, oidc.ScopeAddress, oidc.ScopeOfflineAccess}
 
-// grantedScopes are the scopes a request is granted: with a resource the
-// requested scopes of that API, and offline_access when the client asked for
-// it and may refresh, which is what gives the grant a refresh token. Only
-// the platform project's issuer has an API to name, its own. A resource no
-// issuer knows is invalid_target, and a scope the API does not define is
-// invalid_scope: a client that asks for more than exists learns so before
-// anyone signs in.
+// grantedScopes are the scopes a request is granted: the requested scopes
+// its resource defines (definedScopes), and offline_access when the client
+// asked for it and may refresh, which is what gives the grant a refresh
+// token. Only the platform project's issuer has an API to name, its own. A
+// resource no issuer knows is invalid_target, and a scope the API does not
+// define is invalid_scope: a client that asks for more than exists learns so
+// before anyone signs in. Without a resource, any other scope is ignored.
 func (s opServer) grantedScopes(issuer Issuer, resource string, c *client) ([]string, error) {
 	granted := []string{}
-	if resource != "" {
-		defined, err := s.definedScopes(issuer.Platform, resource)
-		if err != nil {
-			return nil, err
-		}
-		for _, scope := range c.requested {
-			switch {
-			case slices.Contains(standardScopes, scope), slices.Contains(granted, scope):
-			case slices.Contains(defined, scope):
-				granted = append(granted, scope)
-			default:
-				// The scope is not echoed: it is the client's own text.
-				return nil, oidc.ErrInvalidScope().WithDescription("a requested scope is not one of the API's")
-			}
+	defined, err := s.definedScopes(issuer.Platform, resource)
+	if err != nil {
+		return nil, err
+	}
+	for _, scope := range c.requested {
+		switch {
+		case slices.Contains(granted, scope):
+		case slices.Contains(defined, scope):
+			granted = append(granted, scope)
+		case slices.Contains(standardScopes, scope), resource == "":
+		default:
+			// The scope is not echoed: it is the client's own text.
+			return nil, oidc.ErrInvalidScope().WithDescription("a requested scope is not one of the API's")
 		}
 	}
 	// A client that may not refresh asked for nothing it can use, so the
@@ -482,12 +483,15 @@ func (s opServer) grantedScopes(issuer Issuer, resource string, c *client) ([]st
 	return granted, nil
 }
 
-// definedScopes are the scopes the API resource names defines. Only the
-// platform project's issuer has an API, its own; any other resource is
-// invalid_target.
+// definedScopes are the scopes the resource a request or grant names
+// defines. Without a resource the token is for the client and for userinfo,
+// so these are the standard scopes that release claims (ADR 082 §6). A
+// token for an API carries none of them: userinfo refuses it, so they would
+// release nothing. Only the platform project's issuer has an API, its own;
+// any other resource is invalid_target.
 func (s opServer) definedScopes(platform bool, resource string) ([]string, error) {
 	if resource == "" {
-		return nil, nil
+		return domain.ClaimScopes, nil
 	}
 	if !platform || s.platformAPI == nil || !slices.Contains(s.platformAPI.Identifiers, resource) {
 		return nil, (&oidc.Error{ErrorType: invalidTarget}).WithDescription("resource names no API of this issuer")
@@ -595,12 +599,18 @@ func withoutLoggedState(next http.Handler) http.Handler {
 // withErrorPages answers a browser navigation's error with the error page
 // instead of the library's JSON (ADR 076). A program keeps the JSON. The
 // Accept header decides, and Vary says so to caches. Either way logError
-// logs the error.
-func withErrorPages(next http.Handler) http.Handler {
+// logs the error. Userinfo's refusals name the Bearer challenge where the
+// server serves it.
+func (s *server) withErrorPages(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept")
 		var answered error
-		ew := &errorWriter{ResponseWriter: w, page: errorpage.Wants(r), token: strings.HasSuffix(r.URL.Path, TokenPath) || strings.HasSuffix(r.URL.Path, RevokePath)}
+		ew := &errorWriter{
+			ResponseWriter: w,
+			page:           errorpage.Wants(r),
+			token:          strings.HasSuffix(r.URL.Path, TokenPath) || strings.HasSuffix(r.URL.Path, RevokePath),
+			bearer:         s.servesUserinfo && strings.HasSuffix(r.URL.Path, UserinfoPath),
+		}
 		next.ServeHTTP(ew, r.WithContext(context.WithValue(r.Context(), answeredErrorKey{}, &answered)))
 		refusal := new(oidc.Error)
 		// A body that is not the library's JSON leaves the line and the page without a description.
@@ -618,8 +628,21 @@ func withErrorPages(next http.Handler) http.Handler {
 				w.Header().Set("WWW-Authenticate", `Basic realm="oauth"`)
 			}
 		}
+		// RFC 6750 §3: a refusal names the scheme, and the error code unless
+		// the request carried no token at all, which the library answers with
+		// a 401 of its own.
+		if ew.bearer {
+			switch {
+			case refusal.ErrorType == invalidToken:
+				w.Header().Set("WWW-Authenticate", `Bearer realm="oauth", error="invalid_token"`)
+			case ew.status == http.StatusUnauthorized:
+				w.Header().Set("WWW-Authenticate", `Bearer realm="oauth"`)
+			case ew.status == http.StatusBadRequest:
+				w.Header().Set("WWW-Authenticate", `Bearer realm="oauth", error="invalid_request"`)
+			}
+		}
 		logError(r.Context(), answered, ew.status, refusal)
-		if ew.token && !ew.page && ew.status != 0 {
+		if (ew.token || ew.bearer) && !ew.page && ew.status != 0 {
 			w.WriteHeader(ew.status)
 			_, _ = w.Write(ew.body.Bytes())
 		}
@@ -637,7 +660,7 @@ func withErrorPages(next http.Handler) http.Handler {
 func (w *errorWriter) WriteHeader(status int) {
 	if status >= http.StatusBadRequest {
 		w.status = status
-		if w.page || w.token {
+		if w.page || w.token || w.bearer {
 			return
 		}
 	}
@@ -647,7 +670,7 @@ func (w *errorWriter) WriteHeader(status int) {
 func (w *errorWriter) Write(b []byte) (int, error) {
 	if w.status != 0 {
 		w.body.Write(b)
-		if w.page || w.token {
+		if w.page || w.token || w.bearer {
 			return len(b), nil
 		}
 	}

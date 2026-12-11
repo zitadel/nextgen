@@ -38,6 +38,8 @@ type accessTokenFixture struct {
 	session *domain.Session
 	// sessionErr is what reading the session answers when session is nil.
 	sessionErr error
+	// userErr is what reading the session's user answers.
+	userErr error
 }
 
 func signAccessToken(t *testing.T, key ed25519.PrivateKey, keyID, typ string, claims map[string]any) string {
@@ -99,19 +101,22 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 		name    string
 		fixture accessTokenFixture
 		wantErr error
-		// How far the verifier gets: the keys, then the session. A bearer that
-		// is not a token of this issuer's kind reads neither.
-		readsKeys, readsSession bool
+		// anyIssuer builds the verifier with no issuer, so that it takes a
+		// token from any of the project's issuers.
+		anyIssuer bool
+		// How far the verifier gets: the keys, then the session, then its
+		// user. A bearer that is not a token of this issuer's kind reads none.
+		readsKeys, readsSession, readsUser bool
 	}{
 		{
 			name:      "a token of the issuer, in an active session of its subject",
 			fixture:   accessTokenFixture{claims: claims(nil), session: activeSession()},
-			readsKeys: true, readsSession: true,
+			readsKeys: true, readsSession: true, readsUser: true,
 		},
 		{
 			name:      "the application/ form of the type",
 			fixture:   accessTokenFixture{typ: "application/at+jwt", claims: claims(nil), session: activeSession()},
-			readsKeys: true, readsSession: true,
+			readsKeys: true, readsSession: true, readsUser: true,
 		},
 		{
 			name:    "not a signed token",
@@ -138,6 +143,19 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 		{
 			name:      "another issuer",
 			fixture:   accessTokenFixture{claims: claims(func(c map[string]any) { c["iss"] = "https://zitadel.example/oauth/proj_customer" })},
+			wantErr:   domain.ErrInvalidToken(),
+			readsKeys: true,
+		},
+		{
+			name:      "another issuer of the project, when any is taken",
+			fixture:   accessTokenFixture{claims: claims(func(c map[string]any) { c["iss"] = "https://app.example.com/oauth/proj_platform" }), session: activeSession()},
+			anyIssuer: true,
+			readsKeys: true, readsSession: true, readsUser: true,
+		},
+		{
+			name:      "no issuer, when any is taken",
+			fixture:   accessTokenFixture{claims: claims(func(c map[string]any) { delete(c, "iss") })},
+			anyIssuer: true,
 			wantErr:   domain.ErrInvalidToken(),
 			readsKeys: true,
 		},
@@ -202,6 +220,13 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			readsKeys: true, readsSession: true,
 		},
 		{
+			// Deactivating a user ends none of their sessions.
+			name:      "a person who is no longer active",
+			fixture:   accessTokenFixture{claims: claims(nil), session: activeSession(), userErr: database.NewNoRowFoundError(nil)},
+			wantErr:   domain.ErrTokenRevoked(),
+			readsKeys: true, readsSession: true, readsUser: true,
+		},
+		{
 			name:      "the key store is unavailable",
 			fixture:   accessTokenFixture{claims: claims(nil), keysErr: database.NewUnavailableError(nil)},
 			wantErr:   domain.ErrUnavailable(),
@@ -212,6 +237,12 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			fixture:   accessTokenFixture{claims: claims(nil), sessionErr: errors.New("boom")},
 			wantErr:   domain.ErrInternal(nil),
 			readsKeys: true, readsSession: true,
+		},
+		{
+			name:      "the user store fails",
+			fixture:   accessTokenFixture{claims: claims(nil), session: activeSession(), userErr: errors.New("boom")},
+			wantErr:   domain.ErrInternal(nil),
+			readsKeys: true, readsSession: true, readsUser: true,
 		},
 	}
 	for _, tt := range tests {
@@ -231,6 +262,13 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 				pool.EXPECT().Statements().Return(stmts)
 				stmts.EXPECT().GetSessionByID(gomock.Any(), accessTokenProject, "session_1").Return(f.session, f.sessionErr)
 			}
+			if tt.readsUser {
+				stmts.EXPECT().GetUser(gomock.Any(), database.And(
+					database.Equal(database.Col(domain.UserFieldProjectID), accessTokenProject),
+					database.Equal(database.Col(domain.UserFieldID), user),
+					database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+				), service.UserQueryOptions{}).Return(&domain.User{ID: user}, f.userErr)
+			}
 
 			token := f.raw
 			if token == "" {
@@ -247,7 +285,11 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 				token = signAccessToken(t, signer, keyID, typ, f.claims)
 			}
 
-			verifier := service.NewAccessTokenVerifier(keys, pool, accessTokenProject, accessTokenIssuer)
+			issuer := accessTokenIssuer
+			if tt.anyIssuer {
+				issuer = ""
+			}
+			verifier := service.NewAccessTokenVerifier(keys, pool, accessTokenProject, issuer)
 			got, err := verifier.Verify(context.Background(), token)
 			if tt.wantErr != nil {
 				require.ErrorIs(t, err, tt.wantErr)
@@ -260,11 +302,14 @@ func TestAccessTokenVerifier_Verify(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, accessTokenProject, got.ProjectID)
+			assert.Equal(t, f.claims["iss"], got.Issuer)
 			assert.Equal(t, user, got.UserID)
 			assert.Equal(t, "client_1", got.ClientID)
 			assert.Equal(t, "token_1", got.TokenID)
 			assert.Equal(t, []string{"user.read", "team.read"}, got.Scopes)
 			assert.Equal(t, []string{"https://zitadel.example/api/v1"}, got.Audience)
+			require.NotNil(t, got.User, "the active user it read, for userinfo to release claims from")
+			assert.Equal(t, user, got.User.ID)
 
 			session := got.SessionToken()
 			require.NoError(t, domain.ValidateSessionToken(session))
