@@ -50,6 +50,19 @@ overrides. When no shared component exists yet, the screen that needs the
 shape makes it shared, and the next copy is a bug. Spacing constants copied
 between files are the sign the component is missing.
 
+## Product navigation
+
+Before adding or changing Console navigation, read the [Console navigation
+product specification](../../docs/design/console/navigation.md) and its Figma
+references. It defines the approved customer-facing target for #2608; it is
+not evidence of shipped behavior. Do not infer open product decisions.
+
+The existing routing and shell rules below describe the current implementation.
+Where customer root/Projects navigation conflicts with the new target, reconcile
+the code and affected ADRs in the implementation PR. Preserve effective
+permissions, reserved platform access and URL scoping. Do not introduce new
+customer navigation based on legacy root patterns.
+
 ## Screens
 
 - A list screen composes `src/components/resource-list.tsx` and a detail
