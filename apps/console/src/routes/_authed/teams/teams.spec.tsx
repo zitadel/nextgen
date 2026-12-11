@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
+import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
@@ -71,6 +72,10 @@ describe("teams screen", () => {
     expect(table.getByRole("link", { name: "Acme Web" })).toBeInTheDocument();
     expect(table.getByText("Active")).toBeInTheDocument();
     expect(table.getByText(expectedDate("2026-07-08T09:00:00Z"))).toBeInTheDocument();
+    expectPinnedMenu(
+      table.getByRole("columnheader", { name: "Actions" }),
+      table.getByRole("button", { name: "Actions for Acme Web" }),
+    );
   });
 
   it("calls a deactivated team inactive", async () => {
@@ -148,6 +153,8 @@ describe("teams screen", () => {
     // The drawer closes once the team is created and the list has been read again.
     await waitFor(() => expect(screen.queryByLabelText("Team name")).not.toBeInTheDocument());
     expect(created).toEqual([{ name: "Acme Web" }]);
+    // Names the team, as the toasts for a removed member or a cancelled invitation do.
+    expect(await screen.findByText("Acme Web added")).toBeInTheDocument();
   });
 
   it("appends the next page and drops the button when the list is complete", async () => {

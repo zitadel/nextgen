@@ -55,6 +55,7 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/metrics"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/policy"
@@ -231,7 +232,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to create otel metrics: %w", err)
 	}
 	sfs.Add(telemetry.Shutdown)
-
 	setUpLogging(cfg.Instrumentation, telemetry.LoggerProvider())
 	setMemoryLimit()
 
@@ -335,10 +335,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		projectHashers,
 		passwordHasher,
 	)
-	sessionService := service.NewSessionService(serviceDBPool, userRefs, service.SessionConfig{
-		DefaultTTL: cfg.Session.DefaultTTL,
-		MaxTTL:     cfg.Session.MaxTTL,
-	})
+	sessionService := service.NewSessionService(serviceDBPool, userRefs, cfg.Session)
 	projectService := service.NewProjectService(
 		serviceDBPool,
 		cfg.Schema.BuiltinPublicBase,
@@ -429,7 +426,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		}
 	}
 	policyDecisions := service.NewPolicyDecisionRecorder(cfg.Events.Policy, serviceDBPool)
-	passwordPolicy, err := service.NewPasswordPolicy(policyEngine, policyService, passwordHasher, serviceDBPool, policyDecisions)
+	policyGates := service.NewPolicyGates(policyEngine, policyService, policyDecisions)
+	passwordPolicy, err := service.NewPasswordPolicy(policyGates, passwordHasher, serviceDBPool)
 	if err != nil {
 		return err
 	}
@@ -465,9 +463,9 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	)
 
 	// ── Flow engine ──────────────────
-	// The sign-up guard asks the project's user.create policy which challenge
+	// The sign-up guard asks the project's sign_up policy which challenge
 	// to issue; without one, it issues its built-in proof of work.
-	userCreatePolicy, err := service.NewUserCreatePolicy(policyEngine, policyService, policyDecisions)
+	userCreatePolicy, err := service.NewUserCreatePolicy(policyGates)
 	if err != nil {
 		return err
 	}
@@ -489,6 +487,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return fmt.Errorf("failed to build the client document http client: %w", err)
 	}
 	clientDocumentClient.Transport = zotel.ClientSpans(clientDocumentClient.Transport)
+	// A trusted issuer's discovery document and keys are fetched the same
+	// way, for an issuer a Cross App Access connection trusts only, within the bounds
+	// of those documents.
+	issuerKeysConfig := clientDocumentConfig
+	issuerKeysConfig.MaxBodySize = oauth.MaxIssuerDocumentBytes + 1
+	issuerKeysClient, err := issuerKeysConfig.NewClient()
+	if err != nil {
+		return fmt.Errorf("failed to build the trusted issuer http client: %w", err)
+	}
+	issuerKeysClient.Transport = zotel.ClientSpans(issuerKeysClient.Transport)
 	clientDocumentCache, err := cache.NewMeteredExpirableLRU[string, service.CachedClientDocument](
 		cache.NameClientDocument, clientDocumentCacheSize, service.MaxClientDocumentTTL, cacheMeter)
 	if err != nil {
@@ -496,7 +504,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// Without a public base no issuer answers, so no document is asked for.
 	ownOrigin, _ := publicOrigin(cfg.Server.PublicBase)
-	// Which of those clients a project admits is its auth.client.admit
+	// Which of those clients a project admits is its client_admission
 	// policy. The platform project's comes from oauth.client_document_hosts,
 	// which the configuration's own validation holds to the policy's
 	// template.
@@ -539,7 +547,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// ── Default project resolution ──
 	// Console ADR 0004 §2's cutover rule: until a human-usable seed transport
 	// ships, the console's sign-in project is the explicitly pinned one, or
-	// else the project the customer's integration (`zitadel setup`) created
+	// else the project the customer's integration (`zitadel project create`) created
 	// first. This is the transitional fallback, not a one-project ceiling —
 	// §1 is explicit that the data model does not enforce one. The server
 	// never creates it; it validates an explicitly pinned id up front and
@@ -563,7 +571,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if defaultProject != nil {
 		slog.Info("default project resolved", slog.String("project_id", defaultProject.ID))
 	} else {
-		slog.Info("no project exists yet; the first project created (e.g. by `zitadel setup`) becomes the default")
+		slog.Info("no project exists yet; the first project created (e.g. by `zitadel project create`) becomes the default")
 	}
 
 	// ── HTTP Server ─────────────────
@@ -580,6 +588,16 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	retentionJob := audit.NewRetentionJob(exportAdapter, cfg.Events.Retention)
 	retentionJob.Start()
 	defer retentionJob.Close()
+
+	jobsEngine, err := startJobsEngine(ctx, serviceDBPool, cfg.Jobs, cfg.Session.GC)
+	if err != nil {
+		return fmt.Errorf("start jobs engine: %w", err)
+	}
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = jobsEngine.Close(closeCtx)
+	}()
 
 	shipper := audit.NewShipper(exportAdapter, cfg.Events.Export)
 	if err := shipper.Start(ctx); err != nil {
@@ -701,7 +719,14 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 				// a client connected to one names it as the resource.
 				Narrowed: []string{endpointAudience(publicBase)},
 				Scopes:   api.DeclaredScopes,
+				// An identity assertion (ID-JAG) of a Cross App Access connection's
+				// issuer gets a token for the MCP endpoint alone, with read
+				// scopes.
+				Asserted:       endpointAudience(publicBase),
+				AssertedScopes: api.AssertionScopes,
 			},
+			Assertions: service.NewAssertionGrantService(serviceDBPool, keyService),
+			IssuerKeys: oauth.NewIssuerKeys(issuerKeysClient),
 		})
 		// The API takes the access tokens the platform project's issuer
 		// signs for a person (ADR 036, amendment of 2026-11-25): one issued
@@ -739,6 +764,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		),
 		requestEventBuf,
 		retentionJob.Trigger(),
+		jobsEngine.Trigger(),
 		oauthHandlers,
 		mounts...)
 	if err != nil {
@@ -792,6 +818,80 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		return nil
 	case err := <-serverErr:
 		return err
+	}
+}
+
+// startJobsEngine builds the shared jobs.Engine, optionally registers
+// sessions.gc and SetPeriodic from config, and Start()s the poll loop when
+// jobs.trigger_secret is unset (self-hosted). RetentionJob is separate.
+func startJobsEngine(ctx context.Context, pool *service.DB, jobsCfg jobs.Config, gcCfg service.SessionsGCConfig) (*jobs.Engine, error) {
+	gcCfg = service.ApplySessionsGCDefaults(gcCfg)
+	engine := jobs.New(jobs.PoolTransactor(pool), jobsCfg)
+	if gcCfg.Enabled {
+		reaper := service.NewSessionsGC(pool, gcCfg)
+		if err := engine.RegisterWorker("sessions-gc", service.JobNameSessionsGC, func(ctx context.Context, _ jobs.Work) error {
+			return reaper.Perform(ctx)
+		}, jobs.WorkerOpts{}); err != nil {
+			return nil, err
+		}
+		if err := pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
+			return err
+		}); err != nil {
+			// Soft-fail: a background sweeper must not stop sign-in. Retry the
+			// idempotent upsert until it lands or the server ctx ends.
+			slog.Warn("jobs: could not SetPeriodic sessions.gc; retrying in background", slogctx.Err(err))
+			go retrySetPeriodicSessionsGC(ctx, pool, gcCfg)
+		}
+	}
+	// Cron drain (Slice 4) owns the wake when trigger_secret is set.
+	if jobsCfg.TriggerSecret != "" {
+		return engine, nil
+	}
+	if err := engine.Start(ctx); err != nil {
+		return nil, err
+	}
+	return engine, nil
+}
+
+// retrySetPeriodicSessionsGC retries the idempotent sessions.gc schedule upsert
+// with bounded exponential backoff until success or ctx ends (server shutdown).
+func retrySetPeriodicSessionsGC(ctx context.Context, pool *service.DB, gcCfg service.SessionsGCConfig) {
+	retrySetPeriodic(ctx, time.Second, 30*time.Second, func(ctx context.Context) error {
+		return pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameSessionsGC, gcCfg.Period, domain.PeriodicOpts{})
+			return err
+		})
+	})
+}
+
+// retrySetPeriodic retries set with exponential backoff in [initial, maxBackoff]
+// until set returns nil or ctx ends.
+func retrySetPeriodic(ctx context.Context, initial, maxBackoff time.Duration, set func(context.Context) error) {
+	backoff := initial
+	for {
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		err := set(ctx)
+		if err == nil {
+			slog.Info("jobs: SetPeriodic sessions.gc succeeded after retry")
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		slog.Warn("jobs: SetPeriodic sessions.gc retry failed", slogctx.Err(err))
+		if backoff < maxBackoff {
+			backoff *= 2
+			if backoff > maxBackoff {
+				backoff = maxBackoff
+			}
+		}
 	}
 }
 
@@ -1035,6 +1135,21 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// anonymous shell POST /sessions mints (domain.SessionAnonymousTTL).
 	v.SetDefault("session.default_ttl", domain.SessionDefaultTTL)
 	v.SetDefault("session.max_ttl", 720*time.Hour)
+	jobsDef := jobs.DefaultConfig()
+	v.SetDefault("jobs.concurrency", jobsDef.Concurrency)
+	v.SetDefault("jobs.poll_interval", jobsDef.PollInterval)
+	v.SetDefault("jobs.take_batch_size", jobsDef.TakeBatchSize)
+	v.SetDefault("jobs.lease_duration", jobsDef.LeaseDuration)
+	v.SetDefault("jobs.heartbeat_interval", jobsDef.HeartbeatInterval)
+	v.SetDefault("jobs.max_attempts", jobsDef.MaxAttempts)
+	v.SetDefault("jobs.backoff_cap", jobsDef.BackoffCap)
+	v.SetDefault("jobs.retain", jobsDef.Retain)
+	v.SetDefault("jobs.trigger_secret", "")
+	v.SetDefault("jobs.lease_by", jobsDef.LeaseBy)
+	sessionsGCDef := service.DefaultSessionsGCConfig()
+	v.SetDefault("session.gc.enabled", sessionsGCDef.Enabled)
+	v.SetDefault("session.gc.period", sessionsGCDef.Period)
+	v.SetDefault("session.gc.batch_size", sessionsGCDef.BatchSize)
 	// Empty means "no platform project unless bootstrap_project opts in"; the
 	// Console then signs in to the deployment's first-created non-platform
 	// project (Console ADR 0004 §2). The only other value is the built-in
@@ -1196,7 +1311,7 @@ func stringToWeakSliceHookFunc(sep string) mapstructure.DecodeHookFunc {
 // stringToRegexpHookFunc compiles string config values into *regexp.Regexp
 // (including map values of that type). Bad patterns fail config load.
 func stringToRegexpHookFunc() mapstructure.DecodeHookFunc {
-	regexpPtr := reflect.TypeOf((*regexp.Regexp)(nil))
+	regexpPtr := reflect.TypeFor[*regexp.Regexp]()
 	return func(f reflect.Type, t reflect.Type, data any) (any, error) {
 		if f.Kind() != reflect.String || t != regexpPtr {
 			return data, nil
@@ -1279,6 +1394,7 @@ func buildHTTPMux(
 	runtime runtimeResolver,
 	requestEvents *audit.RequestBuffer,
 	retentionTrigger http.Handler,
+	jobsTrigger http.Handler,
 	oauthHandlers *oauth.Handlers,
 	mounts ...muxMount,
 ) (http.Handler, error) {
@@ -1353,6 +1469,11 @@ func buildHTTPMux(
 	if retentionTrigger != nil {
 		mux.Handle(audit.RetentionTriggerPath, observe(retentionTrigger))
 	}
+	// Jobs Cron drain (jobs.trigger_secret, ADR 065): same operator mount
+	// shape as retention — RunDueOnce until empty or request budget.
+	if jobsTrigger != nil {
+		mux.Handle(jobs.TriggerPath, observe(jobsTrigger))
+	}
 	// Where browsers post the violations of the console's and the error
 	// page's policies, and on the hosted cloud those of every service's
 	// pages. Outside the API's chain: a browser posts it without the CSRF
@@ -1363,8 +1484,14 @@ func buildHTTPMux(
 	// explicitly so the API's root catch-all does not swallow them. Outside
 	// the API's chain: an OAuth client's requests carry neither the CSRF
 	// token nor a session cookie, and the handlers start their own spans.
+	// A request a project admitted writes its request.api like the API's.
+	// WithUserAgentMiddleware is what fills metadata.client.ip on that event.
 	if oauthHandlers != nil {
-		oauthHandlers.Mount(mux, observe)
+		oauthHandlers.Mount(mux, func(h http.Handler) http.Handler {
+			return observe(middleware.WithUserAgentMiddleware(
+				audit.WithRequestEventMiddleware(requestEvents, h),
+			))
+		})
 	}
 	// What the configuration switched on beside the API, each at a path of
 	// its own, so the root catch-all does not swallow it.
@@ -1577,20 +1704,31 @@ func buildMasterKey(keyConfigs map[string]*MasterKeyConfig) (*domain.MasterKeys,
 			raw = string(bs)
 		}
 
-		key, err := crypto.ParseRSAKey(raw)
+		material, err := crypto.ParseMasterKey(raw)
 		if err != nil {
-			return nil, fmt.Errorf("server: %w", err)
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
 		}
-		ks = append(ks, domain.NewMasterKey(
-			id,
-			*key,
-			cfg.UseForEncryption,
-		))
+		if material.RSA != nil {
+			ks = append(ks, domain.NewMasterKey(id, *material.RSA, cfg.UseForEncryption))
+			continue
+		}
+		key, err := domain.NewAESMasterKey(id, material.AES, cfg.UseForEncryption)
+		if err != nil {
+			return nil, fmt.Errorf("server: master key %q: %w", id, err)
+		}
+		ks = append(ks, key)
 	}
 
 	masterKeys, err := domain.NewMasterKeys(ks)
 	if err != nil {
 		return nil, fmt.Errorf("server: %w", err)
+	}
+
+	// An RSA key that only decrypts is a rotation away from it in progress;
+	// one that still wraps new keys is what the warning is for.
+	if masterKeys.EncryptionKey.QuantumVulnerable() {
+		slog.Warn("the master key that wraps project keys is an RSA key, which a quantum computer could break; rotate to an AES-256 master key (docs/operations/encryption-keys.md, \"Rotating from an RSA master key\")",
+			slog.String("master_key_id", masterKeys.EncryptionKey.ID))
 	}
 
 	return masterKeys, nil
@@ -1635,10 +1773,7 @@ func setUpLogging(instr instrumentation.Config, otelProvider log.LoggerProvider)
 	handler := zlog.NewHandler(
 		cfg.Level,
 		cfg.Streams,
-		slog.NewMultiHandler(
-			otelHandler,
-			stdErrHandler,
-		),
+		slog.NewMultiHandler(otelHandler, stdErrHandler),
 	)
 	logger := zlog.NewLogger(handler, instr.ServiceName, instr.ServiceVersion)
 	logger.Info("structured logger configured", "config_level", cfg.Level, "format", cfg.Format)

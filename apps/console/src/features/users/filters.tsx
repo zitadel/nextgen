@@ -47,7 +47,7 @@ export function usersFilters({
       key: "revision",
       label: "Revision",
       unavailable: !search.schema
-        ? "Choose a schema first"
+        ? "Choose a user schema first"
         : revisions.length === 0
           ? "None to choose"
           : undefined,

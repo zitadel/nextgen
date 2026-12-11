@@ -202,8 +202,8 @@ Create another JSON file in this directory.
 
 ## Start from a different preset
 
-`zitadel setup` scaffolds this folder from a preset (`--preset
-password-first` or `--preset passkey-first`). The preset only decides the
+`zitadel project create` writes this folder from a preset (`--preset
+password-first`, `--preset passkey-first` or `--preset password-passkey`). The preset only decides the
 starting point — everything in it is editable afterwards.
 
 ------------------------------------------------------------------------

@@ -80,8 +80,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   change the commands and the showcase, and run them once against the
   published CLI.
 - Steps 1 to 4 replay a recorded session (`app/showcase/sessions.ts`).
-  Re-record rather than edit when what the CLI prints, the files setup writes
-  or the flow format change.
+  Re-record rather than edit when what the CLI prints, the files
+  `project create` writes or the flow format change. Step 2 follows
+  `project create`'s code until a release ships it; record it then.
 - `login-preview.tsx` draws each login screen from `@zitadel/components`'
   atoms in the default template's English copy. When that copy or a step's
   fields change, change the screens.
@@ -110,8 +111,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   elements and never as HTML: this origin also serves the console's session.
   The feed carries each entry's plain-text summary instead.
 - Keep `metadata.internal` in the skill's `SKILL.md`: it keeps the skill out
-  of the users' installs, `zitadel skills add` and
-  `npx skills add zitadel/nextgen --full-depth`.
+  of the users' installs, `npx skills add zitadel/nextgen --full-depth`.
 
 ## Analytics
 

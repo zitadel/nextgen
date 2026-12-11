@@ -19,10 +19,23 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
-export { zitadelSession } from "./hooks/session.js";
+export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
-export { zitadelUser } from "./hooks/user.js";
+export { useUser } from "./hooks/user.js";
 export type { ZitadelUserResult } from "./hooks/types.js";
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
+} from "./hooks/me.js";
 export { userStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelUserSnapshot,

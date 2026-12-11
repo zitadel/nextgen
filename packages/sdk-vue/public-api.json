@@ -11,7 +11,19 @@
         "name": "useUser",
         "why": "Vue composables are named use*, and useUser returns the signed-in user as refs from the same shared store as useSession."
       },
-      "extras": []
+      "extras": [
+        "useMyProfile",
+        "useMyUserSchema",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyPasskeys",
+        "useMyIdentityLinks",
+        "useMyConsents",
+        "useMyPasswordState",
+        "useMyAccessTokens",
+        "useMyTeams",
+        "useMyProjects"
+      ]
     }
   }
 }

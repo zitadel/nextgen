@@ -15,5 +15,14 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/__nextgen/:path*", "/admin", "/admin/:path*", "/dashboard", "/login"],
+  // The OAuth issuer's RFC 8414 metadata sits outside `/__nextgen`, at
+  // `/.well-known/oauth-authorization-server/__nextgen/oauth/{project_id}`.
+  matcher: [
+    "/__nextgen/:path*",
+    "/.well-known/oauth-authorization-server/:path*",
+    "/admin",
+    "/admin/:path*",
+    "/dashboard",
+    "/login",
+  ],
 };

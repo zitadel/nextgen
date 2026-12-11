@@ -10,6 +10,9 @@ import { SETTINGS_PATH } from "./user-menu";
 /** Route prefix of the selected project's Settings, whose pages have a list of their own (D40). */
 export const PROJECT_SETTINGS_PATH = "/project";
 
+/** Route of an open team, whose pages have a list of their own (Console ADR 0005 §2). */
+export const TEAM_PATH = "/teams/$teamId";
+
 export interface NavItem {
   /** Route path. */
   to: string;

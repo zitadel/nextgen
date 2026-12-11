@@ -8,8 +8,8 @@ Nuxt module, Nitro middleware, and helpers for Zitadel.
 pnpm add @zitadel/sdk-nuxt@latest
 ```
 
-There are two ways to wire the SDK. **The module is what `zitadel setup`
-scaffolds** and the recommended path; the direct-middleware surface remains
+There are two ways to wire the SDK. **The module is the recommended
+path**; the direct-middleware surface remains
 for hand-rolled setups.
 
 ## Requirements
@@ -39,8 +39,8 @@ seeds server-side auth state, hydrates it on the client, and calls
 `configureZitadel()` from runtime config), and auto-imports the
 composables — no `server/middleware/auth.ts`, no manual plugin.
 
-It takes three settings. Nuxt itself loads only `.env`; `zitadel setup` writes
-all three to `.env.local` and the module registration to `nuxt.config.ts`.
+It takes three settings. Nuxt itself loads only `.env`; `zitadel project create`
+writes all three to `.env.local`, and you register the module in `nuxt.config.ts`.
 `nuxt dev` reads them from the environment, or from `.env.local` when the
 environment has none:
 

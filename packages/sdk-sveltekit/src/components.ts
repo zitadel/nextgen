@@ -60,10 +60,10 @@ export type {
  *
  * @example
  * ```tsx
- * import { zitadelSession } from "@zitadel/sdk-sveltekit/components";
+ * import { useSession } from "@zitadel/sdk-sveltekit/components";
  * ```
  */
-export { sessionStore, zitadelSession } from "@zitadel/sdk-svelte";
+export { sessionStore, useSession } from "@zitadel/sdk-svelte";
 export type {
   ZitadelClientSession,
   ZitadelSessionError,
@@ -80,12 +80,26 @@ export type {
  *
  * @example
  * ```ts
- * import { zitadelUser } from "@zitadel/sdk-sveltekit/components";
+ * import { useUser } from "@zitadel/sdk-sveltekit/components";
  * ```
  */
-export { zitadelUser, userStore } from "@zitadel/sdk-svelte";
+export { useUser, userStore } from "@zitadel/sdk-svelte";
 export type {
   ZitadelUserResult,
   ZitadelUserSnapshot,
   ZitadelUserStore,
+} from "@zitadel/sdk-svelte";
+
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
 } from "@zitadel/sdk-svelte";

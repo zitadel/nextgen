@@ -20,7 +20,7 @@ export type PortHolder =
   | Readonly<{ kind: "other"; listeners: readonly TcpListener[] }>;
 
 /**
- * What the machine the CLI runs on can tell setup about local servers: whether
+ * What the machine the CLI runs on can tell `project create` about local servers: whether
  * a port is taken, which port to suggest instead, which server a directory has
  * running, and which server release this CLI ships.
  */

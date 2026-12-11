@@ -193,6 +193,8 @@ func idpErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrIDPConnectionRevisionConflict().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
+	case domain.ErrIDPIssuerTaken().Code:
+		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)
 	}

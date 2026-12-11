@@ -23,7 +23,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
 | Import                         | Runs in                          | Provides                                         |
 | ------------------------------ | -------------------------------- | ------------------------------------------------ |
 | `@zitadel/sdk-next/middleware` | Edge middleware                  | `zitadelMiddleware`, `createProxy`               |
-| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `ZitadelProvider`                      |
+| `@zitadel/sdk-next/server`     | Server Components, Route Handlers | `getAuth()`, `getMe()`, `ZitadelProvider`           |
 | `@zitadel/sdk-next/react`      | Client Components                | `useAuth()`, `AuthContextProvider`               |
 | `@zitadel/sdk-next/session`    | Client Components                | `ZitadelClientAuthResult` and the client-safe session types |
 | `@zitadel/sdk-next/client`     | Client boundary                  | Web-component registration, `configureZitadel()` |

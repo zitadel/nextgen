@@ -49,7 +49,7 @@ func NewOtelMetrics(ctx context.Context, config MetricsConfig) (*OtelMetrics, er
 	}
 	otel.SetTracerProvider(tracerProvider)
 
-	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, config.DropMetrics, otelResource)
+	meterProvider, err := NewMeterProvider(ctx, config.MetricExporter, config.DropMetrics, MetricResource(otelResource))
 	if err != nil {
 		return nil, err
 	}

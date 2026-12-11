@@ -1,0 +1,18 @@
+title: AuthenticationEvaluateFacts
+type: object
+additionalProperties: false
+description: |
+  What the operation looks up instead of reading from the request: the
+  checks the user completed. A dry run has no sign-in, so they are stated
+  here.
+properties:
+  completed_factors:
+    type: array
+    default: []
+    maxItems: 16
+    items:
+      $ref: ../../../components/checks/completed-factor.yaml
+    description: |
+      The verified checks, in the form of an attempt's `completed_factors`.
+      A `passkey` check needs its `payload`, which has `user_verified`. A
+      passkey enrolled in the sign-in is stated as a `passkey` check.

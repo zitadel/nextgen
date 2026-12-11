@@ -54,7 +54,7 @@ VALUES (?, ?, ?, ?, ?, ?) RETURNING project_id, url, object_type, kind, created_
 type jsonSchemaStatements struct{ statement }
 
 func newJSONSchemaStatements(client queryExecutor) jsonSchemaStatements {
-	return jsonSchemaStatements{statement: statement{client: client}}
+	return jsonSchemaStatements{client: client}
 }
 
 // CreateJSONSchema implements [service.JSONSchemaStatements].

@@ -1,21 +1,18 @@
-import { ChevronDown, ChevronRight, EllipsisVertical, UserCog, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, UserCog, Users } from "lucide-react";
 import { Fragment, useState } from "react";
 
 import { RemoveMemberDialog } from "./remove-member-dialog";
 import {
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
-  RESOURCE_MENU_CELL_NARROW,
-  RESOURCE_STICKY_BODY,
-  RESOURCE_STICKY_END,
   RESOURCE_TABLE_FIXED,
-  RESOURCE_TABLE_SCROLL,
-  RESOURCE_TABLE_WRAP,
   ResourceHeadCell,
   ResourceHeaderRow,
   ResourceMenuHead,
   ResourceRow,
   RowMenu,
+  ResourceMenuCell,
+  ResourceScrollCard,
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -40,19 +37,10 @@ import {
   initials,
   toMemberRows,
 } from "@/features/project-settings/members";
-import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { formatDate } from "@/lib/date";
 import { titleCase } from "@/lib/text";
 
 const MEMBER_CELL = `${RESOURCE_CELL} text-sm`;
-/** The row menu's cell, pinned to the card's right edge. */
-const MENU_CELL = `${RESOURCE_MENU_CELL_NARROW} ${RESOURCE_STICKY_END} ${RESOURCE_STICKY_BODY}`;
-/**
- * A row with nothing to open takes no hover fill, so it does not read as
- * clickable; its pinned menu cell drops the fill with it.
- */
-const STATIC_ROW = "hover:bg-transparent";
-const STATIC_MENU_CELL = `${MENU_CELL} group-hover:bg-card`;
 /** The member cell's avatar and name block, 8px apart. */
 const MEMBER_BLOCK = "flex min-w-0 items-center gap-2";
 const NAME = "text-foreground truncate text-sm font-medium";
@@ -85,7 +73,6 @@ export function ProjectMembers({
   onChanged: () => void;
 }) {
   const rows = toMemberRows(members, grants, viewerUserId);
-  const scroll = useScrollEdges();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) =>
     setOpen((current) => {
@@ -98,15 +85,12 @@ export function ProjectMembers({
     // Labelled so the section is a landmark assistive tech can jump to. The row
     // menu stays at the card's right edge while the rest scrolls under it, so
     // it is reachable on a phone.
-    <section
+    <ResourceScrollCard
+      as="section"
       // Keyed on which body it holds: the scroll edges are measured on the
       // table's own container, which exists only while there are rows.
       key={rows.length === 0 ? "empty" : "rows"}
       aria-label="Members"
-      ref={scroll.ref}
-      data-scroll-start={scroll.edges.start || undefined}
-      data-scroll-end={scroll.edges.end || undefined}
-      className={`${RESOURCE_TABLE_WRAP} ${RESOURCE_TABLE_SCROLL}`}
     >
       {rows.length === 0 ? (
         // The card's empty state: 24px around the block, 16px between its
@@ -131,7 +115,7 @@ export function ProjectMembers({
               {/* The design's 200 and 248 of 976px, so the member column keeps the rest. */}
               <ResourceHeadCell className="w-[20%]">Role</ResourceHeadCell>
               <ResourceHeadCell className="w-[25%]">Expires at</ResourceHeadCell>
-              <ResourceMenuHead narrow className={RESOURCE_STICKY_END} />
+              <ResourceMenuHead narrow />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
@@ -140,10 +124,7 @@ export function ProjectMembers({
               const expanded = expandable && open.has(row.key);
               return (
                 <Fragment key={row.key}>
-                  <ResourceRow
-                    className={expandable ? "group" : `group ${STATIC_ROW}`}
-                    onOpen={expandable ? () => toggle(row.key) : undefined}
-                  >
+                  <ResourceRow onOpen={expandable ? () => toggle(row.key) : undefined}>
                     <TableCell className={MEMBER_CELL}>
                       {row.kind === "user" ? (
                         <PersonBlock person={row} />
@@ -163,7 +144,7 @@ export function ProjectMembers({
                     <TableCell className={`${RESOURCE_CELL} text-foreground text-sm`}>
                       <ExpiryCell expiry={row.expiry} />
                     </TableCell>
-                    <TableCell className={expandable ? MENU_CELL : STATIC_MENU_CELL}>
+                    <ResourceMenuCell narrow>
                       {row.action ? (
                         <RowActions
                           projectId={projectId}
@@ -174,14 +155,11 @@ export function ProjectMembers({
                       ) : (
                         <NoActionNote row={row} />
                       )}
-                    </TableCell>
+                    </ResourceMenuCell>
                   </ResourceRow>
                   {expanded &&
                     row.members.map((person) => (
-                      <ResourceRow
-                        key={`${row.key}:${person.userId}`}
-                        className={`group ${STATIC_ROW}`}
-                      >
+                      <ResourceRow key={`${row.key}:${person.userId}`}>
                         <TableCell className={MEMBER_CELL}>
                           {/* Under its team: the avatar starts 24px past the team's. */}
                           <span className="flex min-w-0 items-center pl-14">
@@ -192,7 +170,7 @@ export function ProjectMembers({
                           Via team
                         </TableCell>
                         <TableCell className={RESOURCE_CELL} />
-                        <TableCell className={STATIC_MENU_CELL} />
+                        <ResourceMenuCell narrow />
                       </ResourceRow>
                     ))}
                 </Fragment>
@@ -201,7 +179,7 @@ export function ProjectMembers({
           </TableBody>
         </Table>
       )}
-    </section>
+    </ResourceScrollCard>
   );
 }
 
@@ -310,7 +288,7 @@ function RowActions({
   const [confirming, setConfirming] = useState(false);
   return (
     <>
-      <RowMenu name={row.name} icon={EllipsisVertical} contentClassName="w-36">
+      <RowMenu name={row.name} contentClassName="w-36">
         <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
           {action.kind === "remove-role" ? "Remove role" : "Remove access"}
         </DropdownMenuItem>

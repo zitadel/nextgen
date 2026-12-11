@@ -115,7 +115,7 @@ The application uses different keys for different use-cases:
 ```mermaid
 graph TD
 %% Nodes
-    MasterKey["RSA Master Key"]
+    MasterKey["AES-256 Master Key"]
     KEK["AES Project Key Encryption Key (KEK)"]
     TokenSigningKeys["Token Signing Keys"]
     SecretEncryptionKey["AES Secret Encryption Key"]
@@ -178,13 +178,18 @@ system. A production system should specify its own master-key.
 
 To ensure master-key rotation:
 
-- A master-key needs to be asymmetric
 - It is possible to specify multiple master-keys with one marked for encryption.
   The other keys will be used for decryption only.
+- Every wrapped value names the master key that wrapped it (the JWE `kid`), so
+  the server knows which configured key unwraps it.
 
-For easy integration with systems like k8s, the master key can be provided as an
-x.509 certificate with private and public key inside. That way a cert-manager
-could handle rotation.
+The master key is an AES-256 key wrapping with `A256KW`, see the
+[amendment of 2026-12-04](#amendment-2026-12-04-the-master-key-is-symmetric-and-post-quantum).
+It was an RSA key at first, and this section required it to be asymmetric;
+rotation never depended on that.
+
+For easy integration with systems like k8s, the master key is a file or a
+config value a secret store can provide and rotate.
 
 ## NIST
 
@@ -198,3 +203,52 @@ By enabling NIST compliance, certain features and policies will be enabled or
 disabled by default. For example, password hashing and encryption primitives will
 be restricted to those allowed by the selected compliance profile (e.g., FIPS-approved
 algorithms); the exact rules will be validated at implementation time.
+
+## Amendment (2026-12-04): the master key is symmetric and post-quantum
+
+The master key was an RSA private key wrapping with `RSA-OAEP-256`, and the
+[master key section](#master-key) required it to be asymmetric. It is now an
+AES-256 key, given as a symmetric JSON Web Key (`{"kty":"oct","k":...}`),
+wrapping with `A256KW` and sealing with `A256GCM`.
+
+Why:
+
+- **Asymmetry bought nothing.** The server that wraps a project KEK is the one
+  that unwraps it; the public half is never published or used by anyone else.
+  Rotation works through the `kid` every wrapped value carries and the
+  decrypt-only keys beside the one that encrypts, not through the key type.
+- **RSA is the only primitive in the envelope a quantum computer breaks.**
+  Shor's algorithm recovers an RSA private key; AES-256 keeps a 128-bit margin
+  against Grover's. A database backup taken today would expose every project
+  KEK once RSA falls ("harvest now, decrypt later"). Everything below the
+  master key is already AES-256-GCM.
+- **No new dependency.** `A256KW` is in go-jose and FIPS 140-3 approved
+  (NIST SP 800-38F key wrap), unlike the post-quantum KEMs, which are neither
+  in JOSE for key wrapping nor needed here.
+
+What stays:
+
+- RSA master keys are still accepted, so existing deployments keep decrypting.
+  The server logs a warning at startup while an RSA key is the one that
+  encrypts. Moving is an ordinary rotation: configure an AES key for
+  encryption, keep the RSA key for decryption until the re-wrap has run, and
+  keep it offline until every backup taken before the re-wrap finished has
+  expired, since restoring one needs it; only then destroy it. The re-wrap
+  keeps each project KEK, so an RSA-wrapped copy taken before it (a backup, a
+  dump) stays exposed, and so does what that KEK encrypts later until the KEKs
+  themselves are replaced, which nothing does yet. No re-wrap or replacement
+  changes a copy already taken: whoever recovers the old KEK from it can still
+  decrypt the ciphertext in it. See
+  [Rotating from an RSA master key](../operations/encryption-keys.md#rotating-from-an-rsa-master-key).
+- Generated development keys, the hosted cloud's secret setup and the
+  integration tests mint AES keys.
+- Keeping the master key in a KMS (with the server holding only a wrapped data
+  key) is a later step; it does not change the envelope below the master key.
+
+Post-quantum inventory of the other internal primitives, for the record:
+opaque and refresh tokens, flow cookies, third-party secrets and project keys
+are AES-256-GCM; passwords and secrets are hashed (argon2id, PBKDF2, bcrypt);
+CSRF and proof-of-work tokens are HMAC-SHA-256. None depends on a primitive a
+quantum computer breaks. Token signatures (EdDSA today) and passkeys are
+public and standards-bound; their move to ML-DSA is separate work that depends
+on clients and standards, not only on this server.

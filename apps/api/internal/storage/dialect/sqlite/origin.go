@@ -26,7 +26,7 @@ RETURNING pattern, kind`
 type originStatements struct{ statement }
 
 func newOriginStatements(client queryExecutor) originStatements {
-	return originStatements{statement: statement{client: client}}
+	return originStatements{client: client}
 }
 
 // GetOrigin implements [service.OriginStatements].

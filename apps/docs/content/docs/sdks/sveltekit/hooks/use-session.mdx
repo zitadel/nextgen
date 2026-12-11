@@ -1,0 +1,58 @@
+---
+title: useSession
+description: Read whether a user is signed in, and who, from SvelteKit components.
+---
+
+`useSession()` reads whether a user is signed in, and who, for your own UI. Use it for header navigation, account menus and other UI where the stock `ZitadelSession` card is not enough.
+
+## Usage
+
+```svelte
+<script lang="ts">
+  import { useSession } from "@zitadel/sdk-sveltekit/components";
+
+  const session = useSession();
+</script>
+
+{#if $session.status === "loading"}
+  <span></span>
+{:else if $session.status === "error"}
+  <span role="alert">Session unavailable</span>
+{:else if $session.status === "authenticated"}
+  <a href="/profile">{$session.session?.display ?? $session.session?.identifier ?? "Account"}</a>
+{:else}
+  <a href="/login">Sign in</a>
+{/if}
+```
+
+It returns a readable Svelte store of the result, so you read it as `$session`. `refresh` is also on the store itself, as `session.refresh()`.
+
+## Setup
+
+The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/sveltekit#wire-the-sdks-into-your-app).
+
+The manual setup calls `configureZitadel()` only inside the login component, and server middleware does not initialize the browser store. Without a call in the root layout, opening any other page directly leaves the hook at `session.no_project`:
+
+```svelte
+<!-- src/routes/+layout.svelte -->
+<script lang="ts">
+  import { browser } from "$app/environment";
+  import { configureZitadel } from "@zitadel/sdk-sveltekit/client";
+
+  let { children } = $props();
+
+  if (browser) {
+    configureZitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: "/__nextgen" });
+  }
+</script>
+
+{@render children()}
+```
+
+## Result
+
+The hook returns `status`, `session`, `error`, `isRefreshing` and `refresh()`, as [Session and user hooks](/docs/sdks/hooks) describes.
+
+## Server and hydration
+
+On a server, and during hydration, the hook reports `loading` and reads nothing, as [Session and user hooks](/docs/sdks/hooks#server-and-hydration) explains. To check the session in a server load function or endpoint, use `getAuth(event)` after the SDK handle runs. Enforce access on the server as well.

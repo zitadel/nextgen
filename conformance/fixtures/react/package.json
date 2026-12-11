@@ -7,8 +7,6 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -b",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {
@@ -30,7 +28,6 @@
   "conformance": {
     "framework": "react",
     "appPort": 3210,
-    "zitadelPort": 8210,
-    "generatePort": 8310
+    "zitadelPort": 8210
   }
 }

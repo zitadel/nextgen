@@ -189,3 +189,27 @@ Naming follows what operators already read elsewhere:
 - [OPA decision logs](https://www.openpolicyagent.org/docs/management-decision-logs):
   one record per decision with the policy revision, delivered best-effort.
   OPA records the input and masks it; here the context is never recorded.
+
+## Amendment (2026-12-07): the payload has the policy name and the operation
+
+A policy is named after what it configures, and more than one operation can
+evaluate it
+([ADR 066](066-operation-policies.md#amendment-2026-12-07-a-policy-is-named-after-what-it-configures)).
+The payload of `policy.evaluate.denied` and `policy.evaluate.allowed`
+therefore gets a `policy` field with the policy name. The `operation` field
+stays and holds the operation in which the policy was evaluated, so the
+events of one policy can be told apart by operation.
+
+The denial in [§1](#1-two-events-record-an-evaluation) then has this payload.
+
+```json
+{
+  "policy": "password",
+  "operation": "auth.factor.password.set",
+  "revision_id": "polrev_01KX…",
+  "violations": { "min_length": 12 }
+}
+```
+
+`violations` lists the failed rules among the rules that the operation
+evaluates.

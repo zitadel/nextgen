@@ -87,3 +87,17 @@ export type {
   ZitadelUserSnapshot,
   ZitadelUserStore,
 } from "@zitadel/sdk-vue";
+
+export {
+  useMyProfile,
+  useMyUserSchema,
+  useMySessionDetails,
+  useMySessions,
+  useMyPasskeys,
+  useMyIdentityLinks,
+  useMyConsents,
+  useMyPasswordState,
+  useMyAccessTokens,
+  useMyTeams,
+  useMyProjects,
+} from "@zitadel/sdk-vue";

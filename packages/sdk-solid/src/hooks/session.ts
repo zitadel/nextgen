@@ -1,5 +1,3 @@
-import { resourceStore } from "@zitadel/sdk-core/session";
-
 import { bindResource } from "./bind-resource.js";
 import type { ZitadelSessionResult } from "./types.js";
 
@@ -10,10 +8,10 @@ import type { ZitadelSessionResult } from "./types.js";
  * @example
  * ```tsx
  * import { Match, Switch } from "solid-js";
- * import { createSession } from "@zitadel/sdk-solid";
+ * import { useSession } from "@zitadel/sdk-solid";
  *
  * export function AccountMenu() {
- *   const session = createSession();
+ *   const session = useSession();
  *   return (
  *     <Switch>
  *       <Match when={session.status === "error"}>
@@ -32,6 +30,6 @@ import type { ZitadelSessionResult } from "./types.js";
  *
  * @returns The session's fields, and `refresh`.
  */
-export function createSession(): ZitadelSessionResult {
-  return bindResource("createSession", resourceStore("session"));
+export function useSession(): ZitadelSessionResult {
+  return bindResource("useSession", "session");
 }

@@ -26,7 +26,9 @@ import (
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/build"
+	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/instrumentation/zotel"
+	"github.com/zitadel/nextgen/internal/jobs"
 	"github.com/zitadel/nextgen/internal/mcp"
 	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/securityheaders"
@@ -167,6 +169,7 @@ func setLauncherEnv(t *testing.T, dataDir string) {
 		"VERCEL_ENV",
 		"VERCEL_GIT_COMMIT_REF",
 		"VERCEL_PROJECT_PRODUCTION_URL",
+		"VERCEL_REGION",
 		"VERCEL_URL",
 	} {
 		// Unset, not empty: an empty NEXTGEN_INSTRUMENTATION_METRIC_DROP is
@@ -285,6 +288,37 @@ func TestPrepareServerRendersThePreviousMasterKeyForDecryption(t *testing.T) {
 	assert.Empty(t, os.Getenv("MASTER_KEY_PREVIOUS_PEM_B64"), "the previous key leaves the environment too")
 }
 
+// An AES-256 JSON Web Key is the post-quantum default; rotating away from a
+// legacy RSA key keeps the RSA key for decryption until everything is
+// re-wrapped.
+func TestPrepareServerRendersAnAESMasterKeyRotatingFromRSA(t *testing.T) {
+	dataDir := t.TempDir()
+	setLauncherEnv(t, dataDir)
+	t.Setenv("CRON_SECRET", "")
+	jwk, err := crypto.NewAESMasterKeyJWK()
+	require.NoError(t, err)
+	// Pasted JSON may carry a trailing newline.
+	t.Setenv("MASTER_KEY_PEM_B64", base64.StdEncoding.EncodeToString(append(jwk, '\n')))
+	t.Setenv("MASTER_KEY_ID", "cloud-2026-12")
+	t.Setenv("MASTER_KEY_PREVIOUS_PEM_B64", base64.StdEncoding.EncodeToString([]byte(testPEM)))
+	t.Setenv("MASTER_KEY_PREVIOUS_ID", "cloud-2026-10")
+
+	_, err = prepareServer(nil)
+	require.NoError(t, err)
+
+	config, err := os.ReadFile(filepath.Join(dataDir, "nextgen.yaml"))
+	require.NoError(t, err)
+	assert.YAMLEq(t, "server:\n"+
+		"  generate_master_key: false\n"+
+		"  master_keys:\n"+
+		"    cloud-2026-12:\n"+
+		"      use_for_encryption: true\n"+
+		"      private_key: "+strconv.Quote(string(jwk))+"\n"+
+		"    cloud-2026-10:\n"+
+		"      use_for_encryption: false\n"+
+		"      private_key: "+strconv.Quote(testPEM), string(config))
+}
+
 func TestPrepareServerServesProductionFromThePooledURL(t *testing.T) {
 	setLauncherEnv(t, t.TempDir())
 	t.Setenv("VERCEL_ENV", "production")
@@ -330,9 +364,13 @@ func TestPrepareServerLeavesThePurgeToTheCronJob(t *testing.T) {
 				TriggerSecret string `yaml:"trigger_secret"`
 			} `yaml:"retention"`
 		} `yaml:"events"`
+		Jobs struct {
+			TriggerSecret string `yaml:"trigger_secret"`
+		} `yaml:"jobs"`
 	}
 	require.NoError(t, yaml.Unmarshal(raw, &config))
 	assert.Equal(t, secret, config.Events.Retention.TriggerSecret)
+	assert.Equal(t, secret, config.Jobs.TriggerSecret)
 	assert.Empty(t, os.Getenv("CRON_SECRET"), "the secret leaves the environment once it is on disk")
 }
 
@@ -425,7 +463,7 @@ func TestPrepareServerPinsTheDeploymentShape(t *testing.T) {
 		"the platform issuer fetches no client document from any other host")
 }
 
-// The server starts only with a host list the auth.client.admit policy takes:
+// The server starts only with a host list the client_admission policy takes:
 // a list it refuses would fail the build's seeding.
 func TestClientDocumentHostsAreAListTheServerTakes(t *testing.T) {
 	require.NoError(t, server.OAuthConfig{ClientDocumentHosts: clientDocumentHosts}.Validate())
@@ -573,7 +611,8 @@ func TestVercelJSONKeepsTheServerInFrankfurt(t *testing.T) {
 // The cron job is the only caller of the audit event purge in the cloud, so
 // its path is the server's trigger, and nothing routes it anywhere but the
 // server: a redirect would end the run, which a cron job does not follow, and
-// another service would answer 404.
+// another service would answer 404. The database metrics cron is the cloud
+// functions' own, under their `/cloud/` prefix.
 func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vercel.json"))
 	require.NoError(t, err)
@@ -593,28 +632,38 @@ func TestVercelJSONSchedulesTheEventRetentionPurge(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
 
-	require.Len(t, config.Crons, 1)
+	require.Len(t, config.Crons, 3)
 	assert.Equal(t, audit.RetentionTriggerPath, config.Crons[0].Path)
 	assert.Equal(t, "17 * * * *", config.Crons[0].Schedule, "hourly, as a self-hosted server purges")
+	assert.Equal(t, jobs.TriggerPath, config.Crons[1].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[1].Schedule, "every minute for sessions.gc")
+	assert.Equal(t, "/cloud/cron/planetscale-metrics", config.Crons[2].Path)
+	assert.Equal(t, "*/1 * * * *", config.Crons[2].Schedule, "every minute, one point per series")
 
-	for _, redirect := range config.Redirects {
-		assert.False(t, routeMatches(redirect.Source, audit.RetentionTriggerPath), "redirected by %s", redirect.Source)
-	}
-	var service string
-	for _, rewrite := range config.Rewrites {
-		// The cron job calls the cloud's own host, so go.zitadel.com's rule
-		// does not apply; every other rule still does.
-		if forGoImportHost(rewrite.Has) {
-			continue
+	for path, want := range map[string]string{
+		audit.RetentionTriggerPath:        "server",
+		jobs.TriggerPath:                  "server",
+		"/cloud/cron/planetscale-metrics": "cloud-functions",
+	} {
+		for _, redirect := range config.Redirects {
+			assert.False(t, routeMatches(redirect.Source, path), "%s redirected by %s", path, redirect.Source)
 		}
-		if routeMatches(rewrite.Source, audit.RetentionTriggerPath) {
-			var destination struct{ Service string }
-			require.NoError(t, json.Unmarshal(rewrite.Destination, &destination))
-			service = destination.Service
-			break
+		var service string
+		for _, rewrite := range config.Rewrites {
+			// The cron job calls the cloud's own host, so go.zitadel.com's rule
+			// does not apply; every other rule still does.
+			if forGoImportHost(rewrite.Has) {
+				continue
+			}
+			if routeMatches(rewrite.Source, path) {
+				var destination struct{ Service string }
+				require.NoError(t, json.Unmarshal(rewrite.Destination, &destination))
+				service = destination.Service
+				break
+			}
 		}
+		assert.Equal(t, want, service, "the first rewrite that matches %s", path)
 	}
-	assert.Equal(t, "server", service, "the first rewrite that matches the trigger's path")
 }
 
 // The cloud gives the server its own paths and nothing else: the API under
@@ -663,6 +712,7 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/readyz",
 		securityheaders.ReportPath,
 		audit.RetentionTriggerPath,
+		jobs.TriggerPath,
 		mcp.Path,
 		mcp.MetadataPath,
 		api.IDPCallbackUpstreamPath("github"),
@@ -705,7 +755,6 @@ func TestVercelJSONSendsTheServerOnlyItsOwnPaths(t *testing.T) {
 		"/docs/reference/api":               "docs",
 		"/cloud/zitadel/api/v1/flows":       "cloud-functions",
 		"/telemetry/mixpanel/track":         "cloud-functions",
-		"/telemetry/datadog/api/v2/rum":     "cloud-functions",
 	}
 	for path, want := range others {
 		assert.Equal(t, want, serviceFor(path), path)
@@ -774,7 +823,7 @@ func TestBuildScriptLeavesTheConsoleOut(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "cloud", "build-launcher.sh"))
 	require.NoError(t, err)
 	var builds []string
-	for _, line := range strings.Split(string(raw), "\n") {
+	for line := range strings.SplitSeq(string(raw), "\n") {
 		if strings.Contains(line, "go build") && !strings.HasPrefix(strings.TrimSpace(line), "#") {
 			builds = append(builds, line)
 		}
@@ -910,11 +959,11 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		}
 		assert.Equal(t, "stderr", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "a configured exporter wins")
 		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
-		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "Datadog rejects cumulative metrics")
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"), "the backend chooses the temporality")
 		assert.Equal(t, "1s", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_BATCH_DURATION"), "an instance pauses between requests")
 		assert.Equal(t, "10s", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_BATCH_DURATION"))
 		assert.Equal(t, "db.client.operation.duration,ogen.server.duration", os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), "spans carry the same latency")
-		for _, name := range strings.Split(os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), ",") {
+		for name := range strings.SplitSeq(os.Getenv("NEXTGEN_INSTRUMENTATION_METRIC_DROP"), ",") {
 			assert.Contains(t, zotel.DroppableInstruments(), name, "an unknown name would stop every cold start")
 		}
 		assert.Equal(t, ":34567", os.Getenv("NEXTGEN_SERVER_ADDRESS"))
@@ -953,13 +1002,21 @@ func TestPrepareServerExportsTelemetryOnlyWithAnOTLPEndpoint(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "0s")
 		assert.Equal(t, "0s", os.Getenv("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH"))
 	})
+	t.Run("the resource names the environment and the region", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_REGION", "fra1")
+		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production,cloud.region=fra1", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
+	t.Run("attributes of its own win", func(t *testing.T) {
+		prepare(t, "https://otlp.example.com/otlp", "VERCEL_REGION", "fra1", "OTEL_RESOURCE_ATTRIBUTES", "deployment.environment.name=staging,cloud.region=eu")
+		assert.Equal(t, "deployment.environment.name=staging,cloud.region=eu", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
+	})
 	t.Run("an export timeout of its own wins", func(t *testing.T) {
 		prepare(t, "https://otlp.example.com/otlp", "OTEL_EXPORTER_OTLP_TIMEOUT", "5000")
 		assert.Equal(t, "5000", os.Getenv("OTEL_EXPORTER_OTLP_TIMEOUT"))
 	})
 }
 
-func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
+func TestPrepareServerExportsOnlyToANamedEndpoint(t *testing.T) {
 	prepare := func(t *testing.T, env map[string]string) {
 		t.Helper()
 		setLauncherEnv(t, t.TempDir())
@@ -973,29 +1030,6 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	t.Run("integration", func(t *testing.T) {
-		prepare(t, map[string]string{
-			"DD_API_KEY": " key123 ", "DD_SITE": "datadoghq.eu",
-			"OTEL_EXPORTER_OTLP_HEADERS": "Authorization=Basic%20stale",
-		})
-		assert.Equal(t, "https://vercel.integrations.otlp.datadoghq.eu", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-		assert.Equal(t, "dd-api-key=key123", os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "headers for another backend are replaced")
-		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
-		assert.Equal(t, "delta", os.Getenv("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE"))
-		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"), "the log drain carries the logs")
-		assert.Equal(t, "deployment.environment.name=production,deployment.environment=production", os.Getenv("OTEL_RESOURCE_ATTRIBUTES"))
-	})
-	for name, key := range map[string]string{
-		"an endpoint of its own wins":             "OTEL_EXPORTER_OTLP_ENDPOINT",
-		"a signal's own endpoint wins too":        "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-		"the server's exporter endpoint wins too": "NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
-	} {
-		t.Run(name, func(t *testing.T) {
-			prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu", key: "https://otlp.example.com/otlp"})
-			assert.Equal(t, "https://otlp.example.com/otlp", os.Getenv(key))
-			assert.NotContains(t, os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"), "key123", "the key goes only to Datadog")
-		})
-	}
 	t.Run("a signal's own endpoint turns on only that signal", func(t *testing.T) {
 		prepare(t, map[string]string{"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "https://otlp.example.com/v1/traces"})
 		assert.Equal(t, "http", os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
@@ -1004,19 +1038,11 @@ func TestPrepareServerExportsToTheDatadogIntegrationsSite(t *testing.T) {
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_TYPE"))
 		assert.Equal(t, "zitadel.server", os.Getenv("NEXTGEN_INSTRUMENTATION_SERVICE_NAME"))
 	})
-	t.Run("no site exports nothing and still serves", func(t *testing.T) {
-		prepare(t, map[string]string{"DD_API_KEY": "key123"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	t.Run("no endpoint exports nothing and still serves", func(t *testing.T) {
+		prepare(t, map[string]string{"DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
+		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"), "no vendor key picks a backend")
 		assert.Empty(t, os.Getenv("NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE"))
 		assert.Equal(t, "true", os.Getenv("NEXTGEN_INSTRUMENTATION_LOG_ERRORS_STACK_TRACE"), "the log drain carries error lines without an exporter")
-	})
-	t.Run("a blank key exports nothing", func(t *testing.T) {
-		prepare(t, map[string]string{"DD_API_KEY": "  ", "DD_SITE": "datadoghq.eu"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-	})
-	t.Run("a local run never exports to Datadog", func(t *testing.T) {
-		prepare(t, map[string]string{"VERCEL_ENV": "", "CLOUD_DATABASE_URL": "", "DD_API_KEY": "key123", "DD_SITE": "datadoghq.eu"})
-		assert.Empty(t, os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 	})
 }
 
@@ -1158,7 +1184,7 @@ func TestPrepareServerRefusesBadInput(t *testing.T) {
 		"a key that is not a PEM block": func(t *testing.T) {
 			t.Setenv("MASTER_KEY_PEM_B64", base64.StdEncoding.EncodeToString([]byte("not a key")))
 			_, err := prepareServer(nil)
-			assert.ErrorContains(t, err, "is not an RSA private key")
+			assert.ErrorContains(t, err, "is neither an AES-256 JSON Web Key nor an RSA private key")
 		},
 		"a missing key id, which would orphan the wrapped keys on the next change": func(t *testing.T) {
 			t.Setenv("MASTER_KEY_ID", "")
@@ -1217,7 +1243,7 @@ func TestPrepareServerRefusesBadInput(t *testing.T) {
 			t.Setenv("MASTER_KEY_PREVIOUS_PEM_B64", base64.StdEncoding.EncodeToString([]byte("not a key")))
 			t.Setenv("MASTER_KEY_PREVIOUS_ID", "cloud-2026-09")
 			_, err := prepareServer(nil)
-			assert.ErrorContains(t, err, "MASTER_KEY_PREVIOUS_PEM_B64 is not an RSA private key")
+			assert.ErrorContains(t, err, "MASTER_KEY_PREVIOUS_PEM_B64 is neither an AES-256 JSON Web Key nor an RSA private key")
 		},
 		"a bootstrap document that is not one": func(t *testing.T) {
 			t.Setenv("BOOTSTRAP_ADMIN_USER_JSON_B64", base64.StdEncoding.EncodeToString([]byte(`{"user":"x"}`)))
@@ -1505,6 +1531,8 @@ func TestShouldRecreatePreviewOnMigrateError(t *testing.T) {
 		"detected 1 missing (out-of-order) migration lower than database version (3): version 2")))
 	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
 		`launcher: unknown database error: ERROR: column "deployment_id" of relation "auth_attempts" already exists (SQLSTATE 42701)`)))
+	assert.True(t, shouldRecreatePreviewOnMigrateError(fmt.Errorf(
+		`launcher: unknown database error: ERROR: relation "jobs" already exists (SQLSTATE 42P07)`)))
 }
 
 func TestRunMigrateRecreatesPreviewOnOutOfOrder(t *testing.T) {
@@ -1732,9 +1760,9 @@ func TestPrepareMigrationRefusesWhatTheFunctionWouldRefuse(t *testing.T) {
 		reason string
 	}{
 		"a missing master key":                  {map[string]string{"MASTER_KEY_PEM_B64": ""}, "MASTER_KEY_PEM_B64 must be set"},
-		"a garbled master key":                  {map[string]string{"MASTER_KEY_PEM_B64": base64.StdEncoding.EncodeToString([]byte("not a key"))}, "is not an RSA private key"},
-		"a PEM envelope containing invalid DER": {map[string]string{"MASTER_KEY_PEM_B64": base64.StdEncoding.EncodeToString([]byte("-----BEGIN RSA PRIVATE KEY-----\nZm9v\n-----END RSA PRIVATE KEY-----\n"))}, "MASTER_KEY_PEM_B64 is not an RSA private key"},
-		"an invalid previous key":               {map[string]string{"MASTER_KEY_PREVIOUS_ID": "old", "MASTER_KEY_PREVIOUS_PEM_B64": base64.StdEncoding.EncodeToString([]byte("-----BEGIN RSA PRIVATE KEY-----\nZm9v\n-----END RSA PRIVATE KEY-----\n"))}, "MASTER_KEY_PREVIOUS_PEM_B64 is not an RSA private key"},
+		"a garbled master key":                  {map[string]string{"MASTER_KEY_PEM_B64": base64.StdEncoding.EncodeToString([]byte("not a key"))}, "is neither an AES-256 JSON Web Key nor an RSA private key"},
+		"a PEM envelope containing invalid DER": {map[string]string{"MASTER_KEY_PEM_B64": base64.StdEncoding.EncodeToString([]byte("-----BEGIN RSA PRIVATE KEY-----\nZm9v\n-----END RSA PRIVATE KEY-----\n"))}, "MASTER_KEY_PEM_B64 is neither an AES-256 JSON Web Key nor an RSA private key"},
+		"an invalid previous key":               {map[string]string{"MASTER_KEY_PREVIOUS_ID": "old", "MASTER_KEY_PREVIOUS_PEM_B64": base64.StdEncoding.EncodeToString([]byte("-----BEGIN RSA PRIVATE KEY-----\nZm9v\n-----END RSA PRIVATE KEY-----\n"))}, "MASTER_KEY_PREVIOUS_PEM_B64 is neither an AES-256 JSON Web Key nor an RSA private key"},
 		"a bad key id":                          {map[string]string{"MASTER_KEY_ID": "bad id:"}, "MASTER_KEY_ID must be set and match"},
 		"no database to serve":                  {map[string]string{"CLOUD_DATABASE_URL": ""}, "CLOUD_DATABASE_URL must be set"},
 		"a broken admin document":               {map[string]string{"BOOTSTRAP_ADMIN_USER_JSON_B64": "%%%"}, "BOOTSTRAP_ADMIN_USER_JSON_B64 is not base64"},

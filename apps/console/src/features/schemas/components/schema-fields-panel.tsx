@@ -1,6 +1,8 @@
-import { Check, ChevronRight, X } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Fragment, useState } from "react";
 
+import { ROW_HOVER } from "@/components/resource-list";
+import { cn } from "@/lib/utils";
 import { OVERLINE, PANEL_BODY_CELL, PANEL_HEAD_CELL } from "@/components/typography";
 import { SchemaDesignationBadge } from "./schema-designation-badge";
 import {
@@ -67,7 +69,7 @@ export function SchemaFieldsPanel({ schema }: { schema: UserSchema }) {
           the field name keeps the room. */}
       <Table className="table-fixed">
         <TableHeader>
-          <TableRow className="hover:bg-transparent">
+          <TableRow>
             <TableHead className={`${HEAD_CELL} pl-2`}>Field</TableHead>
             <TableHead className={`${HEAD_CELL} w-18 sm:w-[110px]`}>Type</TableHead>
             <TableHead className={`${HEAD_CELL} w-12 pr-2 sm:w-[78px]`}>Req.</TableHead>
@@ -77,7 +79,7 @@ export function SchemaFieldsPanel({ schema }: { schema: UserSchema }) {
             bottom edge, and the panel has no border of its own. */}
         <TableBody className="[&_tr:last-child]:border-b">
           {properties.length === 0 ? (
-            <TableRow className="hover:bg-transparent">
+            <TableRow>
               <TableCell colSpan={3} className="h-16 px-2 text-center text-muted-foreground">
                 This {path.length === 0 ? "schema" : "object"} defines no properties.
               </TableCell>
@@ -114,7 +116,7 @@ function PropertyRow({
   onDrillIn: () => void;
 }) {
   return (
-    <TableRow className={property.isObject ? "relative hover:bg-accent" : "hover:bg-transparent"}>
+    <TableRow className={property.isObject ? cn("relative", ROW_HOVER) : undefined}>
       <TableCell className={`${BODY_CELL} pl-2 text-foreground`}>
         {property.isObject ? (
           // A stretched hit area: one focusable control, but a click anywhere on
@@ -141,18 +143,16 @@ function PropertyRow({
         )}
       </TableCell>
       <TableCell className={`${BODY_CELL} text-muted-foreground`}>{property.type}</TableCell>
-      <TableCell className={`${BODY_CELL} pr-2`}>
-        {property.required ? (
-          <>
-            <Check className="size-4 text-foreground" aria-hidden />
-            <span className="sr-only">Required</span>
-          </>
-        ) : (
-          <>
-            <X className="size-4 text-muted-foreground" aria-hidden />
-            <span className="sr-only">Optional</span>
-          </>
+      {/* Words, not a tick and a cross: most schema fields are optional, and a
+          cross on each of them reads as an error. */}
+      <TableCell
+        className={cn(
+          BODY_CELL,
+          "pr-2",
+          property.required ? "text-foreground" : "text-muted-foreground",
         )}
+      >
+        {property.required ? "Yes" : "No"}
       </TableCell>
     </TableRow>
   );

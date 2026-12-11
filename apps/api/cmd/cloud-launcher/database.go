@@ -54,9 +54,9 @@ var notIdentifierChar = regexp.MustCompile(`[^a-z0-9_]+`)
 
 // previewSchemaEpoch is mixed into the preview database name hash. Bump it
 // when sticky preview databases cannot remigrate (goose out-of-order or a
-// renumber that left columns applied under a reused version) so the next
-// deploy gets a fresh empty database. The orphaned name is left for later
-// cleanup.
+// renumber that left columns/tables applied under a previous version) so the
+// next deploy gets a fresh empty database. The orphaned name is left for later
+// cleanup. Prefer extending shouldRecreatePreviewOnMigrateError before bumping.
 const previewSchemaEpoch = "3"
 
 // previewDatabaseName is the database of a preview: one per Git branch, so a

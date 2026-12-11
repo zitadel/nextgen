@@ -498,7 +498,7 @@ func battleTokens(t *testing.T, d dialect) {
 		}
 		require.NoError(t, d.stmts.CreateToken(t.Context(), tok))
 		tokenID := tok.TokenID
-		t.Cleanup(func() { _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tokenID) })
+		t.Cleanup(func() { _, _ = d.stmts.DeleteTokenByID(context.Background(), projectID, tokenID) })
 		want = append(want, tokenID)
 	}
 	filter := database.And(
@@ -1137,7 +1137,7 @@ func battlePolicies(t *testing.T, d dialect) {
 func battlePolicyRevisions(t *testing.T, d dialect) {
 	t.Helper()
 	projectID := ensureProject(t, d.stmts)
-	entity := createPolicy(t, d.stmts, projectID, testPolicyOperation, `{}`)
+	entity := createPolicy(t, d.stmts, projectID, testPolicyName, `{}`)
 	want := []string{entity.RevisionID}
 	for i := range 4 {
 		revisePolicy(t, d, entity, `{"n":`+string(rune('1'+i))+`}`)

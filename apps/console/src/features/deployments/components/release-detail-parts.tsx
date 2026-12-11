@@ -22,7 +22,7 @@ import { type PointerGroup, type Release, shortSha } from "@/features/deployment
 /**
  * The header's menu: **Redeploy** is the deploy drawer for this release with
  * its own copy, or **Deploy** with the plain copy while the primary origins
- * have never served it; **Rollback** opens the drawer with this release's
+ * have never served it; **Roll back** opens the drawer with this release's
  * newest superseded primary deployment chosen, and is left out until the
  * release has a primary deployment to go back to; **Revoke release** asks
  * first, and refuses at once while an origin serves it.
@@ -62,7 +62,7 @@ export function ReleaseActions({
             {deployedToPrimary ? "Redeploy" : "Deploy"}
           </DropdownMenuItem>
           {deployedToPrimary && (
-            <DropdownMenuItem onSelect={() => setRollbackOpen(true)}>Rollback</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setRollbackOpen(true)}>Roll back</DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setRevokeOpen(true)}>

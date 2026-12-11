@@ -50,7 +50,18 @@
       "source": "src/components.tsx",
       "kind": "widgets",
       "extras": [
-        "businessLocales"
+        "businessLocales",
+        "useMyProfile",
+        "useMyUserSchema",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyPasskeys",
+        "useMyIdentityLinks",
+        "useMyConsents",
+        "useMyPasswordState",
+        "useMyAccessTokens",
+        "useMyTeams",
+        "useMyProjects"
       ],
       "session": {
         "name": "useSession",

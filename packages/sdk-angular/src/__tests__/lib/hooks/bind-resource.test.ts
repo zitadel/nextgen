@@ -34,7 +34,7 @@ const SIGNED_IN = {
 async function mount(): Promise<View> {
   const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
   const result = runInInjectionContext(injector, () => {
-    return bindResource("useThing", sessionStore());
+    return bindResource("useThing", "session");
   });
   return {
     keys: () => {
@@ -105,7 +105,7 @@ describe("bindResource()", () => {
 
   it("throws outside a component", () => {
     expect(() => {
-      bindResource("useThing", sessionStore());
+      bindResource("useThing", "session");
     }).toThrow(/useThing\(\)/);
   });
 
@@ -115,13 +115,13 @@ describe("bindResource()", () => {
     const appRef = TestBed.inject(ApplicationRef);
     const holder = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
     runInInjectionContext(holder, () => {
-      return bindResource("useThing", sessionStore());
+      return bindResource("useThing", "session");
     });
     holder.destroy();
 
     const after = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
     const afterResult = runInInjectionContext(after, () => {
-      return bindResource("useThing", sessionStore());
+      return bindResource("useThing", "session");
     });
     applySession(SIGNED_IN);
     await sessionStore().refresh();
@@ -139,11 +139,11 @@ describe("bindResource()", () => {
     const appRef = TestBed.inject(ApplicationRef);
     const holder = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
     runInInjectionContext(holder, () => {
-      return bindResource("useThing", sessionStore());
+      return bindResource("useThing", "session");
     });
     const late = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
     const lateResult = runInInjectionContext(late, () => {
-      return bindResource("useThing", sessionStore());
+      return bindResource("useThing", "session");
     });
     holder.destroy();
     await vi.waitFor(() => {

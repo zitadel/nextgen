@@ -2,7 +2,7 @@ title: ClientAdmitPolicyConfig
 type: object
 additionalProperties: false
 description: |
-  The settings of an `auth.client.admit` policy, checked before the OAuth
+  The settings of a `client_admission` policy, checked before the OAuth
   server serves a client nobody registered: one that presents the URL of its
   client ID metadata document as its client ID. Every setting is optional; a
   setting left out switches its rule off, and `{}` switches every rule off,

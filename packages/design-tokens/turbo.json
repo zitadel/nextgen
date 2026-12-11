@@ -19,12 +19,13 @@
       "cache": false
     },
     // Both packages' lint group: each runs the one of these its package has
-    // (this one's check-generate, the Go module's format, which the root
-    // turbo.json gives its command).
+    // (this one's check-generate, the Go module's format and fix, which the
+    // root turbo.json gives their commands).
     "check-generate": {},
     "format": {},
+    "fix": {},
     "lint": {
-      "dependsOn": ["check-generate", "format"]
+      "dependsOn": ["check-generate", "format", "fix"]
     },
     // This directory is also the Go module the server and bench embed the
     // tokens through (tokens.go), which turbo finds through go.work as the

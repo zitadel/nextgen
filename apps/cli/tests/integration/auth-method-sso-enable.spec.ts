@@ -71,7 +71,7 @@ const CORP: CustomConnection = { ...ACME, slug: "corp", issuer: "https://account
 /**
  * The presets whose login has a password step to offer providers on.
  */
-const PRESETS = ["passkey-first", "password-first"] as const;
+const PRESETS = ["passkey-first", "password-first", "password-passkey"] as const;
 
 /**
  * What a project's files look like after a command that wrote nothing.

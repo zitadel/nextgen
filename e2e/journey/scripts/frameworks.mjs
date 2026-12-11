@@ -14,13 +14,10 @@ export const frameworkIds = [
 ];
 
 /**
- * Frameworks whose scaffolds and journey definitions are kept, and which can still
- * be run by hand (`--framework sveltekit`), but which the CI fresh-app matrix
- * intentionally skips. Past their pins, `create-solid` takes its template from
- * GitHub's head and the TanStack CLI asks npmjs for some packages' `latest`,
- * so their journeys could go red, and stay cached green, for a reason outside
- * the repo. SvelteKit and Qwik Router run pinned, self-contained framework
- * CLIs: take an id off this list once its journey has been stable by hand.
+ * Frameworks whose journeys can be run by hand (`--framework sveltekit`) but
+ * which the CI fresh-app matrix skips, to keep a pull request's run short.
+ * Their apps are proven on every change by the conformance lane
+ * (conformance/fixtures/<id>), the app a journey copies.
  */
 export const ciExcludedFrameworkIds = ["sveltekit", "tanstack-start", "solid-start", "qwik-router"];
 
@@ -28,54 +25,32 @@ export const ciExcludedFrameworkIds = ["sveltekit", "tanstack-start", "solid-sta
 export const ciFrameworkIds = frameworkIds.filter((id) => !ciExcludedFrameworkIds.includes(id));
 
 /**
- * The runner's `--ci` set (fresh-app matrix, passkey preset, pre-existing app,
- * testkit, remote https). Each journey of it, `<variant>/<framework>`, is a
- * turbo task of its own (`journey:<id>` in e2e/package.json and
- * e2e/turbo.json); frameworks.test.mjs fails when the two disagree.
+ * The runner's `--ci` set (fresh-app matrix, passkey preset, remote https).
+ * Each journey of it, `<variant>/<framework>`, is a turbo task of its own
+ * (`journey:<id>` in e2e/package.json and e2e/turbo.json);
+ * frameworks.test.mjs fails when the two disagree.
  */
 export function ciJourneyVariants({ matrix = "full" } = {}) {
   return [
     {
       id: "fresh-app",
-      suite: "frameworks",
       preset: "",
-      preexistingApp: false,
       remote: false,
       frameworkIds: matrix === "single" ? ["next"] : [...ciFrameworkIds],
     },
     {
       id: "passkey",
-      suite: "frameworks",
       preset: "passkey-first",
-      preexistingApp: false,
       remote: false,
       frameworkIds: ["next"],
     },
-    {
-      id: "preexisting",
-      suite: "frameworks",
-      preset: "",
-      preexistingApp: true,
-      remote: false,
-      frameworkIds: ["next", "nuxt"],
-    },
-    {
-      id: "testkit",
-      suite: "testkit",
-      preset: "",
-      preexistingApp: false,
-      remote: false,
-      frameworkIds: ["next"],
-    },
-    // The scaffolded dev proxy against an https server that answers only to
-    // its own name, as the hosted cloud does. React stands for the shared
-    // Vite proxy; passkey-first because the passkey ceremony depends most on
-    // the server seeing the app's origin.
+    // The app's dev proxy against an https server that answers only to its
+    // own name, as the hosted cloud does. React stands for the shared Vite
+    // proxy; passkey-first because the passkey ceremony depends most on the
+    // server seeing the app's origin.
     {
       id: "remote",
-      suite: "frameworks",
       preset: "passkey-first",
-      preexistingApp: false,
       remote: true,
       frameworkIds: ["react"],
     },
@@ -89,11 +64,17 @@ export const ciJourneyIds = ciJourneyVariants().flatMap((variant) =>
 
 const viteDevArgs = (port) => ["run", "dev", "--", "--host", "localhost", "--port", String(port)];
 
+/**
+ * The journey frameworks. `publicPrefix` is the prefix the app's browser code
+ * reads the project's id and publishable key under, which `project create
+ * --public-prefix` writes into .env.local, as the framework's SDK skill says.
+ */
 export const frameworks = [
   {
     id: "next",
     displayName: "Next.js",
     sdkPackageDir: "packages/sdk-next",
+    publicPrefix: "NEXT_PUBLIC_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
     devServerArgs: (port) => [
@@ -110,6 +91,7 @@ export const frameworks = [
     id: "nuxt",
     displayName: "Nuxt",
     sdkPackageDir: "packages/sdk-nuxt",
+    publicPrefix: "NUXT_PUBLIC_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
     devServerArgs: viteDevArgs,
@@ -118,6 +100,7 @@ export const frameworks = [
     id: "react",
     displayName: "React",
     sdkPackageDir: "packages/sdk-react",
+    publicPrefix: "VITE_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: false,
     devServerArgs: viteDevArgs,
@@ -126,6 +109,7 @@ export const frameworks = [
     id: "vue",
     displayName: "Vue",
     sdkPackageDir: "packages/sdk-vue",
+    publicPrefix: "VITE_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: false,
     devServerArgs: viteDevArgs,
@@ -134,6 +118,8 @@ export const frameworks = [
     id: "angular",
     displayName: "Angular",
     sdkPackageDir: "packages/sdk-angular",
+    // zitadel-ng.cjs hands the id and publishable key to the app itself.
+    publicPrefix: undefined,
     readyPath: "/login",
     expectsProtectedRouteRedirect: false,
     devServerArgs: viteDevArgs,
@@ -142,6 +128,7 @@ export const frameworks = [
     id: "solid",
     displayName: "Solid",
     sdkPackageDir: "packages/sdk-solid",
+    publicPrefix: "VITE_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: false,
     devServerArgs: viteDevArgs,
@@ -150,6 +137,7 @@ export const frameworks = [
     id: "svelte",
     displayName: "Svelte",
     sdkPackageDir: "packages/sdk-svelte",
+    publicPrefix: "VITE_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: false,
     devServerArgs: viteDevArgs,
@@ -158,6 +146,7 @@ export const frameworks = [
     id: "qwik",
     displayName: "Qwik",
     sdkPackageDir: "packages/sdk-qwik",
+    publicPrefix: "VITE_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: false,
     devServerArgs: viteDevArgs,
@@ -166,6 +155,7 @@ export const frameworks = [
     id: "sveltekit",
     displayName: "SvelteKit",
     sdkPackageDir: "packages/sdk-sveltekit",
+    publicPrefix: "VITE_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
     devServerArgs: viteDevArgs,
@@ -174,6 +164,7 @@ export const frameworks = [
     id: "tanstack-start",
     displayName: "TanStack Start",
     sdkPackageDir: "packages/sdk-tanstack-start",
+    publicPrefix: "VITE_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
     devServerArgs: viteDevArgs,
@@ -182,6 +173,7 @@ export const frameworks = [
     id: "solid-start",
     displayName: "SolidStart",
     sdkPackageDir: "packages/sdk-solid-start",
+    publicPrefix: "VITE_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
     devServerArgs: viteDevArgs,
@@ -190,6 +182,7 @@ export const frameworks = [
     id: "qwik-router",
     displayName: "Qwik Router",
     sdkPackageDir: "packages/sdk-qwik-router",
+    publicPrefix: "PUBLIC_",
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
     devServerArgs: viteDevArgs,

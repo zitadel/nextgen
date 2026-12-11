@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { Args, Command, Flags } from "@oclif/core";
 import { describe, expect } from "vitest";
@@ -479,6 +479,14 @@ describe("Input", () => {
         code: "E_VALIDATION",
         message: expect.stringContaining("cannot read /no/such/in.json"),
       });
+    });
+
+    it("reads a document by a path that is relative to the working directory", async ({ dir }) => {
+      await writeFile(join(dir, "in.json"), '{"limit":3}');
+
+      expect(await expanded(["--input", relative(process.cwd(), join(dir, "in.json"))])).toEqual([
+        "--limit=3",
+      ]);
     });
 
     it("appends the words past the declared arguments for a command that takes more", async () => {

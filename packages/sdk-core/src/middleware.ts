@@ -1530,7 +1530,7 @@ export interface ZitadelMiddlewareOptions {
    * It is required in practice: with no project, no session counts as signed in, a warning is
    * logged once, and the proxy passes the session cookie of the server through unchanged. Each SDK
    * falls back to the `ZITADEL_PROJECT_ID` environment variable, then to the public project id
-   * variable of its framework, which `zitadel setup` writes to `.env.local`.
+   * variable of its framework, which `zitadel project create` writes to `.env.local`.
    *
    * @defaultValue process.env.ZITADEL_PROJECT_ID
    * @example "296547382910273"
@@ -2106,6 +2106,28 @@ export interface ZitadelSessionRequest extends ZitadelBrowserRequest {
    * It returns `null` or `undefined` when the cookie is absent.
    */
   readonly cookie: (name: string) => string | null | undefined;
+}
+
+/**
+ * The backend and the project that a server SDK judged the session of a request by.
+ *
+ * A server SDK's middleware keeps it on the request beside the auth result, with the values it
+ * passed to {@link resolveSession}, so the server read of the signed-in user's own data asks the
+ * same backend about the same project. Where the middleware did not run, the request has none, and
+ * that read answers as signed out.
+ *
+ * @internal
+ */
+export interface ZitadelServerConnection {
+  /**
+   * The full URL of the Zitadel backend, for example `"http://localhost:8080"`.
+   */
+  readonly url: string;
+  /**
+   * The project a session counts in, or `undefined` when none is configured. With no project,
+   * nobody is signed in.
+   */
+  readonly projectId: string | undefined;
 }
 
 /**

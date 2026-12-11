@@ -211,12 +211,6 @@
       }
     },
     {
-      "source": "/telemetry/datadog/(.*)",
-      "destination": {
-        "service": "cloud-functions"
-      }
-    },
-    {
       "source": "/docs",
       "destination": {
         "service": "docs"
@@ -254,6 +248,12 @@
     },
     {
       "source": "/cron/events-retention",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/cron/jobs",
       "destination": {
         "service": "server"
       }
@@ -299,6 +299,14 @@
     {
       "path": "/cron/events-retention",
       "schedule": "17 * * * *"
+    },
+    {
+      "path": "/cron/jobs",
+      "schedule": "*/1 * * * *"
+    },
+    {
+      "path": "/cloud/cron/planetscale-metrics",
+      "schedule": "*/1 * * * *"
     }
   ],
   "regions": ["iad1", "sfo1", "fra1", "sin1", "hnd1"],

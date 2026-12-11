@@ -10,7 +10,8 @@
     "src/config.ts",
     "src/jwt.ts",
     "src/middleware.ts",
-    "src/session.ts"
+    "src/session.ts",
+    "src/me.ts"
   ],
   "tsconfig": "tsconfig.lib.json",
   "readme": "docs/cover.md",

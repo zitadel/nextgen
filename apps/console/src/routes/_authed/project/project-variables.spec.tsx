@@ -125,8 +125,11 @@ describe("project variables", () => {
 
     const section = await variables();
     expect(section.queryByRole("table")).toBeNull();
-    expect(section.getByText(/No variables have been set/)).toBeInTheDocument();
+    expect(section.getByText("Set a variable via CLI.")).toBeInTheDocument();
     expect(section.getByText("npx @zitadel/cli@latest variable set")).toBeInTheDocument();
+    expect(
+      section.getByRole("button", { name: "Copy npx @zitadel/cli@latest variable set" }),
+    ).toBeInTheDocument();
   });
 
   // The person may act on the project but not read its variables.

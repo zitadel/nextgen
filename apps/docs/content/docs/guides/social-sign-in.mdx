@@ -14,10 +14,10 @@ publishes it.
 
 ## Before you start
 
-- **An app and project from `zitadel setup`.** Follow the
+- **An app and project from `project create`.** Follow the
   [Quickstart](/docs/get-started/quickstart). Run the commands below in that
   directory.
-- **A primary origin.** `deploy` needs one, and setup registers your dev origin
+- **A primary origin.** `deploy` needs one, and `project create` registers the origins you pass it
   ([Deploy](/docs/guides/deploy#before-you-start)).
 - **An account with the provider**, where you create an OAuth client. An OAuth
   client is the app registration that gives you a client ID and a client secret.
@@ -255,25 +255,6 @@ npx @zitadel/cli@latest auth-method sso enable --provider custom \
 The credentials are stored as `<SLUG>_CLIENT_ID` and `<SLUG>_CLIENT_SECRET`, for
 example `ACME_SSO_CLIENT_ID`.
 
-## Add a provider during setup
-
-`setup` takes the same provider while it scaffolds the app, so a new app starts
-with social sign-in. The OAuth client must already exist. Pipe its secret in on
-stdin:
-
-```sh
-npx @zitadel/cli@latest setup --server local --framework next \
-  --sso google --sso-client-id 1234-abc.apps.googleusercontent.com \
-  --non-interactive --json < secret.txt
-```
-
-For a custom provider, use `--sso custom` with `--sso-slug`,
-`--sso-display-name`, `--sso-issuer` and optionally `--sso-scopes`. Setup
-reports each connection under `data.sso[]`, with its `callback_uri` to register
-and the same `claim_mapping`, `verified_claims`, `scopes`, `unmapped` and
-`used_by` that `sso enable` reports. Its closing box says which claim fills each
-user attribute.
-
 ## What the command writes
 
 - **`.zitadel/idps/<slug>.json`**, the connection: protocol, issuer, scopes,
@@ -364,9 +345,6 @@ Two cases still can't reach the provider, and `sso enable` warns about both:
   itself. Start the runtime with `zitadel start --runtime binary` instead.
 - **Any other server**, or a local one with `NEXTGEN_HTTPCLIENT_ALLOW_LIST=` set
   empty, which turns the default off.
-
-`setup --sso custom` doesn't know yet which server will run, so it warns about
-any `localhost` issuer.
 
 When the server can't reach the provider, the login only says "This sign-in
 provider is not available right now". `zitadel logs --level warn` then shows a

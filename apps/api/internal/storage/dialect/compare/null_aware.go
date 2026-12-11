@@ -53,7 +53,7 @@ func CompileNullAware[F ~uint8, T any](
 				w.WriteString(" OR ")
 			}
 			w.WriteString("(")
-			for j := 0; j < i; j++ {
+			for j := range i {
 				writeNullSafeEqual(w, filter.Terms[j], schema, writeValue)
 				w.WriteString(" AND ")
 			}

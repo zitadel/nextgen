@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { ManualClock } from "@tests/fixtures/clock";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import {
   claimFreePort,
@@ -75,15 +76,34 @@ class World {
       return this.logs;
     },
     terminate: async (record) => {
-      this.terminated.push(record.pid);
-      this.logsGone = true;
-      if (this.terminateResult === "stopped") {
-        this.alive.delete(record.pid);
-        this.healthy.delete(record.server_url);
+      if (this.processesUnlistable) {
+        throw new Error("the machine's processes cannot be listed");
       }
-      return { pid: record.pid, status: this.terminateResult };
+      return this.stop(record);
     },
+    terminateLaunched: async (server) => this.stop(server),
   };
+
+  /**
+   * Set when the machine cannot list its processes, so a recorded server's identity is unknown.
+   */
+  processesUnlistable = false;
+
+  /**
+   * Stops a server in memory.
+   *
+   * @param record - The server to stop.
+   * @returns What stopping it did, as {@link World.terminateResult} says.
+   */
+  private async stop(record: Fake): Promise<StopOutcome> {
+    this.terminated.push(record.pid);
+    this.logsGone = true;
+    if (this.terminateResult === "stopped") {
+      this.alive.delete(record.pid);
+      this.healthy.delete(record.server_url);
+    }
+    return { pid: record.pid, status: this.terminateResult };
+  }
 
   /** Ports another start has claimed but not yet bound. */
   reservedPorts = new Set<number>();
@@ -197,7 +217,7 @@ describe("Lifecycle", () => {
       const { record } = await world.server().start();
 
       expect(record.port).toBe(8081);
-      expect(record.server_url).toBe("http://localhost:8081");
+      expect(record.server_url).toBe("http://127.0.0.1:8081");
     });
 
     it("records the server it started", async () => {
@@ -544,7 +564,7 @@ describe("Lifecycle", () => {
     it("keeps the reason a start failed when stopping the server fails too", async () => {
       const world = new World();
       world.onLaunch = (record, w) => w.alive.add(record.pid);
-      world.launcher.terminate = async () => {
+      world.launcher.terminateLaunched = async () => {
         throw new Error("docker daemon is gone");
       };
 
@@ -557,7 +577,7 @@ describe("Lifecycle", () => {
     it("keeps the write error when stopping the server fails too", async () => {
       const world = new World();
       world.writeError = new Error("read-only file system");
-      world.launcher.terminate = async () => {
+      world.launcher.terminateLaunched = async () => {
         throw new Error("docker daemon is gone");
       };
 
@@ -583,6 +603,19 @@ describe("Lifecycle", () => {
         .catch(() => undefined);
 
       expect(world.terminated).toEqual([100]);
+    });
+
+    it("stops the process it launched when the machine cannot list its processes", async () => {
+      const world = new World();
+      world.onLaunch = (record, w) => w.alive.add(record.pid);
+      world.processesUnlistable = true;
+
+      const error = await rejectionOf(() => {
+        return world.server().start();
+      });
+
+      expect(error).toBeInstanceOf(ServerStartError);
+      expect(error).toMatchObject({ reason: "timeout", cleanup: { status: "stopped" } });
     });
 
     it("reports what the cleanup of a failed start did", async () => {

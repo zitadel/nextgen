@@ -159,7 +159,7 @@ export function columnsFor(
       continue;
     }
     if (!groups.has(schemaId)) {
-      groups.set(schemaId, { schemaId, title: schemaId || "No schema", fields: [] });
+      groups.set(schemaId, { schemaId, title: schemaId || "No user schema", fields: [] });
       fallback.set(schemaId, new Set());
     }
     for (const key of Object.keys(userAttributes(user))) fallback.get(schemaId)?.add(key);

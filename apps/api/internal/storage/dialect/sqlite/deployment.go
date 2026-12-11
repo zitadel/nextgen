@@ -41,7 +41,7 @@ var (
 type deploymentStatements struct{ statement }
 
 func newDeploymentStatements(client queryExecutor) deploymentStatements {
-	return deploymentStatements{statement: statement{client: client}}
+	return deploymentStatements{client: client}
 }
 
 // GetNewestPerOrigin implements [service.DeploymentStatements].

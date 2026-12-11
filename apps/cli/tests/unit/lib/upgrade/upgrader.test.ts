@@ -11,6 +11,7 @@ import { PackageInstaller } from "@/lib/upgrade";
 import { Upgrader } from "@/lib/upgrade";
 import { test } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 const REGISTRY = "https://registry.npmjs.org/-/package/@zitadel%2fcli/dist-tags";
 
@@ -21,7 +22,7 @@ const it = test.extend<{ upgrader: (dryRun: boolean) => Upgrader }>({
     return use((dryRun) => {
       return new Upgrader({
         cliVersion: "1.0.0",
-        cwd: dir,
+        folder: Folder.of(dir),
         scope: "@zitadel/",
         dryRun,
         channel: new ReleaseChannel({

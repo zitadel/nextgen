@@ -126,6 +126,7 @@ consumer-agent contract is the CLI's
   [tests](CONTRIBUTING.md#running-integration-and-end-to-end-tests),
   [troubleshooting](CONTRIBUTING.md#troubleshooting).
 - Runbooks: [cloud](docs/runbooks/cloud.md),
+  [accounts](docs/runbooks/accounts.md),
   [manual release](docs/runbooks/manual-release.md).
 - E2E lanes: [testing](packages/testing/AGENTS.md);
   a demo on the mock API: [demo-next](apps/demo-next/README.md).

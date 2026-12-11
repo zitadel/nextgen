@@ -4,6 +4,7 @@ import { Dependencies, Dependency } from "@/lib/upgrade/dependencies";
 import { it } from "@tests/fixtures";
 import { write } from "@tests/helpers/git-repo";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Folder } from "@/lib/folder";
 
 /**
  * A `package.json` mixing exact pins, a range and a foreign package.
@@ -21,14 +22,14 @@ function summary(dependencies: Dependencies | undefined, kind: "exact" | "floati
 
 describe("Dependencies.read", () => {
   it("is undefined without a package.json", async ({ dir }) => {
-    await expect(Dependencies.read(dir, "@zitadel/")).resolves.toBeUndefined();
+    await expect(Dependencies.read(Folder.of(dir), "@zitadel/")).resolves.toBeUndefined();
   });
 
   it("refuses a package.json that is not valid JSON", async ({ dir }) => {
     await write(dir, { "package.json": "{ not json" });
 
     const error = await rejectionOf(() => {
-      return Dependencies.read(dir, "@zitadel/");
+      return Dependencies.read(Folder.of(dir), "@zitadel/");
     });
 
     expect(error).toBeInstanceOf(SyntaxError);
@@ -41,7 +42,7 @@ describe("Dependencies.read", () => {
       }),
     });
 
-    const dependencies = await Dependencies.read(dir, "@zitadel/");
+    const dependencies = await Dependencies.read(Folder.of(dir), "@zitadel/");
 
     expect(summary(dependencies, "exact")).toEqual([["@zitadel/api", "1.0.0"]]);
   });
@@ -49,7 +50,7 @@ describe("Dependencies.read", () => {
   it("keeps only the packages in the scope it is given", async ({ dir }) => {
     await write(dir, { "package.json": MIXED });
 
-    const dependencies = await Dependencies.read(dir, "@other/");
+    const dependencies = await Dependencies.read(Folder.of(dir), "@other/");
 
     expect(summary(dependencies, "exact")).toEqual([]);
   });
@@ -59,7 +60,7 @@ describe("Dependencies.exact", () => {
   it("lists only the exact pins of the scope", async ({ dir }) => {
     await write(dir, { "package.json": MIXED });
 
-    const dependencies = await Dependencies.read(dir, "@zitadel/");
+    const dependencies = await Dependencies.read(Folder.of(dir), "@zitadel/");
 
     expect(summary(dependencies, "exact")).toEqual([
       ["@zitadel/sdk-next", "1.2.3"],
@@ -72,7 +73,7 @@ describe("Dependencies.floating", () => {
   it("lists the dependencies of the scope that are not exact pins", async ({ dir }) => {
     await write(dir, { "package.json": MIXED });
 
-    const dependencies = await Dependencies.read(dir, "@zitadel/");
+    const dependencies = await Dependencies.read(Folder.of(dir), "@zitadel/");
 
     expect(summary(dependencies, "floating")).toEqual([["@zitadel/api", "^1.2.3"]]);
   });

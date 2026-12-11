@@ -42,6 +42,8 @@ type AllStatements interface {
 	PreviewStatements
 	TeamStatements
 	TeamMembershipStatements
+	AssertionJTIStatements
+	DelegationStatements
 	TokenStatements
 	SessionStatements
 	AuthAttemptStatements
@@ -66,7 +68,43 @@ type AllStatements interface {
 	AuthzCatalogStatements
 	AuthzResolverStatements
 	EventStatements
+	JobStatements
 	Statements
+}
+
+// AssertionJTIStatements remember the identity assertions (ID-JAG) used:
+// one is used once.
+type AssertionJTIStatements interface {
+	Statements
+	// UseAssertionJTI records the hash of an identity assertion's jti for
+	// its issuer until expiresAt, deleting the issuer's records that expired
+	// before now, and reports whether it was new: false is a replay.
+	UseAssertionJTI(ctx context.Context, projectID, issuer, jtiHash string, expiresAt, now time.Time) (bool, error)
+}
+
+// DelegationStatements persists delegations: which client acts for which
+// user, on which identity assertion.
+type DelegationStatements interface {
+	Statements
+	// CreateDelegation inserts delegation, generates its id when empty, and
+	// sets created_at.
+	CreateDelegation(ctx context.Context, delegation *domain.Delegation) error
+	// GetDelegation returns the delegation, revoked, expired or not, or a
+	// [database.NoRowFoundError].
+	GetDelegation(ctx context.Context, projectID, id string) (*domain.Delegation, error)
+	// ListDelegations returns a page of the delegations that match opts.
+	// The caller scopes it to a project with a project_id filter.
+	ListDelegations(ctx context.Context, opts *database.ListOptions[domain.DelegationField]) (*database.ListResult[*domain.Delegation], error)
+	// RevokeDelegation revokes the delegation at now with reason and returns
+	// it as it is afterwards, and whether this call revoked it: one already
+	// revoked keeps its revocation. One the project does not have returns a
+	// [database.NoRowFoundError].
+	RevokeDelegation(ctx context.Context, projectID, id string, now time.Time, reason string) (*domain.Delegation, bool, error)
+	// RevokeIDPDelegations revokes the delegations granted on the id_jag
+	// connection that are active at now (not revoked, not expired), at now
+	// with reason, and returns them. An expired one ended on its own and is
+	// left as it is.
+	RevokeIDPDelegations(ctx context.Context, projectID, connectionID string, now time.Time, reason string) ([]*domain.Delegation, error)
 }
 
 // SignupProtectionStatements are infrastructure state for the signup gate.
@@ -225,13 +263,13 @@ type ReleaseStatements interface {
 }
 
 // PolicyStatements persists operation policies and their revisions (ADR 066,
-// ADR 063): a policy per operation per project, and an immutable revision per
+// ADR 063): a policy per name per project, and an immutable revision per
 // publish.
 type PolicyStatements interface {
 	Statements
 	// CreatePolicy writes the policy, its first revision and the
 	// resource-scope row in one transaction, and sets the ids and timestamps
-	// on entity. An operation that already has a policy in the project
+	// on entity. A name that already has a policy in the project
 	// returns *database.UniqueError.
 	CreatePolicy(ctx context.Context, entity *domain.Policy) error
 	// RevisePolicy appends a revision holding entity.Config and sets
@@ -245,7 +283,7 @@ type PolicyStatements interface {
 	// *database.NoRowFoundError.
 	LockPolicy(ctx context.Context, projectID, id string) error
 	// GetPolicy returns the one policy filter selects at its newest revision
-	// (policystore.ByOperation, policystore.ByID), or
+	// (policystore.ByName, policystore.ByID), or
 	// *database.NoRowFoundError.
 	GetPolicy(ctx context.Context, filter database.Filter[domain.PolicyField]) (*domain.Policy, error)
 	// GetPolicyRevision returns the policy at the given revision, newest or
@@ -286,6 +324,14 @@ type IDPConnectionStatements interface {
 	// must be called inside a transaction. An unknown id returns
 	// *database.NoRowFoundError.
 	LockIDPConnection(ctx context.Context, projectID, id string) error
+	// ShareIDPConnection holds the connection row for the rest of the
+	// transaction against a [IDPConnectionStatements.LockIDPConnection],
+	// which then waits: a grant on a Cross App Access connection holds it while it
+	// creates a delegation, so a new revision revokes that delegation too.
+	// Postgres takes FOR SHARE; SQLite holds the write lock from BEGIN
+	// IMMEDIATE, so its statement is a plain read. An unknown id returns
+	// *database.NoRowFoundError.
+	ShareIDPConnection(ctx context.Context, projectID, id string) error
 	// GetIDPConnection returns the connection matching filter at its newest
 	// revision. No match returns *database.NoRowFoundError.
 	GetIDPConnection(ctx context.Context, filter database.Filter[domain.IDPConnectionField]) (*domain.IDPConnection, error)
@@ -461,6 +507,16 @@ type TeamStatements interface {
 	CreateTeam(ctx context.Context, entity *domain.Team) error
 	GetTeamByID(ctx context.Context, projectID, id string) (*domain.Team, error)
 	GetTeam(ctx context.Context, filter database.Filter[domain.TeamField]) (*domain.Team, error)
+	// LockActiveTeam holds the team active until the transaction ends: a
+	// deactivation waits for the commit, and one already under way is waited
+	// for and then seen. Postgres takes FOR SHARE, so two callers do not wait
+	// for each other. It first takes FOR KEY SHARE on the project row, the
+	// order a project delete locks them in, so a delete that overlaps waits
+	// instead of deadlocking with the caller's next insert. SQLite already
+	// holds the write lock from BEGIN IMMEDIATE, so its statement is a plain
+	// read. Returns [database.NoRowFoundError] when the project has no active
+	// team of the id, or the project does not exist.
+	LockActiveTeam(ctx context.Context, projectID, id string) error
 	UpdateTeam(ctx context.Context, entity *domain.Team) error
 	ListTeams(ctx context.Context, filter *database.ListOptions[domain.TeamField]) (*database.ListResult[*domain.Team], error)
 	// DeactivateTeam tombs the team and cascades membership/user lifecycle
@@ -472,6 +528,11 @@ type TeamStatements interface {
 	// An unknown or already-deactivated team is therefore a no-op;
 	// updated_at records when the team was first deactivated.
 	DeactivateTeam(ctx context.Context, projectID, id string) (changed bool, err error)
+	// DeactivateTeamCascade is DeactivateTeam that reports the rows its
+	// cascade changed, read from the writes themselves, so the events of a
+	// deactivation name exactly what it removed. Nil when the team was not
+	// active.
+	DeactivateTeamCascade(ctx context.Context, projectID, id string) (*domain.TeamDeactivation, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -486,7 +547,10 @@ type TeamMembershipStatements interface {
 	GetTeamMembership(ctx context.Context, projectID, teamID, userID string) (*domain.TeamMembership, error)
 	ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error)
 	ListUserTeams(ctx context.Context, filter *database.ListOptions[domain.UserTeamField]) (*database.ListResult[*domain.UserTeam], error)
-	UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) error
+	// UpdateTeamMembershipStatus sets the membership's status. changed is false
+	// when no row changed: the membership already has that status, or there is
+	// no such membership. Neither is an error, so callers skip the event.
+	UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) (changed bool, err error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -500,7 +564,9 @@ type TokenStatements interface {
 	CreateToken(ctx context.Context, entity *domain.Token) error
 	GetTokenByID(ctx context.Context, projectID, tokenID string) (*domain.Token, error)
 	ListTokens(ctx context.Context, filter *database.ListOptions[domain.TokenField]) (*database.ListResult[*domain.Token], error)
-	DeleteTokenByID(ctx context.Context, projectID, tokenID string) error
+	// DeleteTokenByID deletes the token. deleted is false when no row matched;
+	// that is no error, so callers that emit auth.token.revoked skip the event.
+	DeleteTokenByID(ctx context.Context, projectID, tokenID string) (deleted bool, err error)
 	DeleteTokensBySessionID(ctx context.Context, projectID, sessionID string) error
 	// DeletePersonalAccessTokensByUserID ends the personal access tokens of
 	// userID in projectID that have not expired at now, and answers how
@@ -520,14 +586,26 @@ type SessionStatements interface {
 	// CreateSession inserts user_agent (optional), session, and session token.
 	// It wraps the multi-write steps in withTransaction.
 	CreateSession(ctx context.Context, entity *domain.Session) error
+	// InsertSession inserts user_agent (optional) and session with no token.
+	// Used for a login-flow shell whose id only links the attempt;
+	// ExchangeSession mints the first token a client can hold. It wraps the
+	// multi-write steps in withTransaction.
+	InsertSession(ctx context.Context, entity *domain.Session) error
 	// ExchangeSession promotes verified auth-attempt checks onto a session
 	// (create or upgrade), rotates the session token, and deletes the attempt.
 	// It wraps the multi-write steps in withTransaction.
 	// idempotencyKey is accepted for API compatibility and currently ignored.
-	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (*domain.Session, error)
+	// revokedTokenID is the previous session token this exchange deleted, empty
+	// when there was none or the named row was already gone.
+	ExchangeSession(ctx context.Context, projectID, handoffToken string, idempotencyKey *string, ttl time.Duration) (session *domain.Session, revokedTokenID string, err error)
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
+	// DeleteSessions deletes sessions matching opts.Filter (required). Limit and
+	// order follow opts.Pagination like ListSessions. Returns the deleted rows
+	// (project_id, id, user_id, expires_at) for Path B emitters. Also deletes
+	// tokens and resource_scope for those sessions; checks cascade from sessions.
+	DeleteSessions(ctx context.Context, opts *database.ListOptions[domain.SessionField]) ([]*domain.Session, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods
@@ -713,6 +791,27 @@ type UserStatements interface {
 	ListUsers(ctx context.Context, filter *database.ListOptions[domain.UserField], opts UserQueryOptions) (*database.ListResult[*domain.User], error)
 	DeactivateUser(ctx context.Context, projectID, userID string) error
 	DeleteUserByID(ctx context.Context, projectID, userID string) error
+	// LockUser holds the user row until the transaction ends: a deactivation
+	// or a deletion of the user waits for the commit, and one already under
+	// way is waited for and then seen. Postgres takes FOR SHARE, so two
+	// callers do not wait for each other; SQLite already holds the write lock
+	// from BEGIN IMMEDIATE, so its statement is a plain read. Returns
+	// [database.NoRowFoundError] when the project has no user of the id.
+	LockUser(ctx context.Context, projectID, userID string) error
+	// LockUserForDelete holds the user row for a deletion until the
+	// transaction ends: no session or membership naming the user is written,
+	// and [UserStatements.LockUser] waits, until the delete commits. Postgres
+	// takes FOR UPDATE; SQLite's statement is a plain read, as for LockUser.
+	// Returns [database.NoRowFoundError] when the project has no user of the
+	// id.
+	LockUserForDelete(ctx context.Context, projectID, userID string) error
+	// LockUserAccess reads what deleting the user removes with them, their
+	// sessions and active memberships, and holds the rows until the
+	// transaction ends where the dialect locks rows. The caller holds the
+	// user row through LockUserForDelete, so no session or membership of the
+	// user is written, and none of these is removed, before the delete
+	// commits. The events of the delete then name exactly what it removed.
+	LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error)
 	UserExists(ctx context.Context, projectID, userID string) (bool, error)
 }
 
@@ -902,8 +1001,10 @@ type RefreshGrantStatements interface {
 	// A grant whose current token is no longer tokenID, or an unknown one, is
 	// left as it is and returns a [database.NoRowFoundError].
 	RotateRefreshGrant(ctx context.Context, projectID, id, tokenID, nextTokenID string, now, expiresAt time.Time) error
-	// DeleteRefreshGrant deletes the grant. An unknown one is no error.
-	DeleteRefreshGrant(ctx context.Context, projectID, id string) error
+	// DeleteRefreshGrant deletes the grant. deleted is false when no row
+	// matched; that is no error, so callers that emit auth.token.revoked skip
+	// the event under concurrent revoke.
+	DeleteRefreshGrant(ctx context.Context, projectID, id string) (deleted bool, err error)
 	// DeleteRefreshGrantsBySessionID deletes the grants given in the session.
 	DeleteRefreshGrantsBySessionID(ctx context.Context, projectID, sessionID string) error
 }
@@ -1203,6 +1304,41 @@ type AuthzResolverStatements interface {
 	// is that session's own user (ADR 094 §2's implied session.user).
 	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
 	ListAuthzObjectIDs(ctx context.Context, params domain.AuthzListObjectsParams) ([]string, error)
+}
+
+// JobStatements persists queued jobs and periodic schedules (ADR 065).
+// Statements are tx-passive: callers open txs for Enqueue and SetPeriodic;
+// the Engine opens txs for Take / Heartbeat / Complete / Fail / DeleteCompleted.
+type JobStatements interface {
+	Statements
+	// Enqueue inserts a queued job on the caller's executor. When a live row
+	// (pending or leased) already holds unique_key, that row is kept and
+	// returned; the caller's transaction is never failed for that collision.
+	Enqueue(ctx context.Context, job *domain.Job) (*domain.Job, error)
+	// SetPeriodic inserts or updates period for name. It does not overwrite
+	// lease_until, lease_by, lease_token, or run_at while a live lease holds
+	// the schedule.
+	SetPeriodic(ctx context.Context, name string, period time.Duration, opts domain.PeriodicOpts) (*domain.JobSchedule, error)
+	// Take leases up to limit due work whose name is in names, or marks
+	// past-not_after queued rows dead without Perform. Empty names leases
+	// nothing for Perform; past-not_after expiry is name-agnostic and may
+	// still return DeadOnTake results. now is the database clock from the
+	// same Take transaction (Engine uses now + host RTT for dispatch not_after).
+	Take(ctx context.Context, limit int, leaseBy string, leaseFor time.Duration, names []string) (results []domain.TakeResult, now time.Time, err error)
+	// Heartbeat extends lease_until when id and lease_token match a live lease.
+	// A mismatch or expired lease is a no-op and returns applied=false.
+	Heartbeat(ctx context.Context, id, leaseToken string, leaseFor time.Duration) (applied bool, err error)
+	// Complete applies success for the matching lease_token. Queued → done;
+	// periodic → run_at = now + period, lease cleared. A mismatch is a no-op
+	// and returns applied=false.
+	Complete(ctx context.Context, id, leaseToken string) (applied bool, err error)
+	// Fail applies failure for the matching lease_token. Queued → pending with
+	// backoff, or dead at max_attempts / not_after. Periodic → run_at =
+	// now + period, never dead. A mismatch is a no-op and returns applied=false.
+	Fail(ctx context.Context, id, leaseToken string, cause error, backoff time.Duration) (applied bool, err error)
+	// DeleteCompleted deletes done/dead queued rows with completed_at older
+	// than completedBefore. It never deletes pending or leased rows.
+	DeleteCompleted(ctx context.Context, completedBefore time.Time) (int64, error)
 }
 
 // EventStatements persists append-only wide events (ADR 048).
