@@ -23,9 +23,10 @@ import (
 // management API (the operator plane of ADR 036):
 //
 //   - Project foothold with anti-oracle responses: a second, real project's
-//     secret must not operate on the first project's resources, and the
-//     answers must not reveal that the foreign project exists (identical to
-//     the nonexistent-project / no-foothold responses → 404 shapes).
+//     secret must not operate on the first project's resources. Every path
+//     that names another project answers 403 auth.project_mismatch before
+//     anything is looked up, so the answer for a real foreign project is the
+//     answer for one that does not exist.
 //   - Plane separation: the preview secret ships to visitors' browsers by
 //     design (project.read only), so the management API rejects it entirely
 //     with 403 permission_denied — including on its own project.
@@ -77,15 +78,15 @@ func TestManagementAuthz(t *testing.T) {
 
 			resp, err := foreign.PublishSchema(t.Context(), createReq, api.PublishSchemaParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzError(t, resp, "sch.invalid_request")
+			assertProjectMismatch(t, resp)
 
-			getResp, err := foreign.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: realSchemaID})
+			getResp, err := foreign.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: victimID, SchemaID: realSchemaID})
 			require.NoError(t, err)
-			assertAuthzError(t, getResp, "sch.not_found")
+			assertProjectMismatch(t, getResp)
 
 			listResp, err := foreign.ListSchemas(t.Context(), api.ListSchemasParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzStatus(t, listResp, 404, "sch.not_found")
+			assertProjectMismatch(t, listResp)
 		})
 
 		t.Run("preview secret rejected", func(t *testing.T) {
@@ -95,7 +96,7 @@ func TestManagementAuthz(t *testing.T) {
 			require.NoError(t, err)
 			assertAuthzStatus(t, resp, 403, "sch.permission_denied")
 
-			getResp, err := preview.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: realSchemaID})
+			getResp, err := preview.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: victimID, SchemaID: realSchemaID})
 			require.NoError(t, err)
 			assertAuthzStatus(t, getResp, 403, "sch.permission_denied")
 		})
@@ -111,15 +112,15 @@ func TestManagementAuthz(t *testing.T) {
 
 			resp, err := foreign.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(fixture), api.PublishFlowDefinitionParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzError(t, resp, "flowdef.invalid")
+			assertProjectMismatch(t, resp)
 
-			getResp, err := foreign.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{FlowDefinitionID: "flowdef_irrelevant"})
+			getResp, err := foreign.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: victimID, FlowDefinitionID: "flowdef_irrelevant"})
 			require.NoError(t, err)
-			assertAuthzError(t, getResp, "flowdef.not_found")
+			assertProjectMismatch(t, getResp)
 
 			listResp, err := foreign.ListFlowDefinitions(t.Context(), api.ListFlowDefinitionsParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzStatus(t, listResp, 404, "flowdef.not_found")
+			assertProjectMismatch(t, listResp)
 		})
 
 		t.Run("preview secret rejected", func(t *testing.T) {
@@ -155,19 +156,19 @@ func TestManagementAuthz(t *testing.T) {
 			require.NoError(t, createBody.UnmarshalJSON([]byte(userJSON)))
 			resp, err := foreign.CreateUser(t.Context(), &createBody, api.CreateUserParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzError(t, resp, "user.invalid")
+			assertProjectMismatch(t, resp)
 
-			getResp, err := foreign.GetUser(t.Context(), api.GetUserParams{UserID: "user_irrelevant"})
+			getResp, err := foreign.GetUser(t.Context(), api.GetUserParams{ProjectID: victimID, UserID: "user_irrelevant"})
 			require.NoError(t, err)
-			assertAuthzError(t, getResp, "user.not_found")
+			assertProjectMismatch(t, getResp)
 
-			pwResp, err := foreign.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "hijacked-password"}, api.SetUserPasswordParams{UserID: "user_irrelevant"})
+			pwResp, err := foreign.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "hijacked-password"}, api.SetUserPasswordParams{ProjectID: victimID, UserID: "user_irrelevant"})
 			require.NoError(t, err)
-			assertAuthzError(t, pwResp, "user.not_found")
+			assertProjectMismatch(t, pwResp)
 
-			delResp, err := foreign.DeleteUser(t.Context(), api.DeleteUserParams{UserID: "user_irrelevant"})
+			delResp, err := foreign.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: victimID, UserID: "user_irrelevant"})
 			require.NoError(t, err)
-			assert.IsType(t, &api.DeleteUserNoContent{}, delResp, helpers.MustMarshal(t, delResp))
+			assertProjectMismatch(t, delResp)
 		})
 
 		t.Run("a foreign delete of a real user leaves it standing", func(t *testing.T) {
@@ -185,21 +186,21 @@ func TestManagementAuthz(t *testing.T) {
 			require.NoError(t, err)
 			victimUserID := api.UserID(victimUser.ID)
 
-			delResp, err := foreign.DeleteUser(t.Context(), api.DeleteUserParams{UserID: victimUserID})
+			delResp, err := foreign.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: victimID, UserID: victimUserID})
 			require.NoError(t, err)
-			assertAuthzError(t, delResp, "user.not_found")
+			assertProjectMismatch(t, delResp)
 
 			ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 			require.NoError(t, err)
 			harness.SetProjectSecretOnApiClient(t, ownClient, victim)
 
-			getResp, err := ownClient.GetUser(t.Context(), api.GetUserParams{UserID: victimUserID})
+			getResp, err := ownClient.GetUser(t.Context(), api.GetUserParams{ProjectID: victimID, UserID: victimUserID})
 			require.NoError(t, err)
 			assert.IsType(t, &api.User{}, getResp, helpers.MustMarshal(t, getResp))
 
 			// The owner's secret does reach the delete: project.write implies
 			// user.delete, so the rejection above was the binding, not the op.
-			ownDelResp, err := ownClient.DeleteUser(t.Context(), api.DeleteUserParams{UserID: victimUserID})
+			ownDelResp, err := ownClient.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: victimID, UserID: victimUserID})
 			require.NoError(t, err)
 			assert.IsType(t, &api.DeleteUserNoContent{}, ownDelResp, helpers.MustMarshal(t, ownDelResp))
 		})
@@ -209,11 +210,11 @@ func TestManagementAuthz(t *testing.T) {
 
 			// Preview ceiling (403) on list; fabricated by-id misses RSI before
 			// the ceiling (write → not_found; delete without project.write → not_found, not 204).
-			pwResp, err := preview.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "hijacked-password"}, api.SetUserPasswordParams{UserID: "user_irrelevant"})
+			pwResp, err := preview.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "hijacked-password"}, api.SetUserPasswordParams{ProjectID: victimID, UserID: "user_irrelevant"})
 			require.NoError(t, err)
 			assertAuthzError(t, pwResp, "user.not_found")
 
-			delResp, err := preview.DeleteUser(t.Context(), api.DeleteUserParams{UserID: "user_irrelevant"})
+			delResp, err := preview.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: victimID, UserID: "user_irrelevant"})
 			require.NoError(t, err)
 			assertAuthzError(t, delResp, "user.not_found")
 
@@ -222,7 +223,7 @@ func TestManagementAuthz(t *testing.T) {
 			// The type is the status assertion; assertAuthzStatus is for the
 			// undeclared case and would read StatusCode off a struct that has
 			// none.
-			listResp, err := preview.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
+			listResp, err := preview.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: victimID})
 			require.NoError(t, err)
 			require.IsType(t, &api.QueryUsersForbidden{}, listResp, helpers.MustMarshal(t, listResp))
 			assertAuthzError(t, listResp, "user.permission_denied")
@@ -239,14 +240,14 @@ func TestManagementAuthz(t *testing.T) {
 			require.NoError(t, err)
 			victimUserID := api.UserID(victimUser.ID)
 
-			delResp, err := preview.DeleteUser(t.Context(), api.DeleteUserParams{UserID: victimUserID})
+			delResp, err := preview.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: victimID, UserID: victimUserID})
 			require.NoError(t, err)
 			assertAuthzError(t, delResp, "user.permission_denied")
 
 			ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 			require.NoError(t, err)
 			harness.SetProjectSecretOnApiClient(t, ownClient, victim)
-			getResp, err := ownClient.GetUser(t.Context(), api.GetUserParams{UserID: victimUserID})
+			getResp, err := ownClient.GetUser(t.Context(), api.GetUserParams{ProjectID: victimID, UserID: victimUserID})
 			require.NoError(t, err)
 			assert.IsType(t, &api.User{}, getResp, helpers.MustMarshal(t, getResp))
 		})
@@ -260,21 +261,19 @@ func TestManagementAuthz(t *testing.T) {
 
 			resp, err := foreign.CreateTeam(t.Context(), &api.CreateTeamRequest{Name: helpers.TeamName()}, api.CreateTeamParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzError(t, resp, "team.project_not_found")
+			assertProjectMismatch(t, resp)
 
-			getResp, err := foreign.GetTeam(t.Context(), api.GetTeamParams{TeamID: "team_irrelevant"})
+			getResp, err := foreign.GetTeam(t.Context(), api.GetTeamParams{ProjectID: victimID, TeamID: "team_irrelevant"})
 			require.NoError(t, err)
-			assertAuthzError(t, getResp, "team.team_not_found")
+			assertProjectMismatch(t, getResp)
 
-			updateResp, err := foreign.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(helpers.TeamName())}, api.UpdateTeamParams{TeamID: "team_irrelevant"})
+			updateResp, err := foreign.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(helpers.TeamName())}, api.UpdateTeamParams{ProjectID: victimID, TeamID: "team_irrelevant"})
 			require.NoError(t, err)
-			assertAuthzError(t, updateResp, "team.team_not_found")
+			assertProjectMismatch(t, updateResp)
 
-			// A read of a foreign project answers "nothing there", so a
-			// listing cannot be used to prove the project exists.
 			queryResp, err := foreign.QueryTeams(t.Context(), &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: victimID})
 			require.NoError(t, err)
-			assertAuthzError(t, queryResp, "team.team_not_found")
+			assertProjectMismatch(t, queryResp)
 		})
 
 		t.Run("preview secret rejected", func(t *testing.T) {
@@ -285,7 +284,7 @@ func TestManagementAuthz(t *testing.T) {
 			require.IsType(t, &api.CreateTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
 			assertAuthzError(t, resp, "team.permission_denied")
 
-			updateResp, err := preview.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(helpers.TeamName())}, api.UpdateTeamParams{TeamID: "team_irrelevant"})
+			updateResp, err := preview.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(helpers.TeamName())}, api.UpdateTeamParams{ProjectID: victimID, TeamID: "team_irrelevant"})
 			require.NoError(t, err)
 			// Fabricated path id misses RSI before the preview ceiling runs.
 			assertAuthzError(t, updateResp, "team.team_not_found")
@@ -317,25 +316,22 @@ func TestManagementAuthz(t *testing.T) {
 		t.Run("bound to the token's project", func(t *testing.T) {
 			t.Parallel()
 
-			// The foreign answer must match the nonexistent answer exactly.
-			// getProject declares its 404, so the generated client decoding
-			// both into *api.GetProjectNotFound proves the status; the codes
-			// must then be byte-identical.
+			// The foreign answer must match the nonexistent answer exactly:
+			// a secret is refused on every path but its own project's, before
+			// anything is looked up.
 			foreignResp, err := foreign.GetProject(t.Context(), api.GetProjectParams{ProjectID: victimID})
 			require.NoError(t, err)
-			require.IsType(t, &api.GetProjectNotFound{}, foreignResp, helpers.MustMarshal(t, foreignResp))
+			assertProjectMismatch(t, foreignResp)
+
+			missingResp, err := foreign.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID("proj_does_not_exist")})
+			require.NoError(t, err)
+			assertProjectMismatch(t, missingResp)
+			assert.Equal(t, helpers.MustMarshal(t, foreignResp), helpers.MustMarshal(t, missingResp),
+				"foreign and nonexistent projects must answer identically")
 
 			ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 			require.NoError(t, err)
 			harness.SetProjectSecretOnApiClient(t, ownClient, victim)
-
-			missingResp, err := ownClient.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID("proj_does_not_exist")})
-			require.NoError(t, err)
-			require.IsType(t, &api.GetProjectNotFound{}, missingResp, helpers.MustMarshal(t, missingResp))
-
-			assert.Equal(t, "proj.not_found", string(foreignResp.(*api.GetProjectNotFound).Type))
-			assert.Equal(t, api.ErrorCode(foreignResp.(*api.GetProjectNotFound).Type), api.ErrorCode(missingResp.(*api.GetProjectNotFound).Type),
-				"foreign and nonexistent projects must answer identically")
 
 			okResp, err := ownClient.GetProject(t.Context(), api.GetProjectParams{ProjectID: victimID})
 			require.NoError(t, err)
@@ -691,6 +687,13 @@ func assertAuthzError(t *testing.T, resp any, wantCode string) {
 	t.Helper()
 	_, code := authzErrorParts(t, resp)
 	assert.Equal(t, wantCode, code, helpers.MustMarshal(t, resp))
+}
+
+// assertProjectMismatch asserts the 403 a project secret gets on a path that
+// names another project.
+func assertProjectMismatch(t *testing.T, resp any) {
+	t.Helper()
+	assertAuthzStatus(t, resp, http.StatusForbidden, "auth.project_mismatch")
 }
 
 // assertAuthzStatus asserts an undeclared-status error response (guard
