@@ -26,6 +26,8 @@ export type SessionBeat = {
   ask: string;
   calls: readonly SessionCall[];
   result: string;
+  /** What it ends in, as the card on the window's edge once the result is in. */
+  done: { title: string; note: string };
 };
 
 // An example, not a recording, and the title says so.
@@ -42,6 +44,7 @@ export const SESSION: readonly SessionBeat[] = [
     ],
     result:
       "Sign-in works on localhost:3000, passkeys first. Claim the project when you want it in your account.",
+    done: { title: "Welcome, Dana", note: "Signed in with a passkey, no password" },
   },
   {
     label: "Let agents in",
@@ -53,6 +56,7 @@ export const SESSION: readonly SessionBeat[] = [
     ],
     result:
       "Your users' agents can sign in to Shop's MCP server now. Each user sees what an agent asks for and allows it.",
+    done: { title: "Dana allowed Claude", note: "Her Shop orders: see and refund" },
   },
   {
     label: "Investigate",
@@ -63,6 +67,7 @@ export const SESSION: readonly SessionBeat[] = [
     ],
     result:
       "Dana let the support agent handle refunds on 2 Dec. $900 is over Shop's $500 limit, so it asked a person, and Priya approved it with a passkey at 02:14. I can revoke Dana's delegation if it looks wrong.",
+    done: { title: "Every step was allowed", note: "Dana allowed it. Priya approved it." },
   },
   {
     label: "Connect Okta",
@@ -73,6 +78,7 @@ export const SESSION: readonly SessionBeat[] = [
       { name: "approved", note: "with a passkey, on Zitadel's page", by: "you" },
     ],
     result: "People with an @acme.com address see Continue with Acme now. Nobody else does.",
+    done: { title: "Signed in as sam@acme.com", note: "Team Acme, with Acme's Okta" },
   },
   {
     label: "Add applications",
@@ -83,5 +89,6 @@ export const SESSION: readonly SessionBeat[] = [
     ],
     result:
       "The partner portal signs people in through Shop. The support agent acts for a user only when that user allowed it.",
+    done: { title: "Signed in with Shop", note: "Partner portal · 4 applications trust Shop" },
   },
 ];

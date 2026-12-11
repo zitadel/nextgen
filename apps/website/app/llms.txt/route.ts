@@ -29,7 +29,7 @@ const featurePages = FEATURES.map(
     `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
 );
 
-// Everything Zitadel does, as the front page's section 02 says it
+// Everything Zitadel does, as the front page's section 03 names it
 // (zitadel-does.ts): a heading per group, a line per part.
 const does = ZITADEL_DOES.map(
   (group) =>

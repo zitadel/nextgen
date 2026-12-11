@@ -1,6 +1,7 @@
 "use client";
 
 import { type FocusEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { DoneCard } from "./done";
 import { SESSION, SESSION_TITLE, type SessionBeat, type SessionCall } from "./session";
 import { prefersReducedMotion, useInView } from "./showcase/motion";
 import { BAR_BUTTON, segment, Window } from "./window";
@@ -43,7 +44,9 @@ function finished(beat: SessionBeat, { typed, done, result }: Progress): boolean
  * that ask. Every ask stands in one place, the inactive ones hidden, so the
  * window never changes height. The server renders the first ask whole, for
  * crawlers and without script, and every ask's words are in the page; with
- * reduced motion a tab shows its ask whole and nothing plays.
+ * reduced motion a tab shows its ask whole and nothing plays. Once an
+ * ask's result is in, the card of what it ended in rises on the window's
+ * lower edge: signed in, allowed, answered (the founder, 2026-12-11).
  */
 export function AgentSession() {
   const root = useRef<HTMLDivElement>(null);
@@ -51,6 +54,9 @@ export function AgentSession() {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const inView = useInView(root, 0.3);
   const [motion, setMotion] = useState(false);
+  // The cards show only once the page runs, so the server's finished first
+  // ask never flashes a card that the first frame then takes away.
+  const [ready, setReady] = useState(false);
   const [round, setRound] = useState(true);
   const [paused, setPaused] = useState(false);
   const [pointer, setPointer] = useState(false);
@@ -69,6 +75,7 @@ export function AgentSession() {
     } else {
       setRound(false);
     }
+    setReady(true);
   }, []);
 
   // One step at a time, so leaving the view holds the session where it is.
@@ -176,6 +183,7 @@ export function AgentSession() {
     // biome-ignore lint/a11y/noStaticElementInteractions: hover and focus only hold the round; the bar's button pauses it
     <div
       ref={root}
+      className="relative"
       onPointerEnter={(event) => setPointer(event.pointerType === "mouse")}
       onPointerLeave={() => setPointer(false)}
       onFocus={() => setFocus(true)}
@@ -244,6 +252,26 @@ export function AgentSession() {
           ))}
         </div>
       </Window>
+      {/* Every ask's card stacked in one place, so the widest sets the
+          room; only the playing ask's shows, once its result is in. The
+          result says the same, so a screen reader skips the cards. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 -bottom-8 grid max-w-[calc(100%-1.5rem)] justify-items-end sm:right-6 xl:-right-8"
+      >
+        {SESSION.map((each, index) => (
+          <DoneCard
+            key={each.label}
+            title={each.done.title}
+            note={each.done.note}
+            className={`transition duration-500 [grid-area:1/1] motion-reduce:transition-none ${
+              ready && index === active && progress.result
+                ? "translate-y-0 opacity-100"
+                : "translate-y-2 opacity-0"
+            }`}
+          />
+        ))}
+      </div>
     </div>
   );
 }

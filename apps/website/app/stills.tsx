@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CARD } from "./card";
 import type { BrandChoice } from "./showcase/brand-tokens";
 import { type Design, LoginPreview } from "./showcase/login-preview";
 import type { Run } from "./showcase/runs";
@@ -9,8 +10,7 @@ import type { Screen } from "./showcase/types";
 // primary ink behind a plus, the rest is quiet. Nothing in them is to be
 // operated.
 
-/** A card: a window's surface with no title bar. */
-export const CARD = "rounded-xl border border-window-border bg-window shadow-(--window-shadow)";
+export { CARD };
 /** The files' and the terminal's type. */
 export const CODE = "font-mono text-xs leading-5";
 

@@ -1,6 +1,6 @@
 import { Logo } from "./logo";
 
-// The front page's map of trust (section 01): on the left the connections,
+// The front page's map of trust (section 03): on the left the connections,
 // what Zitadel trusts; on the right the applications, what trusts Zitadel
 // (docs/design/glossary.md, upstream / downstream); in the middle your
 // project, which your agent runs over MCP and whose events go to your
@@ -12,8 +12,8 @@ type Node = { name: string; note: string };
 
 const CONNECTIONS: readonly Node[] = [
   { name: "Google", note: "for everyone" },
-  { name: "Acme's Okta", note: "for team Acme" },
-  { name: "Acme's Claude", note: "Cross App Access" },
+  { name: "Acme's Okta", note: "team Acme, Cross App Access" },
+  { name: "Globex's Entra ID", note: "for team Globex" },
 ];
 
 const APPLICATIONS: readonly Node[] = [

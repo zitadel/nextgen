@@ -43,10 +43,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   agent the details, in this order and nothing else: the hero (on the left
   "The open-source auth platform", the title, one line, the ways to start,
   and one quiet line with the existing-project connection link; on the right the agent session,
-  `app/agent-session.tsx`, on the fan); 01 You stay in control (the three
-  screens a person sees, `app/people-screens.tsx`); 02 What Zitadel does
-  (the map of trust, `app/trust-map.tsx`, over a card per group of parts,
-  `app/zitadel-does.ts`); 03 Pricing (`app/pricing.ts`); 04 For your agent
+  `app/agent-session.tsx`, on the fan; under both, the MCP clients it works
+  with as words); 01 Ask your agent (the session's five asks, each at the
+  moment it worked, `app/asks.tsx`); 02 You stay in control (four done
+  states with their receipts, `app/in-control.tsx`); 03 What Zitadel does
+  (the map of trust, `app/trust-map.tsx`, over a card of keywords per group,
+  `app/keyword-index.tsx`); 04 Pricing (`app/pricing.ts`); 05 For your agent
   (the MCP server with its skills, `/llms.txt`, the docs, `/pricing.md`); and a
   closing band with the ways to start, Talk to us, and one line on who it
   fits today that links Choose a version. No questions: `/llms.txt` answers
@@ -66,6 +68,15 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   the founder's five asks in his order (`app/session.ts`). It plays only in
   view, holds its ask under the pointer or focus, and its Pause button
   stops it (WCAG 2.2.2).
+- Every front-page picture ends where it worked: signed in, allowed,
+  answered, connected (the founder, 2026-12-11). Say so in a done card
+  (`app/done.tsx`); the `success` green marks nothing but a done state.
+- Name what Zitadel does on the front page as keywords, never a paragraph
+  per part: pills from `app/zitadel-does.ts`' chips (`app/keywords.tsx`),
+  each linking its platform page; `/llms.txt` keeps the sentences.
+- An ask's row (`app/ask-rows.ts`) takes its ask from the session, so the
+  hero and section 01 say the same; its keywords must be some part's
+  (`app/zitadel-does.spec.ts`) and built: planned ones stay in section 03.
 - A paid part the session shows (Shop's $500 refund limit is a Guardrail)
   stays paid in Pricing, which names it: the free plan has decisions with
   one approver, not limits.
@@ -127,7 +138,8 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   face. No label over it and no line under it; a claim never repeats the name.
 - Give a block two kinds of text at most, a heading and one sentence: no
   mono label or number over a heading, and no tag that says what the block
-  already shows. The founder found three kinds in one block too many.
+  already shows. The founder found three kinds in one block too many. Under
+  them may stand only keyword pills or a receipt (who did it, the record).
 - A built feature's page is `FeatureFrame` with `wide`, told in a few bold
   statements, most starting with "You": what the customer controls. Each has
   one sentence and still pictures, read from its recordings; only what works

@@ -1,13 +1,15 @@
 import type { CSSProperties, ReactNode } from "react";
 import { AgentSession } from "./agent-session";
+import { Asks } from "./asks";
 import { Divider } from "./brand/divider";
 import footerLight from "./brand/footer-light.webp";
 import { HeroFan } from "./brand/hero-fan";
 import { NotchedCard } from "./brand/notched-card";
 import { ConnectAgentLink, StartButtons, TalkLink } from "./cta";
+import { InControl } from "./in-control";
+import { KeywordIndex } from "./keyword-index";
 import { links, mcpServer } from "./links";
 import { SENTENCE } from "./message";
-import { PeopleScreens } from "./people-screens";
 import {
   FREE,
   PAID,
@@ -23,7 +25,6 @@ import { SiteHeader } from "./site-header";
 import { CARD } from "./stills";
 import { StructuredData } from "./structured-data";
 import { TrustMap } from "./trust-map";
-import { ZITADEL_DOES } from "./zitadel-does";
 
 // The hero names the outcome: your agent does the auth work, you keep the
 // say. The asks themselves play in the session beside it (session.ts).
@@ -37,7 +38,11 @@ const TITLE_COLORS = {
   "--title-to": "var(--color-brand)",
 } as CSSProperties;
 
-// What an agent reads instead of this page (section 04), each with what it
+// The MCP clients the hero's agent can be, by name, never a logo
+// (AGENTS.md): any MCP client connects the same way.
+const CLIENTS = ["Claude", "ChatGPT", "VS Code"] as const;
+
+// What an agent reads instead of this page (section 05), each with what it
 // holds. The page tells a person; these give an agent the details. The MCP
 // server hands an agent its skills, so they are one card.
 const FOR_AGENTS: readonly { name: string; line: string; href: string }[] = [
@@ -86,44 +91,6 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
         />
       </svg>
     </a>
-  );
-}
-
-/**
- * Everything Zitadel does (zitadel-does.ts), a card per group, four across
- * from a laptop up, two on a tablet, one on a phone: the group's name over
- * its parts between hairlines, each its term over one sentence. Nothing
- * behind a tab and nothing to click: the page explains, the docs instruct.
- */
-function PartGroups() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {ZITADEL_DOES.map((group, index) => (
-        <section
-          key={group.heading}
-          aria-labelledby={`does-${index}`}
-          className={`${CARD} flex flex-col overflow-hidden`}
-        >
-          <h3
-            id={`does-${index}`}
-            className="px-5 pt-5 pb-4 font-heading text-lg text-text-primary leading-7 tracking-[-0.01em] xl:px-6"
-          >
-            {group.heading}
-          </h3>
-          <dl className="divide-y divide-window-border border-window-border border-t">
-            {group.parts.map((part) => (
-              <div key={part.term} className="flex flex-col gap-1 px-5 py-4 xl:px-6">
-                <dt className="flex flex-wrap items-center gap-x-2 font-medium text-text-primary leading-6">
-                  {part.term}
-                  {part.planned && <PlannedTag />}
-                </dt>
-                <dd className="text-pretty text-sm text-text-secondary leading-6">{part.line}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-    </div>
   );
 }
 
@@ -211,10 +178,11 @@ function ForYourAgent() {
 
 // The front page tells a person what Zitadel is and why, fast, and hands
 // their agent the details (AGENTS.md): the hero, its promise beside the
-// agent session playing the five asks on the blade fan; the screens where a
-// person steps in; What Zitadel does, the map of trust over every part in
-// the glossary's words; free beside paid; what your agent reads; and the
-// ways to start again over the footer's light.
+// agent session playing the five asks on the blade fan; the five asks, each
+// at the moment it worked; where a person steps in, each done; everything
+// in one project, the map of trust over every part's keywords; free beside
+// paid; what your agent reads; and the ways to start again over the
+// footer's light.
 export default function Home() {
   return (
     <>
@@ -267,29 +235,49 @@ export default function Home() {
               </div>
             </div>
           </div>
+          {/* The agents it works with, as words in a quiet row. */}
+          <p className="teaser mx-auto mt-16 flex max-w-6xl flex-wrap items-baseline justify-center gap-x-6 gap-y-2 text-center text-sm text-text-muted leading-6 lg:mt-12 lg:justify-start">
+            <span>Works with your agent in</span>
+            {CLIENTS.map((client) => (
+              <span key={client} className="font-heading text-base text-text-secondary">
+                {client}
+              </span>
+            ))}
+            <span>and any other MCP client</span>
+          </p>
         </section>
+
+        <Part
+          id="asks"
+          title="Five asks, and how each one ends."
+          line="Type them to the agent you already use. Each is shown at the moment it worked."
+          wide
+          divider={<Divider number="01" tag="Ask your agent" shape="sphere" />}
+        >
+          <Asks />
+        </Part>
 
         <Part
           id="in-control"
           title="A person steps in only where it matters."
-          line="There is no console to learn. Your agent does the work, and people see a screen only to allow it, to ask about it or to approve it."
+          line="Your agent does the work. People approve what is risky, take back what they allowed, and undo the last change."
           wide
-          divider={<Divider number="01" tag="You stay in control" shape="sphere" />}
+          divider={<Divider number="02" tag="You stay in control" shape="blade" />}
         >
-          <PeopleScreens />
+          <InControl />
         </Part>
 
         <Part
           id="what-zitadel-does"
-          title="People, customers and agents sign in through one project."
-          line="Your agent sets up every part below and runs it for you, from your sign-in screens to a customer's Okta and the agents that act for your users."
+          title="Everything in one project."
+          line="Zitadel trusts your connections, and your applications trust Zitadel. Your agent sets up each part and keeps it in order."
           wide
-          divider={<Divider number="02" tag="What Zitadel does" shape="slats" />}
+          divider={<Divider number="03" tag="What Zitadel does" shape="slats" />}
         >
           <div className="flex flex-col gap-14 md:gap-20">
             <TrustMap />
             <div className="flex flex-col gap-8">
-              <PartGroups />
+              <KeywordIndex />
               <MoreLink href={links.docs}>How each part works, in the docs</MoreLink>
             </div>
           </div>
@@ -300,7 +288,7 @@ export default function Home() {
           title={PRICING_TITLE}
           line={PRICING_LINE}
           wide
-          divider={<Divider number="03" tag="Pricing" shape="rosette" />}
+          divider={<Divider number="04" tag="Pricing" shape="rosette" />}
         >
           <Pricing />
         </Part>
@@ -310,7 +298,7 @@ export default function Home() {
           title="You read this page. Your agent reads these."
           line="Everything Zitadel does, how to do it and what it costs, written for agents."
           wide
-          divider={<Divider number="04" tag="For your agent" shape="blade" />}
+          divider={<Divider number="05" tag="For your agent" shape="sphere" />}
         >
           <ForYourAgent />
         </Part>
