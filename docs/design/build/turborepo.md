@@ -348,6 +348,14 @@ resource. Turbo names the service `turborepo`. A failed export is logged and
 never fails the run. The whole GitHub Actions run, job by job and step by step,
 is a trace in `ci-github-traces` (`.github/workflows/ci-traces.yml`).
 
+The runner's own load goes to `ci-turbo-metrics` too, as gauges named
+`ci.host.*` (service `ci-host-metrics`): CPU busy share, I/O wait and steal,
+memory used, load, and the Linux pressure (PSI) share of time a task waited for
+CPU, memory or I/O. `scripts/ci-host-metrics.mjs` samples `/proc` every 5 s
+from before the install to the end of the `ci` script and sends every 30 s,
+under the same token. Each series carries `github.run_id`, so a run's load
+lines up with its trace. These numbers decide the runner's size.
+
 ## Check the graph
 
 Run these after changing a `turbo.json`, a script a task runs or a workspace
