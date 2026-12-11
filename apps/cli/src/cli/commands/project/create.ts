@@ -360,7 +360,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
         : {
             written,
             warning: escapeControlCharacters(
-              `.mcp.json already connects the zitadel server to ${other}, so an agent started here talks to that endpoint rather than ${server}'s. Change its url if that is not meant.`,
+              `.mcp.json already points its "zitadel" server at ${other}, so an agent started here talks to that endpoint rather than ${server}'s. Change its url if that is not meant.`,
             ),
           };
     } catch (error) {

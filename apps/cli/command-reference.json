@@ -4034,6 +4034,11 @@
           ]
         },
         {
+          "name": "force",
+          "description": "Replace the ZITADEL_ values the env files already hold, which name another project.",
+          "type": "boolean"
+        },
+        {
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",

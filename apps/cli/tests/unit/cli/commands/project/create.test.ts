@@ -717,7 +717,7 @@ describe("project create", () => {
 
       expect(envelope.warnings).toEqual([
         expect.stringContaining(
-          ".mcp.json already connects the zitadel server to https://other.example/api/v1/mcp",
+          '.mcp.json already points its "zitadel" server at https://other.example/api/v1/mcp',
         ),
       ]);
     });
