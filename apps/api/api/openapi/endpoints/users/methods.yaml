@@ -83,6 +83,7 @@ post:
           schema:
             $ref: user.yaml
     '400':
+      $ref: errors/createUser-bad-request.yaml
       description: |
         The provided input was not valid.
 
@@ -95,23 +96,14 @@ post:
 
         A `team_id` that names no active team of `project_id` answers `user.invalid`:
         a user joins only a team of their own project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/createUser-forbidden.yaml
       description: You do not have permission to create a user.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '409':
+      $ref: errors/createUser-conflict.yaml
       description: |
         A user already exists with one of the unique values. For example, when
         the schema marks `email` as unique across the team, only one user can
@@ -122,11 +114,8 @@ post:
         holding the value is not named. When no attribute can be named, as
         when the value was freed again since, `details` is absent. Send a
         different value for each attribute named.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
       description: |
         Something went wrong on the server. This was not your fault.
 
@@ -134,9 +123,15 @@ post:
         read it back to answer with. The body then carries the created user's
         ID in `details.user_id`. Fetch that user by ID with `getUser` (`GET /users/{user_id}`).
         Repeating the create would conflict with the user that already exists.
+    '404':
+      $ref: errors/createUser-not-found.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
-    default:
-      $ref: createUser-error-response.yaml

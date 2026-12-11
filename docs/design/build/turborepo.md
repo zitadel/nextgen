@@ -35,7 +35,8 @@ scripts, which build through turbo (`turbo run @zitadel/<package>#<task>`).
   (`experimentalGoWorkspaces`), named after the last element of their module
   path, a major-version suffix keeping the element before it: `nextgen`
   (`apps/api`), `zitadel/v5` (`packages/go`), `bench` (`tools/bench`),
-  `oidc-mock` (`tools/oidc-mock`), `defaults` and `design-tokens`. A module
+  `oidc-mock` (`tools/oidc-mock`), `terraform-provider` (`apps/terraform-provider`),
+  `defaults` and `design-tokens`. A module
   has no scripts: its `turbo.json` gives each task its command as a `command`
   array (`experimentalTaskCommand`, no shell, run in the module). Turbo adds
   `build`, `test`, `lint` (go vet), `format` (go fmt, which rewrites) and
@@ -346,6 +347,14 @@ the dataset as well as the token, and `turbo.json` sets no headers or
 resource. Turbo names the service `turborepo`. A failed export is logged and
 never fails the run. The whole GitHub Actions run, job by job and step by step,
 is a trace in `ci-github-traces` (`.github/workflows/ci-traces.yml`).
+
+The runner's own load goes to `ci-turbo-metrics` too, as gauges named
+`ci.host.*` (service `ci-host-metrics`): CPU busy share, I/O wait and steal,
+memory used, load, and the Linux pressure (PSI) share of time a task waited for
+CPU, memory or I/O. `scripts/ci-host-metrics.mjs` samples `/proc` every 5 s
+from before the install to the end of the `ci` script and sends every 30 s,
+under the same token. Each series carries `github.run_id`, so a run's load
+lines up with its trace. These numbers decide the runner's size.
 
 ## Check the graph
 

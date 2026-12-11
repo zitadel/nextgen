@@ -122,11 +122,10 @@ func TestAuthAttemptIdentifierOnly_CannotHandoff(t *testing.T) {
 	handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
 	require.NoError(t, err)
 	// createAuthAttemptHandoff declares 409 explicitly (att.not_completed), so ogen decodes
-	// that conflict as ErrorDetails rather than the default
-	// CreateHandoffErrorResponseStatusCode wrapper.
-	rejected, ok := handoffResp.(*api.ErrorDetails)
+	// that conflict as its 409 type.
+	rejected, ok := handoffResp.(*api.CreateAuthAttemptHandoffConflict)
 	require.True(t, ok, "expected handoff refused, got %s", helpers.MustMarshal(t, handoffResp))
-	require.Equal(t, api.ErrorCode("att.not_completed"), rejected.Code, helpers.MustMarshal(t, rejected))
+	require.Equal(t, api.ErrorCode("att.not_completed"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
 }
 
 // A value held in a unique property the schema does not designate identifies
@@ -274,10 +273,10 @@ func requireProofRejected(t *testing.T, client *helpers.ApiClient, attemptID api
 	})
 	require.NoError(t, err)
 	// Named 409 (att.proof_rejected) on this operation makes ogen decode that
-	// conflict as ErrorDetails rather than the default status-code wrapper.
-	rejected, ok := verifyResp.(*api.ErrorDetails)
+	// conflict as its 409 type.
+	rejected, ok := verifyResp.(*api.VerifyAuthAttemptChallengeConflict)
 	require.True(t, ok, "expected a rejection, got %s", helpers.MustMarshal(t, verifyResp))
-	require.Equal(t, api.ErrorCode("att.proof_rejected"), rejected.Code, helpers.MustMarshal(t, rejected))
+	require.Equal(t, api.ErrorCode("att.proof_rejected"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
 }
 
 func issueAttemptChallenge(t *testing.T, client *helpers.ApiClient, attemptID api.AttemptID, method api.ChallengeMethod) api.ChallengeID {

@@ -62,6 +62,7 @@ docs/
 skills/
 apps/cli/
 apps/docs/
+apps/terraform-provider/
 apps/demo-next/
 apps/demo-nuxt/
 packages/api/
