@@ -36,15 +36,14 @@ export function isLoopbackHost(host: string): boolean {
 }
 
 /**
- * The names a local server answers on: `start` records `localhost`, which is one of these.
+ * The three usual names for this machine, which {@link sameLocalServer} treats as one host.
  */
 const LOCAL_SERVER_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /**
  * Whether two URLs name the same local server. `localhost`, `127.0.0.1` and `[::1]` are one host
- * here: `start` records `localhost`, and a developer may pass `--server http://127.0.0.1:8080` for
- * the same process. Any other loopback address, such as `127.0.0.2`, is another listener, which a
- * local admin's password must never be sent to.
+ * here, because people write any of them for a server on their own machine. Any other loopback
+ * address, such as `127.0.0.2`, counts as another host, since another program can listen on it.
  *
  * @param a - One URL.
  * @param b - The other URL.
