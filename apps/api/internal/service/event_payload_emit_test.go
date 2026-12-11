@@ -478,6 +478,7 @@ func TestCreateUserAction_RecordsTheTeamMembership(t *testing.T) {
 	}, schemaStore)
 	require.NoError(t, action.Prepare(t.Context()))
 
+	stmts.EXPECT().LockActiveTeam(gomock.Any(), "proj_1", "team_1").Return(nil)
 	stmts.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.CreateUser) error {
 		u.ID = "user_1"
 		return nil

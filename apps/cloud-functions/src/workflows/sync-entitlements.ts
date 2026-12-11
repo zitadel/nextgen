@@ -1,5 +1,6 @@
 import type { Plan } from "../contract";
 import { currentSystems } from "../systems";
+import { withOutcome } from "./outcome";
 
 /**
  * What a team may do, after Stripe changed its subscription or an invoice
@@ -9,8 +10,10 @@ import { currentSystems } from "../systems";
  */
 export async function syncEntitlements(customerId: string): Promise<void> {
   "use workflow";
-  const { team_id, plan } = await readPlan(customerId);
-  await applyPlan(team_id, plan);
+  await withOutcome("sync-entitlements", async () => {
+    const { team_id, plan } = await readPlan(customerId);
+    await applyPlan(team_id, plan);
+  });
 }
 
 async function readPlan(customerId: string): Promise<{ team_id: string; plan: Plan["id"] }> {

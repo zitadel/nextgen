@@ -18,6 +18,12 @@ import passkeyFirstHumanUserSchemaTemplate from "../defaults/presets/passkey-fir
 import passkeyFirstLoginFlowTemplate from "../defaults/presets/passkey-first/login.json" with {
   type: "json",
 };
+import passwordPasskeyHumanUserSchemaTemplate from "../defaults/presets/password-passkey/human-user.json" with {
+  type: "json",
+};
+import passwordPasskeyLoginFlowTemplate from "../defaults/presets/password-passkey/login.json" with {
+  type: "json",
+};
 
 export {
   brandingReadmeContent,
@@ -35,13 +41,15 @@ export const DEFAULT_BRANDING_CONFIG_PATH = ".zitadel/branding/branding.json";
 export const DEFAULT_BRANDING_TEMPLATE_PATH = ".zitadel/branding/login.liquid";
 
 /**
- * Named schema+flow bundles `zitadel setup` can scaffold (#448: the prompt
+ * Named schema+flow bundles `zitadel project create` can write (#448: the prompt
  * fires before any `.zitadel/` file is written; each preset maps to a
- * pre-defined bundle the CLI copies on first setup). `password-first` is
+ * pre-defined bundle the CLI copies when it creates a project). `password-first` is
  * today's default; `passkey-first` puts a passkey ceremony on the login
- * entry step with an email→password fallback path.
+ * entry step with an email→password fallback path; `password-passkey` follows
+ * the password with a passkey step that uses, creates or skips a passkey, so
+ * users can enroll one before a project requires MFA.
  */
-export const SETUP_PRESETS = ["password-first", "passkey-first"] as const;
+export const SETUP_PRESETS = ["password-first", "passkey-first", "password-passkey"] as const;
 
 export type SetupPreset = (typeof SETUP_PRESETS)[number];
 
@@ -55,6 +63,10 @@ const PRESET_TEMPLATES: Record<SetupPreset, { schema: unknown; flow: unknown }> 
   "passkey-first": {
     schema: passkeyFirstHumanUserSchemaTemplate,
     flow: passkeyFirstLoginFlowTemplate,
+  },
+  "password-passkey": {
+    schema: passwordPasskeyHumanUserSchemaTemplate,
+    flow: passwordPasskeyLoginFlowTemplate,
   },
 };
 
@@ -72,7 +84,7 @@ function presetTemplates(preset: string): { schema: unknown; flow: unknown } {
 
 /**
  * Widget-template starting points `zitadel branding eject --design <name>`
- * scaffolds into `.zitadel/branding/` (setup never does, #1039). Only
+ * scaffolds into `.zitadel/branding/` (`project create` never does, #1039). Only
  * widget structure belongs here: `centered` is the bundled default card and
  * `minimal` the same form without card chrome. Page layouts (the former
  * `split`, `split-right`, `hero`) were page chrome and live in the embedding

@@ -492,9 +492,8 @@ environment serving the request, at the point of use.
 here: `client_id` is wanted at `authorize`, `client_id` and `client_secret` at
 `callback`. Resolving the whole document at `authorize` would decrypt a
 credential that step never uses and hand it to code with no reason to hold it.
-Each step fetches the names it needs (ADR 062 §7 and §9,
-`GetDecryptedVariables`),
-which costs the same — one query plus one key lookup — and keeps the cleartext
+Each step fetches the names it needs from the deployment's frozen set
+(ADR 062 §7 and §9, `secretVariable`), which costs the same — one query plus one key lookup — and keeps the cleartext
 secret out of anything the `authorize` step carries or logs.
 
 This is the pattern the section below was written to constrain, now decided.

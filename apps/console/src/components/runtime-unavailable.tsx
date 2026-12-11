@@ -18,7 +18,7 @@ import { RUNTIME_URL, type ConsoleRuntimeFailure } from "@/runtime/runtime";
  * document there is no sign-in project, so every route below the guard would
  * fail the same way, and the login screen's "No project yet" hint — the state
  * this screen exists to be distinguishable from — would send an operator to
- * run `zitadel setup` against a server problem setup cannot fix.
+ * run `project create` against a server problem it cannot fix.
  *
  * Retry re-runs discovery in place rather than reloading: an operator who
  * starts the server (or fixes the proxy) in another window gets the console

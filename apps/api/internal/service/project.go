@@ -60,7 +60,7 @@ type ProjectService interface {
 	// configuration error — otherwise the deployment's first-created
 	// project. Returns (nil, nil) while no project exists yet: the server
 	// never creates the default project, the customer's integration
-	// (`zitadel setup` → POST /projects) does.
+	// (`zitadel project create` → POST /projects) does.
 	DefaultProject(ctx context.Context, cfgProjectID string) (*domain.Project, error)
 
 	// Update applies the fields req names and leaves the rest of the project
@@ -409,7 +409,7 @@ func (s *projectService) DefaultProject(ctx context.Context, cfgProjectID string
 	// The deployment's first-created project is the default. Deterministic
 	// (created_at ascending) so every replica answers the same, and cheap
 	// enough to resolve per runtime.json request — no cached state to
-	// invalidate when `zitadel setup` creates the first project.
+	// invalidate when `zitadel project create` creates the first project.
 	//
 	// The platform project is skipped: it is infrastructure (the claiming
 	// humans and their personal teams, ADR 046 §2), never the deployment's

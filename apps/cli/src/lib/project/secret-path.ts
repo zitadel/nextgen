@@ -14,8 +14,9 @@ export class SecretPath {
   }
 
   /**
-   * Whether it must never be committed: a `.zitadel/secret`, anything under
-   * `.zitadel/local/`, or an `.env*` file other than `.env.example`.
+   * Whether it must never be committed: a `.zitadel/secret` or the temporary file it is
+   * saved through, anything under `.zitadel/local/`, or an `.env*` file other than
+   * `.env.example`.
    *
    * Matched without regard to case, since `.ENV` is the same file as `.env` on
    * macOS and Windows.
@@ -25,7 +26,7 @@ export class SecretPath {
   isSecret(): boolean {
     const lower = this.path.toLowerCase();
     const name = lower.split("/").pop() ?? lower;
-    if (lower === ".zitadel/secret" || lower.endsWith("/.zitadel/secret")) {
+    if (/(^|\/)\.zitadel\/secret(\.tmp-[^/]*)?$/.test(lower)) {
       return true;
     }
     if (new SecretPath(lower).isLocalRuntime()) {

@@ -1,0 +1,7 @@
+title: AuthenticationEvaluateOperation
+type: string
+enum:
+  - auth.attempt.hand_off
+  - token.refresh
+  - session.read
+description: The operation to evaluate the policy for.

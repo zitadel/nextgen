@@ -110,141 +110,6 @@
   },
   "commands": [
     {
-      "id": "setup",
-      "group": "Getting started",
-      "description": "Create a Zitadel project and scaffold local auth. An interactive setup ends with a note about the Zitadel agent skills, shown once per machine; set NO_SKILLS_PROMPT=1 to hide it.",
-      "args": [],
-      "flags": [
-        {
-          "name": "framework",
-          "description": "Framework to target.",
-          "type": "option",
-          "options": [
-            "next",
-            "nuxt",
-            "tanstack-start",
-            "react",
-            "vue",
-            "solid-start",
-            "solid",
-            "sveltekit",
-            "svelte",
-            "qwik-router",
-            "qwik",
-            "angular"
-          ]
-        },
-        {
-          "name": "renderer",
-          "description": "Renderer (default: react). Not yet available: web-component.",
-          "type": "option",
-          "options": [
-            "react"
-          ]
-        },
-        {
-          "name": "dev-port",
-          "description": "Dev-server port; also the issuer origin registered with Zitadel. Defaults to the detected port. Use distinct ports to run several scaffolded apps side by side. In an app already set up, moves it to this port: the dev script, ZITADEL_ISSUER and the allowed origin.",
-          "type": "option"
-        },
-        {
-          "name": "skip-install",
-          "description": "Do not install dependencies after setup updates package.json.",
-          "type": "boolean"
-        },
-        {
-          "name": "git",
-          "description": "Commit the project setup writes, initialising a repository first when there is none, so a release records the commit it was built from. Refuses a repository that already has uncommitted work. Use --no-git to leave version control alone.",
-          "type": "boolean",
-          "allowNo": true,
-          "default": true
-        },
-        {
-          "name": "preset",
-          "description": "Sign-in preset for the scaffolded schema and login flow (default: password-first).",
-          "type": "option",
-          "options": [
-            "password-first",
-            "passkey-first"
-          ]
-        },
-        {
-          "name": "use-case",
-          "description": "Use case for the scaffolded schema fields: who signs in to the app (default: minimal).",
-          "type": "option",
-          "options": [
-            "minimal",
-            "consumer",
-            "business"
-          ]
-        },
-        {
-          "name": "password-min-length",
-          "description": "Minimum password length for the project's password policy, for example 12; 0 sets none. Without it, setup sets 15, the NIST minimum for password-only sign-in; change it in .zitadel/policies/ later.",
-          "type": "option"
-        },
-        {
-          "name": "sso",
-          "description": "Social sign-in provider to enable while scaffolding, e.g. google. Skips the wizard's provider question; needs --sso-client-id, and the OAuth application must already be registered with the provider. Pipe the client secret in on stdin; never pass it as a flag.",
-          "type": "option",
-          "options": [
-            "google",
-            "custom"
-          ]
-        },
-        {
-          "name": "sso-client-id",
-          "description": "Client id of the OAuth application registered with the --sso provider.",
-          "type": "option"
-        },
-        {
-          "name": "sso-slug",
-          "description": "With --sso custom: the name of the connection. Schemas and flows refer to it.",
-          "type": "option"
-        },
-        {
-          "name": "sso-display-name",
-          "description": "With --sso custom: the name shown on the sign-in button.",
-          "type": "option"
-        },
-        {
-          "name": "sso-issuer",
-          "description": "With --sso custom: the provider's issuer URL. Its endpoints come from OIDC discovery.",
-          "type": "option"
-        },
-        {
-          "name": "sso-scopes",
-          "description": "With --sso custom: the scopes to request, separated by spaces or commas. Must include openid. Default: openid profile email.",
-          "type": "option"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Overwrite managed files that already exist, scaffold into a non-empty directory, and remove the previous origin when --dev-port moves the app.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "setup --framework next"
-        },
-        {
-          "command": "setup --framework react --dev-port 3000"
-        }
-      ]
-    },
-    {
       "id": "claim",
       "group": "Getting started",
       "description": "Claim this project to make it permanent. Opens a browser to create an account or sign in.",
@@ -381,59 +246,6 @@
         },
         {
           "command": "doctor --fix"
-        }
-      ]
-    },
-    {
-      "id": "skills add",
-      "group": "Getting started",
-      "description": "Add the Zitadel agent skills to this project.\n\nAdds the skills of this CLI's version to .agents/skills, which most coding agents read, and to .claude/skills for Claude Code. Run it again after updating the CLI to replace them with the new version's.",
-      "args": [],
-      "flags": [
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "skills add"
-        },
-        {
-          "command": "skills add --cwd my-app"
-        }
-      ]
-    },
-    {
-      "id": "tests add",
-      "group": "Getting started",
-      "description": "Add end-to-end tests of the sign-in to this app.\n\nWrites playwright.config.mts, a test of the sign-in (e2e/sign-in.spec.ts) and a test that starts signed in (e2e/signed-in.spec.ts), wired to @zitadel/testing. Adds it and @playwright/test as dev dependencies, and a test:e2e script unless the app has one. Each test run boots its own Zitadel server and project. Supports Next.js apps. A file that differs from this CLI's version of it, including one an earlier CLI wrote, is refused unless --force replaces it.",
-      "args": [],
-      "flags": [
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Replace a test file that differs from this CLI's version of it.",
-          "type": "boolean"
-        },
-        {
-          "name": "skip-install",
-          "description": "Do not install the new dev dependencies.",
-          "type": "boolean"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "tests add"
-        },
-        {
-          "command": "tests add --skip-install"
         }
       ]
     },
@@ -640,39 +452,6 @@
       ]
     },
     {
-      "id": "eject",
-      "group": "Local server",
-      "description": "Remove managed files and local Zitadel state.",
-      "aliases": [
-        "uninstall"
-      ],
-      "args": [],
-      "flags": [
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        },
-        {
-          "name": "force",
-          "char": "f",
-          "description": "Remove the managed files and local state without the confirmation prompt. Required when non-interactive.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "eject"
-        },
-        {
-          "command": "eject --dry-run"
-        },
-        {
-          "command": "eject --force"
-        }
-      ]
-    },
-    {
       "id": "user create",
       "group": "Users and access",
       "description": "Create a user.",
@@ -737,6 +516,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -790,6 +574,11 @@
           "char": "f",
           "description": "Delete the user without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -830,6 +619,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -905,6 +699,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -997,6 +796,11 @@
           "char": "f",
           "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1066,6 +870,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1119,6 +928,11 @@
           "char": "f",
           "description": "Deactivate the team without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1159,6 +973,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -1234,6 +1053,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -1423,6 +1247,11 @@
           "char": "f",
           "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1527,6 +1356,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1580,6 +1414,11 @@
           "char": "f",
           "description": "Delete the grant without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1620,6 +1459,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -1696,6 +1540,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1742,6 +1591,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -1818,6 +1672,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1871,11 +1730,195 @@
           "char": "f",
           "description": "Revoke the session without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
         {
           "command": "session revoke <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "delegation get",
+      "group": "Users and access",
+      "description": "Get one delegation by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "delegation id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "delegation get <id>"
+        },
+        {
+          "command": "delegation get <id> --json"
+        }
+      ]
+    },
+    {
+      "id": "delegation list",
+      "group": "Users and access",
+      "description": "List delegations.",
+      "args": [],
+      "flags": [
+        {
+          "name": "limit",
+          "description": "Page size (server default 20, max 100).",
+          "type": "option",
+          "min": 1,
+          "max": 100
+        },
+        {
+          "name": "page-token",
+          "description": "Continue from a previous page's next_page_token.",
+          "type": "option"
+        },
+        {
+          "name": "all",
+          "char": "a",
+          "description": "Fetch every page instead of one.",
+          "type": "boolean",
+          "exclusive": [
+            "page-token"
+          ]
+        },
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "filter",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: user_id (equals), client_id (equals), idp_id (equals), issuer (equals), active (equals).",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "delegation list --json"
+        },
+        {
+          "command": "delegation list --all --json"
+        },
+        {
+          "command": "delegation list --filter user_id=equals:<value>"
+        }
+      ]
+    },
+    {
+      "id": "delegation revoke",
+      "group": "Users and access",
+      "description": "Revoke a delegation by id.",
+      "args": [
+        {
+          "name": "id",
+          "description": "delegation id",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Revoke the delegation without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "delegation revoke <id> --force --json"
         }
       ]
     },
@@ -2128,7 +2171,7 @@
     {
       "id": "login",
       "group": "Users and access",
-      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you, such as personal-access-token create, use it.",
+      "description": "Sign in to a Zitadel server as yourself, in the browser.\n\nThe browser signs you in through the server's own login and asks which scopes to grant. The sign-in is kept in the CLI's config directory, outside every project, and refreshed as it expires. The commands that act as you use it: personal-access-token, and api and the resource commands, such as idp create, on the project --project names. A read in a folder that holds no project secret acts as you too, on the folder's project, else your home project.",
       "args": [],
       "flags": [
         {
@@ -2610,12 +2653,12 @@
         },
         {
           "name": "protocol",
-          "description": "(required) The protocol used by the identity provider.",
+          "description": "The sign-in protocol of the connection: `oidc`, with the `oidc` block.",
           "type": "option",
           "options": [
             "oidc"
           ],
-          "helpGroup": "REQUIRED FIELD"
+          "helpGroup": "OPTIONAL FIELD"
         },
         {
           "name": "template",
@@ -2740,6 +2783,26 @@
           "helpGroup": "OIDC FIELD"
         },
         {
+          "name": "id-jag-issuer",
+          "description": "(required with id_jag.*) The assertions' `iss`, compared as an exact string.",
+          "type": "option",
+          "helpGroup": "ID JAG FIELD"
+        },
+        {
+          "name": "id-jag-domains",
+          "description": "(required with id_jag.*) Repeatable, one value each. The email domains whose users the issuer may name, compared exactly with the part of the assertion's `email`…",
+          "type": "option",
+          "multiple": true,
+          "helpGroup": "ID JAG FIELD"
+        },
+        {
+          "name": "id-jag-enabled",
+          "description": "Whether assertions of the issuer get tokens.",
+          "type": "boolean",
+          "allowNo": true,
+          "helpGroup": "ID JAG FIELD"
+        },
+        {
           "name": "data",
           "description": "Whole body as a JSON object. Field flags and --set apply over it.",
           "type": "option",
@@ -2785,6 +2848,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -2831,6 +2899,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -2907,6 +2980,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -2953,6 +3031,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -3023,6 +3106,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -3096,6 +3184,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3160,6 +3253,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3203,6 +3301,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -3274,6 +3377,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3320,6 +3428,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -3391,6 +3504,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3408,7 +3526,7 @@
     {
       "id": "policy test",
       "group": "Sign-in",
-      "description": "Run the test cases in .zitadel/policies/ against the policies.\n\nA policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.\n\nThe server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.",
+      "description": "Run the test cases in .zitadel/policies/ against the policies.\n\nA policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.\n\nThe server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.",
       "args": [
         {
           "name": "policy",
@@ -3487,6 +3605,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3562,6 +3685,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3633,6 +3761,83 @@
       ]
     },
     {
+      "id": "project create",
+      "group": "Project settings",
+      "description": "Create a project and link this folder to it.\n\nWrites the project's secret into .zitadel/secret and the env files, which are kept out of version control, and the default configuration into .zitadel/. Prints the project's id, never its secret. Deploy the configuration next.",
+      "args": [],
+      "flags": [
+        {
+          "name": "name",
+          "description": "The project's name. Defaults to the folder's name.",
+          "type": "option"
+        },
+        {
+          "name": "origin",
+          "description": "The URL the app is served from, admitted as a primary origin; repeat it for several. The first is the issuer the env files name.",
+          "type": "option",
+          "required": true,
+          "multiple": true
+        },
+        {
+          "name": "preset",
+          "description": "Which sign-in method the default login flow starts with.",
+          "type": "option",
+          "options": [
+            "password-first",
+            "passkey-first",
+            "password-passkey"
+          ],
+          "default": "password-first"
+        },
+        {
+          "name": "use-case",
+          "description": "Which fields the default user schema asks for: who signs in to the app.",
+          "type": "option",
+          "options": [
+            "minimal",
+            "consumer",
+            "business"
+          ],
+          "default": "minimal"
+        },
+        {
+          "name": "public-prefix",
+          "description": "Also write the project's id and publishable key, which a browser may hold, into .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js, NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.",
+          "type": "option",
+          "options": [
+            "NEXT_PUBLIC_",
+            "NUXT_PUBLIC_",
+            "VITE_",
+            "PUBLIC_"
+          ]
+        },
+        {
+          "name": "force",
+          "description": "Replace the ZITADEL_ values the env files already hold, which name another project.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project create --origin http://localhost:3000"
+        },
+        {
+          "command": "project create --name shop --origin http://localhost:5173 --preset passkey-first --server local"
+        }
+      ]
+    },
+    {
       "id": "project get",
       "group": "Project settings",
       "description": "Get one project by id.",
@@ -3664,6 +3869,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -3739,6 +3949,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -3887,6 +4102,11 @@
           "char": "f",
           "description": "Remove the fields set to null without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -3931,54 +4151,6 @@
         },
         {
           "command": "env --env-file ./infra/acme-staging.env"
-        }
-      ]
-    },
-    {
-      "id": "env add",
-      "group": "Project settings",
-      "description": "Bind an environment to a project, creating the project if needed.",
-      "args": [
-        {
-          "name": "name",
-          "description": "The environment name, e.g. production.",
-          "required": true
-        }
-      ],
-      "flags": [
-        {
-          "name": "project",
-          "description": "Bind this existing project instead of creating one. Its secrets come from ZITADEL_PROJECT_SECRET and ZITADEL_PUBLISHABLE_KEY in the process environment.",
-          "type": "option"
-        },
-        {
-          "name": "app-url",
-          "description": "The URL this environment's app is served from. It becomes ZITADEL_ISSUER and is registered with a new project.",
-          "type": "option"
-        },
-        {
-          "name": "force",
-          "description": "Overwrite an existing .env.<name>.local.",
-          "type": "boolean"
-        },
-        {
-          "name": "server",
-          "char": "s",
-          "description": "Override the resolved server URL.",
-          "type": "option"
-        },
-        {
-          "name": "dry-run",
-          "description": "Preview without mutating files or the platform.",
-          "type": "boolean"
-        }
-      ],
-      "examples": [
-        {
-          "command": "env add production --server https://preview.zitadel.com --app-url https://app.acme.com"
-        },
-        {
-          "command": "env add staging --server https://preview.zitadel.com --project proj_01K9AA9M3K7E2QX8VB4T"
         }
       ]
     },
@@ -4861,6 +5033,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -4924,6 +5101,11 @@
         {
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
           "type": "option"
         }
       ],
@@ -5245,6 +5427,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -5290,7 +5477,7 @@
         },
         {
           "name": "filter",
-          "description": "Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values request|auth|session|admin|entity|signal|policy; repeats widen), event_type (equals; repeats widen), actor_id (equals), user_id (equals), session_id (equals), flow_id (equals), correlation_id (equals), request_id (equals), entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).",
+          "description": "Filter as field=operation:value (operation defaults to equals). Fields: category (equals; values request|auth|session|admin|entity|signal|policy|authz; repeats widen), event_type (equals; repeats widen), actor_id (equals), user_id (equals), session_id (equals), flow_id (equals), correlation_id (equals), request_id (equals), entity_type (equals), entity_id (equals), team_id (equals), operation_id (equals; repeats widen), status_class (equals; values 1xx|2xx|3xx|4xx|5xx; repeats widen), created_at (greater_than_or_equal|less_than).",
           "type": "option",
           "multiple": true
         },
@@ -5320,6 +5507,11 @@
           "name": "env-file",
           "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
           "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -5337,7 +5529,7 @@
     {
       "id": "api",
       "group": "API and events",
-      "description": "Call any operation of the Zitadel API, with this project's server and project secret.",
+      "description": "Call any operation of the Zitadel API, with this project's server and project secret, or as you, after login.",
       "args": [
         {
           "name": "operation",
@@ -5390,6 +5582,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         },
         {
           "name": "force",

@@ -3,7 +3,7 @@ import { WHAT_CHANGED } from "./what-changed";
 
 /**
  * Guidance copy that commands share, so the story does not fork; most of it is
- * the journey-staged copy of `setup` and `status`.
+ * the journey-staged copy of `project create` and `status`.
  *
  * The staging exists because of alpha tester feedback: printing customize and
  * publish steps before the user has logged in once reads as noise, but
@@ -29,7 +29,7 @@ export class Guidance {
    * config.
    *
    * @param openUrl - The browser destination, for callers that have not already
-   *   narrated it (setup's box has a separate "Start your project" line;
+   *   narrated it (`project create`'s box has a separate "Start your project" line;
    *   status has only the issuer).
    * @returns The action.
    */
@@ -69,18 +69,7 @@ export class Guidance {
   }
 
   /**
-   * The opt-in first end-to-end test, offered once a sign-in has worked. It is
-   * prose and never a `next_commands` entry: `tests add` installs Playwright,
-   * which an agent following `next_commands` would do unasked.
-   *
-   * @returns The action.
-   */
-  tests(): string {
-    return `Keep the sign-in working with an end-to-end test whenever you want one: ${this.suggest({ id: "tests:add" })} adds Playwright tests on @zitadel/testing and installs them as dev dependencies.`;
-  }
-
-  /**
-   * How to change the login's look after setup. Setup never ejects a template
+   * How to change the login's look after `project create`. `project create` never ejects a template
    * or publishes a branding revision: the app embeds the maintained
    * `<zitadel-login>`, so its look is the app's own CSS (`--zl-*` tokens) and
    * layout around it. Taking ownership of the widget's structure stays the

@@ -36,6 +36,11 @@ export type PolicyFileName<Name extends string> = `${Name}${typeof POLICY_FILE_S
 export type PolicyTestFileName<Name extends string> = `${Name}${typeof POLICY_TEST_SUFFIX}`;
 
 /**
+ * The name of the authentication policy, which its file is named after.
+ */
+export const AUTHENTICATION_POLICY_NAME = "authentication" satisfies PolicyName;
+
+/**
  * The name of the client admission policy, which its file is named after.
  */
 export const CLIENT_ADMISSION_POLICY_NAME = "client_admission" satisfies PolicyName;
@@ -131,7 +136,7 @@ export type PolicyCaseResult = {
 };
 
 /**
- * A minimum password length as `setup` was given it.
+ * A minimum password length as `project create` was given it.
  *
  * @remarks
  * A number, or `null` for an explicit "none" (an empty answer, or 0), which

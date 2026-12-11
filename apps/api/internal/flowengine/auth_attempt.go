@@ -95,11 +95,13 @@ type ChallengeParams interface {
 // the engine derives from the request. RPOrigins are the allowed origins;
 // UserVerification is the requirement (empty defaults to the library
 // default). RP params are needed only at issue time — verification re-reads
-// them from the persisted challenge.
+// them from the persisted challenge. UserSchemaURL is the flow's user schema
+// revision, which can raise UserVerification under mfa_enabled.
 type PasskeyChallengeParams struct {
 	RPID             string
 	RPOrigins        []string
 	UserVerification string
+	UserSchemaURL    string
 }
 
 func (PasskeyChallengeParams) CheckType() domain.AuthCheckType {

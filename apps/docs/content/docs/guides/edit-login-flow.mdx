@@ -5,11 +5,11 @@ description: Change what the login asks for, in which order, and which flow an a
 
 The login flow is a file in your repository. It lists the screens the login component (`<zitadel-login>`) shows, the fields each one collects, and where each button leads. A user schema, another file, says what a user is. Edit the two, preview the change, then deploy it.
 
-You need an app set up with `zitadel setup`, and the local runtime or a project to deploy to.
+You need an app linked to a project with `project create`, and the local runtime or a project to deploy to.
 
 ## Find the files
 
-`zitadel setup` writes them into `.zitadel/`:
+`project create` writes them into `.zitadel/`:
 
 | File | What it holds |
 | --- | --- |

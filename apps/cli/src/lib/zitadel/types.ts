@@ -149,7 +149,7 @@ export type ScaffoldedProvider = {
  *
  * @typeParam P - The provider as the caller chose it.
  */
-export type ScaffoldedConnection<P extends ScaffoldedProvider = ScaffoldedProvider> = {
+type ScaffoldedConnection<P extends ScaffoldedProvider = ScaffoldedProvider> = {
   /**
    * The provider, as the caller handed it in.
    */

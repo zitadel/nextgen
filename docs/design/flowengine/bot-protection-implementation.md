@@ -54,7 +54,7 @@ trust forwarded IP headers or impose a shared signup quota on a project.
 
 ## Persistence and secrets
 
-SQLite, PostgreSQL and Spanner store pending challenges and per-flow counters.
+SQLite and PostgreSQL store pending challenges and per-flow counters.
 Only the flow's counter row is locked for issuance and consumption; the project's
 parent row is never explicitly locked. Compare-and-delete consumes a proof once,
 with expiry sampled after the flow lock. Issuance and consumption emit audit

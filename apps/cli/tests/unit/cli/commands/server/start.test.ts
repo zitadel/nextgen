@@ -5,6 +5,7 @@ import Start from "@/cli/commands/server/start";
 import { LocalRuntime } from "@/lib/server";
 import { it } from "@tests/fixtures";
 import { parseFlag } from "@tests/helpers/inputs";
+import { Folder } from "@/lib/folder";
 
 const config = {
   version: "0.0.0-test",
@@ -31,14 +32,14 @@ class Reading extends Start {
  * @returns Once the directory remembers it.
  */
 async function aDirectoryRemembering(cwd: string, port: number): Promise<void> {
-  await LocalRuntime.write(cwd, {
+  await LocalRuntime.write(Folder.of(cwd), {
     schema_version: 1,
     backend: "docker",
     container_name: LocalRuntime.containerName(cwd),
     container_id: "container-test-id",
     image: "ghcr.io/zitadel/nextgen:test",
     port,
-    server_url: `http://localhost:${port}`,
+    server_url: `http://127.0.0.1:${port}`,
     data_dir: LocalRuntime.paths(cwd).dataDir,
     created_at: "2026-06-09T00:00:00.000Z",
     cli_version: "0.0.0-test",
@@ -49,7 +50,7 @@ describe("the port a directory remembers", () => {
   it("is where the server is, when no port is asked for", async ({ dir: cwd }) => {
     await aDirectoryRemembering(cwd, 3000);
 
-    await expect(new Reading([], config).sourceFor(cwd)).resolves.toBe("http://localhost:3000");
+    await expect(new Reading([], config).sourceFor(cwd)).resolves.toBe("http://127.0.0.1:3000");
   });
 
   it("is nothing where it is no port a server can listen on, so the default stands", async ({
@@ -57,7 +58,7 @@ describe("the port a directory remembers", () => {
   }) => {
     await aDirectoryRemembering(cwd, 99_999);
 
-    await expect(new Reading([], config).sourceFor(cwd)).resolves.toBe("http://localhost:8080");
+    await expect(new Reading([], config).sourceFor(cwd)).resolves.toBe("http://127.0.0.1:8080");
   });
 });
 

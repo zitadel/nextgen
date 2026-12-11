@@ -41,6 +41,7 @@ import {
   GetSchemaResponse,
   GetSessionParams,
   GetSessionResponse,
+  GetDelegationResponse,
   GetTeamResponse,
   GetUserParams,
   GetUserResponse,
@@ -53,6 +54,8 @@ import {
   UpdateProjectBody,
   UpdateUserBody,
   PublishPolicyBody,
+  QueryDelegationsBody,
+  QueryDelegationsResponse,
   QueryGrantsBody,
   QueryGrantsResponse,
   QueryApplicationsBody,
@@ -88,6 +91,8 @@ import {
 } from "@/cli/core/crud";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Tabulate } from "@/cli/core/tabulatable";
+import { OnAProject } from "@/cli/commands/on-a-project";
+import type { EnvironmentCommand } from "@/cli/core";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
@@ -700,6 +705,57 @@ export const RESOURCES = {
     },
   }),
 
+  delegation: resource({
+    group: CommandGroups.usersAndAccess,
+    groupOrder: 5,
+    singular: "delegation",
+    idField: "id",
+    columns: ["id", "user_id", "client_id", "active", "expires_at"],
+    heading: "id",
+    detail: [
+      "project_id",
+      "type",
+      "user_id",
+      "client_id",
+      "grantor",
+      "idp_id",
+      "issuer",
+      "scopes",
+      "created_at",
+      "expires_at",
+      "revoked_at",
+      "revoked_reason",
+    ],
+    list: list({
+      body: QueryDelegationsBody,
+      item: QueryDelegationsResponse.shape.delegations.element,
+      filters: [
+        { field: "user_id", operations: ["equals"] },
+        { field: "client_id", operations: ["equals"] },
+        { field: "idp_id", operations: ["equals"] },
+        { field: "issuer", operations: ["equals"] },
+        { field: "active", operations: ["equals"] },
+      ],
+      call: ({ client, projectId }, body) => {
+        return client.queryDelegations(body, { project_id: projectId });
+      },
+      items: pagedFunctions.queryDelegations.items,
+      next: pagedFunctions.queryDelegations.next,
+    }),
+    get: get({
+      call: ({ client, projectId }, id) => {
+        return client.getDelegation(id, { project_id: projectId });
+      },
+      response: GetDelegationResponse,
+    }),
+    delete: {
+      verb: "revoke",
+      call: async ({ client, projectId }, id) => {
+        await client.revokeDelegation(id, { project_id: projectId });
+      },
+    },
+  }),
+
   event: resource({
     group: CommandGroups.apiAndEvents,
     groupOrder: 1,
@@ -1241,9 +1297,11 @@ export const RESOURCE_COMMANDS = buildResourceCommands<Platform>(
       };
     },
   },
-  // Every generated command connects to a server and reports on its own run.
+  // Every generated command connects to a server, acts on the project
+  // `--project` names or the folder's, and reports on its own run.
   (Base) => {
-    return Telemetered(ServerCommand(Base));
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(OnAProject(ServerCommand(Base as typeof Base & typeof EnvironmentCommand)));
   },
 );
 

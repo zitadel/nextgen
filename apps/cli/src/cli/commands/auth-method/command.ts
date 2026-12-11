@@ -34,6 +34,7 @@ import { Promptable } from "@/cli/core/promptable";
 import { ChangeCommand } from "@/cli/commands/bases";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import type { Folder } from "@/lib/folder";
 
 /**
  * What every `auth-method` command reads before changing anything.
@@ -93,8 +94,8 @@ const EXTERNAL_SCHEMA_REFUSAL = {
 const NO_SCHEMA_REFUSAL = {
   code: "E_NOT_FOUND",
   message: "This project has no user schema under .zitadel/schemas",
-  hint: "Set the project up first.",
-  next: [{ id: "setup" }],
+  hint: "Create the project first.",
+  next: [{ id: "project:create", flags: { origin: "<url>" } }],
 } as const satisfies Refusal;
 
 /**
@@ -169,10 +170,10 @@ const AMBIGUOUS_SCHEMA_REFUSAL = {
  * @throws {@link BrokenFilesError} Naming every file the contract rules refuse.
  */
 export async function readSchemaTarget(input: {
-  cwd: string;
+  folder: Folder;
   schema: string | undefined;
 }): Promise<SchemaTarget> {
-  const store = new DiskStore(input.cwd);
+  const store = new DiskStore(input.folder.rootDir);
   const loaded = await ZitadelConfig.loadUnchecked(store);
   try {
     loaded.schemas.resolve(input.schema);
@@ -206,11 +207,11 @@ export async function readSchemaTarget(input: {
       url: String(schema.body.url),
     });
   }
-  const published = await publishedIds(input.cwd, [schema.path]);
+  const published = await publishedIds(input.folder, [schema.path]);
   const config = loaded.withOptions({ published }).refuseBroken(store);
   const schemaFlag = config.schemas.nameUniquely(schema);
   return {
-    cwd: input.cwd,
+    cwd: input.folder.rootDir,
     config,
     store,
     schema,
@@ -490,7 +491,7 @@ export abstract class AuthMethodCommand extends Telemetered(Promptable(ChangeCom
    */
   protected loadSchemaTarget(flags: SchemaFlags): Promise<SchemaTarget> {
     return readSchemaTarget({
-      cwd: this.cwd,
+      folder: this.folder,
       schema: flags.schema,
     });
   }
