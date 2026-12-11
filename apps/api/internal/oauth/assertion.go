@@ -334,7 +334,7 @@ func assertionGrantError(err error) error {
 	case errors.Is(err, service.ErrAssertionExpired):
 		return oidc.ErrInvalidGrant().WithDescription("the assertion expired").WithParent(err)
 	case errors.Is(err, domain.ErrUserNotFound()):
-		return oidc.ErrAccessDenied().WithDescription("no active member of the issuer's team matches the assertion").WithParent(err)
+		return oidc.ErrAccessDenied().WithDescription("the assertion's email is not at one of the connection's domains, or no active platform user has it").WithParent(err)
 	}
 	return unavailableOr(err)
 }
