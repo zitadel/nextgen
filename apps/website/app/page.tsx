@@ -29,7 +29,7 @@ import { TrustMap } from "./trust-map";
 // The hero names the outcome: your agent does the auth work, you keep the
 // say. The asks themselves play in the session beside it (session.ts).
 const LINE =
-  "Ask the agent you already use to add sign-in, connect a customer's Okta or let your users' agents into your API. It tells you who allowed what, and anything risky waits for a person.";
+  "Ask the agent you already use. It adds your login, hooks up a customer's Okta and opens your API to your users' agents, and nothing risky goes live until a person says yes.";
 
 // The front page's display titles in the brand's one highlight: white at
 // the top, orange at the foot, end to end.
@@ -48,7 +48,7 @@ const CLIENTS = ["Claude", "ChatGPT", "VS Code"] as const;
 const FOR_AGENTS: readonly { name: string; line: string; href: string }[] = [
   {
     name: "MCP server",
-    line: "Connect it, and your agent sets up and runs everything on this page, with skills for each task.",
+    line: "Connect it and your agent can do everything on this page, with a skill for each job.",
     href: links.connectAgent,
   },
   {
@@ -63,7 +63,7 @@ const FOR_AGENTS: readonly { name: string; line: string; href: string }[] = [
   },
   {
     name: "pricing.md",
-    line: "What is free and what is paid, in words your agent can quote.",
+    line: "What's free and what's paid, in words your agent can quote.",
     href: links.pricingMd,
   },
 ];
@@ -249,8 +249,8 @@ export default function Home() {
 
         <Part
           id="asks"
-          title="Five jobs, one ask each."
-          line="Type them to the agent you already use. Each picture is the moment it worked."
+          title="Say what you need. Your agent does the rest."
+          line="Here's what people ask for, and what they see once it's done."
           wide
           divider={<Divider number="01" tag="Ask your agent" shape="sphere" />}
         >
@@ -259,8 +259,8 @@ export default function Home() {
 
         <Part
           id="in-control"
-          title="A person steps in only where it matters."
-          line="Your agent does the work. People approve what is risky, take back what they allowed and undo the last change, each on the record."
+          title="Your agent does the work. People make the calls."
+          line="Risky changes wait for a yes, anything you allowed can be taken back, and it's all on the record."
           wide
           divider={<Divider number="02" tag="You stay in control" shape="blade" />}
         >
@@ -269,8 +269,8 @@ export default function Home() {
 
         <Part
           id="what-zitadel-does"
-          title="Your users, your customers and their agents, in one project."
-          line="Your customers' Okta or Entra ID connect to it, your apps and agents sign in through it, and your agent runs it over MCP."
+          title="Everyone who signs in to your product. Agents too."
+          line="Customers bring their own Okta or Entra ID, your apps sign people in through one project, and your agent keeps it all running over MCP."
           wide
           divider={<Divider number="03" tag="What Zitadel does" shape="slats" />}
         >
@@ -296,7 +296,7 @@ export default function Home() {
         <Part
           id="for-your-agent"
           title="You read this page. Your agent reads these."
-          line="Everything Zitadel does, how to do it and what it costs, written for your agent."
+          line="The same story with every detail your agent needs: what Zitadel does, how to use it and what it costs."
           wide
           divider={<Divider number="05" tag="For your agent" shape="sphere" />}
         >
@@ -325,10 +325,10 @@ export default function Home() {
               style={TITLE_COLORS}
               className="text-balance text-center text-3xl leading-tight md:text-5xl"
             >
-              {/* Balanced, "one ask" never split, so no line starts on a
+              {/* Balanced, "your agent" never split, so no line starts on a
                   stray word or ends on one. */}
               <span className="display-title">
-                <Unbroken text={"Start with one ask."} />
+                <Unbroken text={"Go ahead, ask your agent."} />
               </span>
             </h2>
             {/* What Zitadel Next is, the message house's sentence, the one

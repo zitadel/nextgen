@@ -43,7 +43,7 @@ export const SESSION: readonly SessionBeat[] = [
       { name: "skill zitadel-nextjs", note: "the login added to app/sign-in" },
     ],
     result:
-      "Sign-in works on localhost:3000, passkeys first. Claim the project when you want it in your account.",
+      "Done. Sign-in is live on localhost:3000, passkeys first. Claim the project whenever you want it in your account.",
     done: { title: "Welcome, Dana", note: "Signed in with a passkey, no password" },
   },
   {
@@ -55,8 +55,8 @@ export const SESSION: readonly SessionBeat[] = [
       { name: "edit mcp/server.ts", note: "every tool call checks its token", by: "repo" },
     ],
     result:
-      "Your users' agents can sign in to Shop's MCP server now. Each user sees what an agent asks for and allows it.",
-    done: { title: "Dana allowed Claude", note: "Her Shop orders: see and refund" },
+      "Done. Your users can connect their agents to Shop's MCP server, and each one sees what it asks for before saying yes.",
+    done: { title: "Dana said yes to Claude", note: "It can see and refund her orders" },
   },
   {
     label: "Who allowed it",
@@ -66,8 +66,8 @@ export const SESSION: readonly SessionBeat[] = [
       { name: "getDelegation", note: "Dana → support agent, refunds, since 2 Dec" },
     ],
     result:
-      "Dana let the support agent handle refunds on 2 Dec. $900 is over Shop's $500 limit, so it asked a person, and Priya approved it with a passkey at 02:14. I can revoke Dana's delegation if it looks wrong.",
-    done: { title: "Every step was allowed", note: "Dana allowed it. Priya approved it." },
+      "Dana let the support agent handle refunds on 2 Dec. $900 is over Shop's $500 limit, so it stopped and asked, and Priya approved it with a passkey at 02:14. Want me to revoke it?",
+    done: { title: "All above board", note: "Dana allowed it, Priya approved it" },
   },
   {
     label: "Connect Okta",
@@ -78,7 +78,7 @@ export const SESSION: readonly SessionBeat[] = [
       { name: "approved", note: "with a passkey, on Zitadel's page", by: "you" },
     ],
     result: "People with an @acme.com address see Continue with Acme now. Nobody else does.",
-    done: { title: "Signed in as sam@acme.com", note: "Team Acme, with Acme's Okta" },
+    done: { title: "Sam's in", note: "Signed in with Acme's Okta" },
   },
   {
     label: "Add apps",
@@ -88,7 +88,10 @@ export const SESSION: readonly SessionBeat[] = [
       { name: "queryApplications", note: "4 applications trust Shop's project" },
     ],
     result:
-      "The partner portal signs people in through Shop. The support agent acts for a user only when that user allowed it.",
-    done: { title: "Signed in with Shop", note: "One account for Shop and its partner portal" },
+      "The partner portal now signs people in with their Shop account. The support agent only acts for someone who said yes.",
+    done: {
+      title: "Same account, new app",
+      note: "Dana's in the partner portal with her Shop login",
+    },
   },
 ];

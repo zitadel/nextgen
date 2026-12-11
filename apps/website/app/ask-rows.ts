@@ -22,7 +22,7 @@ const ROWS: readonly Ask[] = [
   {
     id: "sign-in",
     title: "Add sign-in",
-    line: "Your agent adds the login to your app, in your brand, with passkeys first.",
+    line: "It drops a login into your app that looks like yours, with passkeys first.",
     keywords: [
       "Embedded login",
       "Passkeys",
@@ -41,7 +41,7 @@ const ROWS: readonly Ask[] = [
   {
     id: "consent",
     title: "Let your users' agents in",
-    line: "Your users connect Claude or ChatGPT to your API and MCP server, each with their own consent.",
+    line: "Your users plug Claude or ChatGPT into your API and MCP server, and each of them decides what it may do.",
     keywords: [
       "MCP authorization",
       "OAuth 2.1",
@@ -57,7 +57,7 @@ const ROWS: readonly Ask[] = [
   {
     id: "who-allowed",
     title: "Find out who allowed what",
-    line: "Who let it, what was it allowed, did it stay inside the limit? Ask in your chat, and a card shows every step.",
+    line: "Something looks off? Ask in your chat, and a card shows every person and rule that let it happen.",
     keywords: ["Events", "MCP Apps", "Decisions", "FGA", "AuthZ checks"],
     label:
       "A chat: who allowed the support agent's $900 refund for Dana. Dana allowed refunds, the $500 limit asked a person, Priya approved it with a passkey.",
@@ -65,7 +65,7 @@ const ROWS: readonly Ask[] = [
   {
     id: "customer-sso",
     title: "Connect a customer's SSO",
-    line: "Acme's people sign in with Acme's Okta, and their agents reach Shop without signing in again.",
+    line: "Acme wants Okta. Their people sign in with it, and their agents get into Shop without another login.",
     keywords: [
       "Enterprise SSO",
       "OIDC",
@@ -81,7 +81,7 @@ const ROWS: readonly Ask[] = [
   {
     id: "portal",
     title: "Add your other apps and agents",
-    line: "Your other apps share your users' accounts, and an agent acts for a person only when that person allowed it.",
+    line: "One account for all your apps. The support agent only acts for people who said yes.",
     keywords: ["OAuth server", "OAuth 2.1", "PKCE", "Agent identity", "Delegation"],
     label:
       "The partner portal, signed in with Shop as Dana; the support agent acts for Dana, for refunds only.",

@@ -11,13 +11,13 @@
 export type PricePoint = { term: string; line: string; planned?: boolean };
 
 export const PRICING_TITLE =
-  "Sign-in and enterprise SSO are free. You pay for guardrails and receipts.";
+  "Sign-in and enterprise SSO are on us. You pay for guardrails and receipts.";
 
 export const PRICING_LINE =
-  "The server is open source. Signing in your users, your customers and their agents costs nothing, in our cloud or on your own servers, and basic safety is free too. You pay for more control as you hand agents more to do.";
+  "It's open source, in our cloud or on your own servers. Basic safety is free too, because nobody should ship an unsafe integration to save money. You pay as you hand agents more to do.";
 
 /** The free plan's promise, on a line of its own under the free parts. */
-export const PRICING_PROMISE = "No price per user, and none per SSO connection.";
+export const PRICING_PROMISE = "No per-user pricing. No SSO tax.";
 
 export const FREE: readonly PricePoint[] = [
   {
@@ -34,7 +34,7 @@ export const FREE: readonly PricePoint[] = [
   },
   {
     term: "Decisions",
-    line: "Allowed, denied or ask a person, with one approver.",
+    line: "Yes, no or ask a person first, with one approver.",
   },
   {
     term: "Events",
@@ -45,11 +45,11 @@ export const FREE: readonly PricePoint[] = [
 export const PAID: readonly PricePoint[] = [
   {
     term: "Guardrails",
-    line: "Limits on what an agent does alone, such as asking a person before any refund over $500, and more than one approver.",
+    line: "Limits on what an agent may do alone, like asking first before any refund over $500, and more than one approver.",
   },
   {
     term: "Receipts",
-    line: "Who could do what at any point in time, what was decided and why. Ask what an agent could do three months ago, and your audit gets an answer.",
+    line: "Who could do what, when, and why it was allowed. When your auditor asks what an agent could do three months ago, you'll have the answer.",
     planned: true,
   },
   {
@@ -59,7 +59,7 @@ export const PAID: readonly PricePoint[] = [
   },
   {
     term: "Support",
-    line: "Support from the people who build Zitadel.",
+    line: "Help from the people who build Zitadel.",
     planned: true,
   },
 ];
@@ -67,7 +67,7 @@ export const PAID: readonly PricePoint[] = [
 // The same line holds for self-hosting (the paper): the paid parts need a
 // license on your own servers too.
 export const PRICING_NOTE =
-  "Paid parts need a license on your own servers too. Prices are not published yet: talk to us.";
+  "Paid parts need a license on your own servers too. We haven't published prices yet, so talk to us.";
 
 // When the parts above were last checked against the plan, for pricing.md.
 export const PRICING_AS_OF = "December 2026";

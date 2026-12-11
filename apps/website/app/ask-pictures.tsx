@@ -176,7 +176,7 @@ export function SignInPicture() {
 }
 
 export const SIGN_IN_DONE = (
-  <DoneCard large title="Passkey saved" note="Dana signs in without a password" />
+  <DoneCard large title="Passkey saved" note="No password for Dana to forget" />
 );
 
 /** Ask 2: Dana allowed Claude into her Shop account, in Shop's own sign-in. */
@@ -331,7 +331,7 @@ export function CustomerSsoPicture() {
 }
 
 export const WHO_ALLOWED_DONE = (
-  <DoneCard large title="Every step was allowed" note="Nobody went around the limit" />
+  <DoneCard large title="All above board" note="Nobody went around the $500 limit" />
 );
 
 export const CUSTOMER_SSO_DONE = (

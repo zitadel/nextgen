@@ -25,8 +25,8 @@ type Receipt = {
 const RECEIPTS: readonly Receipt[] = [
   {
     at: "2 Dec 09:12",
-    title: "Shop's project is in your account",
-    line: "Your agent made it before you had an account. You took it over with one link and a passkey.",
+    title: "Shop's project is yours",
+    line: "Your agent set it up before you even had an account. One link and a passkey, and it's yours.",
     did: "Claimed",
     who: "you",
     letter: "Y",
@@ -34,8 +34,8 @@ const RECEIPTS: readonly Receipt[] = [
   },
   {
     at: "2 Dec 16:40",
-    title: "The login before the last change is back",
-    line: "One ask, and your agent undid its last change to the login.",
+    title: "The old login is back",
+    line: "Didn't like the change? One ask, and your agent undid it.",
     did: "Undone",
     who: "your agent",
     letter: "›",
@@ -44,7 +44,7 @@ const RECEIPTS: readonly Receipt[] = [
   {
     at: "3 Dec 02:14",
     title: "The $900 refund went out",
-    line: "Over Shop's $500 limit, it waited for a person. Priya approved it with a passkey.",
+    line: "It was over Shop's $500 limit, so it waited until Priya said yes with a passkey.",
     did: "Approved",
     who: "Priya",
     letter: "P",
@@ -52,8 +52,8 @@ const RECEIPTS: readonly Receipt[] = [
   },
   {
     at: "3 Dec 08:05",
-    title: "The support agent no longer acts for Dana",
-    line: "Dana took it back in her Shop account. The agent's next call is refused.",
+    title: "The support agent can't act for Dana anymore",
+    line: "Dana took it back in her Shop account, and the agent's very next call was refused.",
     did: "Revoked",
     who: "Dana",
     letter: "D",
