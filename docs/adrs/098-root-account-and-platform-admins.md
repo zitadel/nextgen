@@ -25,7 +25,7 @@
 Three facts on main (f54bf368) shape this decision.
 
 **Root and operator are one account.** A deployment's bootstrap document
-imports one user, `user_platformadmin`, with a password and the team
+imports a user, `user_platformadmin`, with a password and the team
 `team_platformadmin` ([runbook §2](../runbooks/cloud.md)). The cloud launcher
 names that user the only operator (`NEXTGEN_PLATFORM_OPERATORS` defaults to
 it), and the seed reconciles the list (`internal/bootstrap/platform/operators.go`).
@@ -67,11 +67,11 @@ The owner decided on 2026-12-11:
 |---|---|---|
 | Purpose | Bootstrap and break-glass recovery | Running the deployment day to day |
 | How many | One per database | Any number |
-| Granted by | Deployment configuration: the user the bootstrap import created | The API, by an operator or the root account |
+| Granted by | Deployment configuration: a user the bootstrap import created | The API, by an operator or the root account |
 | Removed by | Configuration (§4) | The API |
-| Reaches projects | No | Every project as `admin` (ADR 075 §1, unchanged) |
+| Reaches projects | Never, and never becomes an operator | Every project as `admin` (ADR 075 §1, unchanged) |
 | Manages operators | Yes | Yes |
-| Signs in through a connection | Never | As its connections' settings allow (§6) |
+| Signs in | Its own password or passkey only; never through a connection or recovery flow | As the platform project's sign-in and its connections' settings allow (§5) |
 
 "Platform admin" is the product word for `platform.operator`. The relation,
 its closure to `project.admin` and the resolver's operator path are
@@ -79,22 +79,27 @@ unchanged.
 
 ### 2. The root account
 
-- **Configuration names it.** `platform.root_user_id` is the id of the user
+- **Configuration names it.** `platform.root_user_id` is the id of a user
   the bootstrap import created in the platform project; the cloud launcher
-  sets it from the bootstrap document's `header.id`. Start-up fails when the
-  configured id is not a user of the platform project. Resource ids are
-  dialect-minted (ADR 047), so nobody can register a configured id first.
+  sets it from the bootstrap document's `header.id`. The seed checks it after
+  the import, and the server checks it again when it starts serving (a server
+  started with `--seed=false` still checks): a configured id that is not a
+  user of the platform project, or that the API created, fails start-up.
+  `createUser` takes no caller-chosen id (ADR 047), so the API cannot create
+  a configured id first.
 - **It is not a catalog relation.** Nothing stores a root row, and nothing
   can write one. Handlers ask "is the caller the root account" by comparing
   the principal with the configured id. The operator SQL, the oracle and the
   list predicate in all three dialects stay as they are.
 - **It manages operators and nothing else.** It may call the operator
-  operations of §3. It has no project reach. To act on a project, it grants
-  itself operator, which is an ordinary event and shows in the operator
-  list.
+  operations of §3. It is never an operator and has no project reach: root
+  actions name no person, so a root with project reach would be an anonymous
+  admin of every project on a shared login. Break-glass means the root
+  account makes a named person an operator.
 - **It holds nothing.** No team (the bootstrap document carries no
   `team_id`; `team_platformadmin` goes), no grants, no personal access
-  tokens, no OAuth consents, no connection links.
+  tokens, no connection links, and no OAuth token of any kind with it as
+  subject, first-party clients included.
 - **Nothing in the API may change it except itself.** The root account sets
   its own password and enrols its own passkeys. Every other caller, operators
   included, is refused with `user.root_protected` at each of these
@@ -102,11 +107,20 @@ unchanged.
   - the cover check (writes to another user's attributes, identifiers and
     credentials);
   - `deleteUser`, deactivation and every status change;
-  - password reset, recovery and email-code flows started for the account;
-  - personal access token creation for it (ADR 095);
-  - OAuth consent and token exchange naming it as the subject;
+  - personal access tokens and OAuth tokens for it (ADR 095, ADR 082);
   - invitations, team memberships, grants and operator grants naming it;
-  - the SSO link resolver, and every connection's match, link and JIT (§6).
+  - the SSO link resolver, and every connection's match, link and JIT (§5).
+- **It signs in only by its own credentials.** A session for the root
+  account is created only after its own password or passkey was checked in
+  that session, whatever the project's flows, policies or identity providers
+  say. Operators write the platform project's sign-in configuration, and
+  nothing checks what a new flow or provider signs someone in as
+  (`requirePlatformOperatorForSignIn`), so this check sits where the session
+  is created, not in that configuration.
+- **It has no recovery path but configuration.** No password reset, recovery
+  or email-code flow starts for it, from any caller or none: those flows
+  begin unauthenticated, and whoever reads its mailbox would become root.
+  `seed --reset-root` (§4) is the only reset.
 - **Its use is loud.** Every root sign-in, failed or not, is an event in the
   platform project. Once a passkey is enrolled, the root account signs in
   with it.
@@ -126,13 +140,21 @@ unchanged.
   break-glass login into routine use.
 - **Users only**, active, homed in the platform project. Never the root
   account, never a team, a secret or a client (ADR 075 §2 stands).
+- **Never a stand-in.** Where no root account is configured, the platform
+  project's admins stand in for an operator elsewhere (ADR 094 §7), but never
+  for these operations: that role comes from role assignments, invitations
+  and team grants, and none of them may mint a global admin.
 - **Own session only.** ADR 094 §5 gains a fourth credential class: the
-  person's own first-party session, with a recent sign-in. The operator
-  writes take it and nothing else: no consent token, token exchange, `id_jag`
-  token, personal access token or CLI login token at first.
+  person's own first-party session, signed in within the last 15 minutes
+  (ADR 097's step-up replaces that once it ships). No consent token, token
+  exchange, `id_jag` token, personal access token or CLI login token. The
+  class covers the operator writes and every operation that leads to them in
+  one hop: credential and identifier writes to another platform-project
+  user, and writes to the platform project's sign-in configuration
+  (identity providers, flows, policies, schemas). Otherwise a leaked
+  operator token sets another operator's password and signs in as them.
   `platform.write` is never issued to those tokens, and `platform.read` is
-  left out of the scopes an assertion gets. When ADR 097's step-up ships,
-  "recent sign-in" becomes its requirement.
+  left out of the scopes an assertion gets.
 - **Events.** A grant is `authz.granted` and a removal `authz.revoked` in the
   platform project, with the acting person as grantor (`grantor_type user`)
   and `authorization.path` `platform_operator` or the new `platform_root`.
@@ -152,59 +174,82 @@ unchanged.
 
 - `platform.operators` (`NEXTGEN_PLATFORM_OPERATORS`), its validation, the
   seed's reconcile, the launcher's default and `WithPlatformOperatorsNamed`
-  are removed. Pre-1.x: existing rows granted by `config` are revoked when the
-  cloud is reset.
+  are removed. Pre-1.x: existing rows granted by `config`, the root account's
+  own included, are revoked when the cloud is reset.
 - `platform.root_user_id` is the only authority configuration grants.
 - **Recovering the root account** is a seed step: `seed --reset-root`
-  re-applies the bootstrap document's password to the existing root account,
-  ends its sessions and emits `user.root_reset`. Naming a different root id
-  deactivates the previous root account in the same step.
+  re-applies the bootstrap document's password to the configured root
+  account, removes its passkeys, ends its sessions and emits
+  `user.root_reset`. Moving root to a new id takes the old id as an argument
+  (`--previous-root <id>`), since nothing stores which user was root, and
+  deactivates it in the same step.
+- **What a reset cannot undo:** an operator can lock the root account out by
+  a sign-in policy (ADR 097). The session check of §2 ignores flows and
+  providers, not requirements; a reset clears the account, and the runbook
+  says how to check the platform project's policies afterwards.
 - **A deployment with a platform project and no root account** (self-hosted
   `zitadel start` without a bootstrap document) has no operators, as today.
   There the platform project's admins stand in where an operator is asked
-  for (ADR 094 §7). `operatorNamed()` becomes "a root account is
-  configured", never "an operator row is live".
+  for (ADR 094 §7), except §3's operations. `operatorNamed()` becomes "a root
+  account is configured", never "an operator row is live".
 
 ### 5. What a connection may grant
 
 A connection is a trust policy. It grants nothing unless a setting says so,
 every setting is off by default, and every change of a setting is a revision
-of the connection and an event. These settings apply to every connection that
-signs a person in or acts for one, starting with `id_jag`.
+of the connection and an event. These settings apply to every connection
+that signs a person in or acts for one, starting with `id_jag`. Sign-in
+connections already have `provisioning.creation`, on unless disabled
+(`internal/idp/connection.go`); its default flips to off, and the settings
+below reuse its names where they overlap.
 
 | Setting | Values (default first) | Effect |
 |---|---|---|
-| `create_users` | `false`, `true` | JIT: when no user holds the asserted email or the connection's link, create a platform user with that email, linked to the issuer and the asserted `sub`. |
+| `provisioning.creation` | `disabled`, `enabled` | JIT: when no user in any status holds the asserted email or the connection's link, create a self-owned platform user (ADR 024) with that email, linked to the connection. Capped per connection per day; reaching the cap is an event. |
 | `link_existing` | `none`, `by_email` | `by_email` links an existing user whose email matches. It waits for a verified-email state on users, which main does not have; until then only `none` is offered. |
-| `inactive_users` | `refuse`, `reactivate_linked` | When the matched or linked user is deactivated: refuse, or reactivate a user already linked to this issuer and `sub`. Never a second user beside the deactivated one. |
+| `inactive_users` | `refuse` | A deactivated matched or linked user is refused, never replaced by a second user. Reactivation through a connection waits until a connection can deactivate (deprovisioning), and then reactivates only what that connection deactivated. |
 | `operator_reach` | `false`, `true` | Whether a token the connection issues reaches the operator path. Off: the token is the user's, without `PlatformProjectID`, so it reaches only what the user holds on each project. |
 | `mappings` | none | §6. |
 
+- **A link is (issuer, `sub`).** A revision that changes the issuer drops the
+  connection's links, so a new issuer inherits no account.
+- **A person may link themselves.** A signed-in platform user links their own
+  account to the connection's issuer and `sub` by completing one assertion
+  round trip; an event records it. That is how existing staff become linked
+  before verified email exists.
+- **The connection's domains are reserved.** Platform sign-up and
+  self-service email changes refuse an address at an `id_jag` connection's
+  domains, so an outsider cannot take a staff email first.
 - **The root account is never matched, linked or created** by a connection,
   whatever its email.
 - **Linked users match by link first.** Once linked, a user is found by the
-  issuer and `sub`; the email is no longer the key.
+  link; the email is no longer the key.
 - **Today's email match stays** for users who are not linked: read-only, as
   that user, and no mapped roles.
 
 ### 6. Mappings
 
-- **A mapping rule** matches on what the assertion carries: the connection
-  itself (its issuer is the Claude organization; `aud_tenant` is only the
-  connection's own id), the email's domain, or an exact email. Group rules
-  wait until the issuer sends groups.
-- **A rule grants a team membership.** Never a role on the platform project,
-  never the operator role, never the root account's team (it has none).
-  Project roles reach the person through the team's grants. A rule count per
-  connection is capped.
-- **Only linked users are mapped:** users the connection created, or linked
-  under `link_existing`.
-- **Mapped memberships expire.** Each carries an expiry that every assertion
-  renews, so a person removed from the issuer's organization loses mapped
-  access without a sync. A rule removed or changed removes the memberships
-  only it granted. Memberships made by anyone else are never touched.
-- **Events:** a user created by JIT, a rule changed, a mapped membership
-  added, renewed or removed, each naming the connection.
+- **A mapping rule** matches on what the assertion carries: the email's
+  domain or an exact email, within the connection (its issuer is the Claude
+  organization; `aud_tenant` is only the connection's own id). Every rule
+  names a domain or an email. Group rules wait until the issuer sends groups.
+- **A rule grants plain membership of a team**, never a team's managing
+  role. Never a role on the platform project, never the operator role. Both
+  ends are checked: a rule may not target a team that holds a role on the
+  platform project, and a grant on the platform project to a team that a
+  rule targets is refused. A rule count per connection is capped.
+- **Only linked users are mapped:** users the connection created, linked
+  themselves, or linked under `link_existing`.
+- **Mapped memberships expire.** Team memberships gain `expires_at` and a
+  grantor (today only assignments have an expiry); membership expansion
+  honours the expiry in all three dialects and the oracle. A mapped
+  membership lasts 30 days, and an assertion past half that renews it
+  without an event. A person removed from the issuer's organization loses
+  mapped access within 30 days without a sync. A rule removed or changed
+  removes the memberships only it granted. Memberships made by anyone else
+  are never touched.
+- **Events:** a user created by JIT, a self-link, a rule changed, a mapped
+  membership added or removed, each naming the connection.
 
 ### 7. Writes from Claude
 
@@ -214,27 +259,35 @@ Tokens from an `id_jag` assertion stay read-only until approvals ship
 ## Order of work
 
 Each step leaves the system no less safe on its own, so the guards land
-before the powers they bound.
+before the powers they bound. Reviewed by Fable on 2026-12-11.
 
-1. **Protect the root account.** `platform.root_user_id`; the chokepoints of
-   §2 with their contract test; connections never match it; the bootstrap
-   document drops its team. The root account stays an operator for now.
-2. **Connections grant nothing by default.** `operator_reach` on the
-   connection, off; `platform.read` out of assertion scopes. Turning it on for
-   Zitadel's own Claude connection is how its operators see every project
-   through Claude.
+1. **Connections grant nothing by default.** `operator_reach` on the
+   connection, off; `platform.read` out of assertion scopes. The smallest
+   change, and it closes the only exposure live today. A revision revokes
+   the connection's delegations, so flipping the switch ends live tokens.
+   Turning it on for Zitadel's own Claude connection is how its operators
+   see every project through Claude.
+2. **Protect the root account.** `platform.root_user_id` and its checks; the
+   chokepoints of §2 with their contract test; the root session check; no
+   recovery flow for root; root sign-in events; `seed --reset-root`; the
+   bootstrap document drops its team; connections never match root. Root
+   keeps its `config` operator row and `operatorNamed()` is unchanged until
+   step 4.
 3. **Operators through the API.** `getPlatform`, the operator list and
-   writes, the own-session credential class, `platform_root` in the events
-   enum; then remove `platform.operators` and its reconcile, and revoke the
-   root account's own operator row (reset). Console page and CLI
-   commands follow in the same step.
-4. **Root recovery and loudness.** `seed --reset-root`, root sign-in events,
-   passkey sign-in for the root account.
-5. **JIT and links.** `create_users`, `inactive_users`, match by link.
-6. **Mappings.** Rules, team targets, expiring memberships, events.
+   writes, the own-session class with the one-hop operations, `platform_root`
+   in the events enum, the Console page and CLI commands.
+4. **Configuration stops granting operators.** Once step 3 is usable: remove
+   `platform.operators` and its reconcile, switch `operatorNamed()`, revoke
+   the `config` rows (reset).
+5. **JIT and links.** `provisioning.creation` off by default with its cap,
+   `inactive_users`, links as (issuer, `sub`), self-link, domain
+   reservation.
+6. **Mappings.** Membership expiry and grantor columns first, then rules,
+   the team checks at both ends, and their events.
 7. **Later.** `link_existing: by_email` once users have a verified-email
-   state; group rules once the issuer sends groups; writes from Claude with
-   approvals; step-up from ADR 097 for the own-session class.
+   state; group rules once the issuer sends groups; reactivation with
+   deprovisioning; writes from Claude with approvals; passkey-only root
+   sign-in; ADR 097's step-up for the own-session class.
 
 ## Consequences
 
@@ -256,6 +309,15 @@ before the powers they bound.
 - The chokepoint list must grow with every new way to change a user; the
   contract test is what keeps it honest.
 - Removing an operator does not undo what they did.
+- With `operator_reach` on, whoever holds the issuer's signing keys, or
+  administers its organization, reads every customer project's users through
+  a matched operator. The switch's event is in the platform project only;
+  customers see operator reads no more than they do today (ADR 075 §5).
+- A JIT account outlives the person's membership of the issuer's
+  organization: mapped memberships expire, but the account, its own
+  credentials and what others granted it stay until someone deactivates it.
+- An operator can lock the root account out by sign-in policy; recovery then
+  needs the policy fixed by another operator or through the database.
 
 ## Rejected alternatives
 
@@ -269,11 +331,11 @@ global admin.
 
 The current state. Granting needs a redeploy, and the event names no person.
 
-### The root account implies operator
+### The root account implies operator, or grants it to itself
 
-Its widest reach would never show in the operator list, the operator path
-would need a root arm in three dialects, and AWS-style advice to keep root out
-of daily work argues the other way.
+Root actions name no person: a root with project reach is an anonymous admin
+of every project on a shared login. An implied arm would also need a root
+branch in the operator SQL of three dialects.
 
 ### Only the root account manages operators
 
