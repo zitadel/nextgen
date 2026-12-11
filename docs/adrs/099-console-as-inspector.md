@@ -31,6 +31,14 @@ console is a second writer. It leaves three needs unmet:
 - A developer who wants to see what a change to the files would do before it
   is live.
 
+Each could ask an agent. ADR 098 says why that is not enough for
+configuration: an answer is not a state, review needs something that holds
+still, and a person cannot ask about what they do not know to ask. The same
+holds for what runs. A list of users or events is the same for everyone who
+opens it, can be linked to in a ticket, and shows the failed sign-in nobody
+thought to ask about. An agent's answer about them is one reading, made for
+one question.
+
 Firebase answers the same split with its Emulator UI: configuration lives in
 files and is deployed by a CLI, and a UI shows what is there.
 
