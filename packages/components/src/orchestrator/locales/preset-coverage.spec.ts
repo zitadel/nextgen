@@ -17,7 +17,7 @@ type PresetFlow = {
 
 /**
  * Every text key a shipped preset flow can produce must resolve in every
- * builtin locale — otherwise a fresh `zitadel setup --preset … --use-case …`
+ * builtin locale — otherwise a fresh `zitadel project create --preset … --use-case …`
  * renders raw keys in the login UI. The register step's fields vary by use
  * case (e.g. `business` adds `companyName`), so the matrix iterates every
  * (use case × preset) pair. Key derivation mirrors the engine

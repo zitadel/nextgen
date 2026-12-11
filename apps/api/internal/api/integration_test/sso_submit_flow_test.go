@@ -46,6 +46,7 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	require.IsType(t, &api.VariablesByKind{}, varsResp, helpers.MustMarshal(t, varsResp))
 	// A deployment freezes the variables, so these need one of their own.
 
+	f.enableSSO(t)
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
 		ProjectID:      f.projectID(),
 		FlowDefinition: ssoLoginFlowDefinition(apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)),

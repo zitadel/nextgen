@@ -6,13 +6,9 @@
  */
 import { ClaimCheck } from "./claim";
 import { ConfigCheck } from "./config";
-import { DependencyCheck } from "./dependency";
 import { DependencyVersionCheck } from "./dependency-version";
-import { EnvExampleCheck } from "./env-example";
-import { FrameworkCheck } from "./framework";
 import { GitignoreCheck } from "./gitignore";
 import { IssuerOriginCheck } from "./issuer-origin";
-import { ManagedFilesCheck } from "./managed-files";
 import { MetaSchemasCheck } from "./meta-schemas";
 import { ProjectMatchCheck } from "./project-match";
 import { SchemaCheck } from "./schema";
@@ -23,13 +19,9 @@ import type { SanityCheck } from "./types";
 export { ClaimCheck } from "./claim";
 export { checkCliVersion } from "./cli-version";
 export { ConfigCheck } from "./config";
-export { DependencyCheck } from "./dependency";
 export { DependencyVersionCheck } from "./dependency-version";
-export { EnvExampleCheck } from "./env-example";
-export { FrameworkCheck } from "./framework";
 export { GitignoreCheck } from "./gitignore";
 export { IssuerOriginCheck } from "./issuer-origin";
-export { ManagedFilesCheck } from "./managed-files";
 export { MetaSchemasCheck } from "./meta-schemas";
 export { ProjectMatchCheck } from "./project-match";
 export { SchemaCheck } from "./schema";
@@ -44,12 +36,8 @@ export const SANITY_CHECKS: ReadonlyArray<SanityCheck> = [
   new SecretCheck(),
   new SecretPermissionsCheck(),
   new GitignoreCheck(),
-  new EnvExampleCheck(),
-  new FrameworkCheck(),
   new SchemaCheck(),
-  new DependencyCheck(),
   new DependencyVersionCheck(),
-  new ManagedFilesCheck(),
   new MetaSchemasCheck(),
   new ProjectMatchCheck(),
   new IssuerOriginCheck(),

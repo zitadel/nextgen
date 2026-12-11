@@ -121,7 +121,7 @@ describe("claim", () => {
     });
 
     describe("--json", () => {
-      it("refuses a directory that was never set up, and suggests setting it up", async () => {
+      it("refuses a directory with no project, and suggests creating one", async () => {
         const app = await anApp();
 
         const result = await app.run(WITHOUT_A_BROWSER);
@@ -133,8 +133,10 @@ describe("claim", () => {
           source: MOCK_SERVER_URL,
           code: "E_VALIDATION",
           message: "ZITADEL_PROJECT_ID is not set for the development environment",
-          hint: `Consulted, in order: --server, process environment, .env.development.local, .env.local, .env.development, .env, .zitadel/secret. Set ZITADEL_PROJECT_ID in .env.development.local or the process environment, or run ${expectedPublicCliCommand("env add development")}.`,
-          next_commands: [expectedPublicCliCommand(`setup --cwd ${app.path}`)],
+          hint: `Consulted, in order: --server, process environment, .env.development.local, .env.local, .env.development, .env, .zitadel/secret. Set ZITADEL_PROJECT_ID in .env.development.local or the process environment, or create the project.`,
+          next_commands: [
+            expectedPublicCliCommand(`project create --origin '<url>' --cwd ${app.path}`),
+          ],
           details: {
             environment: "development",
             variable: "ZITADEL_PROJECT_ID",

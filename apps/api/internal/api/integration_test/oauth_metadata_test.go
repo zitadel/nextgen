@@ -51,6 +51,8 @@ var rfc8414Fields = map[string]bool{
 	"device_authorization_endpoint":                  true,
 	"authorization_response_iss_parameter_supported": true,
 	"client_id_metadata_document_supported":          true,
+	// The identity assertion JWT authorization grant draft's.
+	"authorization_grant_profiles_supported": true,
 }
 
 // forwarded is the header set of a request that reached the server through
@@ -106,7 +108,15 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, backChannel+"/token", doc["token_endpoint"])
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
-	assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+	// The platform issuer also trades an identity assertion (ID-JAG) of an
+	// Cross App Access connection's issuer, for the MCP endpoint.
+	if issuer == helpers.ConsoleOrigin+"/oauth" {
+		assert.Equal(t, []any{"authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"}, doc["grant_types_supported"])
+		assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])
+	} else {
+		assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+		assert.NotContains(t, doc, "authorization_grant_profiles_supported")
+	}
 	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])
 	assert.Contains(t, doc["scopes_supported"], "offline_access", "a client asks for a refresh token only when the document lists the scope")
 	assert.Equal(t, []any{"S256"}, doc["code_challenge_methods_supported"])

@@ -5,8 +5,6 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev --port 3216",
-    "generate": "conformance-fixture generate",
-    "check-generate": "conformance-fixture check",
     "conformance": "playwright test"
   },
   "dependencies": {
@@ -29,7 +27,6 @@
   "conformance": {
     "framework": "next",
     "appPort": 3216,
-    "zitadelPort": 8216,
-    "generatePort": 8316
+    "zitadelPort": 8216
   }
 }

@@ -1,7 +1,5 @@
 import { stripVTControlCharacters as stripAnsi } from "node:util";
 import { aConfigAt } from "@tests/helpers/suggestions";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 
 import { afterEach, describe, expect, vi } from "vitest";
 
@@ -245,79 +243,6 @@ describe("the ending of a run nothing is drawn into", () => {
     );
 
     expect(shown).toBe("value  hello");
-  });
-});
-
-describe("looking for the skills offer", () => {
-  /**
-   * Gives the machine an installed agent, which is a `.claude` directory in its home, and
-   * a config directory that has never been offered the skills.
-   *
-   * @param home - The directory that is the machine's home.
-   * @param config - The directory that is its config directory.
-   */
-  function aMachineNeverOffered(home: string, config: string): void {
-    mkdirSync(join(home, ".claude"));
-    vi.stubEnv("HOME", home);
-    vi.stubEnv("CI", "");
-    vi.stubEnv("NO_SKILLS_PROMPT", "");
-    vi.stubEnv("XDG_CONFIG_HOME", config);
-  }
-
-  /** What a run at a terminal drew, on the machine as it now is. */
-  async function ran(
-    Command: typeof SummarisingCommand,
-    result: CommandResult,
-    flags: Record<string, unknown> = {},
-  ): Promise<string> {
-    const command = new Command([], aConfigAt("0.0.0-test"));
-    const { stdout } = await printing(() => asTerminal(() => command.finish(result, flags)));
-    return stripAnsi(stdout);
-  }
-
-  const DONE: CommandResult = { summary: { title: "Done", sections: [] }, status: "ok", data: "x" };
-
-  it("is done by a command that draws a box, which is the one that carries the offer", async ({
-    dir,
-    other,
-  }) => {
-    aMachineNeverOffered(dir, other);
-
-    expect(await ran(SummarisingCommand, DONE)).toContain("skills add");
-  });
-
-  it("is not done by a normal command, which would pay for a scan it never uses", async ({
-    dir,
-    other,
-  }) => {
-    aMachineNeverOffered(dir, other);
-
-    expect(await ran(AnsweringCommand, DONE)).not.toContain("skills add");
-  });
-
-  it("is not done on a dry run, which must not spend the one offer a machine gets", async ({
-    dir,
-    other,
-  }) => {
-    aMachineNeverOffered(dir, other);
-
-    expect(await ran(SummarisingCommand, DONE, { "dry-run": true })).not.toContain("skills add");
-  });
-
-  it("is not spent by a run that changed nothing, so the next one that does still offers it", async ({
-    dir,
-    other,
-  }) => {
-    aMachineNeverOffered(dir, other);
-
-    await ran(SummarisingCommand, {
-      status: "skipped",
-      reason: "already-initialized",
-      summary: { title: "Nothing was changed", sections: [] },
-    });
-    const next = await ran(SummarisingCommand, DONE);
-
-    expect(next).toContain("skills add");
   });
 });
 

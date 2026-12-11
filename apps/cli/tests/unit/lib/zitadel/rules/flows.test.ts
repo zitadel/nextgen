@@ -624,6 +624,43 @@ describe("FLOW_RULES", () => {
       );
     });
 
+    it.each([
+      { name: "one step", offering: ["identifier"], where: 'step "identifier"' },
+      {
+        name: "two steps",
+        offering: ["identifier", "password"],
+        where: 'steps "identifier", "password"',
+      },
+    ])("reports sso_providers on a schema without sso once, for $name", ({ offering, where }) => {
+      const flow = offering.reduce<JsonObject>((current, step) => {
+        return withStepChanged(current, step, {
+          sso_providers: ["acme"],
+          transitions: {
+            submit: { target: step === "identifier" ? "password" : "done" },
+            sso_authenticated: { target: "done" },
+          },
+        });
+      }, PASSWORD_FLOW);
+      const config = aConfig({
+        schemas: { [SCHEMA_FILE]: PASSWORD_ONLY },
+        flows: { [FLOW_FILE]: flow },
+      });
+
+      const issues = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      });
+
+      expect(issues).toEqual([
+        {
+          severity: "error",
+          rule: "sso/flow-enables-sso",
+          file: FLOW_PATH,
+          steps: offering,
+          message: `${where}: offers sso_providers but "sso" is not an enabled authentication method in ${SCHEMA_PATH}. Enable it there, or remove sso_providers.`,
+        },
+      ]);
+    });
+
     it("finds nothing in a flow that agrees with the schema it pins", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: PASSWORD_ONLY },

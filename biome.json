@@ -109,11 +109,7 @@
       ]
     },
     {
-      "includes": [
-        "**/apps/cli/src/**",
-        "**/apps/cli/tests/**",
-        "!**/apps/cli/src/lib/orca/patchers/**"
-      ],
+      "includes": ["**/apps/cli/src/**", "**/apps/cli/tests/**"],
       "plugins": ["./biome-plugins/no-let.grit"]
     },
     {

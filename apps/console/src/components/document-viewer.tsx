@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { stringify as stringifyYaml } from "yaml";
 
-import { CLI_DEPLOY, CliCommand, CliHint } from "@/components/cli-hint";
+import { CLI_DEPLOY, CLI_DEPLOY_HINT, CliHint } from "@/components/cli-hint";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type CodeLanguage, type CodeLine, highlightCode } from "@/lib/highlight";
@@ -29,9 +29,7 @@ const ACCENT_TAB = "data-[state=active]:bg-accent";
  * in the portal (decisions log D0b), so the screen's job is to show the
  * document an operator would edit and name the command that applies it.
  *
- * `noun` is what the footer calls the document ("schema", "definition") and
- * what the copy button announces. The two screens draw the same panel around
- * different documents, so the noun is the only thing that varies.
+ * `noun` is what the copy button calls the document ("schema", "definition").
  *
  * `compact` is the viewer inside a popover (a user's attributes on the Users
  * list). Those are data rather than configuration, so it drops the CLI hint;
@@ -178,9 +176,8 @@ export function DocumentViewer({
       </TabsContent>
 
       {cliHint && (
-        <CliHint>
-          Edit the {noun} locally, then deploy your changes with{" "}
-          <CliCommand>{CLI_DEPLOY}</CliCommand>. Deploying creates a new revision.
+        <CliHint command={CLI_DEPLOY} className="border-t border-border py-3 pr-3 pl-4">
+          {CLI_DEPLOY_HINT}
         </CliHint>
       )}
     </Tabs>
