@@ -56,6 +56,9 @@ func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID s
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
+	if err := a.attempts.CheckRequirements(ctx, attempt, false); err != nil {
+		return false, err
+	}
 	return !attempt.IsExpired() && !attempt.IsHandedOff() && attempt.IsCompleted(), nil
 }
 

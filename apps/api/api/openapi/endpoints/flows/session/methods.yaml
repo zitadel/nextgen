@@ -18,6 +18,11 @@ get:
     new one. If this render resolves parked SSO state, it first returns the
     updated cookie; fetch the step again to obtain its puzzle.
 
+    A render that resolves an external sign-in can complete the flow. When
+    the release's `authentication` policy does not allow that, the response
+    is the step with `error.unmet_authentication_requirements` and no
+    `handoff_token`, as `submitFlowStep` describes.
+
     The browser sends the flow's cookie, `_zflow_{flow_id}`, which
     `createFlow` or the last submit set. A request without it, or whose
     cookie holds another flow, answers `404` with `flow.not_found`.
