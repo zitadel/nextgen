@@ -109,7 +109,7 @@ func (p *zitadelProvider) Metadata(_ context.Context, _ provider.MetadataRequest
 func (p *zitadelProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "The Zitadel provider manages projects, their configuration releases and deployments, " +
-			"and the users, teams and grants in them, through the Zitadel API.",
+			"and the users, teams and role assignments in them, through the Zitadel API.",
 		Attributes: map[string]schema.Attribute{
 			"url": schema.StringAttribute{
 				MarkdownDescription: "The origin of the Zitadel deployment, such as `https://preview.zitadel.com`, the hosted preview, " +
@@ -120,7 +120,7 @@ func (p *zitadelProvider) Schema(_ context.Context, _ provider.SchemaRequest, re
 			"token": schema.StringAttribute{
 				MarkdownDescription: "The bearer token every request is authenticated with: a project secret, which " +
 					"acts on its own project, or a personal access token, which acts as its owner on every project the " +
-					"owner holds a grant on. Can also be set with the `" + envToken + "` environment variable.",
+					"owner holds a role on. Can also be set with the `" + envToken + "` environment variable.",
 				Optional:  true,
 				Sensitive: true,
 			},
@@ -187,7 +187,7 @@ func (p *zitadelProvider) Resources(_ context.Context) []func() resource.Resourc
 		newUserResource,
 		newTeamResource,
 		newTeamMembershipResource,
-		newGrantResource,
+		newRoleAssignmentResource,
 	}
 }
 

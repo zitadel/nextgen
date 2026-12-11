@@ -54,9 +54,9 @@ import {
   BuildReleaseQueryParams,
   CancelInvitationParams,
   CancelInvitationQueryParams,
-  CreateGrantBody,
-  CreateGrantQueryParams,
-  CreateGrantResponse,
+  CreateRoleAssignmentBody,
+  CreateRoleAssignmentQueryParams,
+  CreateRoleAssignmentResponse,
   CreateTeamBody,
   CreateTeamQueryParams,
   CreateTeamResponse,
@@ -68,8 +68,8 @@ import {
   CreateUserResponse,
   DeactivateTeamParams,
   DeleteTeamMembershipParams,
-  DeleteGrantParams,
-  DeleteGrantQueryParams,
+  DeleteRoleAssignmentParams,
+  DeleteRoleAssignmentQueryParams,
   DeleteUserParams,
   GetTeamParams,
   GetTeamResponse,
@@ -77,12 +77,12 @@ import {
   GetUserQueryParams,
   GetUserResponse,
   QueryUsersResponse,
-  QueryGrantsBody,
+  QueryRoleAssignmentsBody,
   QueryTeamsBody,
   QueryTeamsQueryParams,
   QueryTeamsResponse,
-  QueryGrantsQueryParams,
-  QueryGrantsResponse,
+  QueryRoleAssignmentsQueryParams,
+  QueryRoleAssignmentsResponse,
   CreateInvitationBody,
   CreateMyPersonalAccessTokenBody,
   CreateMyPersonalAccessTokenResponse,
@@ -404,8 +404,8 @@ type ClaimChallengeRecord = {
 };
 
 /**
- * The grant a completed claim writes. Keyed by project id (a project belongs to
- * exactly one team), mirroring the permission-engine grant ADR 046 describes —
+ * The role assignment a completed claim writes. Keyed by project id (a project belongs to
+ * exactly one team), mirroring the permission-engine tuple ADR 046 describes —
  * there is no `claimed` status field on the project itself.
  */
 type ClaimRecord = {
@@ -562,7 +562,7 @@ type PersonalAccessTokenRecord = {
 type InvitationRecord = {
   id: string;
   projectId: string;
-  relation: "viewer" | "editor" | "admin";
+  role: "viewer" | "editor" | "admin";
   metadata: { name: string } | null;
   status: "pending" | "accepted" | "rejected";
   createdAt: string;
@@ -617,11 +617,11 @@ type SessionRecord = {
 /** How long an anonymous session lasts before its first factor, as the contract states. */
 const ANONYMOUS_SESSION_TTL_MS = 10 * 60 * 1000;
 
-/** A collaboration grant giving a user or a team a role on a project. */
-type GrantRecord = {
+/** A role assignment giving a user or a team a role on a project. */
+type RoleAssignmentRecord = {
   id: string;
   projectId: string;
-  relation: "viewer" | "editor" | "admin";
+  role: "viewer" | "editor" | "admin";
   createdAt: string;
   expiresAt: string | null;
   principal: { user_id: string } | { team_id: string };
@@ -646,7 +646,10 @@ const TEAM_USER_NOT_ACTIVE = errorBody(
   "The user is not active, so they cannot be added to the team.",
 );
 const USER_NOT_FOUND = errorBody("user.not_found", "user not found");
-const GRANT_NOT_FOUND = errorBody("grant.not_found", "grant not found");
+const ROLE_ASSIGNMENT_NOT_FOUND = errorBody(
+  "role_assignment.not_found",
+  "role assignment not found",
+);
 const SESSION_NOT_FOUND = errorBody("sess.not_found", "The session was not found");
 const UNAUTHORIZED = errorBody("auth.unauthorized", "missing or invalid credentials");
 
@@ -667,7 +670,7 @@ type Store = {
   /** Memberships, keyed by {@link membershipKey}. */
   memberships: Map<string, MembershipRecord>;
   users: Map<string, UserRecord>;
-  grants: Map<string, GrantRecord>;
+  roleAssignments: Map<string, RoleAssignmentRecord>;
   sessions: Map<string, SessionRecord>;
   /**
    * Owner key -> variable name -> value. The project level and each
@@ -701,7 +704,7 @@ function makeStore(): Store {
     teams: new Map(),
     memberships: new Map(),
     users: new Map(),
-    grants: new Map(),
+    roleAssignments: new Map(),
     sessions: new Map(),
     variables: new Map(),
     claimChallenges: new Map(),
@@ -1473,10 +1476,10 @@ export function completeClaimChallenge(
     return { status: 404, body: errorBody("proj.not_found", "project not found") };
   }
   // First-claim-wins and single-use, checked before both expiry answers
-  // (server order): once the project has a grant — whether from this challenge
+  // (server order): once the project has a role assignment — whether from this challenge
   // on an earlier call or from another challenge entirely — completion reports
-  // it as already claimed instead of minting a second grant or silently
-  // succeeding again. A completed challenge always has the grant, so it lands
+  // it as already claimed instead of minting a second role assignment or silently
+  // succeeding again. A completed challenge always has the role assignment, so it lands
   // here, never on the expiry answers below.
   const existing = store.claims.get(projectId);
   if (existing) {
@@ -2425,7 +2428,7 @@ function invitationResponse(invitation: InvitationRecord): Record<string, unknow
     id: invitation.id,
     project_id: invitation.projectId,
     type: "project_member",
-    project_member: { relation: invitation.relation },
+    project_member: { role: invitation.role },
     metadata: invitation.metadata,
     status: invitationStatus(invitation),
     created_by: null,
@@ -2484,26 +2487,26 @@ function userResponse(user: UserRecord): Record<string, unknown> {
 }
 
 /**
- * A grant as every read answers it, its principal a ref: a user's id, or a team's id and name.
+ * A role assignment as every read answers it, its principal a ref: a user's id, or a team's id and name.
  *
- * @param grant - The stored grant.
- * @returns The grant's wire shape.
+ * @param assignment - The stored role assignment.
+ * @returns The role assignment's wire shape.
  */
-function grantResponse(grant: GrantRecord): Record<string, unknown> {
+function roleAssignmentResponse(assignment: RoleAssignmentRecord): Record<string, unknown> {
   return {
-    id: grant.id,
-    project_id: grant.projectId,
+    id: assignment.id,
+    project_id: assignment.projectId,
     object_type: "project",
-    relation: grant.relation,
-    created_at: grant.createdAt,
-    expires_at: grant.expiresAt,
-    ...("user_id" in grant.principal
-      ? { user: grant.principal }
+    role: assignment.role,
+    created_at: assignment.createdAt,
+    expires_at: assignment.expiresAt,
+    ...("user_id" in assignment.principal
+      ? { user: assignment.principal }
       : {
           team: {
-            ...grant.principal,
-            ...(store.teams.has(grant.principal.team_id)
-              ? { name: store.teams.get(grant.principal.team_id)?.name }
+            ...assignment.principal,
+            ...(store.teams.has(assignment.principal.team_id)
+              ? { name: store.teams.get(assignment.principal.team_id)?.name }
               : {}),
           },
         }),
@@ -2611,13 +2614,13 @@ const TEXT_RULE: FilterRule = {
   unimplemented: ["not_equals", "not_contains"],
 };
 
-/** What the grant list accepts, as `internal/service/grant.go` builds its filters. */
-const GRANT_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
+/** What the role assignment list accepts, as `internal/service/role_assignment.go` builds its filters. */
+const ROLE_ASSIGNMENT_FILTER_RULES: Readonly<Record<string, FilterRule>> = {
   created_at: TIMESTAMP_RULE,
   expires_at: { ...TIMESTAMP_RULE, nullable: true },
   user_id: TEXT_RULE,
   team_id: TEXT_RULE,
-  relation: {
+  role: {
     allowed: ["equals"],
     unimplemented: ["not_equals", "contains", "not_contains"],
     values: ["viewer", "editor", "admin"],
@@ -2772,26 +2775,26 @@ function membershipKey(teamId: string, userId: string): string {
 }
 
 /**
- * A grant's value for a filter or sort field.
+ * A role assignment's value for a filter or sort field.
  *
- * @param grant - The grant.
+ * @param assignment - The role assignment.
  * @param field - The filter or sort field.
- * @returns The value, or null when the grant has none.
+ * @returns The value, or null when the role assignment has none.
  */
-function grantField(grant: GrantRecord, field: string): string | null {
+function roleAssignmentField(assignment: RoleAssignmentRecord, field: string): string | null {
   switch (field) {
     case "created_at":
-      return grant.createdAt;
+      return assignment.createdAt;
     case "expires_at":
-      return grant.expiresAt;
+      return assignment.expiresAt;
     case "id":
-      return grant.id;
-    case "relation":
-      return grant.relation;
+      return assignment.id;
+    case "role":
+      return assignment.role;
     case "user_id":
-      return "user_id" in grant.principal ? grant.principal.user_id : null;
+      return "user_id" in assignment.principal ? assignment.principal.user_id : null;
     default:
-      return "team_id" in grant.principal ? grant.principal.team_id : null;
+      return "team_id" in assignment.principal ? assignment.principal.team_id : null;
   }
 }
 
@@ -2807,29 +2810,29 @@ function compareNullable(a: string | null, b: string | null): number {
 }
 
 /**
- * A grant with its principal expanded: `schema`, `attributes` and `metadata`
+ * A role assignment with its principal expanded: `schema`, `attributes` and `metadata`
  * on a user, `status`, `created_at` and `updated_at` on a team. A principal
  * that cannot be loaded stays a bare ref.
  *
- * @param grant - The grant.
- * @returns The grant as an expanded read answers it.
+ * @param assignment - The role assignment.
+ * @returns The role assignment as an expanded read answers it.
  */
-function expandedGrantResponse(grant: GrantRecord): Record<string, unknown> {
-  const base = grantResponse(grant);
-  if ("user_id" in grant.principal) {
-    const user = store.users.get(grant.principal.user_id);
+function expandedRoleAssignmentResponse(assignment: RoleAssignmentRecord): Record<string, unknown> {
+  const base = roleAssignmentResponse(assignment);
+  if ("user_id" in assignment.principal) {
+    const user = store.users.get(assignment.principal.user_id);
     if (user === undefined) {
       return base;
     }
     const { schema, attributes, metadata } = userResponse(user);
-    return { ...base, user: { ...grant.principal, schema, attributes, metadata } };
+    return { ...base, user: { ...assignment.principal, schema, attributes, metadata } };
   }
-  const team = store.teams.get(grant.principal.team_id);
+  const team = store.teams.get(assignment.principal.team_id);
   if (team === undefined) {
     return base;
   }
   const { status, created_at, updated_at } = teamResponse(team);
-  return { ...base, team: { ...grant.principal, status, created_at, updated_at } };
+  return { ...base, team: { ...assignment.principal, status, created_at, updated_at } };
 }
 
 /**
@@ -3773,7 +3776,7 @@ export function setupPlatformHandlers() {
           { status: 403 },
         );
       }
-      // The grant, not the polled challenge, is the claim source of truth
+      // The role assignment, not the polled challenge, is the claim source of truth
       // (server order): a project claimed through any challenge reports
       // completed with its owning team, surviving challenge expiry and the
       // closed window alike. `authed` initiated this challenge (403 above),
@@ -4700,7 +4703,7 @@ export function setupPlatformHandlers() {
       const invitation: InvitationRecord = {
         id: `inv_${shortId()}`,
         projectId,
-        relation: body.data.project_member.relation,
+        role: body.data.project_member.role,
         metadata,
         status: "pending",
         createdAt: new Date(now).toISOString(),
@@ -5251,9 +5254,9 @@ export function setupPlatformHandlers() {
           store.memberships.delete(membershipKey(membership.teamId, user.id));
         }
       }
-      for (const grant of store.grants.values()) {
-        if ("user_id" in grant.principal && grant.principal.user_id === user.id) {
-          store.grants.delete(grant.id);
+      for (const assignment of store.roleAssignments.values()) {
+        if ("user_id" in assignment.principal && assignment.principal.user_id === user.id) {
+          store.roleAssignments.delete(assignment.id);
         }
       }
       return new HttpResponse(null, { status: 204 });
@@ -5326,8 +5329,8 @@ export function setupPlatformHandlers() {
       return new HttpResponse(null, { status: 204 });
     }),
 
-    http.post("*/grants/query", async ({ request }) => {
-      const query = parse(QueryGrantsQueryParams, queryRecord(request));
+    http.post("*/role_assignments/query", async ({ request }) => {
+      const query = parse(QueryRoleAssignmentsQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -5335,37 +5338,40 @@ export function setupPlatformHandlers() {
       if (auth !== undefined) {
         return auth;
       }
-      const body = parse(QueryGrantsBody, (await readJson(request)) ?? {});
+      const body = parse(QueryRoleAssignmentsBody, (await readJson(request)) ?? {});
       if (!body.ok) {
         return body.response;
       }
-      const refusal = filterRefusal(body.data.filter, GRANT_FILTER_RULES);
+      const refusal = filterRefusal(body.data.filter, ROLE_ASSIGNMENT_FILTER_RULES);
       if (refusal !== undefined) {
         return refusal;
       }
       const sortField = body.data.sorting?.field ?? "created_at";
       const direction = body.data.sorting?.direction === "desc" ? -1 : 1;
-      const grants = [...store.grants.values()]
-        .filter((grant) => {
-          return grant.projectId === query.data.project_id;
+      const assignments = [...store.roleAssignments.values()]
+        .filter((assignment) => {
+          return assignment.projectId === query.data.project_id;
         })
-        .filter((grant) => {
+        .filter((assignment) => {
           return (body.data.filter ?? []).every((filter) => {
-            return passesFilter(grantField(grant, filter.field), filter);
+            return passesFilter(roleAssignmentField(assignment, filter.field), filter);
           });
         })
         .sort((a, b) => {
           const order =
-            compareNullable(grantField(a, sortField), grantField(b, sortField)) || a.seq - b.seq;
+            compareNullable(roleAssignmentField(a, sortField), roleAssignmentField(b, sortField)) ||
+            a.seq - b.seq;
           return direction * order;
         });
-      const paged = pageOf(grants, body.data.limit, body.data.page_token ?? undefined);
+      const paged = pageOf(assignments, body.data.limit, body.data.page_token ?? undefined);
       if (!paged.ok) {
         return paged.response;
       }
       const expanded = body.data.expand?.includes("principal") ?? false;
-      const out = parseOut(QueryGrantsResponse, {
-        grants: paged.page.map(expanded ? expandedGrantResponse : grantResponse),
+      const out = parseOut(QueryRoleAssignmentsResponse, {
+        role_assignments: paged.page.map(
+          expanded ? expandedRoleAssignmentResponse : roleAssignmentResponse,
+        ),
         next_page_token: paged.next ?? null,
       });
       if (!out.ok) {
@@ -5374,8 +5380,8 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data);
     }),
 
-    http.post("*/grants", async ({ request }) => {
-      const query = parse(CreateGrantQueryParams, queryRecord(request));
+    http.post("*/role_assignments", async ({ request }) => {
+      const query = parse(CreateRoleAssignmentQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -5383,7 +5389,7 @@ export function setupPlatformHandlers() {
       if (refusal !== undefined) {
         return refusal;
       }
-      const body = parse(CreateGrantBody, await readJson(request));
+      const body = parse(CreateRoleAssignmentBody, await readJson(request));
       if (!body.ok) {
         return body.response;
       }
@@ -5400,9 +5406,12 @@ export function setupPlatformHandlers() {
         body.data.expires_at !== null &&
         Date.parse(body.data.expires_at) <= Date.now();
       if (locators.length !== 1 || expired) {
-        return HttpResponse.json(errorBody("grant.invalid", "the grant request is invalid"), {
-          status: 400,
-        });
+        return HttpResponse.json(
+          errorBody("role_assignment.invalid", "the role assignment request is invalid"),
+          {
+            status: 400,
+          },
+        );
       }
       const byIdentifier = body.data.user?.identifier !== undefined;
       const { user: userRef, team: teamRef } = body.data;
@@ -5422,7 +5431,7 @@ export function setupPlatformHandlers() {
             candidate.name.toLowerCase() === teamRef?.name?.toLowerCase())
         );
       });
-      const principal: GrantRecord["principal"] | undefined =
+      const principal: RoleAssignmentRecord["principal"] | undefined =
         users.length === 1 && users[0] !== undefined
           ? { user_id: users[0].id }
           : team === undefined
@@ -5430,11 +5439,11 @@ export function setupPlatformHandlers() {
             : { team_id: team.id };
       const held =
         principal !== undefined &&
-        [...store.grants.values()].some((grant) => {
+        [...store.roleAssignments.values()].some((assignment) => {
           return (
-            grant.projectId === query.data.project_id &&
-            grant.relation === body.data.relation &&
-            JSON.stringify(grant.principal) === JSON.stringify(principal)
+            assignment.projectId === query.data.project_id &&
+            assignment.role === body.data.role &&
+            JSON.stringify(assignment.principal) === JSON.stringify(principal)
           );
         });
       if (byIdentifier && (principal === undefined || held)) {
@@ -5442,41 +5451,47 @@ export function setupPlatformHandlers() {
       }
       if (principal === undefined) {
         return HttpResponse.json(
-          errorBody("grant.principal_not_found", "grant names no active user or team"),
+          errorBody("role_assignment.principal_not_found", "the principal could not be resolved"),
           { status: 404 },
         );
       }
       if (held) {
-        return HttpResponse.json(errorBody("grant.already_exists", "grant already exists"), {
-          status: 409,
-        });
+        return HttpResponse.json(
+          errorBody(
+            "role_assignment.already_exists",
+            "an unrevoked role assignment with this principal and role already exists on the project",
+          ),
+          {
+            status: 409,
+          },
+        );
       }
-      const grant: GrantRecord = {
+      const assignment: RoleAssignmentRecord = {
         id: `asgn_${shortId()}`,
         projectId: query.data.project_id,
-        relation: body.data.relation,
+        role: body.data.role,
         createdAt: nowIso(),
         expiresAt: body.data.expires_at ?? null,
         principal,
         seq: ++store.lastSeq,
       };
-      store.grants.set(grant.id, grant);
+      store.roleAssignments.set(assignment.id, assignment);
       if (byIdentifier) {
         return new HttpResponse(null, { status: 202 });
       }
-      const out = parseOut(CreateGrantResponse, grantResponse(grant));
+      const out = parseOut(CreateRoleAssignmentResponse, roleAssignmentResponse(assignment));
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data, { status: 201 });
     }),
 
-    http.delete("*/grants/:grant_id", ({ params, request }) => {
-      const path = parse(DeleteGrantParams, params);
+    http.delete("*/role_assignments/:role_assignment_id", ({ params, request }) => {
+      const path = parse(DeleteRoleAssignmentParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const query = parse(DeleteGrantQueryParams, queryRecord(request));
+      const query = parse(DeleteRoleAssignmentQueryParams, queryRecord(request));
       if (!query.ok) {
         return query.response;
       }
@@ -5484,11 +5499,11 @@ export function setupPlatformHandlers() {
       if (auth !== undefined) {
         return auth;
       }
-      const grant = store.grants.get(path.data.grant_id);
-      if (grant === undefined || grant.projectId !== query.data.project_id) {
-        return HttpResponse.json(GRANT_NOT_FOUND, { status: 404 });
+      const assignment = store.roleAssignments.get(path.data.role_assignment_id);
+      if (assignment === undefined || assignment.projectId !== query.data.project_id) {
+        return HttpResponse.json(ROLE_ASSIGNMENT_NOT_FOUND, { status: 404 });
       }
-      store.grants.delete(grant.id);
+      store.roleAssignments.delete(assignment.id);
       return new HttpResponse(null, { status: 204 });
     }),
   ];

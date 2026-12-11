@@ -1136,7 +1136,7 @@ func TestTeamService_RemoveMember(t *testing.T) {
 				}, nil)
 				s.EXPECT().RevokeAuthzAssignment(gomock.Any(), "proj_1", "asgn_this_team").Return(nil)
 			},
-			wantEvents: []domain.EventType{domain.EventTypeAuthzRevoked, domain.EventTypeTeamMembershipUpdated},
+			wantEvents: []domain.EventType{domain.EventTypeRoleAssignmentDeleted, domain.EventTypeTeamMembershipUpdated},
 		},
 		{
 			name: "a removal that changed nothing revokes nothing and writes no event",

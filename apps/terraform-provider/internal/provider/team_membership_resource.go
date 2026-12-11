@@ -39,7 +39,7 @@ func (r *teamMembershipResource) Metadata(_ context.Context, req resource.Metada
 func (r *teamMembershipResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A user's active membership of a team in the same project. The user carries the roles " +
-			"the team holds. Destroying the membership removes the user from the team and revokes their grants " +
+			"the team holds. Destroying the membership removes the user from the team and removes their role assignments " +
 			"that are limited to it.",
 		Attributes: map[string]schema.Attribute{
 			"team_id": schema.StringAttribute{

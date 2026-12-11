@@ -376,9 +376,9 @@ func TestRequireProjectAccess(t *testing.T) {
 			denied: domain.ErrEventPermissionDenied().Code,
 		},
 		{
-			name: "grants", res: grantAccess,
-			readMiss: domain.ErrGrantNotFound().Code, writeMiss: domain.ErrGrantNotFound().Code,
-			denied: domain.ErrGrantPermissionDenied().Code,
+			name: "role assignments", res: roleAssignmentAccess,
+			readMiss: domain.ErrRoleAssignmentNotFound().Code, writeMiss: domain.ErrRoleAssignmentNotFound().Code,
+			denied: domain.ErrRoleAssignmentPermissionDenied().Code,
 		},
 		{
 			name: "invitations", res: invitationAccess,
@@ -453,7 +453,7 @@ func TestRequireProjectAccess_UserPrincipalCrossProject(t *testing.T) {
 		allow := true
 		foothold := true
 		stmts := stubAuthzStmts{allowCheck: &allow, foothold: &foothold}
-		if err := requireProjectAccess(human, stmts, "proj_customer", grantAccess, opWrite); err != nil {
+		if err := requireProjectAccess(human, stmts, "proj_customer", roleAssignmentAccess, opWrite); err != nil {
 			t.Fatalf("user with foothold should pass without project.write: %v", err)
 		}
 	})
@@ -462,22 +462,22 @@ func TestRequireProjectAccess_UserPrincipalCrossProject(t *testing.T) {
 		deny := false
 		foothold := false
 		stmts := stubAuthzStmts{allowCheck: &deny, foothold: &foothold}
-		err := requireProjectAccess(human, stmts, "proj_customer", grantAccess, opWrite)
-		assertDomainCode(t, err, domain.ErrGrantNotFound().Code)
+		err := requireProjectAccess(human, stmts, "proj_customer", roleAssignmentAccess, opWrite)
+		assertDomainCode(t, err, domain.ErrRoleAssignmentNotFound().Code)
 	})
 
 	t.Run("foothold without permission is forbidden", func(t *testing.T) {
 		deny := false
 		foothold := true
 		stmts := stubAuthzStmts{allowCheck: &deny, foothold: &foothold}
-		err := requireProjectAccess(human, stmts, "proj_customer", grantAccess, opDelete)
-		assertDomainCode(t, err, domain.ErrGrantPermissionDenied().Code)
+		err := requireProjectAccess(human, stmts, "proj_customer", roleAssignmentAccess, opDelete)
+		assertDomainCode(t, err, domain.ErrRoleAssignmentPermissionDenied().Code)
 		var de domain.Error
 		if !errors.As(err, &de) {
 			t.Fatalf("error is not a domain.Error: %v", err)
 		}
-		if de.Message != "insufficient permissions to manage grants" {
-			t.Fatalf("grant denial copy = %q, want credential-neutral message", de.Message)
+		if de.Message != "insufficient permissions to manage role assignments" {
+			t.Fatalf("role assignment denial copy = %q, want credential-neutral message", de.Message)
 		}
 	})
 
@@ -486,8 +486,8 @@ func TestRequireProjectAccess_UserPrincipalCrossProject(t *testing.T) {
 			PrincipalType: domain.AuthzPrincipalTypeUser,
 			PrincipalID:   "user_alice",
 		})
-		err := requireProjectAccess(orphan, stubAuthzStmts{}, "proj_customer", grantAccess, opWrite)
-		assertDomainCode(t, err, domain.ErrGrantNotFound().Code)
+		err := requireProjectAccess(orphan, stubAuthzStmts{}, "proj_customer", roleAssignmentAccess, opWrite)
+		assertDomainCode(t, err, domain.ErrRoleAssignmentNotFound().Code)
 	})
 }
 

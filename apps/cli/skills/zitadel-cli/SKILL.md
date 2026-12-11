@@ -254,10 +254,10 @@ connected to it always reads the ones that match the server.
   PKCE in the login SDK. A slug whose `.zitadel/applications/<slug>.json` already
   exists refuses (`E_VALIDATION`). The plural alias `applications create` works
   the same way.
-- **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
+- **Invitations.** `zitadel invitation create --role viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,
-  `create` asks nothing and needs `--relation`.
+  `create` asks nothing and needs `--role`.
   - `data.link` is in the create result only and never again: hand it to the
     user, never put it in a file or a commit. It expires in 72 hours.
   - `--replaces <invitation_id>` makes a new link for a lost, expired or
@@ -271,7 +271,7 @@ connected to it always reads the ones that match the server.
     expired or declined invitation, and needs `--force` when non-interactive;
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
-    (`zitadel claim`). Existing members are read with `grant list`.
+    (`zitadel claim`). Existing role assignments are read with `role-assignment list`.
 - **Team members.** `zitadel team member add <team> <user>` adds an existing
   user of the project to a team; `team member rm <team> <user>` removes one
   and needs `--force` when non-interactive. Name the team by its name or id and

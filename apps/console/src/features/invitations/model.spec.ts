@@ -12,8 +12,8 @@ import {
 } from "./model";
 
 const NOW = new Date("2026-11-10T12:00:00Z");
-const editor = { type: "project_member", project_member: { relation: "editor" } } as const;
-const viewer = { type: "project_member", project_member: { relation: "viewer" } } as const;
+const editor = { type: "project_member", project_member: { role: "editor" } } as const;
+const viewer = { type: "project_member", project_member: { role: "viewer" } } as const;
 
 describe("describeExpiry", () => {
   it.each([
@@ -74,7 +74,7 @@ describe("roles", () => {
 });
 
 describe("invitationMessage", () => {
-  it("wraps the link in what it grants and how long it lasts", () => {
+  it("wraps the link in what it gives and how long it lasts", () => {
     expect(invitationMessage("acme-app", editor, "https://console.example/x#token=t")).toBe(
       [
         "You're invited to join acme-app on Zitadel as an editor.",
@@ -104,7 +104,7 @@ describe("inviterLabel", () => {
 
 describe("describeHeldAccess", () => {
   it("names the role held", () => {
-    expect(describeHeldAccess({ relation: "editor" }, "acme-app")).toBe(
+    expect(describeHeldAccess({ role: "editor" }, "acme-app")).toBe(
       "You already have editor access to acme-app. To change your role, ask a project admin.",
     );
   });

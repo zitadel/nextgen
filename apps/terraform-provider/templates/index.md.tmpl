@@ -1,13 +1,13 @@
 ---
 page_title: "Provider: Zitadel"
 description: |-
-  Manage Zitadel projects, their configuration releases and deployments, and their users, teams and grants.
+  Manage Zitadel projects, their configuration releases and deployments, and their users, teams and role assignments.
 ---
 
 # Zitadel Provider
 
 The Zitadel provider manages [Zitadel](https://zitadel.com) projects through the Zitadel API: the configuration a
-project serves, and the users, teams and grants in it.
+project serves, and the users, teams and role assignments in it.
 
 ~> Versions 0.x of the provider work with the next generation of Zitadel, whose API is in preview and may still
 change. Each carries the version of the Zitadel release it ships with. They do not work with Zitadel v4 or earlier:
@@ -28,8 +28,8 @@ operation policies, branding and OAuth settings. The `zitadel` CLI keeps them in
 - Documents reference [`zitadel_variable`](resources/variable.md)s, such as an IdP's client secret, as `{{ "${{ NAME }}" }}`.
   A deployment freezes the values it uses.
 
-Users, teams, team memberships, grants, variables and origins are data of the project, not of a release: applying
-them needs no new release. Users, teams, team memberships and grants change as soon as they are applied. A changed
+Users, teams, team memberships, role assignments, variables and origins are data of the project, not of a release: applying
+them needs no new release. Users, teams, team memberships and role assignments change as soon as they are applied. A changed
 variable reaches what is served with the next deployment, which freezes the values it uses, and a new primary origin
 serves nothing until the next deployment to primary.
 
@@ -38,7 +38,7 @@ serves nothing until the next deployment to primary.
 The provider authenticates with a bearer token:
 
 - a **project secret**, returned when a project is created, which manages that one project; or
-- a **personal access token**, which acts as its owner on every project the owner holds a grant on, and can create
+- a **personal access token**, which acts as its owner on every project the owner holds a role on, and can create
   projects that the owner's personal team owns.
 
 Without a token, or with a project secret, the provider manages a project it creates with that project's own secret.

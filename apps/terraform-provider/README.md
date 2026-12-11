@@ -1,7 +1,7 @@
 # Zitadel Terraform Provider
 
 The Terraform provider `zitadel/zitadel` for this generation of Zitadel. It manages projects, the configuration
-releases and deployments they serve, and their users, teams, grants and variables, through the Zitadel API.
+releases and deployments they serve, and their users, teams, role assignments and variables, through the Zitadel API.
 
 Versions 0.x carry the version of the Zitadel release they ship with. Zitadel v4 and earlier use version 3 of the
 provider, from [zitadel/terraform-provider-zitadel](https://github.com/zitadel/terraform-provider-zitadel).
@@ -31,7 +31,7 @@ provider's again.
 | `zitadel_deployment` | Makes a release live on the project's primary origins or on preview URLs |
 | `zitadel_user` | A user, whose attributes satisfy a user schema |
 | `zitadel_team`, `zitadel_team_membership` | Teams, such as customers, and their members |
-| `zitadel_grant` | A user's or team's `viewer`, `editor` or `admin` role on a project |
+| `zitadel_role_assignment` | A user's or team's `viewer`, `editor` or `admin` role on a project |
 
 Data sources: `zitadel_project`, `zitadel_user` (by ID or identifier) and `zitadel_team` (by ID or name).
 

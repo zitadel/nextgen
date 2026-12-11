@@ -193,8 +193,8 @@ const (
 
 	EventTypePreviewRemoved EventType = "preview.removed"
 
-	EventTypeAuthzGranted EventType = "authz.granted"
-	EventTypeAuthzRevoked EventType = "authz.revoked"
+	EventTypeRoleAssignmentCreated EventType = "role_assignment.created"
+	EventTypeRoleAssignmentDeleted EventType = "role_assignment.deleted"
 
 	EventTypeInvitationCreated   EventType = "invitation.created"
 	EventTypeInvitationAccepted  EventType = "invitation.accepted"

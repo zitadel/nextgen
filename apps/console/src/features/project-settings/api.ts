@@ -7,7 +7,7 @@ import {
 } from "@/features/deployments/oauth";
 import { MAX_PAGE_SIZE, readAllPages } from "@/lib/paging";
 
-import type { Grant, Member } from "./members";
+import type { RoleAssignment, Member } from "./members";
 import type { PasswordPolicyConfig } from "./password-policy";
 
 /** The name of the password policy, which is the handle a release pins it under. */
@@ -73,14 +73,14 @@ export async function readOriginIssuers(
 
 /**
  * Everything the members table groups: the people with a role on the project
- * (`GET /projects/{id}/members`) and the project's grants. Both are read to
+ * (`GET /projects/{id}/members`) and the project's role assignments. Both are read to
  * the end, because a row gathers a person's or a team's entries from every
  * page of either.
  */
 export async function readProjectMembers(
   projectId: string,
-): Promise<{ members: Member[]; grants: Grant[] }> {
-  const [members, grants] = await Promise.all([
+): Promise<{ members: Member[]; roleAssignments: RoleAssignment[] }> {
+  const [members, roleAssignments] = await Promise.all([
     readAllPages(async (pageToken) => {
       const page = await api.listProjectMembers(projectId, {
         limit: MAX_PAGE_SIZE,
@@ -89,12 +89,12 @@ export async function readProjectMembers(
       return { items: page.members, next: page.next_page_token };
     }),
     readAllPages(async (pageToken) => {
-      const page = await api.queryGrants(
+      const page = await api.queryRoleAssignments(
         { limit: MAX_PAGE_SIZE, page_token: pageToken },
         { project_id: projectId },
       );
-      return { items: page.grants, next: page.next_page_token };
+      return { items: page.role_assignments, next: page.next_page_token };
     }),
   ]);
-  return { members, grants };
+  return { members, roleAssignments };
 }

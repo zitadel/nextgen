@@ -74,10 +74,10 @@ func (o *DeleteUserAction) Apply(ctx context.Context, stmts AllStatements) error
 		return domain.ErrInternal(err).WithMessage("failed to revoke the user's grants")
 	}
 	for _, asgn := range revoked {
-		if err := emitManagedGrant(ctx, stmts, domain.EventTypeAuthzRevoked, asgn, domain.AuthzRevokedPayload{
+		if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentDeleted, asgn, domain.RoleAssignmentDeletedPayload{
 			PrincipalType: asgn.PrincipalType.String(),
 			PrincipalID:   asgn.PrincipalID,
-			Relation:      asgn.Relation,
+			Role:          asgn.Relation,
 		}); err != nil {
 			return err
 		}

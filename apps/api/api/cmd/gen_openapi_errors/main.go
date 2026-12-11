@@ -1321,12 +1321,12 @@ var operationExcludedErrors = map[string][]string{
 	// requirePrincipalRead turns a resolver miss on the principal's home
 	// project into user.permission_denied; only server faults pass through
 	// unchanged.
-	"getGrant":    {"domain.ErrUserNotFound"},
-	"queryGrants": {"domain.ErrUserNotFound"},
+	"getRoleAssignment":    {"domain.ErrUserNotFound"},
+	"queryRoleAssignments": {"domain.ErrUserNotFound"},
 	// The invitation's adapter turns EnsureUserGrant's relation guard into
 	// domain.ErrInternal, as create already validated the stored relation, and
 	// an inactive accepting user into auth.unauthorized.
-	"acceptInvitation": {"domain.ErrGrantInvalid", "domain.ErrGrantPrincipalNotFound"},
+	"acceptInvitation": {"domain.ErrRoleAssignmentInvalid", "domain.ErrRoleAssignmentPrincipalNotFound"},
 	// The flow engine catches a stale parked SSO row with errors.Is and renders
 	// the step; the analysis cannot see that check prune the error. The SSO
 	// resolver turns a user schema the project does not hold into

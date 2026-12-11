@@ -16,7 +16,7 @@ import {
   ListEventsStatusClassItem,
   ListFlowDefinitionsRevisions,
   ListSchemasRevisions,
-  QueryGrantsBodyFilterItemOperation,
+  QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
   QueryIdpsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
@@ -25,13 +25,13 @@ import {
   QueryUsersBodyFilterItemOperation,
 } from "@/lib/backend/model";
 import {
-  CreateGrantBody,
+  CreateRoleAssignmentBody,
   PublishIdpBody,
   CreateTeamBody,
   CreateUserBody,
   GetBrandingResponse,
   GetFlowDefinitionResponse,
-  GetGrantResponse,
+  GetRoleAssignmentResponse,
   GetApplicationResponse,
   GetIdpResponse,
   GetPolicyResponse,
@@ -56,8 +56,8 @@ import {
   PublishPolicyBody,
   QueryDelegationsBody,
   QueryDelegationsResponse,
-  QueryGrantsBody,
-  QueryGrantsResponse,
+  QueryRoleAssignmentsBody,
+  QueryRoleAssignmentsResponse,
   QueryApplicationsBody,
   QueryApplicationsResponse,
   QueryIdpsBody,
@@ -191,7 +191,7 @@ type FieldsOf<T> = { [K in keyof T]: unknown };
 
 /**
  * What a write must answer with: a record carrying the resource's id under
- * `Id`, or the empty answer `WriteResult` allows (`grant create` by
+ * `Id`, or the empty answer `WriteResult` allows (`role-assignment create` by
  * identifier answers 202).
  */
 type Written<Id extends string> = Readonly<Record<Id, unknown>> | Exclude<WriteResult, Json>;
@@ -394,7 +394,7 @@ const general = <O extends string>(operations: Readonly<Record<string, O>>): O[]
 const USER_OPERATIONS = general(QueryUsersBodyFilterItemOperation);
 const TEAM_OPERATIONS = general(QueryTeamsBodyFilterItemOperation);
 const SESSION_OPERATIONS = general(QuerySessionsBodyFilterItemOperation);
-const GRANT_OPERATIONS = general(QueryGrantsBodyFilterItemOperation);
+const ROLE_ASSIGNMENT_OPERATIONS = general(QueryRoleAssignmentsBodyFilterItemOperation);
 const IDP_OPERATIONS = general(QueryIdpsBodyFilterItemOperation);
 const APPLICATION_OPERATIONS = general(QueryApplicationsBodyFilterItemOperation);
 const PROJECT_OPERATIONS = general(QueryProjectsBodyFilterItemOperation);
@@ -404,7 +404,7 @@ type Operation =
   | QueryUsersBodyFilterItemOperation
   | QueryTeamsBodyFilterItemOperation
   | QuerySessionsBodyFilterItemOperation
-  | QueryGrantsBodyFilterItemOperation
+  | QueryRoleAssignmentsBodyFilterItemOperation
   | QueryIdpsBodyFilterItemOperation
   | QueryApplicationsBodyFilterItemOperation
   | QueryProjectsBodyFilterItemOperation;
@@ -415,7 +415,7 @@ const OPERATIONS: readonly Operation[] = [
     ...Object.values(QueryUsersBodyFilterItemOperation),
     ...Object.values(QueryTeamsBodyFilterItemOperation),
     ...Object.values(QuerySessionsBodyFilterItemOperation),
-    ...Object.values(QueryGrantsBodyFilterItemOperation),
+    ...Object.values(QueryRoleAssignmentsBodyFilterItemOperation),
     ...Object.values(QueryIdpsBodyFilterItemOperation),
     ...Object.values(QueryApplicationsBodyFilterItemOperation),
     ...Object.values(QueryProjectsBodyFilterItemOperation),
@@ -471,7 +471,7 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * resource, with no grammar invented that the endpoint cannot honour. It
  * orders by `occurred_at` and takes only the direction.
  *
- * A grant names exactly one of `user` and `team`, which the required fields
+ * A role assignment names exactly one of `user` and `team`, which the required fields
  * alone cannot say, so its create example names the principal itself.
  *
  * Identity provider connections carry ADR 063's shape already: a fixed `id`
@@ -861,70 +861,72 @@ export const RESOURCES = {
     }),
   }),
 
-  grant: resource({
+  "role-assignment": resource({
     group: CommandGroups.usersAndAccess,
     groupOrder: 3,
-    singular: "grant",
-    kind: "grant",
+    singular: "role assignment",
+    kind: "role_assignment",
     idField: "id",
-    columns: ["id", "user.user_id", "team.team_id", "relation", "created_at", "expires_at"],
+    columns: ["id", "user.user_id", "team.team_id", "role", "created_at", "expires_at"],
     heading: "id",
-    detail: ["user.user_id", "team.team_id", "relation", "object_type", "created_at", "expires_at"],
+    detail: ["user.user_id", "team.team_id", "role", "object_type", "created_at", "expires_at"],
     list: list({
-      body: QueryGrantsBody,
-      item: QueryGrantsResponse.shape.grants.element,
+      body: QueryRoleAssignmentsBody,
+      item: QueryRoleAssignmentsResponse.shape.role_assignments.element,
       filters: [
         {
           field: "created_at",
-          operations: GRANT_OPERATIONS,
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
         {
           field: "user_id",
-          operations: GRANT_OPERATIONS,
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
         {
           field: "team_id",
-          operations: GRANT_OPERATIONS,
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
         {
-          field: "relation",
-          operations: GRANT_OPERATIONS,
+          field: "role",
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
         {
           field: "expires_at",
-          operations: GRANT_OPERATIONS,
+          operations: ROLE_ASSIGNMENT_OPERATIONS,
         },
       ],
       sorts: ["created_at", "expires_at", "id"],
       call: ({ client, projectId }, body) => {
-        return client.queryGrants(body, { project_id: projectId });
+        return client.queryRoleAssignments(body, { project_id: projectId });
       },
-      items: pagedFunctions.queryGrants.items,
-      next: pagedFunctions.queryGrants.next,
+      items: pagedFunctions.queryRoleAssignments.items,
+      next: pagedFunctions.queryRoleAssignments.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getGrant(id, { project_id: projectId });
+        return client.getRoleAssignment(id, { project_id: projectId });
       },
-      response: GetGrantResponse,
+      response: GetRoleAssignmentResponse,
     }),
     create: create(
-      CreateGrantBody,
+      CreateRoleAssignmentBody,
       ({ client, projectId }, body) => {
-        return client.createGrant(body, { project_id: projectId }).then((grant) => {
-          return grant ?? undefined;
-        });
+        return client
+          .createRoleAssignment(body, { project_id: projectId })
+          .then((roleAssignment) => {
+            return roleAssignment ?? undefined;
+          });
       },
       {
-        example: "--relation viewer --user-identifier alice@acme.com",
+        example: "--role viewer --user-identifier alice@acme.com",
         facts: (body) => {
-          return { access_level: typeof body.relation === "string" ? body.relation : undefined };
+          return { access_level: typeof body.role === "string" ? body.role : undefined };
         },
       },
     ),
     delete: {
       call: ({ client, projectId }, id) => {
-        return client.deleteGrant(id, { project_id: projectId });
+        return client.deleteRoleAssignment(id, { project_id: projectId });
       },
     },
   }),

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import {
   type Invitation,
-  type InvitationRelation,
+  type InvitationProjectRole,
   InvitationService,
   invitationGrant,
   invitationRole,
@@ -24,10 +24,10 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 const INVITATION_CREATED = "invitation_created";
 
 /** The project roles an invitation can grant, least first. */
-const RELATIONS = ["viewer", "editor", "admin"] as const satisfies readonly InvitationRelation[];
+const ROLES = ["viewer", "editor", "admin"] as const satisfies readonly InvitationProjectRole[];
 
 /** What each role lets the person who accepts do, for the prompt. */
-const RELATION_HINTS: Readonly<Record<InvitationRelation, string>> = {
+const ROLE_HINTS: Readonly<Record<InvitationProjectRole, string>> = {
   viewer: "reads the project",
   editor: "changes the project's configuration",
   admin: "also manages who works on the project",
@@ -97,15 +97,15 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
 
   static override examples = [
     "<%= config.bin %> invitation create",
-    '<%= config.bin %> invitation create --name "John Doe" --relation editor',
-    "<%= config.bin %> invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --relation editor",
+    '<%= config.bin %> invitation create --name "John Doe" --role editor',
+    "<%= config.bin %> invitation create --replaces inv_01JCQK5R7T9V1X3Z5B7D9F1H3J --role editor",
   ];
   static override flags = {
     name: Flags.custom<string>({ parse: reads(NAME) })({
       description: "Who the invitation is for, shown to other administrators. Never matched.",
     }),
-    relation: Flags.custom<InvitationRelation>({})({
-      options: [...RELATIONS],
+    role: Flags.custom<InvitationProjectRole>({})({
+      options: [...ROLES],
       description: "The project role whoever accepts receives.",
     }),
     replaces: Flags.custom<string>({ parse: reads(REPLACES) })({
@@ -121,14 +121,14 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
    * @returns The dry run's envelope.
    */
   protected async preview({ flags }: Admitted<typeof InvitationCreate>): Promise<CommandResult> {
-    const { name, relation, replaced } = await this.intended(flags);
+    const { name, role, replaced } = await this.intended(flags);
 
     return dryRunResult({
       verb: "create",
       topic: "invitation",
       body: {
         type: "project_member",
-        project_member: { relation },
+        project_member: { role },
         ...(name === undefined ? {} : { metadata: { name } }),
         ...(replaced === undefined ? {} : { replaces_invitation_id: replaced.id }),
       },
@@ -144,7 +144,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
    * @returns The run's envelope.
    */
   protected async apply({ flags }: Admitted<typeof InvitationCreate>): Promise<CommandResult> {
-    const { name, relation, replaced } = await this.intended(flags);
+    const { name, role, replaced } = await this.intended(flags);
     const invitationService = await this.service(InvitationService);
     const whom =
       (name ?? replaced?.metadata?.name) === undefined
@@ -155,7 +155,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
       !this.nonInteractive &&
       !(await this.ask.yesNo({
         name: "creation",
-        message: `Create ${whom} as ${relation}${replacing}?`,
+        message: `Create ${whom} as ${role}${replacing}?`,
         initialValue: true,
       }))
     ) {
@@ -171,7 +171,7 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
     }
 
     const invitation = await invitationService.create({
-      relation,
+      role,
       name,
       replaces: flags.replaces,
     });
@@ -211,17 +211,17 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
    * an accepted one is refused first and a dry run predicts what the run does.
    * A replacement without a name keeps the original's, so it is not asked.
    * Who it is for is asked of a person and left out for a script, as is a blank
-   * answer: the API takes none. The role is asked when `--relation` did not
+   * answer: the API takes none. The role is asked when `--role` did not
    * give it, and an accepted original is refused, as the server would.
    *
    * @param flags - The flags the command was given.
-   * @returns The name, the relation and the invitation it replaces.
+   * @returns The name, the role and the invitation it replaces.
    */
   private async intended(flags: Admitted<typeof InvitationCreate>["flags"]): Promise<{
     /** What the invitation is called, when the run is to ask or was told. */
     name: string | undefined;
-    /** How the invited person relates to the project. */
-    relation: InvitationRelation;
+    /** The project role whoever accepts receives. */
+    role: InvitationProjectRole;
     /** The invitation this one replaces, when `--replaces` names one. */
     replaced: Invitation | undefined;
   }> {
@@ -251,29 +251,29 @@ export default class InvitationCreate extends Telemetered(Promptable(ChangeComma
           })
         : undefined;
     const name = flags.name ?? (answer === "" ? undefined : answer);
-    const relation =
-      flags.relation ??
+    const role =
+      flags.role ??
       (await this.ask.select({
-        name: "relation",
+        name: "role",
         message: "Which role should whoever accepts receive on the project?",
-        flag: "--relation",
+        flag: "--role",
         retry: this.suggest({
           id: "invitation:create",
-          flags: { relation: "viewer" },
+          flags: { role: "viewer" },
         }),
         initialValue: "viewer",
-        options: RELATIONS.map((relation) => {
+        options: ROLES.map((role) => {
           return {
-            value: relation,
-            label: relation,
-            hint: RELATION_HINTS[relation],
+            value: role,
+            label: role,
+            hint: ROLE_HINTS[role],
           };
         }),
       }));
 
     return {
       name,
-      relation,
+      role,
       replaced,
     };
   }

@@ -30,7 +30,7 @@ description: |
 
   The scope requirements apply to project secrets. A console session carries
   no scopes; it may use both expansions when it may read the whole project
-  (the `viewer` role or above). A session whose grant covers only part of the
+  (the `viewer` role or above). A session whose role covers only part of the
   project still lists users, but an expansion is refused with
   `403 user.permission_denied`.
 enum:

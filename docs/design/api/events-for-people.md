@@ -50,7 +50,7 @@ Three more findings shape the proposal:
   at its start writes nothing.
 - **Three emitters choose their own actor**: the `auth.token.issued` of a
   user's token, a project claim and a personal team's creation. In the last,
-  `team.created` names the user and the `authz.granted` written beside it
+  `team.created` names the user and the `role_assignment.created` written beside it
   names the caller.
 - **Some fields are never written**: `client_id`, `fingerprint`, `team_id`,
   `delegation_id` and `grantor`. `delegation_type` is always `direct`, no
