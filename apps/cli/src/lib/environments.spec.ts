@@ -50,6 +50,31 @@ describe("findWorkspace", () => {
     });
   });
 
+  it("does not look past the repository's root for a map file", async () => {
+    const outside = await temporaryDirectory();
+    await writeJson(outside, "zitadel.json", {
+      environments: { stray: { project_id: "proj_x", url: "https://x.example" } },
+    });
+    const repository = path.join(outside, "repo");
+    await mkdir(path.join(repository, ".git"), { recursive: true });
+
+    const found = await findWorkspace(repository);
+
+    expect(found.mapped).toBe(false);
+    expect(found.root).toBe(repository);
+  });
+
+  it("without a map file, takes the app's directory from a directory below it", async () => {
+    const app = await temporaryDirectory();
+    await writeJson(app, "package.json", { name: "shop" });
+    await mkdir(path.join(app, "app", "login"), { recursive: true });
+
+    const found = await findWorkspace(path.join(app, "app", "login"));
+
+    expect(found.root).toBe(app);
+    expect(found.configDir).toBe(path.join(app, "zitadel"));
+  });
+
   it("takes the config directory the map file names", async () => {
     const root = await temporaryDirectory();
     await writeJson(root, "zitadel.json", { config: "auth/config" });
@@ -80,6 +105,9 @@ describe("readVariables", () => {
 
     const variables = await readVariables(root, { ONLY_LOCAL: "host" });
 
+    expect(await readVariables(root, { ZITADEL_PROJECT_SECRET: "" })).toMatchObject({
+      ZITADEL_PROJECT_SECRET: "from-local",
+    });
     expect(variables).toMatchObject({
       ZITADEL_PROJECT_SECRET: "from-local",
       ONLY_LOCAL: "host",
@@ -144,6 +172,12 @@ describe("resolveTarget", () => {
     );
     expect(() => resolveTarget(two, "staging", {})).toThrow(
       expect.objectContaining({ code: "no_credential" }),
+    );
+  });
+
+  it("does not take a name every object has for an environment", () => {
+    expect(() => resolveTarget(two, "constructor", { ZITADEL_PROJECT_SECRET: "x" })).toThrow(
+      expect.objectContaining({ code: "unknown_environment" }),
     );
   });
 

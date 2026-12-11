@@ -49,6 +49,10 @@ export function canonical(kind: Kind, document: Document): unknown {
       return sortKeys(normalizeFlowBody(document));
     case "idp":
       return sortKeys(normalizeIdpBody(document));
+    case "policy":
+      // The server keeps a policy's name and config and drops what else a
+      // file carries, such as `$schema`.
+      return sortKeys({ policy: document.policy, config: document.config });
     default:
       return sortKeys(document);
   }
@@ -123,7 +127,15 @@ export function compare(
   );
 }
 
-/** Whether applying would change the project. */
+/**
+ * Whether an apply has nothing to send. A resource that cannot be compared is
+ * sent every time: the server makes no new version of what it already holds.
+ */
+export function nothingToSend(differences: readonly Difference[]): boolean {
+  return differences.every(({ change }) => change === "same");
+}
+
+/** Whether the files and the project agree, as far as they can be compared. */
 export function inSync(differences: readonly Difference[]): boolean {
   return differences.every(({ change }) => change === "same" || change === "unknown");
 }

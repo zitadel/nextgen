@@ -63,7 +63,14 @@ Every command takes `--json` for one JSON object on stdout. With one environment
 
 Once the files exist, they are where changes are made: edit them, then `apply`. Your agent follows the same rule. A change made on the project directly is put back by the next `apply`, unless you `pull` it into the files first. An apply is still one login config change, so `undoLoginConfig` goes back one; pull afterwards so the files match.
 
-`apply` can run from your machine, from your agent or from a build step; none of them is required. Email settings cannot be read back from the server, so `pull` does not write `email.json`: write it by hand, and `apply` sets it each time.
+`apply` can run from your machine, from your agent or from a build step; none of them is required. Run without a terminal, as an agent or a build step does, it applies without asking; at a terminal it shows the change and asks first.
+
+A few things to know:
+
+- **Variables are per project.** The files hold `${{ NAME }}`; each project needs its own value. `validate` lists the names, and an apply to a project that lacks one is refused.
+- **Redirect URIs and API identifiers cannot be variables.** The same files go to every environment, so list each environment's redirect URI on the client.
+- **The server fills in defaults.** When a file leaves out a setting the server fills in, `apply` says so and `diff` keeps showing it until you `pull`.
+- **Email settings cannot be read back.** `pull` does not write `email.json`: write it by hand. `apply` sends it every time, which makes no new version when nothing changed, and deleting the file does not remove the settings.
 
 ## What it holds
 

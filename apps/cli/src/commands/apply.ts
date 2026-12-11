@@ -1,4 +1,4 @@
-import { type Difference, inSync } from "../lib/compare.ts";
+import { type Difference, nothingToSend } from "../lib/compare.ts";
 import type { ApplyBody, LoginConfigApi } from "../lib/live.ts";
 import { isListedKind, keyOf, type Resource, setKeyOf } from "../lib/resources.ts";
 import { compareWithLive } from "./diff.ts";
@@ -13,7 +13,13 @@ export type ApplyOptions = Readonly<{
 }>;
 
 export type ApplyResult = Readonly<{
-  /** Whether a change was written to the project. */
+  /**
+   * `applied`: a new version is live. `unchanged`: the change was sent and
+   * the project already held it, so no version was made. `nothing`: the
+   * files and the project agree. `dry_run` and `declined` sent nothing.
+   */
+  outcome: "applied" | "unchanged" | "nothing" | "dry_run" | "declined";
+  /** Whether a new version is live. */
   applied: boolean;
   /** The version live after the command. */
   version: string;
@@ -64,12 +70,10 @@ export async function apply(
   options: ApplyOptions,
 ): Promise<ApplyResult> {
   const { files, live, differences } = await compareWithLive(api, configDir);
-  if (inSync(differences) || options.dryRun) {
-    return { applied: false, version: live.version, differences };
-  }
-  if (!(await options.confirm(differences))) {
-    return { applied: false, version: live.version, differences };
-  }
+  const unchanged = { applied: false, version: live.version, differences };
+  if (nothingToSend(differences)) return { outcome: "nothing", ...unchanged };
+  if (options.dryRun) return { outcome: "dry_run", ...unchanged };
+  if (!(await options.confirm(differences))) return { outcome: "declined", ...unchanged };
   const applied = await api.applyLoginConfig({
     // Only while the version that was compared is still live: a change made
     // in between is refused, never overwritten unseen.
@@ -77,5 +81,13 @@ export async function apply(
     message: options.message,
     ...changeFor(files, differences),
   });
-  return { applied: true, version: applied.version, differences };
+  // The server makes no new version of a change that changes nothing: a
+  // resource that cannot be compared, or a file that leaves out a default.
+  const made = applied.version !== live.version;
+  return {
+    outcome: made ? "applied" : "unchanged",
+    applied: made,
+    version: applied.version,
+    differences,
+  };
 }

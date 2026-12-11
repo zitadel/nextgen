@@ -20,6 +20,11 @@ export type ValidateResult = Readonly<{
  */
 export async function validate(configDir: string): Promise<ValidateResult> {
   const { resources, problems } = await readFiles(configDir);
+  if (resources.length === 0 && problems.length === 0) {
+    throw new CliError("no_files", `There are no config files under ${configDir}.`, {
+      hint: "Run `zitadel pull` to write the project's live login config into files.",
+    });
+  }
   const errors = problemLines(problems);
   const warnings: string[] = [];
 

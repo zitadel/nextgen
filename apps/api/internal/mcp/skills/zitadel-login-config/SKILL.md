@@ -35,7 +35,10 @@ the team reviews. Then do not call `applyLoginConfig` yourself:
 3. `npx @zitadel/cli validate`, then `npx @zitadel/cli diff` and show the
    user what would change.
 4. `npx @zitadel/cli apply -m "<what changed>"` once they agree. It is live
-   when the command returns, and a file you deleted removes its resource.
+   when the command returns, and a file you deleted removes its resource
+   (except `email.json`: remove email settings directly).
+5. When `apply` says a file leaves out a setting the server fills in, run
+   `npx @zitadel/cli pull` so the file holds it.
 
 `zitadel.json` names the project of each environment
 (`{"environments": {"staging": {"project_id": "proj_…", "url": "https://…"}}}`).
@@ -55,9 +58,16 @@ wants the config in their repository, write `zitadel.json` with the
 project's id and URL and run `npx @zitadel/cli pull`.
 
 Secrets stay variables either way (`setVariables`); a file holds
-`${{ NAME }}` and is safe to commit. Email settings cannot be read back:
+`${{ NAME }}` and is safe to commit. Each project needs its own values:
+before the first apply to another environment, set there every variable
+`npx @zitadel/cli validate` lists. Email settings cannot be read back:
 `pull` does not write `email.json`, so write it by hand when the project
-sends real mail.
+sends real mail; `apply` sends it every time.
+
+The same files go to every environment, and a variable cannot stand in a
+client's `redirect_uris` or an API's `identifier`. List every environment's
+redirect URI on the client; tell the user when an API identifier would have
+to differ between environments.
 
 ## How to change it directly
 

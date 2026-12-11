@@ -51,9 +51,11 @@ async function readJson(file: string): Promise<Document | string | undefined> {
 
 async function jsonFilesIn(directory: string): Promise<string[]> {
   try {
+    // Every name that ends in `.json` in any case, a link included: a file
+    // that is left out here would read as a resource to remove.
     const entries = await readdir(directory, { withFileTypes: true });
     return entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+      .filter((entry) => !entry.isDirectory() && /\.json$/i.test(entry.name))
       .map((entry) => entry.name)
       .sort();
   } catch (error) {
@@ -74,6 +76,10 @@ export async function readFiles(configDir: string): Promise<ReadResult> {
     const directory = directoryOf(kind);
     for (const name of await jsonFilesIn(path.join(configDir, directory))) {
       const file = `${directory}/${name}`;
+      if (!name.endsWith(".json")) {
+        problems.push({ file, message: "must end in `.json`, in lower case" });
+        continue;
+      }
       const stem = name.slice(0, -".json".length);
       const document = await readJson(path.join(configDir, directory, name));
       if (document === undefined) continue;
@@ -216,8 +222,11 @@ export async function writeFiles(
     if (keep.includes(kind)) continue;
     existing.push(fileOf(kind));
   }
+  // On a file system that ignores case, `Login.json` is the file `login.json`
+  // was just written to.
+  const written_ = new Set([...wanted].map((file) => file.toLowerCase()));
   for (const file of existing) {
-    if (wanted.has(file)) continue;
+    if (written_.has(file.toLowerCase())) continue;
     const target = path.join(configDir, file);
     const there = await readFile(target).then(
       () => true,

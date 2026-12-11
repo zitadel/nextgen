@@ -60,18 +60,28 @@ export function renderDiff(result: DiffResult, where: string): string[] {
   return [`Applying the files to ${where} would change:`, ...differenceLines(result.differences)];
 }
 
-export function renderApply(result: ApplyResult, where: string, dryRun: boolean): string[] {
+export function renderApply(result: ApplyResult, where: string): string[] {
   const changes = differenceLines(result.differences);
-  if (changes.length === 0)
-    return [`Nothing to apply: ${where} already holds what the files hold.`];
-  if (result.applied)
-    return [`Applied to ${where}. Version ${result.version} is live.`, ...changes];
-  return [
-    dryRun
-      ? `A dry run. Applying to ${where} would change:`
-      : `Not applied. ${where} is unchanged.`,
-    ...changes,
-  ];
+  switch (result.outcome) {
+    case "nothing":
+      return [`Nothing to apply: ${where} already holds what the files hold.`];
+    case "applied":
+      return [`Applied to ${where}. Version ${result.version} is live.`, ...changes];
+    case "unchanged": {
+      const lines = [`Nothing changed: ${where} already holds what the files say.`];
+      if (result.differences.some(({ change }) => change === "change")) {
+        lines.push(
+          "A file leaves out a setting the server fills in. Run `zitadel pull` to write it down:",
+          ...changes,
+        );
+      }
+      return lines;
+    }
+    case "dry_run":
+      return [`A dry run. Applying to ${where} would change:`, ...changes];
+    case "declined":
+      return [`Not applied. ${where} is unchanged.`, ...changes];
+  }
 }
 
 export function renderValidate(result: ValidateResult): string[] {

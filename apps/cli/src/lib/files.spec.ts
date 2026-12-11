@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { policy, readJson, schema, temporaryDirectory, writeJson } from "../../tests/support.ts";
@@ -125,6 +125,33 @@ describe("writeFiles and readFiles", () => {
         { kind: "idp", handle: "../../evil", document: { slug: "../../evil" } },
       ]),
     ).rejects.toThrow(/cannot be a file name/);
+  });
+});
+
+describe("files the reader must not skip", () => {
+  it("reports a file whose extension is not lower case, so it never reads as removed", async () => {
+    const directory = await temporaryDirectory();
+    await writeJson(directory, "flows/login.JSON", { name: "login" });
+
+    const { resources: read, problems } = await readFiles(directory);
+
+    expect(read).toEqual([]);
+    expect(problems).toEqual([
+      { file: "flows/login.JSON", message: "must end in `.json`, in lower case" },
+    ]);
+  });
+
+  it("reads a file that is a link", async () => {
+    const directory = await temporaryDirectory();
+    await writeJson(directory, "shared/human-user.json", schema("human-user"));
+    await symlink(
+      path.join(directory, "shared/human-user.json"),
+      path.join(await ensure(directory, "schemas"), "human-user.json"),
+    );
+
+    expect((await readFiles(directory)).resources).toEqual([
+      { kind: "schema", handle: "human-user", document: schema("human-user") },
+    ]);
   });
 });
 

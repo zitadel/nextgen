@@ -81,6 +81,23 @@ describe("zitadel", () => {
     expect(result.out.join("\n")).toContain("pull");
   });
 
+  it("keeps to one JSON object with --json, for the help and for a missing command", async () => {
+    const cwd = await temporaryDirectory();
+
+    const help = await run(["--help", "--json"], { cwd });
+    const none = await run(["--json"], { cwd });
+    const flag = await run(["diff", "--only", "schemas", "--json"], { cwd });
+
+    expect(help.out).toHaveLength(1);
+    expect(help.json()).toMatchObject({ ok: true, command: "help" });
+    expect(none.code).toBe(1);
+    expect(none.json()).toMatchObject({ ok: false, error: { code: "usage" } });
+    expect(flag.json()).toMatchObject({
+      ok: false,
+      error: { code: "usage", message: "Unknown option '--only'" },
+    });
+  });
+
   it("refuses a command it does not have", async () => {
     const result = await run(["deploy", "--json"], { cwd: await repository() });
 
@@ -243,6 +260,14 @@ describe("zitadel", () => {
                 code: "pol.invalid",
                 message: "min_length must be at least 1",
               },
+              {
+                kind: "application",
+                index: 0,
+                handle: "shop",
+                code: "app.invalid",
+                message: "application: invalid",
+                details: { details: { "/clients/0/client_id": "a client sets its client_id" } },
+              },
             ],
           },
         },
@@ -255,7 +280,13 @@ describe("zitadel", () => {
     expect(result.code).toBe(1);
     expect(result.json()).toMatchObject({
       ok: false,
-      error: { code: "rel.invalid", details: ["policy password: min_length must be at least 1"] },
+      error: {
+        code: "rel.invalid",
+        details: [
+          "policy password: min_length must be at least 1",
+          "application shop /clients/0/client_id: a client sets its client_id",
+        ],
+      },
     });
   });
 

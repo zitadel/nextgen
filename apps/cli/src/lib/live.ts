@@ -69,7 +69,8 @@ export function toDocument(kind: Kind, answer: unknown): Document | undefined {
     case "oauth":
       return asObject(body.oauth);
     case "authorization":
-      return asObject(body.model);
+      // The model is OpenFGA's DSL, a string; an apply takes it as `model`.
+      return typeof body.model === "string" ? { model: body.model } : undefined;
     case "idp":
     case "application":
       return asObject(body.definition);

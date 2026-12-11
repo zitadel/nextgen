@@ -143,7 +143,8 @@ Until the server has them, the CLI in `apps/cli` does this itself:
 | Read the live config | `getLoginConfig`, then one read per resource by its revision | Several calls; another change in between is caught only by `expected_version` at apply. |
 | Compare | Both sides normalised with `@zitadel/config`, keys sorted | The CLI's notion of "the same" can differ from the server's. |
 | Declarative apply | A patch it computes: what differs under `set`, what no file holds under `remove` | The rule lives in the CLI and not in the API, so MCP has no equivalent. |
-| Email settings | No operation reads them back | `pull` leaves `email.json` alone, `diff` cannot compare it, `apply` sets it each time. |
+| Email settings | No operation reads them back | `pull` leaves `email.json` alone, `diff` cannot compare it, `apply` sends it each time (the server makes no new version of what it holds), and a deleted file removes nothing. |
+| Defaults | The server spells out defaults the CLI does not know, such as a client's `first_party` | A file that leaves one out shows as changed until a `pull`. `@zitadel/config` knows the defaults of flows, schemas and identity providers, not of applications. |
 | File key order | The server answers keys in no fixed order, so `pull` orders them and leaves a file that says the same untouched | A whole-document read with a fixed order would make this unnecessary. |
 
 ### 8. The first run asks one question
@@ -243,9 +244,12 @@ offers no form.
 
 ## Open questions
 
-1. Do application `redirect_uris`, API `identifier`s and
-   `client_admission.document_hosts` accept variables? One set of files for
-   several projects depends on it.
+1. Application `redirect_uris` and API `identifier`s do not accept
+   variables: the server refuses `${{ APP_ORIGIN }}/callback` as not a valid
+   redirect target. One set of files for several projects therefore lists
+   every environment's redirect URI on the client, and cannot give an API a
+   different identifier per environment. Should those fields take variables,
+   or should an environment be able to override part of a file?
 2. The directory's name. `.zitadel/` is the local server's data directory in
    the MVP, so the first CLI uses `zitadel/` beside `zitadel.json`, which can
    name another directory under `config`. Is that the name to keep?

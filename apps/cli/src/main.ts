@@ -8,7 +8,6 @@ import { diff } from "./commands/diff.ts";
 import { pull } from "./commands/pull.ts";
 import { validate } from "./commands/validate.ts";
 import { connect } from "./lib/api.ts";
-import { inSync } from "./lib/compare.ts";
 import { findWorkspace, readVariables, resolveTarget, type Target } from "./lib/environments.ts";
 import { CliError } from "./lib/errors.ts";
 import type { LoginConfigApi } from "./lib/live.ts";
@@ -81,11 +80,18 @@ function refusalDetails(body: unknown): string[] {
       index?: number;
       message?: string;
       code?: string;
+      details?: { details?: Record<string, unknown> };
     }[]) {
-      const which = entry.handle ?? `#${entry.index ?? 0}`;
-      lines.push(
-        `${entry.kind ?? "resource"} ${which}: ${entry.message ?? entry.code ?? "refused"}`,
-      );
+      const which = `${entry.kind ?? "resource"} ${entry.handle ?? `#${entry.index ?? 0}`}`;
+      // What failed inside the resource, by JSON pointer, when the server says.
+      const fields = entry.details?.details;
+      if (typeof fields === "object" && fields !== null && Object.keys(fields).length > 0) {
+        for (const [at, why] of Object.entries(fields)) {
+          lines.push(`${which} ${at}: ${String(why)}`);
+        }
+      } else {
+        lines.push(`${which}: ${entry.message ?? entry.code ?? "refused"}`);
+      }
     }
   }
   if (Array.isArray(details?.details?.fields)) {
@@ -109,13 +115,23 @@ function explain(error: unknown): {
     const hint =
       code === "rel.login_config_conflict"
         ? "Someone changed the login config in between. Run the command again."
-        : error.status === 401 || error.status === 403
-          ? "Check the project secret, and that it holds the login_config scopes."
-          : undefined;
+        : code === "dep.variables_missing"
+          ? "Run `zitadel validate` to list the variables the files reference, and give each a value on this project (setVariables)."
+          : error.status === 401 || error.status === 403
+            ? "Check the project secret, and that it holds the login_config scopes."
+            : undefined;
     return { code, message: apiErrorMessage(error), hint, details: refusalDetails(error.body) };
   }
   if (error instanceof NetworkError) {
     return { code: "unreachable", message: error.message, details: [] };
+  }
+  if (String((error as { code?: unknown } | null)?.code).startsWith("ERR_PARSE_ARGS")) {
+    return {
+      code: "usage",
+      message: (error as Error).message.split(". ")[0] ?? "Invalid arguments",
+      hint: "Run `zitadel --help`.",
+      details: [],
+    };
   }
   return {
     code: "unexpected",
@@ -144,9 +160,14 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
     });
     json = values.json;
     command = positionals[0];
-    if (values.help || command === undefined) {
+    if (values.help) {
+      io.out(json ? JSON.stringify({ ok: true, command: "help", usage: HELP }) : HELP);
+      return 0;
+    }
+    if (command === undefined) {
+      if (json) throw new CliError("usage", "No command given.", { hint: "Run `zitadel --help`." });
       io.out(HELP);
-      return command === undefined && !values.help ? 1 : 0;
+      return 1;
     }
     if (positionals.length > 1) {
       throw new CliError("usage", `Unexpected argument "${positionals[1]}".`, {
@@ -203,8 +224,8 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
         return (io.ask ?? askTerminal)("Apply?");
       },
     });
-    print(result, renderApply(result, where, dryRun), { ...about, dry_run: dryRun });
-    return result.applied || dryRun || inSync(result.differences) ? 0 : 1;
+    print(result, renderApply(result, where), { ...about, dry_run: dryRun });
+    return result.outcome === "declined" ? 1 : 0;
   } catch (error) {
     const failure = explain(error);
     if (json) {

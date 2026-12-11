@@ -27,7 +27,11 @@ describe("toDocument", () => {
     ["flow_definition", { flow_definition: { name: "default-login" } }, { name: "default-login" }],
     ["branding", { branding: { palette: {} } }, { palette: {} }],
     ["oauth", { oauth: { enabled: true } }, { enabled: true }],
-    ["authorization", { model: { types: [] } }, { types: [] }],
+    [
+      "authorization",
+      { id: "azm_1", model: "model\n  schema 1.1\n" },
+      { model: "model\n  schema 1.1\n" },
+    ],
     ["idp", { slug: "google", definition: { slug: "google" } }, { slug: "google" }],
     ["application", { slug: "shop", definition: { slug: "shop" } }, { slug: "shop" }],
   ] as const)("unwraps a %s", (kind, answer, document) => {

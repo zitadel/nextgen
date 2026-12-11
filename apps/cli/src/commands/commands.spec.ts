@@ -239,6 +239,87 @@ describe("apply", () => {
   });
 });
 
+describe("apply and what the server keeps", () => {
+  it("sends an edit to email settings even though it cannot compare them", async () => {
+    const directory = await temporaryDirectory();
+    const project = new FakeProject([
+      { kind: "schema", document: schema("human-user") },
+      { kind: "email", document: { provider: "smtp", from: "a@shop.example" } },
+    ]);
+    await pull(project, directory);
+    await writeJson(directory, "email.json", { provider: "smtp", from: "b@shop.example" });
+
+    const result = await apply(project, directory, yes);
+
+    expect(result.outcome).toBe("applied");
+    expect(project.documentOf("email")).toEqual({ provider: "smtp", from: "b@shop.example" });
+  });
+
+  it("makes no new version when it sends email settings the project already holds", async () => {
+    const directory = await temporaryDirectory();
+    const project = new FakeProject([
+      { kind: "schema", document: schema("human-user") },
+      { kind: "email", document: { provider: "smtp" } },
+    ]);
+    await pull(project, directory);
+    await writeJson(directory, "email.json", { provider: "smtp" });
+    const before = project.version;
+
+    const result = await apply(project, directory, yes);
+
+    expect(result).toMatchObject({ outcome: "unchanged", applied: false, version: before });
+  });
+
+  it("never removes email settings because their file is missing", async () => {
+    const directory = await temporaryDirectory();
+    const project = new FakeProject([
+      { kind: "schema", document: schema("human-user") },
+      { kind: "email", document: { provider: "smtp" } },
+    ]);
+    await pull(project, directory);
+
+    const result = await apply(project, directory, yes);
+
+    expect(result.outcome).toBe("nothing");
+    expect(project.documentOf("email")).toEqual({ provider: "smtp" });
+  });
+
+  it("says so when a file leaves out a default the server fills in, and a pull settles it", async () => {
+    const directory = await temporaryDirectory();
+    const project = new FakeProject([{ kind: "schema", document: schema("human-user") }]);
+    await pull(project, directory);
+    await writeJson(directory, "applications/shop.json", {
+      slug: "shop",
+      clients: [{ slug: "web" }],
+    });
+    expect((await apply(project, directory, yes)).outcome).toBe("applied");
+
+    const again = await apply(project, directory, yes);
+
+    expect(again.outcome).toBe("unchanged");
+    expect(again.differences).toContainEqual({
+      kind: "application",
+      handle: "shop",
+      change: "change",
+      paths: ["clients[0].first_party"],
+    });
+    await pull(project, directory);
+    expect((await apply(project, directory, yes)).outcome).toBe("nothing");
+  });
+
+  it("does not take a policy file's `$schema` for a change", async () => {
+    const directory = await temporaryDirectory();
+    const project = shop();
+    await pull(project, directory);
+    await writeJson(directory, "policies/password.json", {
+      $schema: "https://zitadel.com/schemas/policy.json",
+      ...policy("password", { min_length: 12 }),
+    });
+
+    expect((await diff(project, directory)).in_sync).toBe(true);
+  });
+});
+
 describe("validate", () => {
   const { $id: _id, ...userSchema } = defaultUser as Document;
 
@@ -250,6 +331,10 @@ describe("validate", () => {
     const result = await validate(directory);
 
     expect(result.resources).toBe(2);
+  });
+
+  it("refuses a directory without config files", async () => {
+    await expect(validate(await temporaryDirectory())).rejects.toMatchObject({ code: "no_files" });
   });
 
   it("refuses a flow whose user schema no file holds", async () => {

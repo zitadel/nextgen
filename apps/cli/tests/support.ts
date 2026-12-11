@@ -34,6 +34,21 @@ export async function readJson(directory: string, file: string): Promise<Documen
   return JSON.parse(await readFile(path.join(directory, file), "utf8")) as Document;
 }
 
+/**
+ * A document as the server keeps it: a policy is its name and config and
+ * nothing else, and an application's clients get the defaults spelled out.
+ */
+function asTheServerKeeps(kind: Kind, document: Document): Document {
+  if (kind === "policy") return { policy: document.policy, config: document.config };
+  if (kind === "application" && Array.isArray(document.clients)) {
+    return {
+      ...document,
+      clients: (document.clients as Document[]).map((client) => ({ first_party: true, ...client })),
+    };
+  }
+  return document;
+}
+
 type Stored = { kind: Kind; handle: string; revision: string; document: Document };
 
 /**
@@ -71,12 +86,22 @@ export class FakeProject implements LoginConfigApi {
   #store(kind: Kind, document: Document): void {
     const handle = isListedKind(kind) ? handleOf(kind, document) : SINGLE_HANDLE;
     if (handle === undefined) throw new Error(`a ${kind} without a handle`);
-    this.#resources.set(keyOf({ kind, handle }), {
+    const held = asTheServerKeeps(kind, document);
+    const key = keyOf({ kind, handle });
+    // The same content keeps its revision.
+    if (JSON.stringify(this.#resources.get(key)?.document) === JSON.stringify(held)) return;
+    this.#resources.set(key, {
       kind,
       handle,
       revision: `${kind}_${++this.#revision}`,
-      document,
+      document: held,
     });
+  }
+
+  #snapshot(): string {
+    return JSON.stringify(
+      [...this.#resources.entries()].map(([key, { document }]) => [key, document]).sort(),
+    );
   }
 
   async getLoginConfig(): ReturnType<LoginConfigApi["getLoginConfig"]> {
@@ -107,7 +132,7 @@ export class FakeProject implements LoginConfigApi {
       case "oauth":
         return { id: revisionId, oauth: document };
       case "authorization":
-        return { id: revisionId, model: document };
+        return { id: revisionId, model: document.model, login_config_version: this.version };
       case "policy":
         return { id: "pol_1", revision_id: revisionId, project_id: "proj_1", ...document };
       default:
@@ -130,6 +155,7 @@ export class FakeProject implements LoginConfigApi {
       );
     }
     this.applied.push(body);
+    const before = this.#snapshot();
     for (const kind of LISTED_KINDS) {
       for (const document of (body.set?.[setKeyOf(kind)] as Document[] | undefined) ?? []) {
         this.#store(kind, document);
@@ -140,7 +166,8 @@ export class FakeProject implements LoginConfigApi {
       if (document) this.#store(kind, document);
     }
     for (const pointer of body.remove ?? []) this.#resources.delete(keyOf(pointer));
-    this.#version++;
+    // The server makes no new version of a change that changes nothing.
+    if (this.#snapshot() !== before) this.#version++;
     return { version: this.version };
   }
 }

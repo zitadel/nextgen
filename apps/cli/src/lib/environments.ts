@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
 
@@ -32,17 +33,27 @@ export type Target = Readonly<{
   token: string;
 }>;
 
-async function findMapFile(from: string): Promise<string | undefined> {
+async function exists(file: string): Promise<boolean> {
+  return stat(file).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * The nearest directory, from `from` upwards, that holds `name`. The search
+ * ends at the repository's root (the directory that holds `.git`) and never
+ * reaches the home directory from below: a stray file up there belongs to
+ * something else.
+ */
+async function findUp(from: string, name: string): Promise<string | undefined> {
+  const home = homedir();
   let directory = path.resolve(from);
   for (;;) {
-    const candidate = path.join(directory, MAP_FILE);
-    const found = await readFile(candidate).then(
-      () => true,
-      () => false,
-    );
-    if (found) return candidate;
+    if (await exists(path.join(directory, name))) return directory;
+    if (await exists(path.join(directory, ".git"))) return undefined;
     const parent = path.dirname(directory);
-    if (parent === directory) return undefined;
+    if (parent === directory || parent === home) return undefined;
     directory = parent;
   }
 }
@@ -55,15 +66,19 @@ function invalidMap(file: string, why: string): CliError {
 
 /** Finds the map file from `cwd` upwards and reads it. */
 export async function findWorkspace(cwd: string): Promise<Workspace> {
-  const file = await findMapFile(cwd);
-  if (!file) {
+  const mapped = await findUp(cwd, MAP_FILE);
+  if (!mapped) {
+    // Without a map file the app's own directory is the root: its
+    // `.env.local` names the project, wherever below it the command runs.
+    const root = (await findUp(cwd, "package.json")) ?? cwd;
     return {
-      root: cwd,
-      configDir: path.join(cwd, DEFAULT_CONFIG_DIRECTORY),
+      root,
+      configDir: path.join(root, DEFAULT_CONFIG_DIRECTORY),
       environments: {},
       mapped: false,
     };
   }
+  const file = path.join(mapped, MAP_FILE);
   let parsed: unknown;
   try {
     parsed = JSON.parse(await readFile(file, "utf8"));
@@ -119,7 +134,8 @@ export async function readVariables(
     const text = await readFile(path.join(root, name), "utf8").catch(() => undefined);
     if (text === undefined) continue;
     for (const [key, value] of Object.entries(parseEnv(text))) {
-      if (variables[key] === undefined) variables[key] = value;
+      // An empty variable is one that is not set.
+      if (!variables[key]) variables[key] = value;
     }
   }
   return variables;
@@ -148,7 +164,9 @@ export function resolveTarget(
   let projectId: string | undefined;
   let url: string | undefined;
   if (environment !== undefined) {
-    const entry = workspace.environments[environment];
+    const entry = Object.hasOwn(workspace.environments, environment)
+      ? workspace.environments[environment]
+      : undefined;
     if (!entry) {
       throw new CliError(
         "unknown_environment",
