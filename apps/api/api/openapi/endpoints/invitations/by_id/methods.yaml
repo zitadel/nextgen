@@ -26,25 +26,28 @@ get:
           schema:
             $ref: ../invitation.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/getInvitation-forbidden.yaml
       description: The caller is not a project administrator.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/getInvitation-not-found.yaml
       description: Invitation or project not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getInvitation-error-response.yaml
 
 delete:
   operationId: cancelInvitation
@@ -73,23 +76,26 @@ delete:
     '204':
       description: The invitation was deleted.
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '403':
+      $ref: errors/cancelInvitation-forbidden.yaml
       description: The caller is not a project administrator.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/cancelInvitation-not-found.yaml
       description: |
         Invitation or project not found, or the invitation was accepted.
+    '400':
+      $ref: errors/cancelInvitation-bad-request.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: cancelInvitation-error-response.yaml

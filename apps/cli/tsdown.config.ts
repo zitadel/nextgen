@@ -1,8 +1,4 @@
-import { fileURLToPath } from "node:url";
-
 import { defineConfig } from "tsdown";
-
-import { bundleSkills } from "./src/lib/skills/bundle.ts";
 
 /**
  * Single-entry build for oclif's explicit command strategy: `src/index.ts`
@@ -12,18 +8,8 @@ import { bundleSkills } from "./src/lib/skills/bundle.ts";
  * unknown-command and `--version` hooks for `oclif.hooks`.
  * `@oclif/*` (core + plugins) stays external — resolved from node_modules at
  * runtime, never bundled — which is what lets the plugin system work.
- * Every public agent skill in the repository lands in `dist/skills/`, which
- * `zitadel skills add` installs.
  */
 export default defineConfig({
-  hooks: {
-    "build:done": async () => {
-      await bundleSkills(
-        fileURLToPath(new URL("../..", import.meta.url)),
-        fileURLToPath(new URL("dist/skills", import.meta.url)),
-      );
-    },
-  },
   entry: {
     index: "src/index.ts",
     "cli/help": "src/cli/help.ts",

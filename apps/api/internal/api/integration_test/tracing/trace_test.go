@@ -196,7 +196,7 @@ func TestAuthenticatedRequestTrace(t *testing.T) {
 	resp, err := f.client.UpdateUser(t.Context(), req, api.UpdateUserParams{UserID: "user_does-not-exist"})
 	require.NoError(t, err)
 	require.IsType(t, &api.UpdateUserNotFound{}, resp)
-	notFound := resp.(*api.UpdateUserNotFound)
+	notFound := resp.(*api.UpdateUserNotFound).UserNotFound
 	require.NotEmpty(t, notFound.Message)
 	spans = spanExporter.GetSpans()
 	server = child(t, spans, tracetest.SpanStub{}, "UpdateUser")

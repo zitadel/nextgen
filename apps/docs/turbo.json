@@ -22,7 +22,6 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/apps/api/api/openapi/bundled/openapi.json",
         "$TURBO_ROOT$/apps/api/api/openapi/components/schemas/errors/**/*.yaml",
-        "$TURBO_ROOT$/apps/api/api/openapi/endpoints/**/*-error-response.yaml",
         "$TURBO_ROOT$/apps/cli/command-reference.json",
         "$TURBO_ROOT$/apps/cli/CHANGELOG.md"
       ],

@@ -37,7 +37,7 @@ type Project = { id: string; project_secret: string };
 
 /**
  * Seeds a project through the mock's own create endpoint (msw intercepts the
- * fetch), then lays down the `.zitadel/secret` a real `setup` would have
+ * fetch), then lays down the `.zitadel/secret` a real `project create` would have
  * written. Going through the API rather than poking the store keeps the
  * project secret and the store in agreement, which `claim/init` checks.
  */
@@ -63,7 +63,7 @@ async function createProjectOnMock(): Promise<Project> {
 
 /**
  * Makes a directory a project of the mock's: creates the project there and writes the secret a
- * `setup` would have.
+ * `project create` would have.
  *
  * @param cwd - The directory.
  * @param overrides - Fields of the secret to set, or to replace.

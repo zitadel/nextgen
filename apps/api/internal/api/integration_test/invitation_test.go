@@ -161,7 +161,7 @@ func TestInvitationCreate_UnclaimedProject(t *testing.T) {
 	require.NoError(t, err)
 	conflict, ok := resp.(*api.CreateInvitationConflict)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
-	assert.Equal(t, "inv.project_unclaimed", string(conflict.Code))
+	assert.Equal(t, "inv.project_unclaimed", string(conflict.Type))
 }
 
 // TestInvitationAdminLimits covers what #2852's review checked by hand: the
@@ -222,7 +222,7 @@ func TestInvitationAdminLimits(t *testing.T) {
 
 		limited, ok := create(t, client, projectID, "").(*api.CreateInvitationConflict)
 		require.True(t, ok)
-		assert.Equal(t, "inv.pending_limit", string(limited.Code))
+		assert.Equal(t, "inv.pending_limit", string(limited.Type))
 		// A replace frees its original's place before the count.
 		createdID(t, create(t, client, projectID, last))
 
@@ -576,9 +576,9 @@ func TestInvitationRedeem(t *testing.T) {
 		// Deactivation leaves the session usable; the redeem calls refuse it.
 		require.NoError(t, stmts.DeactivateUser(t.Context(), platform.ID, colleagueID))
 
-		require.IsType(t, &api.LookupInvitationUnauthorized{}, lookup(t, colleague, token))
-		require.IsType(t, &api.RejectInvitationUnauthorized{}, reject(t, colleague, token))
-		require.IsType(t, &api.AcceptInvitationUnauthorized{}, accept(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, lookup(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, reject(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, accept(t, colleague, token))
 
 		got, err := owner.GetInvitation(t.Context(), api.GetInvitationParams{InvitationID: created.ID, ProjectID: projectID})
 		require.NoError(t, err)
@@ -595,18 +595,18 @@ func TestInvitationRedeem(t *testing.T) {
 
 		self, ok := accept(t, owner, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "inv.self_accept", string(self.Code))
+		assert.Equal(t, "inv.self_accept", string(self.Type))
 		declined, err := owner.RejectInvitation(t.Context(), &api.InvitationTokenRequest{Token: token})
 		require.NoError(t, err)
 		selfReject, ok := declined.(*api.RejectInvitationForbidden)
 		require.True(t, ok, helpers.MustMarshal(t, declined))
-		assert.Equal(t, "inv.self_reject", string(selfReject.Code))
+		assert.Equal(t, "inv.self_reject", string(selfReject.Type))
 
 		_, colleague := newColleague(t)
 		colleague.SetOmitCSRF(true)
 		csrf, ok := accept(t, colleague, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "auth.csrf_invalid", string(csrf.Code))
+		assert.Equal(t, "auth.csrf_invalid", string(csrf.Type))
 		// Lookup is a read: it needs no CSRF token.
 		require.IsType(t, &api.InvitationLookupResponse{}, lookup(t, colleague, token))
 
@@ -617,7 +617,7 @@ func TestInvitationRedeem(t *testing.T) {
 		outsider, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		outsider.SetSessionToken(cookie.Value)
-		require.IsType(t, &api.AcceptInvitationUnauthorized{}, accept(t, outsider, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, accept(t, outsider, token))
 	})
 
 	t.Run("an inviter who lost admin", func(t *testing.T) {
@@ -641,7 +641,7 @@ func TestInvitationRedeem(t *testing.T) {
 		_, colleague := newColleague(t)
 		refused, ok := accept(t, colleague, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "inv.inviter_not_admin", string(refused.Code))
+		assert.Equal(t, "inv.inviter_not_admin", string(refused.Type))
 	})
 
 	t.Run("accept renews an expired grant", func(t *testing.T) {
@@ -676,11 +676,11 @@ func TestInvitationRedeem(t *testing.T) {
 
 		conflict, ok := accept(t, client, token).(*api.AcceptInvitationConflict)
 		require.True(t, ok, "accept")
-		assert.Equal(t, "inv.already_member", string(conflict.Code))
-		assert.JSONEq(t, `{"relation":"`+held+`"}`, string(conflict.Details.Value["details"]), "the error names the role held")
+		assert.Equal(t, "inv.already_member", string(conflict.Type))
+		assert.JSONEq(t, `{"relation":"`+held+`"}`, string(conflict.InvAlreadyMember.Details.Value["details"]), "the error names the role held")
 		declined, ok := reject(t, client, token).(*api.RejectInvitationConflict)
 		require.True(t, ok, "decline")
-		assert.Equal(t, "inv.already_member", string(declined.Code))
+		assert.Equal(t, "inv.already_member", string(declined.Type))
 	}
 
 	t.Run("a user with access can't redeem, whatever gives it", func(t *testing.T) {
@@ -822,7 +822,7 @@ func TestInvitationRedeem(t *testing.T) {
 			case *api.Invitation:
 				won++
 			case *api.AcceptInvitationConflict:
-				assert.Equal(t, "inv.already_member", string(resp.Code))
+				assert.Equal(t, "inv.already_member", string(resp.Type))
 				refused++
 			default:
 				t.Errorf("unexpected answer: %s", helpers.MustMarshal(t, resp))
@@ -858,7 +858,7 @@ func TestInvitationRedeem(t *testing.T) {
 		switch resp := acceptResp.(type) {
 		case *api.Invitation:
 		case *api.AcceptInvitationConflict:
-			assert.Equal(t, "inv.already_member", string(resp.Code))
+			assert.Equal(t, "inv.already_member", string(resp.Type))
 		default:
 			t.Errorf("unexpected accept answer: %s", helpers.MustMarshal(t, acceptResp))
 		}

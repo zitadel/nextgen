@@ -383,6 +383,10 @@ type accessTokenGrant struct {
 	// that is for the client.
 	Resource string
 	Scopes   []string
+	// DelegationID is the delegation a token issued on an identity
+	// assertion stands on, in place of a session: such a token names no
+	// session and no grant, and lives as long as its delegation.
+	DelegationID string
 }
 
 // signAccessToken signs an access token for grant and returns it with its id
@@ -395,7 +399,7 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 		return "", "", 0, err
 	}
 	expiresAt := now.Add(domain.AccessTokenTTL)
-	if grant.GrantID == "" && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
+	if grant.GrantID == "" && session != nil && !session.ExpiresAt.IsZero() && session.ExpiresAt.Before(expiresAt) {
 		expiresAt = session.ExpiresAt
 	}
 	// The token is for the API the request named (RFC 8707), and for the
@@ -407,7 +411,12 @@ func signAccessToken(stmts AllStatements, signer jose.Signer, grant accessTokenG
 	// session when there is none, on every call ([AccessTokenVerifier]). A
 	// token for the client names neither: its backend has no use for them.
 	var private map[string]any
-	if grant.Resource != "" {
+	// A token issued on an identity assertion names its delegation instead.
+	switch {
+	case grant.Resource != "" && grant.DelegationID != "":
+		audience = []string{grant.Resource}
+		private = map[string]any{AccessTokenDelegationClaim: grant.DelegationID}
+	case grant.Resource != "":
 		audience = []string{grant.Resource}
 		private = map[string]any{AccessTokenSessionClaim: grant.SessionID}
 		if grant.GrantID != "" {

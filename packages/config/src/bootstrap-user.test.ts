@@ -37,3 +37,18 @@ it("builds a bootstrap document with a passlib hash the server can verify", () =
     doc.authenticators.password.encoded_hash,
   );
 });
+
+it("names no team when none is given", () => {
+  const doc = bootstrapUserDocument({
+    email: "root@example.test",
+    password: "test-only-password",
+    user_id: "user_root",
+    project_id: "proj_platform",
+    schema_url: "https://example.test/schemas/user.json",
+  });
+  expect(doc.header).toEqual({
+    id: "user_root",
+    project_id: "proj_platform",
+    schema_url: "https://example.test/schemas/user.json",
+  });
+});

@@ -28,13 +28,19 @@ var (
 	reserved     helpers.Harness
 )
 
+// reservedRootID is the reserved harness's root account (ADR 098 §2), a user
+// TestRootAccountIsManagedByConfiguration creates: no other test names it.
+var reservedRootID = "user_root" + helpers.RandString(8)
+
 // reservedHarness is a deployment as `zitadel start` makes it: the reserved
-// platform project (platform.bootstrap_project) and no platform.operators.
-// It shares the package's database.
+// platform project (platform.bootstrap_project), no platform.operators, and
+// platform.root_user_id. It shares the package's database. Every test on the
+// reserved project uses this one harness: the project's keys are encrypted
+// with its master key.
 func reservedHarness(t *testing.T) *helpers.Harness {
 	t.Helper()
 	reservedOnce.Do(func() {
-		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true}
+		reserved = helpers.Harness{DB: harness.DB, ReservedPlatformProject: true, NoOperatorsNamed: true, RootUserID: reservedRootID}
 	})
 	return &reserved
 }
@@ -167,10 +173,9 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		// The project has no deployment, so the password policy the write
 		// reads next is not found: that answer comes from the service, past
 		// every permission check.
-		answered, ok := reset.(*api.SetUserPasswordErrorResponseStatusCode)
+		answered, ok := reset.(*api.SetUserPasswordConflict)
 		require.True(t, ok, helpers.MustMarshal(t, reset))
-		assert.Equal(t, http.StatusConflict, answered.StatusCode, helpers.MustMarshal(t, reset))
-		assert.Contains(t, string(helpers.MustMarshal(t, answered.Response)), `"code":"rel.no_default"`)
+		assert.Equal(t, "rel.no_default", answered.RelNoDefault.Code, helpers.MustMarshal(t, reset))
 
 		status, body = reservedCall(t, h, admin, http.MethodDelete, "/users/"+reservedUser(t, h), "")
 		assert.Equal(t, http.StatusNoContent, status, body)

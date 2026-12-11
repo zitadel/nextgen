@@ -22,7 +22,7 @@ const LOCKFILES = [
 type InstallReason = "dry-run" | "skip-install" | "no-dependency-changes";
 
 /** What a command's dependency install did, as its envelope reports it. */
-export type DependencyInstall = {
+type DependencyInstall = {
   status: "completed" | "would-run" | "skipped" | "not-needed";
   package_manager: PMName;
   command: string;

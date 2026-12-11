@@ -39,34 +39,29 @@ delete:
     '204':
       description: The user is not a member of the team.
     '400':
+      $ref: errors/deleteTeamMembership-bad-request.yaml
       description: The provided input was not valid.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '403':
+      $ref: errors/deleteTeamMembership-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '404':
+      $ref: errors/deleteTeamMembership-not-found.yaml
       description: The team is unknown, or the user is unknown or belongs to another project.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '409':
+      $ref: errors/deleteTeamMembership-conflict.yaml
       description: The user is the last active member of a team that owns a project.
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
-    default:
-      $ref: deleteTeamMembership-error-response.yaml

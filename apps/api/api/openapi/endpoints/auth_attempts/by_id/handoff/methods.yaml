@@ -42,18 +42,25 @@ post:
           schema:
             $ref: handoff-response.yaml
     '409':
+      $ref: errors/createAuthAttemptHandoff-conflict.yaml
       description: |
         The attempt is not complete (`att.not_completed`). Verify the
         remaining required factors, then call again.
+    '400':
+      $ref: errors/createAuthAttemptHandoff-bad-request.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '404':
+      $ref: errors/createAuthAttemptHandoff-not-found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-          examples:
-            not_completed:
-              summary: The attempt is not complete
-              value:
-                code: att.not_completed
-                message: 'authentication attempt is not completed'
-    default:
-      $ref: createAuthAttemptHandoff-error-response.yaml

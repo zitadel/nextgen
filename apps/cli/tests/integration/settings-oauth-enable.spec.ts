@@ -208,7 +208,9 @@ describe("settings oauth enable", () => {
         expect(app.envelopeOf(result)).toMatchObject({
           status: "error",
           code: "E_VALIDATION",
-          next_commands: [expectedPublicCliCommand(`setup --cwd ${app.path}`)],
+          next_commands: [
+            expectedPublicCliCommand(`project create --origin '<url>' --cwd ${app.path}`),
+          ],
         });
       });
     });

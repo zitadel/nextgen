@@ -41,9 +41,9 @@ export const DEFAULT_BRANDING_CONFIG_PATH = ".zitadel/branding/branding.json";
 export const DEFAULT_BRANDING_TEMPLATE_PATH = ".zitadel/branding/login.liquid";
 
 /**
- * Named schema+flow bundles `zitadel setup` can scaffold (#448: the prompt
+ * Named schema+flow bundles `zitadel project create` can write (#448: the prompt
  * fires before any `.zitadel/` file is written; each preset maps to a
- * pre-defined bundle the CLI copies on first setup). `password-first` is
+ * pre-defined bundle the CLI copies when it creates a project). `password-first` is
  * today's default; `passkey-first` puts a passkey ceremony on the login
  * entry step with an email→password fallback path; `password-passkey` follows
  * the password with a passkey step that uses, creates or skips a passkey, so
@@ -84,7 +84,7 @@ function presetTemplates(preset: string): { schema: unknown; flow: unknown } {
 
 /**
  * Widget-template starting points `zitadel branding eject --design <name>`
- * scaffolds into `.zitadel/branding/` (setup never does, #1039). Only
+ * scaffolds into `.zitadel/branding/` (`project create` never does, #1039). Only
  * widget structure belongs here: `centered` is the bundled default card and
  * `minimal` the same form without card chrome. Page layouts (the former
  * `split`, `split-right`, `hero`) were page chrome and live in the embedding

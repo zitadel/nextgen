@@ -38,11 +38,8 @@ get:
           schema:
             $ref: claim-status-response.yaml
     '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '403':
       description: The presented project secret did not initiate this challenge.
       content:
@@ -50,11 +47,8 @@ get:
           schema:
             $ref: ../../../../../components/schemas/errors/proj-permission_denied.yaml
     '404':
+      $ref: errors/getProjectClaimStatus-not-found.yaml
       description: Challenge not found. Use the `challenge_id` that `createProjectClaim` (`POST /projects/{project_id}/claim/init`) returned.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../../components/error-details.yaml
     '410':
       description: |
         Gone, for one of two reasons told apart by `code`.
@@ -84,5 +78,17 @@ get:
         application/json:
           schema:
             $ref: ../../../../../components/error-details.yaml
+    '400':
+      $ref: ../../../../../components/responses/bad-request-response.yaml
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: getProjectClaimStatus-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml

@@ -25,7 +25,6 @@ func BaseURL(origin string) string {
 // (api/cmd/gen_docs_links) and the deprecation Link the server sends
 // (internal/api/mount.go) name it here. The TypeScript copies cannot import
 // it, and TestDocsOriginCopies fails when one drifts: `@zitadel/api`'s
-// DOCS_ORIGIN (packages/api/scripts/docs-links.ts), the console's DOCS_URL
-// (apps/console/src/lib/docs.ts) and the CLI's design guidance
-// (apps/cli/src/lib/orca/patchers/rule/guidance.ts).
+// DOCS_ORIGIN (packages/api/scripts/docs-links.ts) and the console's DOCS_URL
+// (apps/console/src/lib/docs.ts).
 const DocsOrigin = "https://preview.zitadel.com"

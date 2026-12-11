@@ -82,7 +82,7 @@ func TestFlowStateMachine_Process_PasskeyIssueThenVerify(t *testing.T) {
 	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, params flowengine.PasskeyChallengeParams) bool {
-			return params.RPID == rpid
+			return params.RPID == rpid && params.UserSchemaURL == defaultSchemaURL
 		})).
 		Return(flowengine.IssuedChallenge{ChallengeID: challengeID, Options: []byte(publicKey)}, nil).
 		Times(1)

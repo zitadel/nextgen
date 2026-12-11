@@ -4,7 +4,6 @@ package integration_test
 
 import (
 	"fmt"
-	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -103,10 +102,9 @@ func TestListSchemasPagination(t *testing.T) {
 			PageToken: api.NewOptPageToken("not-a-cursor"),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListSchemasErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.ListSchemasErrorResponseStatusCode)
-		assert.Equal(t, http.StatusBadRequest, errRes.StatusCode)
-		assert.Equal(t, api.ListSchemasErrorResponseType(domain.ErrRequestInvalid().Code), errRes.Response.Type)
+		require.IsType(t, &api.BadRequestResponse{}, res, helpers.MustMarshal(t, res))
+		errRes := res.(*api.BadRequestResponse)
+		assert.Equal(t, api.BadRequestResponseType(domain.ErrRequestInvalid().Code), errRes.Type)
 	})
 }
 
@@ -260,10 +258,9 @@ func TestListSchemasRevisions(t *testing.T) {
 			PageToken: api.NewOptPageToken(token),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListSchemasErrorResponseStatusCode{}, res, helpers.MustMarshal(t, res))
-		errRes := res.(*api.ListSchemasErrorResponseStatusCode)
-		assert.Equal(t, http.StatusBadRequest, errRes.StatusCode)
-		assert.Equal(t, api.ListSchemasErrorResponseType(domain.ErrRequestInvalid().Code), errRes.Response.Type)
+		require.IsType(t, &api.BadRequestResponse{}, res, helpers.MustMarshal(t, res))
+		errRes := res.(*api.BadRequestResponse)
+		assert.Equal(t, api.BadRequestResponseType(domain.ErrRequestInvalid().Code), errRes.Type)
 	})
 }
 

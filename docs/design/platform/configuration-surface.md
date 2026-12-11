@@ -421,7 +421,7 @@ This is the point at which claim becomes unavoidable.
 
 ## Project identifiers
 
-Project IDs use the dialect-minted `proj_<opaque>` form ([ADR 047](../../adrs/047-dialect-id-generation.md)): PostgreSQL and SQLite use ULID bodies, while Spanner uses UUID v4. Clients must treat the body as opaque. The earlier curated-dictionary slug scheme is retired. Project IDs appear in dashboard URLs, claim URLs, and scratch-dashboard paths as *identifiers* — never as user-facing origins in the default path.
+Project IDs use the dialect-minted `proj_<opaque>` form ([ADR 047](../../adrs/047-dialect-id-generation.md)): PostgreSQL and SQLite use ULID bodies. Clients must treat the body as opaque. The earlier curated-dictionary slug scheme is retired. Project IDs appear in dashboard URLs, claim URLs, and scratch-dashboard paths as *identifiers* — never as user-facing origins in the default path.
 
 Subdomain naming rules (phishing-kit string blocks, Levenshtein brand matching, abuse review) apply only when Zitadel mints a real subdomain on the customer's behalf — a Level 2/3 concern. Deferred until those levels ship.
 

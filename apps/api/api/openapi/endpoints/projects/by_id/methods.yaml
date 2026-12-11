@@ -31,19 +31,27 @@ get:
           schema:
             $ref: ../project-detail-response.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/getProject-not-found.yaml
       description: Project not found.
+    '400':
+      $ref: ../../../components/responses/bad-request-response.yaml
+    '403':
+      $ref: errors/getProject-forbidden.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: getProject-error-response.yaml
 
 patch:
   operationId: updateProject
@@ -84,22 +92,25 @@ patch:
           schema:
             $ref: ../project-detail-response.yaml
     '400':
+      $ref: errors/updateProject-bad-request.yaml
       description: Invalid request body.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../components/error-details.yaml
     '404':
+      $ref: errors/updateProject-not-found.yaml
       description: Project not found.
+    '403':
+      $ref: errors/updateProject-forbidden.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../components/error-details.yaml
-    default:
-      $ref: updateProject-error-response.yaml

@@ -1,0 +1,7 @@
+---
+"@zitadel/server": minor
+---
+
+The API's OpenAPI document lists each operation's errors under the HTTP status code the server answers them with. The responses themselves do not change.
+
+**Breaking:** in the Go client (`go.zitadel.com/zitadel/v5`), each documented status of an operation has its own response type, such as `GetProjectNotFound`, holding one variant per error code that status can carry. Statuses every operation shares have shared types, such as `UnauthorizedResponse`. Update type switches to the new types, and read the error from the variant (`res.(*api.GetProjectNotFound).ProjNotFound.Code`) instead of from the response. A status an operation does not document now comes back as the call's `err`, an `*api.ErrorDetailsStatusCode` with the status and the error body, instead of as `res`.

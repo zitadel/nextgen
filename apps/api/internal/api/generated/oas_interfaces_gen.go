@@ -81,6 +81,14 @@ type AuthTokenRevokedRes interface {
 	authTokenRevokedRes()
 }
 
+type AuthzDelegationCreatedRes interface {
+	authzDelegationCreatedRes()
+}
+
+type AuthzDelegationRevokedRes interface {
+	authzDelegationRevokedRes()
+}
+
 type AuthzGrantedRes interface {
 	authzGrantedRes()
 }
@@ -247,6 +255,10 @@ type GetAuthAttemptRes interface {
 
 type GetBrandingRes interface {
 	getBrandingRes()
+}
+
+type GetDelegationRes interface {
+	getDelegationRes()
 }
 
 type GetDeploymentRes interface {
@@ -561,6 +573,10 @@ type QueryApplicationsRes interface {
 	queryApplicationsRes()
 }
 
+type QueryDelegationsRes interface {
+	queryDelegationsRes()
+}
+
 type QueryGrantsRes interface {
 	queryGrantsRes()
 }
@@ -607,6 +623,10 @@ type RemoveProjectPreviewRes interface {
 
 type RequestApiRes interface {
 	requestApiRes()
+}
+
+type RevokeDelegationRes interface {
+	revokeDelegationRes()
 }
 
 type RevokeMyConsentRes interface {

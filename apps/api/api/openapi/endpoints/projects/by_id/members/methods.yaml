@@ -83,28 +83,26 @@ get:
           schema:
             $ref: list-project-members-response.yaml
     '400':
+      $ref: errors/listProjectMembers-bad-request.yaml
       description: The page token is not valid. Send the `next_page_token` from the previous response unchanged.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '403':
+      $ref: errors/listProjectMembers-forbidden.yaml
       description: The caller cannot read the project's members.
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
     '404':
+      $ref: errors/listProjectMembers-not-found.yaml
       description: Project not found.
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-    default:
-      $ref: listProjectMembers-error-response.yaml

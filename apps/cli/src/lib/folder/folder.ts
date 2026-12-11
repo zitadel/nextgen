@@ -259,13 +259,13 @@ function refuseNonFile(path: string, stats: Stats, verb: "reads" | "writes"): vo
  * - P5: a reader that tolerated an unreadable file keeps doing so, and a probe answers "absent"
  *   on `ELOOP` instead of throwing.
  * - P6 (CWE-755): no raw errno reaches the user. A link loop is refused with `ELOOP` and a
- *   message that names the path, and the command maps `ELINK`, `EOUTSIDE`, `ELOOP` and `EACCES`
+ *   message that names the path, and the command maps `ELINK`, `EOUTSIDE`, `EALIAS`, `ELOOP` and `EACCES`
  *   to an error with a hint.
  * - P7 (CWE-276): a private folder, such as `.zitadel`, is created with mode 0700.
  * - P8 (CWE-22): a path is split on a backslash only on Windows, and whether an entry is a link,
- *   a file or a folder is decided by looking at the entry, not by comparing names. Windows path
- *   equivalence (CWE-41: trailing dots or spaces, 8.3 short names, `:` streams) and junctions
- *   (CWE-1386) are not handled yet.
+ *   a file or a folder is decided by looking at the entry, not by comparing names. On Windows a
+ *   path with a name that can stand for another one (CWE-41: trailing dots or spaces, 8.3 short
+ *   names, `:` streams) is refused with `EALIAS`. Junctions (CWE-1386) are not handled yet.
  *
  * Out of scope (CWE-363, CWE-367), sensitive files included: another process of the same user that
  * swaps a folder on the path for a link between the check and the open. `O_EXCL` and
@@ -666,6 +666,55 @@ export class Folder {
   }
 
   /**
+   * Checks, writing nothing, that {@link writeText} could write a file: the checks it makes
+   * before it writes, and write access to the folder the file goes in, or to the nearest one on
+   * its path that exists when the rest is still to be created. A caller about to do something it
+   * cannot take back runs this first, so a file it could not write is refused before.
+   *
+   * @param path - A path relative to the folder.
+   * @param options - Whether the file is sensitive, so never written through a link.
+   * @throws `ELINK` for a sensitive file with a link on its path or a link that leaves the
+   *   folder, `EOUTSIDE` for a path that leaves it, `EISDIR` or `ENOTFILE` for an entry that is no
+   *   regular file, `ENOTDIR` for a file where a folder belongs, and `EACCES` for a file or folder
+   *   the CLI may not write.
+   */
+  async checkWritable(path: string, options: { sensitive?: boolean } = {}): Promise<void> {
+    if (options.sensitive === true) {
+      await this.refuseLinks(path);
+    }
+    const target = await this.resolved(path, true);
+    const existing = await Folder.statIfExists(target);
+    if (existing !== undefined) {
+      refuseNonFile(target, existing, "writes");
+      if (options.sensitive !== true) {
+        await access(target, constants.W_OK);
+      }
+    }
+    const { dir, entry } = await Folder.nearestEntry(dirname(target));
+    if (entry !== undefined && !entry.isDirectory()) {
+      throw Object.assign(new Error(`${dir} is a file, not a folder`), { code: "ENOTDIR" });
+    }
+    // A write goes to a temporary file beside the target and is moved into place, so the folder
+    // must take a new entry even when the file is already there.
+    await access(dir, constants.W_OK | constants.X_OK);
+  }
+
+  /**
+   * The nearest entry that exists at a path or above it.
+   *
+   * @param dir - An absolute path.
+   * @returns That path, or the nearest one above it that exists, and what is there; no entry
+   *   only when nothing up to the top of the disk exists.
+   */
+  private static async nearestEntry(dir: string): Promise<{ dir: string; entry?: Stats }> {
+    const entry = await Folder.statIfExists(dir);
+    if (entry !== undefined || dirname(dir) === dir) {
+      return { dir, ...(entry === undefined ? {} : { entry }) };
+    }
+    return Folder.nearestEntry(dirname(dir));
+  }
+
+  /**
    * What a link at a path points to, or the link itself when it points outside the folder.
    *
    * @param path - A path relative to the folder, whose final segment is a link.
@@ -807,19 +856,43 @@ export class Folder {
   }
 
   /**
+   * Whether Windows can open another entry under this name: it ignores trailing dots and spaces,
+   * reads what follows a `:` as a stream of the file before it, and gives a long name a short one
+   * such as `ZITADE~1`. A check that compares names as text misses all three.
+   *
+   * @param name - One segment of a path, not `.` or `..`.
+   * @returns Whether the name can stand for another one on Windows.
+   */
+  static isWindowsAlias(name: string): boolean {
+    return /[. ]$|:|^(?=[^.]{1,8}(\.|$))[^.~]{1,6}~\d{1,6}(\.[^.]{0,3})?$/.test(name);
+  }
+
+  /**
    * The segments of a path relative to the folder, without empty and `.` segments.
    *
    * @param path - A path relative to the folder.
    * @returns Its segments, in order.
-   * @throws `EOUTSIDE` when the path is absolute or climbs out with `..`.
+   * @throws `EOUTSIDE` when the path is absolute or climbs out with `..`, and on Windows `EALIAS`
+   *   when a name on it can stand for another one.
    */
   private static segmentsOf(path: string): string[] {
-    const separators = process.platform === "win32" ? /[\\/]+/ : /\/+/;
+    const windows = process.platform === "win32";
+    const separators = windows ? /[\\/]+/ : /\/+/;
     const segments = path.split(separators).filter((segment) => {
       return segment !== "" && segment !== ".";
     });
     if (segments.includes("..") || isAbsolute(path)) {
       throw Object.assign(new Error(`${path} is outside the folder`), { code: "EOUTSIDE" });
+    }
+    if (
+      windows &&
+      segments.some((segment) => {
+        return Folder.isWindowsAlias(segment);
+      })
+    ) {
+      throw Object.assign(new Error(`${path} has a name that Windows can read as another file`), {
+        code: "EALIAS",
+      });
     }
     return segments;
   }

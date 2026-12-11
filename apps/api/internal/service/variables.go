@@ -37,17 +37,10 @@ type VariableService interface {
 	// them; a read tolerates that, since each kind's rows are consistent on
 	// their own.
 	GetVariables(ctx context.Context, owner domain.VariableOwner, kind *domain.DeploymentOriginKind, names ...string) ([]*domain.Variable, error)
-	// GetDecryptedVariables is GetVariables with every secret decrypted and
-	// still marked as one, so a caller can redact what it must not print.
-	//
-	// It must never back an API response: no endpoint returns a secret in
-	// clear. It exists for server-side consumers that use the value itself,
-	// such as the SSO flow presenting a client secret to a provider.
-	GetDecryptedVariables(ctx context.Context, owner domain.VariableOwner, kind *domain.DeploymentOriginKind, names ...string) ([]*domain.Variable, error)
 	// DecryptVariableSetSecrets returns the decrypted value of each secret of
 	// set named in names. A name set holds as a plain value, or not at all,
-	// has no entry. Like GetDecryptedVariables, it must never back an API
-	// response.
+	// has no entry. It must never back an API response: no endpoint returns
+	// a secret in clear.
 	DecryptVariableSetSecrets(ctx context.Context, set *domain.VariableSet, names ...string) (map[string]any, error)
 	// GetDeploymentVariables returns the set deploymentID was frozen with.
 	// A deployment that was never frozen returns an error that is not internal.
@@ -75,7 +68,6 @@ type VariableService interface {
 	// DeleteVariable removes the name for kind, or for both kinds when kind
 	// is nil. It is ErrVariableNotFound when no addressed row existed.
 	DeleteVariable(ctx context.Context, owner domain.VariableOwner, kind *domain.DeploymentOriginKind, name string) error
-	ReplaceVariablesInPlace(ctx context.Context, owner domain.VariableOwner, doc map[string]any) error
 }
 
 type variableService struct {
@@ -136,43 +128,6 @@ func (s *variableService) GetVariables(ctx context.Context, owner domain.Variabl
 		variables = append(variables, rows...)
 	}
 	return variables, nil
-}
-
-func (s *variableService) GetDecryptedVariables(ctx context.Context, owner domain.VariableOwner, kind *domain.DeploymentOriginKind, names ...string) (_ []*domain.Variable, err error) {
-	ctx, end := startSpan(ctx, "VariableService.GetDecryptedVariables")
-	defer end(&err)
-
-	variables, err := s.GetVariables(ctx, owner, kind, names...)
-	if err != nil {
-		return nil, err
-	}
-
-	// Built once and shared, so several secrets under one key cost one lookup;
-	// built lazily, so a read holding no secret never reaches the key service.
-	var decrypter crypto.Decrypter
-
-	decrypted := make([]*domain.Variable, 0, len(variables))
-	for _, variable := range variables {
-		if !variable.IsSecret {
-			decrypted = append(decrypted, variable)
-			continue
-		}
-		if decrypter == nil {
-			decrypter = decrypterOfWritingKey(ctx, s.keys)
-		}
-		value, err := variable.GetDecryptedValue(decrypter)
-		if err != nil {
-			return nil, domain.ErrFailedToDecryptVariable(err).WithDetails(map[string]any{"name": variable.Name})
-		}
-		decrypted = append(decrypted, &domain.Variable{
-			Name:     variable.Name,
-			Owner:    variable.Owner,
-			Kind:     variable.Kind,
-			Value:    value,
-			IsSecret: true,
-		})
-	}
-	return decrypted, nil
 }
 
 func (s *variableService) DecryptVariableSetSecrets(ctx context.Context, set *domain.VariableSet, names ...string) (_ map[string]any, err error) {
@@ -482,65 +437,6 @@ func emitVariableRemoved(ctx context.Context, stmts EventStatements, owner domai
 			Kind: kind.String(),
 		},
 	})
-}
-
-func (s *variableService) ReplaceVariablesInPlace(ctx context.Context, owner domain.VariableOwner, doc map[string]any) (err error) {
-	ctx, end := startSpan(ctx, "VariableService.ReplaceVariablesInPlace")
-	defer end(&err)
-
-	placeholders, err := domain.ScanDocumentForVariables(doc)
-	if err != nil {
-		return err
-	}
-	if len(placeholders) == 0 {
-		return nil
-	}
-
-	// One name per query term, however many placeholders reference it.
-	variableNames := make([]string, 0, len(placeholders))
-	seen := make(map[string]bool, len(placeholders))
-	for _, placeholder := range placeholders {
-		if seen[placeholder.VariableName] {
-			continue
-		}
-		seen[placeholder.VariableName] = true
-		variableNames = append(variableNames, placeholder.VariableName)
-	}
-
-	// Resolved against the primary rows: which kind a document resolves
-	// against is the deployment's, and resolving from the set a deployment
-	// froze is still to come. Until then the primary values are the ones a
-	// document sees.
-	varList, err := s.v2Pool.Statements().GetVariables(ctx, owner, domain.DeploymentOriginKindPrimary, variableNames...)
-	if err != nil {
-		return domain.ErrInternal(err).WithMessage("failed to get variables from database")
-	}
-	varMap := domain.VariableListToMap(varList)
-
-	if err := domain.ValidateSecretPlaceholders(placeholders, varMap); err != nil {
-		return err
-	}
-
-	var containsSecrets bool
-	for _, v := range varMap {
-		if v.IsSecret {
-			containsSecrets = true
-			break
-		}
-	}
-
-	if containsSecrets {
-		varMap, err = domain.Variables(varMap).DecryptAll(decrypterOfWritingKey(ctx, s.keys))
-		if err != nil {
-			return err
-		}
-	}
-
-	if err := domain.ReplaceVariables(placeholders, varMap); err != nil {
-		return err
-	}
-
-	return nil
 }
 
 // decrypterOfWritingKey decrypts with the key each ciphertext names in its JWE

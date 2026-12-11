@@ -12,7 +12,7 @@ import { validateFlowDefinition } from "./validation/index.js";
 /**
  * Preset hygiene: every shipped bundle must be a flow the server would
  * accept, judged by the same validator `plan`/`apply` run. A preset that
- * fails here would fail every fresh `zitadel setup`.
+ * fails here would fail every fresh `zitadel project create`.
  */
 describe.each([...SETUP_PRESETS])("preset %s", (preset) => {
   it("renders a schema that passes the config Zod", () => {

@@ -109,11 +109,11 @@ func TestPatchUserMigration(t *testing.T) {
 		t.Helper()
 		require.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		invalid := resp.(*api.UpdateUserBadRequest)
-		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), invalid.Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), api.ErrorCode(invalid.Type))
 		var details struct {
 			Fields []string `json:"fields"`
 		}
-		require.NoError(t, json.Unmarshal(invalid.Details.Value["details"], &details), helpers.MustMarshal(t, resp))
+		require.NoError(t, json.Unmarshal(invalid.ReqInvalid.Details.Value["details"], &details), helpers.MustMarshal(t, resp))
 		require.NotEmpty(t, details.Fields, helpers.MustMarshal(t, resp))
 		for _, field := range details.Fields {
 			assert.True(t, strings.HasPrefix(field, "attributes"), "field %q is not an attribute", field)
@@ -318,13 +318,13 @@ func TestPatchUserMigration(t *testing.T) {
 		resp := patch(t, userID, to, nil)
 		require.IsType(t, &api.UpdateUserBadRequest{}, resp, helpers.MustMarshal(t, resp))
 		invalid := resp.(*api.UpdateUserBadRequest)
-		assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), invalid.Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrUserInvalid().Code), api.ErrorCode(invalid.Type))
 		assert.JSONEq(t, `{
 			"schema": "`+to+`",
 			"object_type": "migration-cross-type-to",
 			"current_schema": "`+from+`",
 			"current_object_type": "migration-cross-type-from"
-		}`, string(invalid.Details.Value["details"]))
+		}`, string(invalid.UserInvalid.Details.Value["details"]))
 
 		got, err := client.GetUser(t.Context(), api.GetUserParams{UserID: userID})
 		require.NoError(t, err)
@@ -671,9 +671,9 @@ func TestPatchUserDryRun(t *testing.T) {
 		require.IsType(t, &api.UpdateUserConflict{}, dry, helpers.MustMarshal(t, dry))
 		require.IsType(t, &api.UpdateUserConflict{}, real, helpers.MustMarshal(t, real))
 		dryConflict, realConflict := dry.(*api.UpdateUserConflict), real.(*api.UpdateUserConflict)
-		assert.Equal(t, realConflict.Code, dryConflict.Code)
-		assert.JSONEq(t, string(realConflict.Details.Value["details"]), string(dryConflict.Details.Value["details"]))
-		assert.Contains(t, string(dryConflict.Details.Value["details"]), "attributes.email")
+		assert.Equal(t, api.ErrorCode(realConflict.Type), api.ErrorCode(dryConflict.Type))
+		assert.JSONEq(t, string(realConflict.UserAlreadyExists.Details.Value["details"]), string(dryConflict.UserAlreadyExists.Details.Value["details"]))
+		assert.Contains(t, string(dryConflict.UserAlreadyExists.Details.Value["details"]), "attributes.email")
 	})
 
 	t.Run("an unknown user answers the real 404", func(t *testing.T) {

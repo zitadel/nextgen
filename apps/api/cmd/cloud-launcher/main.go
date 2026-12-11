@@ -55,8 +55,8 @@
 // without CLOUD_DATABASE_URL migrates its own database first.
 //
 // `launcher drop-preview` removes preview databases from the preview cluster:
-// a merged branch's, or every one no deployment stamped for a while
-// (.github/workflows/preview-cleanup.yml).
+// a closed pull request's branch's, or every one no deployment stamped for a
+// while (.github/workflows/preview-cleanup.yml).
 package main
 
 import (
@@ -294,18 +294,23 @@ func prepareSeed() (args []string, cleanup func(), err error) {
 	return append([]string{"seed", "--config", r.configPath}, admin...), cleanup, nil
 }
 
-const dropPreviewUsage = "usage: launcher drop-preview [--dry-run] (--idle-days <n> | [--] <branch>...)"
+const dropPreviewUsage = "usage: launcher drop-preview [--dry-run] (--idle-days <n> [--open-branches <file> --closed-idle-days <m>] | [--] <branch>...)"
 
 // runDropPreview drops preview databases for
 // .github/workflows/preview-cleanup.yml: each named branch's, once its pull
-// request has merged, or with --idle-days every one whose stamp is older than
-// that. It connects through the URL a preview build migrates through and
+// request has closed, or with --idle-days every one whose stamp is older than
+// that. With --open-branches, a file naming the head branch of every open
+// pull request one per line, a database whose branch is not named there
+// goes after --closed-idle-days instead: its pull request closed, or it never
+// had one. It connects through the URL a preview build migrates through and
 // computes a branch's name as the build does, so the two never disagree. It
 // only ever drops a preview_* database, which the production cluster has
 // none of. --dry-run lists what it would drop instead.
 func runDropPreview(args []string) error {
 	flags := flag.NewFlagSet("drop-preview", flag.ContinueOnError)
 	idleDays := flags.Int("idle-days", 0, "drop every preview database no deployment stamped for this many days")
+	openBranchesFile := flags.String("open-branches", "", "file naming the head branch of each open pull request, one per line")
+	closedIdleDays := flags.Int("closed-idle-days", 0, "with --open-branches: drop a database of a branch not named there after this many days")
 	dryRun := flags.Bool("dry-run", false, "list what would be dropped and drop nothing")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("%w; %s", err, dropPreviewUsage)
@@ -314,31 +319,23 @@ func runDropPreview(args []string) error {
 	if *idleDays < 0 || (*idleDays > 0) == (len(refs) > 0) {
 		return errors.New(dropPreviewUsage)
 	}
+	if (*openBranchesFile != "") != (*closedIdleDays != 0) || *closedIdleDays < 0 || *closedIdleDays > *idleDays {
+		return fmt.Errorf("--open-branches and --closed-idle-days go together, with an idle sweep, and closed branches wait no longer than open ones; %s", dropPreviewUsage)
+	}
+	var openBranches map[string]bool
+	if *openBranchesFile != "" {
+		var err error
+		if openBranches, err = readOpenBranches(*openBranchesFile); err != nil {
+			return err
+		}
+	}
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if dsn == "" {
 		return fmt.Errorf("%s must name the preview cluster's base database", migratorDatabaseURLVar)
 	}
 
-	var names []string
-	// Zero for named branches, which go whatever their stamp says.
-	var idleBefore time.Time
-	if *idleDays > 0 {
-		databases, err := listDatabases(context.Background(), dsn)
-		if err != nil {
-			return err
-		}
-		idleBefore = time.Now().Add(-time.Duration(*idleDays) * 24 * time.Hour)
-		idle, undated := idlePreviewDatabases(databases, idleBefore)
-		for _, name := range undated {
-			fmt.Fprintf(os.Stderr, "launcher: keeping preview database %s: its stamp says no deployment time\n", name)
-		}
-		for _, db := range idle {
-			fmt.Fprintf(os.Stderr, "launcher: preview database %s of %s last deployed %s\n",
-				db.name, db.branch, db.deployedAt.Format(time.RFC3339))
-			names = append(names, db.name)
-		}
-		fmt.Fprintf(os.Stderr, "launcher: %d of %d preview databases idle for over %d days\n", len(idle), len(databases), *idleDays)
-	} else {
+	if len(refs) > 0 {
+		var names []string
 		for _, ref := range refs {
 			name, err := previewDatabaseName(ref)
 			if err != nil {
@@ -346,16 +343,104 @@ func runDropPreview(args []string) error {
 			}
 			names = append(names, name)
 		}
+		if *dryRun {
+			reportWouldDrop(names)
+			return nil
+		}
+		// Zero cutoff: a closed branch's database goes whatever its stamp says.
+		return dropDatabase(context.Background(), dsn, time.Time{}, names...)
+	}
+
+	databases, err := listDatabases(context.Background(), dsn)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	idleBefore := now.Add(-time.Duration(*idleDays) * 24 * time.Hour)
+	// Each group is dropped against its own cutoff: the drop reads every
+	// stamp again under the lock a deployment holds while it stamps, and
+	// keeps one stamped after this cutoff.
+	type group struct {
+		cutoff time.Time
+		names  []string
+	}
+	groups := []*group{{cutoff: idleBefore}}
+	open, closed := databases, []previewDatabase(nil)
+	if openBranches != nil {
+		open, closed = splitByOpenBranch(databases, openBranches)
+		groups = append(groups, &group{cutoff: now.Add(-time.Duration(*closedIdleDays) * 24 * time.Hour)})
+	}
+	report := func(databases []previewDatabase, g *group, what string, days int) {
+		idle, undated := idlePreviewDatabases(databases, g.cutoff)
+		for _, name := range undated {
+			fmt.Fprintf(os.Stderr, "launcher: keeping preview database %s: its stamp says no deployment time\n", name)
+		}
+		for _, db := range idle {
+			fmt.Fprintf(os.Stderr, "launcher: preview database %s of %s last deployed %s\n",
+				db.name, db.branch, db.deployedAt.Format(time.RFC3339))
+			g.names = append(g.names, db.name)
+		}
+		fmt.Fprintf(os.Stderr, "launcher: %d of %d preview databases %sidle for over %d days\n", len(idle), len(databases), what, days)
+	}
+	if openBranches == nil {
+		report(open, groups[0], "", *idleDays)
+	} else {
+		report(open, groups[0], "of open pull requests ", *idleDays)
+		report(closed, groups[1], "without an open pull request ", *closedIdleDays)
 	}
 	if *dryRun {
-		for _, name := range names {
-			fmt.Fprintf(os.Stderr, "launcher: would drop preview database %s\n", name)
+		for _, g := range groups {
+			reportWouldDrop(g.names)
 		}
 		return nil
 	}
-	// The list above is a snapshot; the drop reads each stamp again under the
-	// lock a deployment holds while it stamps.
-	return dropDatabase(context.Background(), dsn, idleBefore, names...)
+	var errs []error
+	for _, g := range groups {
+		if len(g.names) > 0 {
+			errs = append(errs, dropDatabase(context.Background(), dsn, g.cutoff, g.names...))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func reportWouldDrop(names []string) {
+	for _, name := range names {
+		fmt.Fprintf(os.Stderr, "launcher: would drop preview database %s\n", name)
+	}
+}
+
+// readOpenBranches reads the file --open-branches names. It refuses an empty
+// one: a listing that failed quietly would otherwise count every branch as
+// closed, and the sweep would drop every database after the short wait.
+func readOpenBranches(path string) (map[string]bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read open branches: %w", err)
+	}
+	branches := map[string]bool{}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if branch := strings.TrimSpace(line); branch != "" {
+			branches[branch] = true
+		}
+	}
+	if len(branches) == 0 {
+		return nil, fmt.Errorf("%s names no open pull request's branch; refusing to treat every preview database as closed", path)
+	}
+	return branches, nil
+}
+
+// splitByOpenBranch splits databases by whether the branch their stamp names
+// heads an open pull request. One without a readable stamp counts as open:
+// it is never dropped by age anyway.
+func splitByOpenBranch(databases []previewDatabase, openBranches map[string]bool) (open, closed []previewDatabase) {
+	for _, db := range databases {
+		if branch, _, ok := parseStamp(db.stamp); ok && !openBranches[branch] {
+			closed = append(closed, db)
+			continue
+		}
+		open = append(open, db)
+	}
+	return open, closed
 }
 
 // idlePreview is a preview database whose last deployment is older than a
@@ -506,8 +591,8 @@ type serving struct {
 	database string
 	// admin is the bootstrap admin document, nil when none is configured.
 	admin []byte
-	// adminID is the user id admin names, the deployment's platform operator
-	// unless NEXTGEN_PLATFORM_OPERATORS says otherwise (ADR 075).
+	// adminID is the user id admin names, the deployment's root account
+	// unless NEXTGEN_PLATFORM_ROOT_USER_ID says otherwise (ADR 098).
 	adminID string
 	// cronSecret is what the cron job that runs the audit event purge sends
 	// as its bearer token. Empty in a local run, which keeps the server's own
@@ -686,9 +771,9 @@ func render() (*rendered, error) {
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
-		// The bootstrap admin administers every project (ADR 075), unless
-		// the deployment names its platform operators itself.
-		"NEXTGEN_PLATFORM_OPERATORS": s.adminID,
+		// The bootstrap admin is the root account: the last-resort platform
+		// admin, which configuration alone manages (ADR 098 §2).
+		"NEXTGEN_PLATFORM_ROOT_USER_ID": s.adminID,
 		// A function runs only while it serves a request, so a request
 		// waits for its audit event to be written: a flush after the
 		// response may run minutes later, or never.
@@ -775,35 +860,8 @@ func prepareServer(extra []string) ([]string, error) {
 		args = append(args, admin...)
 	}
 
-	// Datadog's Vercel Marketplace integration puts DD_API_KEY and DD_SITE on
-	// the project. A deployment that names no OTLP endpoint of its own, for
-	// any signal, exports to that site's Vercel OTLP intake with that key; the
-	// key never goes to another backend, and replaces any headers meant for
-	// one. Telemetry is not worth an outage: without DD_SITE the server runs
-	// and exports nothing. A local run never exports to Datadog.
-	if deployed(r.env) && !otlpEndpointSet() {
-		key := strings.TrimSpace(os.Getenv("DD_API_KEY"))
-		site := strings.TrimSpace(os.Getenv("DD_SITE"))
-		switch {
-		case key == "":
-		case site == "":
-			fmt.Fprintln(os.Stderr, "launcher: DD_API_KEY is set without DD_SITE, the Datadog site to export to; exporting no telemetry")
-		default:
-			for k, v := range map[string]string{
-				"OTEL_EXPORTER_OTLP_ENDPOINT": "https://vercel.integrations.otlp." + site,
-				"OTEL_EXPORTER_OTLP_HEADERS":  "dd-api-key=" + key,
-			} {
-				if err := os.Setenv(k, v); err != nil {
-					return nil, err
-				}
-			}
-		}
-	}
-
 	// An OTLP endpoint on the environment makes that backend the telemetry
-	// sink, for spans, metrics and logs (Datadog:
-	// https://vercel.integrations.otlp.datadoghq.eu with
-	// OTEL_EXPORTER_OTLP_HEADERS=dd-api-key=<key>). The OTLP SDK reads it and
+	// sink, for spans, metrics and logs. The OTLP SDK reads it and
 	// OTEL_EXPORTER_OTLP_HEADERS, the backend's credentials, itself, so the
 	// exporters' own endpoint stays unset; an environment without it exports
 	// nothing rather than retry localhost:4318.
@@ -813,8 +871,9 @@ func prepareServer(extra []string) ([]string, error) {
 	// next request, and is lost if Vercel shuts the instance down instead.
 	// The server shuts its exporters down on SIGTERM, which flushes them if
 	// Vercel's grace period outlasts the shutdown.
-	// Metrics are deltas: Datadog's OTLP intake rejects cumulative ones, and a
-	// delta also loses only its own interval when an instance goes away.
+	// Metric temporality is OpenTelemetry's default (cumulative) unless the
+	// environment names the one its backend wants
+	// (OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE).
 	// A signal exports when the generic endpoint or its own is set; one with
 	// neither stays off, and an exporter type set explicitly wins.
 	generic := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
@@ -849,8 +908,7 @@ func prepareServer(extra []string) ([]string, error) {
 	}
 	if exporting {
 		for key, value := range map[string]string{
-			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME":              "zitadel.server",
-			"OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
+			"NEXTGEN_INSTRUMENTATION_SERVICE_NAME": "zitadel.server",
 		} {
 			if err := setDefault(key, value); err != nil {
 				return nil, err
@@ -858,8 +916,8 @@ func prepareServer(extra []string) ([]string, error) {
 		}
 		// A release spans many deployments, so the version telemetry carries
 		// is the commit each was built from: the backend tells deployments
-		// apart by it and compares one with the one before (Datadog's
-		// version). The resource names the full commit besides.
+		// apart by it and compares one with the one before. The resource
+		// names the full commit besides.
 		if commit := buildCommit(); build.Stamped(commit) {
 			if err := setDefault("NEXTGEN_INSTRUMENTATION_SERVICE_VERSION", shortCommit(commit)); err != nil {
 				return nil, err
@@ -877,7 +935,7 @@ func prepareServer(extra []string) ([]string, error) {
 			}
 		}
 		// Preview and production share the service name; the environment
-		// tells them apart (Datadog's env).
+		// (deployment.environment.name) tells them apart.
 		if deployed(r.env) {
 			// Every request reaches the server through Vercel's edge, which
 			// hands the function the traceparent of the trace a Trace Drain
@@ -910,16 +968,21 @@ func prepareServer(extra []string) ([]string, error) {
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
 				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
-				if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
-					return nil, err
-				}
+			}
+			// Each region runs its own instances, so a slow or failing
+			// region shows on its own: VERCEL_REGION is the function's
+			// region (iad1, fra1, ...) on every signal, metrics included.
+			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
+				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
+			}
+			if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
+				return nil, err
 			}
 		}
 	}
 	// An error line carries the stack where its error was raised, so the
 	// backend groups errors by code location and links each frame to the
-	// commit on GitHub (Datadog's Error Tracking and source code
-	// integration). On Vercel the log drain carries the lines whatever the
+	// commit on GitHub. On Vercel the log drain carries the lines whatever the
 	// server exports, so this holds without an exporter too. Only Error lines
 	// print it, a 5xx or a panic; the capture is one debug.Stack() per
 	// constructed error (ADR 030).
@@ -956,26 +1019,6 @@ func exportsSpans() bool {
 		return false
 	}
 	return true
-}
-
-// otlpEndpointSet reports whether the environment names an OTLP endpoint,
-// for every signal or for one, in OpenTelemetry's variables or the server's
-// own exporter configuration.
-func otlpEndpointSet() bool {
-	for _, key := range []string{
-		"OTEL_EXPORTER_OTLP_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_ENDPOINT",
-		"NEXTGEN_INSTRUMENTATION_LOG_EXPORTER_ENDPOINT",
-	} {
-		if os.Getenv(key) != "" {
-			return true
-		}
-	}
-	return false
 }
 
 // consoleOrigins is configured, comma separated, followed by every host

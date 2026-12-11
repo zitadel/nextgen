@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     // Code generation reads the OpenAPI source outside the package, the
-    // server's committed *-error-response.yaml among it.
+    // server's committed error responses among it.
     "generate": {
       "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/apps/api/api/openapi/**/*.yaml"],
       "outputs": ["src/generated/**"]

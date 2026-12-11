@@ -155,6 +155,9 @@ func allowAttributes(scope instrumentation.Scope, name string, keys []attribute.
 // a new attribute combination is aggregated into one overflow series
 // (`otel.metric.overflow=true`), so an attribute that unexpectedly follows
 // the data costs one series, not one per value.
+//
+// The readers in extra read the provider beside the exporter's, through the
+// same views.
 func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, resource *resource.Resource) (_ *sdkmetric.MeterProvider, err error) {
 	drop = normalizeDrop(drop)
 	if err := checkDrop(drop); err != nil {
@@ -176,6 +179,16 @@ func NewMeterProvider(ctx context.Context, cfg ExporterConfig, drop []string, re
 	return meterProvider, nil
 }
 
+// autoMetricsConfigured is the guard of the auto exporter type: whether the
+// environment intentionally configures OTEL metric export.
+func autoMetricsConfigured() bool {
+	return os.Getenv("OTEL_METRICS_EXPORTER") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_PROTOCOL") != "" ||
+		os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL") != ""
+}
+
 func (cfg ExporterConfig) metrics(ctx context.Context) (_ sdkmetric.Option, err error) {
 	switch cfg.Type {
 	case ExporterTypeAuto:
@@ -192,11 +205,7 @@ func (cfg ExporterConfig) metrics(ctx context.Context) (_ sdkmetric.Option, err 
 		// cover every possible OTLP env var (e.g. OTEL_EXPORTER_OTLP_HEADERS or
 		// OTEL_EXPORTER_OTLP_CERTIFICATE on their own), but those vars are
 		// meaningless without an endpoint or exporter type being set too.
-		if os.Getenv("OTEL_METRICS_EXPORTER") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_METRICS_ENDPOINT") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_PROTOCOL") != "" ||
-			os.Getenv("OTEL_EXPORTER_OTLP_METRICS_PROTOCOL") != "" {
+		if autoMetricsConfigured() {
 			var reader sdkmetric.Reader
 			reader, err = autoexport.NewMetricReader(ctx)
 			if err == nil && !autoexport.IsNoneMetricReader(reader) {
@@ -262,7 +271,7 @@ func metricGrpcOption(ctx context.Context, cfg ExporterConfig) (sdkmetric.Option
 }
 
 func metricHttpOption(ctx context.Context, cfg ExporterConfig) (sdkmetric.Option, error) {
-	var httpOpts []otlpmetrichttp.Option
+	httpOpts := []otlpmetrichttp.Option{otlpmetrichttp.WithHTTPClient(exportClient("METRICS"))}
 	if cfg.Endpoint != "" {
 		httpOpts = append(httpOpts, otlpmetrichttp.WithEndpoint(cfg.Endpoint))
 	}

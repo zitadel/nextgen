@@ -17,6 +17,10 @@ export const GENERATED_GLOBS = [
   "apps/api/api/openapi/components/schemas/errors/**/*.yaml",
   "apps/api/api/openapi/components/examples/errors/*.yaml",
   "apps/api/api/openapi/endpoints/**/*-error-response.yaml",
+  // gen_openapi_errors: each operation's error responses by HTTP status code,
+  // and the ones every operation shares.
+  "apps/api/api/openapi/endpoints/**/errors/*.yaml",
+  "apps/api/api/openapi/components/responses/*.yaml",
   // gen_event_schemas: the Event union, a schema per event type, and a
   // webhook per event type. The payloads and event-base.yaml beside them are
   // hand-written.
@@ -36,6 +40,14 @@ export const GENERATED_GLOBS = [
   // apps/api/api/.ogen-client.yaml, beside the package's hand-written files.
   "packages/go/api/*_gen.go",
 ];
+
+/**
+ * Hand-written files a generator also edits in place: gen_openapi_errors keeps
+ * each operation's error responses in `methods.yaml` pointing at the files it
+ * writes. They carry no marker and are never deleted, but generation copies
+ * them back and check-generate compares them like any output.
+ */
+export const EDITED_GLOBS = ["apps/api/api/openapi/endpoints/**/methods.yaml"];
 
 /**
  * Every generator here stamps a marker in the first few lines — ogen and
@@ -98,13 +110,14 @@ function filesUnder(dir, root) {
     .map((entry) => relative(root, join(entry.parentPath, entry.name)));
 }
 
-/**
- * Splits everything the globs match below `root` (a checkout of this
- * repository) into files carrying the marker and files that do not. Callers
- * decide what to do with the strays; nothing here deletes anything.
- */
-export function collectGeneratedFiles(root = ROOT) {
-  const matched = GENERATED_GLOBS.flatMap((pattern) => {
+/** Every file the edited globs match below `root`, root-relative and sorted. */
+export function collectEditedFiles(root = ROOT) {
+  return matchGlobs(EDITED_GLOBS, root);
+}
+
+/** Every file the globs match below `root`, root-relative, sorted and unique. */
+function matchGlobs(globs, root) {
+  const matched = globs.flatMap((pattern) => {
     // Every glob is rooted at a literal directory before its first `**`, or at
     // the parent of a single-directory pattern, so the walk stays inside the
     // trees that hold generated output.
@@ -114,7 +127,16 @@ export function collectGeneratedFiles(root = ROOT) {
     const matches = globToRegExp(pattern);
     return filesUnder(base, root).filter((rel) => matches.test(rel));
   });
-  const unique = [...new Set(matched)].sort();
+  return [...new Set(matched)].sort();
+}
+
+/**
+ * Splits everything the globs match below `root` (a checkout of this
+ * repository) into files carrying the marker and files that do not. Callers
+ * decide what to do with the strays; nothing here deletes anything.
+ */
+export function collectGeneratedFiles(root = ROOT) {
+  const unique = matchGlobs(GENERATED_GLOBS, root);
 
   const generated = [];
   const unmarked = [];

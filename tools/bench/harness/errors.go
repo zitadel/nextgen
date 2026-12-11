@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"reflect"
 	"strconv"
+	"strings"
 	"time"
 
 	api "go.zitadel.com/zitadel/v5/api"
@@ -64,6 +67,11 @@ func Classify(op string, err error) *OpError {
 	if oe, ok := errors.AsType[*OpError](err); ok {
 		return oe
 	}
+	// A status the operation does not list comes back as the client's error:
+	// the shared error body with the status it came with.
+	if shared, ok := errors.AsType[*api.ErrorDetailsStatusCode](err); ok {
+		return &OpError{Op: op, Status: shared.StatusCode, Code: string(shared.Response.Code), Err: errors.New(shared.Response.Message)}
+	}
 	return &OpError{Op: op, Status: 0, Code: CodeTransport, Err: err}
 }
 
@@ -93,8 +101,30 @@ func classifyResponse(op string, status int, res any) *OpError {
 		}
 		return &OpError{Op: op, Status: r.GetStatusCode(), Code: CodeUnexpectedResponse, Err: fmt.Errorf("%T", res)}
 	default:
+		if implied := statusOfType(res); implied != 0 {
+			status = implied
+		}
+		if d, ok := bodyErrorDetails(res); ok {
+			return &OpError{Op: op, Status: status, Code: string(d.Code), Err: errors.New(d.Message)}
+		}
 		return &OpError{Op: op, Status: status, Code: CodeUnexpectedResponse, Err: fmt.Errorf("%T", res)}
 	}
+}
+
+// bodyErrorDetails reads the code and message out of a generated per-status
+// error response. Each is a sum type over the errors its status carries, with
+// the server's code as the discriminator and no common accessor; what they
+// share is that the body marshals back to the error-details document.
+func bodyErrorDetails(res any) (api.ErrorDetails, bool) {
+	b, err := json.Marshal(res)
+	if err != nil {
+		return api.ErrorDetails{}, false
+	}
+	var d api.ErrorDetails
+	if err := json.Unmarshal(b, &d); err != nil || d.Code == "" {
+		return api.ErrorDetails{}, false
+	}
+	return d, true
 }
 
 // defaultErrorDetails reads the code and message out of a generated default
@@ -114,4 +144,46 @@ func defaultErrorDetails(res any) (api.ErrorDetails, bool) {
 		return api.ErrorDetails{}, false
 	}
 	return w.Response, true
+}
+
+// statusSuffixes name the status a generated per-status error response is for,
+// longest phrase first so that "NotImplemented" is not read as "NotFound".
+var statusSuffixes = []struct {
+	suffix string
+	status int
+}{
+	{"InternalServerError", http.StatusInternalServerError},
+	{"ServiceUnavailable", http.StatusServiceUnavailable},
+	{"MethodNotAllowed", http.StatusMethodNotAllowed},
+	{"NotImplemented", http.StatusNotImplemented},
+	{"UnprocessableEntity", http.StatusUnprocessableEntity},
+	{"RequestEntityTooLarge", http.StatusRequestEntityTooLarge},
+	{"PreconditionFailed", http.StatusPreconditionFailed},
+	{"TooManyRequests", http.StatusTooManyRequests},
+	{"Unauthorized", http.StatusUnauthorized},
+	{"BadRequest", http.StatusBadRequest},
+	{"Forbidden", http.StatusForbidden},
+	{"NotFound", http.StatusNotFound},
+	{"Conflict", http.StatusConflict},
+	{"Gone", http.StatusGone},
+}
+
+// statusOfType reads the HTTP status from the name of the generated type res
+// is: the client names each error response after its status. It is 0 for a
+// type that names none.
+func statusOfType(res any) int {
+	t := reflect.TypeOf(res)
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == nil {
+		return 0
+	}
+	name := strings.TrimSuffix(t.Name(), "Response")
+	for _, candidate := range statusSuffixes {
+		if strings.HasSuffix(name, candidate.suffix) {
+			return candidate.status
+		}
+	}
+	return 0
 }

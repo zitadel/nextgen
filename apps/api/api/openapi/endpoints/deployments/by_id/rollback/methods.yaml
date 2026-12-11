@@ -99,17 +99,8 @@ post:
                   deployed_by: user_01KWH3B72K7M7F0N9WD3P2E4YM
                   deployed_by_type: human
     '400':
+      $ref: errors/rollbackDeployment-bad-request.yaml
       description: 'The deployment cannot be rolled back: `dep.invalid`.'
-      content:
-        application/json:
-          schema:
-            $ref: ../../../../components/error-details.yaml
-          examples:
-            preview:
-              summary: The deployment targeted preview URLs
-              value:
-                code: dep.invalid
-                message: a deployment to preview URLs cannot be rolled back
     '409':
       description: '`dep.conflict` (the guard did not match) or `rel.revoked` (the release is revoked).'
       content:
@@ -144,5 +135,21 @@ post:
               value:
                 code: rel.revoked
                 message: 'release: revoked'
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/rollbackDeployment-forbidden.yaml
+    '404':
+      $ref: errors/rollbackDeployment-not-found.yaml
+    '500':
+      $ref: errors/rollbackDeployment-internal-server-error.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: rollbackDeployment-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

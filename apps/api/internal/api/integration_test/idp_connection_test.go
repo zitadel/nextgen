@@ -202,8 +202,8 @@ func TestCreateIdp(t *testing.T) {
 		changed.SubjectClaim = api.NewOptString("oid")
 
 		resp := f.put(t, changed)
-		require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		body := resp.(*api.PublishIdpBadRequest)
+		require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
+		body := resp.(*api.ErrorDetails)
 		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionFieldImmutable(nil).Code), body.Code)
 		assert.JSONEq(t, `{"fields":["subject_claim","oidc.issuer"]}`, string(body.Details.Value["details"]))
 
@@ -291,8 +291,8 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 	for name, slug := range map[string]string{"create": "fresh", "revise": existing.Slug} {
 		t.Run(name, func(t *testing.T) {
 			resp := f.put(t, partial(slug))
-			require.IsType(t, &api.PublishIdpBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			body := resp.(*api.PublishIdpBadRequest)
+			require.IsType(t, &api.ErrorDetails{}, resp, helpers.MustMarshal(t, resp))
+			body := resp.(*api.ErrorDetails)
 			assert.Equal(t, api.ErrorCode(domain.ErrIDPEndpointsPartial(nil).Code), body.Code)
 			assert.JSONEq(t, `{"missing":["jwks_uri","userinfo_endpoint"]}`, string(body.Details.Value["details"]))
 		})
@@ -477,7 +477,7 @@ func TestIdpAccess(t *testing.T) {
 
 		denied := viewer.put(t, helpers.OIDCConnection("another"))
 		require.IsType(t, &api.PublishIdpForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), denied.(*api.PublishIdpForbidden).Code)
+		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishIdpForbidden).Type))
 	})
 
 	t.Run("unauthenticated calls are rejected", func(t *testing.T) {

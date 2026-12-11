@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -20,34 +21,74 @@ import (
 // flow tests cannot, because the flow names the property from its own step.
 
 func TestAuthAttemptPasswordLogin(t *testing.T) {
-	project, team := attemptProject(t)
+	// A handoff does not evaluate the authentication policy yet (#3478), so
+	// a release that sets mfa_enabled still hands off a password alone.
+	mfaEnabled := func(t *testing.T, project *domain.Project) {
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, client, project)
+		// The default login flow offers no passkey, which the release check
+		// refuses under mfa_enabled; this preset's flow replaces it.
+		raw, err := os.ReadFile("../../../../../packages/config/defaults/presets/password-passkey/login.json")
+		require.NoError(t, err)
+		var flow api.FlowDefinition
+		require.NoError(t, flow.UnmarshalJSON(raw))
+		flow.UserSchema = defaultSchemaURL()
+		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: flow})
+		require.NoError(t, err)
+		require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
+		for _, policy := range []api.PublishPolicyRequest{
+			api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+				Policy: api.AuthenticationPolicyNameAuthentication,
+				Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+			}),
+			api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+				Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+				Config: api.FactorEnrollmentConfig{
+					FirstEnrollment: api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+				},
+			}),
+		} {
+			resp, err := client.PublishPolicy(t.Context(), policy, api.PublishPolicyParams{ProjectID: api.ProjectID(project.ID)})
+			require.NoError(t, err)
+			require.IsType(t, &api.Policy{}, resp, helpers.MustMarshal(t, resp))
+		}
+	}
+	for name, publish := range map[string][]func(*testing.T, *domain.Project){
+		"without an authentication policy": nil,
+		"with mfa_enabled":                 {mfaEnabled},
+	} {
+		t.Run(name, func(t *testing.T) {
+			project, team := attemptProject(t, publish...)
 
-	const (
-		userID    = "user_attempt01"
-		userEmail = "attempt@example.com"
-		userPass  = "correct-horse-battery-staple"
-	)
-	createAttemptUser(t, project, team, defaultSchemaURL(), userID, map[string]string{"email": userEmail})
-	setAttemptPassword(t, project, userID, userPass)
+			const (
+				userID    = "user_attempt01"
+				userEmail = "attempt@example.com"
+				userPass  = "correct-horse-battery-staple"
+			)
+			createAttemptUser(t, project, team, defaultSchemaURL(), userID, map[string]string{"email": userEmail})
+			setAttemptPassword(t, project, userID, userPass)
 
-	client := attemptClient(t, project)
-	attemptID := newAttempt(t, client, project)
+			client := attemptClient(t, project)
+			attemptID := newAttempt(t, client, project)
 
-	// The default schema designates `email`, so the bare value identifies them.
-	identified := verifyAttemptProof(t, client, attemptID, api.ChallengeMethodIdentifier, identifierProof(userEmail))
-	require.Contains(t, completedMethods(identified), api.FactorMethodIdentifier)
-	require.Equal(t, userID, identifiedUser(t, identified), "identified the wrong user")
+			// The default schema designates `email`, so the bare value identifies them.
+			identified := verifyAttemptProof(t, client, attemptID, api.ChallengeMethodIdentifier, identifierProof(userEmail))
+			require.Contains(t, completedMethods(identified), api.FactorMethodIdentifier)
+			require.Equal(t, userID, identifiedUser(t, identified), "identified the wrong user")
 
-	passworded := verifyAttemptProof(t, client, attemptID, api.ChallengeMethodPassword,
-		&api.VerifyChallengeRequest{
-			OneOf: api.NewPasswordProofVerifyChallengeRequestSum(api.PasswordProof{Password: userPass}),
+			passworded := verifyAttemptProof(t, client, attemptID, api.ChallengeMethodPassword,
+				&api.VerifyChallengeRequest{
+					OneOf: api.NewPasswordProofVerifyChallengeRequestSum(api.PasswordProof{Password: userPass}),
+				})
+			require.Contains(t, completedMethods(passworded), api.FactorMethodPassword)
+
+			handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
+			require.NoError(t, err)
+			require.IsType(t, &api.HandoffResponse{}, handoffResp, helpers.MustMarshal(t, handoffResp))
+			require.NotEmpty(t, handoffResp.(*api.HandoffResponse).HandoffToken)
 		})
-	require.Contains(t, completedMethods(passworded), api.FactorMethodPassword)
-
-	handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
-	require.NoError(t, err)
-	require.IsType(t, &api.HandoffResponse{}, handoffResp, helpers.MustMarshal(t, handoffResp))
-	require.NotEmpty(t, handoffResp.(*api.HandoffResponse).HandoffToken)
+	}
 }
 
 // TestAuthAttemptIdentifierOnly_CannotHandoff is the REST-path regression for
@@ -81,11 +122,10 @@ func TestAuthAttemptIdentifierOnly_CannotHandoff(t *testing.T) {
 	handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
 	require.NoError(t, err)
 	// createAuthAttemptHandoff declares 409 explicitly (att.not_completed), so ogen decodes
-	// that conflict as ErrorDetails rather than the default
-	// CreateHandoffErrorResponseStatusCode wrapper.
-	rejected, ok := handoffResp.(*api.ErrorDetails)
+	// that conflict as its 409 type.
+	rejected, ok := handoffResp.(*api.CreateAuthAttemptHandoffConflict)
 	require.True(t, ok, "expected handoff refused, got %s", helpers.MustMarshal(t, handoffResp))
-	require.Equal(t, api.ErrorCode("att.not_completed"), rejected.Code, helpers.MustMarshal(t, rejected))
+	require.Equal(t, api.ErrorCode("att.not_completed"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
 }
 
 // A value held in a unique property the schema does not designate identifies
@@ -135,10 +175,15 @@ func TestAuthAttemptIdentifier_AmbiguousAcrossSchemasIsRejected(t *testing.T) {
 	requireProofRejected(t, client, newAttempt(t, client, project), identifierProof(shared))
 }
 
-func attemptProject(t *testing.T) (*domain.Project, *domain.Team) {
+// attemptProject creates a project and deploys it. publish runs before the
+// deploy, so the release pins what it publishes.
+func attemptProject(t *testing.T, publish ...func(*testing.T, *domain.Project)) (*domain.Project, *domain.Team) {
 	t.Helper()
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
+	for _, p := range publish {
+		p(t, project)
+	}
 	deployPrimary(t, project.ID)
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 		ProjectID: project.ID,
@@ -228,10 +273,10 @@ func requireProofRejected(t *testing.T, client *helpers.ApiClient, attemptID api
 	})
 	require.NoError(t, err)
 	// Named 409 (att.proof_rejected) on this operation makes ogen decode that
-	// conflict as ErrorDetails rather than the default status-code wrapper.
-	rejected, ok := verifyResp.(*api.ErrorDetails)
+	// conflict as its 409 type.
+	rejected, ok := verifyResp.(*api.VerifyAuthAttemptChallengeConflict)
 	require.True(t, ok, "expected a rejection, got %s", helpers.MustMarshal(t, verifyResp))
-	require.Equal(t, api.ErrorCode("att.proof_rejected"), rejected.Code, helpers.MustMarshal(t, rejected))
+	require.Equal(t, api.ErrorCode("att.proof_rejected"), api.ErrorCode(rejected.Type), helpers.MustMarshal(t, rejected))
 }
 
 func issueAttemptChallenge(t *testing.T, client *helpers.ApiClient, attemptID api.AttemptID, method api.ChallengeMethod) api.ChallengeID {

@@ -214,9 +214,47 @@ func fromAPIEvaluatePolicy(req api.EvaluatePolicyRequest) (service.EvaluatePolic
 			Config:     fromAPIUserCreateConfig(in.Config),
 			UserCreate: &service.UserCreateEvaluation{SolvedChallenge: string(in.Input.SolvedChallenge)},
 		}, nil
+	case api.AuthenticationEvaluateRequestEvaluatePolicyRequest:
+		in := req.AuthenticationEvaluateRequest
+		checks, err := fromAPICompletedFactors(in.Facts.Value.CompletedFactors)
+		if err != nil {
+			return service.EvaluatePolicyInput{}, err
+		}
+		return service.EvaluatePolicyInput{
+			Name:           string(in.Policy),
+			Config:         fromAPIAuthenticationConfig(in.Config),
+			Authentication: &service.AuthenticationEvaluation{Operation: string(in.Operation), Checks: checks},
+		}, nil
 	default:
 		return service.EvaluatePolicyInput{}, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: unknown policy")
 	}
+}
+
+// fromAPICompletedFactors reads the checks a dry run states. A payload of
+// another method, and a passkey without one, are refused: the shared schema
+// drops a misplaced user_verified, which would read as not verified.
+func fromAPICompletedFactors(factors []api.CompletedFactor) ([]domain.AuthCheck, error) {
+	checks := make([]domain.AuthCheck, 0, len(factors))
+	for i, factor := range factors {
+		payload, set := factor.Payload.Get()
+		if set && string(payload.Type) != string(factor.Method) {
+			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("facts.completed_factors[%d]: payload.method %q differs from method %q", i, payload.Type, factor.Method))
+		}
+		switch factor.Method {
+		case api.FactorMethodIdentifier:
+			checks = append(checks, &domain.AuthFactorUser{})
+		case api.FactorMethodPassword:
+			checks = append(checks, &domain.AuthFactorPassword{})
+		case api.FactorMethodSSO:
+			checks = append(checks, &domain.AuthFactorSSO{})
+		case api.FactorMethodPasskey:
+			if !set {
+				return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("facts.completed_factors[%d]: a passkey check needs a payload", i))
+			}
+			checks = append(checks, &domain.AuthFactorPasskey{UserVerified: payload.PasskeyFactorPayload.UserVerified})
+		}
+	}
+	return checks, nil
 }
 
 func toAPIPolicyDecision(decision *service.PolicyDecision) (*api.EvaluatePolicyResponse, error) {

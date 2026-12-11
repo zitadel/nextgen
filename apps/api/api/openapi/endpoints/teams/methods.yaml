@@ -30,37 +30,22 @@ post:
           schema:
             $ref: team-response.yaml
     '400':
+      $ref: errors/createTeam-bad-request.yaml
       description: The provided parameters were not acceptable.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '403':
+      $ref: errors/createTeam-forbidden.yaml
       description: Insufficient permissions.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '404':
+      $ref: errors/createTeam-not-found.yaml
       description: Project not found.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '409':
+      $ref: errors/createTeam-conflict.yaml
       description: |
         A team with the given name already exists in this project. Choose
         another name.
-      content:
-        application/json:
-          schema:
-            $ref: ../../components/error-details.yaml
     '429':
       description: |
         Too many requests: the client sent too many in a given amount of time.
@@ -69,5 +54,15 @@ post:
         application/json:
           schema:
             $ref: ../../components/error-details.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: createTeam-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
