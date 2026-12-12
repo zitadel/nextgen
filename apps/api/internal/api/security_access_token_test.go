@@ -356,7 +356,7 @@ func TestAPersonsTokenReadsWhatIsTheirOwn(t *testing.T) {
 		ctx, err := accessTokenHandler(&stubAccessTokens{token: personToken(testAPIAudience, scope)}).
 			HandleOAuth2(t.Context(), operation, api.OAuth2{Token: testAccessToken, Scopes: []string{scope}})
 		require.NoError(t, err, operation)
-		self, err := requireSelf(ctx, api.OptProjectID{})
+		self, err := requireSelf(ctx, "")
 		require.NoError(t, err, operation)
 		assert.Equal(t, "user_1", self.UserID(), "%s reads the person the token was issued to", operation)
 

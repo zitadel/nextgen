@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/ianlancetaylor/jsonschema"
@@ -77,11 +76,8 @@ func TestExampleFlowDefinitions(t *testing.T) {
 			raw, err := exampleFlowDefinitions.ReadFile(ex.path)
 			require.NoError(t, err)
 
-			content := string(raw)
-			content = strings.ReplaceAll(content, "${PROJECT_ID}", projectID)
-
 			req := &api.CreateFlowDefinitionRequest{}
-			require.NoError(t, req.UnmarshalJSON([]byte(content)), "decode")
+			require.NoError(t, req.UnmarshalJSON(raw), "decode")
 			require.NoError(t, req.Validate(), "api validate")
 
 			purposes, err := domain.FlowDefinitionPurposesFromStrings(req.FlowDefinition.GetPurposes())

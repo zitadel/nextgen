@@ -146,11 +146,9 @@ function AddUserForm({
     let user: { id: string } & Record<string, unknown>;
     try {
       user = await api.createUser(
+        projectId,
         { schema: selected.id, attributes },
-        {
-          project_id: projectId,
-          ...(team ? { [TEAM_RELATION_FIELD[team.relation]]: team.id } : {}),
-        },
+        team ? { [TEAM_RELATION_FIELD[team.relation]]: team.id } : undefined,
       );
     } catch (cause) {
       form.applyServerError(cause);

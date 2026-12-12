@@ -1,5 +1,6 @@
 post:
   operationId: exchangeHandoff
+  x-zitadel-availability: both
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Exchange a handoff token for a session
@@ -41,7 +42,7 @@ post:
     - oauth2:
         - session.write
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/idempotency-key.yaml
       description: |
         Optional retry key. The server accepts it but does not use it: a

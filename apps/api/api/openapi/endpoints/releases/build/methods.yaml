@@ -1,6 +1,7 @@
 post:
   operationId: buildRelease
   x-zitadel-cli: deploy
+  x-zitadel-availability: both
   summary: Build a release from files
   description: |
     Builds a release from the resources in `.zitadel/` as authored on disk,
@@ -48,7 +49,7 @@ post:
   tags:
     - Releases
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - release.write

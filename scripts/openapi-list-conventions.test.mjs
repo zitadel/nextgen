@@ -53,7 +53,8 @@ const EXEMPT = {
   "list-response-shape": MAP_LISTS,
   "list-pagination": MAP_LISTS,
   "collection-plural": {
-    "/branding": "the project's one branding; `{branding_id}` names a revision of it",
+    "/projects/{project_id}/branding":
+      "the project's one branding; `{branding_id}` names a revision of it",
   },
 };
 
@@ -256,10 +257,25 @@ test("compliant lists, singletons, actions and endpoints are left alone", async 
   for (const [rule, check] of Object.entries(checks)) assert.deepEqual(check(spec), [], rule);
 });
 
+/**
+ * A platform twin (`x-zitadel-platform-of`, ADR 101) is its project
+ * operation at /platform: a finding on it is the project operation's, under
+ * that operation's id and path.
+ */
+const platformOf = new Map(
+  Object.values(bundled.paths).flatMap((item) =>
+    Object.values(item).flatMap((op) =>
+      op?.["x-zitadel-platform-of"] ? [[op.operationId, op["x-zitadel-platform-of"]]] : [],
+    ),
+  ),
+);
+const projectKey = (key) =>
+  platformOf.get(key) ?? key.replace(/^\/platform(?=\/|$)/, "/projects/{project_id}");
+
 for (const [rule, check] of Object.entries(checks)) {
   test(`${rule}: the bundled spec's findings are exactly its named exceptions`, () => {
     const allowed = { ...KNOWN_VIOLATIONS[rule], ...EXEMPT[rule] };
-    const findings = check(bundled);
+    const findings = check(bundled).map((f) => ({ ...f, key: projectKey(f.key) }));
     assert.deepEqual(
       findings
         .filter(({ key }) => !Object.hasOwn(allowed, key))

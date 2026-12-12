@@ -21,7 +21,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-const personalAccessTokens = "/users/me/personal_access_tokens"
+const personalAccessTokens = "/platform/users/me/personal_access_tokens"
 
 // createdPAT is what createMyPersonalAccessToken answers.
 type createdPAT struct {
@@ -68,7 +68,7 @@ func TestPersonalAccessTokenOnTheAPI(t *testing.T) {
 	project, session := personOn(t, harness.SeedProjectAdmin)
 	cookie := sessionCookieOf(t, session)
 	pat := createPAT(t, cookie, "user.read", "team.write", "personal_access_token.read")
-	queryUsers := "/users/query?project_id=" + project.ID
+	queryUsers := "/projects/" + project.ID + "/users/query"
 
 	t.Run("it is shown once, as a PAT, with its record", func(t *testing.T) {
 		assert.True(t, strings.HasPrefix(pat.ID, "tkn_"), pat.ID)
@@ -100,8 +100,8 @@ func TestPersonalAccessTokenOnTheAPI(t *testing.T) {
 	t.Run("a scope is no grant: a project its owner has no role on stays unknown", func(t *testing.T) {
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
-		status, body := bearerCall(t, pat.Token, http.MethodPost, "/users/query?project_id="+other.ID, `{}`)
-		cookieStatus, cookieBody := consoleCall(t, cookie, http.MethodPost, "/users/query?project_id="+other.ID, `{}`)
+		status, body := bearerCall(t, pat.Token, http.MethodPost, "/projects/"+other.ID+"/users/query", `{}`)
+		cookieStatus, cookieBody := consoleCall(t, cookie, http.MethodPost, "/projects/"+other.ID+"/users/query", `{}`)
 		assert.Equal(t, cookieStatus, status, "as the owner's own session is answered")
 		assert.Equal(t, errorCode([]byte(cookieBody)), errorCode([]byte(body)))
 		assert.NotEqual(t, http.StatusOK, status, body)
@@ -123,7 +123,7 @@ func TestPersonalAccessTokenOnTheAPI(t *testing.T) {
 		// only; a claimed one's by its members.
 		claimProject(t, project.ID)
 		teamName := helpers.RandString(10)
-		status, body := bearerCall(t, pat.Token, http.MethodPost, "/teams?project_id="+project.ID, `{"name":"`+teamName+`"}`)
+		status, body := bearerCall(t, pat.Token, http.MethodPost, "/projects/"+project.ID+"/teams", `{"name":"`+teamName+`"}`)
 		require.Equal(t, http.StatusCreated, status, body)
 
 		events, err := harness.EnsureEventService(t).List(t.Context(), service.ListEventsRequest{
@@ -224,7 +224,7 @@ func TestPersonalAccessTokenCreation(t *testing.T) {
 		require.NotNil(t, pat.ClientID)
 		assert.Equal(t, "client_test_agent", *pat.ClientID, "the record names the client that created it")
 
-		status, body = bearerCall(t, pat.Token, http.MethodPost, "/users/query?project_id="+project.ID, `{}`)
+		status, body = bearerCall(t, pat.Token, http.MethodPost, "/projects/"+project.ID+"/users/query", `{}`)
 		require.Equal(t, http.StatusOK, status, body)
 
 		status, body = consoleCall(t, cookie, http.MethodGet, personalAccessTokens, "")
@@ -284,7 +284,7 @@ func TestPersonalAccessTokenEnds(t *testing.T) {
 		t.Parallel()
 		project, session := personOn(t, harness.SeedProjectAdmin)
 		pat := createPAT(t, sessionCookieOf(t, session), "user.read", "personal_access_token.delete")
-		queryUsers := "/users/query?project_id=" + project.ID
+		queryUsers := "/projects/" + project.ID + "/users/query"
 		status, body := bearerCall(t, pat.Token, http.MethodPost, queryUsers, `{}`)
 		require.Equal(t, http.StatusOK, status, body)
 
@@ -327,7 +327,7 @@ func TestPersonalAccessTokenEnds(t *testing.T) {
 		t.Parallel()
 		project, session := personOn(t, harness.SeedProjectAdmin)
 		token := expiredPAT(t, *session.UserID)
-		status, body := bearerCall(t, token, http.MethodPost, "/users/query?project_id="+project.ID, `{}`)
+		status, body := bearerCall(t, token, http.MethodPost, "/projects/"+project.ID+"/users/query", `{}`)
 		require.Equal(t, http.StatusUnauthorized, status, body)
 	})
 
@@ -339,7 +339,7 @@ func TestPersonalAccessTokenEnds(t *testing.T) {
 		grant := harness.SeedProjectAdmin(t, project.ID, userID)
 		session := harness.CreateActiveSession(t, harness.EnsurePlatformProject(t).ID, userID)
 		pat := createPAT(t, sessionCookieOf(t, session), "user.read")
-		queryUsers := "/users/query?project_id=" + project.ID
+		queryUsers := "/projects/" + project.ID + "/users/query"
 
 		status, body := bearerCall(t, pat.Token, http.MethodPost, queryUsers, `{}`)
 		require.Equal(t, http.StatusOK, status, body)
@@ -355,7 +355,7 @@ func TestPersonalAccessTokenEnds(t *testing.T) {
 		t.Parallel()
 		project, session := personOn(t, harness.SeedProjectAdmin)
 		pat := createPAT(t, sessionCookieOf(t, session), "user.read")
-		queryUsers := "/users/query?project_id=" + project.ID
+		queryUsers := "/projects/" + project.ID + "/users/query"
 		status, body := bearerCall(t, pat.Token, http.MethodPost, queryUsers, `{}`)
 		require.Equal(t, http.StatusOK, status, body)
 

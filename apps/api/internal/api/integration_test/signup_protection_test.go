@@ -26,7 +26,7 @@ func signupProofs(t *testing.T, step api.FlowStep) api.OptFlowSubmitRequestGateP
 }
 func currentSignupProofs(t *testing.T, client *helpers.ApiClient, id, cookie string) api.OptFlowSubmitRequestGateProofs {
 	t.Helper()
-	resp, err := client.GetFlowStep(helpers.WithFlowCookie(t.Context(), cookie), api.GetFlowStepParams{FlowID: id})
+	resp, err := client.GetFlowStep(helpers.WithFlowCookie(t.Context(), cookie), api.GetFlowStepParams{ProjectID: client.ProjectID(t), FlowID: id})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	return signupProofs(t, resp.(*api.FlowResponseHeaders).Response.Step)
@@ -38,12 +38,12 @@ func TestSignupProofRequiredAndCompletedCookieRejected(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: combinedPasswordFlowDefinition(defaultSchemaURL())})
+	def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: combinedPasswordFlowDefinition(defaultSchemaURL())}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, def)
 	deployPrimary(t, project.ID)
 	// Start at sign-in: the submits that switch to signup must announce the gate.
-	started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{ProjectID: api.ProjectID(project.ID), Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{})
+	started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, started)
 	start := started.(*api.FlowResponseHeaders)
@@ -57,7 +57,7 @@ func TestSignupProofRequiredAndCompletedCookieRejected(t *testing.T) {
 	require.False(t, gate.Challenge.IsSet(), "Submit announces the gate; GET issues the puzzle")
 	cookie := mustExtractZflow(t, step.SetCookie)
 	req := &api.FlowSubmitRequest{Action: "submit", Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)})}
-	params := api.SubmitFlowStepParams{FlowID: start.Response.ID}
+	params := api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: start.Response.ID}
 	withCookie := helpers.WithFlowCookie(t.Context(), cookie)
 	missing, err := client.SubmitFlowStep(withCookie, req, params)
 	require.NoError(t, err)

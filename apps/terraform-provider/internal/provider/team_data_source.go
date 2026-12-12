@@ -89,7 +89,7 @@ func (d *teamDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	var team *api.TeamResponse
 	var err error
 	if !config.ID.IsNull() {
-		team, err = successResponse[*api.TeamResponse](d.data.client.GetTeam(ctx, api.GetTeamParams{TeamID: api.TeamID(config.ID.ValueString())}))
+		team, err = successResponse[*api.TeamResponse](d.data.client.GetTeam(ctx, api.GetTeamParams{ProjectID: api.ProjectID(projectID), TeamID: api.TeamID(config.ID.ValueString())}))
 	} else {
 		var page *api.QueryTeamsResponse
 		page, err = successResponse[*api.QueryTeamsResponse](d.data.client.QueryTeams(ctx, &api.QueryTeamsRequest{
@@ -98,7 +98,7 @@ func (d *teamDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 				Operation: api.FilterOperationEquals,
 				Value:     api.NewOptFilterValue(api.NewStringFilterValue(config.Name.ValueString())),
 			}},
-		}, api.QueryTeamsParams{ProjectID: api.NewOptProjectID(api.ProjectID(projectID))}))
+		}, api.QueryTeamsParams{ProjectID: api.ProjectID(projectID)}))
 		if err == nil && len(page.Teams) == 0 {
 			err = fmt.Errorf("project %s has no team named %q", projectID, config.Name.ValueString())
 		}

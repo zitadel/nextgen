@@ -1,5 +1,6 @@
 post:
   operationId: createAuthAttemptChallenge
+  x-zitadel-availability: both
   x-zitadel-plane: app
   summary: Issue a factor challenge
   description: |
@@ -15,6 +16,7 @@ post:
     - oauth2:
         - auth_attempt.write
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/attempt-id.yaml
   requestBody:
     required: true
@@ -43,6 +45,8 @@ post:
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/createAuthAttemptChallenge-forbidden.yaml
     default:
       description: Any other error, with the shared error body.
       content:

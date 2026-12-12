@@ -123,8 +123,7 @@ async function aRoleAssignment(app: ScaffoldedApp): Promise<string> {
  * @returns The session's id.
  */
 async function aSession(app: ScaffoldedApp): Promise<string> {
-  const { ZITADEL_PROJECT_ID } = await app.developmentValues();
-  const result = await app.api("createSession", "--field", `project_id=${ZITADEL_PROJECT_ID}`);
+  const result = await app.api("createSession");
   expect(result, "arranging the session should have succeeded").toSucceed();
   return app.envelopeOf<{ session: { session_id: string } }>(result).data.session.session_id;
 }
@@ -198,7 +197,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 14 resources",
+            title: "Found 17 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -223,7 +222,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 14 resources",
+            title: "Found 17 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -248,7 +247,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 14 resources",
+            title: "Found 17 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -276,12 +275,12 @@ describe("resources", () => {
           source: MOCK_SERVER_URL,
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/idps\/query\?project_id=proj-\S+ got no response$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/]+\/idps\/query got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/idps\/query\?project_id=proj-/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/idps\/query/,
             ),
             reason: "unreachable",
           },
@@ -358,7 +357,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 14 resources",
+            title: "Found 17 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,

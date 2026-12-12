@@ -200,7 +200,7 @@ export class Publisher {
     this.variables = new VariableService(client, projectId);
     this.origins = new OriginService(client, projectId);
     this.schemas = new SchemaService(client, projectId);
-    this.users = new UserService(client);
+    this.users = new UserService(client, projectId);
     this.connections = new IdpService(client, projectId);
   }
 

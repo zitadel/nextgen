@@ -73,19 +73,19 @@ test("the playground uses the reader's session after visiting a live example", a
 }) => {
   const origin = new URL(baseURL!).origin;
   const calls: string[] = [];
+  const session = "/api/v1/platform/sessions/me";
+  const query = "/api/v1/projects/proj_01KWH1P4MYS7F0N9WD3P2E4YM5/teams/query";
 
   // Intercept the network below the example's worker. A page route misses
   // the worker's own fetches; a context route answers those too, so this
   // test never reaches real data when it runs against a deployment.
   await context.route(
-    (url) =>
-      url.origin === origin &&
-      ["/api/v1/sessions/me", "/api/v1/teams/query"].includes(url.pathname),
+    (url) => url.origin === origin && [session, query].includes(url.pathname),
     async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
       calls.push(`${request.method()} ${path}`);
-      if (path === "/api/v1/sessions/me") {
+      if (path === session) {
         await route.fulfill({
           json: { user: { user_id: "usr_docs_test", display: "Docs regression reader" } },
         });
@@ -118,9 +118,7 @@ test("the playground uses the reader's session after visiting a live example", a
   );
   await playground.getByRole("button", { name: /^Send/ }).click();
 
-  await expect
-    .poll(() => calls)
-    .toEqual(["GET /api/v1/sessions/me", "GET /api/v1/sessions/me", "POST /api/v1/teams/query"]);
+  await expect.poll(() => calls).toEqual([`GET ${session}`, `GET ${session}`, `POST ${query}`]);
 });
 
 test("the design guide's login wears the stylesheet it shows", async ({ page }) => {

@@ -1,5 +1,6 @@
 get:
   operationId: getIdpRevision
+  x-zitadel-availability: both
   summary: Get a revision of an identity provider
   description: |
     Returns one revision of an identity provider, an external sign-in such as
@@ -14,7 +15,7 @@ get:
         - idp.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/idp-revision-id.yaml
   responses:
     '200':

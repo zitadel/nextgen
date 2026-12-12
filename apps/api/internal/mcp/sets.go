@@ -21,7 +21,9 @@ import (
 // (identity_providers), or all of them (all). A tool too heavy for a list
 // every session carries (toolBudget) is in no tag's set: it is in a set of
 // its own, named after its operation (build_release), and listed only where
-// the URL names that set.
+// the URL names that set. The platform's own operations (platform,
+// platform_accounts) are listed only where the URL names their set too, but
+// for a person's own, such as getMyPlatformUser (operation.optIn).
 //
 // What the URL chooses narrows what a client is offered and may call. The
 // credential's scopes still decide what the API allows: a token issued for a
@@ -35,6 +37,10 @@ const (
 	// allSets names every tag's set, which is also what a URL that names no
 	// set lists.
 	allSets = "all"
+	// platformSet and platformAccountsSet are the sets of the platform's own
+	// operations (the tags api/cmd/gen_platform_paths gives them).
+	platformSet         = "platform"
+	platformAccountsSet = "platform_accounts"
 )
 
 // selection is what a URL chooses.
@@ -60,9 +66,9 @@ func (s selection) includes(o offering) bool {
 		return false
 	}
 	if s.sets == nil {
-		return !o.heavy
+		return !o.heavy && !o.op.optIn()
 	}
-	return slices.Contains(s.sets, o.set) || (!o.heavy && slices.Contains(s.sets, allSets))
+	return slices.Contains(s.sets, o.set) || (!o.heavy && !o.op.optIn() && slices.Contains(s.sets, allSets))
 }
 
 // path is the selection as a URL spells it below the endpoint.
@@ -181,6 +187,8 @@ func setNote(chosen selection, mount string, sets []string, heavy []offering) st
 		fmt.Fprintf(&note, " %s is too large for every session to carry, so it is listed only where the URL names its set, %s: %s%s.",
 			tool.op.id, tool.set, mount, chosen.widened(tool).path())
 	}
+	fmt.Fprintf(&note, " The platform's own tools, which act on the people who use Zitadel and on the console's sign-in rather than on a project, are listed only where the URL names their sets, %s and %s: %s%s%s,%s,%s.",
+		platformSet, platformAccountsSet, mount, setsSegment, allSets, platformSet, platformAccountsSet)
 	fmt.Fprintf(&note, " The person chooses sets in the URL the client connects to: %s%s{set,...} lists those sets (%s for all), and /%s after it, or alone, lists only the tools that read.",
 		mount, setsSegment, allSets, readOnlySegment)
 	return note.String()

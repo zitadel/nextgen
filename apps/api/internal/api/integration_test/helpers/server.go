@@ -175,6 +175,9 @@ func (h *Harness) EnsureAPIServers(t testing.TB) api.Servers {
 			generated.WithTracerProvider(api.NewOgenTracerProvider(otel.GetTracerProvider())),
 		)
 		require.NoError(t, err)
+		// As the server does: the platform's own paths are served by the
+		// platform project, and refused at its project paths.
+		servers.PlatformProjectID = h.platformProjectID(t)
 		h.apiServers.value = &servers
 	}
 	return *h.apiServers.value

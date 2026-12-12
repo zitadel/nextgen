@@ -1,5 +1,5 @@
 import { api } from "@/api/zitadel";
-import { consoleSessionProject } from "@/auth/session";
+import { getConsoleProjectId } from "@/runtime/runtime";
 import type { UserSchema } from "@/features/schemas/model";
 import { sessionCached } from "@/lib/session-cache";
 
@@ -10,6 +10,6 @@ import { sessionCached } from "@/lib/session-cache";
  * platform user who holds none.
  */
 export const readOwnUserSchema = sessionCached(
-  async () => (await api.getMyUserSchema(consoleSessionProject())).schema as UserSchema,
+  async () => (await api.getMyUserSchema(getConsoleProjectId())).schema as UserSchema,
   5 * 60_000,
 );

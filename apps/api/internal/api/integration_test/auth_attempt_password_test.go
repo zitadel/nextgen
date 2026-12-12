@@ -34,7 +34,7 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 		var flow api.FlowDefinition
 		require.NoError(t, flow.UnmarshalJSON(raw))
 		flow.UserSchema = defaultSchemaURL()
-		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: flow})
+		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: flow}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, def, helpers.MustMarshal(t, def))
 		for _, policy := range []api.PublishPolicyRequest{
@@ -83,7 +83,7 @@ func TestAuthAttemptPasswordLogin(t *testing.T) {
 				})
 			require.Contains(t, completedMethods(passworded), api.FactorMethodPassword)
 
-			handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
+			handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{ProjectID: api.ProjectID(project.ID), AttemptID: attemptID})
 			require.NoError(t, err)
 			require.IsType(t, &api.HandoffResponse{}, handoffResp, helpers.MustMarshal(t, handoffResp))
 			require.NotEmpty(t, handoffResp.(*api.HandoffResponse).HandoffToken)
@@ -119,7 +119,7 @@ func TestAuthAttemptIdentifierOnly_CannotHandoff(t *testing.T) {
 	// created with no explicit required checks.
 	require.Equal(t, api.AuthAttemptResponseStateInProgress, identified.State, helpers.MustMarshal(t, identified))
 
-	handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{AttemptID: attemptID})
+	handoffResp, err := client.CreateAuthAttemptHandoff(t.Context(), api.CreateAuthAttemptHandoffParams{ProjectID: client.ProjectID(t), AttemptID: attemptID})
 	require.NoError(t, err)
 	// createAuthAttemptHandoff declares 409 explicitly (att.not_completed), so ogen decodes
 	// that conflict as its 409 type.
@@ -238,7 +238,7 @@ func attemptClient(t *testing.T, project *domain.Project) *helpers.ApiClient {
 
 func newAttempt(t *testing.T, client *helpers.ApiClient, project *domain.Project) api.AttemptID {
 	t.Helper()
-	resp, err := client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{ProjectID: api.ProjectID(project.ID)})
+	resp, err := client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{}, api.CreateAuthAttemptParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.AuthAttemptResponse{}, resp, helpers.MustMarshal(t, resp))
 	return resp.(*api.AuthAttemptResponse).AttemptID
@@ -253,7 +253,7 @@ func verifyAttemptProof(
 ) *api.AuthAttemptResponse {
 	t.Helper()
 	challengeID := issueAttemptChallenge(t, client, attemptID, method)
-	verifyResp, err := client.VerifyAuthAttemptChallenge(t.Context(), proof, api.VerifyAuthAttemptChallengeParams{
+	verifyResp, err := client.VerifyAuthAttemptChallenge(t.Context(), proof, api.VerifyAuthAttemptChallengeParams{ProjectID: client.ProjectID(t),
 		AttemptID:   attemptID,
 		ChallengeID: challengeID,
 	})
@@ -267,7 +267,7 @@ func verifyAttemptProof(
 func requireProofRejected(t *testing.T, client *helpers.ApiClient, attemptID api.AttemptID, proof *api.VerifyChallengeRequest) {
 	t.Helper()
 	challengeID := issueAttemptChallenge(t, client, attemptID, api.ChallengeMethodIdentifier)
-	verifyResp, err := client.VerifyAuthAttemptChallenge(t.Context(), proof, api.VerifyAuthAttemptChallengeParams{
+	verifyResp, err := client.VerifyAuthAttemptChallenge(t.Context(), proof, api.VerifyAuthAttemptChallengeParams{ProjectID: client.ProjectID(t),
 		AttemptID:   attemptID,
 		ChallengeID: challengeID,
 	})
@@ -281,7 +281,7 @@ func requireProofRejected(t *testing.T, client *helpers.ApiClient, attemptID api
 
 func issueAttemptChallenge(t *testing.T, client *helpers.ApiClient, attemptID api.AttemptID, method api.ChallengeMethod) api.ChallengeID {
 	t.Helper()
-	resp, err := client.CreateAuthAttemptChallenge(t.Context(), &api.IssueChallengeRequest{Method: method}, api.CreateAuthAttemptChallengeParams{AttemptID: attemptID})
+	resp, err := client.CreateAuthAttemptChallenge(t.Context(), &api.IssueChallengeRequest{Method: method}, api.CreateAuthAttemptChallengeParams{ProjectID: client.ProjectID(t), AttemptID: attemptID})
 	require.NoError(t, err)
 	require.IsType(t, &api.ChallengeResponse{}, resp, helpers.MustMarshal(t, resp))
 	return resp.(*api.ChallengeResponse).ChallengeID

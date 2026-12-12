@@ -71,7 +71,7 @@ function warnMissingProject(): void {
  *
  * It is how the own UI of an app, such as header navigation, an account menu or a route guard,
  * learns whether a user is signed in and who they are. It fetches the same-origin
- * `{proxyPath}/api/v1/sessions/me?project_id=...` with credentials and `cache: "no-store"`. That is
+ * `{proxyPath}/api/v1/projects/{projectId}/sessions/me` with credentials and `cache: "no-store"`. That is
  * the read that the `<zitadel-session>` widget performs, so the answer is the server's and not a
  * guess made on the client. The result never carries the session token: the token is an
  * `HttpOnly` cookie that client JavaScript cannot read, and it must not reach client code through
@@ -126,16 +126,15 @@ export async function getSession(
   // The base the typed API client uses: trailing slashes go, so "/__nextgen/"
   // doesn't produce a double-slash URL that misses a proxy rule, and the API
   // prefix follows.
-  const endpoint = `${apiBaseUrl(
-    options.proxyPath ?? getZitadelConfig()?.proxyPath ?? DEFAULT_PROXY_PATH,
-  )}/sessions/me`;
+  const base = apiBaseUrl(options.proxyPath ?? getZitadelConfig()?.proxyPath ?? DEFAULT_PROXY_PATH);
   const projectId = options.projectId || getZitadelConfig()?.projectId;
   if (!projectId) {
     warnMissingProject();
     return signedOut;
   }
 
-  const response = await fetch(`${endpoint}?project_id=${encodeURIComponent(projectId)}`, {
+  const endpoint = `${base}/projects/${encodeURIComponent(projectId)}/sessions/me`;
+  const response = await fetch(endpoint, {
     cache: "no-store",
     credentials: "include",
     headers: { accept: "application/json" },

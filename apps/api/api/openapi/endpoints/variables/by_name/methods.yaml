@@ -1,6 +1,7 @@
 get:
   operationId: getVariable
   x-zitadel-cli: variable get
+  x-zitadel-availability: both
   summary: Get a variable by name
   description: |
     Returns one variable by name, with its value for each kind. A variable
@@ -13,7 +14,7 @@ get:
   tags:
     - Variables
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/variable-name.yaml
     - $ref: ../../../components/parameters/variable-kind.yaml
   security:
@@ -51,6 +52,7 @@ get:
 delete:
   operationId: deleteVariable
   x-zitadel-cli: variable rm
+  x-zitadel-availability: both
   summary: Delete a variable by name
   description: |
     Deletes a variable for the requested kind, or for both kinds without
@@ -64,7 +66,7 @@ delete:
   tags:
     - Variables
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/variable-name.yaml
     - $ref: ../../../components/parameters/variable-kind.yaml
   security:

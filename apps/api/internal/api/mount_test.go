@@ -81,10 +81,10 @@ func TestMountAPIServesThePrefixAndTheRootAlias(t *testing.T) {
 		code         string // the envelope's, when the router answers
 		deprecated   bool
 	}{
-		{method: http.MethodGet, path: "/api/v1/users/me", status: http.StatusUnauthorized},
-		{method: http.MethodPatch, path: "/api/v1/users/me", status: http.StatusUnauthorized},
-		{method: http.MethodGet, path: "/users/me", status: http.StatusUnauthorized, deprecated: true},
-		{method: http.MethodPatch, path: "/users/me", status: http.StatusUnauthorized, deprecated: true},
+		{method: http.MethodGet, path: "/api/v1/projects/proj_1/users/me", status: http.StatusUnauthorized},
+		{method: http.MethodPatch, path: "/api/v1/projects/proj_1/users/me", status: http.StatusUnauthorized},
+		{method: http.MethodGet, path: "/projects/proj_1/users/me", status: http.StatusUnauthorized, deprecated: true},
+		{method: http.MethodPatch, path: "/projects/proj_1/users/me", status: http.StatusUnauthorized, deprecated: true},
 
 		{method: http.MethodGet, path: "/livez", status: http.StatusOK},
 		{method: http.MethodGet, path: "/readyz", status: http.StatusOK},
@@ -100,8 +100,8 @@ func TestMountAPIServesThePrefixAndTheRootAlias(t *testing.T) {
 		{method: http.MethodGet, path: "/livez/", status: http.StatusNotFound, code: "req.not_found"},
 
 		{method: http.MethodPost, path: "/livez", status: http.StatusMethodNotAllowed, code: "req.method_not_allowed"},
-		{method: http.MethodPost, path: "/api/v1/sessions/me/csrf", status: http.StatusMethodNotAllowed, code: "req.method_not_allowed"},
-		{method: http.MethodPost, path: "/sessions/me/csrf", status: http.StatusMethodNotAllowed, code: "req.method_not_allowed"},
+		{method: http.MethodPost, path: "/api/v1/projects/proj_1/sessions/me/csrf", status: http.StatusMethodNotAllowed, code: "req.method_not_allowed"},
+		{method: http.MethodPost, path: "/projects/proj_1/sessions/me/csrf", status: http.StatusMethodNotAllowed, code: "req.method_not_allowed"},
 	} {
 		rec := m.serve(httptest.NewRequest(tt.method, tt.path, nil))
 		name := tt.method + " " + tt.path
@@ -201,7 +201,7 @@ func TestMountAPIAnswersAPreflightOnBothSpellings(t *testing.T) {
 	t.Parallel()
 	m := newMountedAPI(t)
 
-	for _, path := range []string{"/api/v1/users/me", "/users/me"} {
+	for _, path := range []string{"/api/v1/projects/proj_1/users/me", "/projects/proj_1/users/me"} {
 		r := httptest.NewRequest(http.MethodOptions, path, nil)
 		r.Header.Set("Origin", "https://app.example.com")
 		r.Header.Set("Access-Control-Request-Method", http.MethodPatch)
@@ -220,7 +220,7 @@ func TestMountAPIMarksRootPathTraffic(t *testing.T) {
 	t.Parallel()
 	m := newMountedAPI(t)
 
-	for _, path := range []string{"/users/me", "/api/v1/users/me", "/livez", "/api/v1/livez"} {
+	for _, path := range []string{"/projects/proj_1/users/me", "/api/v1/projects/proj_1/users/me", "/livez", "/api/v1/livez"} {
 		m.serve(httptest.NewRequest(http.MethodGet, path, nil))
 	}
 

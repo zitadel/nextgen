@@ -1,6 +1,7 @@
 post:
   operationId: revokeRelease
   x-zitadel-cli: release revoke
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   summary: Revoke a release
   description: |
@@ -35,7 +36,7 @@ post:
         - release.write
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/release-id.yaml
   responses:
     '200':

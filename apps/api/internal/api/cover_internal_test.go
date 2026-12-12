@@ -61,9 +61,11 @@ func TestCredentialTierOperationsRunTheCoverCheck(t *testing.T) {
 			t.Run(op+"/"+p.name+"/the target holds more", func(t *testing.T) {
 				t.Parallel()
 				f := coverFixture(t, admin, editor)
-				call := gateCall{project: p.scope.ProjectID, id: "user_target"}
+				// The path names the platform project, where the user lives.
+				call := gateCall{project: contractTarget, id: "user_target"}
 				f.stmts.rsi["user_target"] = domain.ResourceScope{ResourceID: "user_target", ResourceKind: domain.ResourceKindUser, ProjectID: contractTarget}
 				if p.scope.PrincipalType != domain.AuthzPrincipalTypeUser {
+					call.project = p.scope.ProjectID
 					// A project secret looks the user up in its own project,
 					// here a platform project that mints one.
 					f.handler.platformProjectID = p.scope.ProjectID

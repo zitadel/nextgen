@@ -10,7 +10,7 @@ import {
   type TypedFilter,
   type TypedSort,
 } from "@/cli/core/crud/query";
-import { parseOrThrow, pluralOf } from "@/cli/core/crud/shared";
+import { parseOrThrow, pluralOf, spoken } from "@/cli/core/crud/shared";
 import type { FilterField, Json, ListSpec } from "@/cli/core/crud/types";
 import { wireOf } from "@/cli/core/crud/wire";
 import { nonBlankString, type Refused, reads, whole } from "@/cli/core/flags";
@@ -136,11 +136,13 @@ export abstract class ListOperation<Ctx> extends ResourceCommand {
     return {
       description: `List ${plural}.${spec.drains === true ? " Fetches every page unless --limit or --page-token asks for one." : ""}`,
       examples: [
-        `<%= config.bin %> ${topic} list --json`,
-        ...(paged && spec.drains !== true ? [`<%= config.bin %> ${topic} list --all --json`] : []),
+        `<%= config.bin %> ${spoken(topic)} list --json`,
+        ...(paged && spec.drains !== true
+          ? [`<%= config.bin %> ${spoken(topic)} list --all --json`]
+          : []),
         ...(filters[0]
           ? [
-              `<%= config.bin %> ${topic} list --filter ${filters[0].field}=${filters[0].operations[0]}:<value>${sorts[0] ? ` --sort ${sorts[0]}:desc` : ""}`,
+              `<%= config.bin %> ${spoken(topic)} list --filter ${filters[0].field}=${filters[0].operations[0]}:<value>${sorts[0] ? ` --sort ${sorts[0]}:desc` : ""}`,
             ]
           : []),
       ],

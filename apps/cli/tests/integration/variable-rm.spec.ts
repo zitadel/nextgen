@@ -96,12 +96,12 @@ describe("variable rm", () => {
           source: "http://mock.zitadel.test",
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^DELETE http:\/\/mock\.zitadel\.test\/api\/v1\/variables\/FOO\?project_id=proj-[0-9a-f]+ returned 404 — .* is this a Zitadel platform API\?$/,
+            /^DELETE http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables\/FOO returned 404 — .* is this a Zitadel platform API\?$/,
           ),
           details: {
             status: 404,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/variables\/FOO\?project_id=proj-[0-9a-f]+$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables\/FOO$/,
             ),
             body: { raw: "<html>not here</html>" },
           },
@@ -127,7 +127,7 @@ describe("variable rm", () => {
           details: {
             status: 503,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/variables\/FOO\?project_id=proj-[0-9a-f]+$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables\/FOO$/,
             ),
             body: { code: "unavailable", message: "down" },
           },
@@ -150,12 +150,12 @@ describe("variable rm", () => {
           source: "http://mock.zitadel.test",
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^DELETE http:\/\/mock\.zitadel\.test\/api\/v1\/variables\/FOO\?project_id=proj-[0-9a-f]+ got no response$/,
+            /^DELETE http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables\/FOO got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/variables\/FOO\?project_id=proj-[0-9a-f]+$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables\/FOO$/,
             ),
             reason: "unreachable",
           },
@@ -318,7 +318,7 @@ describe("variable rm", () => {
           details: {
             status: 404,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/variables\/NOT_THERE\?project_id=proj-[0-9a-f]+$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables\/NOT_THERE$/,
             ),
             body: { code: "var.not_found", message: "variable not found" },
           },

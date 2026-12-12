@@ -105,20 +105,6 @@ func TestCreateTeam(t *testing.T) {
 			})
 		}
 
-		t.Run("no project", func(t *testing.T) {
-			t.Parallel()
-
-			req := &api.CreateTeamRequest{Name: helpers.TeamName()}
-			params := api.CreateTeamParams{}
-
-			resp, err := client.CreateTeam(t.Context(), req, params)
-			require.NoError(t, err)
-
-			require.IsType(t, &api.CreateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := resp.(*api.CreateTeamBadRequest)
-			assert.Equal(t, api.ErrorCode("req.invalid"), api.ErrorCode(badRequest.Type))
-		})
-
 		// The contract carries minLength/maxLength, so the generated client
 		// rejects these before a request is sent.
 		for _, tc := range []struct {
@@ -178,7 +164,7 @@ func TestCreateTeamRawRequest(t *testing.T) {
 
 			body := helpers.MustMarshal(t, api.CreateTeamRequest{Name: tc.teamName})
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-				harness.APIBaseURL(t)+"/teams?project_id="+url.QueryEscape(project.ID),
+				harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(project.ID)+"/teams",
 				strings.NewReader(body),
 			)
 			require.NoError(t, err)
@@ -222,7 +208,8 @@ func TestGetTeam(t *testing.T) {
 		require.NoError(t, err)
 
 		params := api.GetTeamParams{
-			TeamID: api.TeamID(team.ID),
+			ProjectID: api.ProjectID(project.ID),
+			TeamID:    api.TeamID(team.ID),
 		}
 
 		resp, err := client.GetTeam(t.Context(), params)
@@ -248,7 +235,8 @@ func TestGetTeam(t *testing.T) {
 		require.NoError(t, err)
 
 		params := api.GetTeamParams{
-			TeamID: api.TeamID(team.ID),
+			ProjectID: api.ProjectID(project.ID),
+			TeamID:    api.TeamID(team.ID),
 		}
 
 		resp, err := client.GetTeam(t.Context(), params)
@@ -266,7 +254,8 @@ func TestGetTeam(t *testing.T) {
 			t.Parallel()
 
 			params := api.GetTeamParams{
-				TeamID: api.TeamID("does-not-exist"),
+				ProjectID: api.ProjectID(project.ID),
+				TeamID:    api.TeamID("does-not-exist"),
 			}
 
 			resp, err := client.GetTeam(t.Context(), params)
@@ -304,7 +293,8 @@ func TestUpdateTeam(t *testing.T) {
 
 		name := helpers.TeamName()
 		params := api.UpdateTeamParams{
-			TeamID: api.TeamID(team.ID),
+			ProjectID: api.ProjectID(project.ID),
+			TeamID:    api.TeamID(team.ID),
 		}
 
 		resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(name)}, params)
@@ -328,7 +318,8 @@ func TestUpdateTeam(t *testing.T) {
 
 		name := helpers.TeamName()
 		params := api.UpdateTeamParams{
-			TeamID: api.TeamID(team.ID),
+			ProjectID: api.ProjectID(project.ID),
+			TeamID:    api.TeamID(team.ID),
 		}
 
 		resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString("  " + name + "  ")}, params)
@@ -362,7 +353,8 @@ func TestUpdateTeam(t *testing.T) {
 		require.NoError(t, err)
 
 		params := api.UpdateTeamParams{
-			TeamID: api.TeamID(team.ID),
+			ProjectID: api.ProjectID(project.ID),
+			TeamID:    api.TeamID(team.ID),
 		}
 
 		resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(name)}, params)
@@ -383,7 +375,8 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			params := api.UpdateTeamParams{
-				TeamID: api.TeamID(team.ID),
+				ProjectID: api.ProjectID(project.ID),
+				TeamID:    api.TeamID(team.ID),
 			}
 
 			resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString("   ")}, params)
@@ -404,7 +397,8 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			params := api.UpdateTeamParams{
-				TeamID: api.TeamID(team.ID),
+				ProjectID: api.ProjectID(project.ID),
+				TeamID:    api.TeamID(team.ID),
 			}
 
 			resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{}, params)
@@ -419,7 +413,8 @@ func TestUpdateTeam(t *testing.T) {
 			t.Parallel()
 
 			params := api.UpdateTeamParams{
-				TeamID: api.TeamID("does-not-exist"),
+				ProjectID: api.ProjectID(project.ID),
+				TeamID:    api.TeamID("does-not-exist"),
 			}
 
 			resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(helpers.TeamName())}, params)
@@ -443,7 +438,8 @@ func TestUpdateTeam(t *testing.T) {
 			require.NoError(t, err)
 
 			params := api.UpdateTeamParams{
-				TeamID: api.TeamID(team.ID),
+				ProjectID: api.ProjectID(project.ID),
+				TeamID:    api.TeamID(team.ID),
 			}
 
 			resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(helpers.TeamName())}, params)
@@ -478,7 +474,8 @@ func TestUpdateTeam(t *testing.T) {
 				require.NoError(t, err)
 
 				params := api.UpdateTeamParams{
-					TeamID: api.TeamID(team.ID),
+					ProjectID: api.ProjectID(project.ID),
+					TeamID:    api.TeamID(team.ID),
 				}
 
 				resp, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(tc.teamName)}, params)
@@ -503,7 +500,8 @@ func TestUpdateTeam(t *testing.T) {
 				t.Parallel()
 
 				params := api.UpdateTeamParams{
-					TeamID: api.TeamID("does-not-exist"),
+					ProjectID: api.ProjectID(project.ID),
+					TeamID:    api.TeamID("does-not-exist"),
 				}
 
 				_, err := client.UpdateTeam(t.Context(), &api.UpdateTeamRequest{Name: api.NewOptString(tc.teamName)}, params)
@@ -540,7 +538,8 @@ func TestDeleteTeam(t *testing.T) {
 	deleteTeam := func(t *testing.T, teamID string) {
 		t.Helper()
 		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{
-			TeamID: api.TeamID(teamID),
+			ProjectID: api.ProjectID(project.ID),
+			TeamID:    api.TeamID(teamID),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeactivateTeamNoContent{}, resp, helpers.MustMarshal(t, resp))
@@ -549,7 +548,8 @@ func TestDeleteTeam(t *testing.T) {
 	teamStatus := func(t *testing.T, teamID string) api.TeamStatus {
 		t.Helper()
 		resp, err := client.GetTeam(t.Context(), api.GetTeamParams{
-			TeamID: api.TeamID(teamID),
+			ProjectID: api.ProjectID(project.ID),
+			TeamID:    api.TeamID(teamID),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.TeamResponse{}, resp, helpers.MustMarshal(t, resp))
@@ -608,7 +608,7 @@ func TestDeleteTeam(t *testing.T) {
 				t.Parallel()
 
 				req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete,
-					harness.APIBaseURL(t)+"/teams/"+tc.teamID,
+					harness.APIBaseURL(t)+"/projects/"+project.ID+"/teams/"+tc.teamID,
 					nil,
 				)
 				require.NoError(t, err)
@@ -643,7 +643,7 @@ func TestDeleteTeam(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{
+		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: client.ProjectID(t),
 			TeamID: api.TeamID(foreignTeam.ID),
 		})
 		require.NoError(t, err)
@@ -701,7 +701,7 @@ func TestDeleteTeam(t *testing.T) {
 		asgn := domain.NewClaimTeamAssignment(owned.ID, team.ID)
 		require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), asgn))
 
-		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{TeamID: api.TeamID(team.ID)})
+		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: api.ProjectID(project.ID), TeamID: api.TeamID(team.ID)})
 		require.NoError(t, err)
 		conflict, ok := resp.(*api.DeactivateTeamConflict)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -732,7 +732,7 @@ func TestQueryTeams(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
-	params := api.QueryTeamsParams{ProjectID: api.NewOptProjectID(api.ProjectID(project.ID))}
+	params := api.QueryTeamsParams{ProjectID: api.ProjectID(project.ID)}
 
 	// A team in a second project must never surface in this project's results.
 	otherProject, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
@@ -1079,7 +1079,7 @@ func TestUpdateTeamRawRequest(t *testing.T) {
 
 			body := helpers.MustMarshal(t, api.UpdateTeamRequest{Name: api.NewOptString(tc.teamName)})
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodPatch,
-				harness.APIBaseURL(t)+"/teams/"+url.PathEscape(team.ID),
+				harness.APIBaseURL(t)+"/projects/"+project.ID+"/teams/"+url.PathEscape(team.ID),
 				strings.NewReader(body),
 			)
 			require.NoError(t, err)
@@ -1117,7 +1117,7 @@ func TestQueryTeamsPageTokenRequiresMatchingSorting(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
-	params := api.QueryTeamsParams{ProjectID: api.NewOptProjectID(api.ProjectID(project.ID))}
+	params := api.QueryTeamsParams{ProjectID: api.ProjectID(project.ID)}
 
 	for _, name := range []string{"Alpha Team", "Beta Team"} {
 		_, err = harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{

@@ -1,5 +1,5 @@
 import { fieldPaths } from "@/cli/core/crud/paths";
-import { idArg, idName, idValue } from "@/cli/core/crud/shared";
+import { idArg, idName, idValue, spoken } from "@/cli/core/crud/shared";
 import type { GetSpec } from "@/cli/core/crud/types";
 import { painted } from "@/lib/oclif/rendering";
 import { fieldsFlag } from "@/cli/core/tabulatable";
@@ -30,8 +30,8 @@ export abstract class GetOperation<Ctx> extends ResourceCommand {
     return {
       description: `Get one ${resource.singular} by ${addressedBy}.`,
       examples: [
-        `<%= config.bin %> ${topic} get <${idName(resource)}>`,
-        `<%= config.bin %> ${topic} get <${idName(resource)}> --json`,
+        `<%= config.bin %> ${spoken(topic)} get <${idName(resource)}>`,
+        `<%= config.bin %> ${spoken(topic)} get <${idName(resource)}> --json`,
       ],
       flags: {
         fields: fieldsFlag({

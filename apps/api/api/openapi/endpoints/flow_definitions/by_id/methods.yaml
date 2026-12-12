@@ -1,6 +1,7 @@
 get:
   operationId: getFlowDefinition
   x-zitadel-cli: flow-definition get
+  x-zitadel-availability: both
   summary: Get a flow definition by ID
   description: |
     Returns one flow definition revision. Pass the `id` that
@@ -12,6 +13,7 @@ get:
         - flow_definition.read
     - sessionCookie: []
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/flow-definition-id.yaml
   responses:
     '200':

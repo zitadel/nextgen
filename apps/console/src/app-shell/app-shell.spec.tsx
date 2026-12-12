@@ -97,18 +97,18 @@ const NEVER_SHOWN = ["App groups", "Analytics", "Activity Log", "Sessions"];
 
 // `GET /users/me/projects` is the authorized-projects query (#1228): what the
 // signed-in person can act on, read with the session cookie.
-const MY_PROJECTS = "*/api/v1/users/me/projects";
+const MY_PROJECTS = "*/api/v1/platform/users/me/projects";
 // System, the portal screen that needs no project, reads the server's readiness.
 const READY = "*/api/v1/readyz";
 // Users is where most tests go once a project is selected.
-const USERS_QUERY = "*/api/v1/users/query";
+const USERS_QUERY = "*/api/v1/projects/:projectId/users/query";
 // Some tests open on Teams to prove a switch keeps the screen.
-const TEAMS_QUERY = "*/api/v1/teams/query";
+const TEAMS_QUERY = "*/api/v1/projects/:projectId/teams/query";
 // `/settings` lands on the profile, which reads the signed-in person's own record.
-const MY_USER = "*/api/v1/users/me";
+const MY_USER = "*/api/v1/projects/:projectId/users/me";
 // The reserved platform project (D42): the console signs in to it. Whether its
 // read answers says whether the person may act on it.
-const PLATFORM = "*/api/v1/projects/proj_platform";
+const PLATFORM = "*/api/v1/platform";
 
 /** Makes the signed-in person someone who may act on the platform project. */
 function actsOnPlatform() {
@@ -127,17 +127,17 @@ function actsOnPlatform() {
 }
 
 // What the palette asks once something is typed: users, then the other types.
-const SEARCH = "*/api/v1/search";
+const SEARCH = "*/api/v1/platform/search";
 interface SearchBody {
   query: string;
   types: string[];
   limit_per_type: number;
 }
 // Events reads the project's events, and Overview its newest few.
-const EVENTS = "*/api/v1/events";
+const EVENTS = "*/api/v1/projects/:projectId/events";
 // Overview reads the selected project and what its primary origins serve.
 const PROJECT_1 = "*/api/v1/projects/proj_1";
-const DEPLOYMENTS = "*/api/v1/deployments";
+const DEPLOYMENTS = "*/api/v1/projects/:projectId/deployments";
 beforeEach(() => {
   // The switcher's recent projects live in localStorage: none carry over.
   localStorage.clear();
@@ -601,12 +601,14 @@ describe("platform root", () => {
 
   it("draws the platform project's Settings pages under the root's Settings list", async () => {
     server.use(
-      http.get("*/api/v1/variables", () => HttpResponse.json({ variables: [] })),
+      http.get("*/api/v1/projects/:projectId/variables", () =>
+        HttpResponse.json({ variables: [] }),
+      ),
       http.get("*/api/v1/projects/proj_platform/members", () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/role_assignments/query", () =>
+      http.post("*/api/v1/projects/:projectId/role_assignments/query", () =>
         HttpResponse.json({ role_assignments: [] }),
       ),
-      http.get("*/api/v1/invitations", () =>
+      http.get("*/api/v1/projects/:projectId/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
     );
@@ -737,15 +739,17 @@ describe("platform root", () => {
           more_projects: false,
         });
       }),
-      http.get("*/api/v1/users/user_p", () => HttpResponse.json(platformUser)),
-      http.get("*/api/v1/schemas/sch_platform", () =>
+      http.get("*/api/v1/projects/:projectId/users/user_p", () => HttpResponse.json(platformUser)),
+      http.get("*/api/v1/projects/:projectId/schemas/sch_platform", () =>
         HttpResponse.json({ id: "sch_platform", schema: { title: "Platform user" } }),
       ),
-      http.get("*/api/v1/users/user_p/passkeys", () => HttpResponse.json({ passkeys: [] })),
-      http.get("*/api/v1/users/user_p/identity_links", () =>
+      http.get("*/api/v1/projects/:projectId/users/user_p/passkeys", () =>
+        HttpResponse.json({ passkeys: [] }),
+      ),
+      http.get("*/api/v1/projects/:projectId/users/user_p/identity_links", () =>
         HttpResponse.json({ identity_links: [] }),
       ),
-      http.get("*/api/v1/users/user_p/password", () => HttpResponse.json({})),
+      http.get("*/api/v1/projects/:projectId/users/user_p/password", () => HttpResponse.json({})),
     );
     const router = renderShell("/projects");
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
@@ -973,13 +977,13 @@ describe("project settings view", () => {
   beforeEach(() => {
     server.use(
       http.get(`${PROJECT_1}/members`, () => HttpResponse.json({ members: [] })),
-      http.post("*/api/v1/role_assignments/query", () =>
+      http.post("*/api/v1/projects/:projectId/role_assignments/query", () =>
         HttpResponse.json({ role_assignments: [] }),
       ),
-      http.get("*/api/v1/invitations", () =>
+      http.get("*/api/v1/projects/:projectId/invitations", () =>
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
-      http.get("*/api/v1/variables", () => HttpResponse.json({})),
+      http.get("*/api/v1/projects/:projectId/variables", () => HttpResponse.json({})),
     );
   });
 
@@ -1107,7 +1111,7 @@ describe("team switcher", () => {
   it("names the open team and switches to another", async () => {
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
-      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+      http.get("*/api/v1/projects/:projectId/teams/:teamId", ({ params }) =>
         HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
       ),
     );
@@ -1127,10 +1131,10 @@ describe("team switcher", () => {
   it("keeps the team's page when switching to another team", async () => {
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
-      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+      http.get("*/api/v1/projects/:projectId/teams/:teamId", ({ params }) =>
         HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
       ),
-      http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
+      http.post("*/api/v1/projects/:projectId/users/query", () => HttpResponse.json({ users: [] })),
     );
     const router = renderShell(scopedPath("/teams/team_a/users", "proj_1"));
     const switcher = await screen.findByRole("button", { name: "Switch team" });
@@ -1150,10 +1154,10 @@ describe("team switcher", () => {
   it("keeps the relation a team's Users shows when switching to another team", async () => {
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
-      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+      http.get("*/api/v1/projects/:projectId/teams/:teamId", ({ params }) =>
         HttpResponse.json(TEAMS.find((team) => team.id === params.teamId)),
       ),
-      http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
+      http.post("*/api/v1/projects/:projectId/users/query", () => HttpResponse.json({ users: [] })),
     );
     const router = renderShell(scopedPath("/teams/team_a/users?relation=owned", "proj_1"));
     const switcher = await screen.findByRole("button", { name: "Switch team" });
@@ -1176,7 +1180,7 @@ describe("team switcher", () => {
     const created: unknown[] = [];
     server.use(
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: TEAMS })),
-      http.get("*/api/v1/teams/:teamId", ({ params }) =>
+      http.get("*/api/v1/projects/:projectId/teams/:teamId", ({ params }) =>
         HttpResponse.json(
           TEAMS.find((team) => team.id === params.teamId) ?? {
             ...TEAMS[0],
@@ -1185,7 +1189,7 @@ describe("team switcher", () => {
           },
         ),
       ),
-      http.post("*/api/v1/teams", async ({ request }) => {
+      http.post("*/api/v1/projects/:projectId/teams", async ({ request }) => {
         created.push(await request.json());
         return HttpResponse.json({ ...TEAMS[0], id: "team_new", name: "Acme Labs" });
       }),
@@ -1487,8 +1491,8 @@ describe("project pill", () => {
     const queried: string[] = [];
     server.use(
       http.get(MY_PROJECTS, RIVER_AND_DELTA),
-      http.post(TEAMS_QUERY, ({ request }) => {
-        queried.push(new URL(request.url).searchParams.get("project_id") ?? "");
+      http.post(TEAMS_QUERY, ({ params }) => {
+        queried.push(String(params.projectId));
         return HttpResponse.json({ teams: [] });
       }),
     );
@@ -1510,7 +1514,7 @@ describe("project pill", () => {
     server.use(
       http.get(MY_PROJECTS, RIVER_AND_DELTA),
       http.post(TEAMS_QUERY, () => HttpResponse.json({ teams: [] })),
-      http.get("*/api/v1/teams/team_a", () =>
+      http.get("*/api/v1/projects/:projectId/teams/team_a", () =>
         HttpResponse.json({
           id: "team_a",
           name: "Acme Inc",
@@ -1856,7 +1860,7 @@ describe("search", () => {
           incomplete_types: [],
         });
       }),
-      http.get("*/api/v1/teams/team_s", () =>
+      http.get("*/api/v1/projects/:projectId/teams/team_s", () =>
         HttpResponse.json({
           id: "team_s",
           name: "Support",
@@ -2128,7 +2132,7 @@ describe("search", () => {
           incomplete_types: [],
         });
       }),
-      http.get("*/api/v1/teams/team_s", () =>
+      http.get("*/api/v1/projects/:projectId/teams/team_s", () =>
         HttpResponse.json({
           id: "team_s",
           name: "Support",
@@ -2818,7 +2822,7 @@ describe("search", () => {
           more_projects: false,
         });
       }),
-      http.get("*/api/v1/teams/team_d", () =>
+      http.get("*/api/v1/projects/:projectId/teams/team_d", () =>
         HttpResponse.json({
           id: "team_d",
           name: "Support",

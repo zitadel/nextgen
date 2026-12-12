@@ -39,7 +39,7 @@ func TestQueryUsers(t *testing.T) {
 
 	queryUsers := func(t *testing.T, req *api.QueryUsersRequest) *api.QueryUsersResponse {
 		t.Helper()
-		res, err := client.QueryUsers(t.Context(), req, api.QueryUsersParams{})
+		res, err := client.QueryUsers(t.Context(), req, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryUsersResponse{}, res, helpers.MustMarshal(t, res))
 		return res.(*api.QueryUsersResponse)
@@ -110,18 +110,17 @@ func TestQueryUsers(t *testing.T) {
 	// carries no cursor and there is no trailing empty page (#849).
 	assert.False(t, secondPage.NextPageToken.IsSet(), "the final page carries no cursor")
 
-	// Another project's bearer sees nothing: scope comes from the token, so
-	// the same call answers with that project's (empty) user list.
+	// Another project's bearer sees nothing: it is refused on this project's
+	// path before anything is looked up.
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
 	otherClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, otherClient, other)
 
-	otherRes, err := otherClient.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
+	otherRes, err := otherClient.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
-	require.IsType(t, &api.QueryUsersResponse{}, otherRes, helpers.MustMarshal(t, otherRes))
-	assert.Empty(t, otherRes.(*api.QueryUsersResponse).Users)
+	assertProjectMismatch(t, otherRes)
 }
 
 // The identifier filter end to end: the schema designates the property, the
@@ -157,7 +156,7 @@ func TestQueryUsersByIdentifier(t *testing.T) {
 	}
 	query := func(t *testing.T, req *api.QueryUsersRequest) *api.QueryUsersResponse {
 		t.Helper()
-		res, err := client.QueryUsers(t.Context(), req, api.QueryUsersParams{})
+		res, err := client.QueryUsers(t.Context(), req, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryUsersResponse{}, res, helpers.MustMarshal(t, res))
 		return res.(*api.QueryUsersResponse)
@@ -198,7 +197,7 @@ func TestQueryUsersByIdentifier(t *testing.T) {
 			Sorting: api.NewOptQueryUsersRequestSorting(api.QueryUsersRequestSorting{Field: api.UserSortFieldCreatedAt, Direction: api.SortDirectionAsc}),
 		},
 	} {
-		res, err := client.QueryUsers(t.Context(), req, api.QueryUsersParams{})
+		res, err := client.QueryUsers(t.Context(), req, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err, name)
 		require.IsType(t, &api.BadRequestResponse{}, res, name)
 		assert.Equal(t, api.ErrorCode(domain.ErrRequestInvalid().Code), api.ErrorCode(res.(*api.BadRequestResponse).Type), name)
@@ -247,7 +246,7 @@ func TestQueryUsersSessionCaller(t *testing.T) {
 	require.NoError(t, err)
 	client.SetSessionToken(sessionToken)
 
-	resp, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
+	resp, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	listed, ok := resp.(*api.QueryUsersResponse)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
@@ -267,7 +266,7 @@ func TestQueryUsersSessionCaller(t *testing.T) {
 		stranger, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		stranger.SetSessionToken(strangerToken)
-		resp, err := stranger.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{})
+		resp, err := stranger.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		page, ok := resp.(*api.QueryUsersResponse)
 		require.True(t, ok, helpers.MustMarshal(t, resp))

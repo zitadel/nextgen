@@ -1,5 +1,6 @@
 get:
   operationId: getProjectClaimStatus
+  x-zitadel-availability: project
   x-zitadel-secret-only: true
   summary: Get the status of a project claim
   description: |
@@ -41,6 +42,8 @@ get:
       $ref: ../../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
     '403':
+      x-zitadel-error-codes:
+        - auth.project_mismatch
       description: The presented project secret did not initiate this challenge.
       content:
         application/json:

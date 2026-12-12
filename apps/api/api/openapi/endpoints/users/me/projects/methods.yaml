@@ -1,5 +1,7 @@
 get:
   operationId: listMyProjects
+  x-zitadel-cli: project list
+  x-zitadel-availability: platform
   x-zitadel-self: true
   summary: List the projects I can act on
   # Platform operators are decided in ADR 075.
@@ -19,9 +21,9 @@ get:
     reaches every project the user can act on, however many there are, and
     pages like the full list.
 
-    With `project_id`, the projects are listed only when the session belongs to
-    that project. It names the project the session was signed in to, not one to
-    list.
+    Only a session or token of the platform project reads the list: a session
+    signed in to a customer project is refused, as it belongs to that project's
+    users, not to the platform's.
 
     With `exclude_platform`, the deployment's reserved platform project is left
     out: the project the console signs in to, which holds the console's
@@ -82,7 +84,6 @@ get:
       schema:
         type: boolean
       example: true
-    - $ref: ../../../../components/parameters/session-project-id.yaml
   responses:
     '200':
       description: The projects the session user can act on.
@@ -106,7 +107,7 @@ get:
       $ref: errors/listMyProjects-forbidden.yaml
       description: |
         `sess.project_mismatch`: the session or the token belongs to a
-        different project than `project_id`.
+        customer project, not to the platform project.
 
         `auth.scope_insufficient`: the token was not issued with `project.read`.
         Ask the person for it.

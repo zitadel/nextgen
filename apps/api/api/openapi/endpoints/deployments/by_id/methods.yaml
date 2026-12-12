@@ -1,6 +1,7 @@
 get:
   operationId: getDeployment
   x-zitadel-cli: deployment get
+  x-zitadel-availability: both
   summary: Get a deployment by ID
   description: |
     Returns one deployment: the release it made live, the origins it made it
@@ -20,7 +21,7 @@ get:
         - deployment.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/deployment-id.yaml
   responses:
     '200':

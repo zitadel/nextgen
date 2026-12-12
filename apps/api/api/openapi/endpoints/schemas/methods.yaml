@@ -1,5 +1,6 @@
 post:
   operationId: publishSchema
+  x-zitadel-availability: both
   summary: Publish a schema
   description: |
     Publishes a user schema, the JSON Schema that says which attributes a user
@@ -20,7 +21,7 @@ post:
   tags:
     - Schemas
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/team-id.yaml
   security:
     - oauth2:
@@ -88,6 +89,7 @@ post:
 get:
   operationId: listSchemas
   x-zitadel-cli: schema list
+  x-zitadel-availability: both
   summary: List schemas
   description: |
     Lists the schemas of a project, newest first, paginated with a cursor.
@@ -98,7 +100,7 @@ get:
   tags:
     - Schemas
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
     - name: object_type

@@ -6418,17 +6418,6 @@ func (s *CreateAuthAttemptRequest) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if value, ok := s.SessionID.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -6621,17 +6610,6 @@ func (s *CreateFlowDefinitionRequest) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
-			Error: err,
-		})
-	}
-	if err := func() error {
 		if err := s.FlowDefinition.Validate(); err != nil {
 			return err
 		}
@@ -6654,17 +6632,6 @@ func (s *CreateFlowRequest) Validate() error {
 	}
 
 	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
-			Error: err,
-		})
-	}
 	if err := func() error {
 		if err := s.Purpose.Validate(); err != nil {
 			return err
@@ -7838,29 +7805,6 @@ func (s CreateRoleAssignmentRequestRole) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
-}
-
-func (s *CreateSessionRequest) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.ProjectID.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "project_id",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
 }
 
 func (s *CreateTeamMembershipRequest) Validate() error {

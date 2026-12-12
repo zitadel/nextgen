@@ -70,11 +70,13 @@ beforeEach(() =>
         owning_team_id: null,
       }),
     ),
-    http.get("*/api/v1/deployments", () => HttpResponse.json({ deployments: [] })),
-    http.get("*/api/v1/events", () => HttpResponse.json({ events: [] })),
-    http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })),
-    http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
-    http.get("*/api/v1/users/me/projects", () =>
+    http.get("*/api/v1/projects/:projectId/deployments", () =>
+      HttpResponse.json({ deployments: [] }),
+    ),
+    http.get("*/api/v1/projects/:projectId/events", () => HttpResponse.json({ events: [] })),
+    http.post("*/api/v1/projects/:projectId/users/query", () => HttpResponse.json({ users: [] })),
+    http.get("*/api/v1/projects/:projectId/schemas", () => HttpResponse.json({ schemas: [] })),
+    http.get("*/api/v1/platform/users/me/projects", () =>
       HttpResponse.json({ projects: [{ id: "proj_test", name: "Test" }] }),
     ),
   ),
@@ -258,7 +260,7 @@ describe("authentication guard", () => {
       const reads: string[] = [];
       fetchSession.mockImplementation(async () => (reads.length > 0 ? null : makeTestSession()));
       server.use(
-        http.get("*/api/v1/users/me", ({ request }) => {
+        http.get("*/api/v1/projects/:projectId/users/me", ({ request }) => {
           reads.push(request.url);
           return HttpResponse.json(
             {
@@ -276,7 +278,7 @@ describe("authentication guard", () => {
       expect(router.state.resolvedLocation?.search).toMatchObject({
         next: expect.stringMatching(/^\/account/),
       });
-      expect(new URL(reads[0] ?? "").searchParams.get("project_id")).toBe("proj_test");
+      expect(new URL(reads[0] ?? "").pathname).toBe("/api/v1/projects/proj_test/users/me");
     } finally {
       errorSpy.mockRestore();
       warnSpy.mockRestore();

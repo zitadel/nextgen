@@ -36,31 +36,28 @@ export type AttemptProofResult = Readonly<
  */
 export class AuthAttemptService extends ApiService {
   private readonly origin: string;
+  private readonly projectId: string;
 
   /**
    * Bind the service to a client and the origin every request names.
    *
    * @param client - The client every call goes through.
+   * @param projectId - The project the person is signing in to.
    * @param origin - The origin the attempt is made from: the server's own.
    */
-  constructor(client: ZitadelClient, origin: string) {
+  constructor(client: ZitadelClient, projectId: string, origin: string) {
     super(client);
+    this.projectId = projectId;
     this.origin = origin;
   }
 
   /**
    * Open an attempt.
    *
-   * @param projectId - The project the person is signing in to.
    * @returns The attempt's id.
    */
-  async open(projectId: string): Promise<string> {
-    const attempt = await this.client.createAuthAttempt(
-      {
-        project_id: projectId,
-      },
-      this.request(),
-    );
+  async open(): Promise<string> {
+    const attempt = await this.client.createAuthAttempt(this.projectId, {}, this.request());
     return attempt.attempt_id;
   }
 
@@ -81,6 +78,7 @@ export class AuthAttemptService extends ApiService {
     proof: AttemptProof,
   ): Promise<AttemptProofResult> {
     const challenge = await this.client.createAuthAttemptChallenge(
+      this.projectId,
       attemptId,
       {
         method: factor,
@@ -89,6 +87,7 @@ export class AuthAttemptService extends ApiService {
     );
     try {
       await this.client.verifyAuthAttemptChallenge(
+        this.projectId,
         attemptId,
         challenge.challenge_id,
         proof,
@@ -115,7 +114,11 @@ export class AuthAttemptService extends ApiService {
    * @returns The handoff token, which becomes a console link or a session.
    */
   async handoff(attemptId: string): Promise<string> {
-    const handoff = await this.client.createAuthAttemptHandoff(attemptId, this.request());
+    const handoff = await this.client.createAuthAttemptHandoff(
+      this.projectId,
+      attemptId,
+      this.request(),
+    );
     return handoff.handoff_token;
   }
 

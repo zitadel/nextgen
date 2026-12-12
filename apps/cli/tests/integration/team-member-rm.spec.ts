@@ -36,7 +36,7 @@ describe("team member rm", () => {
           message: expect.stringContaining("is this a Zitadel platform API?"),
           details: {
             status: 404,
-            url: expect.stringMatching(/\/teams\/query\?project_id=\S+$/),
+            url: expect.stringMatching(/\/projects\/[^/]+\/teams\/query$/),
             body: { raw: "<html>not here</html>" },
           },
         });
@@ -60,7 +60,7 @@ describe("team member rm", () => {
           message: "down",
           details: {
             status: 503,
-            url: expect.stringMatching(/\/teams\/query\?project_id=\S+$/),
+            url: expect.stringMatching(/\/projects\/[^/]+\/teams\/query$/),
             body: { code: "unavailable", message: "down" },
           },
         });
@@ -82,12 +82,12 @@ describe("team member rm", () => {
           source: "http://mock.zitadel.test",
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^POST \S+\/teams\/query\?project_id=\S+ got no response$/,
+            /^POST \S+\/projects\/[^/]+\/teams\/query got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             reason: "unreachable",
-            url: expect.stringMatching(/\/teams\/query\?project_id=\S+$/),
+            url: expect.stringMatching(/\/projects\/[^/]+\/teams\/query$/),
           },
         });
       });

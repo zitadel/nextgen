@@ -1,5 +1,6 @@
 post:
   operationId: publishFlowDefinition
+  x-zitadel-availability: both
   summary: Publish a flow definition
   description: |
     Publishes a new revision of a flow definition, creating the flow definition
@@ -19,6 +20,8 @@ post:
     time first.
   tags:
     - Flow Definitions
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - flow_definition.write
@@ -84,6 +87,7 @@ post:
 get:
   operationId: listFlowDefinitions
   x-zitadel-cli: flow-definition list
+  x-zitadel-availability: both
   summary: List flow definitions
   description: |
     Lists the project's flow definitions with their configurations, newest by
@@ -101,7 +105,7 @@ get:
   parameters:
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - name: purpose
       in: query
       required: false

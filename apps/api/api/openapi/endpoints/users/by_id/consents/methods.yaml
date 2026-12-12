@@ -1,5 +1,6 @@
 delete:
   operationId: revokeUserConsents
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   x-zitadel-secret-only: true
   summary: Revoke all of a user's consents
@@ -34,6 +35,7 @@ delete:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/user-id.yaml
   security:
     - oauth2:

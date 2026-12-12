@@ -1,6 +1,9 @@
 package api
 
-import "strings"
+import (
+	"net/http"
+	"strings"
+)
 
 // PathPrefix is where the resource API lives on a deployment's host, the
 // spec's servers URL. The health probes, the console and the IdP callbacks
@@ -17,7 +20,10 @@ func BaseURL(origin string) string {
 
 // New is the generated client for the API on origin, the deployment's host as
 // callers know it: ZITADEL_URL, the CLI's --server, the issuer a token is
-// checked against. sec supplies the credential of every request.
+// checked against. sec supplies the credential of every request. A project
+// operation called with PlatformProjectID goes to the platform's path
+// (PlatformClient), unless opts set a client of their own.
 func New(origin string, sec SecuritySource, opts ...ClientOption) (*Client, error) {
+	opts = append([]ClientOption{WithClient(PlatformClient(http.DefaultClient))}, opts...)
 	return NewClient(BaseURL(origin), sec, opts...)
 }

@@ -59,14 +59,14 @@ test("a platform operator reaches every management screen without an error", asy
 
   // The branding preview starts its flow in the selected customer project,
   // not the platform project the operator signed in to. Only here do the two
-  // differ, so the request body is what says which one it ran in.
+  // differ, so the request's path is what says which one it ran in.
   const flowStart = page.waitForRequest(
     (request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith("/flows"),
   );
   await page.goto("/ui/console/branding");
-  expect((await flowStart).postDataJSON()).toMatchObject({
-    project_id: zitadel.handle.projectId,
-  });
+  expect(new URL((await flowStart).url()).pathname).toBe(
+    `/api/v1/projects/${zitadel.handle.projectId}/flows`,
+  );
   await expect(page.locator("zitadel-login").getByRole("textbox", { name: "Email" })).toBeVisible();
 
   // The platform project the console signs in to is the root, not a project

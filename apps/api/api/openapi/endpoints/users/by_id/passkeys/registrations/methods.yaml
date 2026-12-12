@@ -1,5 +1,6 @@
 post:
   operationId: createUserPasskeyRegistration
+  x-zitadel-availability: both
   x-zitadel-plane: app
   summary: Begin a passkey registration
   description: |
@@ -27,6 +28,7 @@ post:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../../components/parameters/user-id.yaml
   security:
     - oauth2:

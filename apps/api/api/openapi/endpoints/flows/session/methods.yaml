@@ -1,5 +1,6 @@
 get:
   operationId: getFlowStep
+  x-zitadel-availability: both
   x-zitadel-cookie: _zflow_{flow_id}
   x-zitadel-returns-secret: true
   summary: Get the current step of a flow
@@ -29,6 +30,7 @@ get:
     - Flows
   security: []
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/flow-id.yaml
   responses:
     '200':

@@ -1,5 +1,6 @@
 post:
   operationId: publishBranding
+  x-zitadel-availability: both
   summary: Publish a branding revision
   description: |
     Publishes a new immutable branding revision for the project, and records a
@@ -17,7 +18,7 @@ post:
   tags:
     - Branding
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - branding.write
@@ -59,6 +60,7 @@ post:
 get:
   operationId: listBranding
   x-zitadel-cli: branding list
+  x-zitadel-availability: both
   summary: List branding revisions
   description: |
     Lists a project's branding revisions, newest first, paginated with a cursor.
@@ -72,7 +74,7 @@ get:
   tags:
     - Branding
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
   security:

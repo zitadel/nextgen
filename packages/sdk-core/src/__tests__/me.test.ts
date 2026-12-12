@@ -40,17 +40,16 @@ const CONNECTION = { url: BACKEND, projectId: PROJECT };
 const SIGNED_OUT: ZitadelAuthResult = { isAuthenticated: false, session: null };
 
 const METHODS: readonly (readonly [keyof ZitadelMe, string])[] = [
-  ["profile", "/api/v1/users/me"],
-  ["userSchema", "/api/v1/users/me/schema"],
-  ["sessionDetails", "/api/v1/sessions/me"],
-  ["sessions", "/api/v1/users/me/sessions"],
-  ["passkeys", "/api/v1/users/me/passkeys"],
-  ["identityLinks", "/api/v1/users/me/identity_links"],
-  ["consents", "/api/v1/users/me/consents"],
-  ["passwordState", "/api/v1/users/me/password"],
-  ["accessTokens", "/api/v1/users/me/personal_access_tokens"],
-  ["teams", "/api/v1/users/me/teams"],
-  ["projects", "/api/v1/users/me/projects"],
+  ["profile", `/api/v1/projects/${PROJECT}/users/me`],
+  ["userSchema", `/api/v1/projects/${PROJECT}/users/me/schema`],
+  ["sessionDetails", `/api/v1/projects/${PROJECT}/sessions/me`],
+  ["sessions", `/api/v1/projects/${PROJECT}/users/me/sessions`],
+  ["passkeys", `/api/v1/projects/${PROJECT}/users/me/passkeys`],
+  ["identityLinks", `/api/v1/projects/${PROJECT}/users/me/identity_links`],
+  ["consents", `/api/v1/projects/${PROJECT}/users/me/consents`],
+  ["passwordState", `/api/v1/projects/${PROJECT}/users/me/password`],
+  ["accessTokens", "/api/v1/platform/users/me/personal_access_tokens"],
+  ["teams", `/api/v1/projects/${PROJECT}/users/me/teams`],
 ];
 
 /**
@@ -76,12 +75,22 @@ function signedIn(token: string): ZitadelAuthResult {
  * `it` with the backend answering every self read with a body that names its path, the profile
  * read with {@link PROFILE}, and every request the backend saw.
  */
+/**
+ * Returns the project a request's path names.
+ *
+ * @param request - The request the backend saw.
+ * @returns The project ID in its path, or `null` for a platform path.
+ */
+function projectIn(request: Request): string | null {
+  return /^\/api\/v1\/projects\/([^/]+)\//.exec(new URL(request.url).pathname)?.[1] ?? null;
+}
+
 const withBackend = mockIt.extend<{ requests: Request[] }>({
   requests: [
     async ({ server }, use) => {
       const requests: Request[] = [];
       server.use(
-        http.get(`${BACKEND}/api/v1/users/me`, ({ request }) => {
+        http.get(`${BACKEND}/api/v1/projects/:project/users/me`, ({ request }) => {
           requests.push(request);
           return HttpResponse.json(PROFILE);
         }),
@@ -148,9 +157,7 @@ describe("createMe()", () => {
 
     await me?.profile();
 
-    expect(requests.map((request) => new URL(request.url).searchParams.get("project_id"))).toEqual([
-      PROJECT,
-    ]);
+    expect(requests.map((request) => projectIn(request))).toEqual([PROJECT]);
   });
 
   withBackend("sends a project the options name as given", async ({ requests }) => {
@@ -158,9 +165,7 @@ describe("createMe()", () => {
 
     await me?.profile({ project_id: "proj_named" });
 
-    expect(requests.map((request) => new URL(request.url).searchParams.get("project_id"))).toEqual([
-      "proj_named",
-    ]);
+    expect(requests.map((request) => projectIn(request))).toEqual(["proj_named"]);
   });
 
   withBackend(
@@ -170,15 +175,13 @@ describe("createMe()", () => {
 
       await me?.profile({ project_id: undefined });
 
-      expect(
-        requests.map((request) => new URL(request.url).searchParams.get("project_id")),
-      ).toEqual([PROJECT]);
+      expect(requests.map((request) => projectIn(request))).toEqual([PROJECT]);
     },
   );
 
   withBackend("rejects when the backend refuses the session", async ({ server }) => {
     server.use(
-      http.get(`${BACKEND}/api/v1/users/me`, () => {
+      http.get(`${BACKEND}/api/v1/projects/:project/users/me`, () => {
         return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
       }),
     );
@@ -218,9 +221,6 @@ describe("createMe()", () => {
     expectTypeOf<Parameters<ZitadelMe["teams"]>[0]>().toEqualTypeOf<
       ZitadelResourceOptions["myTeams"]
     >();
-    expectTypeOf<Parameters<ZitadelMe["projects"]>[0]>().toEqualTypeOf<
-      ZitadelResourceOptions["myProjects"]
-    >();
   });
 
   it("resolves with the data of each browser hook", () => {
@@ -253,9 +253,6 @@ describe("createMe()", () => {
     >();
     expectTypeOf<Awaited<ReturnType<ZitadelMe["teams"]>>>().toEqualTypeOf<
       NonNullable<ZitadelResourceSnapshots["myTeams"]["data"]>
-    >();
-    expectTypeOf<Awaited<ReturnType<ZitadelMe["projects"]>>>().toEqualTypeOf<
-      NonNullable<ZitadelResourceSnapshots["myProjects"]["data"]>
     >();
   });
 });

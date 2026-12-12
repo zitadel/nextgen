@@ -1,6 +1,7 @@
 get:
   operationId: getSchema
   x-zitadel-cli: schema get
+  x-zitadel-availability: both
   summary: Get a schema by ID
   description: |
     Returns a schema by ID. A schema ID identifies one immutable revision, so
@@ -22,7 +23,7 @@ get:
   parameters:
     - $ref: ../../../components/parameters/schema-id.yaml
     - $ref: ../../../components/parameters/team-id.yaml
-    - $ref: ../../../components/parameters/project-id-query.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The schema.

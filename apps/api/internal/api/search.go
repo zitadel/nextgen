@@ -272,7 +272,7 @@ func (h *Handler) searchGates(ctx context.Context, projectID api.OptProjectID) (
 }
 
 func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzResolverStatements) ([]projectListGate, bool, error) {
-	self, err := requireSelf(ctx, api.OptProjectID{})
+	self, err := requireSelf(ctx, "")
 	if err != nil {
 		return nil, false, err
 	}

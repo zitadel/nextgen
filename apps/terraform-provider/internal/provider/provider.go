@@ -65,9 +65,11 @@ type providerData struct {
 // token is a project secret, or there is none, and a project created by
 // Terraform is managed with its own secret.
 //
-// The API is asked, once, the first time a project needs it: getMyUser
-// answers a person's token with the person, or with 403 when the token lacks
-// user.read, and a project secret with 401, as a request with no credential.
+// The API is asked, once, the first time a project needs it: getMyUser on the
+// platform (/platform/users/me) answers a person's token with the person, or
+// with 403 when the token lacks user.read, and a project secret with 403
+// auth.project_mismatch, since the platform is not its project (or 401, as a
+// request with no credential).
 // A person's token that expired or was revoked is answered 401 too. It is not
 // taken for a secret when it has a person's shape (personShaped): the
 // provider fails, rather than going on with the secrets in the state as
@@ -81,13 +83,17 @@ func (d *providerData) tokenIsPersonal(ctx context.Context) (bool, error) {
 	if d.personalKnown {
 		return d.personal, nil
 	}
-	res, err := d.client.GetMyUser(ctx, api.GetMyUserParams{})
+	res, err := d.client.GetMyUser(ctx, api.GetMyUserParams{ProjectID: api.PlatformProjectID})
 	if err != nil {
 		return false, fmt.Errorf("cannot tell whether the provider's token belongs to a person: %w", err)
 	}
-	switch res.(type) {
-	case *api.User, *api.GetMyUserForbidden:
+	switch res := res.(type) {
+	case *api.User:
 		d.personal = true
+	case *api.GetMyUserForbidden:
+		// A project secret on the platform's path: the platform is another
+		// project than its own.
+		d.personal = res.Type != api.AuthProjectMismatchGetMyUserForbidden
 	case *api.UnauthorizedResponse:
 		if d.personShaped {
 			return false, fmt.Errorf("the API refused the provider's token (%w): it has the shape of a personal "+

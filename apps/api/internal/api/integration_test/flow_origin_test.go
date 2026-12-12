@@ -59,7 +59,7 @@ func TestFlowOrigins(t *testing.T) {
 		// Refused before the step runs: an error, whichever origin check
 		// answers it, rather than the step.
 		for _, origin := range []string{helpers.ConsoleOrigin, "null"} {
-			resp, body := submitFlow(t, opened.ID, zflow, origin)
+			resp, body := submitFlow(t, project.ID, opened.ID, zflow, origin)
 			assert.GreaterOrEqual(t, resp.StatusCode, http.StatusBadRequest, "Origin %s: %s", origin, body)
 			assert.NotEmpty(t, errorCode(body), "Origin %s reached the step: %s", origin, body)
 		}
@@ -67,7 +67,7 @@ func TestFlowOrigins(t *testing.T) {
 		// The same submission from the project's own origin reaches the step,
 		// which answers with a step rather than an error: what refused the two
 		// above was their origin.
-		_, body = submitFlow(t, opened.ID, zflow, appOrigin)
+		_, body = submitFlow(t, project.ID, opened.ID, zflow, appOrigin)
 		var answered api.FlowResponse
 		require.NoError(t, answered.UnmarshalJSON(body), string(body))
 	})
@@ -90,10 +90,10 @@ func TestNoOriginServesNewestPrimaryDeployment(t *testing.T) {
 		Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "no-default@example.com"),
 	})
 	require.NoError(t, err)
-	password, err := fixture.client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a-long-enough-password"}, api.SetUserPasswordParams{UserID: api.UserID(user.ID)})
+	password, err := fixture.client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: "a-long-enough-password"}, api.SetUserPasswordParams{ProjectID: fixture.client.ProjectID(t), UserID: api.UserID(user.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.SetUserPasswordConflict{}, password, helpers.MustMarshal(t, password))
-	attempt, err := fixture.client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{ProjectID: api.ProjectID(fixture.project)})
+	attempt, err := fixture.client.CreateAuthAttempt(t.Context(), &api.CreateAuthAttemptRequest{}, api.CreateAuthAttemptParams{ProjectID: api.ProjectID(fixture.project)})
 	require.NoError(t, err)
 	require.IsType(t, &api.CreateAuthAttemptConflict{}, attempt, helpers.MustMarshal(t, attempt))
 
@@ -194,7 +194,7 @@ func TestFlowSubmitFromLivePreview(t *testing.T) {
 	require.NoError(t, opened.UnmarshalJSON(body), string(body))
 	zflow := flowCookie(t, resp)
 
-	resp, body = submitFlow(t, opened.ID, zflow, previewOrigin)
+	resp, body = submitFlow(t, fixture.project, opened.ID, zflow, previewOrigin)
 	require.NotEqual(t, domain.ErrRequestInvalid().Code, errorCode(body),
 		"live preview Origin must not be refused as req.invalid: %s", body)
 	assert.Less(t, resp.StatusCode, http.StatusBadRequest, "Origin %s: %s", previewOrigin, body)
@@ -221,9 +221,9 @@ func TestOriginlessFlowContinues(t *testing.T) {
 	fixture := newDeploymentFixture(t)
 	deployPrimary(t, fixture.project)
 
-	body, err := json.Marshal(map[string]string{"project_id": fixture.project, "purpose": "login"})
+	body, err := json.Marshal(map[string]string{"purpose": "login"})
 	require.NoError(t, err)
-	resp, body := postFlowAtHost(t, base+"/flows", body, host, nil)
+	resp, body := postFlowAtHost(t, base+"/projects/"+fixture.project+"/flows", body, host, nil)
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))
 	var opened api.FlowResponse
 	require.NoError(t, opened.UnmarshalJSON(body), string(body))
@@ -233,7 +233,7 @@ func TestOriginlessFlowContinues(t *testing.T) {
 		"fields": map[string]string{"email": "nobody@example.test"},
 	})
 	require.NoError(t, err)
-	resp, body = postFlowAtHost(t, base+"/flows/"+opened.ID+"/submit", body, host, flowCookieFrom(t, resp))
+	resp, body = postFlowAtHost(t, base+"/projects/"+fixture.project+"/flows/"+opened.ID+"/submit", body, host, flowCookieFrom(t, resp))
 	assert.Less(t, resp.StatusCode, http.StatusBadRequest, string(body))
 }
 
@@ -259,20 +259,20 @@ func postFlowAtHost(t *testing.T, url string, body []byte, host string, cookie *
 // the generated client cannot set an opaque Origin.
 func openFlow(t *testing.T, projectID, origin string) (*http.Response, []byte) {
 	t.Helper()
-	body, err := json.Marshal(map[string]string{"project_id": projectID, "purpose": "login"})
+	body, err := json.Marshal(map[string]string{"purpose": "login"})
 	require.NoError(t, err)
-	return postFlow(t, "/flows", body, origin, nil)
+	return postFlow(t, "/projects/"+projectID+"/flows", body, origin, nil)
 }
 
 // submitFlow submits an email to the flow's first step from origin.
-func submitFlow(t *testing.T, flowID, zflow, origin string) (*http.Response, []byte) {
+func submitFlow(t *testing.T, projectID, flowID, zflow, origin string) (*http.Response, []byte) {
 	t.Helper()
 	body, err := json.Marshal(map[string]any{
 		"action": "submit",
 		"fields": map[string]string{"email": "nobody@example.test"},
 	})
 	require.NoError(t, err)
-	return postFlow(t, "/flows/"+flowID+"/submit", body, origin, &http.Cookie{Name: internalapi.FlowCookieName(flowID), Value: zflow})
+	return postFlow(t, "/projects/"+projectID+"/flows/"+flowID+"/submit", body, origin, &http.Cookie{Name: internalapi.FlowCookieName(flowID), Value: zflow})
 }
 
 func postFlow(t *testing.T, path string, body []byte, origin string, cookie *http.Cookie) (*http.Response, []byte) {

@@ -81,7 +81,11 @@ describe("the add-on's root", () => {
   it.each(["/users", "/users/"])(
     "keeps one path for the index screen at %s while the next screen loads",
     async (start) => {
-      server.use(http.post("*/api/v1/users/query", () => HttpResponse.json({ users: [] })));
+      server.use(
+        http.post("*/api/v1/projects/:project_id/users/query", () =>
+          HttpResponse.json({ users: [] }),
+        ),
+      );
       const router = createAppRouter({
         history: createMemoryHistory({ initialEntries: [scopedPath(start)] }),
       });

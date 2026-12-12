@@ -8,7 +8,7 @@ import { it } from "@tests/fixtures";
 import type { ZitadelClient } from "@/lib/backend";
 import { ConflictError } from "@/lib/backend/errors";
 import { ReleaseService } from "@/lib/backend/services/release";
-import { answering } from "@tests/helpers/api-answers";
+import { answering, projectOf } from "@tests/helpers/api-answers";
 import { PREVIEW_URL, PRIMARY_ORIGIN } from "@tests/helpers/records";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
@@ -23,9 +23,9 @@ describe("ReleaseService.get", () => {
 
     await new ReleaseService(client, "proj_1").get("rel_1");
 
-    expect(
-      read.map(({ params, url }) => [params.release_id, url.searchParams.get("project_id")]),
-    ).toEqual([["rel_1", "proj_1"]]);
+    expect(read.map(({ params, url }) => [params.release_id, projectOf(url)])).toEqual([
+      ["rel_1", "proj_1"],
+    ]);
   });
 });
 
@@ -35,9 +35,7 @@ describe("ReleaseService.create", () => {
 
     await new ReleaseService(client, "proj_1").create(INPUT);
 
-    expect(built.map(({ url, body }) => [url.searchParams.get("project_id"), body])).toEqual([
-      ["proj_1", INPUT],
-    ]);
+    expect(built.map(({ url, body }) => [projectOf(url), body])).toEqual([["proj_1", INPUT]]);
   });
 
   it("answers the release the server built", async ({ server, client }) => {
@@ -75,9 +73,9 @@ describe("ReleaseService.revoke", () => {
 
     await new ReleaseService(client, "proj_1").revoke("rel_1");
 
-    expect(
-      revoked.map(({ params, url }) => [params.release_id, url.searchParams.get("project_id")]),
-    ).toEqual([["rel_1", "proj_1"]]);
+    expect(revoked.map(({ params, url }) => [params.release_id, projectOf(url)])).toEqual([
+      ["rel_1", "proj_1"],
+    ]);
   });
 
   it("answers revoked with the release the server revoked", async ({ server, client }) => {

@@ -98,7 +98,6 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 
 	// Two-step flow: passkey auth → passkey_register → done.
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: api.ProjectID(project.ID),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "passkey-auth-then-register",
 			UserSchema: userSchemaURL,
@@ -126,16 +125,15 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 				{Name: "done", Complete: api.NewOptFlowDefinitionStepComplete(api.FlowDefinitionStepCompleteShow)},
 			},
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition failed: %s", helpers.MustMarshal(t, defResp))
 
 	// --- Start flow ---
 	deployPrimary(t, project.ID)
 	createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
@@ -146,8 +144,9 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 	authIssueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey",
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
-		Origin: api.NewOptURI(*rpOriginURL),
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
+		Origin:    api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, authIssueResp, "auth issue failed: %s", helpers.MustMarshal(t, authIssueResp))
@@ -174,7 +173,8 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(assertionProof),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, authVerifyResp, "auth verify failed: %s", helpers.MustMarshal(t, authVerifyResp))
@@ -186,8 +186,9 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 	regIssueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey_register",
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
-		Origin: api.NewOptURI(*rpOriginURL),
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
+		Origin:    api.NewOptURI(*rpOriginURL),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, regIssueResp, "registration issue failed: %s", helpers.MustMarshal(t, regIssueResp))
@@ -219,7 +220,8 @@ func TestPasskeyRegistrationFlow(t *testing.T) {
 			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(attestProof),
 		}),
 	}, api.SubmitFlowStepParams{
-		FlowID: flowID,
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flowID,
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, regVerifyResp, "registration verify failed: %s", helpers.MustMarshal(t, regVerifyResp))

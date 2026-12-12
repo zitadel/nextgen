@@ -51,7 +51,7 @@ func TestLoginClassifiesStepError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		http.SetCookie(w, &http.Cookie{Name: "_zflow_flow_1", Value: "sealed", Path: "/"})
-		if r.URL.Path == "/api/v1/flows" {
+		if r.URL.Path == "/api/v1/projects/p/flows" {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"id":"flow_1","session_id":"sess_1","step":{"name":"identifier","type":"form","fields":[],"actions":[],"gates":{}}}`))
 			return

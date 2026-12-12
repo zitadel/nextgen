@@ -1,5 +1,6 @@
 post:
   operationId: evaluatePolicy
+  x-zitadel-availability: both
   x-zitadel-read-only: true
   summary: Evaluate a policy
   description: |
@@ -34,7 +35,7 @@ post:
   tags:
     - Policies
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - policy.read

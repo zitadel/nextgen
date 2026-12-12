@@ -1,6 +1,7 @@
 get:
   operationId: getBranding
   x-zitadel-cli: branding get
+  x-zitadel-availability: both
   summary: Get a branding revision by ID
   description: |
     Returns one branding revision, including its stored configuration. Pass the
@@ -12,6 +13,7 @@ get:
         - branding.read
     - sessionCookie: []
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/branding-id.yaml
   responses:
     '200':

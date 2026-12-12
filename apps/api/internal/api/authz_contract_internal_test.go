@@ -712,6 +712,9 @@ type opArgs struct {
 	// namedProject and namedID report whether a ProjectID field and the path
 	// id field were found to carry the call.
 	namedProject, namedID bool
+	// pathProject is the project the path names, as the router puts it in
+	// the context (withPathProjects): every ProjectID param is a path param.
+	pathProject string
 }
 
 // buildArgs builds row's arguments for call, and fails when the call cannot
@@ -746,7 +749,10 @@ func buildOpArgs(t *testing.T, op, idField string, call gateCall) opArgs {
 	for i := 2; i < mt.NumIn(); i++ {
 		arg, struc := zeroArg(mt.In(i))
 		if struc.IsValid() {
-			args.namedProject = setStringField(struc, "ProjectID", call.project) || args.namedProject
+			if setStringField(struc, "ProjectID", call.project) {
+				args.namedProject = true
+				args.pathProject = call.project
+			}
 			if idField != "" {
 				args.namedID = setStringField(struc, idField, call.id) || args.namedID
 			}
@@ -778,6 +784,9 @@ func argOf[T any](t *testing.T, args opArgs) *T {
 func callOperation(t *testing.T, h *Handler, op string, args opArgs, scope ScopeContext, token *domain.Token) error {
 	t.Helper()
 	ctx := WithScopeContext(t.Context(), scope)
+	if args.pathProject != "" {
+		ctx = withPathProject(ctx, args.pathProject)
+	}
 	if token != nil {
 		ctx = context.WithValue(ctx, sessionTokenKey{}, token)
 		ctx = context.WithValue(ctx, sessionCookieKey{}, "raw-session-cookie")
@@ -1021,9 +1030,16 @@ var bundledOperationsOnce = sync.OnceValues(func() (map[string]specOperation, er
 				Security    []map[string][]string `json:"security"`
 				ReadOnly    bool                  `json:"x-zitadel-read-only"`
 				Self        bool                  `json:"x-zitadel-self"`
+				PlatformOf  string                `json:"x-zitadel-platform-of"`
 			}
 			if err := json.Unmarshal(raw, &op); err != nil {
 				return nil, fmt.Errorf("%s %s: %w", method, path, err)
+			}
+			// A /platform twin is never routed: the router puts its request
+			// on the platform project's path (platform_paths.go), and
+			// TestPlatformTwinsMirrorTheirProjectOperation checks it.
+			if op.PlatformOf != "" {
+				continue
 			}
 			if op.OperationID == "" {
 				return nil, fmt.Errorf("%s %s has no operationId", method, path)

@@ -65,13 +65,13 @@ func TestUserCreatePolicy(t *testing.T) {
 	})
 
 	t.Run("a sign-up under the policy solves the built-in proof of work", func(t *testing.T) {
-		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{ProjectID: api.ProjectID(project.ID), FlowDefinition: combinedPasswordFlowDefinition(defaultSchemaURL())})
+		def, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{FlowDefinition: combinedPasswordFlowDefinition(defaultSchemaURL())}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, def)
 		// The release pins the flow and the published policy, so the sign-up
 		// resolves the policy rather than none.
 		deployPrimary(t, project.ID)
-		started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{ProjectID: api.ProjectID(project.ID), Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{})
+		started, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{Purpose: api.CreateFlowRequestPurposeLogin}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, started)
 		start := started.(*api.FlowResponseHeaders)
@@ -84,7 +84,7 @@ func TestUserCreatePolicy(t *testing.T) {
 			Action:     "submit",
 			Fields:     api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{"x-auth-methods#password": jx.Raw(`"correct-horse-battery-staple"`)}),
 			GateProofs: currentSignupProofs(t, client, start.Response.ID, cookie),
-		}, api.SubmitFlowStepParams{FlowID: start.Response.ID})
+		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: start.Response.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, done, helpers.MustMarshal(t, done))
 		assert.Equal(t, "done", done.(*api.FlowResponseHeaders).Response.Step.Name)

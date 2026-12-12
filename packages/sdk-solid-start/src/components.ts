@@ -102,5 +102,4 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "@zitadel/sdk-solid";

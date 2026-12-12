@@ -59,8 +59,8 @@ function sessionErrorDetail(
 
 /**
  * The signed-in identity and the sign-out call shared by `<zitadel-session>`
- * and `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,
- * and `DELETE /sessions/me` that fires `zitadel-signout` on success.
+ * and `<zitadel-logout>`: one `GET /projects/{project_id}/sessions/me` once a project is resolvable,
+ * and `DELETE /projects/{project_id}/sessions/me` that fires `zitadel-signout` on success.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The session was revoked; carries the display and identifier.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
@@ -147,7 +147,7 @@ export class SessionController implements ReactiveController {
 
     try {
       const { client, project } = this.resolve();
-      await revokeSession(client, project.projectId);
+      await revokeSession(client, project);
     } catch (error) {
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
@@ -184,7 +184,7 @@ export class SessionController implements ReactiveController {
 
   private async loadIdentity({ client, project }: Resolved): Promise<void> {
     try {
-      const session = await getSession(client, project.projectId);
+      const session = await getSession(client, project);
       // A live session of another project: nobody to show here.
       if (session === null) return;
       this.display = session.user?.display ?? "";

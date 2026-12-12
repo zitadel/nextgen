@@ -1,5 +1,6 @@
 post:
   operationId: createRelease
+  x-zitadel-availability: both
   summary: Create a release
   description: |
     Creates a release from existing revisions, given as `(kind, revision_id)`
@@ -45,7 +46,7 @@ post:
   tags:
     - Releases
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - release.write
@@ -187,6 +188,7 @@ post:
 get:
   operationId: listReleases
   x-zitadel-cli: release list
+  x-zitadel-availability: both
   summary: List releases
   description: |
     Lists the project's releases, newest first. A release is a snapshot of the
@@ -206,7 +208,7 @@ get:
   tags:
     - Releases
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/release-content-hash-filter.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml

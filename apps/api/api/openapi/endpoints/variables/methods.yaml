@@ -1,6 +1,7 @@
 get:
   operationId: listVariables
   x-zitadel-cli: variable list
+  x-zitadel-availability: both
   summary: List a project's variables
   description: |
     Returns the project's variables, keyed by name, each with its value for
@@ -12,7 +13,7 @@ get:
   tags:
     - Variables
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/variable-kind.yaml
   security:
     - oauth2:
@@ -49,6 +50,7 @@ get:
 patch:
   operationId: setVariables
   x-zitadel-cli: variable set
+  x-zitadel-availability: both
   x-zitadel-takes-secret: true
   summary: Set a project's variables
   description: |
@@ -77,7 +79,7 @@ patch:
   tags:
     - Variables
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/variable-kind.yaml
   security:
     - oauth2:

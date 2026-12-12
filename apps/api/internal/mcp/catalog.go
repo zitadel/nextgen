@@ -65,6 +65,11 @@ type operation struct {
 	returnsSecret  bool
 	takesSecret    bool
 	appPlane       bool
+	// platformOf is, for one of the platform's own operations generated from
+	// a project operation (x-zitadel-platform-of), that operation's ID. The
+	// API serves and authorizes the platform's as that one, so a
+	// credential's cover is read for it.
+	platformOf string
 	// self says the operation is a person's own (x-zitadel-self): only the
 	// person, with their session or a token issued for them, calls it, and
 	// no project secret can.
@@ -89,6 +94,11 @@ type parameter struct {
 	// one the document shares: its description is then the operation's own
 	// word on what the parameter means.
 	own bool
+	// credentials says the call never names it: the credential's project
+	// fills it in. A person's own operation is held to the project the
+	// session or token belongs to, so a project_id a tool took could only
+	// refuse the call, and would read as the project to act on.
+	credentials bool
 }
 
 type requestBody struct {
@@ -167,6 +177,7 @@ type documentOperation struct {
 	TakesSecret   bool                        `json:"x-zitadel-takes-secret"`
 	Self          bool                        `json:"x-zitadel-self"`
 	Plane         string                      `json:"x-zitadel-plane"`
+	PlatformOf    string                      `json:"x-zitadel-platform-of"`
 	AgentNote     string                      `json:"x-zitadel-agent-note"`
 	Lists         string                      `json:"x-zitadel-lists"`
 	Tags          []string                    `json:"tags"`
@@ -255,6 +266,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		returnsSecret:  declared.ReturnsSecret,
 		takesSecret:    declared.TakesSecret,
 		appPlane:       declared.Plane == "app",
+		platformOf:     declared.PlatformOf,
 		self:           declared.Self,
 		tags:           declared.Tags,
 	}
@@ -282,6 +294,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		p := parameter{name: param.Name, required: param.Required, description: param.Description, schema: param.Schema, own: own}
 		switch param.In {
 		case "path":
+			p.credentials = op.self && p.name == projectArgument
 			op.pathParams = append(op.pathParams, p)
 		case "query":
 			op.queryParams = append(op.queryParams, p)
@@ -441,6 +454,31 @@ func (op operation) offered() bool {
 	return op.bearer && !op.cookie && !op.appPlane
 }
 
+// optIn reports whether the operation's set is listed only where the URL
+// names it: the platform's own operations, which act on the people who use
+// Zitadel and on the console's sign-in, not on a project. A person's own
+// (x-zitadel-self), such as getMyPlatformUser, is listed with the rest: it
+// is who the agent acts for.
+func (op operation) optIn() bool {
+	return op.platformOf != "" && !op.self
+}
+
+// ownOnProject reports whether the operation is a person's own on a project
+// path, the credential's project filling it in: an end user's /users/me.
+func (op operation) ownOnProject() bool {
+	return slices.ContainsFunc(op.pathParams, func(p parameter) bool { return p.credentials })
+}
+
+// authorizedAs is the ID of the operation the API authorizes a call of op
+// as: the project operation a platform operation is generated from, else
+// op's own.
+func (op operation) authorizedAs() string {
+	if op.platformOf != "" {
+		return op.platformOf
+	}
+	return op.id
+}
+
 // bodyArgument is the argument a tool takes its JSON body under.
 const bodyArgument = "body"
 
@@ -448,11 +486,12 @@ const bodyArgument = "body"
 // or a page of them, takes the dot-paths to keep under.
 const fieldsArgument = "fields"
 
-// projectArgument is the parameter a call may leave out: the credential's
-// project stands in for it.
+// projectArgument is the parameter that names the project a call acts on. A
+// project secret may leave it out, its own project standing in; a person
+// names it (Credential.Person).
 const projectArgument = "project_id"
 
-const projectDefault = "Defaults to the project the credential belongs to."
+const projectDefault = "The project to act on (listMyProjects)."
 
 // inputSchema is the JSON Schema of a tool's arguments: the path and query
 // parameters by name and the JSON body as "body". The component schemas it
@@ -464,6 +503,9 @@ func (c *catalog) inputSchema(op operation) (map[string]any, error) {
 	properties := map[string]any{}
 	var required []string
 	for _, param := range append(slices.Clone(op.pathParams), op.queryParams...) {
+		if param.credentials {
+			continue
+		}
 		if param.name == bodyArgument || param.name == fieldsArgument {
 			return nil, fmt.Errorf("%s has a parameter called %s, which its tool keeps for itself", op.id, param.name)
 		}

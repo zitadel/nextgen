@@ -133,7 +133,7 @@ test("deploys revision 2", async () => {
 
   // The flow names the schema by objectType, so the deployed release decides
   // which revision it runs on: revision 2 from now on.
-  const flows = await client.listFlowDefinitions({ project_id: projectId, revisions: "latest" });
+  const flows = await client.listFlowDefinitions(projectId, { revisions: "latest" });
   expect(flows.flow_definitions.length).toBeGreaterThan(0);
   for (const flow of flows.flow_definitions) {
     expect(flow.flow_definition.user_schema).toBe(objectType);
@@ -234,7 +234,7 @@ async function expectProviderSignIns(page: Page, users: { username: string }[]):
 /** Each user still has the revision, attributes and update time it was recorded with. */
 async function expectRecordsUnchanged(expected: (readonly [UserRecord, string])[]): Promise<void> {
   for (const [record, revision] of expected) {
-    const now = await client.getUser(record.id);
+    const now = await client.getUser(projectId, record.id);
     expect(now.schema).toBe(revision);
     expect(now.attributes).toEqual(record.attributes);
     expect(now.metadata.updated_at).toBe(record.metadata.updated_at);
@@ -258,8 +258,7 @@ async function addSchemaProperty(name: string): Promise<void> {
 }
 
 async function latestRevision(): Promise<string> {
-  const latest = await client.listSchemas({
-    project_id: projectId,
+  const latest = await client.listSchemas(projectId, {
     object_type: objectType,
     revisions: "latest",
   });
@@ -291,12 +290,12 @@ async function registerThroughProvider(
   await signInAtProvider(page, user.username);
   await expectSignedIn(page);
 
-  const { users } = await client.queryUsers({ limit: 100 }, { project_id: projectId });
+  const { users } = await client.queryUsers(projectId, { limit: 100 });
   const created = users.find((candidate) => candidate.identifier === user.email);
   if (!created) throw new Error(`${user.email} was not created`);
   expect(created.schema).toBe(revision);
-  await client.setUserPassword(created.id, { password });
+  await client.setUserPassword(projectId, created.id, { password });
 
   await logout(page);
-  return client.getUser(created.id);
+  return client.getUser(projectId, created.id);
 }

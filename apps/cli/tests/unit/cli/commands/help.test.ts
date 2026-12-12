@@ -77,6 +77,9 @@ API and events
   api                    Call any operation of the Zitadel API
   resources              List the resources this CLI manages
 
+Platform accounts
+  platform               Manage the people who sign in to Zitadel, their teams and sessions
+
 CLI
   commands               List all zitadel commands
   search                 Search for a command

@@ -39,7 +39,7 @@ export function TeamPicker({
   const search = useCallback(
     async (typed: string) => {
       if (memberOf.current?.userId !== excludeTeamsOf) {
-        const read = { userId: excludeTeamsOf, ids: fetchMemberTeamIds(excludeTeamsOf) };
+        const read = { userId: excludeTeamsOf, ids: fetchMemberTeamIds(projectId, excludeTeamsOf) };
         read.ids.catch(() => {
           if (memberOf.current === read) memberOf.current = undefined;
         });

@@ -57,7 +57,6 @@ func newSSOCollectionFixture(t *testing.T) *ssoCollectionFixture {
 	}`)
 	submit := api.StepAction{Name: "submit", Kind: api.StepActionKindSubmit, Primary: api.NewOptBool(true)}
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: f.projectID(),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "sso-collection",
 			UserSchema: schemaURL,
@@ -91,7 +90,7 @@ func newSSOCollectionFixture(t *testing.T) *ssoCollectionFixture {
 				},
 			},
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	f.definitionName = "sso-collection"

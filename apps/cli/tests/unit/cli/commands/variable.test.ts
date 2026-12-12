@@ -77,7 +77,7 @@ describe("variable list", () => {
   it("returns the project's variables, withholding secret values", async ({ dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get("*/variables", () =>
+      http.get("*/projects/:project_id/variables", () =>
         HttpResponse.json({
           GOOGLE_CLIENT_SECRET: { primary: { secret: true } },
           GOOGLE_CLIENT_ID: { primary: "999-prod", preview: "999-test" },
@@ -118,7 +118,9 @@ describe("variable list", () => {
   it("never emits a value key for a secret", async ({ dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get("*/variables", () => HttpResponse.json({ S: { primary: { secret: true } } })),
+      http.get("*/projects/:project_id/variables", () =>
+        HttpResponse.json({ S: { primary: { secret: true } } }),
+      ),
     );
 
     const res = await runCliForTest(["variable", "list", ...base(cwd)]);
@@ -131,7 +133,7 @@ describe("variable list", () => {
     await makeProject(cwd);
     const seens: unknown[] = [];
     server.use(
-      http.get("*/variables", ({ request }) => {
+      http.get("*/projects/:project_id/variables", ({ request }) => {
         seens.push(new URL(request.url).searchParams.get("kind"));
         return HttpResponse.json({});
       }),
@@ -149,7 +151,7 @@ describe("variable list", () => {
     await makeProject(cwd);
     const kinds: unknown[] = [];
     server.use(
-      http.get("*/variables", ({ request }) => {
+      http.get("*/projects/:project_id/variables", ({ request }) => {
         kinds.push(new URL(request.url).searchParams.get("kind"));
         return HttpResponse.json({ API_URL: { preview: "https://preview.acme.com" } });
       }),
@@ -169,7 +171,7 @@ describe("variable list", () => {
     await makeProject(cwd);
     const listed = vi.fn();
     server.use(
-      http.get("*/variables", () => {
+      http.get("*/projects/:project_id/variables", () => {
         listed();
         return HttpResponse.json(
           listed.mock.calls.length === 1
@@ -195,7 +197,9 @@ describe("variable list", () => {
     await makeProject(cwd);
     terminal.tty(true);
     server.use(
-      http.get("*/variables", () => HttpResponse.json({ V: { primary: "one\ntwo\u001b[31m" } })),
+      http.get("*/projects/:project_id/variables", () =>
+        HttpResponse.json({ V: { primary: "one\ntwo\u001b[31m" } }),
+      ),
     );
 
     // `--no-color` because the subject is the table and what a cell may
@@ -216,7 +220,7 @@ describe("variable list", () => {
   it("says so on a terminal when the project holds nothing", async ({ dir: cwd, terminal }) => {
     await makeProject(cwd);
     terminal.tty(true);
-    server.use(http.get("*/variables", () => HttpResponse.json({})));
+    server.use(http.get("*/projects/:project_id/variables", () => HttpResponse.json({})));
 
     const res = await runCliForTest(["variable", "list", ...plainArgs(cwd)]);
 
@@ -229,7 +233,7 @@ describe("variable list", () => {
   }) => {
     await makeProject(cwd);
     terminal.tty(true);
-    server.use(http.get("*/variables", () => HttpResponse.json({})));
+    server.use(http.get("*/projects/:project_id/variables", () => HttpResponse.json({})));
 
     const res = await runCliForTest(["variable", "list", "--preview", ...plainArgs(cwd)]);
 
@@ -244,7 +248,7 @@ describe("variable list", () => {
     await writeConfig(cwd, { project: "proj_test", server: "https://elsewhere.example" });
     const requested = vi.fn();
     server.use(
-      http.get("*/variables", () => {
+      http.get("*/projects/:project_id/variables", () => {
         requested();
         return HttpResponse.json({});
       }),
@@ -261,7 +265,11 @@ describe("variable list", () => {
 
   it("answers with the table alone, on a terminal as on a pipe", async ({ dir: cwd }) => {
     await makeProject(cwd);
-    server.use(http.get("*/variables", () => HttpResponse.json({ A: { primary: "b" } })));
+    server.use(
+      http.get("*/projects/:project_id/variables", () =>
+        HttpResponse.json({ A: { primary: "b" } }),
+      ),
+    );
 
     // The harness captures stdout, so process.stdout.isTTY is undefined here —
     // the same condition a pipe or a redirect creates. The terminal run drops
@@ -288,7 +296,7 @@ describe("variable list", () => {
     await writeFile(join(cwd, ".env.local"), `ZITADEL_URL=${ZitadelRuntime.DEFAULT}\n`);
     const hits: unknown[] = [];
     server.use(
-      http.get("*/variables", ({ request }) => {
+      http.get("*/projects/:project_id/variables", ({ request }) => {
         hits.push(new URL(request.url).origin);
         return HttpResponse.json({});
       }),
@@ -307,7 +315,7 @@ describe("variable get", () => {
     const paths: unknown[] = [];
     const kinds: unknown[] = [];
     server.use(
-      http.get("*/variables/:name", ({ request, params }) => {
+      http.get("*/projects/:project_id/variables/:name", ({ request, params }) => {
         paths.push(String(params.name));
         kinds.push(new URL(request.url).searchParams.get("kind"));
         return HttpResponse.json({ primary: "999-prod" });
@@ -334,7 +342,11 @@ describe("variable get", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.get("*/variables/:name", () => HttpResponse.json({ primary: "999-prod" })));
+    server.use(
+      http.get("*/projects/:project_id/variables/:name", () =>
+        HttpResponse.json({ primary: "999-prod" }),
+      ),
+    );
 
     const res = await runCliForTest(["variable", "get", "GOOGLE_CLIENT_ID", ...plainArgs(cwd)]);
 
@@ -348,7 +360,9 @@ describe("variable get", () => {
   it("gives a pipe no value to capture for a secret", async ({ dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get("*/variables/:name", () => HttpResponse.json({ primary: { secret: true } })),
+      http.get("*/projects/:project_id/variables/:name", () =>
+        HttpResponse.json({ primary: { secret: true } }),
+      ),
     );
 
     const res = await runCliForTest(["variable", "get", "TOKEN", ...plainArgs(cwd)]);
@@ -360,7 +374,11 @@ describe("variable get", () => {
   it("lays the record out field by field on a terminal", async ({ dir: cwd, terminal }) => {
     await makeProject(cwd);
     terminal.tty(true);
-    server.use(http.get("*/variables/:name", () => HttpResponse.json({ primary: "999-prod" })));
+    server.use(
+      http.get("*/projects/:project_id/variables/:name", () =>
+        HttpResponse.json({ primary: "999-prod" }),
+      ),
+    );
 
     const res = await runCliForTest(["variable", "get", "GOOGLE_CLIENT_ID", ...plainArgs(cwd)]);
 
@@ -375,7 +393,7 @@ describe("variable get", () => {
     await makeProject(cwd);
     terminal.tty(true);
     server.use(
-      http.get("*/variables/:name", ({ params }) =>
+      http.get("*/projects/:project_id/variables/:name", ({ params }) =>
         HttpResponse.json({ primary: params.name === "TOKEN" ? { secret: true } : "" }),
       ),
     );
@@ -389,7 +407,9 @@ describe("variable get", () => {
 
   it("fails with E_NOT_FOUND when the answer has no primary value", async ({ dir: cwd }) => {
     await makeProject(cwd);
-    server.use(http.get("*/variables/:name", () => HttpResponse.json({ preview: "x" })));
+    server.use(
+      http.get("*/projects/:project_id/variables/:name", () => HttpResponse.json({ preview: "x" })),
+    );
 
     const res = await runCliForTest(["variable", "get", "TOKEN", ...base(cwd)]);
 
@@ -403,7 +423,9 @@ describe("variable get", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.get("*/variables/:name", () => HttpResponse.json({ primary: "x" })));
+    server.use(
+      http.get("*/projects/:project_id/variables/:name", () => HttpResponse.json({ primary: "x" })),
+    );
 
     const res = await runCliForTest(["variable", "get", "TOKEN", "--preview", ...base(cwd)]);
 
@@ -415,7 +437,9 @@ describe("variable get", () => {
   it("reports a secret as held and carries no value", async ({ dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get("*/variables/:name", () => HttpResponse.json({ primary: { secret: true } })),
+      http.get("*/projects/:project_id/variables/:name", () =>
+        HttpResponse.json({ primary: { secret: true } }),
+      ),
     );
 
     const res = await runCliForTest(["variable", "get", "TOKEN", ...base(cwd)]);
@@ -429,7 +453,11 @@ describe("variable get", () => {
   it("escapes a value that would otherwise drive the terminal", async ({ dir: cwd, terminal }) => {
     await makeProject(cwd);
     terminal.tty(true);
-    server.use(http.get("*/variables/:name", () => HttpResponse.json({ primary: "a\u001b[31mb" })));
+    server.use(
+      http.get("*/projects/:project_id/variables/:name", () =>
+        HttpResponse.json({ primary: "a\u001b[31mb" }),
+      ),
+    );
 
     const res = await runCliForTest(["variable", "get", "NASTY", ...plainArgs(cwd)]);
 
@@ -455,7 +483,7 @@ describe("variable set", () => {
     const bodiesSeen: unknown[] = [];
     const kinds: unknown[] = [];
     server.use(
-      http.patch("*/variables", async ({ request }) => {
+      http.patch("*/projects/:project_id/variables", async ({ request }) => {
         bodiesSeen.push((await request.json()) as Record<string, unknown>);
         kinds.push(new URL(request.url).searchParams.get("kind"));
         return HttpResponse.json({});
@@ -565,7 +593,7 @@ describe("variable set", () => {
     terminal.tty(false);
     const bodiesSeen: unknown[] = [];
     server.use(
-      http.patch("*/variables", async ({ request }) => {
+      http.patch("*/projects/:project_id/variables", async ({ request }) => {
         bodiesSeen.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json({});
       }),
@@ -632,7 +660,7 @@ describe("variable set", () => {
   it("never echoes the value into the envelope", async ({ dir: cwd, terminal }) => {
     await makeProject(cwd);
     terminal.tty(false);
-    server.use(http.patch("*/variables", () => HttpResponse.json({})));
+    server.use(http.patch("*/projects/:project_id/variables", () => HttpResponse.json({})));
 
     terminal.stdin("s3cr3t-value");
     const res = await runCliForTest([
@@ -654,7 +682,7 @@ describe("variable set", () => {
     terminal.tty(false);
     const called = vi.fn();
     server.use(
-      http.patch("*/variables", () => {
+      http.patch("*/projects/:project_id/variables", () => {
         called();
         return HttpResponse.json({});
       }),
@@ -753,7 +781,7 @@ describe("variable set", () => {
     terminal.tty(false);
     const bodiesSeen: unknown[] = [];
     server.use(
-      http.patch("*/variables", async ({ request }) => {
+      http.patch("*/projects/:project_id/variables", async ({ request }) => {
         bodiesSeen.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json({});
       }),
@@ -780,7 +808,7 @@ describe("variable set", () => {
     // rather than block on stdin until the test times out.
     const patched = vi.fn();
     server.use(
-      http.patch("*/variables", () => {
+      http.patch("*/projects/:project_id/variables", () => {
         patched();
         return HttpResponse.json({});
       }),
@@ -809,7 +837,7 @@ describe("variable set --as", () => {
   const capture = () => {
     const bodies: Array<Record<string, unknown>> = [];
     server.use(
-      http.patch("*/variables", async ({ request }) => {
+      http.patch("*/projects/:project_id/variables", async ({ request }) => {
         bodies.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json({});
       }),
@@ -1033,7 +1061,7 @@ describe("variable rm asked on a terminal", () => {
   const watchingDeletes = () => {
     const seen = { deleted: false };
     server.use(
-      http.delete("*/variables/:name", () => {
+      http.delete("*/projects/:project_id/variables/:name", () => {
         seen.deleted = true;
         return new HttpResponse(null, { status: 204 });
       }),
@@ -1194,7 +1222,7 @@ describe("variable rm", () => {
     const paths: unknown[] = [];
     const kinds: unknown[] = [];
     server.use(
-      http.delete("*/variables/:name", ({ request, params }) => {
+      http.delete("*/projects/:project_id/variables/:name", ({ request, params }) => {
         paths.push(String(params.name));
         kinds.push(new URL(request.url).searchParams.get("kind"));
         return new HttpResponse(null, { status: 204 });
@@ -1228,7 +1256,12 @@ describe("variable rm", () => {
   }) => {
     await makeProject(cwd);
     terminal.tty(true);
-    server.use(http.delete("*/variables/:name", () => new HttpResponse(null, { status: 204 })));
+    server.use(
+      http.delete(
+        "*/projects/:project_id/variables/:name",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+    );
 
     const res = await runCliForTest([
       "variable",
@@ -1245,7 +1278,7 @@ describe("variable rm", () => {
     await makeProject(cwd);
     const called = vi.fn();
     server.use(
-      http.delete("*/variables/:name", () => {
+      http.delete("*/projects/:project_id/variables/:name", () => {
         called();
         return new HttpResponse(null, { status: 204 });
       }),
@@ -1280,7 +1313,7 @@ describe("variable rm", () => {
     await makeProject(cwd);
     const called = vi.fn();
     server.use(
-      http.delete("*/variables/:name", () => {
+      http.delete("*/projects/:project_id/variables/:name", () => {
         called();
         return new HttpResponse(null, { status: 204 });
       }),
@@ -1312,7 +1345,7 @@ describe("variable set value argument and --preview", () => {
     await makeProject(cwd);
     const bodiesSeen: unknown[] = [];
     server.use(
-      http.patch("*/variables", async ({ request }) => {
+      http.patch("*/projects/:project_id/variables", async ({ request }) => {
         bodiesSeen.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json({});
       }),
@@ -1334,7 +1367,7 @@ describe("variable set value argument and --preview", () => {
     await makeProject(cwd);
     const called = vi.fn();
     server.use(
-      http.patch("*/variables", () => {
+      http.patch("*/projects/:project_id/variables", () => {
         called();
         return HttpResponse.json({});
       }),
@@ -1359,7 +1392,7 @@ describe("variable set value argument and --preview", () => {
     await makeProject(cwd);
     const kinds: unknown[] = [];
     server.use(
-      http.patch("*/variables", ({ request }) => {
+      http.patch("*/projects/:project_id/variables", ({ request }) => {
         kinds.push(new URL(request.url).searchParams.get("kind"));
         return HttpResponse.json({});
       }),
@@ -1404,7 +1437,7 @@ describe("variable set value argument and --preview", () => {
 
 describe("variable resolve", () => {
   const live = (deployments: unknown[]) =>
-    http.get("*/deployments", () => HttpResponse.json({ deployments }));
+    http.get("*/projects/:project_id/deployments", () => HttpResponse.json({ deployments }));
 
   it("is a miss when nothing is deployed", async ({ dir: cwd }) => {
     await makeProject(cwd);
@@ -1421,7 +1454,7 @@ describe("variable resolve", () => {
     await makeProject(cwd);
     server.use(
       live([{ id: "dep_1", targets: [{ origin: PRIMARY_ORIGIN }] }]),
-      http.get("*/deployments/:id/variables", ({ params }) => {
+      http.get("*/projects/:project_id/deployments/:id/variables", ({ params }) => {
         expect(String(params.id)).toBe("dep_1");
         return HttpResponse.json({ API_URL: "https://api.acme.com", TOKEN: { secret: true } });
       }),
@@ -1456,7 +1489,7 @@ describe("variable resolve", () => {
         { id: "dep_a", targets: [{ origin: PRIMARY_ORIGIN }] },
         { id: "dep_b", targets: [{ origin: "https://admin.acme.com" }] },
       ]),
-      http.get("*/deployments/:id/variables", () => {
+      http.get("*/projects/:project_id/deployments/:id/variables", () => {
         variablesRequested();
         return HttpResponse.json({});
       }),
@@ -1477,7 +1510,7 @@ describe("variable resolve", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get("*/deployments", ({ request }) =>
+      http.get("*/projects/:project_id/deployments", ({ request }) =>
         HttpResponse.json(
           new URL(request.url).searchParams.get("page_token") === "p2"
             ? {
@@ -1504,11 +1537,11 @@ describe("variable resolve", () => {
     await makeProject(cwd);
     const origins: unknown[] = [];
     server.use(
-      http.get("*/deployments", ({ request }) => {
+      http.get("*/projects/:project_id/deployments", ({ request }) => {
         origins.push(new URL(request.url).searchParams.get("origin"));
         return HttpResponse.json({ deployments: [{ id: "dep_2", targets: [] }] });
       }),
-      http.get("*/deployments/:id/variables", () => HttpResponse.json({})),
+      http.get("*/projects/:project_id/deployments/:id/variables", () => HttpResponse.json({})),
     );
 
     const res = await runCliForTest([

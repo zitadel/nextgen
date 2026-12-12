@@ -41,18 +41,16 @@ func TestUnknownIdentifierEvents(t *testing.T) {
 			passwordLoginFlowWithNotFoundFlowDefinition(schemaURL),
 		} {
 			defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-				ProjectID:      api.ProjectID(project.ID),
 				FlowDefinition: definition,
-			})
+			}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 			require.NoError(t, err)
 			require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 		}
 		deployPrimary(t, project.ID)
 
 		createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-			ProjectID: api.ProjectID(project.ID),
-			Purpose:   purpose,
-		}, api.CreateFlowParams{})
+			Purpose: purpose,
+		}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 		flow := createResp.(*api.FlowResponseHeaders)
@@ -61,7 +59,7 @@ func TestUnknownIdentifierEvents(t *testing.T) {
 		if purpose == api.CreateFlowRequestPurposeRegister {
 			request.GateProofs = currentSignupProofs(t, client, flow.Response.ID, zflow)
 		}
-		resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), request, api.SubmitFlowStepParams{FlowID: flow.Response.ID})
+		resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), request, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flow.Response.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 		step = resp.(*api.FlowResponseHeaders).Response.Step.Name

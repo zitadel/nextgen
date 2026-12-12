@@ -1,5 +1,6 @@
 post:
   operationId: createAuthAttempt
+  x-zitadel-availability: both
   x-zitadel-plane: app
   summary: Create an authentication attempt
   # Sealed `deployment_id` and `release_id` are filled only when create runs
@@ -37,6 +38,8 @@ post:
     revoked release answers `409` with `rel.revoked`.
   tags:
     - Authentication Attempts
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - auth_attempt.write

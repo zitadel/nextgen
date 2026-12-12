@@ -91,7 +91,7 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 // otherwise.
 func (h *Handler) QueryUsers(ctx context.Context, req *api.QueryUsersRequest, params api.QueryUsersParams) (api.QueryUsersRes, error) {
 	scopeCtx, _ := GetScopeContext(ctx)
-	projectID := listProjectID(ctx, params.ProjectID)
+	projectID := string(params.ProjectID)
 	ctx, projectWide, err := h.requireProjectListAccess(ctx, projectID, userAccess, domain.ResourceKindUser)
 	if err != nil {
 		return nil, err
@@ -201,7 +201,7 @@ func (h *Handler) ListUserPasskeys(ctx context.Context, params api.ListUserPassk
 // ListMyPasskeys serves the signed-in user's own passkeys on the session alone,
 // the read ListUserPasskeys answers for a caller who may read the user.
 func (h *Handler) ListMyPasskeys(ctx context.Context, params api.ListMyPasskeysParams) (api.ListMyPasskeysRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +260,7 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 // session alone, the read ListUserIdentityLinks answers for a caller who may
 // read the user.
 func (h *Handler) ListMyIdentityLinks(ctx context.Context, params api.ListMyIdentityLinksParams) (api.ListMyIdentityLinksRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -326,7 +326,7 @@ func (h *Handler) ListUserTeams(ctx context.Context, params api.ListUserTeamsPar
 // ListMyTeams lists the teams of the cookie's user, held to project_id when the
 // caller names one (requireSelf).
 func (h *Handler) ListMyTeams(ctx context.Context, params api.ListMyTeamsParams) (api.ListMyTeamsRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -426,7 +426,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 // UpdateMyUser updates the user of the cookie's session, held to project_id when
 // the caller names one (requireSelf).
 func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.UpdateMyUserParams) (api.UpdateMyUserRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -499,7 +499,7 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 // session alone, the read GetUserPasswordState answers for a caller who may
 // read the user.
 func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswordStateParams) (api.GetMyPasswordStateRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +527,7 @@ func userPasswordState(setAt *time.Time) api.UserPasswordState {
 // GetMyUser reads the user of the cookie's session, held to project_id when the
 // caller names one (requireSelf).
 func (h *Handler) GetMyUser(ctx context.Context, params api.GetMyUserParams) (api.GetMyUserRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -541,7 +541,7 @@ func (h *Handler) GetMyUser(ctx context.Context, params api.GetMyUserParams) (ap
 // GetMyUserSchema reads the schema of the cookie's user, held to project_id when
 // the caller names one (requireSelf).
 func (h *Handler) GetMyUserSchema(ctx context.Context, params api.GetMyUserSchemaParams) (api.GetMyUserSchemaRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}

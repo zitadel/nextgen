@@ -63,26 +63,23 @@ export class TeamService extends ApiService {
   async get(reference: string): Promise<TeamRecord> {
     if (/^team_[a-zA-Z0-9_-]+$/.test(reference)) {
       try {
-        return await this.client.getTeam(reference);
+        return await this.client.getTeam(this.projectId, reference);
       } catch (error) {
         if (!(error instanceof NotFoundError) || error.status !== 404) {
           throw error;
         }
       }
     }
-    const first = await this.client.queryTeams(
-      {
-        limit: 1,
-        filter: [
-          {
-            field: "name",
-            operation: "equals",
-            value: reference,
-          },
-        ],
-      },
-      { project_id: this.projectId },
-    );
+    const first = await this.client.queryTeams(this.projectId, {
+      limit: 1,
+      filter: [
+        {
+          field: "name",
+          operation: "equals",
+          value: reference,
+        },
+      ],
+    });
     const current = first.teams[0];
     if (current === undefined) {
       throw new NotFoundError(`No team named "${reference}"`, {
@@ -103,7 +100,7 @@ export class TeamService extends ApiService {
    * as the client raised it.
    */
   async addMember(teamId: string, userId: string): Promise<TeamMembership> {
-    return this.client.createTeamMembership(teamId, {
+    return this.client.createTeamMembership(this.projectId, teamId, {
       user_id: userId,
     });
   }
@@ -121,7 +118,7 @@ export class TeamService extends ApiService {
    */
   async removeMember(teamId: string, userId: string): Promise<RemoveMemberOutcome> {
     try {
-      await this.client.deleteTeamMembership(teamId, userId);
+      await this.client.deleteTeamMembership(this.projectId, teamId, userId);
       return { outcome: "removed" };
     } catch (error) {
       if (error instanceof ConflictError && error.serverCode === "proj.last_owner") {

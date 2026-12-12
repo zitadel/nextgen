@@ -1,6 +1,7 @@
 post:
   operationId: createDeployment
   x-zitadel-cli: deployment create
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   summary: Create a deployment
   description: |
@@ -59,7 +60,7 @@ post:
   tags:
     - Deployments
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - deployment.write
@@ -263,6 +264,7 @@ post:
 get:
   operationId: listDeployments
   x-zitadel-cli: deployment list
+  x-zitadel-availability: both
   summary: List deployments
   description: |
     Lists the project's deployments: the history of what ran where and when,
@@ -294,7 +296,7 @@ get:
   tags:
     - Deployments
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/origin-filter.yaml
     - $ref: ../../components/parameters/release-id-filter.yaml
     - name: live

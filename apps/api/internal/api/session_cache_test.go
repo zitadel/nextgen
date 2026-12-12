@@ -36,32 +36,42 @@ func TestWithSessionStateNoStore(t *testing.T) {
 		{name: "flow start", method: http.MethodPost, path: "/flows", status: http.StatusCreated, wantHeader: sessionStateCacheControl},
 		{name: "flow child path", method: http.MethodGet, path: "/flows/flow_1/other", status: http.StatusOK},
 		{name: "flow submit read", method: http.MethodGet, path: "/flows/flow_1/submit", status: http.StatusOK},
-		// Until 1.0.0 the flow operations answer at `/flow` too.
-		{name: "flow step render at the old path", method: http.MethodGet, path: "/flow/flow_1", status: http.StatusOK, wantHeader: sessionStateCacheControl},
-		{name: "flow step submit at the old path", method: http.MethodPost, path: "/flow/flow_1/submit", status: http.StatusOK, wantHeader: sessionStateCacheControl},
-		{name: "flow start at the old path", method: http.MethodPost, path: "/flow", status: http.StatusCreated, wantHeader: sessionStateCacheControl},
-		{name: "flow child path at the old path", method: http.MethodGet, path: "/flow/flow_1/other", status: http.StatusOK},
-		{name: "flow submit read at the old path", method: http.MethodGet, path: "/flow/flow_1/submit", status: http.StatusOK},
 		// Neither spelling is a prefix of another collection's name.
 		{name: "flow definition", method: http.MethodGet, path: "/flow_definitions/flowdef_1", status: http.StatusOK},
 		{name: "longer first segment", method: http.MethodGet, path: "/flowsx/flow_1", status: http.StatusOK},
+	}
+	// Each operation answers under its project, and the platform's own under
+	// /platform; a path naming neither is no operation of either.
+	scopes := []struct {
+		scope string
+		want  bool
+	}{
+		{scope: "/projects/proj_1", want: true},
+		{scope: "/platform", want: true},
+		{scope: "", want: false},
 	}
 
 	// The API answers under its prefix and, until 1.0.0, at the root (ADR 077):
 	// every case holds for both spellings.
 	for _, prefix := range []string{client.PathPrefix, ""} {
-		for _, tt := range tests {
-			t.Run(prefix+" "+tt.name, func(t *testing.T) {
-				t.Parallel()
-				handler := WithSessionStateNoStore(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-					w.WriteHeader(tt.status)
-				}))
-				recorder := httptest.NewRecorder()
-				handler.ServeHTTP(recorder, httptest.NewRequest(tt.method, prefix+tt.path, nil))
+		for _, scope := range scopes {
+			for _, tt := range tests {
+				t.Run(prefix+scope.scope+" "+tt.name, func(t *testing.T) {
+					t.Parallel()
+					handler := WithSessionStateNoStore(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+						w.WriteHeader(tt.status)
+					}))
+					recorder := httptest.NewRecorder()
+					handler.ServeHTTP(recorder, httptest.NewRequest(tt.method, prefix+scope.scope+tt.path, nil))
 
-				assert.Equal(t, tt.status, recorder.Code)
-				assert.Equal(t, tt.wantHeader, recorder.Header().Get("Cache-Control"))
-			})
+					assert.Equal(t, tt.status, recorder.Code)
+					want := tt.wantHeader
+					if !scope.want {
+						want = ""
+					}
+					assert.Equal(t, want, recorder.Header().Get("Cache-Control"))
+				})
+			}
 		}
 	}
 }

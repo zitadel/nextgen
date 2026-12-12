@@ -1,3 +1,4 @@
+import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 import { createZitadelClient } from "@/lib/backend";
 import { CSRF_HEADER } from "@/lib/backend/transport";
 import { Runtime } from "@/lib/runtime";
@@ -115,7 +116,7 @@ export class AdminClaim {
     // claim/complete authenticates by the admin's session cookie, not a bearer
     // token, so this client carries none. As a cookie-authenticated write it
     // also needs the session's CSRF token (ADR 053 §5), which the same cookie
-    // reads from GET /sessions/me/csrf.
+    // reads from GET /platform/sessions/me/csrf.
     const cookie = await this.sessionCookie();
     const client = createZitadelClient({
       userAgent: Runtime.current().userAgent(),
@@ -123,7 +124,7 @@ export class AdminClaim {
       signal,
     });
     const { csrf_token } = await client.getMySessionCsrfToken(
-      undefined,
+      PLATFORM_PROJECT_ID,
       this.sessionRequest({ cookie }),
     );
     const { team_id, claimed_at } = await client.completeProjectClaim(

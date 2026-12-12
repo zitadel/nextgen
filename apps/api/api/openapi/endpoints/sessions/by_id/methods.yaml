@@ -1,6 +1,7 @@
 get:
   operationId: getSession
   x-zitadel-cli: session get
+  x-zitadel-availability: both
   summary: Get a session by ID
   description: |
     Returns the current state of a session, including its factors and all currently satisfied assurance levels.
@@ -16,6 +17,7 @@ get:
   tags:
     - Sessions
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/session-id.yaml
   security:
     - oauth2:
@@ -54,6 +56,7 @@ get:
 delete:
   operationId: revokeSession
   x-zitadel-cli: session revoke
+  x-zitadel-availability: both
   summary: Revoke a session
   description: |
     Revokes a session by deleting it, immediately and for good. A later
@@ -70,6 +73,7 @@ delete:
   tags:
     - Sessions
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/session-id.yaml
   security:
     - oauth2:

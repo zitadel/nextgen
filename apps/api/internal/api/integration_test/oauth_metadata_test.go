@@ -166,7 +166,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	revisionID := release.Pointers[0].RevisionID
 	assert.True(t, domain.PrefixOAuthSettings.Matches(revisionID), revisionID)
 
-	read, err := client.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{OAuthSettingsID: revisionID})
+	read, err := client.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{ProjectID: api.ProjectID(project.ID), OAuthSettingsID: revisionID})
 	require.NoError(t, err)
 	require.IsType(t, &api.OAuthSettingsRevisionResponse{}, read, helpers.MustMarshal(t, read))
 	revision := read.(*api.OAuthSettingsRevisionResponse)
@@ -181,16 +181,15 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	require.IsType(t, &api.BuildReleaseOK{}, again, helpers.MustMarshal(t, again))
 	assert.Equal(t, release.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
 
-	// A revision of another project is not readable through this one.
+	// Another project's secret is refused on this project's path.
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 	require.NoError(t, err)
 	foreign, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, foreign, other)
-	denied, err := foreign.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{OAuthSettingsID: revisionID})
+	denied, err := foreign.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{ProjectID: api.ProjectID(project.ID), OAuthSettingsID: revisionID})
 	require.NoError(t, err)
-	require.IsType(t, &api.GetOAuthSettingsNotFound{}, denied, helpers.MustMarshal(t, denied))
-	assert.Equal(t, api.ErrorCode(domain.ErrOAuthSettingsNotFound().Code), api.ErrorCode(denied.(*api.GetOAuthSettingsNotFound).Type))
+	assertProjectMismatch(t, denied)
 
 	// Deploying the release to the primary origins turns the issuers on.
 	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{

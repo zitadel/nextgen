@@ -82,7 +82,7 @@ describe("holdingADryRunToNothing", () => {
 
   it("allows a request that only reads, though it is a POST", async ({ dir }) => {
     await holdingADryRunToNothing("deploy --dry-run", dir, async () => {
-      await fetch(`${SERVER}/users/query`, { method: "POST", body: "{}" });
+      await fetch(`${SERVER}/projects/proj_1/users/query`, { method: "POST", body: "{}" });
     });
   });
 });

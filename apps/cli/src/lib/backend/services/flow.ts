@@ -60,10 +60,7 @@ export class FlowService extends ApiService {
    * @returns Every flow definition the filters leave.
    */
   async list(query: FlowQuery = {}): Promise<readonly FlowSummary[]> {
-    return this.client.listFlowDefinitions.all({
-      ...query,
-      project_id: this.projectId,
-    });
+    return this.client.listFlowDefinitions.all(this.projectId, { ...query });
   }
 
   /**
@@ -75,10 +72,7 @@ export class FlowService extends ApiService {
    */
   async page(query: FlowQuery = {}, options: PageOptions = {}): Promise<FlowPage> {
     const paging = new Paging(pagedFunctions.listFlowDefinitions);
-    const pages = this.client.listFlowDefinitions.pages({
-      ...query,
-      project_id: this.projectId,
-    });
+    const pages = this.client.listFlowDefinitions.pages(this.projectId, { ...query });
     const collected = await paging.collect(pages, {
       all: options.all === true,
     });
@@ -99,7 +93,7 @@ export class FlowService extends ApiService {
    */
   async get(reference: string): Promise<FlowRecord> {
     if (reference.startsWith("flowdef_")) {
-      return this.client.getFlowDefinition(reference);
+      return this.client.getFlowDefinition(this.projectId, reference);
     }
     const first = await this.page({
       name: reference,
@@ -121,9 +115,6 @@ export class FlowService extends ApiService {
    * @returns The revision that was created.
    */
   async create(input: FlowInput): Promise<CreatedFlow> {
-    return this.client.publishFlowDefinition({
-      ...input,
-      project_id: this.projectId,
-    });
+    return this.client.publishFlowDefinition(this.projectId, { ...input });
   }
 }

@@ -1,6 +1,7 @@
 post:
   operationId: publishIdp
   x-zitadel-cli: idp create
+  x-zitadel-availability: both
   summary: Publish an identity provider
   description: |
     Creates or revises an identity provider, an external sign-in such as
@@ -60,7 +61,7 @@ post:
     - oauth2:
         - idp.write
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   requestBody:
     required: true
     content:

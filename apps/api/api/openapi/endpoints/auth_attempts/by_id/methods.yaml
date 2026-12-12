@@ -1,5 +1,6 @@
 get:
   operationId: getAuthAttempt
+  x-zitadel-availability: both
   x-zitadel-plane: app
   summary: Get an authentication attempt by ID
   description: |
@@ -16,6 +17,7 @@ get:
     - oauth2:
         - auth_attempt.read
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/attempt-id.yaml
   responses:
     '200':
@@ -36,6 +38,8 @@ get:
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/getAuthAttempt-forbidden.yaml
     default:
       description: Any other error, with the shared error body.
       content:

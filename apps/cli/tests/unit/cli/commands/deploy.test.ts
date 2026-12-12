@@ -30,7 +30,7 @@ describe("deploy", () => {
     const guards: unknown[] = [];
     server.use(
       http.post<never, { expected_deployment_id?: string }>(
-        `${PLATFORM_URL}/api/v1/deployments`,
+        `${PLATFORM_URL}/api/v1/projects/:projectId/deployments`,
         async ({ request }) => {
           const body = await request.clone().json();
           guards.push(body.expected_deployment_id);
@@ -62,7 +62,7 @@ describe("deploy", () => {
     );
     server.use(
       liveAcrossTwoPages({ id: "dep_live_primary", release_id: "rel_live" }),
-      http.post(`${PLATFORM_URL}/api/v1/deployments`, () =>
+      http.post(`${PLATFORM_URL}/api/v1/projects/:projectId/deployments`, () =>
         HttpResponse.json(
           { code: "dep.expected_mismatch", message: "the targets changed" },
           { status: 409 },
