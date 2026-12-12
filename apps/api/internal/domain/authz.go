@@ -88,7 +88,7 @@ type AuthzRefusalDetails struct {
 // The reasons of [AuthzRefusalDetails].
 const (
 	// AuthzRefusalTargetHoldsMore: the target holds a role, or
-	// platform#operator, the caller does not.
+	// platform#admin (a platform admin), the caller does not.
 	AuthzRefusalTargetHoldsMore = "target_holds_more"
 	// AuthzRefusalPlatformAdminsOnly: another user of the platform project is a
 	// customer account, whose credentials, identifiers and deletion are

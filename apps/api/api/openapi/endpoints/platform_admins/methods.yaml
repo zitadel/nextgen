@@ -1,0 +1,122 @@
+get:
+  operationId: listPlatformAdmins
+  x-zitadel-availability: platform
+  summary: List the platform admins
+  description: |
+    Lists the deployment's platform admins: the users of the platform project
+    who hold `admin` on the platform, and so on every team and project
+    ([ADR 098](https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md) §3,
+    [ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).
+    The root account comes first, with `root: true`; `grantor` says whether
+    configuration or the API made each one.
+
+    Only a platform admin lists them (`403 platform.permission_denied`,
+    reason `platform_admins_only`). A token issued on an identity assertion
+    never holds `platform.read`.
+  tags:
+    - Platform
+  security:
+    - oauth2:
+        - platform.read
+    - sessionCookie: []
+  responses:
+    '200':
+      description: The platform admins.
+      content:
+        application/json:
+          schema:
+            $ref: list-platform-admins-response.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/listPlatformAdmins-forbidden.yaml
+      description: The caller is no platform admin, or the token lacks `platform.read`.
+    '404':
+      $ref: errors/listPlatformAdmins-not-found.yaml
+      description: The deployment has no platform project.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '400':
+      $ref: ../../components/responses/bad-request-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+post:
+  operationId: createPlatformAdmin
+  x-zitadel-availability: platform
+  summary: Make a user a platform admin
+  description: |
+    Makes an active user of the platform project a platform admin, who then
+    holds `admin` on every team and project of the deployment
+    ([ADR 098](https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md) §3).
+    Writes a `role_assignment.created` event in the platform project with the
+    caller as its actor and the authorization path `platform_admin`. A user
+    who already is one is answered as they are, `200`, with no event.
+
+    Only a platform admin calls it, and only from their own console session,
+    signed in within the last 15 minutes and after their password was last
+    set. The operation takes the session cookie alone, so a token answers
+    `401`; an older sign-in answers `403 auth.sign_in_required`, and the
+    person signs in again. Cookie requests follow that scheme's CSRF rules.
+
+    A user who is not in the platform project answers
+    `404 platform.admin_user_not_found`, one who is not active
+    `409 platform.admin_user_not_active`.
+  tags:
+    - Platform
+  security:
+    - sessionCookie: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: create-platform-admin-request.yaml
+  responses:
+    '200':
+      description: The user already is a platform admin.
+      content:
+        application/json:
+          schema:
+            $ref: platform-admin.yaml
+    '201':
+      description: The user is now a platform admin.
+      content:
+        application/json:
+          schema:
+            $ref: platform-admin.yaml
+    '400':
+      $ref: errors/createPlatformAdmin-bad-request.yaml
+      description: The request names no user id.
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+      description: Missing or invalid session token.
+    '403':
+      $ref: errors/createPlatformAdmin-forbidden.yaml
+      description: The caller is no platform admin, or did not sign in to this session within the last 15 minutes.
+    '404':
+      $ref: errors/createPlatformAdmin-not-found.yaml
+      description: The deployment has no platform project, or the user is not in it.
+    '409':
+      $ref: errors/createPlatformAdmin-conflict.yaml
+      description: The user is not active.
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

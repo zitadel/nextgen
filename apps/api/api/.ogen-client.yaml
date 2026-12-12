@@ -58,7 +58,7 @@ generator:
     # PlatformProjectID, which PlatformClient puts on /platform. The /platform
     # paths written by hand are the platform's own and stay.
     # TestTheGoClientIsTheProjectFamily (internal/api) holds this to the spec.
-    path_regex: "^(?:/projects|/livez$|/readyz$|/platform/(?:search$|invitations/(?:lookup|accept|reject)$|users/me/(?:projects$|personal_access_tokens)))"
+    path_regex: "^(?:/projects|/livez$|/readyz$|/platform/(?:search$|admins(?:$|/)|invitations/(?:lookup|accept|reject)$|users/me/(?:projects$|personal_access_tokens)))"
     # HTTP methods to keep. If empty, all methods are accepted. Default is empty list.
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"]
 

@@ -196,6 +196,13 @@ type DeactivateTeamParams struct {
 	TeamID TeamID
 }
 
+// DeletePlatformAdminParams is parameters of deletePlatformAdmin operation.
+type DeletePlatformAdminParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+}
+
 // DeleteRoleAssignmentParams is parameters of deleteRoleAssignment operation.
 type DeleteRoleAssignmentParams struct {
 	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`

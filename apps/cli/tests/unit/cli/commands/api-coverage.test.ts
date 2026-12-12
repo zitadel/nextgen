@@ -57,6 +57,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   members: "who can act on a project; no command reads them yet",
   claim: "the browser claim flow, driven by `zitadel claim`",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
+  admins:
+    "the platform admins (ADR 098 §3); their writes take the console session alone, and a `zitadel platform admin` command is not built yet",
   // OAuth settings are written only through a release, so there is nothing to
   // create or update here; reading them is `zitadel oauth`'s, which comes with
   // the authorization server (#2793).

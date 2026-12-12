@@ -157,6 +157,10 @@ type CreateMyPersonalAccessTokenRes interface {
 	createMyPersonalAccessTokenRes()
 }
 
+type CreatePlatformAdminRes interface {
+	createPlatformAdminRes()
+}
+
 type CreatePlatformAuthAttemptChallengeRes interface {
 	createPlatformAuthAttemptChallengeRes()
 }
@@ -243,6 +247,10 @@ type DeactivatePlatformTeamRes interface {
 
 type DeactivateTeamRes interface {
 	deactivateTeamRes()
+}
+
+type DeletePlatformAdminRes interface {
+	deletePlatformAdminRes()
 }
 
 type DeletePlatformTeamMembershipRes interface {
@@ -671,6 +679,10 @@ type ListMySessionsRes interface {
 
 type ListMyTeamsRes interface {
 	listMyTeamsRes()
+}
+
+type ListPlatformAdminsRes interface {
+	listPlatformAdminsRes()
 }
 
 type ListPlatformBrandingRes interface {

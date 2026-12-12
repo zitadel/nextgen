@@ -373,6 +373,25 @@ type Invoker interface {
 	//
 	// POST /platform/users/me/personal_access_tokens
 	CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
+	// CreatePlatformAdmin invokes createPlatformAdmin operation.
+	//
+	// Makes an active user of the platform project a platform admin, who then holds `admin` on every team
+	// and project of the deployment ([ADR 098] §3). Writes a `role_assignment.created` event in the
+	// platform project with the caller as its actor and the authorization path `platform_admin`. A user
+	// who already is one is answered as they are, `200`, with no event.
+	//
+	// Only a platform admin calls it, and only from their own console session, signed in within the last
+	// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+	// token answers `401`; an older sign-in answers `403 auth.sign_in_required`, and the person signs in
+	// again. Cookie requests follow that scheme's CSRF rules.
+	//
+	// A user who is not in the platform project answers `404 platform.admin_user_not_found`, one who is
+	// not active `409 platform.admin_user_not_active`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	//
+	// POST /platform/admins
+	CreatePlatformAdmin(ctx context.Context, request *CreatePlatformAdminRequest) (CreatePlatformAdminRes, error)
 	// CreateProject invokes createProject operation.
 	//
 	// Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -628,6 +647,24 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
+	// DeletePlatformAdmin invokes deletePlatformAdmin operation.
+	//
+	// Ends a user's platform admin. Their sessions and tokens lose the reach it gave on their next
+	// request; what they did as one stays ([ADR 098] §3). Writes a `role_assignment.deleted` event in the
+	// platform project. There is no last-admin guard: the root account can always make another.
+	//
+	// A platform admin the deployment's configuration names (the root account, or a user in
+	// `platform.operators`) is configuration's to remove: `409 platform.admin_from_configuration`. A user
+	// who is no platform admin answers `404 platform.admin_not_found`.
+	//
+	// Only a platform admin calls it, and only from their own console session, signed in within the last
+	// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+	// token answers `401`; an older sign-in answers `403 auth.sign_in_required`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	//
+	// DELETE /platform/admins/{user_id}
+	DeletePlatformAdmin(ctx context.Context, params DeletePlatformAdminParams) (DeletePlatformAdminRes, error)
 	// DeleteRoleAssignment invokes deleteRoleAssignment operation.
 	//
 	// Revokes a role assignment this API manages and emits `role_assignment.deleted`.
@@ -1414,6 +1451,20 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/users/me/teams
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
+	// ListPlatformAdmins invokes listPlatformAdmins operation.
+	//
+	// Lists the deployment's platform admins: the users of the platform project who hold `admin` on the
+	// platform, and so on every team and project ([ADR 098] §3, [ADR 099] §1). The root account comes
+	// first, with `root: true`; `grantor` says whether configuration or the API made each one.
+	//
+	// Only a platform admin lists them (`403 platform.permission_denied`, reason `platform_admins_only`).
+	// A token issued on an identity assertion never holds `platform.read`.
+	//
+	// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+	// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+	//
+	// GET /platform/admins
+	ListPlatformAdmins(ctx context.Context) (ListPlatformAdminsRes, error)
 	// ListPolicies invokes listPolicies operation.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
@@ -2147,6 +2198,10 @@ type Invoker interface {
 	// theirs that has not expired, in the same transaction: a CI job or an agent that uses one is refused
 	// from its next call, and the person creates a new token for it. One `auth.token.revoked` event
 	// records it, with `reason` `password_set` and the `count` of tokens that ended.
+	//
+	// On the platform project a platform admin sets a person's password only from their own console
+	// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+	// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
 	//
 	// The password policy is the one in the release that serves the caller's `Origin`, chosen as
 	// `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
@@ -4674,6 +4729,135 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 	return result, nil
 }
 
+// CreatePlatformAdmin invokes createPlatformAdmin operation.
+//
+// Makes an active user of the platform project a platform admin, who then holds `admin` on every team
+// and project of the deployment ([ADR 098] §3). Writes a `role_assignment.created` event in the
+// platform project with the caller as its actor and the authorization path `platform_admin`. A user
+// who already is one is answered as they are, `200`, with no event.
+//
+// Only a platform admin calls it, and only from their own console session, signed in within the last
+// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+// token answers `401`; an older sign-in answers `403 auth.sign_in_required`, and the person signs in
+// again. Cookie requests follow that scheme's CSRF rules.
+//
+// A user who is not in the platform project answers `404 platform.admin_user_not_found`, one who is
+// not active `409 platform.admin_user_not_active`.
+//
+// POST /platform/admins
+//
+// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+func (c *Client) CreatePlatformAdmin(ctx context.Context, request *CreatePlatformAdminRequest) (CreatePlatformAdminRes, error) {
+	res, err := c.sendCreatePlatformAdmin(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreatePlatformAdmin(ctx context.Context, request *CreatePlatformAdminRequest) (res CreatePlatformAdminRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createPlatformAdmin"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/admins"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreatePlatformAdminOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/admins"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreatePlatformAdminRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreatePlatformAdminOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreatePlatformAdminResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // CreateProject invokes createProject operation.
 //
 // Creates a project and returns its project secret and preview secret, which no other endpoint
@@ -6435,6 +6619,152 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 
 	stage = "DecodeResponse"
 	result, err := decodeDeactivateTeamResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeletePlatformAdmin invokes deletePlatformAdmin operation.
+//
+// Ends a user's platform admin. Their sessions and tokens lose the reach it gave on their next
+// request; what they did as one stays ([ADR 098] §3). Writes a `role_assignment.deleted` event in the
+// platform project. There is no last-admin guard: the root account can always make another.
+//
+// A platform admin the deployment's configuration names (the root account, or a user in
+// `platform.operators`) is configuration's to remove: `409 platform.admin_from_configuration`. A user
+// who is no platform admin answers `404 platform.admin_not_found`.
+//
+// Only a platform admin calls it, and only from their own console session, signed in within the last
+// 15 minutes and after their password was last set. The operation takes the session cookie alone, so a
+// token answers `401`; an older sign-in answers `403 auth.sign_in_required`.
+//
+// DELETE /platform/admins/{user_id}
+//
+// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+func (c *Client) DeletePlatformAdmin(ctx context.Context, params DeletePlatformAdminParams) (DeletePlatformAdminRes, error) {
+	res, err := c.sendDeletePlatformAdmin(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeletePlatformAdmin(ctx context.Context, params DeletePlatformAdminParams) (res DeletePlatformAdminRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deletePlatformAdmin"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/platform/admins/{user_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeletePlatformAdminOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/admins/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.UserID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeletePlatformAdminOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeletePlatformAdminResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -16668,6 +16998,139 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 	return result, nil
 }
 
+// ListPlatformAdmins invokes listPlatformAdmins operation.
+//
+// Lists the deployment's platform admins: the users of the platform project who hold `admin` on the
+// platform, and so on every team and project ([ADR 098] §3, [ADR 099] §1). The root account comes
+// first, with `root: true`; `grantor` says whether configuration or the API made each one.
+//
+// Only a platform admin lists them (`403 platform.permission_denied`, reason `platform_admins_only`).
+// A token issued on an identity assertion never holds `platform.read`.
+//
+// GET /platform/admins
+//
+// [ADR 098]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md
+// [ADR 099]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md
+func (c *Client) ListPlatformAdmins(ctx context.Context) (ListPlatformAdminsRes, error) {
+	res, err := c.sendListPlatformAdmins(ctx)
+	return res, err
+}
+
+func (c *Client) sendListPlatformAdmins(ctx context.Context) (res ListPlatformAdminsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPlatformAdmins"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/admins"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformAdminsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/admins"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListPlatformAdminsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListPlatformAdminsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListPlatformAdminsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListPolicies invokes listPolicies operation.
 //
 // Lists the project's policies, one per policy name, each as its newest revision.
@@ -23893,6 +24356,10 @@ func (c *Client) sendSetTeamRole(ctx context.Context, request *SetTeamRoleReques
 // from its next call, and the person creates a new token for it. One `auth.token.revoked` event
 // records it, with `reason` `password_set` and the `count` of tokens that ended.
 //
+// On the platform project a platform admin sets a person's password only from their own console
+// session, signed in within the last 15 minutes, and never with a token: otherwise the call answers
+// `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+//
 // The password policy is the one in the release that serves the caller's `Origin`, chosen as
 // `createFlow` (`POST /flows`) chooses it. A frontend on a preview URL gets that preview's policy, and
 // one on a primary origin the newest primary deployment's. A request with no `Origin`, or from the
@@ -24054,11 +24521,23 @@ func (c *Client) sendSetUserPassword(ctx context.Context, request *SetUserPasswo
 				return res, errors.Wrap(err, "security \"OAuth2\"")
 			}
 		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, SetUserPasswordOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {

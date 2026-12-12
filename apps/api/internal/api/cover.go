@@ -79,12 +79,24 @@ func (h *Handler) platformHomed(projectID string) bool {
 // project but the platform project is its home project's. On the reserved
 // platform project, whose users are customer accounts that can come to own
 // any customer project, another user's credentials, identifiers and deletion
-// are operators' only (ADR 094 §4), or, where the deployment names no
-// operator, its platform admins' under the cover check. An operator covers
-// every target, another
-// operator included, so for one the check ends there and the write's events
-// carry the operator path.
+// are platform admins' only (ADR 094 §4, ADR 099 §3). A platform admin covers
+// every target, another platform admin included, so for one the check ends
+// there and the write's events carry the platform admin path.
 func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targetProjectID, targetUserID string) error {
+	return h.userCover(ctx, res, targetProjectID, targetUserID, false)
+}
+
+// requireUserCredentialCover is requireUserCover for a write that signs in as
+// the target: their credentials or identifiers. One hop from such a write to
+// a platform-project user is whatever that user holds, a platform admin role
+// included, so a platform admin makes it, their own account included, only
+// from their own console session, signed in within the last 15 minutes (ADR
+// 098 §3, own session only).
+func (h *Handler) requireUserCredentialCover(ctx context.Context, res resourceAccess, targetProjectID, targetUserID string) error {
+	return h.userCover(ctx, res, targetProjectID, targetUserID, true)
+}
+
+func (h *Handler) userCover(ctx context.Context, res resourceAccess, targetProjectID, targetUserID string, signsInAs bool) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
 		return res.denied()
@@ -93,6 +105,14 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 	// admin and the root account itself included (ADR 098 §2).
 	if err := h.refuseRoot(targetProjectID, targetUserID); err != nil {
 		return err
+	}
+	if signsInAs {
+		// Asked before the caller's own account too: a platform admin's
+		// token that sets their own password is one sign-in from the same
+		// session.
+		if err := h.requirePlatformAdminsOwnSession(ctx, targetProjectID); err != nil {
+			return err
+		}
 	}
 	if scope.PrincipalType == domain.AuthzPrincipalTypeUser && scope.PrincipalID == targetUserID && scope.ProjectID == targetProjectID {
 		return nil
@@ -105,11 +125,11 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 	}
 	stmts := h.pool.Statements()
 	r := resolver.New()
-	operator, err := h.platformAdminWith(ctx, r, scope)
+	admin, err := h.platformAdminWith(ctx, r, scope)
 	if err != nil {
 		return err
 	}
-	if operator {
+	if admin {
 		markPlatformAdmin(ctx, scope)
 		return nil
 	}

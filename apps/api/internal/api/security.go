@@ -529,6 +529,8 @@ var personOwnOperations = map[api.OperationName]bool{
 // answers as a refused or missing cookie does, byte for byte, so no answer
 // tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
+	api.CreatePlatformAdminOperation:   true,
+	api.DeletePlatformAdminOperation:   true,
 	api.GetMySessionOperation:          true,
 	api.GetMySessionCsrfTokenOperation: true,
 	api.RevokeMySessionOperation:       true,
@@ -555,6 +557,9 @@ var sessionCookieOperations = map[api.OperationName]bool{
 // session-only operation nothing else can satisfy, so the skip becomes the 401
 // the contract declares.
 var userBoundSessionOperations = map[api.OperationName]bool{
+	api.ListPlatformAdminsOperation:   true,
+	api.CreatePlatformAdminOperation:  true,
+	api.DeletePlatformAdminOperation:  true,
 	api.CreateRoleAssignmentOperation: true,
 	api.GetRoleAssignmentOperation:    true,
 	api.DeleteRoleAssignmentOperation: true,

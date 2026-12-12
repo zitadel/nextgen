@@ -98,6 +98,10 @@ const (
 	classTokenCredential = "token credential"
 	classNotImplemented  = "not implemented"
 	classOwnCredentials  = "own credentials"
+	// classPlatformAdmin asks whether the caller is a platform admin
+	// (requirePlatformAdmin), not a role on a project; TestPlatformAdminsThroughTheAPI
+	// pins it.
+	classPlatformAdmin = "platform admin"
 )
 
 type reasonOnly struct{ class, reason string }
@@ -119,6 +123,10 @@ var reasonOnlyOperations = map[string]reasonOnly{
 	"CreateMyPersonalAccessToken": {classOwnCredentials, "a Console session creates a PAT for its own person; the session is the authorization (ADR 095 §5)"},
 	"ListMyPersonalAccessTokens":  {classOwnCredentials, "a person lists their own PATs with any credential of theirs (ADR 095 §5)"},
 	"RevokeMyPersonalAccessToken": {classOwnCredentials, "a person revokes their own PATs with any credential of theirs (ADR 095 §5)"},
+
+	"ListPlatformAdmins":  {classPlatformAdmin, "only a platform admin lists the platform admins (ADR 098 §3)"},
+	"CreatePlatformAdmin": {classPlatformAdmin, "only a platform admin, from their own console session signed in within 15 minutes, makes another (ADR 098 §3)"},
+	"DeletePlatformAdmin": {classPlatformAdmin, "only a platform admin, from their own console session signed in within 15 minutes, ends one (ADR 098 §3)"},
 
 	"PublishApplication": {classNotImplemented, "answers 501"},
 	"GetApplication":     {classNotImplemented, "answers 501"},

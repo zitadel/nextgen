@@ -53,6 +53,10 @@ type CreateMyPersonalAccessTokenRes interface {
 	createMyPersonalAccessTokenRes()
 }
 
+type CreatePlatformAdminRes interface {
+	createPlatformAdminRes()
+}
+
 type CreateProjectClaimRes interface {
 	createProjectClaimRes()
 }
@@ -91,6 +95,10 @@ type CreateUserRes interface {
 
 type DeactivateTeamRes interface {
 	deactivateTeamRes()
+}
+
+type DeletePlatformAdminRes interface {
+	deletePlatformAdminRes()
 }
 
 type DeleteRoleAssignmentRes interface {
@@ -311,6 +319,10 @@ type ListMySessionsRes interface {
 
 type ListMyTeamsRes interface {
 	listMyTeamsRes()
+}
+
+type ListPlatformAdminsRes interface {
+	listPlatformAdminsRes()
 }
 
 type ListPoliciesRes interface {
