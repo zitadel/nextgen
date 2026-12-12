@@ -1,5 +1,14 @@
 # @zitadel/sdk-qwik-router
 
+## 0.12.0
+
+### Patch Changes
+
+- [#4000](https://github.com/zitadel/nextgen/pull/4000) [`8ee794c`](https://github.com/zitadel/nextgen/commit/8ee794c99de92b816d92d7c62f6cd596557d8d23) - The READMEs of the SPA SDKs, `@zitadel/sdk-sveltekit`, `@zitadel/sdk-solid-start` and `@zitadel/sdk-qwik-router` now say how to serve an app under a base path: put the base in front of `postSignInUrl` and `postSignOutUrl`, and for the three server SDKs also set `proxyPath` to the base plus `/__nextgen` in the server settings and in `configureZitadel`, and prefix `protectedRoutes` and `loginPath`.
+- Updated dependencies [[`8ee794c`](https://github.com/zitadel/nextgen/commit/8ee794c99de92b816d92d7c62f6cd596557d8d23), [`5d495eb`](https://github.com/zitadel/nextgen/commit/5d495eb78feb464cf8f88844bf40b64ac9d86cd7)]:
+  - @zitadel/sdk-qwik@0.12.0
+  - @zitadel/sdk-core@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @zitadel/client-sdk-contract
 
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @zitadel/sdk-core@0.12.0
+
 ## 0.0.5
 
 ### Patch Changes

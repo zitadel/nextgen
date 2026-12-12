@@ -1,5 +1,17 @@
 # @zitadel/components
 
+## 0.12.0
+
+### Minor Changes
+
+- [#3791](https://github.com/zitadel/nextgen/pull/3791) [`8338315`](https://github.com/zitadel/nextgen/commit/8338315944fd44ed6ec43e5f88179186485565a4) - `zitadel setup --preset password-passkey` scaffolds a login flow that follows the password with a passkey step, where a user can use a passkey, create one or skip, and a sign-up that offers to create a passkey after the password. Users can enroll a passkey before a project requires MFA; remove the skip actions first. `<zitadel-login>` shows both steps in English, German and Italian.
+
+### Patch Changes
+
+- [#3667](https://github.com/zitadel/nextgen/pull/3667) [`2b4cc3a`](https://github.com/zitadel/nextgen/commit/2b4cc3a03b99e6f7a424a0b964d215e53df8bacd) - `<zitadel-login>`, `<zitadel-session>` and `<zitadel-logout>` no longer act on a sign-in or sign-out that answers after they were removed from the page: they do not exchange a handoff or navigate the browser. A widget that is only moved in the page keeps working, and so does one that a host's own `zitadel-flow-complete` or `zitadel-signout` listener removes.
+- Updated dependencies [[`49f2805`](https://github.com/zitadel/nextgen/commit/49f28051866f1bd09659ac91077d0fa687ad23da), [`8963496`](https://github.com/zitadel/nextgen/commit/8963496998cc826c45d6f4100eca04f5c794ea2e), [`01ddde7`](https://github.com/zitadel/nextgen/commit/01ddde7448154bbbb596dd01c9d8402d32f18d12), [`8338315`](https://github.com/zitadel/nextgen/commit/8338315944fd44ed6ec43e5f88179186485565a4), [`0a3db24`](https://github.com/zitadel/nextgen/commit/0a3db245cd69e417992c9f6a88fe7de79380932a), [`4efcc3c`](https://github.com/zitadel/nextgen/commit/4efcc3cbde7084354b49175ed676bcb7f2312e3d)]:
+  - @zitadel/config@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

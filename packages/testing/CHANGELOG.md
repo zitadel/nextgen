@@ -1,5 +1,14 @@
 # @zitadel/testing
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [[`c54f478`](https://github.com/zitadel/nextgen/commit/c54f478d5461fc7788ad07acef745f64b7cbc8c8), [`49f2805`](https://github.com/zitadel/nextgen/commit/49f28051866f1bd09659ac91077d0fa687ad23da), [`94c8dae`](https://github.com/zitadel/nextgen/commit/94c8dae07baf4072540799942b6ccab278c8f3ed), [`df685c5`](https://github.com/zitadel/nextgen/commit/df685c59fc5b5bdb88987c313396021fcf6a2b21), [`fae3559`](https://github.com/zitadel/nextgen/commit/fae3559242eb57540b0bf31dc1fb1f8c181f5436), [`83fd848`](https://github.com/zitadel/nextgen/commit/83fd8483451df190c04d3846620878d5292e1245), [`0846062`](https://github.com/zitadel/nextgen/commit/0846062e7a930bab4861eaa8c5ca75bd22b30521), [`f54bf36`](https://github.com/zitadel/nextgen/commit/f54bf36850d5c521fa9c808d470dded5a35ea08d), [`765d0be`](https://github.com/zitadel/nextgen/commit/765d0be2258bac8f4209d1fb42f65560dfe5cf35), [`3317a4f`](https://github.com/zitadel/nextgen/commit/3317a4fe07da46df6504fbdcdd5771766c8f678d), [`d5c5fd4`](https://github.com/zitadel/nextgen/commit/d5c5fd477c3474a87fe6399ecaae0d1fb457c4fc), [`5d495eb`](https://github.com/zitadel/nextgen/commit/5d495eb78feb464cf8f88844bf40b64ac9d86cd7), [`577db54`](https://github.com/zitadel/nextgen/commit/577db54d7385b3ee6c31265b852a78c91753f815), [`fae3559`](https://github.com/zitadel/nextgen/commit/fae3559242eb57540b0bf31dc1fb1f8c181f5436), [`ee34c99`](https://github.com/zitadel/nextgen/commit/ee34c991de9621aa6e237ad91136ff1ce88c08ef), [`d9218f2`](https://github.com/zitadel/nextgen/commit/d9218f2d0ecd7ac7f79d4157a53e22d803864ca7), [`8963496`](https://github.com/zitadel/nextgen/commit/8963496998cc826c45d6f4100eca04f5c794ea2e), [`01ddde7`](https://github.com/zitadel/nextgen/commit/01ddde7448154bbbb596dd01c9d8402d32f18d12), [`df0ca02`](https://github.com/zitadel/nextgen/commit/df0ca02bde1e3566a1b194742592fc55e93b4317), [`0a2b045`](https://github.com/zitadel/nextgen/commit/0a2b045bf807f04e46183acbe248d3b7367a88a0), [`8338315`](https://github.com/zitadel/nextgen/commit/8338315944fd44ed6ec43e5f88179186485565a4), [`0a3db24`](https://github.com/zitadel/nextgen/commit/0a3db245cd69e417992c9f6a88fe7de79380932a), [`7ab6a51`](https://github.com/zitadel/nextgen/commit/7ab6a516e965a41b53e8c9bda45c82bc9330f3c9), [`4efcc3c`](https://github.com/zitadel/nextgen/commit/4efcc3cbde7084354b49175ed676bcb7f2312e3d), [`e47c2cc`](https://github.com/zitadel/nextgen/commit/e47c2cc117ff814875b9091d0ade1d53bd3b24be)]:
+  - @zitadel/api@0.12.0
+  - @zitadel/cli@0.12.0
+  - @zitadel/config@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes
