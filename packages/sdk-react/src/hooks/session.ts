@@ -8,7 +8,7 @@ import type { ZitadelSessionResult } from "./types.js";
  * {@link ZitadelSession} card is not enough. A route guard or loader is not a component: there,
  * await {@link sessionStore}`().settled()` in the browser. It binds the framework's reactivity to
  * {@link sessionStore}. The first component that uses it asks the server, with the same
- * `GET /sessions/me` read that the {@link ZitadelSession} card performs, and every component that
+ * `GET /projects/{project_id}/sessions/me` read that the {@link ZitadelSession} card performs, and every component that
  * is on the page shares that one read, so a header, a menu and a profile link cause one
  * request. The
  * project comes from `configureZitadel()`. The answer is kept for the rest of the page's life, so a

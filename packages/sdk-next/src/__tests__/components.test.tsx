@@ -99,7 +99,6 @@ describe("@zitadel/sdk-next/components", () => {
       "useMyPasskeys",
       "useMyPasswordState",
       "useMyProfile",
-      "useMyProjects",
       "useMySessionDetails",
       "useMySessions",
       "useMyTeams",
@@ -120,6 +119,5 @@ describe("@zitadel/sdk-next/components", () => {
     expect(entry.useMyPasswordState).toBe(ui.useMyPasswordState);
     expect(entry.useMyAccessTokens).toBe(ui.useMyAccessTokens);
     expect(entry.useMyTeams).toBe(ui.useMyTeams);
-    expect(entry.useMyProjects).toBe(ui.useMyProjects);
   });
 });

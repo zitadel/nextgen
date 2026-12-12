@@ -18,7 +18,6 @@
         "injectMyPasskeys",
         "injectMyPasswordState",
         "injectMyProfile",
-        "injectMyProjects",
         "injectMySessionDetails",
         "injectMySessions",
         "injectMyTeams",

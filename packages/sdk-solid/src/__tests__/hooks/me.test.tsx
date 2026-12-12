@@ -16,7 +16,6 @@ import {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "../../index";
 
 configureZitadel({ projectId: "solid-me", proxyPath: "/__nextgen" });
@@ -43,7 +42,6 @@ const HOOKS = {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 };
 
 function Profile() {

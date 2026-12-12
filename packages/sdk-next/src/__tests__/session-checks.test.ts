@@ -63,6 +63,6 @@ describe("session checks in the Next.js middleware", () => {
       isAuthenticated: true,
       session: { userId: "u1" },
     });
-    expect(calls).toEqual([`http://localhost:4000/api/v1/sessions/me?project_id=${PROJECT}`]);
+    expect(calls).toEqual([`http://localhost:4000/api/v1/projects/${PROJECT}/sessions/me`]);
   });
 });

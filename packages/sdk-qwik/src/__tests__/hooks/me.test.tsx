@@ -16,7 +16,6 @@ import {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "../../index";
 import { ProfileHarness } from "./profile-harness";
 
@@ -44,7 +43,6 @@ const HOOKS = {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 };
 
 type RenderPage = Awaited<ReturnType<typeof render>>;
