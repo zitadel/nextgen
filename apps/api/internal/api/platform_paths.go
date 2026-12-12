@@ -26,13 +26,24 @@ type platformRoute struct{ Platform, Project string }
 // platformProjectPath is the platform project's path that serves path, an
 // escaped request path under prefix (client.PathPrefix, or "" for the root
 // path alias), when path is one of the platform's paths that a project path
-// serves. The /platform paths written by hand (platformOwnPaths) are their
-// own, although a twin's template matches them: /platform/invitations/lookup
-// is not an invitation's id.
+// serves (see platformRouteRest).
 func platformProjectPath(path, prefix, platformProjectID string) (string, bool) {
 	if platformProjectID == "" {
 		return "", false
 	}
+	rest, ok := platformRouteRest(path, prefix)
+	if !ok {
+		return "", false
+	}
+	return prefix + "/projects/" + platformProjectID + rest, true
+}
+
+// platformRouteRest is what path, an escaped request path under prefix,
+// names below /platform when it is one of the platform's paths that a
+// project path serves. The /platform paths written by hand
+// (platformOwnPaths) are their own, and would win over a twin's template
+// that matched them.
+func platformRouteRest(path, prefix string) (string, bool) {
 	rest, ok := strings.CutPrefix(path, prefix)
 	if !ok || (rest != "/platform" && !strings.HasPrefix(rest, "/platform/")) {
 		return "", false
@@ -44,10 +55,9 @@ func platformProjectPath(path, prefix, platformProjectID string) (string, bool) 
 		}
 	}
 	for _, r := range platformRoutes {
-		if !httputil.TemplateMatches(r.Platform, segs) {
-			continue
+		if httputil.TemplateMatches(r.Platform, segs) {
+			return strings.TrimPrefix(rest, "/platform"), true
 		}
-		return prefix + "/projects/" + platformProjectID + strings.TrimPrefix(rest, "/platform"), true
 	}
 	return "", false
 }
@@ -104,6 +114,22 @@ func refusePlatformProjectPath(w http.ResponseWriter, r *http.Request, path, pre
 		message = "The platform is not a project path: use " + use + "."
 	}
 	notFound := domain.ErrRequestNotFound().WithMessage(message)
+	errlog.Log(r.Context(), notFound)
+	writeErrorResponse(r.Context(), w, errorResponse(notFound))
+	return true
+}
+
+// refuseWithoutPlatform answers one of the platform's paths that a project
+// path serves with req.not_found when the server has no platform project:
+// nothing serves it, and its generated operation must not run.
+func refuseWithoutPlatform(w http.ResponseWriter, r *http.Request, path, prefix, platformProjectID string) bool {
+	if platformProjectID != "" {
+		return false
+	}
+	if _, ok := platformRouteRest(path, prefix); !ok {
+		return false
+	}
+	notFound := domain.ErrRequestNotFound().WithMessage("This server has no platform project.")
 	errlog.Log(r.Context(), notFound)
 	writeErrorResponse(r.Context(), w, errorResponse(notFound))
 	return true

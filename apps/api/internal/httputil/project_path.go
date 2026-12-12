@@ -13,8 +13,10 @@ func ProjectOfPath(path, prefix string) (string, bool) {
 		return "", false
 	}
 	id, _, _ := strings.Cut(rest, "/")
-	// /projects/query lists projects: it names none.
-	if id == "" || id == "query" {
+	// /projects/query lists projects: it names none. Below it, "query" is
+	// an id like any other (a project that does not exist), so a path such
+	// as /projects/query/users/{id} is held to it and finds nothing.
+	if id == "" || rest == "query" {
 		return "", false
 	}
 	return id, true

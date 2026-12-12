@@ -37,13 +37,17 @@ Each operation that acts inside a project is served at
 `/api/v1/projects/{project_id}/…`: `GET /projects/{project_id}/users/{user_id}`,
 `POST /projects/{project_id}/sessions/query`,
 `POST /projects/{project_id}/flows`. The body and the query string no longer
-carry `project_id`, and the server reads none from them.
+carry `project_id`, and the server reads none from them. The one exception
+is `POST /platform/search`, which searches across projects and takes
+`project_id` as a filter on what it finds, not as the project it acts on.
 
-- A credential bound to one project (a project secret, a scoped token, a
-  preview secret) used on another project's path is refused with
-  `403 auth.project_mismatch` before anything is looked up.
+- A credential bound to one project (a project secret or a preview secret)
+  used on another project's path, the platform's included, is refused with
+  `403 auth.project_mismatch` before anything is looked up. A person's
+  credential is held to the path's project by the permission check.
 - Nothing stands in for a missing project. A path without one names no
-  operation.
+  operation, and `/projects/query/…` names a project called `query`, which
+  does not exist.
 
 ### 2. The platform has a tree of its own, generated
 
@@ -62,7 +66,10 @@ The twins are generated from the `both` operations by
 `x-zitadel-platform-of: <operationId>`, with `Platform` in the operation id
 (`queryPlatformUsers`). The server serves and authorizes a twin as its
 source operation on `proj_platform`; it is the same code. The spec gains
-98 twins; `/platform/admins` stays reserved for ADR 098.
+98 twins; `/platform/admins` stays reserved for ADR 098. All operations of
+one path share one availability, since the server finds a twin's project
+path by its path alone; the generator refuses a path that mixes them. A
+server with no platform project answers the twins `404`.
 
 A person's own account is `/platform/users/me/…`, beside the rest of the
 platform, not a tree of its own.
@@ -77,8 +84,8 @@ platform, not a tree of its own.
 - **MCP:** a project tool takes `project_id`. A person's call must name it;
   a project secret's own project stands in when left out. The platform's
   tools are listed only where the connection URL names the `platform` or
-  `platform_accounts` set, except the person's own (`getMyPlatformUser`),
-  which is always listed.
+  `platform_accounts` set. The person's own (`getMyPlatformUser`) is also
+  listed on a connection that names no sets, or all of them.
 - **CLI:** a command acts on the platform only when `--project proj_platform`
   (or a `platform …` command) names it. Acting as you without a project
   named, and outside a project's folder, is refused with a hint, instead of

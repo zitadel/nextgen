@@ -58,7 +58,8 @@ func servePathProject(w http.ResponseWriter, r *http.Request, prefix, platformPr
 	if normalized, ok := uri.NormalizeEscapedPath(path); ok {
 		path = normalized
 	}
-	if refusePlatformProjectPath(w, r, path, prefix, platformProjectID) {
+	if refusePlatformProjectPath(w, r, path, prefix, platformProjectID) ||
+		refuseWithoutPlatform(w, r, path, prefix, platformProjectID) {
 		return
 	}
 	if served, ok := platformProjectPath(path, prefix, platformProjectID); ok {

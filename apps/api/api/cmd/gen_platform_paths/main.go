@@ -144,7 +144,7 @@ func twin(src, dst string, account bool) (bool, error) {
 	}
 	root := doc.Content[0]
 	kept := root.Content[:0]
-	operations := 0
+	operations, projectOnly := 0, 0
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		k, op := root.Content[i], root.Content[i+1]
 		if op.Kind != yaml.MappingNode {
@@ -159,6 +159,7 @@ func twin(src, dst string, account bool) (bool, error) {
 		case a == nil:
 			return false, fmt.Errorf("%s: %s has no %s (both or project)", k.Value, id.Value, availability)
 		case a.Value == "project":
+			projectOnly++
 			continue
 		case a.Value != "both":
 			return false, fmt.Errorf("%s: %s: %s is %q on a project path, not both or project", k.Value, id.Value, availability, a.Value)
@@ -172,6 +173,12 @@ func twin(src, dst string, account bool) (bool, error) {
 	root.Content = kept
 	if operations == 0 {
 		return false, nil
+	}
+	// The server finds a platform path's project path by the path alone
+	// (platformProjectPath), whatever the method, so a path whose methods
+	// differ would serve its project-only ones on the platform too.
+	if projectOnly > 0 {
+		return false, fmt.Errorf("its operations are both and project at once: a path's operations share one %s", availability)
 	}
 	if err := rebase(root, filepath.Dir(src), filepath.Dir(dst)); err != nil {
 		return false, err
@@ -385,7 +392,7 @@ func writeRoutes(routes []Route, own []string) error {
 	b.WriteString("}\n\n")
 	b.WriteString("// platformOwnPaths are the /platform paths written by hand, which no\n")
 	b.WriteString("// project path serves: a request for one is never put on the platform\n")
-	b.WriteString("// project's path, although a twin's template matches it.\n")
+	b.WriteString("// project's path, even where a twin's template would match it.\n")
 	b.WriteString("var platformOwnPaths = []string{\n")
 	for _, p := range own {
 		fmt.Fprintf(&b, "\t%q,\n", p)

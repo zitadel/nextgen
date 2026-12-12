@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -287,6 +288,47 @@ func TestToolRequestsAreServedAsTheNetworksAre(t *testing.T) {
 		"/api/v1/projects/proj_platform/users/query proj_platform",
 		"/api/v1/projects/proj_acme/users/query proj_acme",
 	}, served)
+}
+
+// TestAPathBelowProjectsQueryNamesAProject: /projects/query lists projects
+// and names none, but a path below it names "query" as its project like any
+// other id, so the checks held to the path's project still run: a project
+// secret is refused there, and a lookup finds nothing in a project that does
+// not exist, instead of falling back to the credential's project.
+func TestAPathBelowProjectsQueryNamesAProject(t *testing.T) {
+	var served []string
+	handler := WithToolPathProjects(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		project, ok := PathProject(r.Context())
+		served = append(served, fmt.Sprintf("%s %s %t", r.URL.Path, project, ok))
+	}), "proj_platform")
+
+	for _, path := range []string{"/api/v1/projects/query", "/api/v1/projects/query/users/usr_1", "/api/v1/projects/query/users/query"} {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil))
+	}
+	assert.Equal(t, []string{
+		"/api/v1/projects/query  false",
+		"/api/v1/projects/query/users/usr_1 query true",
+		"/api/v1/projects/query/users/query query true",
+	}, served)
+}
+
+// TestPlatformPathsWithoutAPlatformProject: a server with no platform
+// project serves none of the platform's paths that a project path would,
+// rather than running their generated operations.
+func TestPlatformPathsWithoutAPlatformProject(t *testing.T) {
+	servers, err := NewServers(claimWindowHandler{got: new([]string)}, NewSecurityHandler(nil),
+		api.WithErrorHandler(OgenErrorHandler(0)), api.WithNotFound(OgenNotFound(nil)), api.WithMethodNotAllowed(OgenMethodNotAllowed))
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	identity := func(h http.Handler) http.Handler { return h }
+	MountAPI(mux, identity, identity, servers)
+
+	for _, path := range []string{"/api/v1/platform/users/query", "/platform/users/query"} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
+		assert.Equal(t, http.StatusNotFound, rec.Code, path)
+		assert.Contains(t, rec.Body.String(), "no platform project", path)
+	}
 }
 
 // TestTheGoClientIsTheProjectFamily: the public Go client

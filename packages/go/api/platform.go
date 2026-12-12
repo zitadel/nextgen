@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 
 	ht "github.com/ogen-go/ogen/http"
@@ -29,15 +30,20 @@ func PlatformClient(next ht.Client) ht.Client {
 type platformClient struct{ next ht.Client }
 
 func (c platformClient) Do(r *http.Request) (*http.Response, error) {
-	if path, ok := platformPath(r.URL.Path); ok {
+	if escaped, ok := platformPath(r.URL.EscapedPath()); ok {
 		r = r.Clone(r.Context())
-		r.URL.Path, r.URL.RawPath = path, ""
+		r.URL.Path, r.URL.RawPath = escaped, ""
+		if unescaped, err := url.PathUnescape(escaped); err == nil && unescaped != escaped {
+			r.URL.Path, r.URL.RawPath = unescaped, escaped
+		}
 	}
 	return c.next.Do(r)
 }
 
-// platformPath is path on the platform's own path, when it names the
-// platform project's.
+// platformPath is path, an escaped request path, on the platform's own path
+// when it names the platform project's. It reads the path as sent, so a
+// parameter's escaped slashes are no segments of it, and the first match is
+// the operation's own: the base URL comes before it.
 func platformPath(path string) (string, bool) {
 	project := PathPrefix + "/projects/" + PlatformProjectID
 	i := strings.Index(path, project)

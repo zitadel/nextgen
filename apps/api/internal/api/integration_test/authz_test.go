@@ -705,3 +705,48 @@ func assertAuthzStatus(t *testing.T, resp any, wantStatus int, wantCode string) 
 	assert.Equal(t, wantStatus, status, helpers.MustMarshal(t, resp))
 	assert.Equal(t, wantCode, code, helpers.MustMarshal(t, resp))
 }
+
+// TestAPathProjectStandsForEveryCall pins the path as the only source of a
+// call's project. /projects/query lists projects, but a path below it names
+// "query" as its project like any other id: a project secret is refused there
+// before any lookup, and a person finds nothing, instead of either falling back
+// to the project of their credential. And a customer's secret cannot reach
+// the platform through its /platform paths.
+func TestAPathProjectStandsForEveryCall(t *testing.T) {
+	t.Parallel()
+
+	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	customerUserID := harness.CreateUserWithTeam(t, customer.ID)
+	secret := harness.ProjectSecret(t, customer)
+
+	mismatch := func(t *testing.T, status int, body string) {
+		t.Helper()
+		assert.Equal(t, http.StatusForbidden, status, body)
+		assert.Equal(t, domain.ErrAuthProjectMismatch().Code, errorCode([]byte(body)), body)
+	}
+
+	t.Run("a secret below /projects/query", func(t *testing.T) {
+		t.Parallel()
+		status, body := bearerCall(t, secret, http.MethodGet, "/projects/query/users/"+customerUserID, "")
+		mismatch(t, status, body)
+		status, body = bearerCall(t, secret, http.MethodPost, "/projects/query/users/query", `{}`)
+		mismatch(t, status, body)
+	})
+
+	t.Run("a person below /projects/query", func(t *testing.T) {
+		t.Parallel()
+		userID := platformUser(t)
+		status, body := consoleCall(t, platformSessionCookie(t, userID), http.MethodGet, "/projects/query/users/"+userID, "")
+		assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
+		assert.NotContains(t, body, userID, "the person's own account is not found through a project named query")
+	})
+
+	t.Run("a customer's secret on the platform's paths", func(t *testing.T) {
+		t.Parallel()
+		status, body := bearerCall(t, secret, http.MethodPost, "/platform/users/query", `{}`)
+		mismatch(t, status, body)
+		status, body = bearerCall(t, secret, http.MethodGet, "/platform/teams/team_unknown", "")
+		mismatch(t, status, body)
+	})
+}

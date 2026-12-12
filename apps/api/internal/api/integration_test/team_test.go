@@ -105,7 +105,6 @@ func TestCreateTeam(t *testing.T) {
 			})
 		}
 
-
 		// The contract carries minLength/maxLength, so the generated client
 		// rejects these before a request is sent.
 		for _, tc := range []struct {

@@ -89,7 +89,7 @@ var platformRoutes = []platformRoute{
 
 // platformOwnPaths are the /platform paths written by hand, which no
 // project path serves: a request for one is never put on the platform
-// project's path, although a twin's template matches it.
+// project's path, even where a twin's template would match it.
 var platformOwnPaths = []string{
 	"/platform/invitations/accept",
 	"/platform/invitations/lookup",
