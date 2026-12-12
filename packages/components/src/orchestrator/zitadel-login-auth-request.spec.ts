@@ -159,7 +159,8 @@ describe("the request's handle", () => {
     await open("/login?auth_request=authreq_1&next=%2Fprojects");
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { project_id: "demo-project", purpose: "login", auth_request_id: "authreq_1" },
+      projectId: "demo-project",
+      body: { purpose: "login", auth_request_id: "authreq_1" },
     });
   });
 
@@ -167,7 +168,8 @@ describe("the request's handle", () => {
     await open("/login");
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { project_id: "demo-project", purpose: "login" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 });

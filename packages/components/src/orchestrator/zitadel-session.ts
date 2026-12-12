@@ -32,15 +32,15 @@ import "../atoms/index.js";
  * back out. The in-app avatar menu lives in the separate `<zitadel-logout>`.
  *
  * - Identity is fetched from the typed `getMySession` operation
- *   (`GET /sessions/me`), sent with credentials so the session cookie
+ *   (`GET /projects/{project_id}/sessions/me`), sent with credentials so the session cookie
  *   authenticates it. The card shows `name`, then `email`, then the
  *   always-present `user_id`. NOTE: the current server response includes only
  *   the `user_id`, so the card displays the raw id until the backend returns a
- *   human-readable `name`/`email` on `/sessions/me`. A failed or
+ *   human-readable `name`/`email` on `.../sessions/me`. A failed or
  *   unauthenticated request renders the card without an identity line rather
  *   than throwing.
  * - **Sign out** calls the typed `revokeMySession` operation
- *   (`DELETE /sessions/me`); the server clears the session cookie. On success
+ *   (`DELETE /projects/{project_id}/sessions/me`); the server clears the session cookie. On success
  *   the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the
  *   shared SPA contract) and optionally navigates to `post-sign-out-url`.
  *

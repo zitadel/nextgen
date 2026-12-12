@@ -16,7 +16,7 @@ import "../atoms/zl-icon.js";
  * sign out without touching the flow API.
  *
  * Reads the user's identity from the typed `getMySession` operation
- * (`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,
+ * (`GET /projects/{project_id}/sessions/me`, credentialed) — the same source as `<zitadel-session>`,
  * so both signed-in surfaces stay consistent and work against the real backend.
  * The avatar/preview show `name`, then `email`, then the always-present
  * `user_id`. NOTE: the current server response includes only the `user_id`, so
@@ -25,11 +25,11 @@ import "../atoms/zl-icon.js";
  *
  * It renders an avatar trigger with a dropdown that exposes a "Sign out"
  * action, and calls the typed `revokeMySession` operation in `@zitadel/api`
- * (`DELETE /sessions/me`). The server clears the session cookie via
+ * (`DELETE /projects/{project_id}/sessions/me`). The server clears the session cookie via
  * `Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`
  * and optionally navigates to `post-sign-out-url`.
  *
- * It renders only once `GET /sessions/me` names a user: while the request is
+ * It renders only once `GET /projects/{project_id}/sessions/me` names a user: while the request is
  * in flight, when there is no session or it cannot be read, and once signed
  * out without a `post-sign-out-url`, it renders nothing.
  *

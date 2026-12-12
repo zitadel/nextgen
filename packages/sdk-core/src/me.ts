@@ -17,33 +17,20 @@ import {
   listMyIdentityLinks,
   listMyPasskeys,
   listMyPersonalAccessTokens,
-  listMyProjects,
   listMySessions,
   listMyTeams,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
 import type {
   GetMyPasswordState200,
-  GetMyPasswordStateParams,
   GetMySession200,
-  GetMySessionParams,
   GetMyUser200,
-  GetMyUserParams,
   GetMyUserSchema200,
-  GetMyUserSchemaParams,
   ListMyConsents200,
-  ListMyConsentsParams,
   ListMyIdentityLinks200,
-  ListMyIdentityLinksParams,
   ListMyPasskeys200,
-  ListMyPasskeysParams,
   ListMyPersonalAccessTokens200,
-  ListMyPersonalAccessTokensParams,
-  ListMyProjects200,
-  ListMyProjectsParams,
   ListMySessions200,
-  ListMySessionsParams,
   ListMyTeams200,
-  ListMyTeamsParams,
 } from "@zitadel/api/generated/model";
 import { ZitadelClient } from "@zitadel/api/runtime/client";
 
@@ -53,7 +40,7 @@ import {
   type ZitadelAuthResult,
   type ZitadelServerConnection,
 } from "./middleware.js";
-import { projectScopedReads } from "./resources/self-reads.js";
+import { selfReadArguments, type ZitadelSelfReadOptions } from "./resources/self-reads.js";
 
 /**
  * The signed-in user's own data, read on the server with the session of the current request.
@@ -87,7 +74,7 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  profile(options?: GetMyUserParams): Promise<GetMyUser200>;
+  profile(options?: ZitadelSelfReadOptions["getMyUser"]): Promise<GetMyUser200>;
   /**
    * Reads the schema that describes the signed-in user's profile fields, the data of the browser
    * hook `useMyUserSchema`.
@@ -97,7 +84,7 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  userSchema(options?: GetMyUserSchemaParams): Promise<GetMyUserSchema200>;
+  userSchema(options?: ZitadelSelfReadOptions["getMyUserSchema"]): Promise<GetMyUserSchema200>;
   /**
    * Reads the details of the signed-in user's current session, the data of the browser hook
    * `useMySessionDetails`.
@@ -107,7 +94,7 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  sessionDetails(options?: GetMySessionParams): Promise<GetMySession200>;
+  sessionDetails(options?: ZitadelSelfReadOptions["getMySession"]): Promise<GetMySession200>;
   /**
    * Reads the signed-in user's sessions, the data of the browser hook `useMySessions`.
    *
@@ -116,7 +103,7 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  sessions(options?: ListMySessionsParams): Promise<ListMySessions200>;
+  sessions(options?: ZitadelSelfReadOptions["listMySessions"]): Promise<ListMySessions200>;
   /**
    * Reads the signed-in user's passkeys, the data of the browser hook `useMyPasskeys`.
    *
@@ -125,7 +112,7 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  passkeys(options?: ListMyPasskeysParams): Promise<ListMyPasskeys200>;
+  passkeys(options?: ZitadelSelfReadOptions["listMyPasskeys"]): Promise<ListMyPasskeys200>;
   /**
    * Reads the identity provider accounts linked to the signed-in user, the data of the browser hook
    * `useMyIdentityLinks`.
@@ -135,7 +122,9 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  identityLinks(options?: ListMyIdentityLinksParams): Promise<ListMyIdentityLinks200>;
+  identityLinks(
+    options?: ZitadelSelfReadOptions["listMyIdentityLinks"],
+  ): Promise<ListMyIdentityLinks200>;
   /**
    * Reads the consents the signed-in user has granted, the data of the browser hook
    * `useMyConsents`.
@@ -145,7 +134,7 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  consents(options?: ListMyConsentsParams): Promise<ListMyConsents200>;
+  consents(options?: ZitadelSelfReadOptions["listMyConsents"]): Promise<ListMyConsents200>;
   /**
    * Reads whether the signed-in user has a password, and its state, the data of the browser hook
    * `useMyPasswordState`.
@@ -155,7 +144,9 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  passwordState(options?: GetMyPasswordStateParams): Promise<GetMyPasswordState200>;
+  passwordState(
+    options?: ZitadelSelfReadOptions["getMyPasswordState"],
+  ): Promise<GetMyPasswordState200>;
   /**
    * Reads the signed-in user's personal access tokens, the data of the browser hook
    * `useMyAccessTokens`.
@@ -165,7 +156,9 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  accessTokens(options?: ListMyPersonalAccessTokensParams): Promise<ListMyPersonalAccessTokens200>;
+  accessTokens(
+    options?: ZitadelSelfReadOptions["listMyPersonalAccessTokens"],
+  ): Promise<ListMyPersonalAccessTokens200>;
   /**
    * Reads the teams the signed-in user belongs to, the data of the browser hook `useMyTeams`.
    *
@@ -174,26 +167,16 @@ export interface ZitadelMe {
    * @throws The API error when the backend refuses the read, and a network error when it cannot be
    *   reached.
    */
-  teams(options?: ListMyTeamsParams): Promise<ListMyTeams200>;
-  /**
-   * Reads the projects the signed-in user can reach, the data of the browser hook `useMyProjects`.
-   *
-   * @param options - The query parameters of the read, as `useMyProjects` takes them.
-   * @returns One page of projects.
-   * @throws The API error when the backend refuses the read, and a network error when it cannot be
-   *   reached.
-   */
-  projects(options?: ListMyProjectsParams): Promise<ListMyProjects200>;
+  teams(options?: ZitadelSelfReadOptions["listMyTeams"]): Promise<ListMyTeams200>;
 }
 
 /**
- * One generated self-scoped read: it takes the client, the query parameters and the request
- * options, and resolves with the answer.
+ * One generated self-scoped read: it takes the client, then the project and the query parameters
+ * where the read takes them, then the request options, and resolves with the answer.
  *
- * @typeParam P - The query parameters of the read.
  * @typeParam D - The answer of the read.
  */
-type SelfRead<P, D> = (client: ZitadelClient, params?: P, options?: RequestInit) => Promise<D>;
+type SelfRead<D> = (client: ZitadelClient, ...args: never[]) => Promise<D>;
 
 /**
  * Builds the signed-in user's server read for one request, or returns `null` when nobody is signed
@@ -258,9 +241,6 @@ export function createMe(
     teams(options) {
       return read("listMyTeams", listMyTeams, options);
     },
-    projects(options) {
-      return read("listMyProjects", listMyProjects, options);
-    },
   };
 }
 
@@ -268,10 +248,10 @@ export function createMe(
  * Returns the function that runs one self-scoped read with a session token.
  *
  * A JWT goes as the bearer token, and any other token as the server's session cookie, the
- * credential the backend takes for each. The project goes as `project_id` on every read whose
- * operation takes it, and a `project_id` in the options is sent as given. One the options leave
- * out, `undefined` or `null` takes the session's project, so a read never goes out without one, as
- * the browser stores do. The backend refuses a project that is not the session's.
+ * credential the backend takes for each. The project goes in the path of every read whose
+ * path names one, and a `project_id` in the options is used as given. One the options leave out,
+ * `undefined` or `null` takes the session's project, so a read never goes out without one, as the
+ * browser stores do. The backend refuses a project that is not the session's.
  *
  * @param token - The verified session token of the request.
  * @param url - The full URL of the Zitadel backend.
@@ -283,7 +263,7 @@ function selfReader(
   token: string,
   url: string,
   projectId: string,
-): <P, D>(operation: string, call: SelfRead<P, D>, params: P | undefined) => Promise<D> {
+): <D>(operation: string, call: SelfRead<D>, options: object | undefined) => Promise<D> {
   const bearer = isJwtShaped(token);
   const client = bearer
     ? new ZitadelClient({ baseUrl: url, token })
@@ -291,16 +271,13 @@ function selfReader(
   const init: RequestInit = bearer
     ? {}
     : { headers: { cookie: `${SERVER_SESSION_COOKIE}=${token}` } };
-  return function read<P, D>(
+  return function read<D>(
     operation: string,
-    call: SelfRead<P, D>,
-    params: P | undefined,
+    call: SelfRead<D>,
+    options: object | undefined,
   ): Promise<D> {
-    if (!projectScopedReads.has(operation)) {
-      return call(client, params, init);
-    }
-    const given = params as Readonly<Record<string, unknown>> | undefined;
-    const withProject = { ...given, project_id: given?.project_id ?? projectId };
-    return call(client, withProject as P, init);
+    const given = options as Readonly<Record<string, unknown>> | undefined;
+    const run = call as (client: ZitadelClient, ...args: unknown[]) => Promise<D>;
+    return run(client, ...selfReadArguments(operation, given, projectId), init);
   };
 }

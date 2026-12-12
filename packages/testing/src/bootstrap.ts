@@ -63,31 +63,24 @@ export async function bootstrapProject(
     preset: options.preset,
     useCase: options.useCase,
   });
-  const schema = await client.publishSchema(schemaBody, { project_id: project.id });
+  const schema = await client.publishSchema(project.id, schemaBody);
 
   const flowBody = getDefaultLoginFlow({
     preset: options.preset,
     useCase: options.useCase,
   });
-  const flow = await client.publishFlowDefinition({
-    project_id: project.id,
+  const flow = await client.publishFlowDefinition(project.id, {
     schema_uri: DEFAULT_FLOW_SCHEMA_URI,
     flow_definition: flowBody,
   });
 
-  const release = await client.createRelease(
-    {
-      pointers: [
-        { kind: "schema", revision_id: schema.id },
-        { kind: "flow_definition", revision_id: flow.id },
-      ],
-    },
-    { project_id: project.id },
-  );
-  await client.createDeployment(
-    { release_id: release.id, targets: "primary" },
-    { project_id: project.id },
-  );
+  const release = await client.createRelease(project.id, {
+    pointers: [
+      { kind: "schema", revision_id: schema.id },
+      { kind: "flow_definition", revision_id: flow.id },
+    ],
+  });
+  await client.createDeployment(project.id, { release_id: release.id, targets: "primary" });
 
   return {
     projectId: project.id,

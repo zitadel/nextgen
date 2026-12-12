@@ -130,10 +130,6 @@ export interface ZitadelResourceSnapshots {
    * The teams the signed-in user belongs to.
    */
   myTeams: SelfSnapshot<typeof selfStores.listMyTeams>;
-  /**
-   * The projects the signed-in user can reach.
-   */
-  myProjects: SelfSnapshot<typeof selfStores.listMyProjects>;
 }
 
 /**
@@ -205,10 +201,6 @@ export interface ZitadelResourceOptions {
    * The options of the read of the teams the signed-in user belongs to.
    */
   myTeams: SelfOptions<typeof selfStores.listMyTeams>;
-  /**
-   * The options of the read of the projects the signed-in user can reach.
-   */
-  myProjects: SelfOptions<typeof selfStores.listMyProjects>;
 }
 
 /**
@@ -239,7 +231,6 @@ const STORES: {
   myPasswordState: selfStores.getMyPasswordState,
   myAccessTokens: selfStores.listMyPersonalAccessTokens,
   myTeams: selfStores.listMyTeams,
-  myProjects: selfStores.listMyProjects,
 };
 
 /**

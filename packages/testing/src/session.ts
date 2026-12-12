@@ -105,18 +105,17 @@ export async function mintSession(
   const jar = new FlowCookieJar();
   const origin = options.origin;
 
-  let response = await flowFetch(handle, jar, origin, "/flows", {
-    project_id: context.projectId,
+  const flows = `/projects/${encodeURIComponent(context.projectId)}/flows`;
+  let response = await flowFetch(handle, jar, origin, flows, {
     purpose: "login",
     ...(options.flowDefinitionName ? { flow_definition_name: options.flowDefinitionName } : {}),
   });
 
   for (let hop = 0; hop < MAX_FLOW_STEPS; hop += 1) {
     if (response.handoff_token) {
-      const exchanged = await client.exchangeHandoff(
-        { handoff_token: response.handoff_token },
-        { project_id: context.projectId },
-      );
+      const exchanged = await client.exchangeHandoff(context.projectId, {
+        handoff_token: response.handoff_token,
+      });
       return {
         user,
         sessionToken: exchanged.session_token,
@@ -135,7 +134,7 @@ export async function mintSession(
       handle,
       jar,
       origin,
-      `/flows/${encodeURIComponent(response.id)}/submit`,
+      `${flows}/${encodeURIComponent(response.id)}/submit`,
       {
         session_token: response.session_token,
         action: "submit",
