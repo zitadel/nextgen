@@ -120,7 +120,99 @@
           ]
         }
       ]
+    },
+    "edge-poc-eu": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/edge-poc-cell/main.go",
+      "installCommand": "true",
+      "buildCommand": "mkdir -p \"$(dirname \"$VERCEL_OUTPUT_FILE\")\" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o \"$VERCEL_OUTPUT_FILE\" ./cmd/edge-poc-cell",
+      "functions": {
+        "cmd/edge-poc-cell/main.go": {
+          "regions": ["fra1"]
+        }
+      },
+      "routes": [
+        {
+          "src": "/edge-poc-cell/[^/]+/(.*)",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/__cell/$1"
+            }
+          ]
+        },
+        {
+          "src": "/edge-poc-static/(.*)",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/__static/$1"
+            }
+          ]
+        },
+        {
+          "src": "/edge-poc-origin/(.*)",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/__origin/$1"
+            }
+          ]
+        }
+      ]
+    },
+    "edge-poc-us": {
+      "root": "apps/api",
+      "framework": "go",
+      "entrypoint": "cmd/edge-poc-cell/main.go",
+      "installCommand": "true",
+      "buildCommand": "mkdir -p \"$(dirname \"$VERCEL_OUTPUT_FILE\")\" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -o \"$VERCEL_OUTPUT_FILE\" ./cmd/edge-poc-cell",
+      "functions": {
+        "cmd/edge-poc-cell/main.go": {
+          "regions": ["iad1"]
+        }
+      },
+      "routes": [
+        {
+          "src": "/edge-poc-cell/[^/]+/(.*)",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/__cell/$1"
+            }
+          ]
+        },
+        {
+          "src": "/edge-poc-static/(.*)",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/__static/$1"
+            }
+          ]
+        },
+        {
+          "src": "/edge-poc-origin/(.*)",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/__origin/$1"
+            }
+          ]
+        }
+      ]
     }
+  },
+  "proxy": {
+    "entrypoint": "apps/cloud/edge/proxy.js",
+    "matcher": ["/edge-poc/:path*", "/edge-poc-cell/:path*"]
   },
   "headers": [
     {
@@ -178,6 +270,36 @@
       ],
       "destination": {
         "service": "go-import"
+      }
+    },
+    {
+      "source": "/edge-poc-cell/eu1/(.*)",
+      "destination": {
+        "service": "edge-poc-eu"
+      }
+    },
+    {
+      "source": "/edge-poc-cell/us1/(.*)",
+      "destination": {
+        "service": "edge-poc-us"
+      }
+    },
+    {
+      "source": "/edge-poc-origin/(.*)",
+      "destination": {
+        "service": "edge-poc-eu"
+      }
+    },
+    {
+      "source": "/edge-poc-static/api/v1/projects/(proj_[0-9A-Z]{7}EU1[0-9A-Z]{16})(/.*)?",
+      "destination": {
+        "service": "edge-poc-eu"
+      }
+    },
+    {
+      "source": "/edge-poc-static/api/v1/projects/(proj_[0-9A-Z]{7}US1[0-9A-Z]{16})(/.*)?",
+      "destination": {
+        "service": "edge-poc-us"
       }
     },
     {
