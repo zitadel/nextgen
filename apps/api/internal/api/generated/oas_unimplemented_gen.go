@@ -781,6 +781,9 @@ func (UnimplementedHandler) CreatePlatformSession(ctx context.Context, req *Crea
 // A team groups users inside a project and can represent a customer. A taken name is refused with
 // `409 team.already_exists`: choose another name. The new team has no members yet.
 //
+// On the platform project, a person signed in to it creates a team without a role there. They join it
+// as its first member, and manage it as one.
+//
 // The platform's own `createTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
 //
@@ -794,7 +797,8 @@ func (UnimplementedHandler) CreatePlatformTeam(ctx context.Context, req *CreateT
 // Adds an existing user of the team's project to the team as an active member.
 //
 // The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-// that holds a role assignment, gets that team's role.
+// that holds a role assignment, gets that team's role. On the platform project, an active member of
+// the team adds members too.
 //
 // The request is idempotent. Adding a user who is already an active member answers `201` with the
 // membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -1046,6 +1050,9 @@ func (UnimplementedHandler) CreateSession(ctx context.Context, req *CreateSessio
 // A team groups users inside a project and can represent a customer. A taken name is refused with
 // `409 team.already_exists`: choose another name. The new team has no members yet.
 //
+// On the platform project, a person signed in to it creates a team without a role there. They join it
+// as its first member, and manage it as one.
+//
 // POST /projects/{project_id}/teams
 func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamRequest, params CreateTeamParams) (r CreateTeamRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -1056,7 +1063,8 @@ func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamReque
 // Adds an existing user of the team's project to the team as an active member.
 //
 // The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-// that holds a role assignment, gets that team's role.
+// that holds a role assignment, gets that team's role. On the platform project, an active member of
+// the team adds members too.
 //
 // The request is idempotent. Adding a user who is already an active member answers `201` with the
 // membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -1150,7 +1158,8 @@ func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, r
 // whose deactivation would deactivate the last active member of a team that owns a project is refused
 // with `409 proj.last_owner`, which names those projects: add another member to that team first. On
 // the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
+// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). Any other
+// team of the platform project is also deactivated by one of its active members.
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -1183,7 +1192,8 @@ func (UnimplementedHandler) DeactivatePlatformTeam(ctx context.Context, params D
 // whose deactivation would deactivate the last active member of a team that owns a project is refused
 // with `409 proj.last_owner`, which names those projects: add another member to that team first. On
 // the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
+// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). Any other
+// team of the platform project is also deactivated by one of its active members.
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -1201,8 +1211,9 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 //
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
-// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
-// but they no longer carry the team's roles.
+// The caller needs the `admin` role on the team's project; on the platform project, an active member
+// of the team removes members too. The user keeps their sessions and tokens, but they no longer carry
+// the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 // `204` and changes nothing. A change sends a `team.membership.updated` event, and a
@@ -1297,8 +1308,9 @@ func (UnimplementedHandler) DeleteRoleAssignment(ctx context.Context, params Del
 //
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
-// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
-// but they no longer carry the team's roles.
+// The caller needs the `admin` role on the team's project; on the platform project, an active member
+// of the team removes members too. The user keeps their sessions and tokens, but they no longer carry
+// the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 // `204` and changes nothing. A change sends a `team.membership.updated` event, and a
@@ -2200,7 +2212,8 @@ func (UnimplementedHandler) GetPlatformSession(ctx context.Context, params GetPl
 //
 // Returns a team, a group of users inside a project, by ID.
 //
-// A deactivated team is still returned, with status `deactivated`.
+// A deactivated team is still returned, with status `deactivated`. On the platform project, an active
+// member of the team reads it without a role.
 //
 // The platform's own `getTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -2440,7 +2453,8 @@ func (UnimplementedHandler) GetSession(ctx context.Context, params GetSessionPar
 //
 // Returns a team, a group of users inside a project, by ID.
 //
-// A deactivated team is still returned, with status `deactivated`.
+// A deactivated team is still returned, with status `deactivated`. On the platform project, an active
+// member of the team reads it without a role.
 //
 // GET /projects/{project_id}/teams/{team_id}
 func (UnimplementedHandler) GetTeam(ctx context.Context, params GetTeamParams) (r GetTeamRes, _ error) {
@@ -4875,7 +4889,8 @@ func (UnimplementedHandler) UpdatePlatform(ctx context.Context, req *PatchProjec
 // Renames an active team.
 //
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
-// within the project, and a taken name answers `409`: choose another name.
+// within the project, and a taken name answers `409`: choose another name. On the platform project, an
+// active member of the team renames it without a role.
 //
 // The platform's own `updateTeam`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -4944,7 +4959,8 @@ func (UnimplementedHandler) UpdateProject(ctx context.Context, req *PatchProject
 // Renames an active team.
 //
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
-// within the project, and a taken name answers `409`: choose another name.
+// within the project, and a taken name answers `409`: choose another name. On the platform project, an
+// active member of the team renames it without a role.
 //
 // PATCH /projects/{project_id}/teams/{team_id}
 func (UnimplementedHandler) UpdateTeam(ctx context.Context, req *UpdateTeamRequest, params UpdateTeamParams) (r UpdateTeamRes, _ error) {

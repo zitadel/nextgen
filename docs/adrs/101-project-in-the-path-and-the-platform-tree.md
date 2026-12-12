@@ -123,5 +123,9 @@ move in the same release.
 
 - The end-user paths (`flows`, `auth_attempts`, `sessions`) get no alias
   either: an old path answers `404` like every other (§4).
-- A customer may create teams in the platform project. The rules for who
-  creates one and who manages its members are a follow-up change.
+- A customer may create teams in the platform project. A person signed in
+  to the platform creates one without a role there and joins it as its
+  first member; the team's active members manage it: they read, rename and
+  deactivate it and add and remove its members. A project that assigns the
+  team a role trusts its members with that role, as a team that owns a
+  project already does.

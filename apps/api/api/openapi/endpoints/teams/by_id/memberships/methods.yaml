@@ -8,6 +8,7 @@ post:
 
     The caller needs the `admin` role on the team's project: a member of a team
     that owns a project, or that holds a role assignment, gets that team's role.
+    On the platform project, an active member of the team adds members too.
 
     The request is idempotent. Adding a user who is already an active member
     answers `201` with the membership and changes nothing. Adding a user who

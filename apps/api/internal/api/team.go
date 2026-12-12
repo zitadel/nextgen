@@ -11,13 +11,23 @@ import (
 )
 
 func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, params api.CreateTeamParams) (r api.CreateTeamRes, _ error) {
-	if err := h.requireProjectAccess(ctx, string(params.ProjectID), teamAccess, opWrite); err != nil {
-		return nil, err
-	}
-	team, err := h.teamService.Create(ctx, service.CreateTeamInput{
+	input := service.CreateTeamInput{
 		ProjectID: string(params.ProjectID),
 		Name:      req.Name,
-	})
+	}
+	if err := h.requireProjectAccess(ctx, input.ProjectID, teamAccess, opWrite); err != nil {
+		// A person signed in to the platform creates a team of it without a
+		// role there, and joins it as its first member (platform_team.go).
+		// Without a foothold in the platform project yet, the refusal reads
+		// as the project's miss; the platform project exists either way.
+		person, ok := h.platformPerson(ctx, input.ProjectID)
+		refused := errors.Is(err, teamAccess.denied()) || errors.Is(err, domain.ErrTeamProjectNotFound())
+		if !ok || !refused {
+			return nil, err
+		}
+		input.FirstMember = person
+	}
+	team, err := h.teamService.Create(ctx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +37,9 @@ func (h *Handler) CreateTeam(ctx context.Context, req *api.CreateTeamRequest, pa
 func (h *Handler) GetTeam(ctx context.Context, params api.GetTeamParams) (api.GetTeamRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opRead)
 	if err != nil {
-		return nil, err
+		if projectID, err = h.orPlatformTeamMember(ctx, string(params.TeamID), err); err != nil {
+			return nil, err
+		}
 	}
 	team, err := h.teamService.Get(ctx, projectID, string(params.TeamID))
 	if err != nil {
@@ -39,7 +51,9 @@ func (h *Handler) GetTeam(ctx context.Context, params api.GetTeamParams) (api.Ge
 func (h *Handler) UpdateTeam(ctx context.Context, req *api.UpdateTeamRequest, params api.UpdateTeamParams) (api.UpdateTeamRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opWrite)
 	if err != nil {
-		return nil, err
+		if projectID, err = h.orPlatformTeamMember(ctx, string(params.TeamID), err); err != nil {
+			return nil, err
+		}
 	}
 	input := service.UpdateTeamInput{
 		ProjectID: projectID,
@@ -61,7 +75,9 @@ func (h *Handler) DeactivateTeam(ctx context.Context, params api.DeactivateTeamP
 		if errors.Is(err, errResourceGone) {
 			return &api.DeactivateTeamNoContent{}, nil
 		}
-		return nil, err
+		if projectID, err = h.orPlatformTeamMember(ctx, string(params.TeamID), err); err != nil {
+			return nil, err
+		}
 	}
 	// Deactivating a team ends what its members hold through it (ADR 094 §7).
 	if err := h.requireTeamDeactivation(ctx, projectID, string(params.TeamID)); err != nil {

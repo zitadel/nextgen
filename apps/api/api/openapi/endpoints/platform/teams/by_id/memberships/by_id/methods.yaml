@@ -6,7 +6,8 @@ delete:
   description: |
     Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 
-    The caller needs the `admin` role on the team's project. The user keeps
+    The caller needs the `admin` role on the team's project; on the platform
+    project, an active member of the team removes members too. The user keeps
     their sessions and tokens, but they no longer carry the team's roles.
 
     The request is idempotent. Removing a user who is not a member, or who was

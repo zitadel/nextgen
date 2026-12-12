@@ -11,6 +11,9 @@ post:
     name is refused with `409 team.already_exists`: choose another name. The
     new team has no members yet.
 
+    On the platform project, a person signed in to it creates a team without
+    a role there. They join it as its first member, and manage it as one.
+
     The platform's own `createTeam`: the same operation for the platform project, whose users
     are the people who sign in to the console and manage projects.
   tags:

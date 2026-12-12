@@ -191,7 +191,8 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 
 // TestTeamReadsSessionWithoutAccess pins the other half: accepting the cookie
 // is not authorizing it. Being signed in is not a grant, so a user whose only
-// fact is a personal team reads nothing -- including that team.
+// fact is a personal team lists nothing and reads no other team; the team they
+// are a member of is theirs to read.
 func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 	t.Parallel()
 
@@ -217,17 +218,14 @@ func TestTeamReadsSessionWithoutAccess(t *testing.T) {
 			"a signed-in user with no grant must not see any team, including its own")
 	})
 
-	// The foothold decides the shape. This caller is a member of a team in the
-	// console project, so the gate answers Forbidden, not the not-found branch
-	// the foreign project takes below: 403 team.permission_denied. Pinned by
-	// status and code, because "not a TeamResponse" is also true of a 500.
-	// getTeam declares no 403 in its spec, so it arrives as its default error.
-	t.Run("cannot read its own team without a grant", func(t *testing.T) {
+	// A member of a team of the platform project reads it without a grant
+	// (ADR 101, decided after review): the team is theirs to manage.
+	t.Run("reads its own team as its member", func(t *testing.T) {
 		resp, err := session.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(console.ID), TeamID: api.TeamID(strangerTeamID)})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetTeamForbidden{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.GetTeamForbidden)
-		assert.True(t, denied.IsTeamPermissionDenied(), helpers.MustMarshal(t, resp))
+		team, ok := resp.(*api.TeamResponse)
+		require.True(t, ok, helpers.MustMarshal(t, resp))
+		assert.Equal(t, strangerTeamID, team.ID)
 	})
 
 	t.Run("cannot read a team in a project it has no foothold in", func(t *testing.T) {

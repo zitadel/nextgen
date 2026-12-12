@@ -9,6 +9,9 @@ post:
     A team groups users inside a project and can represent a customer. A taken
     name is refused with `409 team.already_exists`: choose another name. The
     new team has no members yet.
+
+    On the platform project, a person signed in to it creates a team without
+    a role there. They join it as its first member, and manage it as one.
   tags:
     - Teams
   security:

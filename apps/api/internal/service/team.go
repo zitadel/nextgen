@@ -33,6 +33,10 @@ func NewTeamService(v2Pool *DB) *TeamService {
 type CreateTeamInput struct {
 	ProjectID string
 	Name      string
+	// FirstMember, when set, joins the team in the transaction that creates
+	// it: a person who creates a team of the platform project manages it as
+	// its member, so a team without one would be nobody's.
+	FirstMember string
 }
 
 func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *domain.Team, err error) {
@@ -48,13 +52,40 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 		if err := tx.Statements().CreateTeam(ctx, model); err != nil {
 			return err
 		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamCreated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  model.ProjectID,
 			EntityType: "team",
 			EntityID:   model.ID,
 			Payload:    domain.TeamPayload{Name: model.Name},
+		}); err != nil {
+			return err
+		}
+		if input.FirstMember == "" {
+			return nil
+		}
+		// CreateTeamMembership maintains the authz membership edge itself.
+		if err := tx.Statements().CreateTeamMembership(ctx, &domain.TeamMembership{
+			ProjectID: model.ProjectID,
+			TeamID:    model.ID,
+			UserID:    input.FirstMember,
+			Status:    domain.MembershipStatusActive,
+		}); err != nil {
+			return err
+		}
+		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			Type:       domain.EventTypeTeamMembershipUpdated,
+			Category:   domain.EventCategoryAdmin,
+			ProjectID:  model.ProjectID,
+			EntityType: "team",
+			EntityID:   model.ID,
+			UserID:     input.FirstMember,
+			Payload: domain.TeamMembershipUpdatedPayload{
+				UserID: input.FirstMember,
+				TeamID: model.ID,
+				Status: domain.MembershipStatusActive.String(),
+			},
 		})
 	})
 	if err != nil {
