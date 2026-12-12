@@ -23,7 +23,7 @@ describe("FlowService.list", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", name: "default-login" }]);
+    ).toEqual([{ name: "default-login" }]);
     expect(flows).toEqual([{ id: "flowdef_1" }]);
   });
 
@@ -89,7 +89,7 @@ describe("FlowService.get", () => {
       listed.map(({ url }) => {
         return Object.fromEntries(url.searchParams);
       }),
-    ).toEqual([{ project_id: "proj_1", name: "default-login", limit: "1" }]);
+    ).toEqual([{ name: "default-login", limit: "1" }]);
   });
 
   it("refuses a name that matches no flow, saying how to see what the project has", async ({
@@ -126,6 +126,6 @@ describe("FlowService.create", () => {
       published.map(({ body }) => {
         return body;
       }),
-    ).toEqual([{ flow_definition: flowDefinition, project_id: "proj_1" }]);
+    ).toEqual([{ flow_definition: flowDefinition }]);
   });
 });

@@ -99,7 +99,7 @@ async function createdRelease(
   revision: string,
 ): Promise<string> {
   const created = Created.parse(
-    await callPlatform(`/releases?project_id=${project.id}`, project.secret, {
+    await callPlatform(`/projects/${project.id}/releases`, project.secret, {
       pointers: [{ kind: "schema", revision_id: revision }],
     }),
   );
@@ -121,7 +121,7 @@ async function createdDeployment(
   body: object,
 ): Promise<string> {
   const created = Created.parse(
-    await callPlatform(`/deployments?project_id=${project.id}`, project.secret, {
+    await callPlatform(`/projects/${project.id}/deployments`, project.secret, {
       release_id: releaseId,
       ...body,
     }),
@@ -245,7 +245,7 @@ export async function aTeamWithOneMember(
     await callPlatform("/projects", "", { name: prefix }),
   );
   const schema = Created.parse(
-    await callPlatform(`/schemas?project_id=${id}`, secret, {
+    await callPlatform(`/projects/${id}/schemas`, secret, {
       kind: "user-schema",
       metaSchema: "https://zitadel.com/schemas/v1/user-schema.json",
       objectType: prefix,
@@ -253,11 +253,11 @@ export async function aTeamWithOneMember(
     }),
   );
   const [user, team] = await Promise.all([
-    callPlatform(`/users?project_id=${id}`, secret, {
+    callPlatform(`/projects/${id}/users`, secret, {
       schema: schema.id,
       attributes: options.identified === false ? {} : { email: MEMBER_IDENTIFIER },
     }),
-    callPlatform(`/teams?project_id=${id}`, secret, { name: TEAM_NAME }),
+    callPlatform(`/projects/${id}/teams`, secret, { name: TEAM_NAME }),
   ]);
   const userId = Created.parse(user).id;
   const teamId = Created.parse(team).id;
@@ -275,7 +275,7 @@ export async function aTeamWithOneMember(
  * `primary` only behind the cursor, so a read of the first page alone misses it.
  */
 export function liveAcrossTwoPages(primary: { id: string; release_id: string }) {
-  return http.get(`${PLATFORM_URL}/api/v1/deployments`, ({ request }) => {
+  return http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/deployments`, ({ request }) => {
     const query = new URL(request.url).searchParams;
     if (query.get("live") !== "true") {
       return undefined;

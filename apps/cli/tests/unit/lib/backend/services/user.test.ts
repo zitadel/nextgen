@@ -22,7 +22,7 @@ describe("UserService.get", () => {
   it("finds a user by their identifier, ignoring case", async ({ server, client }) => {
     answering(server, "queryUsers", { users: [ADA] });
 
-    await expect(new UserService(client).get("Ada@Example.com")).resolves.toEqual(ADA);
+    await expect(new UserService(client, "proj_1").get("Ada@Example.com")).resolves.toEqual(ADA);
   });
 
   it.for([
@@ -35,7 +35,7 @@ describe("UserService.get", () => {
         users: [{ id: "user_1", identifier: testCase.identifier }],
       });
 
-      await expect(new UserService(client).get(testCase.reference)).resolves.toEqual({
+      await expect(new UserService(client, "proj_1").get(testCase.reference)).resolves.toEqual({
         id: "user_1",
         identifier: testCase.identifier,
       });
@@ -45,7 +45,7 @@ describe("UserService.get", () => {
   it("asks for the first two users whose identifier starts with it", async ({ server, client }) => {
     const queried = answering(server, "queryUsers", { users: [ADA] });
 
-    await new UserService(client).get("ada@example.com");
+    await new UserService(client, "proj_1").get("ada@example.com");
 
     expect(queried.map(({ body }) => body)).toEqual([
       {
@@ -62,7 +62,7 @@ describe("UserService.get", () => {
     answering(server, "getUser", refusal(404, "user.not_found"));
     answering(server, "queryUsers", { users: [{ id: "user_1", identifier: "user_alice" }] });
 
-    await expect(new UserService(client).get("user_alice")).resolves.toEqual({
+    await expect(new UserService(client, "proj_1").get("user_alice")).resolves.toEqual({
       id: "user_1",
       identifier: "user_alice",
     });
@@ -71,7 +71,7 @@ describe("UserService.get", () => {
   it("reads a reference spelled as a user id as one", async ({ server, client }) => {
     answering(server, "getUser", ADA);
 
-    await expect(new UserService(client).get("user_1")).resolves.toEqual(ADA);
+    await expect(new UserService(client, "proj_1").get("user_1")).resolves.toEqual(ADA);
   });
 
   it("fails as the server failed when reading an id fails otherwise", async ({
@@ -81,7 +81,7 @@ describe("UserService.get", () => {
     answering(server, "getUser", refusal(403, "user.permission_denied"));
 
     const error = await rejectionOf(() => {
-      return new UserService(client).get("user_1");
+      return new UserService(client, "proj_1").get("user_1");
     });
 
     expect(error).toBeInstanceOf(ForbiddenError);
@@ -106,7 +106,7 @@ describe("UserService.get", () => {
       });
 
       const error = await rejectionOf(() => {
-        return new UserService(client).get(testCase.reference);
+        return new UserService(client, "proj_1").get(testCase.reference);
       });
 
       expect(error).toBeInstanceOf(NotFoundError);
@@ -127,7 +127,7 @@ describe("UserService.get", () => {
       });
 
       const error = await rejectionOf(() => {
-        return new UserService(client).get("ada@example.com");
+        return new UserService(client, "proj_1").get("ada@example.com");
       });
 
       expect(error).toBeInstanceOf(ConflictError);
@@ -143,7 +143,7 @@ describe("UserService.get", () => {
         users: [ADA, { id: "user_2", identifier: "ada@example.com.au" }],
       });
 
-      await expect(new UserService(client).get("ada@example.com")).resolves.toEqual(ADA);
+      await expect(new UserService(client, "proj_1").get("ada@example.com")).resolves.toEqual(ADA);
     });
   });
 
@@ -158,7 +158,7 @@ describe("UserService.get", () => {
       });
 
       const error = await rejectionOf(() => {
-        return new UserService(client).get(reference);
+        return new UserService(client, "proj_1").get(reference);
       });
 
       expect(error).toBeInstanceOf(InvalidError);
@@ -173,7 +173,7 @@ describe("UserService.get", () => {
       const reference = `user_${"a".repeat(256)}`;
       answering(server, "getUser", { id: reference });
 
-      await expect(new UserService(client).get(reference)).resolves.toEqual({ id: reference });
+      await expect(new UserService(client, "proj_1").get(reference)).resolves.toEqual({ id: reference });
     });
   });
 });

@@ -3,7 +3,7 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 
 import { PublishedConfiguration } from "@/lib/publish/configuration";
-import { answering, answeringPages } from "@tests/helpers/api-answers";
+import { answering, answeringPages, projectOf } from "@tests/helpers/api-answers";
 import { aDeployment, PROJECT_ID } from "@tests/helpers/records";
 
 describe("PublishedConfiguration.fetchLiveReleaseId", () => {
@@ -62,7 +62,7 @@ describe("PublishedConfiguration.fetchRelease", () => {
 
     expect(
       read.map(({ params, url }) => {
-        return [params.release_id, url.searchParams.get("project_id")];
+        return [params.release_id, projectOf(url)];
       }),
     ).toEqual([["rel_1", PROJECT_ID]]);
   });

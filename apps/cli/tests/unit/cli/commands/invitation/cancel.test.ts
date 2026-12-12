@@ -62,10 +62,10 @@ const cancelled: string[] = [];
 function listing(server: SetupServer, invitations: readonly ReturnType<typeof pending>[]): void {
   cancelled.length = 0;
   server.use(
-    http.get(`${SERVER}/api/v1/invitations`, () => {
+    http.get(`${SERVER}/api/v1/projects/:projectId/invitations`, () => {
       return HttpResponse.json({ invitations });
     }),
-    http.delete(`${SERVER}/api/v1/invitations/:id`, ({ params }) => {
+    http.delete(`${SERVER}/api/v1/projects/:projectId/invitations/:id`, ({ params }) => {
       cancelled.push(String(params.id));
       return new HttpResponse(null, { status: 204 });
     }),
@@ -137,10 +137,10 @@ describe("invitation cancel, run by a person without an id", () => {
 function serving(server: SetupServer, invitation: ReturnType<typeof pending>, status = 204): void {
   cancelled.length = 0;
   server.use(
-    http.get(`${SERVER}/api/v1/invitations/:id`, () => {
+    http.get(`${SERVER}/api/v1/projects/:projectId/invitations/:id`, () => {
       return HttpResponse.json(invitation);
     }),
-    http.delete(`${SERVER}/api/v1/invitations/:id`, ({ params }) => {
+    http.delete(`${SERVER}/api/v1/projects/:projectId/invitations/:id`, ({ params }) => {
       cancelled.push(String(params.id));
       return status === 204
         ? new HttpResponse(null, { status })

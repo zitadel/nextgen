@@ -230,3 +230,18 @@ export function answeringVariables(
     );
   });
 }
+
+/**
+ * The project a request's path names: the segment after `/projects/`.
+ *
+ * @param url - The request's URL, or its string.
+ * @returns The project id, or `null` for a path outside a project.
+ */
+export function projectOf(url: URL | string | undefined): string | null {
+  if (url === undefined) {
+    return null;
+  }
+  const { pathname } = typeof url === "string" ? new URL(url) : url;
+  const match = /\/projects\/([^/]+)/.exec(pathname);
+  return match?.[1] === undefined ? null : decodeURIComponent(match[1]);
+}

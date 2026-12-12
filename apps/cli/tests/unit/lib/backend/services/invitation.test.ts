@@ -4,7 +4,7 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 
 import { InvitationService, invitationRole } from "@/lib/backend/services/invitation";
-import { answering, answeringPages } from "@tests/helpers/api-answers";
+import { answering, answeringPages, projectOf } from "@tests/helpers/api-answers";
 
 const PROJECT = "proj_1";
 const INVITATION = "inv_1";
@@ -62,9 +62,7 @@ describe("InvitationService.create", () => {
 
       await new InvitationService(client, PROJECT).create(input);
 
-      expect(sent.map(({ url, body }) => [url.searchParams.get("project_id"), body])).toEqual([
-        [PROJECT, expected],
-      ]);
+      expect(sent.map(({ url, body }) => [projectOf(url), body])).toEqual([[PROJECT, expected]]);
     },
   );
 
@@ -88,12 +86,9 @@ describe("InvitationService.cancellable", () => {
 
     await new InvitationService(client, PROJECT).cancellable();
 
-    expect(
-      listed.map(({ url }) => [
-        url.searchParams.get("project_id"),
-        url.searchParams.getAll("status"),
-      ]),
-    ).toEqual([[PROJECT, ["pending", "expired", "rejected"]]]);
+    expect(listed.map(({ url }) => [projectOf(url), url.searchParams.getAll("status")])).toEqual([
+      [PROJECT, ["pending", "expired", "rejected"]],
+    ]);
   });
 });
 
@@ -103,9 +98,9 @@ describe("InvitationService.get", () => {
 
     await new InvitationService(client, PROJECT).get(INVITATION);
 
-    expect(
-      read.map(({ params, url }) => [params.invitation_id, url.searchParams.get("project_id")]),
-    ).toEqual([[INVITATION, PROJECT]]);
+    expect(read.map(({ params, url }) => [params.invitation_id, projectOf(url)])).toEqual([
+      [INVITATION, PROJECT],
+    ]);
   });
 });
 
@@ -115,12 +110,9 @@ describe("InvitationService.cancel", () => {
 
     await new InvitationService(client, PROJECT).cancel(INVITATION);
 
-    expect(
-      cancelled.map(({ params, url }) => [
-        params.invitation_id,
-        url.searchParams.get("project_id"),
-      ]),
-    ).toEqual([[INVITATION, PROJECT]]);
+    expect(cancelled.map(({ params, url }) => [params.invitation_id, projectOf(url)])).toEqual([
+      [INVITATION, PROJECT],
+    ]);
   });
 });
 

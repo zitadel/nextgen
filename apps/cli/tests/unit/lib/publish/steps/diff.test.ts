@@ -4,7 +4,7 @@ import { describe, expect } from "vitest";
 import type { StepContext, StepResult } from "@/lib/publish/pipeline";
 import { diffStep } from "@/lib/publish/steps/diff";
 import { DiskStore } from "@/lib/zitadel";
-import { answeringPages } from "@tests/helpers/api-answers";
+import { answeringPages, projectOf } from "@tests/helpers/api-answers";
 import { aConfig } from "@tests/helpers/config";
 import { it } from "@tests/fixtures";
 import { commitAll, git, write } from "@tests/helpers/git-repo";
@@ -144,11 +144,7 @@ describe("diffStep", () => {
 
     expect(
       read.map(({ url }) => {
-        return [
-          url.searchParams.get("project_id"),
-          url.searchParams.get("live"),
-          url.searchParams.getAll("expand"),
-        ];
+        return [projectOf(url), url.searchParams.get("live"), url.searchParams.getAll("expand")];
       }),
     ).toEqual([[PROJECT_ID, "true", ["release"]]]);
   });

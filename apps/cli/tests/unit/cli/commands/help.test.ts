@@ -17,6 +17,8 @@ import {
 /**
  * The root screen, byte for byte. Issue #1248 specified the shape, and #2263 the
  * groups: named for what a developer is doing, one row per family of commands.
+ * The groups are split in two halves: the commands that act on a project, and
+ * the commands that act as you on the platform.
  */
 const ROOT_HELP = `Manage your Zitadel project and local identity server from the command line.
 
@@ -24,6 +26,9 @@ Usage
   zitadel <command> [flags]
 
 Run a command below. Use \`zitadel <command> --help\` to see its options.
+
+PROJECT COMMANDS
+Act on the project this folder is linked to, or on the one --project names.
 
 Getting started
   claim                  Claim this project to make it permanent
@@ -44,9 +49,6 @@ Users and access
   session                View and revoke sessions
   delegation             View and revoke what agents may do for users
   invitation             Invite people into the project with a link
-  login                  Sign in to a Zitadel server as yourself, in the browser
-  personal-access-token  Create, list and revoke your personal access tokens
-  logout                 Forget your sign-in at a Zitadel server on this machine
 
 Sign-in
   auth-method            Configure how users sign in
@@ -58,7 +60,6 @@ Sign-in
   application            Create and view applications
 
 Project settings
-  project                Create, view and update projects
   env                    Show and bind environments
   origin                 Manage the project's allowed origins
   variable               Manage project variables
@@ -76,6 +77,20 @@ API and events
   event                  View events
   api                    Call any operation of the Zitadel API
   resources              List the resources this CLI manages
+
+PLATFORM COMMANDS
+Act as you, signed in with zitadel login or with a token in ZITADEL_TOKEN.
+
+You
+  login                  Sign in to a Zitadel server as yourself, in the browser
+  personal-access-token  Create, list and revoke your personal access tokens
+  logout                 Forget your sign-in at a Zitadel server on this machine
+
+Projects
+  project                List, view and choose the projects you can act on
+
+Platform accounts
+  platform               Manage the people who sign in to Zitadel, their teams and sessions
 
 CLI
   commands               List all zitadel commands

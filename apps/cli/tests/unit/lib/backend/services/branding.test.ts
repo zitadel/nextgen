@@ -3,7 +3,7 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 
 import { BrandingService } from "@/lib/backend/services/branding";
-import { answering, answeringPages } from "@tests/helpers/api-answers";
+import { answering, answeringPages, projectOf } from "@tests/helpers/api-answers";
 
 describe("BrandingService.list", () => {
   it("lists every revision of the project it is bound to", async ({ server, client }) => {
@@ -11,7 +11,7 @@ describe("BrandingService.list", () => {
 
     await new BrandingService(client, "proj_1").list();
 
-    expect(listed.map(({ url }) => url.searchParams.get("project_id"))).toEqual(["proj_1"]);
+    expect(listed.map(({ url }) => projectOf(url))).toEqual(["proj_1"]);
   });
 
   it("drains past the first page, in the order the server answered", async ({ server, client }) => {
@@ -38,9 +38,9 @@ describe("BrandingService.page", () => {
 
     const first = await new BrandingService(client, "proj_1").page({ limit: 1 });
 
-    expect(
-      listed.map(({ url }) => [url.searchParams.get("project_id"), url.searchParams.get("limit")]),
-    ).toEqual([["proj_1", "1"]]);
+    expect(listed.map(({ url }) => [projectOf(url), url.searchParams.get("limit")])).toEqual([
+      ["proj_1", "1"],
+    ]);
     expect(first.items).toEqual([{ id: "brand_2" }]);
     expect(first.next).toBe("t2");
   });
