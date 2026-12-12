@@ -114,7 +114,11 @@ export class AuthAttemptService extends ApiService {
    * @returns The handoff token, which becomes a console link or a session.
    */
   async handoff(attemptId: string): Promise<string> {
-    const handoff = await this.client.createAuthAttemptHandoff(this.projectId, attemptId, this.request());
+    const handoff = await this.client.createAuthAttemptHandoff(
+      this.projectId,
+      attemptId,
+      this.request(),
+    );
     return handoff.handoff_token;
   }
 

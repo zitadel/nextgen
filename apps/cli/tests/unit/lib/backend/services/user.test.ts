@@ -173,7 +173,9 @@ describe("UserService.get", () => {
       const reference = `user_${"a".repeat(256)}`;
       answering(server, "getUser", { id: reference });
 
-      await expect(new UserService(client, "proj_1").get(reference)).resolves.toEqual({ id: reference });
+      await expect(new UserService(client, "proj_1").get(reference)).resolves.toEqual({
+        id: reference,
+      });
     });
   });
 });

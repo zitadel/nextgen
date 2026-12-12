@@ -496,9 +496,7 @@ const platformTwins = async (): Promise<ReadonlyMap<string, string>> => {
     if (of.length === 0) {
       continue;
     }
-    expect(of.length, `${file}: every twin names the operation it is the twin of`).toBe(
-      ids.length,
-    );
+    expect(of.length, `${file}: every twin names the operation it is the twin of`).toBe(ids.length);
     ids.forEach((id, index) => {
       twins.set(camel(of[index] ?? ""), camel(id));
     });

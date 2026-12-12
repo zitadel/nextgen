@@ -109,7 +109,9 @@ describe("AuthAttemptService.handoff", () => {
   it("answers the one-time token the attempt ended with", async ({ server, client }) => {
     const handedOff = answering(server, "createAuthAttemptHandoff", { handoff_token: "ho_1" });
 
-    await expect(new AuthAttemptService(client, "proj_1", ORIGIN).handoff("att_1")).resolves.toBe("ho_1");
+    await expect(new AuthAttemptService(client, "proj_1", ORIGIN).handoff("att_1")).resolves.toBe(
+      "ho_1",
+    );
     expect(
       handedOff.map(({ params, headers }) => {
         return [params.attempt_id, headers.get("origin")];
