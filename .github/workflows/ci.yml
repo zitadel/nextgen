@@ -204,6 +204,12 @@ jobs:
             sudo sysctl -w net.ipv6.conf.docker0.disable_ipv6=1
           fi
 
+      # The CLI names a port's holders with lsof (apps/cli, `E_PORT_IN_USE`),
+      # and its tests expect it. GitHub's image has it; a Ravion sandbox's
+      # does not, unless a saved disk already holds it.
+      - name: Install lsof
+        run: command -v lsof >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq lsof; }
+
       # In GitHub Actions turbo groups each task's log and annotates every
       # failed task itself (`::error::`). A task per core: the graph is
       # CPU-bound, and turbo's default of 10 leaves this runner's cores idle.
