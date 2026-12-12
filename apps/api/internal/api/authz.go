@@ -1043,13 +1043,7 @@ func (h *Handler) requireTeamDelete(ctx context.Context, teamID string) (project
 func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string, adding bool) (projectID string, err error) {
 	projectID, gateErr := h.requireTeamAdmin(ctx, teamID)
 	if gateErr != nil && !errors.Is(gateErr, teamAccess.denied()) {
-		// An active member of a team of the platform project changes its
-		// members (platform_team.go); requireTeamHeld below lets them through.
-		memberOf, err := h.orPlatformTeamMember(ctx, teamID, gateErr)
-		if err != nil {
-			return "", err
-		}
-		projectID = memberOf
+		return "", gateErr
 	}
 	stmts := h.pool.Statements()
 	if projectID == "" {
@@ -1071,9 +1065,7 @@ func (h *Handler) requireTeamMembershipChange(ctx context.Context, teamID string
 		return "", err
 	}
 	if len(owned) == 0 && gateErr != nil {
-		if _, err := h.orPlatformTeamMember(ctx, teamID, gateErr); err != nil {
-			return "", err
-		}
+		return "", gateErr
 	}
 	if err := h.requireTeamHeld(ctx, teamAccess, projectID, teamID, held, owned, gateErr == nil && adding); err != nil {
 		if gateErr != nil && errors.Is(err, teamAccess.denied()) {

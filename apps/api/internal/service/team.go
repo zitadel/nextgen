@@ -33,10 +33,11 @@ func NewTeamService(v2Pool *DB) *TeamService {
 type CreateTeamInput struct {
 	ProjectID string
 	Name      string
-	// FirstMember, when set, joins the team in the transaction that creates
-	// it: a person who creates a team of the platform project manages it as
-	// its member, so a team without one would be nobody's.
-	FirstMember string
+	// FirstAdmin, when set, joins the team and becomes its admin in the
+	// transaction that creates it: a person who creates a team of the
+	// platform project without a role there manages it as its team admin
+	// (ADR 101), so a team without one would be nobody's.
+	FirstAdmin string
 }
 
 func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *domain.Team, err error) {
@@ -62,31 +63,38 @@ func (s *TeamService) Create(ctx context.Context, input CreateTeamInput) (_ *dom
 		}); err != nil {
 			return err
 		}
-		if input.FirstMember == "" {
+		if input.FirstAdmin == "" {
 			return nil
 		}
 		// CreateTeamMembership maintains the authz membership edge itself.
 		if err := tx.Statements().CreateTeamMembership(ctx, &domain.TeamMembership{
 			ProjectID: model.ProjectID,
 			TeamID:    model.ID,
-			UserID:    input.FirstMember,
+			UserID:    input.FirstAdmin,
 			Status:    domain.MembershipStatusActive,
 		}); err != nil {
 			return err
 		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
 			Type:       domain.EventTypeTeamMembershipUpdated,
 			Category:   domain.EventCategoryAdmin,
 			ProjectID:  model.ProjectID,
 			EntityType: "team",
 			EntityID:   model.ID,
-			UserID:     input.FirstMember,
+			UserID:     input.FirstAdmin,
 			Payload: domain.TeamMembershipUpdatedPayload{
-				UserID: input.FirstMember,
+				UserID: input.FirstAdmin,
 				TeamID: model.ID,
 				Status: domain.MembershipStatusActive.String(),
 			},
-		})
+		}); err != nil {
+			return err
+		}
+		admin := domain.NewTeamAdminAssignment(model.ProjectID, model.ID, input.FirstAdmin)
+		if err := tx.Statements().CreateAuthzAssignment(ctx, admin); err != nil {
+			return err
+		}
+		return emitRoleAssignmentCreated(ctx, tx.Statements(), admin, nil, nil)
 	})
 	if err != nil {
 		if _, ok := errors.AsType[*database.UniqueError](err); ok {
