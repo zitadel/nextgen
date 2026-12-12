@@ -2273,7 +2273,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "List the projects I can act on",
-        "description": "Lists the projects the signed-in user can act on: those they hold an active\nrole on, either directly or through a team they are a member of. For a\nplatform admin, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and their roles are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the roles, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nOnly a session or token of the platform project reads the list: a session\nsigned in to a customer project is refused, as it belongs to that project's\nusers, not to the platform's.\n\nWith `exclude_platform`, the deployment's reserved platform project is left\nout: the project the console signs in to, which holds the console's\naccounts rather than an application's users. A deployment without one lists\nthe same projects either way.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Lists the projects the signed-in user can act on: those they hold an active\nrole on, either directly or through a team they are a member of. For a\nplatform admin, someone who runs the deployment, that is every project of\nthe deployment. Ordered by project ID unless `order` asks for creation\ntime, and paged with an opaque cursor.\n\nThis is not the same question as `queryProjects` (`POST /projects/query`), which answers with the one\nproject the calling credential is bound to. Here the person signed in is\nthe caller and their roles are the answer, so the list spans projects.\n\nWith `name_contains`, only the projects whose name contains that text are\nlisted. The search runs on the server together with the roles, so it\nreaches every project the user can act on, however many there are, and\npages like the full list.\n\nOnly a session or token of the platform project reads the list: a session\nsigned in to a customer project is refused, as it belongs to that project's\nusers, not to the platform's.\n\nThe platform is never listed: it is no project a person acts on, and its\nown operations live under `/platform`.\n\nA token issued for the person reads the projects too, when it carries\n`project.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Projects"
         ],
@@ -2313,16 +2313,6 @@
               "$ref": "#/components/schemas/sort-direction"
             },
             "example": "desc"
-          },
-          {
-            "name": "exclude_platform",
-            "in": "query",
-            "required": false,
-            "description": "Leaves out the deployment's reserved platform project, the one the\nconsole signs in to. Defaults to `false`. Send the same value with\nevery `page_token` the list returns.\n",
-            "schema": {
-              "type": "boolean"
-            },
-            "example": true
           }
         ],
         "responses": {
@@ -20043,6 +20033,7 @@
     "/platform/teams/{team_id}/memberships": {
       "post": {
         "operationId": "createPlatformTeamMembership",
+        "x-zitadel-cli": "platform team member add",
         "x-zitadel-availability": "platform",
         "summary": "Create a team membership on the platform",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself ([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nA platform admin holds both.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the role assignments made to the team, and nothing\non the projects the team holds: those come from a role on the team, not\nfrom membership\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7),\nor the call answers `403` with `details.details.reason`\n`target_holds_more`. A team of any other project is that project's to\nmanage.\n\nThe platform's own `createTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
@@ -20131,6 +20122,7 @@
     "/platform/teams/{team_id}/memberships/{user_id}": {
       "delete": {
         "operationId": "deletePlatformTeamMembership",
+        "x-zitadel-cli": "platform team member rm",
         "x-zitadel-availability": "platform",
         "summary": "Delete a team membership on the platform",
         "description": "Removes a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project or on the team\nitself. On the platform project nobody\nbut a platform admin takes a user out of the personal team sign-up gave them\n(`403 team.permission_denied`, reason `personal_team`). The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active admin of a team that holds a project is refused\nwith `409 proj.last_owner`, which names those projects: make another\nmember the team's admin, then try again. The user's roles on the team go\nwith the membership.\n\nRemoving a member ends the role assignments made to the team for them, so\nit is held to the rule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it\ngives (`403 team.permission_denied`, reason `target_holds_more`).\n\nThe platform's own `deleteTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
@@ -20205,6 +20197,7 @@
     "/platform/teams/{team_id}/memberships/{user_id}/role": {
       "get": {
         "operationId": "getPlatformTeamRole",
+        "x-zitadel-cli": "platform team role get",
         "x-zitadel-availability": "platform",
         "summary": "Get a team member's role on the platform",
         "description": "Returns the role a member holds on a team, or `404 team.role_not_found`\nwhen they hold none: membership alone gives nothing\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs to read the team.\n\nThe platform's own `getTeamRole`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
@@ -20279,6 +20272,7 @@
       },
       "put": {
         "operationId": "setPlatformTeamRole",
+        "x-zitadel-cli": "platform team role set",
         "x-zitadel-availability": "platform",
         "summary": "Set a team member's role on the platform",
         "description": "Gives an active member of a team `admin`, `editor` or `viewer` on the\nteam, in place of the role they held there\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\nA role on a team holds on every project the team holds.\n\nThe caller needs the `admin` role on the team or on the team's project. A\nplatform admin holds both. On the deployment's platform project, a team\nthat holds a project is changed by its admins and platform admins only\n(`403 team.permission_denied`, reason `team_admins_only`).\n\nThe request is idempotent: setting the role a member holds answers `200`\nwith it and changes nothing. A change revokes the old role assignment and\nmakes a new one, with a `role_assignment.deleted` and a\n`role_assignment.created` event.\n\nA user who is not an active member of the team answers\n`404 team.member_not_found`: add them with `createTeamMembership` first.\nTaking `admin` from the last active admin of a team that holds a project\nanswers `409 proj.last_owner`, which names those projects: make another\nmember the team's admin first.\n\nThe platform's own `setTeamRole`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
@@ -20368,6 +20362,7 @@
       },
       "delete": {
         "operationId": "deletePlatformTeamRole",
+        "x-zitadel-cli": "platform team role rm",
         "x-zitadel-availability": "platform",
         "summary": "Delete a team member's role on the platform",
         "description": "Takes a member's role on a team away; they stay a member, which gives\nnothing on the team's projects\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs what `setTeamRole` needs. The request is idempotent: a\nmember who holds no role answers `204` and changes nothing. A change\nsends a `role_assignment.deleted` event. Taking `admin` from the last\nactive admin of a team that holds a project answers `409 proj.last_owner`.\n\nThe platform's own `deleteTeamRole`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",

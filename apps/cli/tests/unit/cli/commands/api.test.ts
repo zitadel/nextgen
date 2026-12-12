@@ -159,7 +159,7 @@ describe("zitadel api as the person signed in", () => {
   it("reads the person signed in, wherever the folder is linked", async ({ dir }) => {
     await signedIn(dir);
 
-    const envelope = await api(dir, "getMyUser", "--dry-run");
+    const envelope = await api(dir, "getMyPlatformUser", "--dry-run");
 
     expect(envelope).toMatchObject({
       status: "ok",
@@ -179,15 +179,13 @@ describe("zitadel api as the person signed in", () => {
       message:
         "Nothing names the project on http://localhost:8080, and acting as you needs a project you name",
     });
-    expect(
-      await apiIn(cwd, "getIdp", "idp_1", "--project", "proj_platform", "--dry-run"),
-    ).toMatchObject({
+    expect(await apiIn(cwd, "getPlatformIdp", "idp_1", "--dry-run")).toMatchObject({
       status: "ok",
       data: { url: "http://localhost:8080/api/v1/platform/idps/idp_1" },
     });
   });
 
-  it("changes the platform only once --project names it", async ({ dir }) => {
+  it("changes the platform only through the platform's own operation", async ({ dir }) => {
     await signedIn(dir);
     const cwd = await makeProject(dir);
 
@@ -197,9 +195,7 @@ describe("zitadel api as the person signed in", () => {
       message:
         "Nothing names the project on http://localhost:8080, and acting as you needs a project you name",
     });
-    expect(
-      await apiIn(cwd, "deleteVariable", "FOO", "--project", "proj_platform", "--dry-run"),
-    ).toMatchObject({
+    expect(await apiIn(cwd, "deletePlatformVariable", "FOO", "--dry-run")).toMatchObject({
       status: "ok",
       data: { url: "http://localhost:8080/api/v1/platform/variables/FOO" },
     });
@@ -211,10 +207,23 @@ describe("zitadel api as the person signed in", () => {
     await signedIn(dir);
     const cwd = await makeProject(dir, { linked: true });
 
-    expect(await failed(cwd, "getMyUser", "--project", "proj_other", "--dry-run")).toMatchObject({
+    expect(
+      await failed(cwd, "getMyPlatformUser", "--project", "proj_other", "--dry-run"),
+    ).toMatchObject({
       status: "error",
       message:
-        "getMyUser reads the person who calls it, not a project, so --project has nothing to name",
+        "getMyPlatformUser reads the person who calls it, not a project, so --project has nothing to name",
+    });
+  });
+
+  it("points a project's own user read at the platform's, which reads you", async ({ dir }) => {
+    await signedIn(dir);
+    const cwd = await makeProject(dir, { linked: true });
+
+    expect(await failed(cwd, "getMyUser", "--project", "proj_other", "--dry-run")).toMatchObject({
+      status: "error",
+      code: "E_VALIDATION",
+      hint: expect.stringContaining("api getMyPlatformUser instead"),
     });
   });
 });

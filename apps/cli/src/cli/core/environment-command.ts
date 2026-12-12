@@ -85,7 +85,7 @@ export function ranByAgent(env: NodeJS.ProcessEnv): boolean {
 const UNNAMED_PROJECT_REFUSAL = {
   code: "E_VALIDATION",
   message: "Nothing names the project on {server}, and acting as you needs a project you name",
-  hint: "Pass --project with the project's id, such as --project proj_platform for the platform, or run in the folder of a project that holds its secret. In your own terminal, `zitadel project use` chooses one for later runs.",
+  hint: "Pass --project with the project's id, or run in the folder of a project that holds its secret. In your own terminal, `zitadel project use` chooses one for later runs. The platform's own users, teams and sessions have commands of their own: `zitadel platform …`.",
 } as const satisfies Refusal;
 
 /**

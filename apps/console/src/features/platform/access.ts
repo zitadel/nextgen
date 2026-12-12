@@ -73,6 +73,18 @@ export function usePlatformAccess(): string | undefined {
 }
 
 /**
+ * The reserved platform project's id when the last read of
+ * {@link readPlatformAccess} said the person may act on it, read at once:
+ * what no `?project=` stands for (`validateProjectScopeSearch`, D44).
+ * `undefined` before the first read, where the deployment has none, and when
+ * it was refused.
+ */
+export function knownPlatformAccess(): string | undefined {
+  const { value } = lastAnswer();
+  return typeof value === "string" ? value : undefined;
+}
+
+/**
  * What a link up to one of the root's screens carries (D44): the platform
  * project for someone who may act on it, and otherwise no selection, which
  * `undefined` removes from the retained `?project=`. The `_authed` guard

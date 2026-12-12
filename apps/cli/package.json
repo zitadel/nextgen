@@ -154,6 +154,12 @@
       "platform:team": {
         "description": "Create and manage the platform's teams."
       },
+      "platform:team:member": {
+        "description": "Add and remove members of the platform's teams."
+      },
+      "platform:team:role": {
+        "description": "Give members of the platform's teams admin, editor or viewer on a team."
+      },
       "platform:session": {
         "description": "View and revoke the platform's sessions."
       },

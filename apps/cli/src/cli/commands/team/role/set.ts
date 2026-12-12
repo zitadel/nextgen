@@ -1,7 +1,7 @@
 import { Args } from "@oclif/core";
 
 import { TEAM_ROLE_NAMES, TeamService, type TeamRoleName, UserService } from "@/lib/backend";
-import { CommandGroups } from "@/cli/commands/groups";
+import { type CommandGroup, CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
@@ -10,6 +10,7 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import { ChangeCommand } from "@/cli/commands/bases";
 import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import type { TeamFamily } from "@/cli/commands/team/family";
 
 /**
  * How taking `admin` from the last admin of a team that holds a project is
@@ -34,7 +35,7 @@ export const LAST_ADMIN_REFUSAL = {
 const NOT_A_MEMBER_REFUSAL = {
   code: "E_NOT_FOUND",
   message: "{user} is not an active member of team {team}",
-  hint: "Add them with `zitadel team member add`, then give the role.",
+  hint: "Add them with `zitadel {add}`, then give the role.",
   next: ["{next}"],
 } as const satisfies Refusal;
 
@@ -48,12 +49,12 @@ const NOT_A_MEMBER_REFUSAL = {
  */
 export default class TeamRoleSet extends Telemetered(OnAProject(ChangeCommand)) {
   static override description = "Give a team member admin, editor or viewer on the team.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group: CommandGroup = CommandGroups.usersAndAccess;
   static override groupOrder = 3;
 
   static override examples = [
     "<%= config.bin %> team role set Support alice@acme.com editor",
-    "<%= config.bin %> team role set Platform alice@acme.com admin --project proj_platform",
+    "<%= config.bin %> team role set Support bob@acme.com admin --project proj_01KX3RG8A7F0N9WD3P2E4YM5C1",
   ];
   static override args = {
     team: nonBlankArg({
@@ -73,6 +74,12 @@ export default class TeamRoleSet extends Telemetered(OnAProject(ChangeCommand)) 
   };
 
   /**
+   * Whose teams the command acts on: a project's (`team …`), or the
+   * platform's (`platform team …`), which the platform's command sets.
+   */
+  protected readonly family: TeamFamily = "team";
+
+  /**
    * Says which role the member would get, without connecting or changing it.
    *
    * @param input - The flags and arguments of the run.
@@ -81,7 +88,7 @@ export default class TeamRoleSet extends Telemetered(OnAProject(ChangeCommand)) 
   protected async preview({ args }: Admitted<typeof TeamRoleSet>): Promise<CommandResult> {
     return dryRunResult({
       verb: "give",
-      topic: "team role",
+      topic: `${this.family} role`,
       noun: "user",
       id: args.user,
       clause: `${args.role} on team ${args.team}`,
@@ -105,12 +112,22 @@ export default class TeamRoleSet extends Telemetered(OnAProject(ChangeCommand)) 
         if (error instanceof NotFoundError && error.serverCode === "team.member_not_found") {
           throw refusalError(
             NOT_A_MEMBER_REFUSAL,
-            { user: user.identifier ?? user.id, team: team.name },
             {
-              next: {
-                id: "team:member:add",
-                args: { team: team.name, user: user.identifier ?? user.id },
-              },
+              user: user.identifier ?? user.id,
+              team: team.name,
+              add: `${this.family} member add`,
+            },
+            {
+              next:
+                this.family === "team"
+                  ? {
+                      id: "team:member:add",
+                      args: { team: team.name, user: user.identifier ?? user.id },
+                    }
+                  : {
+                      id: "platform:team:member:add",
+                      args: { team: team.name, user: user.identifier ?? user.id },
+                    },
             },
           );
         }
@@ -126,10 +143,13 @@ export default class TeamRoleSet extends Telemetered(OnAProject(ChangeCommand)) 
           userId: user.id,
         },
         {
-          next: {
-            id: "team:role:set",
-            args: { team: team.name, user: "<user>", role: "admin" },
-          },
+          next:
+            this.family === "team"
+              ? { id: "team:role:set", args: { team: team.name, user: "<user>", role: "admin" } }
+              : {
+                  id: "platform:team:role:set",
+                  args: { team: team.name, user: "<user>", role: "admin" },
+                },
         },
       );
     }

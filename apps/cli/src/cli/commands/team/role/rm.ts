@@ -1,5 +1,5 @@
 import { TeamService, UserService } from "@/lib/backend";
-import { CommandGroups } from "@/cli/commands/groups";
+import { type CommandGroup, CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { deletedData } from "@/cli/core/envelope";
@@ -8,6 +8,7 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import { RemoveCommand } from "@/cli/commands/bases";
 import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import type { TeamFamily } from "@/cli/commands/team/family";
 import { LAST_ADMIN_REFUSAL } from "./set";
 
 /**
@@ -23,7 +24,7 @@ export default class TeamRoleRm extends Telemetered(
   ),
 ) {
   static override description = "Take a member's role on a team away; they stay a member.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group: CommandGroup = CommandGroups.usersAndAccess;
   static override groupOrder = 3;
 
   static override examples = [
@@ -42,6 +43,12 @@ export default class TeamRoleRm extends Telemetered(
   };
 
   /**
+   * Whose teams the command acts on: a project's (`team …`), or the
+   * platform's (`platform team …`), which the platform's command sets.
+   */
+  protected readonly family: TeamFamily = "team";
+
+  /**
    * Says whose role would be taken away, without connecting or changing it.
    *
    * @param input - The flags and arguments of the run.
@@ -50,7 +57,7 @@ export default class TeamRoleRm extends Telemetered(
   protected async preview({ args }: Admitted<typeof TeamRoleRm>): Promise<CommandResult> {
     return dryRunResult({
       verb: "remove",
-      topic: "team role",
+      topic: `${this.family} role`,
       noun: "user",
       id: args.user,
       clause: `on team ${args.team}`,
@@ -90,10 +97,16 @@ export default class TeamRoleRm extends Telemetered(
               userId: user.id,
             },
             {
-              next: {
-                id: "team:role:set",
-                args: { team: team.name, user: "<user>", role: "admin" },
-              },
+              next:
+                this.family === "team"
+                  ? {
+                      id: "team:role:set",
+                      args: { team: team.name, user: "<user>", role: "admin" },
+                    }
+                  : {
+                      id: "platform:team:role:set",
+                      args: { team: team.name, user: "<user>", role: "admin" },
+                    },
             },
           );
         }

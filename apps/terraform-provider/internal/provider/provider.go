@@ -83,7 +83,7 @@ func (d *providerData) tokenIsPersonal(ctx context.Context) (bool, error) {
 	if d.personalKnown {
 		return d.personal, nil
 	}
-	res, err := d.client.GetMyUser(ctx, api.GetMyUserParams{ProjectID: api.PlatformProjectID})
+	res, err := d.client.GetMyPlatformUser(ctx)
 	if err != nil {
 		return false, fmt.Errorf("cannot tell whether the provider's token belongs to a person: %w", err)
 	}

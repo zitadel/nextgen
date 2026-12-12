@@ -23,7 +23,6 @@ export default defineConfig({
     "runtime/client": "src/runtime/client.ts",
     "runtime/fetch": "src/runtime/fetch.ts",
     "runtime/paging": "src/runtime/paging.ts",
-    "runtime/platform": "src/runtime/platform.ts",
     "runtime/api-factory": "src/runtime/api-factory.ts",
     "runtime/config": "src/runtime/config.ts",
     "generated/model/index": "src/generated/model/index.ts",

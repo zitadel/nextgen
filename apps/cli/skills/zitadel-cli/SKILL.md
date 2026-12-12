@@ -186,8 +186,9 @@ connected to it always reads the ones that match the server.
   uses the sign-in kept for that server, and fails with
   `E_CREDENTIAL_MISSING` when there is none. The project is the one `--project` names, else the
   folder's, else the one `zitadel project use` chose; where none is named the
-  run fails with `E_VALIDATION`, and it never falls back to the platform
-  project: pass `--project proj_platform` to act on it on purpose. A change
+  run fails with `E_VALIDATION`, and it never falls back to the platform:
+  the platform is no project, and its own users, teams and sessions are the
+  `zitadel platform …` commands. A change
   (create, update, delete, or an `api` operation that is not a read) acts as
   the person only on a project `--project` or `zitadel project use` names: a
   folder that names its project asks for its secret as before. Where nothing
@@ -315,8 +316,9 @@ connected to it always reads the ones that match the server.
   be an active member: add them with `team member add` first, else `set` fails
   with `E_NOT_FOUND`. Both changes are idempotent. Taking `admin` from the last
   admin of a team that holds a project fails with `E_CONFLICT`: make another
-  member `admin` first. Platform teams live in the platform project: pass
-  `--project proj_platform`.
+  member `admin` first. The platform's teams have the same commands under
+  `platform`: `zitadel platform team member add|rm` and `zitadel platform
+  team role get|set|rm`, as the person, with no `--project`.
 - **Platform admins.** `zitadel platform admin list` lists the deployment's
   platform admins, the root account first, as the person signed in; only a
   platform admin may (`E_AUTH` otherwise). Making or ending one takes a

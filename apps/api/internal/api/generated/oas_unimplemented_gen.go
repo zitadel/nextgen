@@ -2910,9 +2910,8 @@ func (UnimplementedHandler) ListMyPlatformTeams(ctx context.Context, params List
 // Only a session or token of the platform project reads the list: a session signed in to a customer
 // project is refused, as it belongs to that project's users, not to the platform's.
 //
-// With `exclude_platform`, the deployment's reserved platform project is left out: the project the
-// console signs in to, which holds the console's accounts rather than an application's users. A
-// deployment without one lists the same projects either way.
+// The platform is never listed: it is no project a person acts on, and its own operations live under
+// `/platform`.
 //
 // A token issued for the person reads the projects too, when it carries `project.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.

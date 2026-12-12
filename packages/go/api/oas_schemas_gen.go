@@ -386,7 +386,8 @@ func (s *AddOriginResponse) SetKind(val AddOriginResponseKind) {
 	s.Kind = val
 }
 
-func (*AddOriginResponse) addProjectOriginRes() {}
+func (*AddOriginResponse) addPlatformOriginRes() {}
+func (*AddOriginResponse) addProjectOriginRes()  {}
 
 // What the pattern is for, `primary` or `preview`.
 type AddOriginResponseKind string
@@ -583,7 +584,8 @@ func NewReqInvalidAddProjectOriginBadRequest(v ReqInvalid) AddProjectOriginBadRe
 	return s
 }
 
-func (*AddProjectOriginBadRequest) addProjectOriginRes() {}
+func (*AddProjectOriginBadRequest) addPlatformOriginRes() {}
+func (*AddProjectOriginBadRequest) addProjectOriginRes()  {}
 
 // AddProjectOriginConflict represents sum type.
 type AddProjectOriginConflict struct {
@@ -626,7 +628,8 @@ func NewOriginKindConflictAddProjectOriginConflict(v OriginKindConflict) AddProj
 	return s
 }
 
-func (*AddProjectOriginConflict) addProjectOriginRes() {}
+func (*AddProjectOriginConflict) addPlatformOriginRes() {}
+func (*AddProjectOriginConflict) addProjectOriginRes()  {}
 
 // AddProjectOriginForbidden represents sum type.
 type AddProjectOriginForbidden struct {
@@ -753,7 +756,8 @@ func NewOriginPermissionDeniedAddProjectOriginForbidden(v OriginPermissionDenied
 	return s
 }
 
-func (*AddProjectOriginForbidden) addProjectOriginRes() {}
+func (*AddProjectOriginForbidden) addPlatformOriginRes() {}
+func (*AddProjectOriginForbidden) addProjectOriginRes()  {}
 
 // AddProjectOriginNotFound represents sum type.
 type AddProjectOriginNotFound struct {
@@ -824,7 +828,8 @@ func NewProjNotFoundAddProjectOriginNotFound(v ProjNotFound) AddProjectOriginNot
 	return s
 }
 
-func (*AddProjectOriginNotFound) addProjectOriginRes() {}
+func (*AddProjectOriginNotFound) addPlatformOriginRes() {}
+func (*AddProjectOriginNotFound) addProjectOriginRes()  {}
 
 // Merged schema.
 // Ref: #
@@ -2952,8 +2957,10 @@ func (s *ApplicationResponse) SetDefinition(val Application) {
 	s.Definition = val
 }
 
-func (*ApplicationResponse) getApplicationRes()         {}
-func (*ApplicationResponse) getApplicationRevisionRes() {}
+func (*ApplicationResponse) getApplicationRes()                 {}
+func (*ApplicationResponse) getApplicationRevisionRes()         {}
+func (*ApplicationResponse) getPlatformApplicationRes()         {}
+func (*ApplicationResponse) getPlatformApplicationRevisionRes() {}
 
 type ApplicationRevisionID string
 
@@ -5047,9 +5054,12 @@ func (s *AuthAttemptResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*AuthAttemptResponse) createAuthAttemptRes()          {}
-func (*AuthAttemptResponse) getAuthAttemptRes()             {}
-func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes() {}
+func (*AuthAttemptResponse) createAuthAttemptRes()                  {}
+func (*AuthAttemptResponse) createPlatformAuthAttemptRes()          {}
+func (*AuthAttemptResponse) getAuthAttemptRes()                     {}
+func (*AuthAttemptResponse) getPlatformAuthAttemptRes()             {}
+func (*AuthAttemptResponse) verifyAuthAttemptChallengeRes()         {}
+func (*AuthAttemptResponse) verifyPlatformAuthAttemptChallengeRes() {}
 
 // Overall state of the authentication attempt:
 //
@@ -12333,18 +12343,28 @@ func (s *AuthUnauthorized) SetDetails(val OptAuthUnauthorizedDetails) {
 	s.Details = val
 }
 
-func (*AuthUnauthorized) completeProjectClaimRes() {}
-func (*AuthUnauthorized) getMyPasswordStateRes()   {}
-func (*AuthUnauthorized) getMyUserSchemaRes()      {}
-func (*AuthUnauthorized) listMyConsentsRes()       {}
-func (*AuthUnauthorized) listMyIdentityLinksRes()  {}
-func (*AuthUnauthorized) listMyPasskeysRes()       {}
-func (*AuthUnauthorized) listMyProjectsRes()       {}
-func (*AuthUnauthorized) listMySessionsRes()       {}
-func (*AuthUnauthorized) listMyTeamsRes()          {}
-func (*AuthUnauthorized) revokeMyConsentRes()      {}
-func (*AuthUnauthorized) revokeMyConsentsRes()     {}
-func (*AuthUnauthorized) revokeMySessionRes()      {}
+func (*AuthUnauthorized) completeProjectClaimRes()        {}
+func (*AuthUnauthorized) getMyPasswordStateRes()          {}
+func (*AuthUnauthorized) getMyPlatformPasswordStateRes()  {}
+func (*AuthUnauthorized) getMyPlatformUserSchemaRes()     {}
+func (*AuthUnauthorized) getMyUserSchemaRes()             {}
+func (*AuthUnauthorized) listMyConsentsRes()              {}
+func (*AuthUnauthorized) listMyIdentityLinksRes()         {}
+func (*AuthUnauthorized) listMyPasskeysRes()              {}
+func (*AuthUnauthorized) listMyPlatformConsentsRes()      {}
+func (*AuthUnauthorized) listMyPlatformIdentityLinksRes() {}
+func (*AuthUnauthorized) listMyPlatformPasskeysRes()      {}
+func (*AuthUnauthorized) listMyPlatformSessionsRes()      {}
+func (*AuthUnauthorized) listMyPlatformTeamsRes()         {}
+func (*AuthUnauthorized) listMyProjectsRes()              {}
+func (*AuthUnauthorized) listMySessionsRes()              {}
+func (*AuthUnauthorized) listMyTeamsRes()                 {}
+func (*AuthUnauthorized) revokeMyConsentRes()             {}
+func (*AuthUnauthorized) revokeMyConsentsRes()            {}
+func (*AuthUnauthorized) revokeMyPlatformConsentRes()     {}
+func (*AuthUnauthorized) revokeMyPlatformConsentsRes()    {}
+func (*AuthUnauthorized) revokeMyPlatformSessionRes()     {}
+func (*AuthUnauthorized) revokeMySessionRes()             {}
 
 // Additional error-specific context.
 type AuthUnauthorizedDetails map[string]jx.Raw
@@ -12384,8 +12404,10 @@ func (s *AuthUnauthorizedHeaders) SetResponse(val AuthUnauthorized) {
 	s.Response = val
 }
 
-func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes() {}
-func (*AuthUnauthorizedHeaders) getMySessionRes()          {}
+func (*AuthUnauthorizedHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*AuthUnauthorizedHeaders) getMyPlatformSessionRes()          {}
+func (*AuthUnauthorizedHeaders) getMySessionCsrfTokenRes()         {}
+func (*AuthUnauthorizedHeaders) getMySessionRes()                  {}
 
 // The settings of an `authentication` policy: what every session in the project has to prove. Every
 // setting is optional; a setting left out switches its rule off, and `{}` switches every rule off.
@@ -14004,64 +14026,111 @@ func NewReqInvalidBadRequestResponse(v ReqInvalid) BadRequestResponse {
 	return s
 }
 
-func (*BadRequestResponse) getApplicationRes()             {}
-func (*BadRequestResponse) getApplicationRevisionRes()     {}
-func (*BadRequestResponse) getAuthAttemptRes()             {}
-func (*BadRequestResponse) getBrandingRes()                {}
-func (*BadRequestResponse) getDelegationRes()              {}
-func (*BadRequestResponse) getDeploymentRes()              {}
-func (*BadRequestResponse) getIdpRes()                     {}
-func (*BadRequestResponse) getIdpRevisionRes()             {}
-func (*BadRequestResponse) getInvitationRes()              {}
-func (*BadRequestResponse) getLiveRes()                    {}
-func (*BadRequestResponse) getMyPasswordStateRes()         {}
-func (*BadRequestResponse) getMySessionCsrfTokenRes()      {}
-func (*BadRequestResponse) getMySessionRes()               {}
-func (*BadRequestResponse) getMyUserRes()                  {}
-func (*BadRequestResponse) getMyUserSchemaRes()            {}
-func (*BadRequestResponse) getOAuthSettingsRes()           {}
-func (*BadRequestResponse) getPolicyRes()                  {}
-func (*BadRequestResponse) getPolicyRevisionRes()          {}
-func (*BadRequestResponse) getProjectClaimStatusRes()      {}
-func (*BadRequestResponse) getProjectClaimWindowRes()      {}
-func (*BadRequestResponse) getProjectRes()                 {}
-func (*BadRequestResponse) getReadyRes()                   {}
-func (*BadRequestResponse) getReleaseRes()                 {}
-func (*BadRequestResponse) getRoleAssignmentRes()          {}
-func (*BadRequestResponse) getSchemaRes()                  {}
-func (*BadRequestResponse) getSessionRes()                 {}
-func (*BadRequestResponse) getTeamRes()                    {}
-func (*BadRequestResponse) getTeamRoleRes()                {}
-func (*BadRequestResponse) getUserPasswordStateRes()       {}
-func (*BadRequestResponse) getUserRes()                    {}
-func (*BadRequestResponse) getVariableRes()                {}
-func (*BadRequestResponse) listBrandingRes()               {}
-func (*BadRequestResponse) listDeploymentVariablesRes()    {}
-func (*BadRequestResponse) listDeploymentsRes()            {}
-func (*BadRequestResponse) listIdpRevisionsRes()           {}
-func (*BadRequestResponse) listInvitationsRes()            {}
-func (*BadRequestResponse) listMyConsentsRes()             {}
-func (*BadRequestResponse) listMyIdentityLinksRes()        {}
-func (*BadRequestResponse) listMyPasskeysRes()             {}
-func (*BadRequestResponse) listMyPersonalAccessTokensRes() {}
-func (*BadRequestResponse) listMyProjectsRes()             {}
-func (*BadRequestResponse) listMyTeamsRes()                {}
-func (*BadRequestResponse) listPlatformAdminsRes()         {}
-func (*BadRequestResponse) listPoliciesRes()               {}
-func (*BadRequestResponse) listPolicyRevisionsRes()        {}
-func (*BadRequestResponse) listProjectPreviewsRes()        {}
-func (*BadRequestResponse) listReleasesRes()               {}
-func (*BadRequestResponse) listSchemasRes()                {}
-func (*BadRequestResponse) listUserIdentityLinksRes()      {}
-func (*BadRequestResponse) listUserPasskeysRes()           {}
-func (*BadRequestResponse) listUserTeamsRes()              {}
-func (*BadRequestResponse) listVariablesRes()              {}
-func (*BadRequestResponse) lookupInvitationRes()           {}
-func (*BadRequestResponse) queryApplicationsRes()          {}
-func (*BadRequestResponse) queryDelegationsRes()           {}
-func (*BadRequestResponse) queryIdpsRes()                  {}
-func (*BadRequestResponse) queryTeamsRes()                 {}
-func (*BadRequestResponse) queryUsersRes()                 {}
+func (*BadRequestResponse) getApplicationRes()                  {}
+func (*BadRequestResponse) getApplicationRevisionRes()          {}
+func (*BadRequestResponse) getAuthAttemptRes()                  {}
+func (*BadRequestResponse) getBrandingRes()                     {}
+func (*BadRequestResponse) getDelegationRes()                   {}
+func (*BadRequestResponse) getDeploymentRes()                   {}
+func (*BadRequestResponse) getIdpRes()                          {}
+func (*BadRequestResponse) getIdpRevisionRes()                  {}
+func (*BadRequestResponse) getInvitationRes()                   {}
+func (*BadRequestResponse) getLiveRes()                         {}
+func (*BadRequestResponse) getMyPasswordStateRes()              {}
+func (*BadRequestResponse) getMyPlatformPasswordStateRes()      {}
+func (*BadRequestResponse) getMyPlatformSessionCsrfTokenRes()   {}
+func (*BadRequestResponse) getMyPlatformSessionRes()            {}
+func (*BadRequestResponse) getMyPlatformUserRes()               {}
+func (*BadRequestResponse) getMyPlatformUserSchemaRes()         {}
+func (*BadRequestResponse) getMySessionCsrfTokenRes()           {}
+func (*BadRequestResponse) getMySessionRes()                    {}
+func (*BadRequestResponse) getMyUserRes()                       {}
+func (*BadRequestResponse) getMyUserSchemaRes()                 {}
+func (*BadRequestResponse) getOAuthSettingsRes()                {}
+func (*BadRequestResponse) getPlatformApplicationRes()          {}
+func (*BadRequestResponse) getPlatformApplicationRevisionRes()  {}
+func (*BadRequestResponse) getPlatformAuthAttemptRes()          {}
+func (*BadRequestResponse) getPlatformBrandingRes()             {}
+func (*BadRequestResponse) getPlatformDelegationRes()           {}
+func (*BadRequestResponse) getPlatformDeploymentRes()           {}
+func (*BadRequestResponse) getPlatformIdpRes()                  {}
+func (*BadRequestResponse) getPlatformIdpRevisionRes()          {}
+func (*BadRequestResponse) getPlatformOAuthSettingsRes()        {}
+func (*BadRequestResponse) getPlatformPolicyRes()               {}
+func (*BadRequestResponse) getPlatformPolicyRevisionRes()       {}
+func (*BadRequestResponse) getPlatformReleaseRes()              {}
+func (*BadRequestResponse) getPlatformRes()                     {}
+func (*BadRequestResponse) getPlatformSchemaRes()               {}
+func (*BadRequestResponse) getPlatformSessionRes()              {}
+func (*BadRequestResponse) getPlatformTeamRes()                 {}
+func (*BadRequestResponse) getPlatformTeamRoleRes()             {}
+func (*BadRequestResponse) getPlatformUserPasswordStateRes()    {}
+func (*BadRequestResponse) getPlatformUserRes()                 {}
+func (*BadRequestResponse) getPlatformVariableRes()             {}
+func (*BadRequestResponse) getPolicyRes()                       {}
+func (*BadRequestResponse) getPolicyRevisionRes()               {}
+func (*BadRequestResponse) getProjectClaimStatusRes()           {}
+func (*BadRequestResponse) getProjectClaimWindowRes()           {}
+func (*BadRequestResponse) getProjectRes()                      {}
+func (*BadRequestResponse) getReadyRes()                        {}
+func (*BadRequestResponse) getReleaseRes()                      {}
+func (*BadRequestResponse) getRoleAssignmentRes()               {}
+func (*BadRequestResponse) getSchemaRes()                       {}
+func (*BadRequestResponse) getSessionRes()                      {}
+func (*BadRequestResponse) getTeamRes()                         {}
+func (*BadRequestResponse) getTeamRoleRes()                     {}
+func (*BadRequestResponse) getUserPasswordStateRes()            {}
+func (*BadRequestResponse) getUserRes()                         {}
+func (*BadRequestResponse) getVariableRes()                     {}
+func (*BadRequestResponse) listBrandingRes()                    {}
+func (*BadRequestResponse) listDeploymentVariablesRes()         {}
+func (*BadRequestResponse) listDeploymentsRes()                 {}
+func (*BadRequestResponse) listIdpRevisionsRes()                {}
+func (*BadRequestResponse) listInvitationsRes()                 {}
+func (*BadRequestResponse) listMyConsentsRes()                  {}
+func (*BadRequestResponse) listMyIdentityLinksRes()             {}
+func (*BadRequestResponse) listMyPasskeysRes()                  {}
+func (*BadRequestResponse) listMyPersonalAccessTokensRes()      {}
+func (*BadRequestResponse) listMyPlatformConsentsRes()          {}
+func (*BadRequestResponse) listMyPlatformIdentityLinksRes()     {}
+func (*BadRequestResponse) listMyPlatformPasskeysRes()          {}
+func (*BadRequestResponse) listMyPlatformTeamsRes()             {}
+func (*BadRequestResponse) listMyProjectsRes()                  {}
+func (*BadRequestResponse) listMyTeamsRes()                     {}
+func (*BadRequestResponse) listPlatformAdminsRes()              {}
+func (*BadRequestResponse) listPlatformBrandingRes()            {}
+func (*BadRequestResponse) listPlatformDeploymentVariablesRes() {}
+func (*BadRequestResponse) listPlatformDeploymentsRes()         {}
+func (*BadRequestResponse) listPlatformIdpRevisionsRes()        {}
+func (*BadRequestResponse) listPlatformPoliciesRes()            {}
+func (*BadRequestResponse) listPlatformPolicyRevisionsRes()     {}
+func (*BadRequestResponse) listPlatformPreviewsRes()            {}
+func (*BadRequestResponse) listPlatformReleasesRes()            {}
+func (*BadRequestResponse) listPlatformSchemasRes()             {}
+func (*BadRequestResponse) listPlatformUserIdentityLinksRes()   {}
+func (*BadRequestResponse) listPlatformUserPasskeysRes()        {}
+func (*BadRequestResponse) listPlatformUserTeamsRes()           {}
+func (*BadRequestResponse) listPlatformVariablesRes()           {}
+func (*BadRequestResponse) listPoliciesRes()                    {}
+func (*BadRequestResponse) listPolicyRevisionsRes()             {}
+func (*BadRequestResponse) listProjectPreviewsRes()             {}
+func (*BadRequestResponse) listReleasesRes()                    {}
+func (*BadRequestResponse) listSchemasRes()                     {}
+func (*BadRequestResponse) listUserIdentityLinksRes()           {}
+func (*BadRequestResponse) listUserPasskeysRes()                {}
+func (*BadRequestResponse) listUserTeamsRes()                   {}
+func (*BadRequestResponse) listVariablesRes()                   {}
+func (*BadRequestResponse) lookupInvitationRes()                {}
+func (*BadRequestResponse) queryApplicationsRes()               {}
+func (*BadRequestResponse) queryDelegationsRes()                {}
+func (*BadRequestResponse) queryIdpsRes()                       {}
+func (*BadRequestResponse) queryPlatformApplicationsRes()       {}
+func (*BadRequestResponse) queryPlatformDelegationsRes()        {}
+func (*BadRequestResponse) queryPlatformIdpsRes()               {}
+func (*BadRequestResponse) queryPlatformTeamsRes()              {}
+func (*BadRequestResponse) queryPlatformUsersRes()              {}
+func (*BadRequestResponse) queryTeamsRes()                      {}
+func (*BadRequestResponse) queryUsersRes()                      {}
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
@@ -14151,7 +14220,8 @@ func (s *BeginUserPasskeyRegistrationResponse) SetOptions(val BeginUserPasskeyRe
 	s.Options = val
 }
 
-func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes() {}
+func (*BeginUserPasskeyRegistrationResponse) createPlatformUserPasskeyRegistrationRes() {}
+func (*BeginUserPasskeyRegistrationResponse) createUserPasskeyRegistrationRes()         {}
 
 // The `PublicKeyCredentialCreationOptions` object, passed directly to the browser's
 // `navigator.credentials.create()`.
@@ -15134,8 +15204,10 @@ func (s *BrandingRevisionResponse) SetBranding(val Branding) {
 	s.Branding = val
 }
 
-func (*BrandingRevisionResponse) getBrandingRes()     {}
-func (*BrandingRevisionResponse) publishBrandingRes() {}
+func (*BrandingRevisionResponse) getBrandingRes()             {}
+func (*BrandingRevisionResponse) getPlatformBrandingRes()     {}
+func (*BrandingRevisionResponse) publishBrandingRes()         {}
+func (*BrandingRevisionResponse) publishPlatformBrandingRes() {}
 
 // A branding revision without its configuration: the shape `GET /branding` returns. Read the
 // configuration with `GET /branding/{branding_id}`.
@@ -15722,6 +15794,14 @@ func (s *BrndPermissionDeniedDetails) init() BrndPermissionDeniedDetails {
 	return m
 }
 
+type BuildPlatformReleaseCreated Release
+
+func (*BuildPlatformReleaseCreated) buildPlatformReleaseRes() {}
+
+type BuildPlatformReleaseOK Release
+
+func (*BuildPlatformReleaseOK) buildPlatformReleaseRes() {}
+
 // Merged schema.
 // Ref: #
 type BuildReleaseBadRequest struct {
@@ -15762,7 +15842,8 @@ func (s *BuildReleaseBadRequest) SetDetails(val OptBuildReleaseBadRequestDetails
 	s.Details = val
 }
 
-func (*BuildReleaseBadRequest) buildReleaseRes() {}
+func (*BuildReleaseBadRequest) buildPlatformReleaseRes() {}
+func (*BuildReleaseBadRequest) buildReleaseRes()         {}
 
 // Merged schema.
 type BuildReleaseBadRequestDetails struct {
@@ -15927,7 +16008,8 @@ func NewPolRevisionConflictBuildReleaseConflict(v PolRevisionConflict) BuildRele
 	return s
 }
 
-func (*BuildReleaseConflict) buildReleaseRes() {}
+func (*BuildReleaseConflict) buildPlatformReleaseRes() {}
+func (*BuildReleaseConflict) buildReleaseRes()         {}
 
 type BuildReleaseCreated Release
 
@@ -16030,7 +16112,8 @@ func NewRelPermissionDeniedBuildReleaseForbidden(v RelPermissionDenied) BuildRel
 	return s
 }
 
-func (*BuildReleaseForbidden) buildReleaseRes() {}
+func (*BuildReleaseForbidden) buildPlatformReleaseRes() {}
+func (*BuildReleaseForbidden) buildReleaseRes()         {}
 
 // BuildReleaseInternalServerError represents sum type.
 type BuildReleaseInternalServerError struct {
@@ -16101,7 +16184,8 @@ func NewFlowdefSchemaFetchFailedBuildReleaseInternalServerError(v FlowdefSchemaF
 	return s
 }
 
-func (*BuildReleaseInternalServerError) buildReleaseRes() {}
+func (*BuildReleaseInternalServerError) buildPlatformReleaseRes() {}
+func (*BuildReleaseInternalServerError) buildReleaseRes()         {}
 
 // BuildReleaseNotFound represents sum type.
 type BuildReleaseNotFound struct {
@@ -16222,7 +16306,8 @@ func NewRelProjectNotFoundBuildReleaseNotFound(v RelProjectNotFound) BuildReleas
 	return s
 }
 
-func (*BuildReleaseNotFound) buildReleaseRes() {}
+func (*BuildReleaseNotFound) buildPlatformReleaseRes() {}
+func (*BuildReleaseNotFound) buildReleaseRes()         {}
 
 type BuildReleaseOK Release
 
@@ -16765,7 +16850,8 @@ func (s *ChallengeResponse) SetPayload(val OptChallengeResponsePayload) {
 	s.Payload = val
 }
 
-func (*ChallengeResponse) createAuthAttemptChallengeRes() {}
+func (*ChallengeResponse) createAuthAttemptChallengeRes()         {}
+func (*ChallengeResponse) createPlatformAuthAttemptChallengeRes() {}
 
 // Method-specific challenge data. Structure depends on the `method` field.
 //
@@ -19428,7 +19514,8 @@ func NewUserPasswordTooLongCompleteUserPasskeyRegistrationBadRequest(v UserPassw
 	return s
 }
 
-func (*CompleteUserPasskeyRegistrationBadRequest) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationBadRequest) completePlatformUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationBadRequest) completeUserPasskeyRegistrationRes()         {}
 
 // CompleteUserPasskeyRegistrationConflict represents sum type.
 type CompleteUserPasskeyRegistrationConflict struct {
@@ -19555,7 +19642,8 @@ func NewAttStaleChallengeCompleteUserPasskeyRegistrationConflict(v AttStaleChall
 	return s
 }
 
-func (*CompleteUserPasskeyRegistrationConflict) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationConflict) completePlatformUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationConflict) completeUserPasskeyRegistrationRes()         {}
 
 // CompleteUserPasskeyRegistrationForbidden represents sum type.
 type CompleteUserPasskeyRegistrationForbidden struct {
@@ -19682,7 +19770,8 @@ func NewUserRootProtectedCompleteUserPasskeyRegistrationForbidden(v UserRootProt
 	return s
 }
 
-func (*CompleteUserPasskeyRegistrationForbidden) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationForbidden) completePlatformUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationForbidden) completeUserPasskeyRegistrationRes()         {}
 
 // CompleteUserPasskeyRegistrationNotFound represents sum type.
 type CompleteUserPasskeyRegistrationNotFound struct {
@@ -19753,7 +19842,8 @@ func NewUserNotFoundCompleteUserPasskeyRegistrationNotFound(v UserNotFound) Comp
 	return s
 }
 
-func (*CompleteUserPasskeyRegistrationNotFound) completeUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationNotFound) completePlatformUserPasskeyRegistrationRes() {}
+func (*CompleteUserPasskeyRegistrationNotFound) completeUserPasskeyRegistrationRes()         {}
 
 // An authentication factor that was verified, with its verification metadata. Method-specific details
 // are included in the `payload` field.
@@ -20280,7 +20370,8 @@ func (s *ConsentNotFound) SetDetails(val OptConsentNotFoundDetails) {
 	s.Details = val
 }
 
-func (*ConsentNotFound) revokeMyConsentRes() {}
+func (*ConsentNotFound) revokeMyConsentRes()         {}
+func (*ConsentNotFound) revokeMyPlatformConsentRes() {}
 
 // Additional error-specific context.
 type ConsentNotFoundDetails map[string]jx.Raw
@@ -20517,7 +20608,8 @@ func NewReqInvalidCreateAuthAttemptBadRequest(v ReqInvalid) CreateAuthAttemptBad
 	return s
 }
 
-func (*CreateAuthAttemptBadRequest) createAuthAttemptRes() {}
+func (*CreateAuthAttemptBadRequest) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptBadRequest) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptChallengeBadRequest represents sum type.
 type CreateAuthAttemptChallengeBadRequest struct {
@@ -20588,7 +20680,8 @@ func NewReqInvalidCreateAuthAttemptChallengeBadRequest(v ReqInvalid) CreateAuthA
 	return s
 }
 
-func (*CreateAuthAttemptChallengeBadRequest) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeBadRequest) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeBadRequest) createPlatformAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptChallengeConflict represents sum type.
 type CreateAuthAttemptChallengeConflict struct {
@@ -20659,7 +20752,8 @@ func NewAttInvalidStateCreateAuthAttemptChallengeConflict(v AttInvalidState) Cre
 	return s
 }
 
-func (*CreateAuthAttemptChallengeConflict) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeConflict) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeConflict) createPlatformAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptChallengeForbidden represents sum type.
 type CreateAuthAttemptChallengeForbidden struct {
@@ -20730,7 +20824,8 @@ func NewProjMismatchCreateAuthAttemptChallengeForbidden(v ProjMismatch) CreateAu
 	return s
 }
 
-func (*CreateAuthAttemptChallengeForbidden) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeForbidden) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeForbidden) createPlatformAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptChallengeNotFound represents sum type.
 type CreateAuthAttemptChallengeNotFound struct {
@@ -20773,7 +20868,8 @@ func NewAttNotFoundCreateAuthAttemptChallengeNotFound(v AttNotFound) CreateAuthA
 	return s
 }
 
-func (*CreateAuthAttemptChallengeNotFound) createAuthAttemptChallengeRes() {}
+func (*CreateAuthAttemptChallengeNotFound) createAuthAttemptChallengeRes()         {}
+func (*CreateAuthAttemptChallengeNotFound) createPlatformAuthAttemptChallengeRes() {}
 
 // CreateAuthAttemptConflict represents sum type.
 type CreateAuthAttemptConflict struct {
@@ -20872,7 +20968,8 @@ func NewRelRevokedCreateAuthAttemptConflict(v RelRevoked) CreateAuthAttemptConfl
 	return s
 }
 
-func (*CreateAuthAttemptConflict) createAuthAttemptRes() {}
+func (*CreateAuthAttemptConflict) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptConflict) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptForbidden represents sum type.
 type CreateAuthAttemptForbidden struct {
@@ -20999,7 +21096,8 @@ func NewProjPreviewNotLiveCreateAuthAttemptForbidden(v ProjPreviewNotLive) Creat
 	return s
 }
 
-func (*CreateAuthAttemptForbidden) createAuthAttemptRes() {}
+func (*CreateAuthAttemptForbidden) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptForbidden) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptHandoffBadRequest represents sum type.
 type CreateAuthAttemptHandoffBadRequest struct {
@@ -21070,7 +21168,8 @@ func NewReqInvalidCreateAuthAttemptHandoffBadRequest(v ReqInvalid) CreateAuthAtt
 	return s
 }
 
-func (*CreateAuthAttemptHandoffBadRequest) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffBadRequest) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffBadRequest) createPlatformAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptHandoffConflict represents sum type.
 type CreateAuthAttemptHandoffConflict struct {
@@ -21169,7 +21268,8 @@ func NewAttNotCompletedCreateAuthAttemptHandoffConflict(v AttNotCompleted) Creat
 	return s
 }
 
-func (*CreateAuthAttemptHandoffConflict) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffConflict) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffConflict) createPlatformAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptHandoffForbidden represents sum type.
 type CreateAuthAttemptHandoffForbidden struct {
@@ -21240,7 +21340,8 @@ func NewProjMismatchCreateAuthAttemptHandoffForbidden(v ProjMismatch) CreateAuth
 	return s
 }
 
-func (*CreateAuthAttemptHandoffForbidden) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffForbidden) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffForbidden) createPlatformAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptHandoffNotFound represents sum type.
 type CreateAuthAttemptHandoffNotFound struct {
@@ -21283,7 +21384,8 @@ func NewAttNotFoundCreateAuthAttemptHandoffNotFound(v AttNotFound) CreateAuthAtt
 	return s
 }
 
-func (*CreateAuthAttemptHandoffNotFound) createAuthAttemptHandoffRes() {}
+func (*CreateAuthAttemptHandoffNotFound) createAuthAttemptHandoffRes()         {}
+func (*CreateAuthAttemptHandoffNotFound) createPlatformAuthAttemptHandoffRes() {}
 
 // CreateAuthAttemptInternalServerError represents sum type.
 type CreateAuthAttemptInternalServerError struct {
@@ -21382,7 +21484,8 @@ func NewEncKeyUnknownAlgCreateAuthAttemptInternalServerError(v EncKeyUnknownAlg)
 	return s
 }
 
-func (*CreateAuthAttemptInternalServerError) createAuthAttemptRes() {}
+func (*CreateAuthAttemptInternalServerError) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptInternalServerError) createPlatformAuthAttemptRes() {}
 
 // CreateAuthAttemptNotFound represents sum type.
 type CreateAuthAttemptNotFound struct {
@@ -21453,7 +21556,8 @@ func NewRelNotFoundCreateAuthAttemptNotFound(v RelNotFound) CreateAuthAttemptNot
 	return s
 }
 
-func (*CreateAuthAttemptNotFound) createAuthAttemptRes() {}
+func (*CreateAuthAttemptNotFound) createAuthAttemptRes()         {}
+func (*CreateAuthAttemptNotFound) createPlatformAuthAttemptRes() {}
 
 // Request to create an authentication attempt.
 // Ref: #
@@ -21623,7 +21727,8 @@ func NewReqInvalidCreateDeploymentBadRequest(v ReqInvalid) CreateDeploymentBadRe
 	return s
 }
 
-func (*CreateDeploymentBadRequest) createDeploymentRes() {}
+func (*CreateDeploymentBadRequest) createDeploymentRes()         {}
+func (*CreateDeploymentBadRequest) createPlatformDeploymentRes() {}
 
 type CreateDeploymentCreated Deployment
 
@@ -21782,7 +21887,8 @@ func NewProjOriginNotAllowedCreateDeploymentForbidden(v ProjOriginNotAllowed) Cr
 	return s
 }
 
-func (*CreateDeploymentForbidden) createDeploymentRes() {}
+func (*CreateDeploymentForbidden) createDeploymentRes()         {}
+func (*CreateDeploymentForbidden) createPlatformDeploymentRes() {}
 
 // CreateDeploymentInternalServerError represents sum type.
 type CreateDeploymentInternalServerError struct {
@@ -21853,7 +21959,8 @@ func NewInternalCreateDeploymentInternalServerError(v Internal) CreateDeployment
 	return s
 }
 
-func (*CreateDeploymentInternalServerError) createDeploymentRes() {}
+func (*CreateDeploymentInternalServerError) createDeploymentRes()         {}
+func (*CreateDeploymentInternalServerError) createPlatformDeploymentRes() {}
 
 // CreateDeploymentNotFound represents sum type.
 type CreateDeploymentNotFound struct {
@@ -21980,7 +22087,8 @@ func NewRelNotFoundCreateDeploymentNotFound(v RelNotFound) CreateDeploymentNotFo
 	return s
 }
 
-func (*CreateDeploymentNotFound) createDeploymentRes() {}
+func (*CreateDeploymentNotFound) createDeploymentRes()         {}
+func (*CreateDeploymentNotFound) createPlatformDeploymentRes() {}
 
 type CreateDeploymentOK Deployment
 
@@ -22282,7 +22390,8 @@ func NewReqInvalidCreateFlowBadRequest(v ReqInvalid) CreateFlowBadRequest {
 	return s
 }
 
-func (*CreateFlowBadRequest) createFlowRes() {}
+func (*CreateFlowBadRequest) createFlowRes()         {}
+func (*CreateFlowBadRequest) createPlatformFlowRes() {}
 
 // CreateFlowConflict represents sum type.
 type CreateFlowConflict struct {
@@ -22377,7 +22486,8 @@ func NewRelRevokedCreateFlowConflict(v RelRevoked) CreateFlowConflict {
 	return s
 }
 
-func (*CreateFlowConflict) createFlowRes() {}
+func (*CreateFlowConflict) createFlowRes()         {}
+func (*CreateFlowConflict) createPlatformFlowRes() {}
 
 // The request body for creating a flow definition.
 // Ref: #
@@ -22475,7 +22585,8 @@ func NewProjPreviewNotLiveCreateFlowForbidden(v ProjPreviewNotLive) CreateFlowFo
 	return s
 }
 
-func (*CreateFlowForbidden) createFlowRes() {}
+func (*CreateFlowForbidden) createFlowRes()         {}
+func (*CreateFlowForbidden) createPlatformFlowRes() {}
 
 // CreateFlowInternalServerError represents sum type.
 type CreateFlowInternalServerError struct {
@@ -22798,7 +22909,8 @@ func NewEncKeyUnknownAlgCreateFlowInternalServerError(v EncKeyUnknownAlg) Create
 	return s
 }
 
-func (*CreateFlowInternalServerError) createFlowRes() {}
+func (*CreateFlowInternalServerError) createFlowRes()         {}
+func (*CreateFlowInternalServerError) createPlatformFlowRes() {}
 
 // CreateFlowNotFound represents sum type.
 type CreateFlowNotFound struct {
@@ -22973,7 +23085,8 @@ func NewSessNotFoundCreateFlowNotFound(v SessNotFound) CreateFlowNotFound {
 	return s
 }
 
-func (*CreateFlowNotFound) createFlowRes() {}
+func (*CreateFlowNotFound) createFlowRes()         {}
+func (*CreateFlowNotFound) createPlatformFlowRes() {}
 
 // The request body for starting a flow.
 // Ref: #
@@ -25540,6 +25653,22 @@ func (s *CreatePlatformAdminRequest) SetUserID(val string) {
 	s.UserID = val
 }
 
+type CreatePlatformDeploymentCreated Deployment
+
+func (*CreatePlatformDeploymentCreated) createPlatformDeploymentRes() {}
+
+type CreatePlatformDeploymentOK Deployment
+
+func (*CreatePlatformDeploymentOK) createPlatformDeploymentRes() {}
+
+type CreatePlatformReleaseCreated Release
+
+func (*CreatePlatformReleaseCreated) createPlatformReleaseRes() {}
+
+type CreatePlatformReleaseOK Release
+
+func (*CreatePlatformReleaseOK) createPlatformReleaseRes() {}
+
 // CreateProjectBadRequest represents sum type.
 type CreateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -26533,7 +26662,8 @@ func NewReqInvalidCreateReleaseBadRequest(v ReqInvalid) CreateReleaseBadRequest 
 	return s
 }
 
-func (*CreateReleaseBadRequest) createReleaseRes() {}
+func (*CreateReleaseBadRequest) createPlatformReleaseRes() {}
+func (*CreateReleaseBadRequest) createReleaseRes()         {}
 
 // CreateReleaseConflict represents sum type.
 type CreateReleaseConflict struct {
@@ -26576,7 +26706,8 @@ func NewAppRegisteredCreateReleaseConflict(v AppRegistered) CreateReleaseConflic
 	return s
 }
 
-func (*CreateReleaseConflict) createReleaseRes() {}
+func (*CreateReleaseConflict) createPlatformReleaseRes() {}
+func (*CreateReleaseConflict) createReleaseRes()         {}
 
 type CreateReleaseCreated Release
 
@@ -26679,7 +26810,8 @@ func NewRelPermissionDeniedCreateReleaseForbidden(v RelPermissionDenied) CreateR
 	return s
 }
 
-func (*CreateReleaseForbidden) createReleaseRes() {}
+func (*CreateReleaseForbidden) createPlatformReleaseRes() {}
+func (*CreateReleaseForbidden) createReleaseRes()         {}
 
 // CreateReleaseNotFound represents sum type.
 type CreateReleaseNotFound struct {
@@ -26750,7 +26882,8 @@ func NewRelProjectNotFoundCreateReleaseNotFound(v RelProjectNotFound) CreateRele
 	return s
 }
 
-func (*CreateReleaseNotFound) createReleaseRes() {}
+func (*CreateReleaseNotFound) createPlatformReleaseRes() {}
+func (*CreateReleaseNotFound) createReleaseRes()         {}
 
 type CreateReleaseOK Release
 
@@ -27403,7 +27536,8 @@ func NewReqInvalidCreateSessionBadRequest(v ReqInvalid) CreateSessionBadRequest 
 	return s
 }
 
-func (*CreateSessionBadRequest) createSessionRes() {}
+func (*CreateSessionBadRequest) createPlatformSessionRes() {}
+func (*CreateSessionBadRequest) createSessionRes()         {}
 
 // CreateSessionForbidden represents sum type.
 type CreateSessionForbidden struct {
@@ -27474,7 +27608,8 @@ func NewProjMismatchCreateSessionForbidden(v ProjMismatch) CreateSessionForbidde
 	return s
 }
 
-func (*CreateSessionForbidden) createSessionRes() {}
+func (*CreateSessionForbidden) createPlatformSessionRes() {}
+func (*CreateSessionForbidden) createSessionRes()         {}
 
 // CreateSessionInternalServerError represents sum type.
 type CreateSessionInternalServerError struct {
@@ -27685,7 +27820,8 @@ func NewEncKeyUnknownAlgCreateSessionInternalServerError(v EncKeyUnknownAlg) Cre
 	return s
 }
 
-func (*CreateSessionInternalServerError) createSessionRes() {}
+func (*CreateSessionInternalServerError) createPlatformSessionRes() {}
+func (*CreateSessionInternalServerError) createSessionRes()         {}
 
 // Request to create an anonymous session.
 // Ref: #
@@ -27849,7 +27985,8 @@ func NewTeamNameInvalidCreateTeamBadRequest(v TeamNameInvalid) CreateTeamBadRequ
 	return s
 }
 
-func (*CreateTeamBadRequest) createTeamRes() {}
+func (*CreateTeamBadRequest) createPlatformTeamRes() {}
+func (*CreateTeamBadRequest) createTeamRes()         {}
 
 // CreateTeamConflict represents sum type.
 type CreateTeamConflict struct {
@@ -27892,7 +28029,8 @@ func NewTeamAlreadyExistsCreateTeamConflict(v TeamAlreadyExists) CreateTeamConfl
 	return s
 }
 
-func (*CreateTeamConflict) createTeamRes() {}
+func (*CreateTeamConflict) createPlatformTeamRes() {}
+func (*CreateTeamConflict) createTeamRes()         {}
 
 // CreateTeamForbidden represents sum type.
 type CreateTeamForbidden struct {
@@ -28019,7 +28157,8 @@ func NewTeamPermissionDeniedCreateTeamForbidden(v TeamPermissionDenied) CreateTe
 	return s
 }
 
-func (*CreateTeamForbidden) createTeamRes() {}
+func (*CreateTeamForbidden) createPlatformTeamRes() {}
+func (*CreateTeamForbidden) createTeamRes()         {}
 
 // CreateTeamMembershipBadRequest represents sum type.
 type CreateTeamMembershipBadRequest struct {
@@ -28090,7 +28229,8 @@ func NewReqInvalidCreateTeamMembershipBadRequest(v ReqInvalid) CreateTeamMembers
 	return s
 }
 
-func (*CreateTeamMembershipBadRequest) createTeamMembershipRes() {}
+func (*CreateTeamMembershipBadRequest) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipBadRequest) createTeamMembershipRes()         {}
 
 // CreateTeamMembershipConflict represents sum type.
 type CreateTeamMembershipConflict struct {
@@ -28133,7 +28273,8 @@ func NewTeamUserNotActiveCreateTeamMembershipConflict(v TeamUserNotActive) Creat
 	return s
 }
 
-func (*CreateTeamMembershipConflict) createTeamMembershipRes() {}
+func (*CreateTeamMembershipConflict) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipConflict) createTeamMembershipRes()         {}
 
 // CreateTeamMembershipForbidden represents sum type.
 type CreateTeamMembershipForbidden struct {
@@ -28260,7 +28401,8 @@ func NewTeamPermissionDeniedCreateTeamMembershipForbidden(v TeamPermissionDenied
 	return s
 }
 
-func (*CreateTeamMembershipForbidden) createTeamMembershipRes() {}
+func (*CreateTeamMembershipForbidden) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipForbidden) createTeamMembershipRes()         {}
 
 // CreateTeamMembershipNotFound represents sum type.
 type CreateTeamMembershipNotFound struct {
@@ -28331,7 +28473,8 @@ func NewUserNotFoundCreateTeamMembershipNotFound(v UserNotFound) CreateTeamMembe
 	return s
 }
 
-func (*CreateTeamMembershipNotFound) createTeamMembershipRes() {}
+func (*CreateTeamMembershipNotFound) createPlatformTeamMembershipRes() {}
+func (*CreateTeamMembershipNotFound) createTeamMembershipRes()         {}
 
 // Ref: #
 type CreateTeamMembershipRequest struct {
@@ -28419,7 +28562,8 @@ func NewTeamProjectNotFoundCreateTeamNotFound(v TeamProjectNotFound) CreateTeamN
 	return s
 }
 
-func (*CreateTeamNotFound) createTeamRes() {}
+func (*CreateTeamNotFound) createPlatformTeamRes() {}
+func (*CreateTeamNotFound) createTeamRes()         {}
 
 // Ref: #
 type CreateTeamRequest struct {
@@ -28528,7 +28672,8 @@ func NewUserInvalidCreateUserBadRequest(v UserInvalid) CreateUserBadRequest {
 	return s
 }
 
-func (*CreateUserBadRequest) createUserRes() {}
+func (*CreateUserBadRequest) createPlatformUserRes() {}
+func (*CreateUserBadRequest) createUserRes()         {}
 
 // CreateUserConflict represents sum type.
 type CreateUserConflict struct {
@@ -28571,7 +28716,8 @@ func NewUserAlreadyExistsCreateUserConflict(v UserAlreadyExists) CreateUserConfl
 	return s
 }
 
-func (*CreateUserConflict) createUserRes() {}
+func (*CreateUserConflict) createPlatformUserRes() {}
+func (*CreateUserConflict) createUserRes()         {}
 
 // CreateUserForbidden represents sum type.
 type CreateUserForbidden struct {
@@ -28698,7 +28844,8 @@ func NewUserPermissionDeniedCreateUserForbidden(v UserPermissionDenied) CreateUs
 	return s
 }
 
-func (*CreateUserForbidden) createUserRes() {}
+func (*CreateUserForbidden) createPlatformUserRes() {}
+func (*CreateUserForbidden) createUserRes()         {}
 
 // CreateUserNotFound represents sum type.
 type CreateUserNotFound struct {
@@ -28739,7 +28886,8 @@ func NewUserNotFoundCreateUserNotFound(v UserNotFound) CreateUserNotFound {
 	return s
 }
 
-func (*CreateUserNotFound) createUserRes() {}
+func (*CreateUserNotFound) createPlatformUserRes() {}
+func (*CreateUserNotFound) createUserRes()         {}
 
 // CreateUserPasskeyRegistrationBadRequest represents sum type.
 type CreateUserPasskeyRegistrationBadRequest struct {
@@ -28866,7 +29014,8 @@ func NewUserInvalidCreateUserPasskeyRegistrationBadRequest(v UserInvalid) Create
 	return s
 }
 
-func (*CreateUserPasskeyRegistrationBadRequest) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationBadRequest) createPlatformUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationBadRequest) createUserPasskeyRegistrationRes()         {}
 
 // CreateUserPasskeyRegistrationConflict represents sum type.
 type CreateUserPasskeyRegistrationConflict struct {
@@ -28937,7 +29086,8 @@ func NewAttInvalidStateCreateUserPasskeyRegistrationConflict(v AttInvalidState) 
 	return s
 }
 
-func (*CreateUserPasskeyRegistrationConflict) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationConflict) createPlatformUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationConflict) createUserPasskeyRegistrationRes()         {}
 
 // CreateUserPasskeyRegistrationForbidden represents sum type.
 type CreateUserPasskeyRegistrationForbidden struct {
@@ -29064,7 +29214,8 @@ func NewUserRootProtectedCreateUserPasskeyRegistrationForbidden(v UserRootProtec
 	return s
 }
 
-func (*CreateUserPasskeyRegistrationForbidden) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationForbidden) createPlatformUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationForbidden) createUserPasskeyRegistrationRes()         {}
 
 // CreateUserPasskeyRegistrationNotFound represents sum type.
 type CreateUserPasskeyRegistrationNotFound struct {
@@ -29135,7 +29286,8 @@ func NewUserNotFoundCreateUserPasskeyRegistrationNotFound(v UserNotFound) Create
 	return s
 }
 
-func (*CreateUserPasskeyRegistrationNotFound) createUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationNotFound) createPlatformUserPasskeyRegistrationRes() {}
+func (*CreateUserPasskeyRegistrationNotFound) createUserPasskeyRegistrationRes()         {}
 
 // The request body for creating a user: the `schema` it follows and the `attributes` that must satisfy
 // that schema.
@@ -29232,7 +29384,13 @@ func (s *CsrfTokenResponseHeaders) SetResponse(val CsrfTokenResponse) {
 	s.Response = val
 }
 
-func (*CsrfTokenResponseHeaders) getMySessionCsrfTokenRes() {}
+func (*CsrfTokenResponseHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*CsrfTokenResponseHeaders) getMySessionCsrfTokenRes()         {}
+
+// DeactivatePlatformTeamNoContent is response for DeactivatePlatformTeam operation.
+type DeactivatePlatformTeamNoContent struct{}
+
+func (*DeactivatePlatformTeamNoContent) deactivatePlatformTeamRes() {}
 
 // DeactivateTeamBadRequest represents sum type.
 type DeactivateTeamBadRequest struct {
@@ -29303,7 +29461,8 @@ func NewReqInvalidDeactivateTeamBadRequest(v ReqInvalid) DeactivateTeamBadReques
 	return s
 }
 
-func (*DeactivateTeamBadRequest) deactivateTeamRes() {}
+func (*DeactivateTeamBadRequest) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamBadRequest) deactivateTeamRes()         {}
 
 // DeactivateTeamConflict represents sum type.
 type DeactivateTeamConflict struct {
@@ -29374,7 +29533,8 @@ func NewTeamOwnsProjectDeactivateTeamConflict(v TeamOwnsProject) DeactivateTeamC
 	return s
 }
 
-func (*DeactivateTeamConflict) deactivateTeamRes() {}
+func (*DeactivateTeamConflict) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamConflict) deactivateTeamRes()         {}
 
 // DeactivateTeamForbidden represents sum type.
 type DeactivateTeamForbidden struct {
@@ -29473,7 +29633,8 @@ func NewTeamPermissionDeniedDeactivateTeamForbidden(v TeamPermissionDenied) Deac
 	return s
 }
 
-func (*DeactivateTeamForbidden) deactivateTeamRes() {}
+func (*DeactivateTeamForbidden) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamForbidden) deactivateTeamRes()         {}
 
 // DeactivateTeamNoContent is response for DeactivateTeam operation.
 type DeactivateTeamNoContent struct{}
@@ -29521,7 +29682,8 @@ func NewTeamTeamNotFoundDeactivateTeamNotFound(v TeamTeamNotFound) DeactivateTea
 	return s
 }
 
-func (*DeactivateTeamNotFound) deactivateTeamRes() {}
+func (*DeactivateTeamNotFound) deactivatePlatformTeamRes() {}
+func (*DeactivateTeamNotFound) deactivateTeamRes()         {}
 
 // One client's authority to act for one user: an identity assertion of an issuer the project trusts
 // that the client traded for a token. Every token issued under it carries its `id` as `delegation_id`,
@@ -29712,8 +29874,10 @@ func (s *Delegation) SetActive(val bool) {
 	s.Active = val
 }
 
-func (*Delegation) getDelegationRes()    {}
-func (*Delegation) revokeDelegationRes() {}
+func (*Delegation) getDelegationRes()            {}
+func (*Delegation) getPlatformDelegationRes()    {}
+func (*Delegation) revokeDelegationRes()         {}
+func (*Delegation) revokePlatformDelegationRes() {}
 
 // Field to filter delegations by.
 //
@@ -30201,6 +30365,26 @@ func NewReqNotFoundDeletePlatformAdminNotFound(v ReqNotFound) DeletePlatformAdmi
 
 func (*DeletePlatformAdminNotFound) deletePlatformAdminRes() {}
 
+// DeletePlatformTeamMembershipNoContent is response for DeletePlatformTeamMembership operation.
+type DeletePlatformTeamMembershipNoContent struct{}
+
+func (*DeletePlatformTeamMembershipNoContent) deletePlatformTeamMembershipRes() {}
+
+// DeletePlatformTeamRoleNoContent is response for DeletePlatformTeamRole operation.
+type DeletePlatformTeamRoleNoContent struct{}
+
+func (*DeletePlatformTeamRoleNoContent) deletePlatformTeamRoleRes() {}
+
+// DeletePlatformUserNoContent is response for DeletePlatformUser operation.
+type DeletePlatformUserNoContent struct{}
+
+func (*DeletePlatformUserNoContent) deletePlatformUserRes() {}
+
+// DeletePlatformVariableNoContent is response for DeletePlatformVariable operation.
+type DeletePlatformVariableNoContent struct{}
+
+func (*DeletePlatformVariableNoContent) deletePlatformVariableRes() {}
+
 // DeleteRoleAssignmentBadRequest represents sum type.
 type DeleteRoleAssignmentBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -30516,7 +30700,8 @@ func NewReqInvalidDeleteTeamMembershipBadRequest(v ReqInvalid) DeleteTeamMembers
 	return s
 }
 
-func (*DeleteTeamMembershipBadRequest) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipBadRequest) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipBadRequest) deleteTeamMembershipRes()         {}
 
 // DeleteTeamMembershipConflict represents sum type.
 type DeleteTeamMembershipConflict struct {
@@ -30559,7 +30744,8 @@ func NewProjLastOwnerDeleteTeamMembershipConflict(v ProjLastOwner) DeleteTeamMem
 	return s
 }
 
-func (*DeleteTeamMembershipConflict) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipConflict) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipConflict) deleteTeamMembershipRes()         {}
 
 // DeleteTeamMembershipForbidden represents sum type.
 type DeleteTeamMembershipForbidden struct {
@@ -30686,7 +30872,8 @@ func NewTeamPermissionDeniedDeleteTeamMembershipForbidden(v TeamPermissionDenied
 	return s
 }
 
-func (*DeleteTeamMembershipForbidden) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipForbidden) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipForbidden) deleteTeamMembershipRes()         {}
 
 // DeleteTeamMembershipNoContent is response for DeleteTeamMembership operation.
 type DeleteTeamMembershipNoContent struct{}
@@ -30762,7 +30949,8 @@ func NewUserNotFoundDeleteTeamMembershipNotFound(v UserNotFound) DeleteTeamMembe
 	return s
 }
 
-func (*DeleteTeamMembershipNotFound) deleteTeamMembershipRes() {}
+func (*DeleteTeamMembershipNotFound) deletePlatformTeamMembershipRes() {}
+func (*DeleteTeamMembershipNotFound) deleteTeamMembershipRes()         {}
 
 // DeleteTeamRoleBadRequest represents sum type.
 type DeleteTeamRoleBadRequest struct {
@@ -30833,7 +31021,8 @@ func NewReqInvalidDeleteTeamRoleBadRequest(v ReqInvalid) DeleteTeamRoleBadReques
 	return s
 }
 
-func (*DeleteTeamRoleBadRequest) deleteTeamRoleRes() {}
+func (*DeleteTeamRoleBadRequest) deletePlatformTeamRoleRes() {}
+func (*DeleteTeamRoleBadRequest) deleteTeamRoleRes()         {}
 
 // DeleteTeamRoleConflict represents sum type.
 type DeleteTeamRoleConflict struct {
@@ -30876,7 +31065,8 @@ func NewProjLastOwnerDeleteTeamRoleConflict(v ProjLastOwner) DeleteTeamRoleConfl
 	return s
 }
 
-func (*DeleteTeamRoleConflict) deleteTeamRoleRes() {}
+func (*DeleteTeamRoleConflict) deletePlatformTeamRoleRes() {}
+func (*DeleteTeamRoleConflict) deleteTeamRoleRes()         {}
 
 // DeleteTeamRoleForbidden represents sum type.
 type DeleteTeamRoleForbidden struct {
@@ -31003,7 +31193,8 @@ func NewTeamPermissionDeniedDeleteTeamRoleForbidden(v TeamPermissionDenied) Dele
 	return s
 }
 
-func (*DeleteTeamRoleForbidden) deleteTeamRoleRes() {}
+func (*DeleteTeamRoleForbidden) deletePlatformTeamRoleRes() {}
+func (*DeleteTeamRoleForbidden) deleteTeamRoleRes()         {}
 
 // DeleteTeamRoleNoContent is response for DeleteTeamRole operation.
 type DeleteTeamRoleNoContent struct{}
@@ -31079,7 +31270,8 @@ func NewUserNotFoundDeleteTeamRoleNotFound(v UserNotFound) DeleteTeamRoleNotFoun
 	return s
 }
 
-func (*DeleteTeamRoleNotFound) deleteTeamRoleRes() {}
+func (*DeleteTeamRoleNotFound) deletePlatformTeamRoleRes() {}
+func (*DeleteTeamRoleNotFound) deleteTeamRoleRes()         {}
 
 // DeleteUserBadRequest represents sum type.
 type DeleteUserBadRequest struct {
@@ -31146,7 +31338,8 @@ func NewReqInvalidDeleteUserBadRequest(v ReqInvalid) DeleteUserBadRequest {
 	return s
 }
 
-func (*DeleteUserBadRequest) deleteUserRes() {}
+func (*DeleteUserBadRequest) deletePlatformUserRes() {}
+func (*DeleteUserBadRequest) deleteUserRes()         {}
 
 // DeleteUserConflict represents sum type.
 type DeleteUserConflict struct {
@@ -31187,7 +31380,8 @@ func NewProjLastOwnerDeleteUserConflict(v ProjLastOwner) DeleteUserConflict {
 	return s
 }
 
-func (*DeleteUserConflict) deleteUserRes() {}
+func (*DeleteUserConflict) deletePlatformUserRes() {}
+func (*DeleteUserConflict) deleteUserRes()         {}
 
 // DeleteUserForbidden represents sum type.
 type DeleteUserForbidden struct {
@@ -31370,7 +31564,8 @@ func NewUserRootProtectedDeleteUserForbidden(v UserRootProtected) DeleteUserForb
 	return s
 }
 
-func (*DeleteUserForbidden) deleteUserRes() {}
+func (*DeleteUserForbidden) deletePlatformUserRes() {}
+func (*DeleteUserForbidden) deleteUserRes()         {}
 
 // DeleteUserNoContent is response for DeleteUser operation.
 type DeleteUserNoContent struct{}
@@ -31416,7 +31611,8 @@ func NewUserNotFoundDeleteUserNotFound(v UserNotFound) DeleteUserNotFound {
 	return s
 }
 
-func (*DeleteUserNotFound) deleteUserRes() {}
+func (*DeleteUserNotFound) deletePlatformUserRes() {}
+func (*DeleteUserNotFound) deleteUserRes()         {}
 
 // DeleteVariableBadRequest represents sum type.
 type DeleteVariableBadRequest struct {
@@ -31487,7 +31683,8 @@ func NewReqInvalidDeleteVariableBadRequest(v ReqInvalid) DeleteVariableBadReques
 	return s
 }
 
-func (*DeleteVariableBadRequest) deleteVariableRes() {}
+func (*DeleteVariableBadRequest) deletePlatformVariableRes() {}
+func (*DeleteVariableBadRequest) deleteVariableRes()         {}
 
 // DeleteVariableForbidden represents sum type.
 type DeleteVariableForbidden struct {
@@ -31586,7 +31783,8 @@ func NewVarPermissionDeniedDeleteVariableForbidden(v VarPermissionDenied) Delete
 	return s
 }
 
-func (*DeleteVariableForbidden) deleteVariableRes() {}
+func (*DeleteVariableForbidden) deletePlatformVariableRes() {}
+func (*DeleteVariableForbidden) deleteVariableRes()         {}
 
 // DeleteVariableNoContent is response for DeleteVariable operation.
 type DeleteVariableNoContent struct{}
@@ -31634,7 +31832,8 @@ func NewVarNotFoundDeleteVariableNotFound(v VarNotFound) DeleteVariableNotFound 
 	return s
 }
 
-func (*DeleteVariableNotFound) deleteVariableRes() {}
+func (*DeleteVariableNotFound) deletePlatformVariableRes() {}
+func (*DeleteVariableNotFound) deleteVariableRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -32023,7 +32222,8 @@ func (s *Deployment) SetRelease(val OptRelease) {
 	s.Release = val
 }
 
-func (*Deployment) getDeploymentRes() {}
+func (*Deployment) getDeploymentRes()         {}
+func (*Deployment) getPlatformDeploymentRes() {}
 
 // The deployment conflicts with the project, told apart by `code`: `dep.conflict` (guard mismatch) or
 // `rel.revoked`.
@@ -32097,8 +32297,10 @@ func NewReleaseRevokedConflictDeploymentConflict(v ReleaseRevokedConflict) Deplo
 	return s
 }
 
-func (*DeploymentConflict) createDeploymentRes()   {}
-func (*DeploymentConflict) rollbackDeploymentRes() {}
+func (*DeploymentConflict) createDeploymentRes()           {}
+func (*DeploymentConflict) createPlatformDeploymentRes()   {}
+func (*DeploymentConflict) rollbackDeploymentRes()         {}
+func (*DeploymentConflict) rollbackPlatformDeploymentRes() {}
 
 // Merged schema.
 // Ref: #
@@ -33688,12 +33890,15 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 }
 
 func (*ErrorDetails) completeProjectClaimRes()  {}
+func (*ErrorDetails) createPlatformTeamRes()    {}
 func (*ErrorDetails) createProjectRes()         {}
 func (*ErrorDetails) createRoleAssignmentRes()  {}
 func (*ErrorDetails) createTeamRes()            {}
 func (*ErrorDetails) getProjectClaimStatusRes() {}
 func (*ErrorDetails) getProjectClaimWindowRes() {}
 func (*ErrorDetails) publishIdpRes()            {}
+func (*ErrorDetails) publishPlatformIdpRes()    {}
+func (*ErrorDetails) queryPlatformTeamsRes()    {}
 func (*ErrorDetails) queryProjectsRes()         {}
 func (*ErrorDetails) queryTeamsRes()            {}
 
@@ -33807,7 +34012,8 @@ func NewReqInvalidEvaluatePolicyBadRequest(v ReqInvalid) EvaluatePolicyBadReques
 	return s
 }
 
-func (*EvaluatePolicyBadRequest) evaluatePolicyRes() {}
+func (*EvaluatePolicyBadRequest) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyBadRequest) evaluatePolicyRes()         {}
 
 // EvaluatePolicyForbidden represents sum type.
 type EvaluatePolicyForbidden struct {
@@ -33934,7 +34140,8 @@ func NewPolPermissionDeniedEvaluatePolicyForbidden(v PolPermissionDenied) Evalua
 	return s
 }
 
-func (*EvaluatePolicyForbidden) evaluatePolicyRes() {}
+func (*EvaluatePolicyForbidden) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyForbidden) evaluatePolicyRes()         {}
 
 // EvaluatePolicyNotFound represents sum type.
 type EvaluatePolicyNotFound struct {
@@ -33977,7 +34184,8 @@ func NewPolNotFoundEvaluatePolicyNotFound(v PolNotFound) EvaluatePolicyNotFound 
 	return s
 }
 
-func (*EvaluatePolicyNotFound) evaluatePolicyRes() {}
+func (*EvaluatePolicyNotFound) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyNotFound) evaluatePolicyRes()         {}
 
 // One dry run of a policy. `policy` selects the policy's template. `config` is the policy to evaluate,
 // checked exactly as a publish checks it. `input` is what the operation's request carries, in the
@@ -34159,7 +34367,8 @@ func (s *EvaluatePolicyResponse) SetViolations(val OptEvaluatePolicyResponseViol
 	s.Violations = val
 }
 
-func (*EvaluatePolicyResponse) evaluatePolicyRes() {}
+func (*EvaluatePolicyResponse) evaluatePlatformPolicyRes() {}
+func (*EvaluatePolicyResponse) evaluatePolicyRes()         {}
 
 // Every failed rule keyed by name, with the value of the setting it reads, for example
 // `{"min_length": 12}`. With `user.password_policy_violation` it matches the live error's
@@ -35954,7 +36163,8 @@ func NewVariableSetEventEvent(v VariableSetEvent) Event {
 	return s
 }
 
-func (*Event) getEventRes() {}
+func (*Event) getEventRes()         {}
+func (*Event) getPlatformEventRes() {}
 
 // Metadata the server records when it emits the event, already redacted when written. An event from an
 // API request (`request.api`) may set `client` (`ip`, `user_agent`, `origin`), so a SIEM can join it
@@ -36533,7 +36743,8 @@ func NewSessInvalidTTLExchangeHandoffBadRequest(v SessInvalidTTL) ExchangeHandof
 	return s
 }
 
-func (*ExchangeHandoffBadRequest) exchangeHandoffRes() {}
+func (*ExchangeHandoffBadRequest) exchangeHandoffRes()         {}
+func (*ExchangeHandoffBadRequest) exchangePlatformHandoffRes() {}
 
 // ExchangeHandoffConflict represents sum type.
 type ExchangeHandoffConflict struct {
@@ -36576,7 +36787,8 @@ func NewRelRevokedExchangeHandoffConflict(v RelRevoked) ExchangeHandoffConflict 
 	return s
 }
 
-func (*ExchangeHandoffConflict) exchangeHandoffRes() {}
+func (*ExchangeHandoffConflict) exchangeHandoffRes()         {}
+func (*ExchangeHandoffConflict) exchangePlatformHandoffRes() {}
 
 // ExchangeHandoffForbidden represents sum type.
 type ExchangeHandoffForbidden struct {
@@ -36647,7 +36859,8 @@ func NewProjMismatchExchangeHandoffForbidden(v ProjMismatch) ExchangeHandoffForb
 	return s
 }
 
-func (*ExchangeHandoffForbidden) exchangeHandoffRes() {}
+func (*ExchangeHandoffForbidden) exchangeHandoffRes()         {}
+func (*ExchangeHandoffForbidden) exchangePlatformHandoffRes() {}
 
 // ExchangeHandoffInternalServerError represents sum type.
 type ExchangeHandoffInternalServerError struct {
@@ -36858,7 +37071,8 @@ func NewEncKeyUnknownAlgExchangeHandoffInternalServerError(v EncKeyUnknownAlg) E
 	return s
 }
 
-func (*ExchangeHandoffInternalServerError) exchangeHandoffRes() {}
+func (*ExchangeHandoffInternalServerError) exchangeHandoffRes()         {}
+func (*ExchangeHandoffInternalServerError) exchangePlatformHandoffRes() {}
 
 // ExchangeHandoffNotFound represents sum type.
 type ExchangeHandoffNotFound struct {
@@ -36929,7 +37143,8 @@ func NewSessNotFoundExchangeHandoffNotFound(v SessNotFound) ExchangeHandoffNotFo
 	return s
 }
 
-func (*ExchangeHandoffNotFound) exchangeHandoffRes() {}
+func (*ExchangeHandoffNotFound) exchangeHandoffRes()         {}
+func (*ExchangeHandoffNotFound) exchangePlatformHandoffRes() {}
 
 // Request to exchange a handoff token for a session and session_token.
 // Ref: #
@@ -37951,7 +38166,8 @@ func (s *FinishUserPasskeyRegistrationResponse) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes() {}
+func (*FinishUserPasskeyRegistrationResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*FinishUserPasskeyRegistrationResponse) completeUserPasskeyRegistrationRes()         {}
 
 // Scopes which teams or apps this flow definition applies to. Empty or omitted fields mean "no
 // restriction"; when both are empty the definition matches every request in the project. The server
@@ -38460,7 +38676,8 @@ func (s *FlowDefinitionListResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*FlowDefinitionListResponse) listFlowDefinitionsRes() {}
+func (*FlowDefinitionListResponse) listFlowDefinitionsRes()         {}
+func (*FlowDefinitionListResponse) listPlatformFlowDefinitionsRes() {}
 
 // Maps each purpose this definition handles to its entry-point step. A purpose is what the user is
 // doing, such as `login` or `recovery`. Keys are purpose names; values must match a `name` in `steps`.
@@ -38560,8 +38777,10 @@ func (s *FlowDefinitionResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*FlowDefinitionResponse) getFlowDefinitionRes()     {}
-func (*FlowDefinitionResponse) publishFlowDefinitionRes() {}
+func (*FlowDefinitionResponse) getFlowDefinitionRes()             {}
+func (*FlowDefinitionResponse) getPlatformFlowDefinitionRes()     {}
+func (*FlowDefinitionResponse) publishFlowDefinitionRes()         {}
+func (*FlowDefinitionResponse) publishPlatformFlowDefinitionRes() {}
 
 // A step in a flow definition: one screen of the flow, as an administrator writes it. This is
 // configuration, not the runtime payload sent to the frontend.
@@ -39492,9 +39711,12 @@ func (s *FlowResponseHeaders) SetResponse(val FlowResponse) {
 	s.Response = val
 }
 
-func (*FlowResponseHeaders) createFlowRes()     {}
-func (*FlowResponseHeaders) getFlowStepRes()    {}
-func (*FlowResponseHeaders) submitFlowStepRes() {}
+func (*FlowResponseHeaders) createFlowRes()             {}
+func (*FlowResponseHeaders) createPlatformFlowRes()     {}
+func (*FlowResponseHeaders) getFlowStepRes()            {}
+func (*FlowResponseHeaders) getPlatformFlowStepRes()    {}
+func (*FlowResponseHeaders) submitFlowStepRes()         {}
+func (*FlowResponseHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -43938,7 +44160,8 @@ func NewAuthScopeInsufficientGetApplicationForbidden(v AuthScopeInsufficient) Ge
 	return s
 }
 
-func (*GetApplicationForbidden) getApplicationRes() {}
+func (*GetApplicationForbidden) getApplicationRes()         {}
+func (*GetApplicationForbidden) getPlatformApplicationRes() {}
 
 // GetApplicationNotFound represents sum type.
 type GetApplicationNotFound struct {
@@ -43981,7 +44204,8 @@ func NewAppNotFoundGetApplicationNotFound(v AppNotFound) GetApplicationNotFound 
 	return s
 }
 
-func (*GetApplicationNotFound) getApplicationRes() {}
+func (*GetApplicationNotFound) getApplicationRes()         {}
+func (*GetApplicationNotFound) getPlatformApplicationRes() {}
 
 // GetApplicationRevisionForbidden represents sum type.
 type GetApplicationRevisionForbidden struct {
@@ -44080,7 +44304,8 @@ func NewAuthScopeInsufficientGetApplicationRevisionForbidden(v AuthScopeInsuffic
 	return s
 }
 
-func (*GetApplicationRevisionForbidden) getApplicationRevisionRes() {}
+func (*GetApplicationRevisionForbidden) getApplicationRevisionRes()         {}
+func (*GetApplicationRevisionForbidden) getPlatformApplicationRevisionRes() {}
 
 // GetApplicationRevisionNotFound represents sum type.
 type GetApplicationRevisionNotFound struct {
@@ -44123,7 +44348,8 @@ func NewAppNotFoundGetApplicationRevisionNotFound(v AppNotFound) GetApplicationR
 	return s
 }
 
-func (*GetApplicationRevisionNotFound) getApplicationRevisionRes() {}
+func (*GetApplicationRevisionNotFound) getApplicationRevisionRes()         {}
+func (*GetApplicationRevisionNotFound) getPlatformApplicationRevisionRes() {}
 
 // GetAuthAttemptForbidden represents sum type.
 type GetAuthAttemptForbidden struct {
@@ -44194,7 +44420,8 @@ func NewProjMismatchGetAuthAttemptForbidden(v ProjMismatch) GetAuthAttemptForbid
 	return s
 }
 
-func (*GetAuthAttemptForbidden) getAuthAttemptRes() {}
+func (*GetAuthAttemptForbidden) getAuthAttemptRes()         {}
+func (*GetAuthAttemptForbidden) getPlatformAuthAttemptRes() {}
 
 // GetAuthAttemptNotFound represents sum type.
 type GetAuthAttemptNotFound struct {
@@ -44237,7 +44464,8 @@ func NewAttNotFoundGetAuthAttemptNotFound(v AttNotFound) GetAuthAttemptNotFound 
 	return s
 }
 
-func (*GetAuthAttemptNotFound) getAuthAttemptRes() {}
+func (*GetAuthAttemptNotFound) getAuthAttemptRes()         {}
+func (*GetAuthAttemptNotFound) getPlatformAuthAttemptRes() {}
 
 // GetBrandingForbidden represents sum type.
 type GetBrandingForbidden struct {
@@ -44336,7 +44564,8 @@ func NewBrndPermissionDeniedGetBrandingForbidden(v BrndPermissionDenied) GetBran
 	return s
 }
 
-func (*GetBrandingForbidden) getBrandingRes() {}
+func (*GetBrandingForbidden) getBrandingRes()         {}
+func (*GetBrandingForbidden) getPlatformBrandingRes() {}
 
 // GetBrandingNotFound represents sum type.
 type GetBrandingNotFound struct {
@@ -44377,7 +44606,8 @@ func NewBrndNotFoundGetBrandingNotFound(v BrndNotFound) GetBrandingNotFound {
 	return s
 }
 
-func (*GetBrandingNotFound) getBrandingRes() {}
+func (*GetBrandingNotFound) getBrandingRes()         {}
+func (*GetBrandingNotFound) getPlatformBrandingRes() {}
 
 // GetDelegationForbidden represents sum type.
 type GetDelegationForbidden struct {
@@ -44476,7 +44706,8 @@ func NewDlgPermissionDeniedGetDelegationForbidden(v DlgPermissionDenied) GetDele
 	return s
 }
 
-func (*GetDelegationForbidden) getDelegationRes() {}
+func (*GetDelegationForbidden) getDelegationRes()         {}
+func (*GetDelegationForbidden) getPlatformDelegationRes() {}
 
 // GetDelegationNotFound represents sum type.
 type GetDelegationNotFound struct {
@@ -44519,7 +44750,8 @@ func NewDlgNotFoundGetDelegationNotFound(v DlgNotFound) GetDelegationNotFound {
 	return s
 }
 
-func (*GetDelegationNotFound) getDelegationRes() {}
+func (*GetDelegationNotFound) getDelegationRes()         {}
+func (*GetDelegationNotFound) getPlatformDelegationRes() {}
 
 // GetDeploymentForbidden represents sum type.
 type GetDeploymentForbidden struct {
@@ -44618,7 +44850,8 @@ func NewDepPermissionDeniedGetDeploymentForbidden(v DepPermissionDenied) GetDepl
 	return s
 }
 
-func (*GetDeploymentForbidden) getDeploymentRes() {}
+func (*GetDeploymentForbidden) getDeploymentRes()         {}
+func (*GetDeploymentForbidden) getPlatformDeploymentRes() {}
 
 // GetDeploymentNotFound represents sum type.
 type GetDeploymentNotFound struct {
@@ -44661,7 +44894,8 @@ func NewDepNotFoundGetDeploymentNotFound(v DepNotFound) GetDeploymentNotFound {
 	return s
 }
 
-func (*GetDeploymentNotFound) getDeploymentRes() {}
+func (*GetDeploymentNotFound) getDeploymentRes()         {}
+func (*GetDeploymentNotFound) getPlatformDeploymentRes() {}
 
 // GetEventBadRequest represents sum type.
 type GetEventBadRequest struct {
@@ -44728,7 +44962,8 @@ func NewReqInvalidGetEventBadRequest(v ReqInvalid) GetEventBadRequest {
 	return s
 }
 
-func (*GetEventBadRequest) getEventRes() {}
+func (*GetEventBadRequest) getEventRes()         {}
+func (*GetEventBadRequest) getPlatformEventRes() {}
 
 // GetEventForbidden represents sum type.
 type GetEventForbidden struct {
@@ -44827,7 +45062,8 @@ func NewEvtPermissionDeniedGetEventForbidden(v EvtPermissionDenied) GetEventForb
 	return s
 }
 
-func (*GetEventForbidden) getEventRes() {}
+func (*GetEventForbidden) getEventRes()         {}
+func (*GetEventForbidden) getPlatformEventRes() {}
 
 // GetEventNotFound represents sum type.
 type GetEventNotFound struct {
@@ -44868,7 +45104,8 @@ func NewEvtNotFoundGetEventNotFound(v EvtNotFound) GetEventNotFound {
 	return s
 }
 
-func (*GetEventNotFound) getEventRes() {}
+func (*GetEventNotFound) getEventRes()         {}
+func (*GetEventNotFound) getPlatformEventRes() {}
 
 // GetFlowDefinitionBadRequest represents sum type.
 type GetFlowDefinitionBadRequest struct {
@@ -44967,7 +45204,8 @@ func NewReqInvalidGetFlowDefinitionBadRequest(v ReqInvalid) GetFlowDefinitionBad
 	return s
 }
 
-func (*GetFlowDefinitionBadRequest) getFlowDefinitionRes() {}
+func (*GetFlowDefinitionBadRequest) getFlowDefinitionRes()         {}
+func (*GetFlowDefinitionBadRequest) getPlatformFlowDefinitionRes() {}
 
 // GetFlowDefinitionForbidden represents sum type.
 type GetFlowDefinitionForbidden struct {
@@ -45066,7 +45304,8 @@ func NewFlowdefPermissionDeniedGetFlowDefinitionForbidden(v FlowdefPermissionDen
 	return s
 }
 
-func (*GetFlowDefinitionForbidden) getFlowDefinitionRes() {}
+func (*GetFlowDefinitionForbidden) getFlowDefinitionRes()         {}
+func (*GetFlowDefinitionForbidden) getPlatformFlowDefinitionRes() {}
 
 // GetFlowDefinitionNotFound represents sum type.
 type GetFlowDefinitionNotFound struct {
@@ -45109,7 +45348,8 @@ func NewFlowdefNotFoundGetFlowDefinitionNotFound(v FlowdefNotFound) GetFlowDefin
 	return s
 }
 
-func (*GetFlowDefinitionNotFound) getFlowDefinitionRes() {}
+func (*GetFlowDefinitionNotFound) getFlowDefinitionRes()         {}
+func (*GetFlowDefinitionNotFound) getPlatformFlowDefinitionRes() {}
 
 // GetFlowStepBadRequest represents sum type.
 type GetFlowStepBadRequest struct {
@@ -45428,7 +45668,8 @@ func NewUserPasswordTooLongGetFlowStepBadRequest(v UserPasswordTooLong) GetFlowS
 	return s
 }
 
-func (*GetFlowStepBadRequest) getFlowStepRes() {}
+func (*GetFlowStepBadRequest) getFlowStepRes()         {}
+func (*GetFlowStepBadRequest) getPlatformFlowStepRes() {}
 
 type GetFlowStepConflict ErrorDetails
 
@@ -45871,7 +46112,8 @@ func NewEncKeyUnknownAlgGetFlowStepInternalServerError(v EncKeyUnknownAlg) GetFl
 	return s
 }
 
-func (*GetFlowStepInternalServerError) getFlowStepRes() {}
+func (*GetFlowStepInternalServerError) getFlowStepRes()         {}
+func (*GetFlowStepInternalServerError) getPlatformFlowStepRes() {}
 
 type GetFlowStepNotFound ErrorDetails
 
@@ -45946,7 +46188,8 @@ func NewFlowCookieInvalidGetFlowStepUnauthorized(v FlowCookieInvalid) GetFlowSte
 	return s
 }
 
-func (*GetFlowStepUnauthorized) getFlowStepRes() {}
+func (*GetFlowStepUnauthorized) getFlowStepRes()         {}
+func (*GetFlowStepUnauthorized) getPlatformFlowStepRes() {}
 
 // GetIdpForbidden represents sum type.
 type GetIdpForbidden struct {
@@ -46045,7 +46288,8 @@ func NewIdpPermissionDeniedGetIdpForbidden(v IdpPermissionDenied) GetIdpForbidde
 	return s
 }
 
-func (*GetIdpForbidden) getIdpRes() {}
+func (*GetIdpForbidden) getIdpRes()         {}
+func (*GetIdpForbidden) getPlatformIdpRes() {}
 
 // GetIdpNotFound represents sum type.
 type GetIdpNotFound struct {
@@ -46086,7 +46330,8 @@ func NewIdpNotFoundGetIdpNotFound(v IdpNotFound) GetIdpNotFound {
 	return s
 }
 
-func (*GetIdpNotFound) getIdpRes() {}
+func (*GetIdpNotFound) getIdpRes()         {}
+func (*GetIdpNotFound) getPlatformIdpRes() {}
 
 // GetIdpRevisionForbidden represents sum type.
 type GetIdpRevisionForbidden struct {
@@ -46185,7 +46430,8 @@ func NewIdpPermissionDeniedGetIdpRevisionForbidden(v IdpPermissionDenied) GetIdp
 	return s
 }
 
-func (*GetIdpRevisionForbidden) getIdpRevisionRes() {}
+func (*GetIdpRevisionForbidden) getIdpRevisionRes()         {}
+func (*GetIdpRevisionForbidden) getPlatformIdpRevisionRes() {}
 
 // GetIdpRevisionNotFound represents sum type.
 type GetIdpRevisionNotFound struct {
@@ -46228,7 +46474,8 @@ func NewIdpNotFoundGetIdpRevisionNotFound(v IdpNotFound) GetIdpRevisionNotFound 
 	return s
 }
 
-func (*GetIdpRevisionNotFound) getIdpRevisionRes() {}
+func (*GetIdpRevisionNotFound) getIdpRevisionRes()         {}
+func (*GetIdpRevisionNotFound) getPlatformIdpRevisionRes() {}
 
 // GetInvitationForbidden represents sum type.
 type GetInvitationForbidden struct {
@@ -46485,7 +46732,8 @@ func NewSessProjectMismatchGetMyPasswordStateForbidden(v SessProjectMismatch) Ge
 	return s
 }
 
-func (*GetMyPasswordStateForbidden) getMyPasswordStateRes() {}
+func (*GetMyPasswordStateForbidden) getMyPasswordStateRes()         {}
+func (*GetMyPasswordStateForbidden) getMyPlatformPasswordStateRes() {}
 
 // GetMyPasswordStateNotFound represents sum type.
 type GetMyPasswordStateNotFound struct {
@@ -46528,7 +46776,8 @@ func NewUserNotFoundGetMyPasswordStateNotFound(v UserNotFound) GetMyPasswordStat
 	return s
 }
 
-func (*GetMyPasswordStateNotFound) getMyPasswordStateRes() {}
+func (*GetMyPasswordStateNotFound) getMyPasswordStateRes()         {}
+func (*GetMyPasswordStateNotFound) getMyPlatformPasswordStateRes() {}
 
 // GetMySessionCsrfTokenNotFound represents sum type.
 type GetMySessionCsrfTokenNotFound struct {
@@ -46571,7 +46820,8 @@ func NewSessNotFoundGetMySessionCsrfTokenNotFound(v SessNotFound) GetMySessionCs
 	return s
 }
 
-func (*GetMySessionCsrfTokenNotFound) getMySessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenNotFound) getMyPlatformSessionCsrfTokenRes() {}
+func (*GetMySessionCsrfTokenNotFound) getMySessionCsrfTokenRes()         {}
 
 // GetMyUserForbidden represents sum type.
 type GetMyUserForbidden struct {
@@ -46670,7 +46920,8 @@ func NewSessProjectMismatchGetMyUserForbidden(v SessProjectMismatch) GetMyUserFo
 	return s
 }
 
-func (*GetMyUserForbidden) getMyUserRes() {}
+func (*GetMyUserForbidden) getMyPlatformUserRes() {}
+func (*GetMyUserForbidden) getMyUserRes()         {}
 
 // GetMyUserSchemaForbidden represents sum type.
 type GetMyUserSchemaForbidden struct {
@@ -46769,7 +47020,8 @@ func NewSessProjectMismatchGetMyUserSchemaForbidden(v SessProjectMismatch) GetMy
 	return s
 }
 
-func (*GetMyUserSchemaForbidden) getMyUserSchemaRes() {}
+func (*GetMyUserSchemaForbidden) getMyPlatformUserSchemaRes() {}
+func (*GetMyUserSchemaForbidden) getMyUserSchemaRes()         {}
 
 // GetOAuthSettingsForbidden represents sum type.
 type GetOAuthSettingsForbidden struct {
@@ -46868,7 +47120,8 @@ func NewOauthsetPermissionDeniedGetOAuthSettingsForbidden(v OauthsetPermissionDe
 	return s
 }
 
-func (*GetOAuthSettingsForbidden) getOAuthSettingsRes() {}
+func (*GetOAuthSettingsForbidden) getOAuthSettingsRes()         {}
+func (*GetOAuthSettingsForbidden) getPlatformOAuthSettingsRes() {}
 
 // GetOAuthSettingsNotFound represents sum type.
 type GetOAuthSettingsNotFound struct {
@@ -46911,7 +47164,20 @@ func NewOauthsetNotFoundGetOAuthSettingsNotFound(v OauthsetNotFound) GetOAuthSet
 	return s
 }
 
-func (*GetOAuthSettingsNotFound) getOAuthSettingsRes() {}
+func (*GetOAuthSettingsNotFound) getOAuthSettingsRes()         {}
+func (*GetOAuthSettingsNotFound) getPlatformOAuthSettingsRes() {}
+
+type GetPlatformFlowStepConflict ErrorDetails
+
+func (*GetPlatformFlowStepConflict) getPlatformFlowStepRes() {}
+
+type GetPlatformFlowStepGone ErrorDetails
+
+func (*GetPlatformFlowStepGone) getPlatformFlowStepRes() {}
+
+type GetPlatformFlowStepNotFound ErrorDetails
+
+func (*GetPlatformFlowStepNotFound) getPlatformFlowStepRes() {}
 
 // GetPolicyForbidden represents sum type.
 type GetPolicyForbidden struct {
@@ -47010,7 +47276,8 @@ func NewPolPermissionDeniedGetPolicyForbidden(v PolPermissionDenied) GetPolicyFo
 	return s
 }
 
-func (*GetPolicyForbidden) getPolicyRes() {}
+func (*GetPolicyForbidden) getPlatformPolicyRes() {}
+func (*GetPolicyForbidden) getPolicyRes()         {}
 
 // GetPolicyNotFound represents sum type.
 type GetPolicyNotFound struct {
@@ -47051,7 +47318,8 @@ func NewPolNotFoundGetPolicyNotFound(v PolNotFound) GetPolicyNotFound {
 	return s
 }
 
-func (*GetPolicyNotFound) getPolicyRes() {}
+func (*GetPolicyNotFound) getPlatformPolicyRes() {}
+func (*GetPolicyNotFound) getPolicyRes()         {}
 
 // GetPolicyRevisionForbidden represents sum type.
 type GetPolicyRevisionForbidden struct {
@@ -47150,7 +47418,8 @@ func NewPolPermissionDeniedGetPolicyRevisionForbidden(v PolPermissionDenied) Get
 	return s
 }
 
-func (*GetPolicyRevisionForbidden) getPolicyRevisionRes() {}
+func (*GetPolicyRevisionForbidden) getPlatformPolicyRevisionRes() {}
+func (*GetPolicyRevisionForbidden) getPolicyRevisionRes()         {}
 
 // GetPolicyRevisionNotFound represents sum type.
 type GetPolicyRevisionNotFound struct {
@@ -47193,7 +47462,8 @@ func NewPolNotFoundGetPolicyRevisionNotFound(v PolNotFound) GetPolicyRevisionNot
 	return s
 }
 
-func (*GetPolicyRevisionNotFound) getPolicyRevisionRes() {}
+func (*GetPolicyRevisionNotFound) getPlatformPolicyRevisionRes() {}
+func (*GetPolicyRevisionNotFound) getPolicyRevisionRes()         {}
 
 // GetProjectClaimStatusGone represents sum type.
 type GetProjectClaimStatusGone struct {
@@ -47477,7 +47747,8 @@ func NewProjPermissionDeniedGetProjectForbidden(v ProjPermissionDenied) GetProje
 	return s
 }
 
-func (*GetProjectForbidden) getProjectRes() {}
+func (*GetProjectForbidden) getPlatformRes() {}
+func (*GetProjectForbidden) getProjectRes()  {}
 
 // GetProjectNotFound represents sum type.
 type GetProjectNotFound struct {
@@ -47518,7 +47789,8 @@ func NewProjNotFoundGetProjectNotFound(v ProjNotFound) GetProjectNotFound {
 	return s
 }
 
-func (*GetProjectNotFound) getProjectRes() {}
+func (*GetProjectNotFound) getPlatformRes() {}
+func (*GetProjectNotFound) getProjectRes()  {}
 
 type GetReadyOK struct {
 	Data io.Reader
@@ -47649,7 +47921,8 @@ func NewRelPermissionDeniedGetReleaseForbidden(v RelPermissionDenied) GetRelease
 	return s
 }
 
-func (*GetReleaseForbidden) getReleaseRes() {}
+func (*GetReleaseForbidden) getPlatformReleaseRes() {}
+func (*GetReleaseForbidden) getReleaseRes()         {}
 
 // GetReleaseNotFound represents sum type.
 type GetReleaseNotFound struct {
@@ -47690,7 +47963,8 @@ func NewRelNotFoundGetReleaseNotFound(v RelNotFound) GetReleaseNotFound {
 	return s
 }
 
-func (*GetReleaseNotFound) getReleaseRes() {}
+func (*GetReleaseNotFound) getPlatformReleaseRes() {}
+func (*GetReleaseNotFound) getReleaseRes()         {}
 
 // GetRoleAssignmentForbidden represents sum type.
 type GetRoleAssignmentForbidden struct {
@@ -47959,7 +48233,8 @@ func NewSchPermissionDeniedGetSchemaForbidden(v SchPermissionDenied) GetSchemaFo
 	return s
 }
 
-func (*GetSchemaForbidden) getSchemaRes() {}
+func (*GetSchemaForbidden) getPlatformSchemaRes() {}
+func (*GetSchemaForbidden) getSchemaRes()         {}
 
 // GetSchemaNotFound represents sum type.
 type GetSchemaNotFound struct {
@@ -48000,7 +48275,8 @@ func NewSchNotFoundGetSchemaNotFound(v SchNotFound) GetSchemaNotFound {
 	return s
 }
 
-func (*GetSchemaNotFound) getSchemaRes() {}
+func (*GetSchemaNotFound) getPlatformSchemaRes() {}
+func (*GetSchemaNotFound) getSchemaRes()         {}
 
 // GetSessionForbidden represents sum type.
 type GetSessionForbidden struct {
@@ -48099,7 +48375,8 @@ func NewSessPermissionDeniedGetSessionForbidden(v SessPermissionDenied) GetSessi
 	return s
 }
 
-func (*GetSessionForbidden) getSessionRes() {}
+func (*GetSessionForbidden) getPlatformSessionRes() {}
+func (*GetSessionForbidden) getSessionRes()         {}
 
 // GetSessionNotFound represents sum type.
 type GetSessionNotFound struct {
@@ -48140,7 +48417,8 @@ func NewSessNotFoundGetSessionNotFound(v SessNotFound) GetSessionNotFound {
 	return s
 }
 
-func (*GetSessionNotFound) getSessionRes() {}
+func (*GetSessionNotFound) getPlatformSessionRes() {}
+func (*GetSessionNotFound) getSessionRes()         {}
 
 // GetTeamForbidden represents sum type.
 type GetTeamForbidden struct {
@@ -48239,7 +48517,8 @@ func NewTeamPermissionDeniedGetTeamForbidden(v TeamPermissionDenied) GetTeamForb
 	return s
 }
 
-func (*GetTeamForbidden) getTeamRes() {}
+func (*GetTeamForbidden) getPlatformTeamRes() {}
+func (*GetTeamForbidden) getTeamRes()         {}
 
 // GetTeamNotFound represents sum type.
 type GetTeamNotFound struct {
@@ -48280,7 +48559,8 @@ func NewTeamTeamNotFoundGetTeamNotFound(v TeamTeamNotFound) GetTeamNotFound {
 	return s
 }
 
-func (*GetTeamNotFound) getTeamRes() {}
+func (*GetTeamNotFound) getPlatformTeamRes() {}
+func (*GetTeamNotFound) getTeamRes()         {}
 
 // GetTeamRoleForbidden represents sum type.
 type GetTeamRoleForbidden struct {
@@ -48379,7 +48659,8 @@ func NewTeamPermissionDeniedGetTeamRoleForbidden(v TeamPermissionDenied) GetTeam
 	return s
 }
 
-func (*GetTeamRoleForbidden) getTeamRoleRes() {}
+func (*GetTeamRoleForbidden) getPlatformTeamRoleRes() {}
+func (*GetTeamRoleForbidden) getTeamRoleRes()         {}
 
 // GetTeamRoleNotFound represents sum type.
 type GetTeamRoleNotFound struct {
@@ -48450,7 +48731,8 @@ func NewTeamRoleNotFoundGetTeamRoleNotFound(v TeamRoleNotFound) GetTeamRoleNotFo
 	return s
 }
 
-func (*GetTeamRoleNotFound) getTeamRoleRes() {}
+func (*GetTeamRoleNotFound) getPlatformTeamRoleRes() {}
+func (*GetTeamRoleNotFound) getTeamRoleRes()         {}
 
 // GetUserForbidden represents sum type.
 type GetUserForbidden struct {
@@ -48549,7 +48831,8 @@ func NewUserPermissionDeniedGetUserForbidden(v UserPermissionDenied) GetUserForb
 	return s
 }
 
-func (*GetUserForbidden) getUserRes() {}
+func (*GetUserForbidden) getPlatformUserRes() {}
+func (*GetUserForbidden) getUserRes()         {}
 
 // GetUserNotFound represents sum type.
 type GetUserNotFound struct {
@@ -48590,7 +48873,8 @@ func NewUserNotFoundGetUserNotFound(v UserNotFound) GetUserNotFound {
 	return s
 }
 
-func (*GetUserNotFound) getUserRes() {}
+func (*GetUserNotFound) getPlatformUserRes() {}
+func (*GetUserNotFound) getUserRes()         {}
 
 // GetUserPasswordStateForbidden represents sum type.
 type GetUserPasswordStateForbidden struct {
@@ -48689,7 +48973,8 @@ func NewUserPermissionDeniedGetUserPasswordStateForbidden(v UserPermissionDenied
 	return s
 }
 
-func (*GetUserPasswordStateForbidden) getUserPasswordStateRes() {}
+func (*GetUserPasswordStateForbidden) getPlatformUserPasswordStateRes() {}
+func (*GetUserPasswordStateForbidden) getUserPasswordStateRes()         {}
 
 // GetUserPasswordStateNotFound represents sum type.
 type GetUserPasswordStateNotFound struct {
@@ -48732,7 +49017,8 @@ func NewUserNotFoundGetUserPasswordStateNotFound(v UserNotFound) GetUserPassword
 	return s
 }
 
-func (*GetUserPasswordStateNotFound) getUserPasswordStateRes() {}
+func (*GetUserPasswordStateNotFound) getPlatformUserPasswordStateRes() {}
+func (*GetUserPasswordStateNotFound) getUserPasswordStateRes()         {}
 
 // GetVariableForbidden represents sum type.
 type GetVariableForbidden struct {
@@ -48831,7 +49117,8 @@ func NewVarPermissionDeniedGetVariableForbidden(v VarPermissionDenied) GetVariab
 	return s
 }
 
-func (*GetVariableForbidden) getVariableRes() {}
+func (*GetVariableForbidden) getPlatformVariableRes() {}
+func (*GetVariableForbidden) getVariableRes()         {}
 
 // GetVariableNotFound represents sum type.
 type GetVariableNotFound struct {
@@ -48872,7 +49159,8 @@ func NewVarNotFoundGetVariableNotFound(v VarNotFound) GetVariableNotFound {
 	return s
 }
 
-func (*GetVariableNotFound) getVariableRes() {}
+func (*GetVariableNotFound) getPlatformVariableRes() {}
+func (*GetVariableNotFound) getVariableRes()         {}
 
 // The handoff token and its expiry.
 //
@@ -48915,7 +49203,8 @@ func (s *HandoffResponse) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*HandoffResponse) createAuthAttemptHandoffRes() {}
+func (*HandoffResponse) createAuthAttemptHandoffRes()         {}
+func (*HandoffResponse) createPlatformAuthAttemptHandoffRes() {}
 
 // An identifier challenge has no data beyond the base challenge fields.
 // Ref: #
@@ -51178,8 +51467,10 @@ func (s *IdpResponse) SetDefinition(val IdpConnection) {
 	s.Definition = val
 }
 
-func (*IdpResponse) getIdpRes()         {}
-func (*IdpResponse) getIdpRevisionRes() {}
+func (*IdpResponse) getIdpRes()                 {}
+func (*IdpResponse) getIdpRevisionRes()         {}
+func (*IdpResponse) getPlatformIdpRes()         {}
+func (*IdpResponse) getPlatformIdpRevisionRes() {}
 
 // Merged schema.
 // Ref: #
@@ -51915,120 +52206,209 @@ func NewInternalInternalServerErrorResponse(v Internal) InternalServerErrorRespo
 	return s
 }
 
-func (*InternalServerErrorResponse) acceptInvitationRes()                {}
-func (*InternalServerErrorResponse) addProjectOriginRes()                {}
-func (*InternalServerErrorResponse) cancelInvitationRes()                {}
-func (*InternalServerErrorResponse) completeProjectClaimRes()            {}
-func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes() {}
-func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()      {}
-func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()        {}
-func (*InternalServerErrorResponse) createPlatformAdminRes()             {}
-func (*InternalServerErrorResponse) createProjectClaimRes()              {}
-func (*InternalServerErrorResponse) createReleaseRes()                   {}
-func (*InternalServerErrorResponse) createRoleAssignmentRes()            {}
-func (*InternalServerErrorResponse) createTeamMembershipRes()            {}
-func (*InternalServerErrorResponse) createTeamRes()                      {}
-func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()   {}
-func (*InternalServerErrorResponse) createUserRes()                      {}
-func (*InternalServerErrorResponse) deactivateTeamRes()                  {}
-func (*InternalServerErrorResponse) deletePlatformAdminRes()             {}
-func (*InternalServerErrorResponse) deleteRoleAssignmentRes()            {}
-func (*InternalServerErrorResponse) deleteTeamMembershipRes()            {}
-func (*InternalServerErrorResponse) deleteTeamRoleRes()                  {}
-func (*InternalServerErrorResponse) deleteUserRes()                      {}
-func (*InternalServerErrorResponse) deleteVariableRes()                  {}
-func (*InternalServerErrorResponse) evaluatePolicyRes()                  {}
-func (*InternalServerErrorResponse) getApplicationRes()                  {}
-func (*InternalServerErrorResponse) getApplicationRevisionRes()          {}
-func (*InternalServerErrorResponse) getAuthAttemptRes()                  {}
-func (*InternalServerErrorResponse) getBrandingRes()                     {}
-func (*InternalServerErrorResponse) getDelegationRes()                   {}
-func (*InternalServerErrorResponse) getDeploymentRes()                   {}
-func (*InternalServerErrorResponse) getEventRes()                        {}
-func (*InternalServerErrorResponse) getFlowDefinitionRes()               {}
-func (*InternalServerErrorResponse) getIdpRes()                          {}
-func (*InternalServerErrorResponse) getIdpRevisionRes()                  {}
-func (*InternalServerErrorResponse) getInvitationRes()                   {}
-func (*InternalServerErrorResponse) getLiveRes()                         {}
-func (*InternalServerErrorResponse) getMyPasswordStateRes()              {}
-func (*InternalServerErrorResponse) getMySessionCsrfTokenRes()           {}
-func (*InternalServerErrorResponse) getMySessionRes()                    {}
-func (*InternalServerErrorResponse) getMyUserRes()                       {}
-func (*InternalServerErrorResponse) getMyUserSchemaRes()                 {}
-func (*InternalServerErrorResponse) getOAuthSettingsRes()                {}
-func (*InternalServerErrorResponse) getPolicyRes()                       {}
-func (*InternalServerErrorResponse) getPolicyRevisionRes()               {}
-func (*InternalServerErrorResponse) getProjectClaimStatusRes()           {}
-func (*InternalServerErrorResponse) getProjectClaimWindowRes()           {}
-func (*InternalServerErrorResponse) getProjectRes()                      {}
-func (*InternalServerErrorResponse) getReadyRes()                        {}
-func (*InternalServerErrorResponse) getReleaseRes()                      {}
-func (*InternalServerErrorResponse) getRoleAssignmentRes()               {}
-func (*InternalServerErrorResponse) getSchemaRes()                       {}
-func (*InternalServerErrorResponse) getSessionRes()                      {}
-func (*InternalServerErrorResponse) getTeamRes()                         {}
-func (*InternalServerErrorResponse) getTeamRoleRes()                     {}
-func (*InternalServerErrorResponse) getUserPasswordStateRes()            {}
-func (*InternalServerErrorResponse) getUserRes()                         {}
-func (*InternalServerErrorResponse) getVariableRes()                     {}
-func (*InternalServerErrorResponse) listBrandingRes()                    {}
-func (*InternalServerErrorResponse) listDeploymentVariablesRes()         {}
-func (*InternalServerErrorResponse) listDeploymentsRes()                 {}
-func (*InternalServerErrorResponse) listEventsRes()                      {}
-func (*InternalServerErrorResponse) listFlowDefinitionsRes()             {}
-func (*InternalServerErrorResponse) listIdpRevisionsRes()                {}
-func (*InternalServerErrorResponse) listInvitationsRes()                 {}
-func (*InternalServerErrorResponse) listMyConsentsRes()                  {}
-func (*InternalServerErrorResponse) listMyIdentityLinksRes()             {}
-func (*InternalServerErrorResponse) listMyPasskeysRes()                  {}
-func (*InternalServerErrorResponse) listMyPersonalAccessTokensRes()      {}
-func (*InternalServerErrorResponse) listMyProjectsRes()                  {}
-func (*InternalServerErrorResponse) listMySessionsRes()                  {}
-func (*InternalServerErrorResponse) listMyTeamsRes()                     {}
-func (*InternalServerErrorResponse) listPlatformAdminsRes()              {}
-func (*InternalServerErrorResponse) listPoliciesRes()                    {}
-func (*InternalServerErrorResponse) listPolicyRevisionsRes()             {}
-func (*InternalServerErrorResponse) listProjectMembersRes()              {}
-func (*InternalServerErrorResponse) listProjectPreviewsRes()             {}
-func (*InternalServerErrorResponse) listReleasesRes()                    {}
-func (*InternalServerErrorResponse) listSchemasRes()                     {}
-func (*InternalServerErrorResponse) listUserIdentityLinksRes()           {}
-func (*InternalServerErrorResponse) listUserPasskeysRes()                {}
-func (*InternalServerErrorResponse) listUserTeamsRes()                   {}
-func (*InternalServerErrorResponse) listVariablesRes()                   {}
-func (*InternalServerErrorResponse) lookupInvitationRes()                {}
-func (*InternalServerErrorResponse) publishApplicationRes()              {}
-func (*InternalServerErrorResponse) publishBrandingRes()                 {}
-func (*InternalServerErrorResponse) publishPolicyRes()                   {}
-func (*InternalServerErrorResponse) publishSchemaRes()                   {}
-func (*InternalServerErrorResponse) queryApplicationsRes()               {}
-func (*InternalServerErrorResponse) queryDelegationsRes()                {}
-func (*InternalServerErrorResponse) queryIdpsRes()                       {}
-func (*InternalServerErrorResponse) queryProjectsRes()                   {}
-func (*InternalServerErrorResponse) queryRoleAssignmentsRes()            {}
-func (*InternalServerErrorResponse) querySessionsRes()                   {}
-func (*InternalServerErrorResponse) queryTeamsRes()                      {}
-func (*InternalServerErrorResponse) queryUsersRes()                      {}
-func (*InternalServerErrorResponse) rejectInvitationRes()                {}
-func (*InternalServerErrorResponse) removeProjectOriginRes()             {}
-func (*InternalServerErrorResponse) removeProjectPreviewRes()            {}
-func (*InternalServerErrorResponse) revokeDelegationRes()                {}
-func (*InternalServerErrorResponse) revokeMyConsentRes()                 {}
-func (*InternalServerErrorResponse) revokeMyConsentsRes()                {}
-func (*InternalServerErrorResponse) revokeMyPersonalAccessTokenRes()     {}
-func (*InternalServerErrorResponse) revokeMySessionRes()                 {}
-func (*InternalServerErrorResponse) revokeReleaseRes()                   {}
-func (*InternalServerErrorResponse) revokeSessionRes()                   {}
-func (*InternalServerErrorResponse) revokeUserConsentsRes()              {}
-func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()   {}
-func (*InternalServerErrorResponse) searchRes()                          {}
-func (*InternalServerErrorResponse) setTeamRoleRes()                     {}
-func (*InternalServerErrorResponse) setUserPasswordRes()                 {}
-func (*InternalServerErrorResponse) updateMyUserRes()                    {}
-func (*InternalServerErrorResponse) updateProjectRes()                   {}
-func (*InternalServerErrorResponse) updateTeamRes()                      {}
-func (*InternalServerErrorResponse) updateUserRes()                      {}
-func (*InternalServerErrorResponse) verifyAuthAttemptChallengeRes()      {}
+func (*InternalServerErrorResponse) acceptInvitationRes()                        {}
+func (*InternalServerErrorResponse) addPlatformOriginRes()                       {}
+func (*InternalServerErrorResponse) addProjectOriginRes()                        {}
+func (*InternalServerErrorResponse) cancelInvitationRes()                        {}
+func (*InternalServerErrorResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*InternalServerErrorResponse) completeProjectClaimRes()                    {}
+func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes()         {}
+func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()              {}
+func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()                {}
+func (*InternalServerErrorResponse) createPlatformAdminRes()                     {}
+func (*InternalServerErrorResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*InternalServerErrorResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*InternalServerErrorResponse) createPlatformReleaseRes()                   {}
+func (*InternalServerErrorResponse) createPlatformTeamMembershipRes()            {}
+func (*InternalServerErrorResponse) createPlatformTeamRes()                      {}
+func (*InternalServerErrorResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*InternalServerErrorResponse) createPlatformUserRes()                      {}
+func (*InternalServerErrorResponse) createProjectClaimRes()                      {}
+func (*InternalServerErrorResponse) createReleaseRes()                           {}
+func (*InternalServerErrorResponse) createRoleAssignmentRes()                    {}
+func (*InternalServerErrorResponse) createTeamMembershipRes()                    {}
+func (*InternalServerErrorResponse) createTeamRes()                              {}
+func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()           {}
+func (*InternalServerErrorResponse) createUserRes()                              {}
+func (*InternalServerErrorResponse) deactivatePlatformTeamRes()                  {}
+func (*InternalServerErrorResponse) deactivateTeamRes()                          {}
+func (*InternalServerErrorResponse) deletePlatformAdminRes()                     {}
+func (*InternalServerErrorResponse) deletePlatformTeamMembershipRes()            {}
+func (*InternalServerErrorResponse) deletePlatformTeamRoleRes()                  {}
+func (*InternalServerErrorResponse) deletePlatformUserRes()                      {}
+func (*InternalServerErrorResponse) deletePlatformVariableRes()                  {}
+func (*InternalServerErrorResponse) deleteRoleAssignmentRes()                    {}
+func (*InternalServerErrorResponse) deleteTeamMembershipRes()                    {}
+func (*InternalServerErrorResponse) deleteTeamRoleRes()                          {}
+func (*InternalServerErrorResponse) deleteUserRes()                              {}
+func (*InternalServerErrorResponse) deleteVariableRes()                          {}
+func (*InternalServerErrorResponse) evaluatePlatformPolicyRes()                  {}
+func (*InternalServerErrorResponse) evaluatePolicyRes()                          {}
+func (*InternalServerErrorResponse) getApplicationRes()                          {}
+func (*InternalServerErrorResponse) getApplicationRevisionRes()                  {}
+func (*InternalServerErrorResponse) getAuthAttemptRes()                          {}
+func (*InternalServerErrorResponse) getBrandingRes()                             {}
+func (*InternalServerErrorResponse) getDelegationRes()                           {}
+func (*InternalServerErrorResponse) getDeploymentRes()                           {}
+func (*InternalServerErrorResponse) getEventRes()                                {}
+func (*InternalServerErrorResponse) getFlowDefinitionRes()                       {}
+func (*InternalServerErrorResponse) getIdpRes()                                  {}
+func (*InternalServerErrorResponse) getIdpRevisionRes()                          {}
+func (*InternalServerErrorResponse) getInvitationRes()                           {}
+func (*InternalServerErrorResponse) getLiveRes()                                 {}
+func (*InternalServerErrorResponse) getMyPasswordStateRes()                      {}
+func (*InternalServerErrorResponse) getMyPlatformPasswordStateRes()              {}
+func (*InternalServerErrorResponse) getMyPlatformSessionCsrfTokenRes()           {}
+func (*InternalServerErrorResponse) getMyPlatformSessionRes()                    {}
+func (*InternalServerErrorResponse) getMyPlatformUserRes()                       {}
+func (*InternalServerErrorResponse) getMyPlatformUserSchemaRes()                 {}
+func (*InternalServerErrorResponse) getMySessionCsrfTokenRes()                   {}
+func (*InternalServerErrorResponse) getMySessionRes()                            {}
+func (*InternalServerErrorResponse) getMyUserRes()                               {}
+func (*InternalServerErrorResponse) getMyUserSchemaRes()                         {}
+func (*InternalServerErrorResponse) getOAuthSettingsRes()                        {}
+func (*InternalServerErrorResponse) getPlatformApplicationRes()                  {}
+func (*InternalServerErrorResponse) getPlatformApplicationRevisionRes()          {}
+func (*InternalServerErrorResponse) getPlatformAuthAttemptRes()                  {}
+func (*InternalServerErrorResponse) getPlatformBrandingRes()                     {}
+func (*InternalServerErrorResponse) getPlatformDelegationRes()                   {}
+func (*InternalServerErrorResponse) getPlatformDeploymentRes()                   {}
+func (*InternalServerErrorResponse) getPlatformEventRes()                        {}
+func (*InternalServerErrorResponse) getPlatformFlowDefinitionRes()               {}
+func (*InternalServerErrorResponse) getPlatformIdpRes()                          {}
+func (*InternalServerErrorResponse) getPlatformIdpRevisionRes()                  {}
+func (*InternalServerErrorResponse) getPlatformOAuthSettingsRes()                {}
+func (*InternalServerErrorResponse) getPlatformPolicyRes()                       {}
+func (*InternalServerErrorResponse) getPlatformPolicyRevisionRes()               {}
+func (*InternalServerErrorResponse) getPlatformReleaseRes()                      {}
+func (*InternalServerErrorResponse) getPlatformRes()                             {}
+func (*InternalServerErrorResponse) getPlatformSchemaRes()                       {}
+func (*InternalServerErrorResponse) getPlatformSessionRes()                      {}
+func (*InternalServerErrorResponse) getPlatformTeamRes()                         {}
+func (*InternalServerErrorResponse) getPlatformTeamRoleRes()                     {}
+func (*InternalServerErrorResponse) getPlatformUserPasswordStateRes()            {}
+func (*InternalServerErrorResponse) getPlatformUserRes()                         {}
+func (*InternalServerErrorResponse) getPlatformVariableRes()                     {}
+func (*InternalServerErrorResponse) getPolicyRes()                               {}
+func (*InternalServerErrorResponse) getPolicyRevisionRes()                       {}
+func (*InternalServerErrorResponse) getProjectClaimStatusRes()                   {}
+func (*InternalServerErrorResponse) getProjectClaimWindowRes()                   {}
+func (*InternalServerErrorResponse) getProjectRes()                              {}
+func (*InternalServerErrorResponse) getReadyRes()                                {}
+func (*InternalServerErrorResponse) getReleaseRes()                              {}
+func (*InternalServerErrorResponse) getRoleAssignmentRes()                       {}
+func (*InternalServerErrorResponse) getSchemaRes()                               {}
+func (*InternalServerErrorResponse) getSessionRes()                              {}
+func (*InternalServerErrorResponse) getTeamRes()                                 {}
+func (*InternalServerErrorResponse) getTeamRoleRes()                             {}
+func (*InternalServerErrorResponse) getUserPasswordStateRes()                    {}
+func (*InternalServerErrorResponse) getUserRes()                                 {}
+func (*InternalServerErrorResponse) getVariableRes()                             {}
+func (*InternalServerErrorResponse) listBrandingRes()                            {}
+func (*InternalServerErrorResponse) listDeploymentVariablesRes()                 {}
+func (*InternalServerErrorResponse) listDeploymentsRes()                         {}
+func (*InternalServerErrorResponse) listEventsRes()                              {}
+func (*InternalServerErrorResponse) listFlowDefinitionsRes()                     {}
+func (*InternalServerErrorResponse) listIdpRevisionsRes()                        {}
+func (*InternalServerErrorResponse) listInvitationsRes()                         {}
+func (*InternalServerErrorResponse) listMyConsentsRes()                          {}
+func (*InternalServerErrorResponse) listMyIdentityLinksRes()                     {}
+func (*InternalServerErrorResponse) listMyPasskeysRes()                          {}
+func (*InternalServerErrorResponse) listMyPersonalAccessTokensRes()              {}
+func (*InternalServerErrorResponse) listMyPlatformConsentsRes()                  {}
+func (*InternalServerErrorResponse) listMyPlatformIdentityLinksRes()             {}
+func (*InternalServerErrorResponse) listMyPlatformPasskeysRes()                  {}
+func (*InternalServerErrorResponse) listMyPlatformSessionsRes()                  {}
+func (*InternalServerErrorResponse) listMyPlatformTeamsRes()                     {}
+func (*InternalServerErrorResponse) listMyProjectsRes()                          {}
+func (*InternalServerErrorResponse) listMySessionsRes()                          {}
+func (*InternalServerErrorResponse) listMyTeamsRes()                             {}
+func (*InternalServerErrorResponse) listPlatformAdminsRes()                      {}
+func (*InternalServerErrorResponse) listPlatformBrandingRes()                    {}
+func (*InternalServerErrorResponse) listPlatformDeploymentVariablesRes()         {}
+func (*InternalServerErrorResponse) listPlatformDeploymentsRes()                 {}
+func (*InternalServerErrorResponse) listPlatformEventsRes()                      {}
+func (*InternalServerErrorResponse) listPlatformFlowDefinitionsRes()             {}
+func (*InternalServerErrorResponse) listPlatformIdpRevisionsRes()                {}
+func (*InternalServerErrorResponse) listPlatformPoliciesRes()                    {}
+func (*InternalServerErrorResponse) listPlatformPolicyRevisionsRes()             {}
+func (*InternalServerErrorResponse) listPlatformPreviewsRes()                    {}
+func (*InternalServerErrorResponse) listPlatformReleasesRes()                    {}
+func (*InternalServerErrorResponse) listPlatformSchemasRes()                     {}
+func (*InternalServerErrorResponse) listPlatformUserIdentityLinksRes()           {}
+func (*InternalServerErrorResponse) listPlatformUserPasskeysRes()                {}
+func (*InternalServerErrorResponse) listPlatformUserTeamsRes()                   {}
+func (*InternalServerErrorResponse) listPlatformVariablesRes()                   {}
+func (*InternalServerErrorResponse) listPoliciesRes()                            {}
+func (*InternalServerErrorResponse) listPolicyRevisionsRes()                     {}
+func (*InternalServerErrorResponse) listProjectMembersRes()                      {}
+func (*InternalServerErrorResponse) listProjectPreviewsRes()                     {}
+func (*InternalServerErrorResponse) listReleasesRes()                            {}
+func (*InternalServerErrorResponse) listSchemasRes()                             {}
+func (*InternalServerErrorResponse) listUserIdentityLinksRes()                   {}
+func (*InternalServerErrorResponse) listUserPasskeysRes()                        {}
+func (*InternalServerErrorResponse) listUserTeamsRes()                           {}
+func (*InternalServerErrorResponse) listVariablesRes()                           {}
+func (*InternalServerErrorResponse) lookupInvitationRes()                        {}
+func (*InternalServerErrorResponse) publishApplicationRes()                      {}
+func (*InternalServerErrorResponse) publishBrandingRes()                         {}
+func (*InternalServerErrorResponse) publishPlatformApplicationRes()              {}
+func (*InternalServerErrorResponse) publishPlatformBrandingRes()                 {}
+func (*InternalServerErrorResponse) publishPlatformPolicyRes()                   {}
+func (*InternalServerErrorResponse) publishPlatformSchemaRes()                   {}
+func (*InternalServerErrorResponse) publishPolicyRes()                           {}
+func (*InternalServerErrorResponse) publishSchemaRes()                           {}
+func (*InternalServerErrorResponse) queryApplicationsRes()                       {}
+func (*InternalServerErrorResponse) queryDelegationsRes()                        {}
+func (*InternalServerErrorResponse) queryIdpsRes()                               {}
+func (*InternalServerErrorResponse) queryPlatformApplicationsRes()               {}
+func (*InternalServerErrorResponse) queryPlatformDelegationsRes()                {}
+func (*InternalServerErrorResponse) queryPlatformIdpsRes()                       {}
+func (*InternalServerErrorResponse) queryPlatformSessionsRes()                   {}
+func (*InternalServerErrorResponse) queryPlatformTeamsRes()                      {}
+func (*InternalServerErrorResponse) queryPlatformUsersRes()                      {}
+func (*InternalServerErrorResponse) queryProjectsRes()                           {}
+func (*InternalServerErrorResponse) queryRoleAssignmentsRes()                    {}
+func (*InternalServerErrorResponse) querySessionsRes()                           {}
+func (*InternalServerErrorResponse) queryTeamsRes()                              {}
+func (*InternalServerErrorResponse) queryUsersRes()                              {}
+func (*InternalServerErrorResponse) rejectInvitationRes()                        {}
+func (*InternalServerErrorResponse) removePlatformOriginRes()                    {}
+func (*InternalServerErrorResponse) removePlatformPreviewRes()                   {}
+func (*InternalServerErrorResponse) removeProjectOriginRes()                     {}
+func (*InternalServerErrorResponse) removeProjectPreviewRes()                    {}
+func (*InternalServerErrorResponse) revokeDelegationRes()                        {}
+func (*InternalServerErrorResponse) revokeMyConsentRes()                         {}
+func (*InternalServerErrorResponse) revokeMyConsentsRes()                        {}
+func (*InternalServerErrorResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*InternalServerErrorResponse) revokeMyPlatformConsentRes()                 {}
+func (*InternalServerErrorResponse) revokeMyPlatformConsentsRes()                {}
+func (*InternalServerErrorResponse) revokeMyPlatformSessionRes()                 {}
+func (*InternalServerErrorResponse) revokeMySessionRes()                         {}
+func (*InternalServerErrorResponse) revokePlatformDelegationRes()                {}
+func (*InternalServerErrorResponse) revokePlatformReleaseRes()                   {}
+func (*InternalServerErrorResponse) revokePlatformSessionRes()                   {}
+func (*InternalServerErrorResponse) revokePlatformUserConsentsRes()              {}
+func (*InternalServerErrorResponse) revokeReleaseRes()                           {}
+func (*InternalServerErrorResponse) revokeSessionRes()                           {}
+func (*InternalServerErrorResponse) revokeUserConsentsRes()                      {}
+func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()           {}
+func (*InternalServerErrorResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*InternalServerErrorResponse) searchRes()                                  {}
+func (*InternalServerErrorResponse) setPlatformTeamRoleRes()                     {}
+func (*InternalServerErrorResponse) setPlatformUserPasswordRes()                 {}
+func (*InternalServerErrorResponse) setTeamRoleRes()                             {}
+func (*InternalServerErrorResponse) setUserPasswordRes()                         {}
+func (*InternalServerErrorResponse) updateMyPlatformUserRes()                    {}
+func (*InternalServerErrorResponse) updateMyUserRes()                            {}
+func (*InternalServerErrorResponse) updatePlatformRes()                          {}
+func (*InternalServerErrorResponse) updatePlatformTeamRes()                      {}
+func (*InternalServerErrorResponse) updatePlatformUserRes()                      {}
+func (*InternalServerErrorResponse) updateProjectRes()                           {}
+func (*InternalServerErrorResponse) updateTeamRes()                              {}
+func (*InternalServerErrorResponse) updateUserRes()                              {}
+func (*InternalServerErrorResponse) verifyAuthAttemptChallengeRes()              {}
+func (*InternalServerErrorResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -56923,7 +57303,8 @@ func NewBrndPermissionDeniedListBrandingForbidden(v BrndPermissionDenied) ListBr
 	return s
 }
 
-func (*ListBrandingForbidden) listBrandingRes() {}
+func (*ListBrandingForbidden) listBrandingRes()         {}
+func (*ListBrandingForbidden) listPlatformBrandingRes() {}
 
 // ListBrandingNotFound represents sum type.
 type ListBrandingNotFound struct {
@@ -56966,7 +57347,8 @@ func NewBrndNotFoundListBrandingNotFound(v BrndNotFound) ListBrandingNotFound {
 	return s
 }
 
-func (*ListBrandingNotFound) listBrandingRes() {}
+func (*ListBrandingNotFound) listBrandingRes()         {}
+func (*ListBrandingNotFound) listPlatformBrandingRes() {}
 
 // A page of the project's branding revisions, newest first.
 // Ref: #
@@ -56997,7 +57379,8 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListBrandingResponse) listBrandingRes() {}
+func (*ListBrandingResponse) listBrandingRes()         {}
+func (*ListBrandingResponse) listPlatformBrandingRes() {}
 
 // ListDeploymentVariablesForbidden represents sum type.
 type ListDeploymentVariablesForbidden struct {
@@ -57124,7 +57507,8 @@ func NewVarPermissionDeniedListDeploymentVariablesForbidden(v VarPermissionDenie
 	return s
 }
 
-func (*ListDeploymentVariablesForbidden) listDeploymentVariablesRes() {}
+func (*ListDeploymentVariablesForbidden) listDeploymentVariablesRes()         {}
+func (*ListDeploymentVariablesForbidden) listPlatformDeploymentVariablesRes() {}
 
 // ListDeploymentVariablesNotFound represents sum type.
 type ListDeploymentVariablesNotFound struct {
@@ -57195,7 +57579,8 @@ func NewVarNotFoundListDeploymentVariablesNotFound(v VarNotFound) ListDeployment
 	return s
 }
 
-func (*ListDeploymentVariablesNotFound) listDeploymentVariablesRes() {}
+func (*ListDeploymentVariablesNotFound) listDeploymentVariablesRes()         {}
+func (*ListDeploymentVariablesNotFound) listPlatformDeploymentVariablesRes() {}
 
 // ListDeploymentsForbidden represents sum type.
 type ListDeploymentsForbidden struct {
@@ -57294,7 +57679,8 @@ func NewDepPermissionDeniedListDeploymentsForbidden(v DepPermissionDenied) ListD
 	return s
 }
 
-func (*ListDeploymentsForbidden) listDeploymentsRes() {}
+func (*ListDeploymentsForbidden) listDeploymentsRes()         {}
+func (*ListDeploymentsForbidden) listPlatformDeploymentsRes() {}
 
 // ListDeploymentsNotFound represents sum type.
 type ListDeploymentsNotFound struct {
@@ -57337,7 +57723,8 @@ func NewDepNotFoundListDeploymentsNotFound(v DepNotFound) ListDeploymentsNotFoun
 	return s
 }
 
-func (*ListDeploymentsNotFound) listDeploymentsRes() {}
+func (*ListDeploymentsNotFound) listDeploymentsRes()         {}
+func (*ListDeploymentsNotFound) listPlatformDeploymentsRes() {}
 
 // One page of deployments, ordered as the operation describes.
 // Ref: #
@@ -57368,7 +57755,8 @@ func (s *ListDeploymentsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListDeploymentsResponse) listDeploymentsRes() {}
+func (*ListDeploymentsResponse) listDeploymentsRes()         {}
+func (*ListDeploymentsResponse) listPlatformDeploymentsRes() {}
 
 // ListEventsBadRequest represents sum type.
 type ListEventsBadRequest struct {
@@ -57435,7 +57823,8 @@ func NewReqInvalidListEventsBadRequest(v ReqInvalid) ListEventsBadRequest {
 	return s
 }
 
-func (*ListEventsBadRequest) listEventsRes() {}
+func (*ListEventsBadRequest) listEventsRes()         {}
+func (*ListEventsBadRequest) listPlatformEventsRes() {}
 
 type ListEventsCategoryItem string
 
@@ -57617,7 +58006,8 @@ func NewEvtPermissionDeniedListEventsForbidden(v EvtPermissionDenied) ListEvents
 	return s
 }
 
-func (*ListEventsForbidden) listEventsRes() {}
+func (*ListEventsForbidden) listEventsRes()         {}
+func (*ListEventsForbidden) listPlatformEventsRes() {}
 
 // ListEventsNotFound represents sum type.
 type ListEventsNotFound struct {
@@ -57658,7 +58048,8 @@ func NewEvtNotFoundListEventsNotFound(v EvtNotFound) ListEventsNotFound {
 	return s
 }
 
-func (*ListEventsNotFound) listEventsRes() {}
+func (*ListEventsNotFound) listEventsRes()         {}
+func (*ListEventsNotFound) listPlatformEventsRes() {}
 
 type ListEventsOrder string
 
@@ -57733,7 +58124,8 @@ func (s *ListEventsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListEventsResponse) listEventsRes() {}
+func (*ListEventsResponse) listEventsRes()         {}
+func (*ListEventsResponse) listPlatformEventsRes() {}
 
 type ListEventsStatusClassItem string
 
@@ -57894,7 +58286,8 @@ func NewReqInvalidListFlowDefinitionsBadRequest(v ReqInvalid) ListFlowDefinition
 	return s
 }
 
-func (*ListFlowDefinitionsBadRequest) listFlowDefinitionsRes() {}
+func (*ListFlowDefinitionsBadRequest) listFlowDefinitionsRes()         {}
+func (*ListFlowDefinitionsBadRequest) listPlatformFlowDefinitionsRes() {}
 
 // ListFlowDefinitionsForbidden represents sum type.
 type ListFlowDefinitionsForbidden struct {
@@ -58021,7 +58414,8 @@ func NewSchPermissionDeniedListFlowDefinitionsForbidden(v SchPermissionDenied) L
 	return s
 }
 
-func (*ListFlowDefinitionsForbidden) listFlowDefinitionsRes() {}
+func (*ListFlowDefinitionsForbidden) listFlowDefinitionsRes()         {}
+func (*ListFlowDefinitionsForbidden) listPlatformFlowDefinitionsRes() {}
 
 // ListFlowDefinitionsNotFound represents sum type.
 type ListFlowDefinitionsNotFound struct {
@@ -58092,7 +58486,8 @@ func NewSchNotFoundListFlowDefinitionsNotFound(v SchNotFound) ListFlowDefinition
 	return s
 }
 
-func (*ListFlowDefinitionsNotFound) listFlowDefinitionsRes() {}
+func (*ListFlowDefinitionsNotFound) listFlowDefinitionsRes()         {}
+func (*ListFlowDefinitionsNotFound) listPlatformFlowDefinitionsRes() {}
 
 type ListFlowDefinitionsPurpose string
 
@@ -58301,7 +58696,8 @@ func NewIdpPermissionDeniedListIdpRevisionsForbidden(v IdpPermissionDenied) List
 	return s
 }
 
-func (*ListIdpRevisionsForbidden) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsForbidden) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsForbidden) listPlatformIdpRevisionsRes() {}
 
 // ListIdpRevisionsNotFound represents sum type.
 type ListIdpRevisionsNotFound struct {
@@ -58344,7 +58740,8 @@ func NewIdpNotFoundListIdpRevisionsNotFound(v IdpNotFound) ListIdpRevisionsNotFo
 	return s
 }
 
-func (*ListIdpRevisionsNotFound) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsNotFound) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsNotFound) listPlatformIdpRevisionsRes() {}
 
 // Paginated list of the revisions of one identity provider, newest first.
 // Ref: #
@@ -58375,7 +58772,8 @@ func (s *ListIdpRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListIdpRevisionsResponse) listIdpRevisionsRes() {}
+func (*ListIdpRevisionsResponse) listIdpRevisionsRes()         {}
+func (*ListIdpRevisionsResponse) listPlatformIdpRevisionsRes() {}
 
 // ListInvitationsForbidden represents sum type.
 type ListInvitationsForbidden struct {
@@ -58688,7 +59086,8 @@ func NewSessProjectMismatchListMyConsentsForbidden(v SessProjectMismatch) ListMy
 	return s
 }
 
-func (*ListMyConsentsForbidden) listMyConsentsRes() {}
+func (*ListMyConsentsForbidden) listMyConsentsRes()         {}
+func (*ListMyConsentsForbidden) listMyPlatformConsentsRes() {}
 
 // The signed-in user's consents.
 // Ref: #
@@ -58745,7 +59144,8 @@ func (s *ListMyConsentsResponseHeaders) SetResponse(val ListMyConsentsResponse) 
 	s.Response = val
 }
 
-func (*ListMyConsentsResponseHeaders) listMyConsentsRes() {}
+func (*ListMyConsentsResponseHeaders) listMyConsentsRes()         {}
+func (*ListMyConsentsResponseHeaders) listMyPlatformConsentsRes() {}
 
 // ListMyIdentityLinksForbidden represents sum type.
 type ListMyIdentityLinksForbidden struct {
@@ -58844,7 +59244,8 @@ func NewSessProjectMismatchListMyIdentityLinksForbidden(v SessProjectMismatch) L
 	return s
 }
 
-func (*ListMyIdentityLinksForbidden) listMyIdentityLinksRes() {}
+func (*ListMyIdentityLinksForbidden) listMyIdentityLinksRes()         {}
+func (*ListMyIdentityLinksForbidden) listMyPlatformIdentityLinksRes() {}
 
 // ListMyIdentityLinksNotFound represents sum type.
 type ListMyIdentityLinksNotFound struct {
@@ -58887,7 +59288,8 @@ func NewUserNotFoundListMyIdentityLinksNotFound(v UserNotFound) ListMyIdentityLi
 	return s
 }
 
-func (*ListMyIdentityLinksNotFound) listMyIdentityLinksRes() {}
+func (*ListMyIdentityLinksNotFound) listMyIdentityLinksRes()         {}
+func (*ListMyIdentityLinksNotFound) listMyPlatformIdentityLinksRes() {}
 
 // ListMyPasskeysForbidden represents sum type.
 type ListMyPasskeysForbidden struct {
@@ -58986,7 +59388,8 @@ func NewSessProjectMismatchListMyPasskeysForbidden(v SessProjectMismatch) ListMy
 	return s
 }
 
-func (*ListMyPasskeysForbidden) listMyPasskeysRes() {}
+func (*ListMyPasskeysForbidden) listMyPasskeysRes()         {}
+func (*ListMyPasskeysForbidden) listMyPlatformPasskeysRes() {}
 
 // ListMyPasskeysNotFound represents sum type.
 type ListMyPasskeysNotFound struct {
@@ -59029,7 +59432,8 @@ func NewUserNotFoundListMyPasskeysNotFound(v UserNotFound) ListMyPasskeysNotFoun
 	return s
 }
 
-func (*ListMyPasskeysNotFound) listMyPasskeysRes() {}
+func (*ListMyPasskeysNotFound) listMyPasskeysRes()         {}
+func (*ListMyPasskeysNotFound) listMyPlatformPasskeysRes() {}
 
 // ListMyPersonalAccessTokensForbidden represents sum type.
 type ListMyPersonalAccessTokensForbidden struct {
@@ -59327,7 +59731,8 @@ func NewReqInvalidListMySessionsBadRequest(v ReqInvalid) ListMySessionsBadReques
 	return s
 }
 
-func (*ListMySessionsBadRequest) listMySessionsRes() {}
+func (*ListMySessionsBadRequest) listMyPlatformSessionsRes() {}
+func (*ListMySessionsBadRequest) listMySessionsRes()         {}
 
 // ListMySessionsForbidden represents sum type.
 type ListMySessionsForbidden struct {
@@ -59426,7 +59831,8 @@ func NewSessProjectMismatchListMySessionsForbidden(v SessProjectMismatch) ListMy
 	return s
 }
 
-func (*ListMySessionsForbidden) listMySessionsRes() {}
+func (*ListMySessionsForbidden) listMyPlatformSessionsRes() {}
+func (*ListMySessionsForbidden) listMySessionsRes()         {}
 
 // ListMyTeamsForbidden represents sum type.
 type ListMyTeamsForbidden struct {
@@ -59525,7 +59931,8 @@ func NewSessProjectMismatchListMyTeamsForbidden(v SessProjectMismatch) ListMyTea
 	return s
 }
 
-func (*ListMyTeamsForbidden) listMyTeamsRes() {}
+func (*ListMyTeamsForbidden) listMyPlatformTeamsRes() {}
+func (*ListMyTeamsForbidden) listMyTeamsRes()         {}
 
 // ListMyTeamsNotFound represents sum type.
 type ListMyTeamsNotFound struct {
@@ -59566,7 +59973,8 @@ func NewUserNotFoundListMyTeamsNotFound(v UserNotFound) ListMyTeamsNotFound {
 	return s
 }
 
-func (*ListMyTeamsNotFound) listMyTeamsRes() {}
+func (*ListMyTeamsNotFound) listMyPlatformTeamsRes() {}
+func (*ListMyTeamsNotFound) listMyTeamsRes()         {}
 
 // A page of the caller's personal access tokens, newest first, expired ones included.
 // Ref: #
@@ -59757,6 +60165,377 @@ func (s *ListPlatformAdminsResponse) SetPlatformAdmins(val []PlatformAdmin) {
 
 func (*ListPlatformAdminsResponse) listPlatformAdminsRes() {}
 
+type ListPlatformEventsCategoryItem string
+
+const (
+	ListPlatformEventsCategoryItemRequest ListPlatformEventsCategoryItem = "request"
+	ListPlatformEventsCategoryItemAuth    ListPlatformEventsCategoryItem = "auth"
+	ListPlatformEventsCategoryItemSession ListPlatformEventsCategoryItem = "session"
+	ListPlatformEventsCategoryItemAdmin   ListPlatformEventsCategoryItem = "admin"
+	ListPlatformEventsCategoryItemEntity  ListPlatformEventsCategoryItem = "entity"
+	ListPlatformEventsCategoryItemSignal  ListPlatformEventsCategoryItem = "signal"
+	ListPlatformEventsCategoryItemPolicy  ListPlatformEventsCategoryItem = "policy"
+	ListPlatformEventsCategoryItemAuthz   ListPlatformEventsCategoryItem = "authz"
+)
+
+// AllValues returns all ListPlatformEventsCategoryItem values.
+func (ListPlatformEventsCategoryItem) AllValues() []ListPlatformEventsCategoryItem {
+	return []ListPlatformEventsCategoryItem{
+		ListPlatformEventsCategoryItemRequest,
+		ListPlatformEventsCategoryItemAuth,
+		ListPlatformEventsCategoryItemSession,
+		ListPlatformEventsCategoryItemAdmin,
+		ListPlatformEventsCategoryItemEntity,
+		ListPlatformEventsCategoryItemSignal,
+		ListPlatformEventsCategoryItemPolicy,
+		ListPlatformEventsCategoryItemAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsCategoryItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsCategoryItemRequest:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAuth:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemSession:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAdmin:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemEntity:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemSignal:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemPolicy:
+		return []byte(s), nil
+	case ListPlatformEventsCategoryItemAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsCategoryItem) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsCategoryItem(data) {
+	case ListPlatformEventsCategoryItemRequest:
+		*s = ListPlatformEventsCategoryItemRequest
+		return nil
+	case ListPlatformEventsCategoryItemAuth:
+		*s = ListPlatformEventsCategoryItemAuth
+		return nil
+	case ListPlatformEventsCategoryItemSession:
+		*s = ListPlatformEventsCategoryItemSession
+		return nil
+	case ListPlatformEventsCategoryItemAdmin:
+		*s = ListPlatformEventsCategoryItemAdmin
+		return nil
+	case ListPlatformEventsCategoryItemEntity:
+		*s = ListPlatformEventsCategoryItemEntity
+		return nil
+	case ListPlatformEventsCategoryItemSignal:
+		*s = ListPlatformEventsCategoryItemSignal
+		return nil
+	case ListPlatformEventsCategoryItemPolicy:
+		*s = ListPlatformEventsCategoryItemPolicy
+		return nil
+	case ListPlatformEventsCategoryItemAuthz:
+		*s = ListPlatformEventsCategoryItemAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsOrder string
+
+const (
+	ListPlatformEventsOrderAsc  ListPlatformEventsOrder = "asc"
+	ListPlatformEventsOrderDesc ListPlatformEventsOrder = "desc"
+)
+
+// AllValues returns all ListPlatformEventsOrder values.
+func (ListPlatformEventsOrder) AllValues() []ListPlatformEventsOrder {
+	return []ListPlatformEventsOrder{
+		ListPlatformEventsOrderAsc,
+		ListPlatformEventsOrderDesc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsOrder) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsOrderAsc:
+		return []byte(s), nil
+	case ListPlatformEventsOrderDesc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsOrder) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsOrder(data) {
+	case ListPlatformEventsOrderAsc:
+		*s = ListPlatformEventsOrderAsc
+		return nil
+	case ListPlatformEventsOrderDesc:
+		*s = ListPlatformEventsOrderDesc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformEventsStatusClassItem string
+
+const (
+	ListPlatformEventsStatusClassItem1xx ListPlatformEventsStatusClassItem = "1xx"
+	ListPlatformEventsStatusClassItem2xx ListPlatformEventsStatusClassItem = "2xx"
+	ListPlatformEventsStatusClassItem3xx ListPlatformEventsStatusClassItem = "3xx"
+	ListPlatformEventsStatusClassItem4xx ListPlatformEventsStatusClassItem = "4xx"
+	ListPlatformEventsStatusClassItem5xx ListPlatformEventsStatusClassItem = "5xx"
+)
+
+// AllValues returns all ListPlatformEventsStatusClassItem values.
+func (ListPlatformEventsStatusClassItem) AllValues() []ListPlatformEventsStatusClassItem {
+	return []ListPlatformEventsStatusClassItem{
+		ListPlatformEventsStatusClassItem1xx,
+		ListPlatformEventsStatusClassItem2xx,
+		ListPlatformEventsStatusClassItem3xx,
+		ListPlatformEventsStatusClassItem4xx,
+		ListPlatformEventsStatusClassItem5xx,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformEventsStatusClassItem) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformEventsStatusClassItem1xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem2xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem3xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem4xx:
+		return []byte(s), nil
+	case ListPlatformEventsStatusClassItem5xx:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformEventsStatusClassItem) UnmarshalText(data []byte) error {
+	switch ListPlatformEventsStatusClassItem(data) {
+	case ListPlatformEventsStatusClassItem1xx:
+		*s = ListPlatformEventsStatusClassItem1xx
+		return nil
+	case ListPlatformEventsStatusClassItem2xx:
+		*s = ListPlatformEventsStatusClassItem2xx
+		return nil
+	case ListPlatformEventsStatusClassItem3xx:
+		*s = ListPlatformEventsStatusClassItem3xx
+		return nil
+	case ListPlatformEventsStatusClassItem4xx:
+		*s = ListPlatformEventsStatusClassItem4xx
+		return nil
+	case ListPlatformEventsStatusClassItem5xx:
+		*s = ListPlatformEventsStatusClassItem5xx
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformFlowDefinitionsPurpose string
+
+const (
+	ListPlatformFlowDefinitionsPurposeLogin       ListPlatformFlowDefinitionsPurpose = "login"
+	ListPlatformFlowDefinitionsPurposeRegister    ListPlatformFlowDefinitionsPurpose = "register"
+	ListPlatformFlowDefinitionsPurposeRecovery    ListPlatformFlowDefinitionsPurpose = "recovery"
+	ListPlatformFlowDefinitionsPurposeProfiling   ListPlatformFlowDefinitionsPurpose = "profiling"
+	ListPlatformFlowDefinitionsPurposeReauth      ListPlatformFlowDefinitionsPurpose = "reauth"
+	ListPlatformFlowDefinitionsPurposeLinkAccount ListPlatformFlowDefinitionsPurpose = "link_account"
+)
+
+// AllValues returns all ListPlatformFlowDefinitionsPurpose values.
+func (ListPlatformFlowDefinitionsPurpose) AllValues() []ListPlatformFlowDefinitionsPurpose {
+	return []ListPlatformFlowDefinitionsPurpose{
+		ListPlatformFlowDefinitionsPurposeLogin,
+		ListPlatformFlowDefinitionsPurposeRegister,
+		ListPlatformFlowDefinitionsPurposeRecovery,
+		ListPlatformFlowDefinitionsPurposeProfiling,
+		ListPlatformFlowDefinitionsPurposeReauth,
+		ListPlatformFlowDefinitionsPurposeLinkAccount,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformFlowDefinitionsPurposeLogin:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeRegister:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeRecovery:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeProfiling:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeReauth:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
+	switch ListPlatformFlowDefinitionsPurpose(data) {
+	case ListPlatformFlowDefinitionsPurposeLogin:
+		*s = ListPlatformFlowDefinitionsPurposeLogin
+		return nil
+	case ListPlatformFlowDefinitionsPurposeRegister:
+		*s = ListPlatformFlowDefinitionsPurposeRegister
+		return nil
+	case ListPlatformFlowDefinitionsPurposeRecovery:
+		*s = ListPlatformFlowDefinitionsPurposeRecovery
+		return nil
+	case ListPlatformFlowDefinitionsPurposeProfiling:
+		*s = ListPlatformFlowDefinitionsPurposeProfiling
+		return nil
+	case ListPlatformFlowDefinitionsPurposeReauth:
+		*s = ListPlatformFlowDefinitionsPurposeReauth
+		return nil
+	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		*s = ListPlatformFlowDefinitionsPurposeLinkAccount
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformFlowDefinitionsRevisions string
+
+const (
+	ListPlatformFlowDefinitionsRevisionsAll    ListPlatformFlowDefinitionsRevisions = "all"
+	ListPlatformFlowDefinitionsRevisionsLatest ListPlatformFlowDefinitionsRevisions = "latest"
+)
+
+// AllValues returns all ListPlatformFlowDefinitionsRevisions values.
+func (ListPlatformFlowDefinitionsRevisions) AllValues() []ListPlatformFlowDefinitionsRevisions {
+	return []ListPlatformFlowDefinitionsRevisions{
+		ListPlatformFlowDefinitionsRevisionsAll,
+		ListPlatformFlowDefinitionsRevisionsLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformFlowDefinitionsRevisions) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformFlowDefinitionsRevisionsAll:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsRevisionsLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
+	switch ListPlatformFlowDefinitionsRevisions(data) {
+	case ListPlatformFlowDefinitionsRevisionsAll:
+		*s = ListPlatformFlowDefinitionsRevisionsAll
+		return nil
+	case ListPlatformFlowDefinitionsRevisionsLatest:
+		*s = ListPlatformFlowDefinitionsRevisionsLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformSchemasKind string
+
+const (
+	ListPlatformSchemasKindUserSchema ListPlatformSchemasKind = "user-schema"
+)
+
+// AllValues returns all ListPlatformSchemasKind values.
+func (ListPlatformSchemasKind) AllValues() []ListPlatformSchemasKind {
+	return []ListPlatformSchemasKind{
+		ListPlatformSchemasKindUserSchema,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformSchemasKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformSchemasKindUserSchema:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformSchemasKind) UnmarshalText(data []byte) error {
+	switch ListPlatformSchemasKind(data) {
+	case ListPlatformSchemasKindUserSchema:
+		*s = ListPlatformSchemasKindUserSchema
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListPlatformSchemasRevisions string
+
+const (
+	ListPlatformSchemasRevisionsAll    ListPlatformSchemasRevisions = "all"
+	ListPlatformSchemasRevisionsLatest ListPlatformSchemasRevisions = "latest"
+)
+
+// AllValues returns all ListPlatformSchemasRevisions values.
+func (ListPlatformSchemasRevisions) AllValues() []ListPlatformSchemasRevisions {
+	return []ListPlatformSchemasRevisions{
+		ListPlatformSchemasRevisionsAll,
+		ListPlatformSchemasRevisionsLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListPlatformSchemasRevisions) MarshalText() ([]byte, error) {
+	switch s {
+	case ListPlatformSchemasRevisionsAll:
+		return []byte(s), nil
+	case ListPlatformSchemasRevisionsLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListPlatformSchemasRevisions) UnmarshalText(data []byte) error {
+	switch ListPlatformSchemasRevisions(data) {
+	case ListPlatformSchemasRevisionsAll:
+		*s = ListPlatformSchemasRevisionsAll
+		return nil
+	case ListPlatformSchemasRevisionsLatest:
+		*s = ListPlatformSchemasRevisionsLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // ListPoliciesForbidden represents sum type.
 type ListPoliciesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -59854,7 +60633,8 @@ func NewPolPermissionDeniedListPoliciesForbidden(v PolPermissionDenied) ListPoli
 	return s
 }
 
-func (*ListPoliciesForbidden) listPoliciesRes() {}
+func (*ListPoliciesForbidden) listPlatformPoliciesRes() {}
+func (*ListPoliciesForbidden) listPoliciesRes()         {}
 
 // ListPoliciesNotFound represents sum type.
 type ListPoliciesNotFound struct {
@@ -59895,7 +60675,8 @@ func NewPolNotFoundListPoliciesNotFound(v PolNotFound) ListPoliciesNotFound {
 	return s
 }
 
-func (*ListPoliciesNotFound) listPoliciesRes() {}
+func (*ListPoliciesNotFound) listPlatformPoliciesRes() {}
+func (*ListPoliciesNotFound) listPoliciesRes()         {}
 
 // A page of the project's policies, one per policy name, each as its newest revision.
 // Ref: #
@@ -59926,7 +60707,8 @@ func (s *ListPoliciesResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPoliciesResponse) listPoliciesRes() {}
+func (*ListPoliciesResponse) listPlatformPoliciesRes() {}
+func (*ListPoliciesResponse) listPoliciesRes()         {}
 
 // ListPolicyRevisionsForbidden represents sum type.
 type ListPolicyRevisionsForbidden struct {
@@ -60025,7 +60807,8 @@ func NewPolPermissionDeniedListPolicyRevisionsForbidden(v PolPermissionDenied) L
 	return s
 }
 
-func (*ListPolicyRevisionsForbidden) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsForbidden) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsForbidden) listPolicyRevisionsRes()         {}
 
 // ListPolicyRevisionsNotFound represents sum type.
 type ListPolicyRevisionsNotFound struct {
@@ -60068,7 +60851,8 @@ func NewPolNotFoundListPolicyRevisionsNotFound(v PolNotFound) ListPolicyRevision
 	return s
 }
 
-func (*ListPolicyRevisionsNotFound) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsNotFound) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsNotFound) listPolicyRevisionsRes()         {}
 
 // A page of the revisions of one policy, newest first.
 // Ref: #
@@ -60099,7 +60883,8 @@ func (s *ListPolicyRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsResponse) listPlatformPolicyRevisionsRes() {}
+func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes()         {}
 
 // The project's live previews, newest first.
 // Ref: #
@@ -60130,7 +60915,8 @@ func (s *ListPreviewsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListPreviewsResponse) listProjectPreviewsRes() {}
+func (*ListPreviewsResponse) listPlatformPreviewsRes() {}
+func (*ListPreviewsResponse) listProjectPreviewsRes()  {}
 
 // ListProjectMembersBadRequest represents sum type.
 type ListProjectMembersBadRequest struct {
@@ -60521,7 +61307,8 @@ func NewDepPermissionDeniedListProjectPreviewsForbidden(v DepPermissionDenied) L
 	return s
 }
 
-func (*ListProjectPreviewsForbidden) listProjectPreviewsRes() {}
+func (*ListProjectPreviewsForbidden) listPlatformPreviewsRes() {}
+func (*ListProjectPreviewsForbidden) listProjectPreviewsRes()  {}
 
 // ListProjectPreviewsNotFound represents sum type.
 type ListProjectPreviewsNotFound struct {
@@ -60564,7 +61351,8 @@ func NewDepNotFoundListProjectPreviewsNotFound(v DepNotFound) ListProjectPreview
 	return s
 }
 
-func (*ListProjectPreviewsNotFound) listProjectPreviewsRes() {}
+func (*ListProjectPreviewsNotFound) listPlatformPreviewsRes() {}
+func (*ListProjectPreviewsNotFound) listProjectPreviewsRes()  {}
 
 // ListReleasesForbidden represents sum type.
 type ListReleasesForbidden struct {
@@ -60663,7 +61451,8 @@ func NewRelPermissionDeniedListReleasesForbidden(v RelPermissionDenied) ListRele
 	return s
 }
 
-func (*ListReleasesForbidden) listReleasesRes() {}
+func (*ListReleasesForbidden) listPlatformReleasesRes() {}
+func (*ListReleasesForbidden) listReleasesRes()         {}
 
 // ListReleasesNotFound represents sum type.
 type ListReleasesNotFound struct {
@@ -60704,7 +61493,8 @@ func NewRelNotFoundListReleasesNotFound(v RelNotFound) ListReleasesNotFound {
 	return s
 }
 
-func (*ListReleasesNotFound) listReleasesRes() {}
+func (*ListReleasesNotFound) listPlatformReleasesRes() {}
+func (*ListReleasesNotFound) listReleasesRes()         {}
 
 // A page of the project's releases, newest first.
 // Ref: #
@@ -60735,7 +61525,8 @@ func (s *ListReleasesResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListReleasesResponse) listReleasesRes() {}
+func (*ListReleasesResponse) listPlatformReleasesRes() {}
+func (*ListReleasesResponse) listReleasesRes()         {}
 
 // ListSchemasForbidden represents sum type.
 type ListSchemasForbidden struct {
@@ -60834,7 +61625,8 @@ func NewSchPermissionDeniedListSchemasForbidden(v SchPermissionDenied) ListSchem
 	return s
 }
 
-func (*ListSchemasForbidden) listSchemasRes() {}
+func (*ListSchemasForbidden) listPlatformSchemasRes() {}
+func (*ListSchemasForbidden) listSchemasRes()         {}
 
 type ListSchemasKind string
 
@@ -60909,7 +61701,8 @@ func NewSchNotFoundListSchemasNotFound(v SchNotFound) ListSchemasNotFound {
 	return s
 }
 
-func (*ListSchemasNotFound) listSchemasRes() {}
+func (*ListSchemasNotFound) listPlatformSchemasRes() {}
+func (*ListSchemasNotFound) listSchemasRes()         {}
 
 // A page of schemas, newest first.
 // Ref: #
@@ -60940,7 +61733,8 @@ func (s *ListSchemasResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListSchemasResponse) listSchemasRes() {}
+func (*ListSchemasResponse) listPlatformSchemasRes() {}
+func (*ListSchemasResponse) listSchemasRes()         {}
 
 type ListSchemasRevisions string
 
@@ -61080,7 +61874,8 @@ func NewUserPermissionDeniedListUserIdentityLinksForbidden(v UserPermissionDenie
 	return s
 }
 
-func (*ListUserIdentityLinksForbidden) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksForbidden) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksForbidden) listUserIdentityLinksRes()         {}
 
 // ListUserIdentityLinksNotFound represents sum type.
 type ListUserIdentityLinksNotFound struct {
@@ -61123,7 +61918,8 @@ func NewUserNotFoundListUserIdentityLinksNotFound(v UserNotFound) ListUserIdenti
 	return s
 }
 
-func (*ListUserIdentityLinksNotFound) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksNotFound) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksNotFound) listUserIdentityLinksRes()         {}
 
 // Response containing the provider accounts linked to the user.
 // Ref: #
@@ -61154,7 +61950,8 @@ func (s *ListUserIdentityLinksResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserIdentityLinksResponse) listUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponse) listPlatformUserIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponse) listUserIdentityLinksRes()         {}
 
 // ListUserIdentityLinksResponseHeaders wraps ListUserIdentityLinksResponse with response headers.
 type ListUserIdentityLinksResponseHeaders struct {
@@ -61182,7 +61979,8 @@ func (s *ListUserIdentityLinksResponseHeaders) SetResponse(val ListUserIdentityL
 	s.Response = val
 }
 
-func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes() {}
+func (*ListUserIdentityLinksResponseHeaders) listMyIdentityLinksRes()         {}
+func (*ListUserIdentityLinksResponseHeaders) listMyPlatformIdentityLinksRes() {}
 
 // ListUserPasskeysForbidden represents sum type.
 type ListUserPasskeysForbidden struct {
@@ -61281,7 +62079,8 @@ func NewUserPermissionDeniedListUserPasskeysForbidden(v UserPermissionDenied) Li
 	return s
 }
 
-func (*ListUserPasskeysForbidden) listUserPasskeysRes() {}
+func (*ListUserPasskeysForbidden) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysForbidden) listUserPasskeysRes()         {}
 
 // ListUserPasskeysNotFound represents sum type.
 type ListUserPasskeysNotFound struct {
@@ -61324,7 +62123,8 @@ func NewUserNotFoundListUserPasskeysNotFound(v UserNotFound) ListUserPasskeysNot
 	return s
 }
 
-func (*ListUserPasskeysNotFound) listUserPasskeysRes() {}
+func (*ListUserPasskeysNotFound) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysNotFound) listUserPasskeysRes()         {}
 
 // Response containing the user's passkeys.
 // Ref: #
@@ -61355,7 +62155,8 @@ func (s *ListUserPasskeysResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserPasskeysResponse) listUserPasskeysRes() {}
+func (*ListUserPasskeysResponse) listPlatformUserPasskeysRes() {}
+func (*ListUserPasskeysResponse) listUserPasskeysRes()         {}
 
 // ListUserPasskeysResponseHeaders wraps ListUserPasskeysResponse with response headers.
 type ListUserPasskeysResponseHeaders struct {
@@ -61383,7 +62184,8 @@ func (s *ListUserPasskeysResponseHeaders) SetResponse(val ListUserPasskeysRespon
 	s.Response = val
 }
 
-func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes() {}
+func (*ListUserPasskeysResponseHeaders) listMyPasskeysRes()         {}
+func (*ListUserPasskeysResponseHeaders) listMyPlatformPasskeysRes() {}
 
 type ListUserPasskeysResponsePasskeysItem struct {
 	// The unique identifier of the passkey.
@@ -61521,7 +62323,8 @@ func NewUserPermissionDeniedListUserTeamsForbidden(v UserPermissionDenied) ListU
 	return s
 }
 
-func (*ListUserTeamsForbidden) listUserTeamsRes() {}
+func (*ListUserTeamsForbidden) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsForbidden) listUserTeamsRes()         {}
 
 // ListUserTeamsNotFound represents sum type.
 type ListUserTeamsNotFound struct {
@@ -61564,7 +62367,8 @@ func NewUserNotFoundListUserTeamsNotFound(v UserNotFound) ListUserTeamsNotFound 
 	return s
 }
 
-func (*ListUserTeamsNotFound) listUserTeamsRes() {}
+func (*ListUserTeamsNotFound) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsNotFound) listUserTeamsRes()         {}
 
 // Paginated list of the teams a user belongs to.
 // Ref: #
@@ -61595,7 +62399,8 @@ func (s *ListUserTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*ListUserTeamsResponse) listUserTeamsRes() {}
+func (*ListUserTeamsResponse) listPlatformUserTeamsRes() {}
+func (*ListUserTeamsResponse) listUserTeamsRes()         {}
 
 // ListUserTeamsResponseHeaders wraps ListUserTeamsResponse with response headers.
 type ListUserTeamsResponseHeaders struct {
@@ -61623,7 +62428,8 @@ func (s *ListUserTeamsResponseHeaders) SetResponse(val ListUserTeamsResponse) {
 	s.Response = val
 }
 
-func (*ListUserTeamsResponseHeaders) listMyTeamsRes() {}
+func (*ListUserTeamsResponseHeaders) listMyPlatformTeamsRes() {}
+func (*ListUserTeamsResponseHeaders) listMyTeamsRes()         {}
 
 // ListVariablesForbidden represents sum type.
 type ListVariablesForbidden struct {
@@ -61722,7 +62528,8 @@ func NewVarPermissionDeniedListVariablesForbidden(v VarPermissionDenied) ListVar
 	return s
 }
 
-func (*ListVariablesForbidden) listVariablesRes() {}
+func (*ListVariablesForbidden) listPlatformVariablesRes() {}
+func (*ListVariablesForbidden) listVariablesRes()         {}
 
 // ListVariablesNotFound represents sum type.
 type ListVariablesNotFound struct {
@@ -61765,7 +62572,8 @@ func NewVarNotFoundListVariablesNotFound(v VarNotFound) ListVariablesNotFound {
 	return s
 }
 
-func (*ListVariablesNotFound) listVariablesRes() {}
+func (*ListVariablesNotFound) listPlatformVariablesRes() {}
+func (*ListVariablesNotFound) listVariablesRes()         {}
 
 // LookupInvitationForbidden represents sum type.
 type LookupInvitationForbidden struct {
@@ -62112,131 +62920,232 @@ func NewNotImplementedNotImplementedResponse(v NotImplemented) NotImplementedRes
 	return s
 }
 
-func (*NotImplementedResponse) acceptInvitationRes()                {}
-func (*NotImplementedResponse) addProjectOriginRes()                {}
-func (*NotImplementedResponse) buildReleaseRes()                    {}
-func (*NotImplementedResponse) cancelInvitationRes()                {}
-func (*NotImplementedResponse) completeProjectClaimRes()            {}
-func (*NotImplementedResponse) completeUserPasskeyRegistrationRes() {}
-func (*NotImplementedResponse) createAuthAttemptChallengeRes()      {}
-func (*NotImplementedResponse) createAuthAttemptHandoffRes()        {}
-func (*NotImplementedResponse) createAuthAttemptRes()               {}
-func (*NotImplementedResponse) createDeploymentRes()                {}
-func (*NotImplementedResponse) createFlowRes()                      {}
-func (*NotImplementedResponse) createMyPersonalAccessTokenRes()     {}
-func (*NotImplementedResponse) createPlatformAdminRes()             {}
-func (*NotImplementedResponse) createProjectClaimRes()              {}
-func (*NotImplementedResponse) createProjectRes()                   {}
-func (*NotImplementedResponse) createReleaseRes()                   {}
-func (*NotImplementedResponse) createRoleAssignmentRes()            {}
-func (*NotImplementedResponse) createSessionRes()                   {}
-func (*NotImplementedResponse) createTeamMembershipRes()            {}
-func (*NotImplementedResponse) createTeamRes()                      {}
-func (*NotImplementedResponse) createUserPasskeyRegistrationRes()   {}
-func (*NotImplementedResponse) createUserRes()                      {}
-func (*NotImplementedResponse) deactivateTeamRes()                  {}
-func (*NotImplementedResponse) deletePlatformAdminRes()             {}
-func (*NotImplementedResponse) deleteRoleAssignmentRes()            {}
-func (*NotImplementedResponse) deleteTeamMembershipRes()            {}
-func (*NotImplementedResponse) deleteTeamRoleRes()                  {}
-func (*NotImplementedResponse) deleteUserRes()                      {}
-func (*NotImplementedResponse) deleteVariableRes()                  {}
-func (*NotImplementedResponse) evaluatePolicyRes()                  {}
-func (*NotImplementedResponse) exchangeHandoffRes()                 {}
-func (*NotImplementedResponse) getApplicationRes()                  {}
-func (*NotImplementedResponse) getApplicationRevisionRes()          {}
-func (*NotImplementedResponse) getAuthAttemptRes()                  {}
-func (*NotImplementedResponse) getBrandingRes()                     {}
-func (*NotImplementedResponse) getDelegationRes()                   {}
-func (*NotImplementedResponse) getDeploymentRes()                   {}
-func (*NotImplementedResponse) getEventRes()                        {}
-func (*NotImplementedResponse) getFlowDefinitionRes()               {}
-func (*NotImplementedResponse) getFlowStepRes()                     {}
-func (*NotImplementedResponse) getIdpRes()                          {}
-func (*NotImplementedResponse) getIdpRevisionRes()                  {}
-func (*NotImplementedResponse) getInvitationRes()                   {}
-func (*NotImplementedResponse) getMyPasswordStateRes()              {}
-func (*NotImplementedResponse) getMySessionCsrfTokenRes()           {}
-func (*NotImplementedResponse) getMySessionRes()                    {}
-func (*NotImplementedResponse) getMyUserRes()                       {}
-func (*NotImplementedResponse) getMyUserSchemaRes()                 {}
-func (*NotImplementedResponse) getOAuthSettingsRes()                {}
-func (*NotImplementedResponse) getPolicyRes()                       {}
-func (*NotImplementedResponse) getPolicyRevisionRes()               {}
-func (*NotImplementedResponse) getProjectClaimStatusRes()           {}
-func (*NotImplementedResponse) getProjectRes()                      {}
-func (*NotImplementedResponse) getReleaseRes()                      {}
-func (*NotImplementedResponse) getRoleAssignmentRes()               {}
-func (*NotImplementedResponse) getSchemaRes()                       {}
-func (*NotImplementedResponse) getSessionRes()                      {}
-func (*NotImplementedResponse) getTeamRes()                         {}
-func (*NotImplementedResponse) getTeamRoleRes()                     {}
-func (*NotImplementedResponse) getUserPasswordStateRes()            {}
-func (*NotImplementedResponse) getUserRes()                         {}
-func (*NotImplementedResponse) getVariableRes()                     {}
-func (*NotImplementedResponse) listBrandingRes()                    {}
-func (*NotImplementedResponse) listDeploymentVariablesRes()         {}
-func (*NotImplementedResponse) listDeploymentsRes()                 {}
-func (*NotImplementedResponse) listEventsRes()                      {}
-func (*NotImplementedResponse) listFlowDefinitionsRes()             {}
-func (*NotImplementedResponse) listIdpRevisionsRes()                {}
-func (*NotImplementedResponse) listInvitationsRes()                 {}
-func (*NotImplementedResponse) listMyConsentsRes()                  {}
-func (*NotImplementedResponse) listMyIdentityLinksRes()             {}
-func (*NotImplementedResponse) listMyPasskeysRes()                  {}
-func (*NotImplementedResponse) listMyPersonalAccessTokensRes()      {}
-func (*NotImplementedResponse) listMyProjectsRes()                  {}
-func (*NotImplementedResponse) listMySessionsRes()                  {}
-func (*NotImplementedResponse) listMyTeamsRes()                     {}
-func (*NotImplementedResponse) listPlatformAdminsRes()              {}
-func (*NotImplementedResponse) listPoliciesRes()                    {}
-func (*NotImplementedResponse) listPolicyRevisionsRes()             {}
-func (*NotImplementedResponse) listProjectMembersRes()              {}
-func (*NotImplementedResponse) listProjectPreviewsRes()             {}
-func (*NotImplementedResponse) listReleasesRes()                    {}
-func (*NotImplementedResponse) listSchemasRes()                     {}
-func (*NotImplementedResponse) listUserIdentityLinksRes()           {}
-func (*NotImplementedResponse) listUserPasskeysRes()                {}
-func (*NotImplementedResponse) listUserTeamsRes()                   {}
-func (*NotImplementedResponse) listVariablesRes()                   {}
-func (*NotImplementedResponse) lookupInvitationRes()                {}
-func (*NotImplementedResponse) publishApplicationRes()              {}
-func (*NotImplementedResponse) publishBrandingRes()                 {}
-func (*NotImplementedResponse) publishFlowDefinitionRes()           {}
-func (*NotImplementedResponse) publishIdpRes()                      {}
-func (*NotImplementedResponse) publishPolicyRes()                   {}
-func (*NotImplementedResponse) publishSchemaRes()                   {}
-func (*NotImplementedResponse) queryApplicationsRes()               {}
-func (*NotImplementedResponse) queryDelegationsRes()                {}
-func (*NotImplementedResponse) queryIdpsRes()                       {}
-func (*NotImplementedResponse) queryProjectsRes()                   {}
-func (*NotImplementedResponse) queryRoleAssignmentsRes()            {}
-func (*NotImplementedResponse) querySessionsRes()                   {}
-func (*NotImplementedResponse) queryTeamsRes()                      {}
-func (*NotImplementedResponse) queryUsersRes()                      {}
-func (*NotImplementedResponse) rejectInvitationRes()                {}
-func (*NotImplementedResponse) removeProjectOriginRes()             {}
-func (*NotImplementedResponse) removeProjectPreviewRes()            {}
-func (*NotImplementedResponse) revokeDelegationRes()                {}
-func (*NotImplementedResponse) revokeMyConsentRes()                 {}
-func (*NotImplementedResponse) revokeMyConsentsRes()                {}
-func (*NotImplementedResponse) revokeMyPersonalAccessTokenRes()     {}
-func (*NotImplementedResponse) revokeMySessionRes()                 {}
-func (*NotImplementedResponse) revokeReleaseRes()                   {}
-func (*NotImplementedResponse) revokeSessionRes()                   {}
-func (*NotImplementedResponse) revokeUserConsentsRes()              {}
-func (*NotImplementedResponse) rollbackDeploymentRes()              {}
-func (*NotImplementedResponse) rotateApplicationClientSecretRes()   {}
-func (*NotImplementedResponse) searchRes()                          {}
-func (*NotImplementedResponse) setTeamRoleRes()                     {}
-func (*NotImplementedResponse) setUserPasswordRes()                 {}
-func (*NotImplementedResponse) setVariablesRes()                    {}
-func (*NotImplementedResponse) submitFlowStepRes()                  {}
-func (*NotImplementedResponse) updateMyUserRes()                    {}
-func (*NotImplementedResponse) updateProjectRes()                   {}
-func (*NotImplementedResponse) updateTeamRes()                      {}
-func (*NotImplementedResponse) updateUserRes()                      {}
-func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) acceptInvitationRes()                        {}
+func (*NotImplementedResponse) addPlatformOriginRes()                       {}
+func (*NotImplementedResponse) addProjectOriginRes()                        {}
+func (*NotImplementedResponse) buildPlatformReleaseRes()                    {}
+func (*NotImplementedResponse) buildReleaseRes()                            {}
+func (*NotImplementedResponse) cancelInvitationRes()                        {}
+func (*NotImplementedResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*NotImplementedResponse) completeProjectClaimRes()                    {}
+func (*NotImplementedResponse) completeUserPasskeyRegistrationRes()         {}
+func (*NotImplementedResponse) createAuthAttemptChallengeRes()              {}
+func (*NotImplementedResponse) createAuthAttemptHandoffRes()                {}
+func (*NotImplementedResponse) createAuthAttemptRes()                       {}
+func (*NotImplementedResponse) createDeploymentRes()                        {}
+func (*NotImplementedResponse) createFlowRes()                              {}
+func (*NotImplementedResponse) createMyPersonalAccessTokenRes()             {}
+func (*NotImplementedResponse) createPlatformAdminRes()                     {}
+func (*NotImplementedResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*NotImplementedResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*NotImplementedResponse) createPlatformAuthAttemptRes()               {}
+func (*NotImplementedResponse) createPlatformDeploymentRes()                {}
+func (*NotImplementedResponse) createPlatformFlowRes()                      {}
+func (*NotImplementedResponse) createPlatformReleaseRes()                   {}
+func (*NotImplementedResponse) createPlatformSessionRes()                   {}
+func (*NotImplementedResponse) createPlatformTeamMembershipRes()            {}
+func (*NotImplementedResponse) createPlatformTeamRes()                      {}
+func (*NotImplementedResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*NotImplementedResponse) createPlatformUserRes()                      {}
+func (*NotImplementedResponse) createProjectClaimRes()                      {}
+func (*NotImplementedResponse) createProjectRes()                           {}
+func (*NotImplementedResponse) createReleaseRes()                           {}
+func (*NotImplementedResponse) createRoleAssignmentRes()                    {}
+func (*NotImplementedResponse) createSessionRes()                           {}
+func (*NotImplementedResponse) createTeamMembershipRes()                    {}
+func (*NotImplementedResponse) createTeamRes()                              {}
+func (*NotImplementedResponse) createUserPasskeyRegistrationRes()           {}
+func (*NotImplementedResponse) createUserRes()                              {}
+func (*NotImplementedResponse) deactivatePlatformTeamRes()                  {}
+func (*NotImplementedResponse) deactivateTeamRes()                          {}
+func (*NotImplementedResponse) deletePlatformAdminRes()                     {}
+func (*NotImplementedResponse) deletePlatformTeamMembershipRes()            {}
+func (*NotImplementedResponse) deletePlatformTeamRoleRes()                  {}
+func (*NotImplementedResponse) deletePlatformUserRes()                      {}
+func (*NotImplementedResponse) deletePlatformVariableRes()                  {}
+func (*NotImplementedResponse) deleteRoleAssignmentRes()                    {}
+func (*NotImplementedResponse) deleteTeamMembershipRes()                    {}
+func (*NotImplementedResponse) deleteTeamRoleRes()                          {}
+func (*NotImplementedResponse) deleteUserRes()                              {}
+func (*NotImplementedResponse) deleteVariableRes()                          {}
+func (*NotImplementedResponse) evaluatePlatformPolicyRes()                  {}
+func (*NotImplementedResponse) evaluatePolicyRes()                          {}
+func (*NotImplementedResponse) exchangeHandoffRes()                         {}
+func (*NotImplementedResponse) exchangePlatformHandoffRes()                 {}
+func (*NotImplementedResponse) getApplicationRes()                          {}
+func (*NotImplementedResponse) getApplicationRevisionRes()                  {}
+func (*NotImplementedResponse) getAuthAttemptRes()                          {}
+func (*NotImplementedResponse) getBrandingRes()                             {}
+func (*NotImplementedResponse) getDelegationRes()                           {}
+func (*NotImplementedResponse) getDeploymentRes()                           {}
+func (*NotImplementedResponse) getEventRes()                                {}
+func (*NotImplementedResponse) getFlowDefinitionRes()                       {}
+func (*NotImplementedResponse) getFlowStepRes()                             {}
+func (*NotImplementedResponse) getIdpRes()                                  {}
+func (*NotImplementedResponse) getIdpRevisionRes()                          {}
+func (*NotImplementedResponse) getInvitationRes()                           {}
+func (*NotImplementedResponse) getMyPasswordStateRes()                      {}
+func (*NotImplementedResponse) getMyPlatformPasswordStateRes()              {}
+func (*NotImplementedResponse) getMyPlatformSessionCsrfTokenRes()           {}
+func (*NotImplementedResponse) getMyPlatformSessionRes()                    {}
+func (*NotImplementedResponse) getMyPlatformUserRes()                       {}
+func (*NotImplementedResponse) getMyPlatformUserSchemaRes()                 {}
+func (*NotImplementedResponse) getMySessionCsrfTokenRes()                   {}
+func (*NotImplementedResponse) getMySessionRes()                            {}
+func (*NotImplementedResponse) getMyUserRes()                               {}
+func (*NotImplementedResponse) getMyUserSchemaRes()                         {}
+func (*NotImplementedResponse) getOAuthSettingsRes()                        {}
+func (*NotImplementedResponse) getPlatformApplicationRes()                  {}
+func (*NotImplementedResponse) getPlatformApplicationRevisionRes()          {}
+func (*NotImplementedResponse) getPlatformAuthAttemptRes()                  {}
+func (*NotImplementedResponse) getPlatformBrandingRes()                     {}
+func (*NotImplementedResponse) getPlatformDelegationRes()                   {}
+func (*NotImplementedResponse) getPlatformDeploymentRes()                   {}
+func (*NotImplementedResponse) getPlatformEventRes()                        {}
+func (*NotImplementedResponse) getPlatformFlowDefinitionRes()               {}
+func (*NotImplementedResponse) getPlatformFlowStepRes()                     {}
+func (*NotImplementedResponse) getPlatformIdpRes()                          {}
+func (*NotImplementedResponse) getPlatformIdpRevisionRes()                  {}
+func (*NotImplementedResponse) getPlatformOAuthSettingsRes()                {}
+func (*NotImplementedResponse) getPlatformPolicyRes()                       {}
+func (*NotImplementedResponse) getPlatformPolicyRevisionRes()               {}
+func (*NotImplementedResponse) getPlatformReleaseRes()                      {}
+func (*NotImplementedResponse) getPlatformRes()                             {}
+func (*NotImplementedResponse) getPlatformSchemaRes()                       {}
+func (*NotImplementedResponse) getPlatformSessionRes()                      {}
+func (*NotImplementedResponse) getPlatformTeamRes()                         {}
+func (*NotImplementedResponse) getPlatformTeamRoleRes()                     {}
+func (*NotImplementedResponse) getPlatformUserPasswordStateRes()            {}
+func (*NotImplementedResponse) getPlatformUserRes()                         {}
+func (*NotImplementedResponse) getPlatformVariableRes()                     {}
+func (*NotImplementedResponse) getPolicyRes()                               {}
+func (*NotImplementedResponse) getPolicyRevisionRes()                       {}
+func (*NotImplementedResponse) getProjectClaimStatusRes()                   {}
+func (*NotImplementedResponse) getProjectRes()                              {}
+func (*NotImplementedResponse) getReleaseRes()                              {}
+func (*NotImplementedResponse) getRoleAssignmentRes()                       {}
+func (*NotImplementedResponse) getSchemaRes()                               {}
+func (*NotImplementedResponse) getSessionRes()                              {}
+func (*NotImplementedResponse) getTeamRes()                                 {}
+func (*NotImplementedResponse) getTeamRoleRes()                             {}
+func (*NotImplementedResponse) getUserPasswordStateRes()                    {}
+func (*NotImplementedResponse) getUserRes()                                 {}
+func (*NotImplementedResponse) getVariableRes()                             {}
+func (*NotImplementedResponse) listBrandingRes()                            {}
+func (*NotImplementedResponse) listDeploymentVariablesRes()                 {}
+func (*NotImplementedResponse) listDeploymentsRes()                         {}
+func (*NotImplementedResponse) listEventsRes()                              {}
+func (*NotImplementedResponse) listFlowDefinitionsRes()                     {}
+func (*NotImplementedResponse) listIdpRevisionsRes()                        {}
+func (*NotImplementedResponse) listInvitationsRes()                         {}
+func (*NotImplementedResponse) listMyConsentsRes()                          {}
+func (*NotImplementedResponse) listMyIdentityLinksRes()                     {}
+func (*NotImplementedResponse) listMyPasskeysRes()                          {}
+func (*NotImplementedResponse) listMyPersonalAccessTokensRes()              {}
+func (*NotImplementedResponse) listMyPlatformConsentsRes()                  {}
+func (*NotImplementedResponse) listMyPlatformIdentityLinksRes()             {}
+func (*NotImplementedResponse) listMyPlatformPasskeysRes()                  {}
+func (*NotImplementedResponse) listMyPlatformSessionsRes()                  {}
+func (*NotImplementedResponse) listMyPlatformTeamsRes()                     {}
+func (*NotImplementedResponse) listMyProjectsRes()                          {}
+func (*NotImplementedResponse) listMySessionsRes()                          {}
+func (*NotImplementedResponse) listMyTeamsRes()                             {}
+func (*NotImplementedResponse) listPlatformAdminsRes()                      {}
+func (*NotImplementedResponse) listPlatformBrandingRes()                    {}
+func (*NotImplementedResponse) listPlatformDeploymentVariablesRes()         {}
+func (*NotImplementedResponse) listPlatformDeploymentsRes()                 {}
+func (*NotImplementedResponse) listPlatformEventsRes()                      {}
+func (*NotImplementedResponse) listPlatformFlowDefinitionsRes()             {}
+func (*NotImplementedResponse) listPlatformIdpRevisionsRes()                {}
+func (*NotImplementedResponse) listPlatformPoliciesRes()                    {}
+func (*NotImplementedResponse) listPlatformPolicyRevisionsRes()             {}
+func (*NotImplementedResponse) listPlatformPreviewsRes()                    {}
+func (*NotImplementedResponse) listPlatformReleasesRes()                    {}
+func (*NotImplementedResponse) listPlatformSchemasRes()                     {}
+func (*NotImplementedResponse) listPlatformUserIdentityLinksRes()           {}
+func (*NotImplementedResponse) listPlatformUserPasskeysRes()                {}
+func (*NotImplementedResponse) listPlatformUserTeamsRes()                   {}
+func (*NotImplementedResponse) listPlatformVariablesRes()                   {}
+func (*NotImplementedResponse) listPoliciesRes()                            {}
+func (*NotImplementedResponse) listPolicyRevisionsRes()                     {}
+func (*NotImplementedResponse) listProjectMembersRes()                      {}
+func (*NotImplementedResponse) listProjectPreviewsRes()                     {}
+func (*NotImplementedResponse) listReleasesRes()                            {}
+func (*NotImplementedResponse) listSchemasRes()                             {}
+func (*NotImplementedResponse) listUserIdentityLinksRes()                   {}
+func (*NotImplementedResponse) listUserPasskeysRes()                        {}
+func (*NotImplementedResponse) listUserTeamsRes()                           {}
+func (*NotImplementedResponse) listVariablesRes()                           {}
+func (*NotImplementedResponse) lookupInvitationRes()                        {}
+func (*NotImplementedResponse) publishApplicationRes()                      {}
+func (*NotImplementedResponse) publishBrandingRes()                         {}
+func (*NotImplementedResponse) publishFlowDefinitionRes()                   {}
+func (*NotImplementedResponse) publishIdpRes()                              {}
+func (*NotImplementedResponse) publishPlatformApplicationRes()              {}
+func (*NotImplementedResponse) publishPlatformBrandingRes()                 {}
+func (*NotImplementedResponse) publishPlatformFlowDefinitionRes()           {}
+func (*NotImplementedResponse) publishPlatformIdpRes()                      {}
+func (*NotImplementedResponse) publishPlatformPolicyRes()                   {}
+func (*NotImplementedResponse) publishPlatformSchemaRes()                   {}
+func (*NotImplementedResponse) publishPolicyRes()                           {}
+func (*NotImplementedResponse) publishSchemaRes()                           {}
+func (*NotImplementedResponse) queryApplicationsRes()                       {}
+func (*NotImplementedResponse) queryDelegationsRes()                        {}
+func (*NotImplementedResponse) queryIdpsRes()                               {}
+func (*NotImplementedResponse) queryPlatformApplicationsRes()               {}
+func (*NotImplementedResponse) queryPlatformDelegationsRes()                {}
+func (*NotImplementedResponse) queryPlatformIdpsRes()                       {}
+func (*NotImplementedResponse) queryPlatformSessionsRes()                   {}
+func (*NotImplementedResponse) queryPlatformTeamsRes()                      {}
+func (*NotImplementedResponse) queryPlatformUsersRes()                      {}
+func (*NotImplementedResponse) queryProjectsRes()                           {}
+func (*NotImplementedResponse) queryRoleAssignmentsRes()                    {}
+func (*NotImplementedResponse) querySessionsRes()                           {}
+func (*NotImplementedResponse) queryTeamsRes()                              {}
+func (*NotImplementedResponse) queryUsersRes()                              {}
+func (*NotImplementedResponse) rejectInvitationRes()                        {}
+func (*NotImplementedResponse) removePlatformOriginRes()                    {}
+func (*NotImplementedResponse) removePlatformPreviewRes()                   {}
+func (*NotImplementedResponse) removeProjectOriginRes()                     {}
+func (*NotImplementedResponse) removeProjectPreviewRes()                    {}
+func (*NotImplementedResponse) revokeDelegationRes()                        {}
+func (*NotImplementedResponse) revokeMyConsentRes()                         {}
+func (*NotImplementedResponse) revokeMyConsentsRes()                        {}
+func (*NotImplementedResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*NotImplementedResponse) revokeMyPlatformConsentRes()                 {}
+func (*NotImplementedResponse) revokeMyPlatformConsentsRes()                {}
+func (*NotImplementedResponse) revokeMyPlatformSessionRes()                 {}
+func (*NotImplementedResponse) revokeMySessionRes()                         {}
+func (*NotImplementedResponse) revokePlatformDelegationRes()                {}
+func (*NotImplementedResponse) revokePlatformReleaseRes()                   {}
+func (*NotImplementedResponse) revokePlatformSessionRes()                   {}
+func (*NotImplementedResponse) revokePlatformUserConsentsRes()              {}
+func (*NotImplementedResponse) revokeReleaseRes()                           {}
+func (*NotImplementedResponse) revokeSessionRes()                           {}
+func (*NotImplementedResponse) revokeUserConsentsRes()                      {}
+func (*NotImplementedResponse) rollbackDeploymentRes()                      {}
+func (*NotImplementedResponse) rollbackPlatformDeploymentRes()              {}
+func (*NotImplementedResponse) rotateApplicationClientSecretRes()           {}
+func (*NotImplementedResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*NotImplementedResponse) searchRes()                                  {}
+func (*NotImplementedResponse) setPlatformTeamRoleRes()                     {}
+func (*NotImplementedResponse) setPlatformUserPasswordRes()                 {}
+func (*NotImplementedResponse) setPlatformVariablesRes()                    {}
+func (*NotImplementedResponse) setTeamRoleRes()                             {}
+func (*NotImplementedResponse) setUserPasswordRes()                         {}
+func (*NotImplementedResponse) setVariablesRes()                            {}
+func (*NotImplementedResponse) submitFlowStepRes()                          {}
+func (*NotImplementedResponse) submitPlatformFlowStepRes()                  {}
+func (*NotImplementedResponse) updateMyPlatformUserRes()                    {}
+func (*NotImplementedResponse) updateMyUserRes()                            {}
+func (*NotImplementedResponse) updatePlatformRes()                          {}
+func (*NotImplementedResponse) updatePlatformTeamRes()                      {}
+func (*NotImplementedResponse) updatePlatformUserRes()                      {}
+func (*NotImplementedResponse) updateProjectRes()                           {}
+func (*NotImplementedResponse) updateTeamRes()                              {}
+func (*NotImplementedResponse) updateUserRes()                              {}
+func (*NotImplementedResponse) verifyAuthAttemptChallengeRes()              {}
+func (*NotImplementedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 type OAuth2 struct {
 	Token  string
@@ -62852,7 +63761,8 @@ func (s *OAuthSettingsRevisionResponse) SetOAuth(val OAuthSettings) {
 	s.OAuth = val
 }
 
-func (*OAuthSettingsRevisionResponse) getOAuthSettingsRes() {}
+func (*OAuthSettingsRevisionResponse) getOAuthSettingsRes()         {}
+func (*OAuthSettingsRevisionResponse) getPlatformOAuthSettingsRes() {}
 
 // Merged schema.
 // Ref: #
@@ -72384,6 +73294,236 @@ func (o OptListInvitationsType) Get() (v ListInvitationsType, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListInvitationsType) Or(d ListInvitationsType) ListInvitationsType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformEventsOrder returns new OptListPlatformEventsOrder with value set to v.
+func NewOptListPlatformEventsOrder(v ListPlatformEventsOrder) OptListPlatformEventsOrder {
+	return OptListPlatformEventsOrder{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformEventsOrder is optional ListPlatformEventsOrder.
+type OptListPlatformEventsOrder struct {
+	Value ListPlatformEventsOrder
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformEventsOrder was set.
+func (o OptListPlatformEventsOrder) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformEventsOrder) Reset() {
+	var v ListPlatformEventsOrder
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformEventsOrder) SetTo(v ListPlatformEventsOrder) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformEventsOrder) Get() (v ListPlatformEventsOrder, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformEventsOrder) Or(d ListPlatformEventsOrder) ListPlatformEventsOrder {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformFlowDefinitionsPurpose returns new OptListPlatformFlowDefinitionsPurpose with value set to v.
+func NewOptListPlatformFlowDefinitionsPurpose(v ListPlatformFlowDefinitionsPurpose) OptListPlatformFlowDefinitionsPurpose {
+	return OptListPlatformFlowDefinitionsPurpose{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformFlowDefinitionsPurpose is optional ListPlatformFlowDefinitionsPurpose.
+type OptListPlatformFlowDefinitionsPurpose struct {
+	Value ListPlatformFlowDefinitionsPurpose
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformFlowDefinitionsPurpose was set.
+func (o OptListPlatformFlowDefinitionsPurpose) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformFlowDefinitionsPurpose) Reset() {
+	var v ListPlatformFlowDefinitionsPurpose
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformFlowDefinitionsPurpose) SetTo(v ListPlatformFlowDefinitionsPurpose) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformFlowDefinitionsPurpose) Get() (v ListPlatformFlowDefinitionsPurpose, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformFlowDefinitionsPurpose) Or(d ListPlatformFlowDefinitionsPurpose) ListPlatformFlowDefinitionsPurpose {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformFlowDefinitionsRevisions returns new OptListPlatformFlowDefinitionsRevisions with value set to v.
+func NewOptListPlatformFlowDefinitionsRevisions(v ListPlatformFlowDefinitionsRevisions) OptListPlatformFlowDefinitionsRevisions {
+	return OptListPlatformFlowDefinitionsRevisions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformFlowDefinitionsRevisions is optional ListPlatformFlowDefinitionsRevisions.
+type OptListPlatformFlowDefinitionsRevisions struct {
+	Value ListPlatformFlowDefinitionsRevisions
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformFlowDefinitionsRevisions was set.
+func (o OptListPlatformFlowDefinitionsRevisions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformFlowDefinitionsRevisions) Reset() {
+	var v ListPlatformFlowDefinitionsRevisions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformFlowDefinitionsRevisions) SetTo(v ListPlatformFlowDefinitionsRevisions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformFlowDefinitionsRevisions) Get() (v ListPlatformFlowDefinitionsRevisions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformFlowDefinitionsRevisions) Or(d ListPlatformFlowDefinitionsRevisions) ListPlatformFlowDefinitionsRevisions {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformSchemasKind returns new OptListPlatformSchemasKind with value set to v.
+func NewOptListPlatformSchemasKind(v ListPlatformSchemasKind) OptListPlatformSchemasKind {
+	return OptListPlatformSchemasKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformSchemasKind is optional ListPlatformSchemasKind.
+type OptListPlatformSchemasKind struct {
+	Value ListPlatformSchemasKind
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformSchemasKind was set.
+func (o OptListPlatformSchemasKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformSchemasKind) Reset() {
+	var v ListPlatformSchemasKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformSchemasKind) SetTo(v ListPlatformSchemasKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformSchemasKind) Get() (v ListPlatformSchemasKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformSchemasKind) Or(d ListPlatformSchemasKind) ListPlatformSchemasKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListPlatformSchemasRevisions returns new OptListPlatformSchemasRevisions with value set to v.
+func NewOptListPlatformSchemasRevisions(v ListPlatformSchemasRevisions) OptListPlatformSchemasRevisions {
+	return OptListPlatformSchemasRevisions{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListPlatformSchemasRevisions is optional ListPlatformSchemasRevisions.
+type OptListPlatformSchemasRevisions struct {
+	Value ListPlatformSchemasRevisions
+	Set   bool
+}
+
+// IsSet returns true if OptListPlatformSchemasRevisions was set.
+func (o OptListPlatformSchemasRevisions) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListPlatformSchemasRevisions) Reset() {
+	var v ListPlatformSchemasRevisions
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListPlatformSchemasRevisions) SetTo(v ListPlatformSchemasRevisions) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListPlatformSchemasRevisions) Get() (v ListPlatformSchemasRevisions, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListPlatformSchemasRevisions) Or(d ListPlatformSchemasRevisions) ListPlatformSchemasRevisions {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -90637,9 +91777,12 @@ func NewUserCreatePolicyPolicy(v UserCreatePolicy) Policy {
 	return s
 }
 
-func (*Policy) getPolicyRes()         {}
-func (*Policy) getPolicyRevisionRes() {}
-func (*Policy) publishPolicyRes()     {}
+func (*Policy) getPlatformPolicyRes()         {}
+func (*Policy) getPlatformPolicyRevisionRes() {}
+func (*Policy) getPolicyRes()                 {}
+func (*Policy) getPolicyRevisionRes()         {}
+func (*Policy) publishPlatformPolicyRes()     {}
+func (*Policy) publishPolicyRes()             {}
 
 // Merged schema.
 // Ref: #
@@ -95077,8 +96220,10 @@ func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
 	s.OwningTeamID = val
 }
 
-func (*ProjectDetailResponse) getProjectRes()    {}
-func (*ProjectDetailResponse) updateProjectRes() {}
+func (*ProjectDetailResponse) getPlatformRes()    {}
+func (*ProjectDetailResponse) getProjectRes()     {}
+func (*ProjectDetailResponse) updatePlatformRes() {}
+func (*ProjectDetailResponse) updateProjectRes()  {}
 
 type ProjectID string
 
@@ -96207,7 +97352,8 @@ func NewReqInvalidPublishApplicationBadRequest(v ReqInvalid) PublishApplicationB
 	return s
 }
 
-func (*PublishApplicationBadRequest) publishApplicationRes() {}
+func (*PublishApplicationBadRequest) publishApplicationRes()         {}
+func (*PublishApplicationBadRequest) publishPlatformApplicationRes() {}
 
 // PublishApplicationConflict represents sum type.
 type PublishApplicationConflict struct {
@@ -96306,7 +97452,8 @@ func NewAppRevisionConflictPublishApplicationConflict(v AppRevisionConflict) Pub
 	return s
 }
 
-func (*PublishApplicationConflict) publishApplicationRes() {}
+func (*PublishApplicationConflict) publishApplicationRes()         {}
+func (*PublishApplicationConflict) publishPlatformApplicationRes() {}
 
 type PublishApplicationCreated CreateApplicationResponse
 
@@ -96409,7 +97556,8 @@ func NewAuthScopeInsufficientPublishApplicationForbidden(v AuthScopeInsufficient
 	return s
 }
 
-func (*PublishApplicationForbidden) publishApplicationRes() {}
+func (*PublishApplicationForbidden) publishApplicationRes()         {}
+func (*PublishApplicationForbidden) publishPlatformApplicationRes() {}
 
 // PublishApplicationNotFound represents sum type.
 type PublishApplicationNotFound struct {
@@ -96452,7 +97600,8 @@ func NewAppNotFoundPublishApplicationNotFound(v AppNotFound) PublishApplicationN
 	return s
 }
 
-func (*PublishApplicationNotFound) publishApplicationRes() {}
+func (*PublishApplicationNotFound) publishApplicationRes()         {}
+func (*PublishApplicationNotFound) publishPlatformApplicationRes() {}
 
 type PublishApplicationOK CreateApplicationResponse
 
@@ -96499,7 +97648,8 @@ func NewAppIdempotencyKeyReusedPublishApplicationUnprocessableEntity(v AppIdempo
 	return s
 }
 
-func (*PublishApplicationUnprocessableEntity) publishApplicationRes() {}
+func (*PublishApplicationUnprocessableEntity) publishApplicationRes()         {}
+func (*PublishApplicationUnprocessableEntity) publishPlatformApplicationRes() {}
 
 // PublishBrandingBadRequest represents sum type.
 type PublishBrandingBadRequest struct {
@@ -96626,7 +97776,8 @@ func NewReqInvalidPublishBrandingBadRequest(v ReqInvalid) PublishBrandingBadRequ
 	return s
 }
 
-func (*PublishBrandingBadRequest) publishBrandingRes() {}
+func (*PublishBrandingBadRequest) publishBrandingRes()         {}
+func (*PublishBrandingBadRequest) publishPlatformBrandingRes() {}
 
 // PublishBrandingForbidden represents sum type.
 type PublishBrandingForbidden struct {
@@ -96725,7 +97876,8 @@ func NewBrndPermissionDeniedPublishBrandingForbidden(v BrndPermissionDenied) Pub
 	return s
 }
 
-func (*PublishBrandingForbidden) publishBrandingRes() {}
+func (*PublishBrandingForbidden) publishBrandingRes()         {}
+func (*PublishBrandingForbidden) publishPlatformBrandingRes() {}
 
 // PublishBrandingNotFound represents sum type.
 type PublishBrandingNotFound struct {
@@ -96768,7 +97920,8 @@ func NewBrndNotFoundPublishBrandingNotFound(v BrndNotFound) PublishBrandingNotFo
 	return s
 }
 
-func (*PublishBrandingNotFound) publishBrandingRes() {}
+func (*PublishBrandingNotFound) publishBrandingRes()         {}
+func (*PublishBrandingNotFound) publishPlatformBrandingRes() {}
 
 // PublishFlowDefinitionBadRequest represents sum type.
 type PublishFlowDefinitionBadRequest struct {
@@ -96867,7 +98020,8 @@ func NewReqInvalidPublishFlowDefinitionBadRequest(v ReqInvalid) PublishFlowDefin
 	return s
 }
 
-func (*PublishFlowDefinitionBadRequest) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionBadRequest) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionBadRequest) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionConflict represents sum type.
 type PublishFlowDefinitionConflict struct {
@@ -96910,7 +98064,8 @@ func NewFlowdefRevisionConflictPublishFlowDefinitionConflict(v FlowdefRevisionCo
 	return s
 }
 
-func (*PublishFlowDefinitionConflict) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionConflict) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionConflict) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionForbidden represents sum type.
 type PublishFlowDefinitionForbidden struct {
@@ -97009,7 +98164,8 @@ func NewFlowdefPermissionDeniedPublishFlowDefinitionForbidden(v FlowdefPermissio
 	return s
 }
 
-func (*PublishFlowDefinitionForbidden) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionForbidden) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionForbidden) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionInternalServerError represents sum type.
 type PublishFlowDefinitionInternalServerError struct {
@@ -97080,7 +98236,8 @@ func NewFlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError(v Flowd
 	return s
 }
 
-func (*PublishFlowDefinitionInternalServerError) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionInternalServerError) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionInternalServerError) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionNotFound represents sum type.
 type PublishFlowDefinitionNotFound struct {
@@ -97151,7 +98308,8 @@ func NewSchNotFoundPublishFlowDefinitionNotFound(v SchNotFound) PublishFlowDefin
 	return s
 }
 
-func (*PublishFlowDefinitionNotFound) publishFlowDefinitionRes() {}
+func (*PublishFlowDefinitionNotFound) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionNotFound) publishPlatformFlowDefinitionRes() {}
 
 // PublishIdpConflict represents sum type.
 type PublishIdpConflict struct {
@@ -97222,7 +98380,8 @@ func NewIdpIssuerTakenPublishIdpConflict(v IdpIssuerTaken) PublishIdpConflict {
 	return s
 }
 
-func (*PublishIdpConflict) publishIdpRes() {}
+func (*PublishIdpConflict) publishIdpRes()         {}
+func (*PublishIdpConflict) publishPlatformIdpRes() {}
 
 type PublishIdpCreated IdpResponse
 
@@ -97325,7 +98484,8 @@ func NewIdpPermissionDeniedPublishIdpForbidden(v IdpPermissionDenied) PublishIdp
 	return s
 }
 
-func (*PublishIdpForbidden) publishIdpRes() {}
+func (*PublishIdpForbidden) publishIdpRes()         {}
+func (*PublishIdpForbidden) publishPlatformIdpRes() {}
 
 // PublishIdpInternalServerError represents sum type.
 type PublishIdpInternalServerError struct {
@@ -97396,7 +98556,8 @@ func NewInternalPublishIdpInternalServerError(v Internal) PublishIdpInternalServ
 	return s
 }
 
-func (*PublishIdpInternalServerError) publishIdpRes() {}
+func (*PublishIdpInternalServerError) publishIdpRes()         {}
+func (*PublishIdpInternalServerError) publishPlatformIdpRes() {}
 
 // PublishIdpNotFound represents sum type.
 type PublishIdpNotFound struct {
@@ -97437,11 +98598,97 @@ func NewIdpNotFoundPublishIdpNotFound(v IdpNotFound) PublishIdpNotFound {
 	return s
 }
 
-func (*PublishIdpNotFound) publishIdpRes() {}
+func (*PublishIdpNotFound) publishIdpRes()         {}
+func (*PublishIdpNotFound) publishPlatformIdpRes() {}
 
 type PublishIdpOK IdpResponse
 
 func (*PublishIdpOK) publishIdpRes() {}
+
+type PublishPlatformApplicationCreated CreateApplicationResponse
+
+func (*PublishPlatformApplicationCreated) publishPlatformApplicationRes() {}
+
+type PublishPlatformApplicationOK CreateApplicationResponse
+
+func (*PublishPlatformApplicationOK) publishPlatformApplicationRes() {}
+
+type PublishPlatformIdpCreated IdpResponse
+
+func (*PublishPlatformIdpCreated) publishPlatformIdpRes() {}
+
+type PublishPlatformIdpOK IdpResponse
+
+func (*PublishPlatformIdpOK) publishPlatformIdpRes() {}
+
+// PublishPlatformSchemaReq represents sum type.
+type PublishPlatformSchemaReq struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       PublishPlatformSchemaReqType
+	UserSchema UserSchema
+	SchemaURL  SchemaURL
+}
+
+// PublishPlatformSchemaReqType is oneOf type of PublishPlatformSchemaReq.
+type PublishPlatformSchemaReqType string
+
+// Possible values for PublishPlatformSchemaReqType.
+const (
+	UserSchemaPublishPlatformSchemaReq PublishPlatformSchemaReqType = "user-schema"
+	SchemaURLPublishPlatformSchemaReq  PublishPlatformSchemaReqType = "schema-url"
+)
+
+// IsUserSchema reports whether PublishPlatformSchemaReq is UserSchema.
+func (s PublishPlatformSchemaReq) IsUserSchema() bool {
+	return s.Type == UserSchemaPublishPlatformSchemaReq
+}
+
+// IsSchemaURL reports whether PublishPlatformSchemaReq is SchemaURL.
+func (s PublishPlatformSchemaReq) IsSchemaURL() bool {
+	return s.Type == SchemaURLPublishPlatformSchemaReq
+}
+
+// SetUserSchema sets PublishPlatformSchemaReq to UserSchema.
+func (s *PublishPlatformSchemaReq) SetUserSchema(v UserSchema) {
+	s.Type = UserSchemaPublishPlatformSchemaReq
+	s.UserSchema = v
+}
+
+// GetUserSchema returns UserSchema and true boolean if PublishPlatformSchemaReq is UserSchema.
+func (s PublishPlatformSchemaReq) GetUserSchema() (v UserSchema, ok bool) {
+	if !s.IsUserSchema() {
+		return v, false
+	}
+	return s.UserSchema, true
+}
+
+// NewUserSchemaPublishPlatformSchemaReq returns new PublishPlatformSchemaReq from UserSchema.
+func NewUserSchemaPublishPlatformSchemaReq(v UserSchema) PublishPlatformSchemaReq {
+	var s PublishPlatformSchemaReq
+	s.SetUserSchema(v)
+	return s
+}
+
+// SetSchemaURL sets PublishPlatformSchemaReq to SchemaURL.
+func (s *PublishPlatformSchemaReq) SetSchemaURL(v SchemaURL) {
+	s.Type = SchemaURLPublishPlatformSchemaReq
+	s.SchemaURL = v
+}
+
+// GetSchemaURL returns SchemaURL and true boolean if PublishPlatformSchemaReq is SchemaURL.
+func (s PublishPlatformSchemaReq) GetSchemaURL() (v SchemaURL, ok bool) {
+	if !s.IsSchemaURL() {
+		return v, false
+	}
+	return s.SchemaURL, true
+}
+
+// NewSchemaURLPublishPlatformSchemaReq returns new PublishPlatformSchemaReq from SchemaURL.
+func NewSchemaURLPublishPlatformSchemaReq(v SchemaURL) PublishPlatformSchemaReq {
+	var s PublishPlatformSchemaReq
+	s.SetSchemaURL(v)
+	return s
+}
 
 // PublishPolicyBadRequest represents sum type.
 type PublishPolicyBadRequest struct {
@@ -97540,7 +98787,8 @@ func NewReqInvalidPublishPolicyBadRequest(v ReqInvalid) PublishPolicyBadRequest 
 	return s
 }
 
-func (*PublishPolicyBadRequest) publishPolicyRes() {}
+func (*PublishPolicyBadRequest) publishPlatformPolicyRes() {}
+func (*PublishPolicyBadRequest) publishPolicyRes()         {}
 
 // PublishPolicyConflict represents sum type.
 type PublishPolicyConflict struct {
@@ -97583,7 +98831,8 @@ func NewPolRevisionConflictPublishPolicyConflict(v PolRevisionConflict) PublishP
 	return s
 }
 
-func (*PublishPolicyConflict) publishPolicyRes() {}
+func (*PublishPolicyConflict) publishPlatformPolicyRes() {}
+func (*PublishPolicyConflict) publishPolicyRes()         {}
 
 // PublishPolicyForbidden represents sum type.
 type PublishPolicyForbidden struct {
@@ -97682,7 +98931,8 @@ func NewPolPermissionDeniedPublishPolicyForbidden(v PolPermissionDenied) Publish
 	return s
 }
 
-func (*PublishPolicyForbidden) publishPolicyRes() {}
+func (*PublishPolicyForbidden) publishPlatformPolicyRes() {}
+func (*PublishPolicyForbidden) publishPolicyRes()         {}
 
 // PublishPolicyNotFound represents sum type.
 type PublishPolicyNotFound struct {
@@ -97725,7 +98975,8 @@ func NewPolNotFoundPublishPolicyNotFound(v PolNotFound) PublishPolicyNotFound {
 	return s
 }
 
-func (*PublishPolicyNotFound) publishPolicyRes() {}
+func (*PublishPolicyNotFound) publishPlatformPolicyRes() {}
+func (*PublishPolicyNotFound) publishPolicyRes()         {}
 
 // One publish of a policy of the project. `policy` selects the template, and `config` sets that
 // template's settings. A setting left out is off, and `{}` switches every rule off. The policy catalog
@@ -98121,7 +99372,8 @@ func NewReqInvalidPublishSchemaBadRequest(v ReqInvalid) PublishSchemaBadRequest 
 	return s
 }
 
-func (*PublishSchemaBadRequest) publishSchemaRes() {}
+func (*PublishSchemaBadRequest) publishPlatformSchemaRes() {}
+func (*PublishSchemaBadRequest) publishSchemaRes()         {}
 
 // PublishSchemaConflict represents sum type.
 type PublishSchemaConflict struct {
@@ -98192,7 +99444,8 @@ func NewSchRevisionConflictPublishSchemaConflict(v SchRevisionConflict) PublishS
 	return s
 }
 
-func (*PublishSchemaConflict) publishSchemaRes() {}
+func (*PublishSchemaConflict) publishPlatformSchemaRes() {}
+func (*PublishSchemaConflict) publishSchemaRes()         {}
 
 // PublishSchemaForbidden represents sum type.
 type PublishSchemaForbidden struct {
@@ -98291,7 +99544,8 @@ func NewSchPermissionDeniedPublishSchemaForbidden(v SchPermissionDenied) Publish
 	return s
 }
 
-func (*PublishSchemaForbidden) publishSchemaRes() {}
+func (*PublishSchemaForbidden) publishPlatformSchemaRes() {}
+func (*PublishSchemaForbidden) publishSchemaRes()         {}
 
 // PublishSchemaNotFound represents sum type.
 type PublishSchemaNotFound struct {
@@ -98334,7 +99588,8 @@ func NewSchNotFoundPublishSchemaNotFound(v SchNotFound) PublishSchemaNotFound {
 	return s
 }
 
-func (*PublishSchemaNotFound) publishSchemaRes() {}
+func (*PublishSchemaNotFound) publishPlatformSchemaRes() {}
+func (*PublishSchemaNotFound) publishSchemaRes()         {}
 
 // PublishSchemaReq represents sum type.
 type PublishSchemaReq struct {
@@ -98526,7 +99781,8 @@ func NewAuthScopeInsufficientQueryApplicationsForbidden(v AuthScopeInsufficient)
 	return s
 }
 
-func (*QueryApplicationsForbidden) queryApplicationsRes() {}
+func (*QueryApplicationsForbidden) queryApplicationsRes()         {}
+func (*QueryApplicationsForbidden) queryPlatformApplicationsRes() {}
 
 // QueryApplicationsNotFound represents sum type.
 type QueryApplicationsNotFound struct {
@@ -98569,7 +99825,8 @@ func NewAppNotFoundQueryApplicationsNotFound(v AppNotFound) QueryApplicationsNot
 	return s
 }
 
-func (*QueryApplicationsNotFound) queryApplicationsRes() {}
+func (*QueryApplicationsNotFound) queryApplicationsRes()         {}
+func (*QueryApplicationsNotFound) queryPlatformApplicationsRes() {}
 
 // Request to query the applications of a project.
 // Ref: #
@@ -98719,7 +99976,8 @@ func (s *QueryApplicationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryApplicationsResponse) queryApplicationsRes() {}
+func (*QueryApplicationsResponse) queryApplicationsRes()         {}
+func (*QueryApplicationsResponse) queryPlatformApplicationsRes() {}
 
 // QueryDelegationsForbidden represents sum type.
 type QueryDelegationsForbidden struct {
@@ -98818,7 +100076,8 @@ func NewDlgPermissionDeniedQueryDelegationsForbidden(v DlgPermissionDenied) Quer
 	return s
 }
 
-func (*QueryDelegationsForbidden) queryDelegationsRes() {}
+func (*QueryDelegationsForbidden) queryDelegationsRes()         {}
+func (*QueryDelegationsForbidden) queryPlatformDelegationsRes() {}
 
 // QueryDelegationsNotFound represents sum type.
 type QueryDelegationsNotFound struct {
@@ -98861,7 +100120,8 @@ func NewDlgNotFoundQueryDelegationsNotFound(v DlgNotFound) QueryDelegationsNotFo
 	return s
 }
 
-func (*QueryDelegationsNotFound) queryDelegationsRes() {}
+func (*QueryDelegationsNotFound) queryDelegationsRes()         {}
+func (*QueryDelegationsNotFound) queryPlatformDelegationsRes() {}
 
 // Request to query the delegations of a project.
 // Ref: #
@@ -99008,7 +100268,8 @@ func (s *QueryDelegationsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryDelegationsResponse) queryDelegationsRes() {}
+func (*QueryDelegationsResponse) queryDelegationsRes()         {}
+func (*QueryDelegationsResponse) queryPlatformDelegationsRes() {}
 
 // QueryIdpsForbidden represents sum type.
 type QueryIdpsForbidden struct {
@@ -99135,7 +100396,8 @@ func NewIdpPermissionDeniedQueryIdpsForbidden(v IdpPermissionDenied) QueryIdpsFo
 	return s
 }
 
-func (*QueryIdpsForbidden) queryIdpsRes() {}
+func (*QueryIdpsForbidden) queryIdpsRes()         {}
+func (*QueryIdpsForbidden) queryPlatformIdpsRes() {}
 
 // QueryIdpsNotFound represents sum type.
 type QueryIdpsNotFound struct {
@@ -99176,7 +100438,8 @@ func NewIdpNotFoundQueryIdpsNotFound(v IdpNotFound) QueryIdpsNotFound {
 	return s
 }
 
-func (*QueryIdpsNotFound) queryIdpsRes() {}
+func (*QueryIdpsNotFound) queryIdpsRes()         {}
+func (*QueryIdpsNotFound) queryPlatformIdpsRes() {}
 
 // Request to query the identity providers of a project.
 // Ref: #
@@ -99327,7 +100590,8 @@ func (s *QueryIdpsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryIdpsResponse) queryIdpsRes() {}
+func (*QueryIdpsResponse) queryIdpsRes()         {}
+func (*QueryIdpsResponse) queryPlatformIdpsRes() {}
 
 // QueryProjectsBadRequest represents sum type.
 type QueryProjectsBadRequest struct {
@@ -100135,7 +101399,8 @@ func NewReqInvalidQuerySessionsBadRequest(v ReqInvalid) QuerySessionsBadRequest 
 	return s
 }
 
-func (*QuerySessionsBadRequest) querySessionsRes() {}
+func (*QuerySessionsBadRequest) queryPlatformSessionsRes() {}
+func (*QuerySessionsBadRequest) querySessionsRes()         {}
 
 // QuerySessionsForbidden represents sum type.
 type QuerySessionsForbidden struct {
@@ -100234,7 +101499,8 @@ func NewSessPermissionDeniedQuerySessionsForbidden(v SessPermissionDenied) Query
 	return s
 }
 
-func (*QuerySessionsForbidden) querySessionsRes() {}
+func (*QuerySessionsForbidden) queryPlatformSessionsRes() {}
+func (*QuerySessionsForbidden) querySessionsRes()         {}
 
 // QuerySessionsNotFound represents sum type.
 type QuerySessionsNotFound struct {
@@ -100277,7 +101543,8 @@ func NewSessNotFoundQuerySessionsNotFound(v SessNotFound) QuerySessionsNotFound 
 	return s
 }
 
-func (*QuerySessionsNotFound) querySessionsRes() {}
+func (*QuerySessionsNotFound) queryPlatformSessionsRes() {}
+func (*QuerySessionsNotFound) querySessionsRes()         {}
 
 // Request to query the sessions of a project.
 // Ref: #
@@ -100423,7 +101690,8 @@ func (s *QuerySessionsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QuerySessionsResponse) querySessionsRes() {}
+func (*QuerySessionsResponse) queryPlatformSessionsRes() {}
+func (*QuerySessionsResponse) querySessionsRes()         {}
 
 // QuerySessionsResponseHeaders wraps QuerySessionsResponse with response headers.
 type QuerySessionsResponseHeaders struct {
@@ -100451,7 +101719,8 @@ func (s *QuerySessionsResponseHeaders) SetResponse(val QuerySessionsResponse) {
 	s.Response = val
 }
 
-func (*QuerySessionsResponseHeaders) listMySessionsRes() {}
+func (*QuerySessionsResponseHeaders) listMyPlatformSessionsRes() {}
+func (*QuerySessionsResponseHeaders) listMySessionsRes()         {}
 
 // QueryTeamsForbidden represents sum type.
 type QueryTeamsForbidden struct {
@@ -100578,7 +101847,8 @@ func NewTeamPermissionDeniedQueryTeamsForbidden(v TeamPermissionDenied) QueryTea
 	return s
 }
 
-func (*QueryTeamsForbidden) queryTeamsRes() {}
+func (*QueryTeamsForbidden) queryPlatformTeamsRes() {}
+func (*QueryTeamsForbidden) queryTeamsRes()         {}
 
 // QueryTeamsNotFound represents sum type.
 type QueryTeamsNotFound struct {
@@ -100649,7 +101919,8 @@ func NewTeamProjectNotFoundQueryTeamsNotFound(v TeamProjectNotFound) QueryTeamsN
 	return s
 }
 
-func (*QueryTeamsNotFound) queryTeamsRes() {}
+func (*QueryTeamsNotFound) queryPlatformTeamsRes() {}
+func (*QueryTeamsNotFound) queryTeamsRes()         {}
 
 // Request to query the teams of a project.
 // Ref: #
@@ -100798,7 +102069,8 @@ func (s *QueryTeamsResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryTeamsResponse) queryTeamsRes() {}
+func (*QueryTeamsResponse) queryPlatformTeamsRes() {}
+func (*QueryTeamsResponse) queryTeamsRes()         {}
 
 // QueryUsersForbidden represents sum type.
 type QueryUsersForbidden struct {
@@ -100925,7 +102197,8 @@ func NewUserPermissionDeniedQueryUsersForbidden(v UserPermissionDenied) QueryUse
 	return s
 }
 
-func (*QueryUsersForbidden) queryUsersRes() {}
+func (*QueryUsersForbidden) queryPlatformUsersRes() {}
+func (*QueryUsersForbidden) queryUsersRes()         {}
 
 // QueryUsersNotFound represents sum type.
 type QueryUsersNotFound struct {
@@ -100966,7 +102239,8 @@ func NewUserNotFoundQueryUsersNotFound(v UserNotFound) QueryUsersNotFound {
 	return s
 }
 
-func (*QueryUsersNotFound) queryUsersRes() {}
+func (*QueryUsersNotFound) queryPlatformUsersRes() {}
+func (*QueryUsersNotFound) queryUsersRes()         {}
 
 // Request to query the users of a project.
 // Ref: #
@@ -101127,7 +102401,8 @@ func (s *QueryUsersResponse) SetNextPageToken(val OptNilPageToken) {
 	s.NextPageToken = val
 }
 
-func (*QueryUsersResponse) queryUsersRes() {}
+func (*QueryUsersResponse) queryPlatformUsersRes() {}
+func (*QueryUsersResponse) queryUsersRes()         {}
 
 // RejectInvitationBadRequest represents sum type.
 type RejectInvitationBadRequest struct {
@@ -102008,8 +103283,10 @@ func (s *Release) SetPointers(val []ReleasePointer) {
 	s.Pointers = val
 }
 
-func (*Release) getReleaseRes()    {}
-func (*Release) revokeReleaseRes() {}
+func (*Release) getPlatformReleaseRes()    {}
+func (*Release) getReleaseRes()            {}
+func (*Release) revokePlatformReleaseRes() {}
+func (*Release) revokeReleaseRes()         {}
 
 type ReleaseContentHash string
 
@@ -103494,6 +104771,33 @@ func (s *ReleaseSummary) SetRevokedAt(val NilDateTime) {
 	s.RevokedAt = val
 }
 
+// RemovePlatformOriginNoContent is response for RemovePlatformOrigin operation.
+type RemovePlatformOriginNoContent struct{}
+
+func (*RemovePlatformOriginNoContent) removePlatformOriginRes() {}
+
+type RemovePlatformOriginReq struct {
+	// The origin pattern exactly as stored on the project: the string that `createProject`
+	// (`POST /projects`), `getProject` (`GET /projects/{project_id}`) or `addProjectOrigin`
+	// (`POST /projects/{project_id}/origins`) returns.
+	Pattern string `json:"pattern"`
+}
+
+// GetPattern returns the value of Pattern.
+func (s *RemovePlatformOriginReq) GetPattern() string {
+	return s.Pattern
+}
+
+// SetPattern sets the value of Pattern.
+func (s *RemovePlatformOriginReq) SetPattern(val string) {
+	s.Pattern = val
+}
+
+// RemovePlatformPreviewNoContent is response for RemovePlatformPreview operation.
+type RemovePlatformPreviewNoContent struct{}
+
+func (*RemovePlatformPreviewNoContent) removePlatformPreviewRes() {}
+
 // The preview to remove.
 // Ref: #
 type RemovePreviewRequest struct {
@@ -103637,7 +104941,8 @@ func NewReqInvalidRemoveProjectOriginBadRequest(v ReqInvalid) RemoveProjectOrigi
 	return s
 }
 
-func (*RemoveProjectOriginBadRequest) removeProjectOriginRes() {}
+func (*RemoveProjectOriginBadRequest) removePlatformOriginRes() {}
+func (*RemoveProjectOriginBadRequest) removeProjectOriginRes()  {}
 
 // RemoveProjectOriginForbidden represents sum type.
 type RemoveProjectOriginForbidden struct {
@@ -103764,7 +105069,8 @@ func NewOriginPermissionDeniedRemoveProjectOriginForbidden(v OriginPermissionDen
 	return s
 }
 
-func (*RemoveProjectOriginForbidden) removeProjectOriginRes() {}
+func (*RemoveProjectOriginForbidden) removePlatformOriginRes() {}
+func (*RemoveProjectOriginForbidden) removeProjectOriginRes()  {}
 
 // RemoveProjectOriginNoContent is response for RemoveProjectOrigin operation.
 type RemoveProjectOriginNoContent struct{}
@@ -103812,7 +105118,8 @@ func NewOriginNotFoundRemoveProjectOriginNotFound(v OriginNotFound) RemoveProjec
 	return s
 }
 
-func (*RemoveProjectOriginNotFound) removeProjectOriginRes() {}
+func (*RemoveProjectOriginNotFound) removePlatformOriginRes() {}
+func (*RemoveProjectOriginNotFound) removeProjectOriginRes()  {}
 
 type RemoveProjectOriginReq struct {
 	// The origin pattern exactly as stored on the project: the string that `createProject`
@@ -103900,7 +105207,8 @@ func NewReqInvalidRemoveProjectPreviewBadRequest(v ReqInvalid) RemoveProjectPrev
 	return s
 }
 
-func (*RemoveProjectPreviewBadRequest) removeProjectPreviewRes() {}
+func (*RemoveProjectPreviewBadRequest) removePlatformPreviewRes() {}
+func (*RemoveProjectPreviewBadRequest) removeProjectPreviewRes()  {}
 
 // RemoveProjectPreviewForbidden represents sum type.
 type RemoveProjectPreviewForbidden struct {
@@ -103999,7 +105307,8 @@ func NewDepPermissionDeniedRemoveProjectPreviewForbidden(v DepPermissionDenied) 
 	return s
 }
 
-func (*RemoveProjectPreviewForbidden) removeProjectPreviewRes() {}
+func (*RemoveProjectPreviewForbidden) removePlatformPreviewRes() {}
+func (*RemoveProjectPreviewForbidden) removeProjectPreviewRes()  {}
 
 // RemoveProjectPreviewNoContent is response for RemoveProjectPreview operation.
 type RemoveProjectPreviewNoContent struct{}
@@ -104075,7 +105384,8 @@ func NewEnvProjectNotFoundRemoveProjectPreviewNotFound(v EnvProjectNotFound) Rem
 	return s
 }
 
-func (*RemoveProjectPreviewNotFound) removeProjectPreviewRes() {}
+func (*RemoveProjectPreviewNotFound) removePlatformPreviewRes() {}
+func (*RemoveProjectPreviewNotFound) removeProjectPreviewRes()  {}
 
 // Merged schema.
 // Ref: #
@@ -104881,7 +106191,8 @@ func NewReqInvalidRevokeDelegationBadRequest(v ReqInvalid) RevokeDelegationBadRe
 	return s
 }
 
-func (*RevokeDelegationBadRequest) revokeDelegationRes() {}
+func (*RevokeDelegationBadRequest) revokeDelegationRes()         {}
+func (*RevokeDelegationBadRequest) revokePlatformDelegationRes() {}
 
 // RevokeDelegationForbidden represents sum type.
 type RevokeDelegationForbidden struct {
@@ -104980,7 +106291,8 @@ func NewDlgPermissionDeniedRevokeDelegationForbidden(v DlgPermissionDenied) Revo
 	return s
 }
 
-func (*RevokeDelegationForbidden) revokeDelegationRes() {}
+func (*RevokeDelegationForbidden) revokeDelegationRes()         {}
+func (*RevokeDelegationForbidden) revokePlatformDelegationRes() {}
 
 // RevokeDelegationNotFound represents sum type.
 type RevokeDelegationNotFound struct {
@@ -105023,7 +106335,8 @@ func NewDlgNotFoundRevokeDelegationNotFound(v DlgNotFound) RevokeDelegationNotFo
 	return s
 }
 
-func (*RevokeDelegationNotFound) revokeDelegationRes() {}
+func (*RevokeDelegationNotFound) revokeDelegationRes()         {}
+func (*RevokeDelegationNotFound) revokePlatformDelegationRes() {}
 
 // RevokeMyConsentBadRequest represents sum type.
 type RevokeMyConsentBadRequest struct {
@@ -105094,7 +106407,8 @@ func NewReqInvalidRevokeMyConsentBadRequest(v ReqInvalid) RevokeMyConsentBadRequ
 	return s
 }
 
-func (*RevokeMyConsentBadRequest) revokeMyConsentRes() {}
+func (*RevokeMyConsentBadRequest) revokeMyConsentRes()         {}
+func (*RevokeMyConsentBadRequest) revokeMyPlatformConsentRes() {}
 
 // RevokeMyConsentForbidden represents sum type.
 type RevokeMyConsentForbidden struct {
@@ -105165,7 +106479,8 @@ func NewSessProjectMismatchRevokeMyConsentForbidden(v SessProjectMismatch) Revok
 	return s
 }
 
-func (*RevokeMyConsentForbidden) revokeMyConsentRes() {}
+func (*RevokeMyConsentForbidden) revokeMyConsentRes()         {}
+func (*RevokeMyConsentForbidden) revokeMyPlatformConsentRes() {}
 
 // RevokeMyConsentNoContent is response for RevokeMyConsent operation.
 type RevokeMyConsentNoContent struct{}
@@ -105241,7 +106556,8 @@ func NewReqInvalidRevokeMyConsentsBadRequest(v ReqInvalid) RevokeMyConsentsBadRe
 	return s
 }
 
-func (*RevokeMyConsentsBadRequest) revokeMyConsentsRes() {}
+func (*RevokeMyConsentsBadRequest) revokeMyConsentsRes()         {}
+func (*RevokeMyConsentsBadRequest) revokeMyPlatformConsentsRes() {}
 
 // RevokeMyConsentsForbidden represents sum type.
 type RevokeMyConsentsForbidden struct {
@@ -105312,7 +106628,8 @@ func NewSessProjectMismatchRevokeMyConsentsForbidden(v SessProjectMismatch) Revo
 	return s
 }
 
-func (*RevokeMyConsentsForbidden) revokeMyConsentsRes() {}
+func (*RevokeMyConsentsForbidden) revokeMyConsentsRes()         {}
+func (*RevokeMyConsentsForbidden) revokeMyPlatformConsentsRes() {}
 
 // RevokeMyConsentsNoContent is response for RevokeMyConsents operation.
 type RevokeMyConsentsNoContent struct{}
@@ -105565,6 +106882,33 @@ func NewTknPatNotFoundRevokeMyPersonalAccessTokenNotFound(v TknPatNotFound) Revo
 
 func (*RevokeMyPersonalAccessTokenNotFound) revokeMyPersonalAccessTokenRes() {}
 
+// RevokeMyPlatformConsentNoContent is response for RevokeMyPlatformConsent operation.
+type RevokeMyPlatformConsentNoContent struct{}
+
+func (*RevokeMyPlatformConsentNoContent) revokeMyPlatformConsentRes() {}
+
+// RevokeMyPlatformConsentsNoContent is response for RevokeMyPlatformConsents operation.
+type RevokeMyPlatformConsentsNoContent struct{}
+
+func (*RevokeMyPlatformConsentsNoContent) revokeMyPlatformConsentsRes() {}
+
+// RevokeMyPlatformSessionNoContent is response for RevokeMyPlatformSession operation.
+type RevokeMyPlatformSessionNoContent struct {
+	SetCookie string
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *RevokeMyPlatformSessionNoContent) GetSetCookie() string {
+	return s.SetCookie
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *RevokeMyPlatformSessionNoContent) SetSetCookie(val string) {
+	s.SetCookie = val
+}
+
+func (*RevokeMyPlatformSessionNoContent) revokeMyPlatformSessionRes() {}
+
 // RevokeMySessionBadRequest represents sum type.
 type RevokeMySessionBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -105634,7 +106978,8 @@ func NewReqInvalidRevokeMySessionBadRequest(v ReqInvalid) RevokeMySessionBadRequ
 	return s
 }
 
-func (*RevokeMySessionBadRequest) revokeMySessionRes() {}
+func (*RevokeMySessionBadRequest) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionBadRequest) revokeMySessionRes()         {}
 
 // RevokeMySessionForbidden represents sum type.
 type RevokeMySessionForbidden struct {
@@ -105705,7 +107050,8 @@ func NewSessProjectMismatchRevokeMySessionForbidden(v SessProjectMismatch) Revok
 	return s
 }
 
-func (*RevokeMySessionForbidden) revokeMySessionRes() {}
+func (*RevokeMySessionForbidden) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionForbidden) revokeMySessionRes()         {}
 
 // RevokeMySessionNoContent is response for RevokeMySession operation.
 type RevokeMySessionNoContent struct {
@@ -105765,7 +107111,18 @@ func NewSessNotFoundRevokeMySessionNotFound(v SessNotFound) RevokeMySessionNotFo
 	return s
 }
 
-func (*RevokeMySessionNotFound) revokeMySessionRes() {}
+func (*RevokeMySessionNotFound) revokeMyPlatformSessionRes() {}
+func (*RevokeMySessionNotFound) revokeMySessionRes()         {}
+
+// RevokePlatformSessionNoContent is response for RevokePlatformSession operation.
+type RevokePlatformSessionNoContent struct{}
+
+func (*RevokePlatformSessionNoContent) revokePlatformSessionRes() {}
+
+// RevokePlatformUserConsentsNoContent is response for RevokePlatformUserConsents operation.
+type RevokePlatformUserConsentsNoContent struct{}
+
+func (*RevokePlatformUserConsentsNoContent) revokePlatformUserConsentsRes() {}
 
 // RevokeReleaseBadRequest represents sum type.
 type RevokeReleaseBadRequest struct {
@@ -105836,7 +107193,8 @@ func NewReqInvalidRevokeReleaseBadRequest(v ReqInvalid) RevokeReleaseBadRequest 
 	return s
 }
 
-func (*RevokeReleaseBadRequest) revokeReleaseRes() {}
+func (*RevokeReleaseBadRequest) revokePlatformReleaseRes() {}
+func (*RevokeReleaseBadRequest) revokeReleaseRes()         {}
 
 // The release cannot be revoked because origins still serve it.
 // Ref: #
@@ -105877,7 +107235,8 @@ func (s *RevokeReleaseConflict) SetDetails(val RevokeReleaseConflictDetails) {
 	s.Details = val
 }
 
-func (*RevokeReleaseConflict) revokeReleaseRes() {}
+func (*RevokeReleaseConflict) revokePlatformReleaseRes() {}
+func (*RevokeReleaseConflict) revokeReleaseRes()         {}
 
 type RevokeReleaseConflictDetails struct {
 	// Every origin that still serves the release.
@@ -106058,7 +107417,8 @@ func NewRelPermissionDeniedRevokeReleaseForbidden(v RelPermissionDenied) RevokeR
 	return s
 }
 
-func (*RevokeReleaseForbidden) revokeReleaseRes() {}
+func (*RevokeReleaseForbidden) revokePlatformReleaseRes() {}
+func (*RevokeReleaseForbidden) revokeReleaseRes()         {}
 
 // RevokeReleaseNotFound represents sum type.
 type RevokeReleaseNotFound struct {
@@ -106129,7 +107489,8 @@ func NewRelProjectNotFoundRevokeReleaseNotFound(v RelProjectNotFound) RevokeRele
 	return s
 }
 
-func (*RevokeReleaseNotFound) revokeReleaseRes() {}
+func (*RevokeReleaseNotFound) revokePlatformReleaseRes() {}
+func (*RevokeReleaseNotFound) revokeReleaseRes()         {}
 
 // RevokeSessionBadRequest represents sum type.
 type RevokeSessionBadRequest struct {
@@ -106200,7 +107561,8 @@ func NewReqInvalidRevokeSessionBadRequest(v ReqInvalid) RevokeSessionBadRequest 
 	return s
 }
 
-func (*RevokeSessionBadRequest) revokeSessionRes() {}
+func (*RevokeSessionBadRequest) revokePlatformSessionRes() {}
+func (*RevokeSessionBadRequest) revokeSessionRes()         {}
 
 // RevokeSessionForbidden represents sum type.
 type RevokeSessionForbidden struct {
@@ -106299,7 +107661,8 @@ func NewSessPermissionDeniedRevokeSessionForbidden(v SessPermissionDenied) Revok
 	return s
 }
 
-func (*RevokeSessionForbidden) revokeSessionRes() {}
+func (*RevokeSessionForbidden) revokePlatformSessionRes() {}
+func (*RevokeSessionForbidden) revokeSessionRes()         {}
 
 // RevokeSessionNoContent is response for RevokeSession operation.
 type RevokeSessionNoContent struct{}
@@ -106347,7 +107710,8 @@ func NewSessNotFoundRevokeSessionNotFound(v SessNotFound) RevokeSessionNotFound 
 	return s
 }
 
-func (*RevokeSessionNotFound) revokeSessionRes() {}
+func (*RevokeSessionNotFound) revokePlatformSessionRes() {}
+func (*RevokeSessionNotFound) revokeSessionRes()         {}
 
 // RevokeUserConsentsBadRequest represents sum type.
 type RevokeUserConsentsBadRequest struct {
@@ -106446,7 +107810,8 @@ func NewUserInvalidRevokeUserConsentsBadRequest(v UserInvalid) RevokeUserConsent
 	return s
 }
 
-func (*RevokeUserConsentsBadRequest) revokeUserConsentsRes() {}
+func (*RevokeUserConsentsBadRequest) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsBadRequest) revokeUserConsentsRes()         {}
 
 // RevokeUserConsentsForbidden represents sum type.
 type RevokeUserConsentsForbidden struct {
@@ -106573,7 +107938,8 @@ func NewUserRootProtectedRevokeUserConsentsForbidden(v UserRootProtected) Revoke
 	return s
 }
 
-func (*RevokeUserConsentsForbidden) revokeUserConsentsRes() {}
+func (*RevokeUserConsentsForbidden) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsForbidden) revokeUserConsentsRes()         {}
 
 // RevokeUserConsentsNoContent is response for RevokeUserConsents operation.
 type RevokeUserConsentsNoContent struct{}
@@ -106621,7 +107987,8 @@ func NewUserNotFoundRevokeUserConsentsNotFound(v UserNotFound) RevokeUserConsent
 	return s
 }
 
-func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
+func (*RevokeUserConsentsNotFound) revokePlatformUserConsentsRes() {}
+func (*RevokeUserConsentsNotFound) revokeUserConsentsRes()         {}
 
 // A collaboration role assignment: it gives a user or a team a role on a project. Check which of
 // `user` or `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds
@@ -108668,7 +110035,8 @@ func NewVarDocumentTooDeepRollbackDeploymentBadRequest(v VarDocumentTooDeep) Rol
 	return s
 }
 
-func (*RollbackDeploymentBadRequest) rollbackDeploymentRes() {}
+func (*RollbackDeploymentBadRequest) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentBadRequest) rollbackPlatformDeploymentRes() {}
 
 type RollbackDeploymentCreated Deployment
 
@@ -108799,7 +110167,8 @@ func NewDepPermissionDeniedRollbackDeploymentForbidden(v DepPermissionDenied) Ro
 	return s
 }
 
-func (*RollbackDeploymentForbidden) rollbackDeploymentRes() {}
+func (*RollbackDeploymentForbidden) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentForbidden) rollbackPlatformDeploymentRes() {}
 
 // RollbackDeploymentInternalServerError represents sum type.
 type RollbackDeploymentInternalServerError struct {
@@ -108870,7 +110239,8 @@ func NewInternalRollbackDeploymentInternalServerError(v Internal) RollbackDeploy
 	return s
 }
 
-func (*RollbackDeploymentInternalServerError) rollbackDeploymentRes() {}
+func (*RollbackDeploymentInternalServerError) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentInternalServerError) rollbackPlatformDeploymentRes() {}
 
 // RollbackDeploymentNotFound represents sum type.
 type RollbackDeploymentNotFound struct {
@@ -108997,7 +110367,8 @@ func NewRelNotFoundRollbackDeploymentNotFound(v RelNotFound) RollbackDeploymentN
 	return s
 }
 
-func (*RollbackDeploymentNotFound) rollbackDeploymentRes() {}
+func (*RollbackDeploymentNotFound) rollbackDeploymentRes()         {}
+func (*RollbackDeploymentNotFound) rollbackPlatformDeploymentRes() {}
 
 type RollbackDeploymentOK Deployment
 
@@ -109032,6 +110403,14 @@ func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
 func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
 	s.ExpectedDeploymentID = val
 }
+
+type RollbackPlatformDeploymentCreated Deployment
+
+func (*RollbackPlatformDeploymentCreated) rollbackPlatformDeploymentRes() {}
+
+type RollbackPlatformDeploymentOK Deployment
+
+func (*RollbackPlatformDeploymentOK) rollbackPlatformDeploymentRes() {}
 
 // RotateApplicationClientSecretBadRequest represents sum type.
 type RotateApplicationClientSecretBadRequest struct {
@@ -109130,7 +110509,8 @@ func NewReqInvalidRotateApplicationClientSecretBadRequest(v ReqInvalid) RotateAp
 	return s
 }
 
-func (*RotateApplicationClientSecretBadRequest) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretBadRequest) rotateApplicationClientSecretRes()         {}
+func (*RotateApplicationClientSecretBadRequest) rotatePlatformApplicationClientSecretRes() {}
 
 // RotateApplicationClientSecretConflict represents sum type.
 type RotateApplicationClientSecretConflict struct {
@@ -109173,7 +110553,8 @@ func NewAppDeclaredRotateApplicationClientSecretConflict(v AppDeclared) RotateAp
 	return s
 }
 
-func (*RotateApplicationClientSecretConflict) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretConflict) rotateApplicationClientSecretRes()         {}
+func (*RotateApplicationClientSecretConflict) rotatePlatformApplicationClientSecretRes() {}
 
 // RotateApplicationClientSecretForbidden represents sum type.
 type RotateApplicationClientSecretForbidden struct {
@@ -109272,7 +110653,8 @@ func NewAuthScopeInsufficientRotateApplicationClientSecretForbidden(v AuthScopeI
 	return s
 }
 
-func (*RotateApplicationClientSecretForbidden) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretForbidden) rotateApplicationClientSecretRes()         {}
+func (*RotateApplicationClientSecretForbidden) rotatePlatformApplicationClientSecretRes() {}
 
 // RotateApplicationClientSecretNotFound represents sum type.
 type RotateApplicationClientSecretNotFound struct {
@@ -109343,7 +110725,8 @@ func NewAppNotFoundRotateApplicationClientSecretNotFound(v AppNotFound) RotateAp
 	return s
 }
 
-func (*RotateApplicationClientSecretNotFound) rotateApplicationClientSecretRes() {}
+func (*RotateApplicationClientSecretNotFound) rotateApplicationClientSecretRes()         {}
+func (*RotateApplicationClientSecretNotFound) rotatePlatformApplicationClientSecretRes() {}
 
 // The client whose secret to replace, and what becomes of the secrets it holds now.
 // Ref: #
@@ -109453,7 +110836,8 @@ func (s *RotateClientSecretResponse) SetPreviousSecretsEndAt(val time.Time) {
 	s.PreviousSecretsEndAt = val
 }
 
-func (*RotateClientSecretResponse) rotateApplicationClientSecretRes() {}
+func (*RotateClientSecretResponse) rotateApplicationClientSecretRes()         {}
+func (*RotateClientSecretResponse) rotatePlatformApplicationClientSecretRes() {}
 
 // A runtime security challenge that must be satisfied before this step's submission is accepted. The
 // engine may also inject gates at runtime based on policy or risk evaluation.
@@ -110207,8 +111591,10 @@ func (s *Schema) SetMetadata(val SchemaMetadata) {
 	s.Metadata = val
 }
 
-func (*Schema) getSchemaRes()     {}
-func (*Schema) publishSchemaRes() {}
+func (*Schema) getPlatformSchemaRes()     {}
+func (*Schema) getSchemaRes()             {}
+func (*Schema) publishPlatformSchemaRes() {}
+func (*Schema) publishSchemaRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -110844,7 +112230,8 @@ func (s *SchemaHeaders) SetResponse(val Schema) {
 	s.Response = val
 }
 
-func (*SchemaHeaders) getMyUserSchemaRes() {}
+func (*SchemaHeaders) getMyPlatformUserSchemaRes() {}
+func (*SchemaHeaders) getMyUserSchemaRes()         {}
 
 // Ref: #
 type SchemaMetadata struct {
@@ -111627,132 +113014,233 @@ func NewUnavailableServiceUnavailableResponse(v Unavailable) ServiceUnavailableR
 	return s
 }
 
-func (*ServiceUnavailableResponse) acceptInvitationRes()                {}
-func (*ServiceUnavailableResponse) addProjectOriginRes()                {}
-func (*ServiceUnavailableResponse) buildReleaseRes()                    {}
-func (*ServiceUnavailableResponse) cancelInvitationRes()                {}
-func (*ServiceUnavailableResponse) completeProjectClaimRes()            {}
-func (*ServiceUnavailableResponse) completeUserPasskeyRegistrationRes() {}
-func (*ServiceUnavailableResponse) createAuthAttemptChallengeRes()      {}
-func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()        {}
-func (*ServiceUnavailableResponse) createAuthAttemptRes()               {}
-func (*ServiceUnavailableResponse) createDeploymentRes()                {}
-func (*ServiceUnavailableResponse) createFlowRes()                      {}
-func (*ServiceUnavailableResponse) createInvitationRes()                {}
-func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()     {}
-func (*ServiceUnavailableResponse) createPlatformAdminRes()             {}
-func (*ServiceUnavailableResponse) createProjectClaimRes()              {}
-func (*ServiceUnavailableResponse) createProjectRes()                   {}
-func (*ServiceUnavailableResponse) createReleaseRes()                   {}
-func (*ServiceUnavailableResponse) createRoleAssignmentRes()            {}
-func (*ServiceUnavailableResponse) createSessionRes()                   {}
-func (*ServiceUnavailableResponse) createTeamMembershipRes()            {}
-func (*ServiceUnavailableResponse) createTeamRes()                      {}
-func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()   {}
-func (*ServiceUnavailableResponse) createUserRes()                      {}
-func (*ServiceUnavailableResponse) deactivateTeamRes()                  {}
-func (*ServiceUnavailableResponse) deletePlatformAdminRes()             {}
-func (*ServiceUnavailableResponse) deleteRoleAssignmentRes()            {}
-func (*ServiceUnavailableResponse) deleteTeamMembershipRes()            {}
-func (*ServiceUnavailableResponse) deleteTeamRoleRes()                  {}
-func (*ServiceUnavailableResponse) deleteUserRes()                      {}
-func (*ServiceUnavailableResponse) deleteVariableRes()                  {}
-func (*ServiceUnavailableResponse) evaluatePolicyRes()                  {}
-func (*ServiceUnavailableResponse) exchangeHandoffRes()                 {}
-func (*ServiceUnavailableResponse) getApplicationRes()                  {}
-func (*ServiceUnavailableResponse) getApplicationRevisionRes()          {}
-func (*ServiceUnavailableResponse) getAuthAttemptRes()                  {}
-func (*ServiceUnavailableResponse) getBrandingRes()                     {}
-func (*ServiceUnavailableResponse) getDelegationRes()                   {}
-func (*ServiceUnavailableResponse) getDeploymentRes()                   {}
-func (*ServiceUnavailableResponse) getEventRes()                        {}
-func (*ServiceUnavailableResponse) getFlowDefinitionRes()               {}
-func (*ServiceUnavailableResponse) getFlowStepRes()                     {}
-func (*ServiceUnavailableResponse) getIdpRes()                          {}
-func (*ServiceUnavailableResponse) getIdpRevisionRes()                  {}
-func (*ServiceUnavailableResponse) getInvitationRes()                   {}
-func (*ServiceUnavailableResponse) getMyPasswordStateRes()              {}
-func (*ServiceUnavailableResponse) getMySessionCsrfTokenRes()           {}
-func (*ServiceUnavailableResponse) getMySessionRes()                    {}
-func (*ServiceUnavailableResponse) getMyUserRes()                       {}
-func (*ServiceUnavailableResponse) getMyUserSchemaRes()                 {}
-func (*ServiceUnavailableResponse) getOAuthSettingsRes()                {}
-func (*ServiceUnavailableResponse) getPolicyRes()                       {}
-func (*ServiceUnavailableResponse) getPolicyRevisionRes()               {}
-func (*ServiceUnavailableResponse) getProjectClaimStatusRes()           {}
-func (*ServiceUnavailableResponse) getProjectRes()                      {}
-func (*ServiceUnavailableResponse) getReleaseRes()                      {}
-func (*ServiceUnavailableResponse) getRoleAssignmentRes()               {}
-func (*ServiceUnavailableResponse) getSchemaRes()                       {}
-func (*ServiceUnavailableResponse) getSessionRes()                      {}
-func (*ServiceUnavailableResponse) getTeamRes()                         {}
-func (*ServiceUnavailableResponse) getTeamRoleRes()                     {}
-func (*ServiceUnavailableResponse) getUserPasswordStateRes()            {}
-func (*ServiceUnavailableResponse) getUserRes()                         {}
-func (*ServiceUnavailableResponse) getVariableRes()                     {}
-func (*ServiceUnavailableResponse) listBrandingRes()                    {}
-func (*ServiceUnavailableResponse) listDeploymentVariablesRes()         {}
-func (*ServiceUnavailableResponse) listDeploymentsRes()                 {}
-func (*ServiceUnavailableResponse) listEventsRes()                      {}
-func (*ServiceUnavailableResponse) listFlowDefinitionsRes()             {}
-func (*ServiceUnavailableResponse) listIdpRevisionsRes()                {}
-func (*ServiceUnavailableResponse) listInvitationsRes()                 {}
-func (*ServiceUnavailableResponse) listMyConsentsRes()                  {}
-func (*ServiceUnavailableResponse) listMyIdentityLinksRes()             {}
-func (*ServiceUnavailableResponse) listMyPasskeysRes()                  {}
-func (*ServiceUnavailableResponse) listMyPersonalAccessTokensRes()      {}
-func (*ServiceUnavailableResponse) listMyProjectsRes()                  {}
-func (*ServiceUnavailableResponse) listMySessionsRes()                  {}
-func (*ServiceUnavailableResponse) listMyTeamsRes()                     {}
-func (*ServiceUnavailableResponse) listPlatformAdminsRes()              {}
-func (*ServiceUnavailableResponse) listPoliciesRes()                    {}
-func (*ServiceUnavailableResponse) listPolicyRevisionsRes()             {}
-func (*ServiceUnavailableResponse) listProjectMembersRes()              {}
-func (*ServiceUnavailableResponse) listProjectPreviewsRes()             {}
-func (*ServiceUnavailableResponse) listReleasesRes()                    {}
-func (*ServiceUnavailableResponse) listSchemasRes()                     {}
-func (*ServiceUnavailableResponse) listUserIdentityLinksRes()           {}
-func (*ServiceUnavailableResponse) listUserPasskeysRes()                {}
-func (*ServiceUnavailableResponse) listUserTeamsRes()                   {}
-func (*ServiceUnavailableResponse) listVariablesRes()                   {}
-func (*ServiceUnavailableResponse) lookupInvitationRes()                {}
-func (*ServiceUnavailableResponse) publishApplicationRes()              {}
-func (*ServiceUnavailableResponse) publishBrandingRes()                 {}
-func (*ServiceUnavailableResponse) publishFlowDefinitionRes()           {}
-func (*ServiceUnavailableResponse) publishIdpRes()                      {}
-func (*ServiceUnavailableResponse) publishPolicyRes()                   {}
-func (*ServiceUnavailableResponse) publishSchemaRes()                   {}
-func (*ServiceUnavailableResponse) queryApplicationsRes()               {}
-func (*ServiceUnavailableResponse) queryDelegationsRes()                {}
-func (*ServiceUnavailableResponse) queryIdpsRes()                       {}
-func (*ServiceUnavailableResponse) queryProjectsRes()                   {}
-func (*ServiceUnavailableResponse) queryRoleAssignmentsRes()            {}
-func (*ServiceUnavailableResponse) querySessionsRes()                   {}
-func (*ServiceUnavailableResponse) queryTeamsRes()                      {}
-func (*ServiceUnavailableResponse) queryUsersRes()                      {}
-func (*ServiceUnavailableResponse) rejectInvitationRes()                {}
-func (*ServiceUnavailableResponse) removeProjectOriginRes()             {}
-func (*ServiceUnavailableResponse) removeProjectPreviewRes()            {}
-func (*ServiceUnavailableResponse) revokeDelegationRes()                {}
-func (*ServiceUnavailableResponse) revokeMyConsentRes()                 {}
-func (*ServiceUnavailableResponse) revokeMyConsentsRes()                {}
-func (*ServiceUnavailableResponse) revokeMyPersonalAccessTokenRes()     {}
-func (*ServiceUnavailableResponse) revokeMySessionRes()                 {}
-func (*ServiceUnavailableResponse) revokeReleaseRes()                   {}
-func (*ServiceUnavailableResponse) revokeSessionRes()                   {}
-func (*ServiceUnavailableResponse) revokeUserConsentsRes()              {}
-func (*ServiceUnavailableResponse) rollbackDeploymentRes()              {}
-func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()   {}
-func (*ServiceUnavailableResponse) searchRes()                          {}
-func (*ServiceUnavailableResponse) setTeamRoleRes()                     {}
-func (*ServiceUnavailableResponse) setUserPasswordRes()                 {}
-func (*ServiceUnavailableResponse) setVariablesRes()                    {}
-func (*ServiceUnavailableResponse) submitFlowStepRes()                  {}
-func (*ServiceUnavailableResponse) updateMyUserRes()                    {}
-func (*ServiceUnavailableResponse) updateProjectRes()                   {}
-func (*ServiceUnavailableResponse) updateTeamRes()                      {}
-func (*ServiceUnavailableResponse) updateUserRes()                      {}
-func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) acceptInvitationRes()                        {}
+func (*ServiceUnavailableResponse) addPlatformOriginRes()                       {}
+func (*ServiceUnavailableResponse) addProjectOriginRes()                        {}
+func (*ServiceUnavailableResponse) buildPlatformReleaseRes()                    {}
+func (*ServiceUnavailableResponse) buildReleaseRes()                            {}
+func (*ServiceUnavailableResponse) cancelInvitationRes()                        {}
+func (*ServiceUnavailableResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*ServiceUnavailableResponse) completeProjectClaimRes()                    {}
+func (*ServiceUnavailableResponse) completeUserPasskeyRegistrationRes()         {}
+func (*ServiceUnavailableResponse) createAuthAttemptChallengeRes()              {}
+func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()                {}
+func (*ServiceUnavailableResponse) createAuthAttemptRes()                       {}
+func (*ServiceUnavailableResponse) createDeploymentRes()                        {}
+func (*ServiceUnavailableResponse) createFlowRes()                              {}
+func (*ServiceUnavailableResponse) createInvitationRes()                        {}
+func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()             {}
+func (*ServiceUnavailableResponse) createPlatformAdminRes()                     {}
+func (*ServiceUnavailableResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*ServiceUnavailableResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*ServiceUnavailableResponse) createPlatformAuthAttemptRes()               {}
+func (*ServiceUnavailableResponse) createPlatformDeploymentRes()                {}
+func (*ServiceUnavailableResponse) createPlatformFlowRes()                      {}
+func (*ServiceUnavailableResponse) createPlatformReleaseRes()                   {}
+func (*ServiceUnavailableResponse) createPlatformSessionRes()                   {}
+func (*ServiceUnavailableResponse) createPlatformTeamMembershipRes()            {}
+func (*ServiceUnavailableResponse) createPlatformTeamRes()                      {}
+func (*ServiceUnavailableResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*ServiceUnavailableResponse) createPlatformUserRes()                      {}
+func (*ServiceUnavailableResponse) createProjectClaimRes()                      {}
+func (*ServiceUnavailableResponse) createProjectRes()                           {}
+func (*ServiceUnavailableResponse) createReleaseRes()                           {}
+func (*ServiceUnavailableResponse) createRoleAssignmentRes()                    {}
+func (*ServiceUnavailableResponse) createSessionRes()                           {}
+func (*ServiceUnavailableResponse) createTeamMembershipRes()                    {}
+func (*ServiceUnavailableResponse) createTeamRes()                              {}
+func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()           {}
+func (*ServiceUnavailableResponse) createUserRes()                              {}
+func (*ServiceUnavailableResponse) deactivatePlatformTeamRes()                  {}
+func (*ServiceUnavailableResponse) deactivateTeamRes()                          {}
+func (*ServiceUnavailableResponse) deletePlatformAdminRes()                     {}
+func (*ServiceUnavailableResponse) deletePlatformTeamMembershipRes()            {}
+func (*ServiceUnavailableResponse) deletePlatformTeamRoleRes()                  {}
+func (*ServiceUnavailableResponse) deletePlatformUserRes()                      {}
+func (*ServiceUnavailableResponse) deletePlatformVariableRes()                  {}
+func (*ServiceUnavailableResponse) deleteRoleAssignmentRes()                    {}
+func (*ServiceUnavailableResponse) deleteTeamMembershipRes()                    {}
+func (*ServiceUnavailableResponse) deleteTeamRoleRes()                          {}
+func (*ServiceUnavailableResponse) deleteUserRes()                              {}
+func (*ServiceUnavailableResponse) deleteVariableRes()                          {}
+func (*ServiceUnavailableResponse) evaluatePlatformPolicyRes()                  {}
+func (*ServiceUnavailableResponse) evaluatePolicyRes()                          {}
+func (*ServiceUnavailableResponse) exchangeHandoffRes()                         {}
+func (*ServiceUnavailableResponse) exchangePlatformHandoffRes()                 {}
+func (*ServiceUnavailableResponse) getApplicationRes()                          {}
+func (*ServiceUnavailableResponse) getApplicationRevisionRes()                  {}
+func (*ServiceUnavailableResponse) getAuthAttemptRes()                          {}
+func (*ServiceUnavailableResponse) getBrandingRes()                             {}
+func (*ServiceUnavailableResponse) getDelegationRes()                           {}
+func (*ServiceUnavailableResponse) getDeploymentRes()                           {}
+func (*ServiceUnavailableResponse) getEventRes()                                {}
+func (*ServiceUnavailableResponse) getFlowDefinitionRes()                       {}
+func (*ServiceUnavailableResponse) getFlowStepRes()                             {}
+func (*ServiceUnavailableResponse) getIdpRes()                                  {}
+func (*ServiceUnavailableResponse) getIdpRevisionRes()                          {}
+func (*ServiceUnavailableResponse) getInvitationRes()                           {}
+func (*ServiceUnavailableResponse) getMyPasswordStateRes()                      {}
+func (*ServiceUnavailableResponse) getMyPlatformPasswordStateRes()              {}
+func (*ServiceUnavailableResponse) getMyPlatformSessionCsrfTokenRes()           {}
+func (*ServiceUnavailableResponse) getMyPlatformSessionRes()                    {}
+func (*ServiceUnavailableResponse) getMyPlatformUserRes()                       {}
+func (*ServiceUnavailableResponse) getMyPlatformUserSchemaRes()                 {}
+func (*ServiceUnavailableResponse) getMySessionCsrfTokenRes()                   {}
+func (*ServiceUnavailableResponse) getMySessionRes()                            {}
+func (*ServiceUnavailableResponse) getMyUserRes()                               {}
+func (*ServiceUnavailableResponse) getMyUserSchemaRes()                         {}
+func (*ServiceUnavailableResponse) getOAuthSettingsRes()                        {}
+func (*ServiceUnavailableResponse) getPlatformApplicationRes()                  {}
+func (*ServiceUnavailableResponse) getPlatformApplicationRevisionRes()          {}
+func (*ServiceUnavailableResponse) getPlatformAuthAttemptRes()                  {}
+func (*ServiceUnavailableResponse) getPlatformBrandingRes()                     {}
+func (*ServiceUnavailableResponse) getPlatformDelegationRes()                   {}
+func (*ServiceUnavailableResponse) getPlatformDeploymentRes()                   {}
+func (*ServiceUnavailableResponse) getPlatformEventRes()                        {}
+func (*ServiceUnavailableResponse) getPlatformFlowDefinitionRes()               {}
+func (*ServiceUnavailableResponse) getPlatformFlowStepRes()                     {}
+func (*ServiceUnavailableResponse) getPlatformIdpRes()                          {}
+func (*ServiceUnavailableResponse) getPlatformIdpRevisionRes()                  {}
+func (*ServiceUnavailableResponse) getPlatformOAuthSettingsRes()                {}
+func (*ServiceUnavailableResponse) getPlatformPolicyRes()                       {}
+func (*ServiceUnavailableResponse) getPlatformPolicyRevisionRes()               {}
+func (*ServiceUnavailableResponse) getPlatformReleaseRes()                      {}
+func (*ServiceUnavailableResponse) getPlatformRes()                             {}
+func (*ServiceUnavailableResponse) getPlatformSchemaRes()                       {}
+func (*ServiceUnavailableResponse) getPlatformSessionRes()                      {}
+func (*ServiceUnavailableResponse) getPlatformTeamRes()                         {}
+func (*ServiceUnavailableResponse) getPlatformTeamRoleRes()                     {}
+func (*ServiceUnavailableResponse) getPlatformUserPasswordStateRes()            {}
+func (*ServiceUnavailableResponse) getPlatformUserRes()                         {}
+func (*ServiceUnavailableResponse) getPlatformVariableRes()                     {}
+func (*ServiceUnavailableResponse) getPolicyRes()                               {}
+func (*ServiceUnavailableResponse) getPolicyRevisionRes()                       {}
+func (*ServiceUnavailableResponse) getProjectClaimStatusRes()                   {}
+func (*ServiceUnavailableResponse) getProjectRes()                              {}
+func (*ServiceUnavailableResponse) getReleaseRes()                              {}
+func (*ServiceUnavailableResponse) getRoleAssignmentRes()                       {}
+func (*ServiceUnavailableResponse) getSchemaRes()                               {}
+func (*ServiceUnavailableResponse) getSessionRes()                              {}
+func (*ServiceUnavailableResponse) getTeamRes()                                 {}
+func (*ServiceUnavailableResponse) getTeamRoleRes()                             {}
+func (*ServiceUnavailableResponse) getUserPasswordStateRes()                    {}
+func (*ServiceUnavailableResponse) getUserRes()                                 {}
+func (*ServiceUnavailableResponse) getVariableRes()                             {}
+func (*ServiceUnavailableResponse) listBrandingRes()                            {}
+func (*ServiceUnavailableResponse) listDeploymentVariablesRes()                 {}
+func (*ServiceUnavailableResponse) listDeploymentsRes()                         {}
+func (*ServiceUnavailableResponse) listEventsRes()                              {}
+func (*ServiceUnavailableResponse) listFlowDefinitionsRes()                     {}
+func (*ServiceUnavailableResponse) listIdpRevisionsRes()                        {}
+func (*ServiceUnavailableResponse) listInvitationsRes()                         {}
+func (*ServiceUnavailableResponse) listMyConsentsRes()                          {}
+func (*ServiceUnavailableResponse) listMyIdentityLinksRes()                     {}
+func (*ServiceUnavailableResponse) listMyPasskeysRes()                          {}
+func (*ServiceUnavailableResponse) listMyPersonalAccessTokensRes()              {}
+func (*ServiceUnavailableResponse) listMyPlatformConsentsRes()                  {}
+func (*ServiceUnavailableResponse) listMyPlatformIdentityLinksRes()             {}
+func (*ServiceUnavailableResponse) listMyPlatformPasskeysRes()                  {}
+func (*ServiceUnavailableResponse) listMyPlatformSessionsRes()                  {}
+func (*ServiceUnavailableResponse) listMyPlatformTeamsRes()                     {}
+func (*ServiceUnavailableResponse) listMyProjectsRes()                          {}
+func (*ServiceUnavailableResponse) listMySessionsRes()                          {}
+func (*ServiceUnavailableResponse) listMyTeamsRes()                             {}
+func (*ServiceUnavailableResponse) listPlatformAdminsRes()                      {}
+func (*ServiceUnavailableResponse) listPlatformBrandingRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformDeploymentVariablesRes()         {}
+func (*ServiceUnavailableResponse) listPlatformDeploymentsRes()                 {}
+func (*ServiceUnavailableResponse) listPlatformEventsRes()                      {}
+func (*ServiceUnavailableResponse) listPlatformFlowDefinitionsRes()             {}
+func (*ServiceUnavailableResponse) listPlatformIdpRevisionsRes()                {}
+func (*ServiceUnavailableResponse) listPlatformPoliciesRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformPolicyRevisionsRes()             {}
+func (*ServiceUnavailableResponse) listPlatformPreviewsRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformReleasesRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformSchemasRes()                     {}
+func (*ServiceUnavailableResponse) listPlatformUserIdentityLinksRes()           {}
+func (*ServiceUnavailableResponse) listPlatformUserPasskeysRes()                {}
+func (*ServiceUnavailableResponse) listPlatformUserTeamsRes()                   {}
+func (*ServiceUnavailableResponse) listPlatformVariablesRes()                   {}
+func (*ServiceUnavailableResponse) listPoliciesRes()                            {}
+func (*ServiceUnavailableResponse) listPolicyRevisionsRes()                     {}
+func (*ServiceUnavailableResponse) listProjectMembersRes()                      {}
+func (*ServiceUnavailableResponse) listProjectPreviewsRes()                     {}
+func (*ServiceUnavailableResponse) listReleasesRes()                            {}
+func (*ServiceUnavailableResponse) listSchemasRes()                             {}
+func (*ServiceUnavailableResponse) listUserIdentityLinksRes()                   {}
+func (*ServiceUnavailableResponse) listUserPasskeysRes()                        {}
+func (*ServiceUnavailableResponse) listUserTeamsRes()                           {}
+func (*ServiceUnavailableResponse) listVariablesRes()                           {}
+func (*ServiceUnavailableResponse) lookupInvitationRes()                        {}
+func (*ServiceUnavailableResponse) publishApplicationRes()                      {}
+func (*ServiceUnavailableResponse) publishBrandingRes()                         {}
+func (*ServiceUnavailableResponse) publishFlowDefinitionRes()                   {}
+func (*ServiceUnavailableResponse) publishIdpRes()                              {}
+func (*ServiceUnavailableResponse) publishPlatformApplicationRes()              {}
+func (*ServiceUnavailableResponse) publishPlatformBrandingRes()                 {}
+func (*ServiceUnavailableResponse) publishPlatformFlowDefinitionRes()           {}
+func (*ServiceUnavailableResponse) publishPlatformIdpRes()                      {}
+func (*ServiceUnavailableResponse) publishPlatformPolicyRes()                   {}
+func (*ServiceUnavailableResponse) publishPlatformSchemaRes()                   {}
+func (*ServiceUnavailableResponse) publishPolicyRes()                           {}
+func (*ServiceUnavailableResponse) publishSchemaRes()                           {}
+func (*ServiceUnavailableResponse) queryApplicationsRes()                       {}
+func (*ServiceUnavailableResponse) queryDelegationsRes()                        {}
+func (*ServiceUnavailableResponse) queryIdpsRes()                               {}
+func (*ServiceUnavailableResponse) queryPlatformApplicationsRes()               {}
+func (*ServiceUnavailableResponse) queryPlatformDelegationsRes()                {}
+func (*ServiceUnavailableResponse) queryPlatformIdpsRes()                       {}
+func (*ServiceUnavailableResponse) queryPlatformSessionsRes()                   {}
+func (*ServiceUnavailableResponse) queryPlatformTeamsRes()                      {}
+func (*ServiceUnavailableResponse) queryPlatformUsersRes()                      {}
+func (*ServiceUnavailableResponse) queryProjectsRes()                           {}
+func (*ServiceUnavailableResponse) queryRoleAssignmentsRes()                    {}
+func (*ServiceUnavailableResponse) querySessionsRes()                           {}
+func (*ServiceUnavailableResponse) queryTeamsRes()                              {}
+func (*ServiceUnavailableResponse) queryUsersRes()                              {}
+func (*ServiceUnavailableResponse) rejectInvitationRes()                        {}
+func (*ServiceUnavailableResponse) removePlatformOriginRes()                    {}
+func (*ServiceUnavailableResponse) removePlatformPreviewRes()                   {}
+func (*ServiceUnavailableResponse) removeProjectOriginRes()                     {}
+func (*ServiceUnavailableResponse) removeProjectPreviewRes()                    {}
+func (*ServiceUnavailableResponse) revokeDelegationRes()                        {}
+func (*ServiceUnavailableResponse) revokeMyConsentRes()                         {}
+func (*ServiceUnavailableResponse) revokeMyConsentsRes()                        {}
+func (*ServiceUnavailableResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*ServiceUnavailableResponse) revokeMyPlatformConsentRes()                 {}
+func (*ServiceUnavailableResponse) revokeMyPlatformConsentsRes()                {}
+func (*ServiceUnavailableResponse) revokeMyPlatformSessionRes()                 {}
+func (*ServiceUnavailableResponse) revokeMySessionRes()                         {}
+func (*ServiceUnavailableResponse) revokePlatformDelegationRes()                {}
+func (*ServiceUnavailableResponse) revokePlatformReleaseRes()                   {}
+func (*ServiceUnavailableResponse) revokePlatformSessionRes()                   {}
+func (*ServiceUnavailableResponse) revokePlatformUserConsentsRes()              {}
+func (*ServiceUnavailableResponse) revokeReleaseRes()                           {}
+func (*ServiceUnavailableResponse) revokeSessionRes()                           {}
+func (*ServiceUnavailableResponse) revokeUserConsentsRes()                      {}
+func (*ServiceUnavailableResponse) rollbackDeploymentRes()                      {}
+func (*ServiceUnavailableResponse) rollbackPlatformDeploymentRes()              {}
+func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()           {}
+func (*ServiceUnavailableResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*ServiceUnavailableResponse) searchRes()                                  {}
+func (*ServiceUnavailableResponse) setPlatformTeamRoleRes()                     {}
+func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 {}
+func (*ServiceUnavailableResponse) setPlatformVariablesRes()                    {}
+func (*ServiceUnavailableResponse) setTeamRoleRes()                             {}
+func (*ServiceUnavailableResponse) setUserPasswordRes()                         {}
+func (*ServiceUnavailableResponse) setVariablesRes()                            {}
+func (*ServiceUnavailableResponse) submitFlowStepRes()                          {}
+func (*ServiceUnavailableResponse) submitPlatformFlowStepRes()                  {}
+func (*ServiceUnavailableResponse) updateMyPlatformUserRes()                    {}
+func (*ServiceUnavailableResponse) updateMyUserRes()                            {}
+func (*ServiceUnavailableResponse) updatePlatformRes()                          {}
+func (*ServiceUnavailableResponse) updatePlatformTeamRes()                      {}
+func (*ServiceUnavailableResponse) updatePlatformUserRes()                      {}
+func (*ServiceUnavailableResponse) updateProjectRes()                           {}
+func (*ServiceUnavailableResponse) updateTeamRes()                              {}
+func (*ServiceUnavailableResponse) updateUserRes()                              {}
+func (*ServiceUnavailableResponse) verifyAuthAttemptChallengeRes()              {}
+func (*ServiceUnavailableResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -111992,7 +113480,8 @@ func (s *SessNotFoundHeaders) SetResponse(val SessNotFound) {
 	s.Response = val
 }
 
-func (*SessNotFoundHeaders) getMySessionRes() {}
+func (*SessNotFoundHeaders) getMyPlatformSessionRes() {}
+func (*SessNotFoundHeaders) getMySessionRes()         {}
 
 // Merged schema.
 // Ref: #
@@ -112126,8 +113615,10 @@ func (s *SessProjectMismatchHeaders) SetResponse(val SessProjectMismatch) {
 	s.Response = val
 }
 
-func (*SessProjectMismatchHeaders) getMySessionCsrfTokenRes() {}
-func (*SessProjectMismatchHeaders) getMySessionRes()          {}
+func (*SessProjectMismatchHeaders) getMyPlatformSessionCsrfTokenRes() {}
+func (*SessProjectMismatchHeaders) getMyPlatformSessionRes()          {}
+func (*SessProjectMismatchHeaders) getMySessionCsrfTokenRes()         {}
+func (*SessProjectMismatchHeaders) getMySessionRes()                  {}
 
 // Merged schema.
 // Ref: #
@@ -114036,7 +115527,8 @@ func (s *SessionResponse) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-func (*SessionResponse) getSessionRes() {}
+func (*SessionResponse) getPlatformSessionRes() {}
+func (*SessionResponse) getSessionRes()         {}
 
 // SessionResponseHeaders wraps SessionResponse with response headers.
 type SessionResponseHeaders struct {
@@ -114064,7 +115556,8 @@ func (s *SessionResponseHeaders) SetResponse(val SessionResponse) {
 	s.Response = val
 }
 
-func (*SessionResponseHeaders) getMySessionRes() {}
+func (*SessionResponseHeaders) getMyPlatformSessionRes() {}
+func (*SessionResponseHeaders) getMySessionRes()         {}
 
 type SessionResponseMetadata map[string]jx.Raw
 
@@ -114281,8 +115774,15 @@ func (s *SessionWithTokenResponseHeaders) SetResponse(val SessionWithTokenRespon
 	s.Response = val
 }
 
-func (*SessionWithTokenResponseHeaders) createSessionRes()   {}
-func (*SessionWithTokenResponseHeaders) exchangeHandoffRes() {}
+func (*SessionWithTokenResponseHeaders) createPlatformSessionRes()   {}
+func (*SessionWithTokenResponseHeaders) createSessionRes()           {}
+func (*SessionWithTokenResponseHeaders) exchangeHandoffRes()         {}
+func (*SessionWithTokenResponseHeaders) exchangePlatformHandoffRes() {}
+
+// SetPlatformUserPasswordNoContent is response for SetPlatformUserPassword operation.
+type SetPlatformUserPasswordNoContent struct{}
+
+func (*SetPlatformUserPasswordNoContent) setPlatformUserPasswordRes() {}
 
 // SetTeamRoleBadRequest represents sum type.
 type SetTeamRoleBadRequest struct {
@@ -114349,7 +115849,8 @@ func NewReqInvalidSetTeamRoleBadRequest(v ReqInvalid) SetTeamRoleBadRequest {
 	return s
 }
 
-func (*SetTeamRoleBadRequest) setTeamRoleRes() {}
+func (*SetTeamRoleBadRequest) setPlatformTeamRoleRes() {}
+func (*SetTeamRoleBadRequest) setTeamRoleRes()         {}
 
 // SetTeamRoleConflict represents sum type.
 type SetTeamRoleConflict struct {
@@ -114420,7 +115921,8 @@ func NewTeamUserNotActiveSetTeamRoleConflict(v TeamUserNotActive) SetTeamRoleCon
 	return s
 }
 
-func (*SetTeamRoleConflict) setTeamRoleRes() {}
+func (*SetTeamRoleConflict) setPlatformTeamRoleRes() {}
+func (*SetTeamRoleConflict) setTeamRoleRes()         {}
 
 // SetTeamRoleForbidden represents sum type.
 type SetTeamRoleForbidden struct {
@@ -114547,7 +116049,8 @@ func NewTeamPermissionDeniedSetTeamRoleForbidden(v TeamPermissionDenied) SetTeam
 	return s
 }
 
-func (*SetTeamRoleForbidden) setTeamRoleRes() {}
+func (*SetTeamRoleForbidden) setPlatformTeamRoleRes() {}
+func (*SetTeamRoleForbidden) setTeamRoleRes()         {}
 
 // SetTeamRoleNotFound represents sum type.
 type SetTeamRoleNotFound struct {
@@ -114644,7 +116147,8 @@ func NewUserNotFoundSetTeamRoleNotFound(v UserNotFound) SetTeamRoleNotFound {
 	return s
 }
 
-func (*SetTeamRoleNotFound) setTeamRoleRes() {}
+func (*SetTeamRoleNotFound) setPlatformTeamRoleRes() {}
+func (*SetTeamRoleNotFound) setTeamRoleRes()         {}
 
 // Ref: #
 type SetTeamRoleRequest struct {
@@ -114842,7 +116346,8 @@ func NewUserPasswordTooLongSetUserPasswordBadRequest(v UserPasswordTooLong) SetU
 	return s
 }
 
-func (*SetUserPasswordBadRequest) setUserPasswordRes() {}
+func (*SetUserPasswordBadRequest) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordBadRequest) setUserPasswordRes()         {}
 
 // SetUserPasswordConflict represents sum type.
 type SetUserPasswordConflict struct {
@@ -114969,7 +116474,8 @@ func NewUserConflictSetUserPasswordConflict(v UserConflict) SetUserPasswordConfl
 	return s
 }
 
-func (*SetUserPasswordConflict) setUserPasswordRes() {}
+func (*SetUserPasswordConflict) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordConflict) setUserPasswordRes()         {}
 
 // SetUserPasswordForbidden represents sum type.
 type SetUserPasswordForbidden struct {
@@ -115208,7 +116714,8 @@ func NewUserRootProtectedSetUserPasswordForbidden(v UserRootProtected) SetUserPa
 	return s
 }
 
-func (*SetUserPasswordForbidden) setUserPasswordRes() {}
+func (*SetUserPasswordForbidden) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordForbidden) setUserPasswordRes()         {}
 
 // SetUserPasswordNoContent is response for SetUserPassword operation.
 type SetUserPasswordNoContent struct{}
@@ -115312,7 +116819,8 @@ func NewUserNotFoundSetUserPasswordNotFound(v UserNotFound) SetUserPasswordNotFo
 	return s
 }
 
-func (*SetUserPasswordNotFound) setUserPasswordRes() {}
+func (*SetUserPasswordNotFound) setPlatformUserPasswordRes() {}
+func (*SetUserPasswordNotFound) setUserPasswordRes()         {}
 
 // The request body for setting the user's password.
 // Ref: #
@@ -115512,7 +117020,8 @@ func NewVarLimitExceededSetVariablesBadRequest(v VarLimitExceeded) SetVariablesB
 	return s
 }
 
-func (*SetVariablesBadRequest) setVariablesRes() {}
+func (*SetVariablesBadRequest) setPlatformVariablesRes() {}
+func (*SetVariablesBadRequest) setVariablesRes()         {}
 
 // SetVariablesForbidden represents sum type.
 type SetVariablesForbidden struct {
@@ -115611,7 +117120,8 @@ func NewVarPermissionDeniedSetVariablesForbidden(v VarPermissionDenied) SetVaria
 	return s
 }
 
-func (*SetVariablesForbidden) setVariablesRes() {}
+func (*SetVariablesForbidden) setPlatformVariablesRes() {}
+func (*SetVariablesForbidden) setVariablesRes()         {}
 
 // SetVariablesInternalServerError represents sum type.
 type SetVariablesInternalServerError struct {
@@ -115766,7 +117276,8 @@ func NewEncKeyUnknownAlgSetVariablesInternalServerError(v EncKeyUnknownAlg) SetV
 	return s
 }
 
-func (*SetVariablesInternalServerError) setVariablesRes() {}
+func (*SetVariablesInternalServerError) setPlatformVariablesRes() {}
+func (*SetVariablesInternalServerError) setVariablesRes()         {}
 
 // SetVariablesNotFound represents sum type.
 type SetVariablesNotFound struct {
@@ -115835,7 +117346,8 @@ func NewVarNotFoundSetVariablesNotFound(v VarNotFound) SetVariablesNotFound {
 	return s
 }
 
-func (*SetVariablesNotFound) setVariablesRes() {}
+func (*SetVariablesNotFound) setPlatformVariablesRes() {}
+func (*SetVariablesNotFound) setVariablesRes()         {}
 
 // The name of the sign-up policy.
 // Ref: #
@@ -116537,7 +118049,8 @@ func NewUserConflictSubmitFlowStepConflict(v UserConflict) SubmitFlowStepConflic
 	return s
 }
 
-func (*SubmitFlowStepConflict) submitFlowStepRes() {}
+func (*SubmitFlowStepConflict) submitFlowStepRes()         {}
+func (*SubmitFlowStepConflict) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepForbidden represents sum type.
 type SubmitFlowStepForbidden struct {
@@ -116664,7 +118177,8 @@ func NewUserRootProtectedSubmitFlowStepForbidden(v UserRootProtected) SubmitFlow
 	return s
 }
 
-func (*SubmitFlowStepForbidden) submitFlowStepRes() {}
+func (*SubmitFlowStepForbidden) submitFlowStepRes()         {}
+func (*SubmitFlowStepForbidden) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepInternalServerError represents sum type.
 type SubmitFlowStepInternalServerError struct {
@@ -117099,7 +118613,8 @@ func NewEncKeyUnknownAlgSubmitFlowStepInternalServerError(v EncKeyUnknownAlg) Su
 	return s
 }
 
-func (*SubmitFlowStepInternalServerError) submitFlowStepRes() {}
+func (*SubmitFlowStepInternalServerError) submitFlowStepRes()         {}
+func (*SubmitFlowStepInternalServerError) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepNotFound represents sum type.
 type SubmitFlowStepNotFound struct {
@@ -117282,7 +118797,8 @@ func NewUserNotFoundSubmitFlowStepNotFound(v UserNotFound) SubmitFlowStepNotFoun
 	return s
 }
 
-func (*SubmitFlowStepNotFound) submitFlowStepRes() {}
+func (*SubmitFlowStepNotFound) submitFlowStepRes()         {}
+func (*SubmitFlowStepNotFound) submitPlatformFlowStepRes() {}
 
 // SubmitFlowStepUnauthorized represents sum type.
 type SubmitFlowStepUnauthorized struct {
@@ -117353,7 +118869,116 @@ func NewFlowCookieInvalidSubmitFlowStepUnauthorized(v FlowCookieInvalid) SubmitF
 	return s
 }
 
-func (*SubmitFlowStepUnauthorized) submitFlowStepRes() {}
+func (*SubmitFlowStepUnauthorized) submitFlowStepRes()         {}
+func (*SubmitFlowStepUnauthorized) submitPlatformFlowStepRes() {}
+
+// SubmitPlatformFlowStepBadRequest represents sum type.
+type SubmitPlatformFlowStepBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         SubmitPlatformFlowStepBadRequestType
+	FlowResponse FlowResponse
+	ErrorDetails ErrorDetails
+}
+
+// SubmitPlatformFlowStepBadRequestType is oneOf type of SubmitPlatformFlowStepBadRequest.
+type SubmitPlatformFlowStepBadRequestType string
+
+// Possible values for SubmitPlatformFlowStepBadRequestType.
+const (
+	FlowResponseSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "FlowResponse"
+	ErrorDetailsSubmitPlatformFlowStepBadRequest SubmitPlatformFlowStepBadRequestType = "ErrorDetails"
+)
+
+// IsFlowResponse reports whether SubmitPlatformFlowStepBadRequest is FlowResponse.
+func (s SubmitPlatformFlowStepBadRequest) IsFlowResponse() bool {
+	return s.Type == FlowResponseSubmitPlatformFlowStepBadRequest
+}
+
+// IsErrorDetails reports whether SubmitPlatformFlowStepBadRequest is ErrorDetails.
+func (s SubmitPlatformFlowStepBadRequest) IsErrorDetails() bool {
+	return s.Type == ErrorDetailsSubmitPlatformFlowStepBadRequest
+}
+
+// SetFlowResponse sets SubmitPlatformFlowStepBadRequest to FlowResponse.
+func (s *SubmitPlatformFlowStepBadRequest) SetFlowResponse(v FlowResponse) {
+	s.Type = FlowResponseSubmitPlatformFlowStepBadRequest
+	s.FlowResponse = v
+}
+
+// GetFlowResponse returns FlowResponse and true boolean if SubmitPlatformFlowStepBadRequest is FlowResponse.
+func (s SubmitPlatformFlowStepBadRequest) GetFlowResponse() (v FlowResponse, ok bool) {
+	if !s.IsFlowResponse() {
+		return v, false
+	}
+	return s.FlowResponse, true
+}
+
+// NewFlowResponseSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from FlowResponse.
+func NewFlowResponseSubmitPlatformFlowStepBadRequest(v FlowResponse) SubmitPlatformFlowStepBadRequest {
+	var s SubmitPlatformFlowStepBadRequest
+	s.SetFlowResponse(v)
+	return s
+}
+
+// SetErrorDetails sets SubmitPlatformFlowStepBadRequest to ErrorDetails.
+func (s *SubmitPlatformFlowStepBadRequest) SetErrorDetails(v ErrorDetails) {
+	s.Type = ErrorDetailsSubmitPlatformFlowStepBadRequest
+	s.ErrorDetails = v
+}
+
+// GetErrorDetails returns ErrorDetails and true boolean if SubmitPlatformFlowStepBadRequest is ErrorDetails.
+func (s SubmitPlatformFlowStepBadRequest) GetErrorDetails() (v ErrorDetails, ok bool) {
+	if !s.IsErrorDetails() {
+		return v, false
+	}
+	return s.ErrorDetails, true
+}
+
+// NewErrorDetailsSubmitPlatformFlowStepBadRequest returns new SubmitPlatformFlowStepBadRequest from ErrorDetails.
+func NewErrorDetailsSubmitPlatformFlowStepBadRequest(v ErrorDetails) SubmitPlatformFlowStepBadRequest {
+	var s SubmitPlatformFlowStepBadRequest
+	s.SetErrorDetails(v)
+	return s
+}
+
+// SubmitPlatformFlowStepBadRequestHeaders wraps SubmitPlatformFlowStepBadRequest with response headers.
+type SubmitPlatformFlowStepBadRequestHeaders struct {
+	CacheControl OptString
+	SetCookie    []string
+	Response     SubmitPlatformFlowStepBadRequest
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetCacheControl() OptString {
+	return s.CacheControl
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetSetCookie() []string {
+	return s.SetCookie
+}
+
+// GetResponse returns the value of Response.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) GetResponse() SubmitPlatformFlowStepBadRequest {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetCacheControl(val OptString) {
+	s.CacheControl = val
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetSetCookie(val []string) {
+	s.SetCookie = val
+}
+
+// SetResponse sets the value of Response.
+func (s *SubmitPlatformFlowStepBadRequestHeaders) SetResponse(val SubmitPlatformFlowStepBadRequest) {
+	s.Response = val
+}
+
+func (*SubmitPlatformFlowStepBadRequestHeaders) submitPlatformFlowStepRes() {}
 
 // Merged schema.
 // Ref: #
@@ -118594,7 +120219,8 @@ func (s *TeamMembership) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*TeamMembership) createTeamMembershipRes() {}
+func (*TeamMembership) createPlatformTeamMembershipRes() {}
+func (*TeamMembership) createTeamMembershipRes()         {}
 
 // The user's participation state on the team.
 type TeamMembershipStatus string
@@ -119554,9 +121180,12 @@ func (s *TeamResponse) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
-func (*TeamResponse) createTeamRes() {}
-func (*TeamResponse) getTeamRes()    {}
-func (*TeamResponse) updateTeamRes() {}
+func (*TeamResponse) createPlatformTeamRes() {}
+func (*TeamResponse) createTeamRes()         {}
+func (*TeamResponse) getPlatformTeamRes()    {}
+func (*TeamResponse) getTeamRes()            {}
+func (*TeamResponse) updatePlatformTeamRes() {}
+func (*TeamResponse) updateTeamRes()         {}
 
 // The role a member holds on a team (ADR 099 §1). A role on a team holds on every project the team
 // holds: `admin` manages the team and administers those projects, `editor` changes them, `viewer`
@@ -119624,8 +121253,10 @@ func (s *TeamRole) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
-func (*TeamRole) getTeamRoleRes() {}
-func (*TeamRole) setTeamRoleRes() {}
+func (*TeamRole) getPlatformTeamRoleRes() {}
+func (*TeamRole) getTeamRoleRes()         {}
+func (*TeamRole) setPlatformTeamRoleRes() {}
+func (*TeamRole) setTeamRoleRes()         {}
 
 // A role on a team: `admin` manages the team and its roles and administers every project the team
 // holds, `editor` changes those projects, `viewer` reads them.
@@ -120764,11 +122395,16 @@ func (s *TooManyRequestsHeaders) SetResponse(val TooManyRequests) {
 	s.Response = val
 }
 
-func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes() {}
-func (*TooManyRequestsHeaders) getFlowStepRes()                     {}
-func (*TooManyRequestsHeaders) setUserPasswordRes()                 {}
-func (*TooManyRequestsHeaders) submitFlowStepRes()                  {}
-func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()      {}
+func (*TooManyRequestsHeaders) completePlatformUserPasskeyRegistrationRes() {}
+func (*TooManyRequestsHeaders) completeUserPasskeyRegistrationRes()         {}
+func (*TooManyRequestsHeaders) getFlowStepRes()                             {}
+func (*TooManyRequestsHeaders) getPlatformFlowStepRes()                     {}
+func (*TooManyRequestsHeaders) setPlatformUserPasswordRes()                 {}
+func (*TooManyRequestsHeaders) setUserPasswordRes()                         {}
+func (*TooManyRequestsHeaders) submitFlowStepRes()                          {}
+func (*TooManyRequestsHeaders) submitPlatformFlowStepRes()                  {}
+func (*TooManyRequestsHeaders) verifyAuthAttemptChallengeRes()              {}
+func (*TooManyRequestsHeaders) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // UnauthorizedResponse represents sum type.
 type UnauthorizedResponse struct {
@@ -120811,114 +122447,200 @@ func NewAuthUnauthorizedUnauthorizedResponse(v AuthUnauthorized) UnauthorizedRes
 	return s
 }
 
-func (*UnauthorizedResponse) acceptInvitationRes()                {}
-func (*UnauthorizedResponse) addProjectOriginRes()                {}
-func (*UnauthorizedResponse) buildReleaseRes()                    {}
-func (*UnauthorizedResponse) cancelInvitationRes()                {}
-func (*UnauthorizedResponse) completeUserPasskeyRegistrationRes() {}
-func (*UnauthorizedResponse) createAuthAttemptChallengeRes()      {}
-func (*UnauthorizedResponse) createAuthAttemptHandoffRes()        {}
-func (*UnauthorizedResponse) createAuthAttemptRes()               {}
-func (*UnauthorizedResponse) createDeploymentRes()                {}
-func (*UnauthorizedResponse) createInvitationRes()                {}
-func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()     {}
-func (*UnauthorizedResponse) createPlatformAdminRes()             {}
-func (*UnauthorizedResponse) createProjectClaimRes()              {}
-func (*UnauthorizedResponse) createProjectRes()                   {}
-func (*UnauthorizedResponse) createReleaseRes()                   {}
-func (*UnauthorizedResponse) createRoleAssignmentRes()            {}
-func (*UnauthorizedResponse) createSessionRes()                   {}
-func (*UnauthorizedResponse) createTeamMembershipRes()            {}
-func (*UnauthorizedResponse) createTeamRes()                      {}
-func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()   {}
-func (*UnauthorizedResponse) createUserRes()                      {}
-func (*UnauthorizedResponse) deactivateTeamRes()                  {}
-func (*UnauthorizedResponse) deletePlatformAdminRes()             {}
-func (*UnauthorizedResponse) deleteRoleAssignmentRes()            {}
-func (*UnauthorizedResponse) deleteTeamMembershipRes()            {}
-func (*UnauthorizedResponse) deleteTeamRoleRes()                  {}
-func (*UnauthorizedResponse) deleteUserRes()                      {}
-func (*UnauthorizedResponse) deleteVariableRes()                  {}
-func (*UnauthorizedResponse) evaluatePolicyRes()                  {}
-func (*UnauthorizedResponse) exchangeHandoffRes()                 {}
-func (*UnauthorizedResponse) getApplicationRes()                  {}
-func (*UnauthorizedResponse) getApplicationRevisionRes()          {}
-func (*UnauthorizedResponse) getAuthAttemptRes()                  {}
-func (*UnauthorizedResponse) getBrandingRes()                     {}
-func (*UnauthorizedResponse) getDelegationRes()                   {}
-func (*UnauthorizedResponse) getDeploymentRes()                   {}
-func (*UnauthorizedResponse) getEventRes()                        {}
-func (*UnauthorizedResponse) getFlowDefinitionRes()               {}
-func (*UnauthorizedResponse) getIdpRes()                          {}
-func (*UnauthorizedResponse) getIdpRevisionRes()                  {}
-func (*UnauthorizedResponse) getInvitationRes()                   {}
-func (*UnauthorizedResponse) getMyUserRes()                       {}
-func (*UnauthorizedResponse) getOAuthSettingsRes()                {}
-func (*UnauthorizedResponse) getPolicyRes()                       {}
-func (*UnauthorizedResponse) getPolicyRevisionRes()               {}
-func (*UnauthorizedResponse) getProjectClaimStatusRes()           {}
-func (*UnauthorizedResponse) getProjectRes()                      {}
-func (*UnauthorizedResponse) getReleaseRes()                      {}
-func (*UnauthorizedResponse) getRoleAssignmentRes()               {}
-func (*UnauthorizedResponse) getSchemaRes()                       {}
-func (*UnauthorizedResponse) getSessionRes()                      {}
-func (*UnauthorizedResponse) getTeamRes()                         {}
-func (*UnauthorizedResponse) getTeamRoleRes()                     {}
-func (*UnauthorizedResponse) getUserPasswordStateRes()            {}
-func (*UnauthorizedResponse) getUserRes()                         {}
-func (*UnauthorizedResponse) getVariableRes()                     {}
-func (*UnauthorizedResponse) listBrandingRes()                    {}
-func (*UnauthorizedResponse) listDeploymentVariablesRes()         {}
-func (*UnauthorizedResponse) listDeploymentsRes()                 {}
-func (*UnauthorizedResponse) listEventsRes()                      {}
-func (*UnauthorizedResponse) listFlowDefinitionsRes()             {}
-func (*UnauthorizedResponse) listIdpRevisionsRes()                {}
-func (*UnauthorizedResponse) listInvitationsRes()                 {}
-func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()      {}
-func (*UnauthorizedResponse) listPlatformAdminsRes()              {}
-func (*UnauthorizedResponse) listPoliciesRes()                    {}
-func (*UnauthorizedResponse) listPolicyRevisionsRes()             {}
-func (*UnauthorizedResponse) listProjectMembersRes()              {}
-func (*UnauthorizedResponse) listProjectPreviewsRes()             {}
-func (*UnauthorizedResponse) listReleasesRes()                    {}
-func (*UnauthorizedResponse) listSchemasRes()                     {}
-func (*UnauthorizedResponse) listUserIdentityLinksRes()           {}
-func (*UnauthorizedResponse) listUserPasskeysRes()                {}
-func (*UnauthorizedResponse) listUserTeamsRes()                   {}
-func (*UnauthorizedResponse) listVariablesRes()                   {}
-func (*UnauthorizedResponse) lookupInvitationRes()                {}
-func (*UnauthorizedResponse) publishApplicationRes()              {}
-func (*UnauthorizedResponse) publishBrandingRes()                 {}
-func (*UnauthorizedResponse) publishFlowDefinitionRes()           {}
-func (*UnauthorizedResponse) publishIdpRes()                      {}
-func (*UnauthorizedResponse) publishPolicyRes()                   {}
-func (*UnauthorizedResponse) publishSchemaRes()                   {}
-func (*UnauthorizedResponse) queryApplicationsRes()               {}
-func (*UnauthorizedResponse) queryDelegationsRes()                {}
-func (*UnauthorizedResponse) queryIdpsRes()                       {}
-func (*UnauthorizedResponse) queryProjectsRes()                   {}
-func (*UnauthorizedResponse) queryRoleAssignmentsRes()            {}
-func (*UnauthorizedResponse) querySessionsRes()                   {}
-func (*UnauthorizedResponse) queryTeamsRes()                      {}
-func (*UnauthorizedResponse) queryUsersRes()                      {}
-func (*UnauthorizedResponse) rejectInvitationRes()                {}
-func (*UnauthorizedResponse) removeProjectOriginRes()             {}
-func (*UnauthorizedResponse) removeProjectPreviewRes()            {}
-func (*UnauthorizedResponse) revokeDelegationRes()                {}
-func (*UnauthorizedResponse) revokeMyPersonalAccessTokenRes()     {}
-func (*UnauthorizedResponse) revokeReleaseRes()                   {}
-func (*UnauthorizedResponse) revokeSessionRes()                   {}
-func (*UnauthorizedResponse) revokeUserConsentsRes()              {}
-func (*UnauthorizedResponse) rollbackDeploymentRes()              {}
-func (*UnauthorizedResponse) rotateApplicationClientSecretRes()   {}
-func (*UnauthorizedResponse) setTeamRoleRes()                     {}
-func (*UnauthorizedResponse) setUserPasswordRes()                 {}
-func (*UnauthorizedResponse) setVariablesRes()                    {}
-func (*UnauthorizedResponse) updateMyUserRes()                    {}
-func (*UnauthorizedResponse) updateProjectRes()                   {}
-func (*UnauthorizedResponse) updateTeamRes()                      {}
-func (*UnauthorizedResponse) updateUserRes()                      {}
-func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) acceptInvitationRes()                        {}
+func (*UnauthorizedResponse) addPlatformOriginRes()                       {}
+func (*UnauthorizedResponse) addProjectOriginRes()                        {}
+func (*UnauthorizedResponse) buildPlatformReleaseRes()                    {}
+func (*UnauthorizedResponse) buildReleaseRes()                            {}
+func (*UnauthorizedResponse) cancelInvitationRes()                        {}
+func (*UnauthorizedResponse) completePlatformUserPasskeyRegistrationRes() {}
+func (*UnauthorizedResponse) completeUserPasskeyRegistrationRes()         {}
+func (*UnauthorizedResponse) createAuthAttemptChallengeRes()              {}
+func (*UnauthorizedResponse) createAuthAttemptHandoffRes()                {}
+func (*UnauthorizedResponse) createAuthAttemptRes()                       {}
+func (*UnauthorizedResponse) createDeploymentRes()                        {}
+func (*UnauthorizedResponse) createInvitationRes()                        {}
+func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()             {}
+func (*UnauthorizedResponse) createPlatformAdminRes()                     {}
+func (*UnauthorizedResponse) createPlatformAuthAttemptChallengeRes()      {}
+func (*UnauthorizedResponse) createPlatformAuthAttemptHandoffRes()        {}
+func (*UnauthorizedResponse) createPlatformAuthAttemptRes()               {}
+func (*UnauthorizedResponse) createPlatformDeploymentRes()                {}
+func (*UnauthorizedResponse) createPlatformReleaseRes()                   {}
+func (*UnauthorizedResponse) createPlatformSessionRes()                   {}
+func (*UnauthorizedResponse) createPlatformTeamMembershipRes()            {}
+func (*UnauthorizedResponse) createPlatformTeamRes()                      {}
+func (*UnauthorizedResponse) createPlatformUserPasskeyRegistrationRes()   {}
+func (*UnauthorizedResponse) createPlatformUserRes()                      {}
+func (*UnauthorizedResponse) createProjectClaimRes()                      {}
+func (*UnauthorizedResponse) createProjectRes()                           {}
+func (*UnauthorizedResponse) createReleaseRes()                           {}
+func (*UnauthorizedResponse) createRoleAssignmentRes()                    {}
+func (*UnauthorizedResponse) createSessionRes()                           {}
+func (*UnauthorizedResponse) createTeamMembershipRes()                    {}
+func (*UnauthorizedResponse) createTeamRes()                              {}
+func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()           {}
+func (*UnauthorizedResponse) createUserRes()                              {}
+func (*UnauthorizedResponse) deactivatePlatformTeamRes()                  {}
+func (*UnauthorizedResponse) deactivateTeamRes()                          {}
+func (*UnauthorizedResponse) deletePlatformAdminRes()                     {}
+func (*UnauthorizedResponse) deletePlatformTeamMembershipRes()            {}
+func (*UnauthorizedResponse) deletePlatformTeamRoleRes()                  {}
+func (*UnauthorizedResponse) deletePlatformUserRes()                      {}
+func (*UnauthorizedResponse) deletePlatformVariableRes()                  {}
+func (*UnauthorizedResponse) deleteRoleAssignmentRes()                    {}
+func (*UnauthorizedResponse) deleteTeamMembershipRes()                    {}
+func (*UnauthorizedResponse) deleteTeamRoleRes()                          {}
+func (*UnauthorizedResponse) deleteUserRes()                              {}
+func (*UnauthorizedResponse) deleteVariableRes()                          {}
+func (*UnauthorizedResponse) evaluatePlatformPolicyRes()                  {}
+func (*UnauthorizedResponse) evaluatePolicyRes()                          {}
+func (*UnauthorizedResponse) exchangeHandoffRes()                         {}
+func (*UnauthorizedResponse) exchangePlatformHandoffRes()                 {}
+func (*UnauthorizedResponse) getApplicationRes()                          {}
+func (*UnauthorizedResponse) getApplicationRevisionRes()                  {}
+func (*UnauthorizedResponse) getAuthAttemptRes()                          {}
+func (*UnauthorizedResponse) getBrandingRes()                             {}
+func (*UnauthorizedResponse) getDelegationRes()                           {}
+func (*UnauthorizedResponse) getDeploymentRes()                           {}
+func (*UnauthorizedResponse) getEventRes()                                {}
+func (*UnauthorizedResponse) getFlowDefinitionRes()                       {}
+func (*UnauthorizedResponse) getIdpRes()                                  {}
+func (*UnauthorizedResponse) getIdpRevisionRes()                          {}
+func (*UnauthorizedResponse) getInvitationRes()                           {}
+func (*UnauthorizedResponse) getMyPlatformUserRes()                       {}
+func (*UnauthorizedResponse) getMyUserRes()                               {}
+func (*UnauthorizedResponse) getOAuthSettingsRes()                        {}
+func (*UnauthorizedResponse) getPlatformApplicationRes()                  {}
+func (*UnauthorizedResponse) getPlatformApplicationRevisionRes()          {}
+func (*UnauthorizedResponse) getPlatformAuthAttemptRes()                  {}
+func (*UnauthorizedResponse) getPlatformBrandingRes()                     {}
+func (*UnauthorizedResponse) getPlatformDelegationRes()                   {}
+func (*UnauthorizedResponse) getPlatformDeploymentRes()                   {}
+func (*UnauthorizedResponse) getPlatformEventRes()                        {}
+func (*UnauthorizedResponse) getPlatformFlowDefinitionRes()               {}
+func (*UnauthorizedResponse) getPlatformIdpRes()                          {}
+func (*UnauthorizedResponse) getPlatformIdpRevisionRes()                  {}
+func (*UnauthorizedResponse) getPlatformOAuthSettingsRes()                {}
+func (*UnauthorizedResponse) getPlatformPolicyRes()                       {}
+func (*UnauthorizedResponse) getPlatformPolicyRevisionRes()               {}
+func (*UnauthorizedResponse) getPlatformReleaseRes()                      {}
+func (*UnauthorizedResponse) getPlatformRes()                             {}
+func (*UnauthorizedResponse) getPlatformSchemaRes()                       {}
+func (*UnauthorizedResponse) getPlatformSessionRes()                      {}
+func (*UnauthorizedResponse) getPlatformTeamRes()                         {}
+func (*UnauthorizedResponse) getPlatformTeamRoleRes()                     {}
+func (*UnauthorizedResponse) getPlatformUserPasswordStateRes()            {}
+func (*UnauthorizedResponse) getPlatformUserRes()                         {}
+func (*UnauthorizedResponse) getPlatformVariableRes()                     {}
+func (*UnauthorizedResponse) getPolicyRes()                               {}
+func (*UnauthorizedResponse) getPolicyRevisionRes()                       {}
+func (*UnauthorizedResponse) getProjectClaimStatusRes()                   {}
+func (*UnauthorizedResponse) getProjectRes()                              {}
+func (*UnauthorizedResponse) getReleaseRes()                              {}
+func (*UnauthorizedResponse) getRoleAssignmentRes()                       {}
+func (*UnauthorizedResponse) getSchemaRes()                               {}
+func (*UnauthorizedResponse) getSessionRes()                              {}
+func (*UnauthorizedResponse) getTeamRes()                                 {}
+func (*UnauthorizedResponse) getTeamRoleRes()                             {}
+func (*UnauthorizedResponse) getUserPasswordStateRes()                    {}
+func (*UnauthorizedResponse) getUserRes()                                 {}
+func (*UnauthorizedResponse) getVariableRes()                             {}
+func (*UnauthorizedResponse) listBrandingRes()                            {}
+func (*UnauthorizedResponse) listDeploymentVariablesRes()                 {}
+func (*UnauthorizedResponse) listDeploymentsRes()                         {}
+func (*UnauthorizedResponse) listEventsRes()                              {}
+func (*UnauthorizedResponse) listFlowDefinitionsRes()                     {}
+func (*UnauthorizedResponse) listIdpRevisionsRes()                        {}
+func (*UnauthorizedResponse) listInvitationsRes()                         {}
+func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()              {}
+func (*UnauthorizedResponse) listPlatformAdminsRes()                      {}
+func (*UnauthorizedResponse) listPlatformBrandingRes()                    {}
+func (*UnauthorizedResponse) listPlatformDeploymentVariablesRes()         {}
+func (*UnauthorizedResponse) listPlatformDeploymentsRes()                 {}
+func (*UnauthorizedResponse) listPlatformEventsRes()                      {}
+func (*UnauthorizedResponse) listPlatformFlowDefinitionsRes()             {}
+func (*UnauthorizedResponse) listPlatformIdpRevisionsRes()                {}
+func (*UnauthorizedResponse) listPlatformPoliciesRes()                    {}
+func (*UnauthorizedResponse) listPlatformPolicyRevisionsRes()             {}
+func (*UnauthorizedResponse) listPlatformPreviewsRes()                    {}
+func (*UnauthorizedResponse) listPlatformReleasesRes()                    {}
+func (*UnauthorizedResponse) listPlatformSchemasRes()                     {}
+func (*UnauthorizedResponse) listPlatformUserIdentityLinksRes()           {}
+func (*UnauthorizedResponse) listPlatformUserPasskeysRes()                {}
+func (*UnauthorizedResponse) listPlatformUserTeamsRes()                   {}
+func (*UnauthorizedResponse) listPlatformVariablesRes()                   {}
+func (*UnauthorizedResponse) listPoliciesRes()                            {}
+func (*UnauthorizedResponse) listPolicyRevisionsRes()                     {}
+func (*UnauthorizedResponse) listProjectMembersRes()                      {}
+func (*UnauthorizedResponse) listProjectPreviewsRes()                     {}
+func (*UnauthorizedResponse) listReleasesRes()                            {}
+func (*UnauthorizedResponse) listSchemasRes()                             {}
+func (*UnauthorizedResponse) listUserIdentityLinksRes()                   {}
+func (*UnauthorizedResponse) listUserPasskeysRes()                        {}
+func (*UnauthorizedResponse) listUserTeamsRes()                           {}
+func (*UnauthorizedResponse) listVariablesRes()                           {}
+func (*UnauthorizedResponse) lookupInvitationRes()                        {}
+func (*UnauthorizedResponse) publishApplicationRes()                      {}
+func (*UnauthorizedResponse) publishBrandingRes()                         {}
+func (*UnauthorizedResponse) publishFlowDefinitionRes()                   {}
+func (*UnauthorizedResponse) publishIdpRes()                              {}
+func (*UnauthorizedResponse) publishPlatformApplicationRes()              {}
+func (*UnauthorizedResponse) publishPlatformBrandingRes()                 {}
+func (*UnauthorizedResponse) publishPlatformFlowDefinitionRes()           {}
+func (*UnauthorizedResponse) publishPlatformIdpRes()                      {}
+func (*UnauthorizedResponse) publishPlatformPolicyRes()                   {}
+func (*UnauthorizedResponse) publishPlatformSchemaRes()                   {}
+func (*UnauthorizedResponse) publishPolicyRes()                           {}
+func (*UnauthorizedResponse) publishSchemaRes()                           {}
+func (*UnauthorizedResponse) queryApplicationsRes()                       {}
+func (*UnauthorizedResponse) queryDelegationsRes()                        {}
+func (*UnauthorizedResponse) queryIdpsRes()                               {}
+func (*UnauthorizedResponse) queryPlatformApplicationsRes()               {}
+func (*UnauthorizedResponse) queryPlatformDelegationsRes()                {}
+func (*UnauthorizedResponse) queryPlatformIdpsRes()                       {}
+func (*UnauthorizedResponse) queryPlatformSessionsRes()                   {}
+func (*UnauthorizedResponse) queryPlatformTeamsRes()                      {}
+func (*UnauthorizedResponse) queryPlatformUsersRes()                      {}
+func (*UnauthorizedResponse) queryProjectsRes()                           {}
+func (*UnauthorizedResponse) queryRoleAssignmentsRes()                    {}
+func (*UnauthorizedResponse) querySessionsRes()                           {}
+func (*UnauthorizedResponse) queryTeamsRes()                              {}
+func (*UnauthorizedResponse) queryUsersRes()                              {}
+func (*UnauthorizedResponse) rejectInvitationRes()                        {}
+func (*UnauthorizedResponse) removePlatformOriginRes()                    {}
+func (*UnauthorizedResponse) removePlatformPreviewRes()                   {}
+func (*UnauthorizedResponse) removeProjectOriginRes()                     {}
+func (*UnauthorizedResponse) removeProjectPreviewRes()                    {}
+func (*UnauthorizedResponse) revokeDelegationRes()                        {}
+func (*UnauthorizedResponse) revokeMyPersonalAccessTokenRes()             {}
+func (*UnauthorizedResponse) revokePlatformDelegationRes()                {}
+func (*UnauthorizedResponse) revokePlatformReleaseRes()                   {}
+func (*UnauthorizedResponse) revokePlatformSessionRes()                   {}
+func (*UnauthorizedResponse) revokePlatformUserConsentsRes()              {}
+func (*UnauthorizedResponse) revokeReleaseRes()                           {}
+func (*UnauthorizedResponse) revokeSessionRes()                           {}
+func (*UnauthorizedResponse) revokeUserConsentsRes()                      {}
+func (*UnauthorizedResponse) rollbackDeploymentRes()                      {}
+func (*UnauthorizedResponse) rollbackPlatformDeploymentRes()              {}
+func (*UnauthorizedResponse) rotateApplicationClientSecretRes()           {}
+func (*UnauthorizedResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*UnauthorizedResponse) setPlatformTeamRoleRes()                     {}
+func (*UnauthorizedResponse) setPlatformUserPasswordRes()                 {}
+func (*UnauthorizedResponse) setPlatformVariablesRes()                    {}
+func (*UnauthorizedResponse) setTeamRoleRes()                             {}
+func (*UnauthorizedResponse) setUserPasswordRes()                         {}
+func (*UnauthorizedResponse) setVariablesRes()                            {}
+func (*UnauthorizedResponse) updateMyPlatformUserRes()                    {}
+func (*UnauthorizedResponse) updateMyUserRes()                            {}
+func (*UnauthorizedResponse) updatePlatformRes()                          {}
+func (*UnauthorizedResponse) updatePlatformTeamRes()                      {}
+func (*UnauthorizedResponse) updatePlatformUserRes()                      {}
+func (*UnauthorizedResponse) updateProjectRes()                           {}
+func (*UnauthorizedResponse) updateTeamRes()                              {}
+func (*UnauthorizedResponse) updateUserRes()                              {}
+func (*UnauthorizedResponse) verifyAuthAttemptChallengeRes()              {}
+func (*UnauthorizedResponse) verifyPlatformAuthAttemptChallengeRes()      {}
 
 // Merged schema.
 // Ref: #
@@ -121070,7 +122792,8 @@ func NewUserInvalidUpdateMyUserBadRequest(v UserInvalid) UpdateMyUserBadRequest 
 	return s
 }
 
-func (*UpdateMyUserBadRequest) updateMyUserRes() {}
+func (*UpdateMyUserBadRequest) updateMyPlatformUserRes() {}
+func (*UpdateMyUserBadRequest) updateMyUserRes()         {}
 
 // UpdateMyUserConflict represents sum type.
 type UpdateMyUserConflict struct {
@@ -121141,7 +122864,8 @@ func NewUserConflictUpdateMyUserConflict(v UserConflict) UpdateMyUserConflict {
 	return s
 }
 
-func (*UpdateMyUserConflict) updateMyUserRes() {}
+func (*UpdateMyUserConflict) updateMyPlatformUserRes() {}
+func (*UpdateMyUserConflict) updateMyUserRes()         {}
 
 // UpdateMyUserForbidden represents sum type.
 type UpdateMyUserForbidden struct {
@@ -121296,7 +123020,8 @@ func NewUserRootProtectedUpdateMyUserForbidden(v UserRootProtected) UpdateMyUser
 	return s
 }
 
-func (*UpdateMyUserForbidden) updateMyUserRes() {}
+func (*UpdateMyUserForbidden) updateMyPlatformUserRes() {}
+func (*UpdateMyUserForbidden) updateMyUserRes()         {}
 
 // UpdateProjectBadRequest represents sum type.
 type UpdateProjectBadRequest struct {
@@ -121451,7 +123176,8 @@ func NewReqInvalidUpdateProjectBadRequest(v ReqInvalid) UpdateProjectBadRequest 
 	return s
 }
 
-func (*UpdateProjectBadRequest) updateProjectRes() {}
+func (*UpdateProjectBadRequest) updatePlatformRes() {}
+func (*UpdateProjectBadRequest) updateProjectRes()  {}
 
 // UpdateProjectForbidden represents sum type.
 type UpdateProjectForbidden struct {
@@ -121578,7 +123304,8 @@ func NewProjPermissionDeniedUpdateProjectForbidden(v ProjPermissionDenied) Updat
 	return s
 }
 
-func (*UpdateProjectForbidden) updateProjectRes() {}
+func (*UpdateProjectForbidden) updatePlatformRes() {}
+func (*UpdateProjectForbidden) updateProjectRes()  {}
 
 // UpdateProjectNotFound represents sum type.
 type UpdateProjectNotFound struct {
@@ -121621,7 +123348,8 @@ func NewProjNotFoundUpdateProjectNotFound(v ProjNotFound) UpdateProjectNotFound 
 	return s
 }
 
-func (*UpdateProjectNotFound) updateProjectRes() {}
+func (*UpdateProjectNotFound) updatePlatformRes() {}
+func (*UpdateProjectNotFound) updateProjectRes()  {}
 
 // UpdateTeamBadRequest represents sum type.
 type UpdateTeamBadRequest struct {
@@ -121716,7 +123444,8 @@ func NewTeamNameInvalidUpdateTeamBadRequest(v TeamNameInvalid) UpdateTeamBadRequ
 	return s
 }
 
-func (*UpdateTeamBadRequest) updateTeamRes() {}
+func (*UpdateTeamBadRequest) updatePlatformTeamRes() {}
+func (*UpdateTeamBadRequest) updateTeamRes()         {}
 
 // UpdateTeamConflict represents sum type.
 type UpdateTeamConflict struct {
@@ -121759,7 +123488,8 @@ func NewTeamAlreadyExistsUpdateTeamConflict(v TeamAlreadyExists) UpdateTeamConfl
 	return s
 }
 
-func (*UpdateTeamConflict) updateTeamRes() {}
+func (*UpdateTeamConflict) updatePlatformTeamRes() {}
+func (*UpdateTeamConflict) updateTeamRes()         {}
 
 // UpdateTeamForbidden represents sum type.
 type UpdateTeamForbidden struct {
@@ -121886,7 +123616,8 @@ func NewTeamPermissionDeniedUpdateTeamForbidden(v TeamPermissionDenied) UpdateTe
 	return s
 }
 
-func (*UpdateTeamForbidden) updateTeamRes() {}
+func (*UpdateTeamForbidden) updatePlatformTeamRes() {}
+func (*UpdateTeamForbidden) updateTeamRes()         {}
 
 // UpdateTeamNotFound represents sum type.
 type UpdateTeamNotFound struct {
@@ -121957,7 +123688,8 @@ func NewTeamProjectNotFoundUpdateTeamNotFound(v TeamProjectNotFound) UpdateTeamN
 	return s
 }
 
-func (*UpdateTeamNotFound) updateTeamRes() {}
+func (*UpdateTeamNotFound) updatePlatformTeamRes() {}
+func (*UpdateTeamNotFound) updateTeamRes()         {}
 
 // Ref: #
 type UpdateTeamRequest struct {
@@ -122066,7 +123798,8 @@ func NewUserInvalidUpdateUserBadRequest(v UserInvalid) UpdateUserBadRequest {
 	return s
 }
 
-func (*UpdateUserBadRequest) updateUserRes() {}
+func (*UpdateUserBadRequest) updatePlatformUserRes() {}
+func (*UpdateUserBadRequest) updateUserRes()         {}
 
 // UpdateUserConflict represents sum type.
 type UpdateUserConflict struct {
@@ -122135,7 +123868,8 @@ func NewUserConflictUpdateUserConflict(v UserConflict) UpdateUserConflict {
 	return s
 }
 
-func (*UpdateUserConflict) updateUserRes() {}
+func (*UpdateUserConflict) updatePlatformUserRes() {}
+func (*UpdateUserConflict) updateUserRes()         {}
 
 // UpdateUserForbidden represents sum type.
 type UpdateUserForbidden struct {
@@ -122290,7 +124024,8 @@ func NewUserRootProtectedUpdateUserForbidden(v UserRootProtected) UpdateUserForb
 	return s
 }
 
-func (*UpdateUserForbidden) updateUserRes() {}
+func (*UpdateUserForbidden) updatePlatformUserRes() {}
+func (*UpdateUserForbidden) updateUserRes()         {}
 
 // UpdateUserNotFound represents sum type.
 type UpdateUserNotFound struct {
@@ -122331,7 +124066,8 @@ func NewUserNotFoundUpdateUserNotFound(v UserNotFound) UpdateUserNotFound {
 	return s
 }
 
-func (*UpdateUserNotFound) updateUserRes() {}
+func (*UpdateUserNotFound) updatePlatformUserRes() {}
+func (*UpdateUserNotFound) updateUserRes()         {}
 
 // The variables to enter, keyed by name. Each is either a bare scalar (a non-secret value), an object
 // stating the `secret` flag, or `null` to remove the name.
@@ -122491,11 +124227,16 @@ func (s *User) SetTeamsTruncated(val OptBool) {
 	s.TeamsTruncated = val
 }
 
-func (*User) createUserRes()   {}
-func (*User) getMyUserRes()    {}
-func (*User) getUserRes()      {}
-func (*User) updateMyUserRes() {}
-func (*User) updateUserRes()   {}
+func (*User) createPlatformUserRes()   {}
+func (*User) createUserRes()           {}
+func (*User) getMyPlatformUserRes()    {}
+func (*User) getMyUserRes()            {}
+func (*User) getPlatformUserRes()      {}
+func (*User) getUserRes()              {}
+func (*User) updateMyPlatformUserRes() {}
+func (*User) updateMyUserRes()         {}
+func (*User) updatePlatformUserRes()   {}
+func (*User) updateUserRes()           {}
 
 // Merged schema.
 // Ref: #
@@ -125475,9 +127216,12 @@ func (s *UserNotFound) SetDetails(val OptUserNotFoundDetails) {
 	s.Details = val
 }
 
-func (*UserNotFound) getMyUserRes()       {}
-func (*UserNotFound) getMyUserSchemaRes() {}
-func (*UserNotFound) updateMyUserRes()    {}
+func (*UserNotFound) getMyPlatformUserRes()       {}
+func (*UserNotFound) getMyPlatformUserSchemaRes() {}
+func (*UserNotFound) getMyUserRes()               {}
+func (*UserNotFound) getMyUserSchemaRes()         {}
+func (*UserNotFound) updateMyPlatformUserRes()    {}
+func (*UserNotFound) updateMyUserRes()            {}
 
 // Additional error-specific context.
 type UserNotFoundDetails map[string]jx.Raw
@@ -125667,7 +127411,8 @@ func (s *UserPasswordState) SetSetAt(val OptDateTime) {
 	s.SetAt = val
 }
 
-func (*UserPasswordState) getUserPasswordStateRes() {}
+func (*UserPasswordState) getPlatformUserPasswordStateRes() {}
+func (*UserPasswordState) getUserPasswordStateRes()         {}
 
 // UserPasswordStateHeaders wraps UserPasswordState with response headers.
 type UserPasswordStateHeaders struct {
@@ -125695,7 +127440,8 @@ func (s *UserPasswordStateHeaders) SetResponse(val UserPasswordState) {
 	s.Response = val
 }
 
-func (*UserPasswordStateHeaders) getMyPasswordStateRes() {}
+func (*UserPasswordStateHeaders) getMyPasswordStateRes()         {}
+func (*UserPasswordStateHeaders) getMyPlatformPasswordStateRes() {}
 
 // Merged schema.
 // Ref: #
@@ -127463,7 +129209,8 @@ func (s *VariableByKind) SetPreview(val OptVariable) {
 	s.Preview = val
 }
 
-func (*VariableByKind) getVariableRes() {}
+func (*VariableByKind) getPlatformVariableRes() {}
+func (*VariableByKind) getVariableRes()         {}
 
 // One entry of an update. A bare scalar enters a non-secret value, an object states the flag
 // explicitly, and `null` removes the name.
@@ -128843,7 +130590,8 @@ func (s *Variables) init() Variables {
 	return m
 }
 
-func (*Variables) listDeploymentVariablesRes() {}
+func (*Variables) listDeploymentVariablesRes()         {}
+func (*Variables) listPlatformDeploymentVariablesRes() {}
 
 // The project's variables, keyed by name, each with its value per kind.
 //
@@ -128860,8 +130608,10 @@ func (s *VariablesByKind) init() VariablesByKind {
 	return m
 }
 
-func (*VariablesByKind) listVariablesRes() {}
-func (*VariablesByKind) setVariablesRes()  {}
+func (*VariablesByKind) listPlatformVariablesRes() {}
+func (*VariablesByKind) listVariablesRes()         {}
+func (*VariablesByKind) setPlatformVariablesRes()  {}
+func (*VariablesByKind) setVariablesRes()          {}
 
 // VerifyAuthAttemptChallengeBadRequest represents sum type.
 type VerifyAuthAttemptChallengeBadRequest struct {
@@ -129100,7 +130850,8 @@ func NewUserPasswordTooLongVerifyAuthAttemptChallengeBadRequest(v UserPasswordTo
 	return s
 }
 
-func (*VerifyAuthAttemptChallengeBadRequest) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeBadRequest) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeBadRequest) verifyPlatformAuthAttemptChallengeRes() {}
 
 // VerifyAuthAttemptChallengeConflict represents sum type.
 type VerifyAuthAttemptChallengeConflict struct {
@@ -129255,7 +131006,8 @@ func NewUserAlreadyExistsVerifyAuthAttemptChallengeConflict(v UserAlreadyExists)
 	return s
 }
 
-func (*VerifyAuthAttemptChallengeConflict) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeConflict) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeConflict) verifyPlatformAuthAttemptChallengeRes() {}
 
 // VerifyAuthAttemptChallengeForbidden represents sum type.
 type VerifyAuthAttemptChallengeForbidden struct {
@@ -129326,7 +131078,8 @@ func NewProjMismatchVerifyAuthAttemptChallengeForbidden(v ProjMismatch) VerifyAu
 	return s
 }
 
-func (*VerifyAuthAttemptChallengeForbidden) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeForbidden) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeForbidden) verifyPlatformAuthAttemptChallengeRes() {}
 
 // VerifyAuthAttemptChallengeNotFound represents sum type.
 type VerifyAuthAttemptChallengeNotFound struct {
@@ -129397,7 +131150,8 @@ func NewUserNotFoundVerifyAuthAttemptChallengeNotFound(v UserNotFound) VerifyAut
 	return s
 }
 
-func (*VerifyAuthAttemptChallengeNotFound) verifyAuthAttemptChallengeRes() {}
+func (*VerifyAuthAttemptChallengeNotFound) verifyAuthAttemptChallengeRes()         {}
+func (*VerifyAuthAttemptChallengeNotFound) verifyPlatformAuthAttemptChallengeRes() {}
 
 // Proof for verifying a factor challenge.
 //
@@ -129514,3 +131268,169 @@ func NewPasskeyProofVerifyChallengeRequestSum(v PasskeyProof) VerifyChallengeReq
 	s.SetPasskeyProof(v)
 	return s
 }
+
+// Ref: #
+type WebhookDelivered struct {
+	StatusCode int
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *WebhookDelivered) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *WebhookDelivered) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+func (*WebhookDelivered) applicationClientSecretRotatedRes() {}
+func (*WebhookDelivered) applicationCreatedRes()             {}
+func (*WebhookDelivered) applicationUpdatedRes()             {}
+func (*WebhookDelivered) authAttemptCreatedRes()             {}
+func (*WebhookDelivered) authAttemptHandedOffRes()           {}
+func (*WebhookDelivered) authCheckFailedRes()                {}
+func (*WebhookDelivered) authCheckSucceededRes()             {}
+func (*WebhookDelivered) authConsentGrantedRes()             {}
+func (*WebhookDelivered) authFactorPasskeyEnrolledRes()      {}
+func (*WebhookDelivered) authFactorPasswordSetRes()          {}
+func (*WebhookDelivered) authRequestCreatedRes()             {}
+func (*WebhookDelivered) authRequestExchangeFailedRes()      {}
+func (*WebhookDelivered) authRequestRefusedRes()             {}
+func (*WebhookDelivered) authSsoAuthorizationFailedRes()     {}
+func (*WebhookDelivered) authSsoExchangeFailedRes()          {}
+func (*WebhookDelivered) authSsoExchangeSucceededRes()       {}
+func (*WebhookDelivered) authTokenIssuedRes()                {}
+func (*WebhookDelivered) authTokenRevokedRes()               {}
+func (*WebhookDelivered) authzDelegationCreatedRes()         {}
+func (*WebhookDelivered) authzDelegationRevokedRes()         {}
+func (*WebhookDelivered) brandingCreatedRes()                {}
+func (*WebhookDelivered) claimChallengeCreatedRes()          {}
+func (*WebhookDelivered) claimCompletedRes()                 {}
+func (*WebhookDelivered) deploymentCreatedRes()              {}
+func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
+func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
+func (*WebhookDelivered) flowdefCreatedRes()                 {}
+func (*WebhookDelivered) flowdefDeletedRes()                 {}
+func (*WebhookDelivered) flowdefUpdatedRes()                 {}
+func (*WebhookDelivered) idpCreatedRes()                     {}
+func (*WebhookDelivered) idpIdentityLinkCreatedRes()         {}
+func (*WebhookDelivered) idpUpdatedRes()                     {}
+func (*WebhookDelivered) invitationAcceptedRes()             {}
+func (*WebhookDelivered) invitationCancelledRes()            {}
+func (*WebhookDelivered) invitationCreatedRes()              {}
+func (*WebhookDelivered) invitationRejectedRes()             {}
+func (*WebhookDelivered) oauthSettingsCreatedRes()           {}
+func (*WebhookDelivered) originAddedRes()                    {}
+func (*WebhookDelivered) originRemovedRes()                  {}
+func (*WebhookDelivered) policyCreatedRes()                  {}
+func (*WebhookDelivered) policyEvaluateAllowedRes()          {}
+func (*WebhookDelivered) policyEvaluateDeniedRes()           {}
+func (*WebhookDelivered) policyUpdatedRes()                  {}
+func (*WebhookDelivered) previewRemovedRes()                 {}
+func (*WebhookDelivered) projectCreatedRes()                 {}
+func (*WebhookDelivered) projectDeletedRes()                 {}
+func (*WebhookDelivered) projectUpdatedRes()                 {}
+func (*WebhookDelivered) releaseCreatedRes()                 {}
+func (*WebhookDelivered) releaseRevokedRes()                 {}
+func (*WebhookDelivered) requestApiRes()                     {}
+func (*WebhookDelivered) roleAssignmentCreatedRes()          {}
+func (*WebhookDelivered) roleAssignmentDeletedRes()          {}
+func (*WebhookDelivered) schemaCreatedRes()                  {}
+func (*WebhookDelivered) sessionDeletedRes()                 {}
+func (*WebhookDelivered) sessionEstablishedRes()             {}
+func (*WebhookDelivered) sessionExpiredRes()                 {}
+func (*WebhookDelivered) teamCreatedRes()                    {}
+func (*WebhookDelivered) teamDeactivatedRes()                {}
+func (*WebhookDelivered) teamMembershipUpdatedRes()          {}
+func (*WebhookDelivered) teamUpdatedRes()                    {}
+func (*WebhookDelivered) userCreateFailedRes()               {}
+func (*WebhookDelivered) userCreatedRes()                    {}
+func (*WebhookDelivered) userDeactivatedRes()                {}
+func (*WebhookDelivered) userDeletedRes()                    {}
+func (*WebhookDelivered) userUpdatedRes()                    {}
+func (*WebhookDelivered) variableRemovedRes()                {}
+func (*WebhookDelivered) variableSetRes()                    {}
+
+// Ref: #
+type WebhookNotDelivered struct {
+	StatusCode int
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *WebhookNotDelivered) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *WebhookNotDelivered) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+func (*WebhookNotDelivered) applicationClientSecretRotatedRes() {}
+func (*WebhookNotDelivered) applicationCreatedRes()             {}
+func (*WebhookNotDelivered) applicationUpdatedRes()             {}
+func (*WebhookNotDelivered) authAttemptCreatedRes()             {}
+func (*WebhookNotDelivered) authAttemptHandedOffRes()           {}
+func (*WebhookNotDelivered) authCheckFailedRes()                {}
+func (*WebhookNotDelivered) authCheckSucceededRes()             {}
+func (*WebhookNotDelivered) authConsentGrantedRes()             {}
+func (*WebhookNotDelivered) authFactorPasskeyEnrolledRes()      {}
+func (*WebhookNotDelivered) authFactorPasswordSetRes()          {}
+func (*WebhookNotDelivered) authRequestCreatedRes()             {}
+func (*WebhookNotDelivered) authRequestExchangeFailedRes()      {}
+func (*WebhookNotDelivered) authRequestRefusedRes()             {}
+func (*WebhookNotDelivered) authSsoAuthorizationFailedRes()     {}
+func (*WebhookNotDelivered) authSsoExchangeFailedRes()          {}
+func (*WebhookNotDelivered) authSsoExchangeSucceededRes()       {}
+func (*WebhookNotDelivered) authTokenIssuedRes()                {}
+func (*WebhookNotDelivered) authTokenRevokedRes()               {}
+func (*WebhookNotDelivered) authzDelegationCreatedRes()         {}
+func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
+func (*WebhookNotDelivered) brandingCreatedRes()                {}
+func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
+func (*WebhookNotDelivered) claimCompletedRes()                 {}
+func (*WebhookNotDelivered) deploymentCreatedRes()              {}
+func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
+func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}
+func (*WebhookNotDelivered) flowdefCreatedRes()                 {}
+func (*WebhookNotDelivered) flowdefDeletedRes()                 {}
+func (*WebhookNotDelivered) flowdefUpdatedRes()                 {}
+func (*WebhookNotDelivered) idpCreatedRes()                     {}
+func (*WebhookNotDelivered) idpIdentityLinkCreatedRes()         {}
+func (*WebhookNotDelivered) idpUpdatedRes()                     {}
+func (*WebhookNotDelivered) invitationAcceptedRes()             {}
+func (*WebhookNotDelivered) invitationCancelledRes()            {}
+func (*WebhookNotDelivered) invitationCreatedRes()              {}
+func (*WebhookNotDelivered) invitationRejectedRes()             {}
+func (*WebhookNotDelivered) oauthSettingsCreatedRes()           {}
+func (*WebhookNotDelivered) originAddedRes()                    {}
+func (*WebhookNotDelivered) originRemovedRes()                  {}
+func (*WebhookNotDelivered) policyCreatedRes()                  {}
+func (*WebhookNotDelivered) policyEvaluateAllowedRes()          {}
+func (*WebhookNotDelivered) policyEvaluateDeniedRes()           {}
+func (*WebhookNotDelivered) policyUpdatedRes()                  {}
+func (*WebhookNotDelivered) previewRemovedRes()                 {}
+func (*WebhookNotDelivered) projectCreatedRes()                 {}
+func (*WebhookNotDelivered) projectDeletedRes()                 {}
+func (*WebhookNotDelivered) projectUpdatedRes()                 {}
+func (*WebhookNotDelivered) releaseCreatedRes()                 {}
+func (*WebhookNotDelivered) releaseRevokedRes()                 {}
+func (*WebhookNotDelivered) requestApiRes()                     {}
+func (*WebhookNotDelivered) roleAssignmentCreatedRes()          {}
+func (*WebhookNotDelivered) roleAssignmentDeletedRes()          {}
+func (*WebhookNotDelivered) schemaCreatedRes()                  {}
+func (*WebhookNotDelivered) sessionDeletedRes()                 {}
+func (*WebhookNotDelivered) sessionEstablishedRes()             {}
+func (*WebhookNotDelivered) sessionExpiredRes()                 {}
+func (*WebhookNotDelivered) teamCreatedRes()                    {}
+func (*WebhookNotDelivered) teamDeactivatedRes()                {}
+func (*WebhookNotDelivered) teamMembershipUpdatedRes()          {}
+func (*WebhookNotDelivered) teamUpdatedRes()                    {}
+func (*WebhookNotDelivered) userCreateFailedRes()               {}
+func (*WebhookNotDelivered) userCreatedRes()                    {}
+func (*WebhookNotDelivered) userDeactivatedRes()                {}
+func (*WebhookNotDelivered) userDeletedRes()                    {}
+func (*WebhookNotDelivered) userUpdatedRes()                    {}
+func (*WebhookNotDelivered) variableRemovedRes()                {}
+func (*WebhookNotDelivered) variableSetRes()                    {}

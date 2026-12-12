@@ -242,7 +242,11 @@ describe("fetchSession, held to the console's project", () => {
   // The platform is no project path: the client sends its session read to
   // the platform's own.
   it("reads the platform's session at the platform's path", async () => {
-    _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
+    _setRuntimeForTesting({
+      mode: "standalone",
+      console_project_id: "proj_platform",
+      platform_project_id: "proj_platform",
+    });
     const urls: string[] = [];
     server.use(
       http.get("*/platform/sessions/me", ({ request }) => {

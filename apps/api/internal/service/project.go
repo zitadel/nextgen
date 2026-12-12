@@ -656,7 +656,8 @@ type ListAuthorizedProjectsRequest struct {
 	Limit     int
 	PageToken string
 	// ExcludeProjectID leaves one project out of the listing: the reserved
-	// platform project when the caller asked for `exclude_platform` (D42).
+	// platform project, which a person reaches at /platform, never as a
+	// project.
 	// Applied with the authorization and the name search, so paging stays
 	// whole. Empty excludes nothing.
 	ExcludeProjectID string

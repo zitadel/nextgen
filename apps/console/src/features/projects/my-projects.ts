@@ -7,14 +7,6 @@ import { sessionCached } from "@/lib/session-cache";
 import { type ProjectRef, toProjectRef } from "./model";
 
 /**
- * Every list of the person's projects leaves out the reserved platform project
- * (D42): the console draws it at the root and never offers it as a project.
- * The server excludes it only where the deployment has one, so a pinned
- * ordinary project stays listed.
- */
-const CUSTOMER_PROJECTS = { exclude_platform: true } as const;
-
-/**
  * `GET /users/me/projects`, shared by the `_authed` guard and the project
  * switcher: on a landing both need it, and one request answers both. The
  * Projects screen pages the list itself and does not use this. Like that
@@ -22,10 +14,7 @@ const CUSTOMER_PROJECTS = { exclude_platform: true } as const;
  * app's session the cookie holds is refused rather than listed as this
  * person's projects.
  */
-export const listMyProjectsCached = sessionCached(
-  () => api.listMyProjects(CUSTOMER_PROJECTS),
-  15_000,
-);
+export const listMyProjectsCached = sessionCached(() => api.listMyProjects(), 15_000);
 
 /**
  * The person's projects for chrome (the switcher, search), from
@@ -59,7 +48,6 @@ export async function searchMyProjects(nameContains: string, limit: number): Pro
   const page = await api.listMyProjects({
     name_contains: nameContains,
     limit,
-    ...CUSTOMER_PROJECTS,
   });
   return page.projects.map(toProjectRef);
 }
@@ -111,7 +99,6 @@ export async function listProjectsPage(q: string | undefined, pageToken?: string
     page_token: pageToken,
     order: NEWEST_FIRST,
     name_contains: q,
-    ...CUSTOMER_PROJECTS,
   });
   return { projects: page.projects, nextPageToken: page.next_page_token ?? undefined, q };
 }

@@ -1,11 +1,12 @@
 import { TeamService, UserService } from "@/lib/backend";
-import { CommandGroups } from "@/cli/commands/groups";
+import { type CommandGroup, CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { fieldsFlag } from "@/cli/core/tabulatable";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { ReadCommand } from "@/cli/commands/bases";
 import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
+import type { TeamFamily } from "@/cli/commands/team/family";
 
 /**
  * `zitadel team role get <team> <user>` — show the role a member holds on a
@@ -14,12 +15,12 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
  */
 export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
   static override description = "Show the role a member holds on a team.";
-  static override group = CommandGroups.usersAndAccess;
+  static override group: CommandGroup = CommandGroups.usersAndAccess;
   static override groupOrder = 3;
 
   static override examples = [
     "<%= config.bin %> team role get Support alice@acme.com",
-    "<%= config.bin %> team role get Platform alice@acme.com --project proj_platform --json",
+    "<%= config.bin %> team role get Support bob@acme.com --project proj_01KX3RG8A7F0N9WD3P2E4YM5C1 --json",
   ];
   static override args = {
     team: nonBlankArg({
@@ -40,6 +41,12 @@ export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
       },
     }),
   };
+
+  /**
+   * Whose teams the command acts on: a project's (`team …`), or the
+   * platform's (`platform team …`), which the platform's command sets.
+   */
+  protected readonly family: TeamFamily = "team";
 
   /**
    * Reads the member's role and shows it.
@@ -68,6 +75,7 @@ export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
         : `${who} is ${held.role} on team ${where}`;
     const view = this.viewRecord(record, flags.fields, []);
 
+    const setArgs = { team: team.name, user: user.identifier ?? user.id, role: "<role>" } as const;
     return {
       status: "ok",
       data: view.data,
@@ -85,10 +93,11 @@ export default class TeamRoleGet extends Telemetered(OnAProject(ReadCommand)) {
         ? {
             next: {
               commands: [
-                this.suggest({
-                  id: "team:role:set",
-                  args: { team: team.name, user: user.identifier ?? user.id, role: "<role>" },
-                }),
+                this.suggest(
+                  this.family === "team"
+                    ? { id: "team:role:set", args: setArgs }
+                    : { id: "platform:team:role:set", args: setArgs },
+                ),
               ],
             },
           }

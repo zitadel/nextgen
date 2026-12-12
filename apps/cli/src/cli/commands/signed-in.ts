@@ -1,4 +1,4 @@
-import { createZitadelClient, type ZitadelClient } from "@/lib/backend";
+import { createZitadelClient, onThePlatform, type ZitadelClient } from "@/lib/backend";
 import { Environment } from "@/lib/environment";
 import { Runtime } from "@/lib/runtime";
 import { ZitadelRuntime } from "@/lib/server";
@@ -195,4 +195,57 @@ export function PlatformAsYou<
     }
   }
   return OnThePlatform;
+}
+
+/**
+ * A command written for a project's teams that acts on the platform's instead,
+ * as you: `zitadel platform team role set` is `team role set` on the
+ * platform. Its client runs the platform's own operations
+ * (`/api/v1/platform/teams/...`), so it names no project and takes no
+ * `--project`, `--env` or `--env-file`.
+ *
+ * @param Base - The project command class to extend.
+ * @returns The class to extend.
+ */
+export function PlatformTeams<
+  TBase extends CommandClass<EnvironmentCommand> &
+    Pick<typeof EnvironmentCommand, "baseFlags" | "enableJsonFlag" | "flags" | "targetsProject">,
+>(Base: TBase) {
+  const AsYou = PlatformAsYou(Base);
+  const { project: _project, ...flags } = AsYou.baseFlags as typeof AsYou.baseFlags & {
+    project?: unknown;
+  };
+  abstract class OnThePlatform extends AsYou {
+    // oclif reads a command's statics up the chain of classes only while each
+    // declares a static of its own, so this mixin declares the ones it passes on.
+    static override baseFlags = flags as typeof AsYou.baseFlags;
+    static override enableJsonFlag = Base.enableJsonFlag;
+    static override flags = Base.flags;
+    static override targetsProject = false;
+
+    private platformConnection: Promise<Connection> | undefined;
+
+    /**
+     * The connection as you, with a client on the platform's operations.
+     *
+     * @param options - How to connect.
+     * @returns The connection.
+     */
+    protected override connect(options: ConnectOptions = {}): Promise<Connection> {
+      if (options.timeoutMs !== undefined) {
+        return super.connect(options).then(onThePlatformConnection);
+      }
+      this.platformConnection ??= super.connect(options).then(onThePlatformConnection);
+      return this.platformConnection.catch((error: unknown) => {
+        this.platformConnection = undefined;
+        throw error;
+      });
+    }
+  }
+  return OnThePlatform;
+}
+
+/** A connection whose client acts on the platform. */
+function onThePlatformConnection(connection: Connection): Connection {
+  return { ...connection, client: onThePlatform(connection.client) };
 }
