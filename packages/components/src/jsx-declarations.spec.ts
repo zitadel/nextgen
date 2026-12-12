@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ZitadelLogin } from "./orchestrator/zitadel-login.js";
 import { ZitadelLogout } from "./orchestrator/zitadel-logout.js";
 import { ZitadelMyDetails } from "./orchestrator/zitadel-my-details.js";
+import { ZitadelMySessions } from "./orchestrator/zitadel-my-sessions.js";
 import { ZitadelMyProfile } from "./orchestrator/zitadel-my-profile.js";
 import { ZitadelSession } from "./orchestrator/zitadel-session.js";
 
@@ -29,6 +30,7 @@ type Declaration = { attribute?: string | boolean; state?: boolean };
 type ElementCtor = (
   | typeof ZitadelMyProfile
   | typeof ZitadelMyDetails
+  | typeof ZitadelMySessions
   | typeof ZitadelLogin
   | typeof ZitadelSession
   | typeof ZitadelLogout
@@ -69,6 +71,7 @@ describe.each([
   ["zitadel-logout", ZitadelLogout],
   ["zitadel-my-profile", ZitadelMyProfile],
   ["zitadel-my-details", ZitadelMyDetails],
+  ["zitadel-my-sessions", ZitadelMySessions],
 ] as const)("jsx.d.ts declarations for <%s>", (tag, ctor) => {
   it("covers every public reactive property", () => {
     const names = jsxSurface(ctor as ElementCtor, tag);

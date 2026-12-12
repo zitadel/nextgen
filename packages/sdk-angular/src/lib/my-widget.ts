@@ -19,7 +19,9 @@ import type { ZitadelProject } from "@zitadel/sdk-core/config";
  * const template = myWidgetTemplate("zitadel-my-profile");
  * ```
  */
-export function myWidgetTemplate(tag: "zitadel-my-details" | "zitadel-my-profile"): string {
+export function myWidgetTemplate(
+  tag: "zitadel-my-details" | "zitadel-my-profile" | "zitadel-my-sessions",
+): string {
   return `<${tag}
     #el
     [project]="project()"

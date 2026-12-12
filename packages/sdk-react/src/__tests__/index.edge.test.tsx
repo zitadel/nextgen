@@ -6,6 +6,7 @@ import {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelMyDetails,
+  ZitadelMySessions,
   ZitadelMyProfile,
   ZitadelSession,
   businessLocales,
@@ -23,6 +24,7 @@ const WIDGETS = {
   session: ZitadelSession,
   myProfile: ZitadelMyProfile,
   myDetails: ZitadelMyDetails,
+  mySessions: ZitadelMySessions,
   logout: ZitadelLogout,
 };
 

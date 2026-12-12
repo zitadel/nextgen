@@ -5,6 +5,7 @@
 import "@zitadel/components";
 
 export { default as ZitadelMyDetails } from "./ZitadelMyDetails.svelte";
+export { default as ZitadelMySessions } from "./ZitadelMySessions.svelte";
 export { default as ZitadelMyProfile } from "./ZitadelMyProfile.svelte";
 export { default as ZitadelLogin } from "./ZitadelLogin.svelte";
 export { default as ZitadelLogout } from "./ZitadelLogout.svelte";

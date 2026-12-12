@@ -25,6 +25,7 @@ import ZitadelLogout from "../components/ZitadelLogout";
 import ZitadelSession from "../components/ZitadelSession";
 import ZitadelMyProfile from "../components/ZitadelMyProfile";
 import ZitadelMyDetails from "../components/ZitadelMyDetails";
+import ZitadelMySessions from "../components/ZitadelMySessions";
 import { widgetHandlers } from "../components/events";
 import { businessLocales, configureZitadel } from "../index";
 
@@ -36,6 +37,7 @@ import {
 import type {
   ZitadelMyProfileProps,
   ZitadelMyDetailsProps,
+  ZitadelMySessionsProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
@@ -56,6 +58,7 @@ function mountWithInstanceRef(
   child:
     | typeof ZitadelMyProfile
     | typeof ZitadelMyDetails
+    | typeof ZitadelMySessions
     | typeof ZitadelLogin
     | typeof ZitadelLogout
     | typeof ZitadelSession,
@@ -133,6 +136,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMySessionsProps is accepted by ZitadelMySessions", () => {
+    type Accepted = InstanceType<typeof ZitadelMySessions>["$props"];
+
+    expectTypeOf<keyof ZitadelMySessionsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMySessionsProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -654,6 +664,7 @@ type WidgetProps = {
   session: InstanceType<typeof ZitadelSession>["$props"];
   myProfile: InstanceType<typeof ZitadelMyProfile>["$props"];
   myDetails: InstanceType<typeof ZitadelMyDetails>["$props"];
+  mySessions: InstanceType<typeof ZitadelMySessions>["$props"];
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -665,6 +676,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     session: ZitadelSession,
     myProfile: ZitadelMyProfile,
     myDetails: ZitadelMyDetails,
+    mySessions: ZitadelMySessions,
   }[widget];
   const current = shallowRef(attributes);
   const captured = shallowRef<{ element: HTMLElement | null } | null>(null);

@@ -8,6 +8,7 @@ import { ZitadelLogout } from "../lib/zitadel-logout.component";
 import { ZitadelSession } from "../lib/zitadel-session.component";
 import { ZitadelMyProfile } from "../lib/zitadel-my-profile.component";
 import { ZitadelMyDetails } from "../lib/zitadel-my-details.component";
+import { ZitadelMySessions } from "../lib/zitadel-my-sessions.component";
 
 /**
  * Renders `template` to a document string with the real Angular server renderer.
@@ -32,6 +33,7 @@ export async function renderServer(
       UserBindHarness,
       ZitadelMyProfile,
       ZitadelMyDetails,
+      ZitadelMySessions,
       ZitadelLogin,
       ZitadelLogout,
       ZitadelSession,

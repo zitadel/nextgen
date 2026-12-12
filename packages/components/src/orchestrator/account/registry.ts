@@ -7,6 +7,7 @@ import type { ThemeMode } from "../theme-controller.js";
 import type { AppLocales } from "../locales/translations.js";
 
 import "../zitadel-my-details.js";
+import "../zitadel-my-sessions.js";
 
 /**
  * The properties `<zitadel-my-profile>` hands to the element of its active tab. They are the same
@@ -89,5 +90,20 @@ export const MY_TABS: readonly MyTab[] = [
       lang=${props.lang}
       .locales=${props.locales}
     ></zitadel-my-details>`,
+  },
+  {
+    id: "sessions",
+    titleKey: "account.sessions.title",
+    render: (props) => html`<zitadel-my-sessions
+      embedded
+      .project=${props.project}
+      project-id=${props.projectId}
+      proxy-path=${props.proxyPath}
+      url=${props.url}
+      publishable-key=${props.publishableKey}
+      theme=${props.theme}
+      lang=${props.lang}
+      .locales=${props.locales}
+    ></zitadel-my-sessions>`,
   },
 ];

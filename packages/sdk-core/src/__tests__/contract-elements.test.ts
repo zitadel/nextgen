@@ -2,6 +2,7 @@ import {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelMyDetails,
+  ZitadelMySessions,
   ZitadelMyProfile,
   ZitadelSession,
 } from "@zitadel/components";
@@ -77,6 +78,7 @@ describe("widget tags ↔ @zitadel/components", () => {
     ["session", ZitadelSession],
     ["myProfile", ZitadelMyProfile],
     ["myDetails", ZitadelMyDetails],
+    ["mySessions", ZitadelMySessions],
   ] as const)("registers the %s element under its tag", (widget, element) => {
     expect(customElements.get(widgetTags[widget])).toBe(element);
   });
@@ -172,6 +174,7 @@ type Declaration = { state?: boolean };
 type ElementCtor = (
   | typeof ZitadelMyProfile
   | typeof ZitadelMyDetails
+  | typeof ZitadelMySessions
   | typeof ZitadelLogin
   | typeof ZitadelSession
   | typeof ZitadelLogout
@@ -198,6 +201,7 @@ describe("config types ↔ element properties", () => {
     [widgetTags.logout, ZitadelLogout, LOGOUT_CONFIG_KEYS, LOGOUT_ELEMENT_ONLY],
     [widgetTags.myProfile, ZitadelMyProfile, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
     [widgetTags.myDetails, ZitadelMyDetails, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
+    [widgetTags.mySessions, ZitadelMySessions, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
   ] as const)("<%s>", (tag, ctor, configKeys, elementOnly) => {
     const properties = publicProperties(ctor as ElementCtor, tag);
 
@@ -244,6 +248,7 @@ describe("standard attributes ↔ widget props", () => {
     ["ZitadelSession", SESSION_CONFIG_KEYS, ZITADEL_SESSION_EVENT_HANDLERS],
     ["ZitadelMyProfile", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
     ["ZitadelMyDetails", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
+    ["ZitadelMySessions", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
   ] as const)("%s has no prop that is a standard attribute", (_widget, configKeys, handlers) => {
     const props = {
       ...configKeys,

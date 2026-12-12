@@ -15,6 +15,7 @@ describe("@zitadel/sdk-nuxt/components", () => {
     expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
     expect(entry.ZitadelMyProfile).toBe(ui.ZitadelMyProfile);
     expect(entry.ZitadelMyDetails).toBe(ui.ZitadelMyDetails);
+    expect(entry.ZitadelMySessions).toBe(ui.ZitadelMySessions);
   });
 
   it("re-exports the helpers @zitadel/sdk-vue ships", () => {
@@ -33,6 +34,7 @@ describe("@zitadel/sdk-nuxt/components", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "ZitadelMyProfile",
       "ZitadelMyDetails",
+      "ZitadelMySessions",
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",

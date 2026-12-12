@@ -7,6 +7,7 @@ import { renderToString } from "@qwik.dev/core/server";
 import {
   ZitadelMyProfile,
   ZitadelMyDetails,
+  ZitadelMySessions,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -24,6 +25,7 @@ const WIDGETS = {
   session: ZitadelSession,
   myProfile: ZitadelMyProfile,
   myDetails: ZitadelMyDetails,
+  mySessions: ZitadelMySessions,
   logout: ZitadelLogout,
 };
 

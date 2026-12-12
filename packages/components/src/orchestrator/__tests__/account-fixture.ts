@@ -5,6 +5,7 @@ import { setupServer } from "msw/node";
 import { expect, test, vi } from "vitest";
 
 import "../zitadel-my-details.js";
+import "../zitadel-my-sessions.js";
 
 const API_BASE = "https://account.test.invalid";
 

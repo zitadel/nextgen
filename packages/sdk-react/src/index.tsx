@@ -10,6 +10,7 @@ import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
   ZitadelMyDetails as ZitadelMyDetailsElement,
+  ZitadelMySessions as ZitadelMySessionsElement,
   ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
@@ -715,6 +716,15 @@ const MY_DETAILS: MyWidgetEntry<typeof widgetTags.myDetails> = {
 };
 
 /**
+ * The entry of the sessions element, the places the signed-in user is signed in.
+ */
+const MY_SESSIONS: MyWidgetEntry<typeof widgetTags.mySessions> = {
+  tag: widgetTags.mySessions,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
  * The `createComponent` binding of the account page.
  */
 const MyProfileElementReact = createMyElement(MY_PROFILE);
@@ -723,6 +733,11 @@ const MyProfileElementReact = createMyElement(MY_PROFILE);
  * The `createComponent` binding of the details element.
  */
 const MyDetailsElementReact = createMyElement(MY_DETAILS);
+
+/**
+ * The `createComponent` binding of the sessions element.
+ */
+const MySessionsElementReact = createMyElement(MY_SESSIONS);
 
 /**
  * The props of {@link ZitadelMyProfile}.
@@ -815,3 +830,47 @@ export const ZitadelMyDetails = React.forwardRef<ZitadelMyDetailsElement, Zitade
 );
 
 ZitadelMyDetails.displayName = "ZitadelMyDetails";
+
+/**
+ * The props of {@link ZitadelMySessions}.
+ *
+ * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
+ * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ *
+ * @example
+ * ```ts
+ * const props: ZitadelMySessionsProps = { variant: "page", lang: "de" };
+ * ```
+ */
+export type ZitadelMySessionsProps = MyWidgetProps;
+
+/**
+ * Renders the places the signed-in user is signed in as a React component that wraps the
+ * `<zitadel-my-sessions>` element.
+ *
+ * The element lists those sessions and lets the visitor sign each of them out. Use it on its own,
+ * or as the sessions tab of a page. The component binds the project
+ * handle and `locales` as DOM properties, or the discrete `projectId` and `proxyPath` props as
+ * attributes. It forwards `zitadel-signout` as `onSignout`, `zitadel-session-error` as
+ * `onSessionError` and `zitadel-profile-update` as `onProfileUpdate`. A forwarded `ref` resolves
+ * to the underlying `<zitadel-my-sessions>` element.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMySessions } from "@zitadel/sdk-react";
+ *
+ * export function SessionsPage() {
+ *   return <ZitadelMySessions projectId="296547382910273" variant="page" />;
+ * }
+ * ```
+ *
+ * @see {@link ZitadelMySessionsProps}
+ */
+export const ZitadelMySessions = React.forwardRef<ZitadelMySessionsElement, ZitadelMySessionsProps>(
+  function ZitadelMySessions(props, ref) {
+    return renderMyWidget(MySessionsElementReact, MY_SESSIONS, props, ref);
+  },
+);
+
+ZitadelMySessions.displayName = "ZitadelMySessions";

@@ -449,6 +449,13 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     absent: ["url"],
   },
   {
+    title: "puts the discrete project props into the mySessions markup",
+    widget: "mySessions",
+    props: { projectId: "p1", proxyPath: "/px" },
+    present: { "project-id": "p1", "proxy-path": "/px" },
+    absent: ["url"],
+  },
+  {
     title: "puts the language into the myDetails markup",
     widget: "myDetails",
     props: { projectId: "p1", lang: "de" },
@@ -456,8 +463,22 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     absent: [],
   },
   {
+    title: "puts the language into the mySessions markup",
+    widget: "mySessions",
+    props: { projectId: "p1", lang: "de" },
+    present: { lang: "de" },
+    absent: [],
+  },
+  {
     title: "leaves an unset language out of the myDetails markup",
     widget: "myDetails",
+    props: { projectId: "p1" },
+    present: {},
+    absent: ["lang"],
+  },
+  {
+    title: "leaves an unset language out of the mySessions markup",
+    widget: "mySessions",
     props: { projectId: "p1" },
     present: {},
     absent: ["lang"],

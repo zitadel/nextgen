@@ -52,3 +52,17 @@ export const MY_DETAILS: MyWidgetEntry = {
   attributes: ["variant", "theme", "lang"],
   events: ZITADEL_MY_EVENTS,
 };
+
+/**
+ * The entry of the sessions element, the places the signed-in user is signed in.
+ *
+ * @example
+ * ```ts
+ * MY_SESSIONS.tag;
+ * ```
+ */
+export const MY_SESSIONS: MyWidgetEntry = {
+  tag: widgetTags.mySessions,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};

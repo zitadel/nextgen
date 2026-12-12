@@ -73,6 +73,7 @@ describe("@zitadel/sdk-next/components", () => {
     expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
     expect(entry.ZitadelMyProfile).toBe(ui.ZitadelMyProfile);
     expect(entry.ZitadelMyDetails).toBe(ui.ZitadelMyDetails);
+    expect(entry.ZitadelMySessions).toBe(ui.ZitadelMySessions);
   });
 
   it("re-exports the helpers @zitadel/sdk-react ships", () => {
@@ -91,6 +92,7 @@ describe("@zitadel/sdk-next/components", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "ZitadelMyProfile",
       "ZitadelMyDetails",
+      "ZitadelMySessions",
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",

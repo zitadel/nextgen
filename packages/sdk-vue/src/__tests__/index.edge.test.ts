@@ -5,6 +5,7 @@ import { describeEdgeEntry, describeEdgeRender } from "@zitadel/client-sdk-contr
 import {
   ZitadelMyProfile,
   ZitadelMyDetails,
+  ZitadelMySessions,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -21,6 +22,7 @@ const WIDGETS = {
   session: ZitadelSession,
   myProfile: ZitadelMyProfile,
   myDetails: ZitadelMyDetails,
+  mySessions: ZitadelMySessions,
   logout: ZitadelLogout,
 };
 

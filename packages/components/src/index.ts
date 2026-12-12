@@ -5,6 +5,7 @@
  * Importing this module side-effect-registers every shipped `<zl-*>` atom and
  * the `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>` and
  * `<zitadel-my-profile>` and `<zitadel-my-details>` orchestrators. Tree-shake by importing the leaf subpaths instead (e.g.
+ * `<zitadel-my-profile>` and `<zitadel-my-sessions>` orchestrators. Tree-shake by importing the leaf subpaths instead (e.g.
  * `@zitadel/components/atoms`).
  */
 
@@ -84,6 +85,7 @@ export {
   type LoginPreviewState,
   ZitadelLogout,
   ZitadelMyDetails,
+  ZitadelMySessions,
   ZitadelMyProfile,
   ZitadelSession,
   applyBrandingTokens,

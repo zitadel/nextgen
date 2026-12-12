@@ -150,3 +150,18 @@ export type ZitadelMyProfileProps = ZitadelMyConfig & ZitadelMyHandlers;
  * ```
  */
 export type ZitadelMyDetailsProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The inputs of the {@link ZitadelMySessions} component, spelled as the shared widget configuration.
+ *
+ * It is the configuration of the `<zitadel-my-sessions>` element, which is the same as that of the
+ * page, and the callbacks the element fires.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelMySessionsProps } from "@zitadel/sdk-angular";
+ *
+ * const options: ZitadelMySessionsProps = { variant: "page" };
+ * ```
+ */
+export type ZitadelMySessionsProps = ZitadelMyConfig & ZitadelMyHandlers;

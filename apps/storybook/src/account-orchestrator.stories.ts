@@ -97,3 +97,9 @@ export const Details: Story = {
   render: ({ variant, theme, lang }) =>
     html`<zitadel-my-details variant=${variant} theme=${theme} lang=${lang}></zitadel-my-details>`,
 };
+
+/** The sessions element on its own, with the places the user is signed in. */
+export const Sessions: Story = {
+  render: ({ variant, theme, lang }) =>
+    html`<zitadel-my-sessions variant=${variant} theme=${theme} lang=${lang}></zitadel-my-sessions>`,
+};

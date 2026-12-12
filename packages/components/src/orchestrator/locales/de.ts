@@ -337,6 +337,13 @@ export const de: Locale = {
   "account.section.empty": "Hier gibt es noch nichts.",
   "account.write.error":
     "Deine Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut.",
+  "account.sessions.title": "Sitzungen",
+  "account.sessions.empty": "Du hast keine Sitzungen.",
+  "account.sessions.unknown_device": "Unbekanntes Gerät",
+  "account.sessions.signed_in": "Angemeldet {time}",
+  "account.sessions.expired": "Abgelaufen",
+  "account.sessions.this_device": "Dieses Gerät",
+  "account.sessions.sign_out": "Abmelden",
   "account.details.title": "Profil",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",

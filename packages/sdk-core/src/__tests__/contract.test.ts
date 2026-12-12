@@ -723,6 +723,7 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelLogin",
     "ZitadelLogout",
     "ZitadelMyDetails",
+    "ZitadelMySessions",
     "ZitadelMyProfile",
     "ZitadelSession",
   ];
@@ -730,6 +731,7 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelLoginProps",
     "ZitadelLogoutProps",
     "ZitadelMyDetailsProps",
+    "ZitadelMySessionsProps",
     "ZitadelMyProfileProps",
     "ZitadelSessionProps",
     "ZitadelFlowStepDetail",
