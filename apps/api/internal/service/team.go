@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -695,6 +696,167 @@ func emitTeamDeactivation(ctx context.Context, stmts AllStatements, projectID st
 		}); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// teamRoleOf returns the role userID holds on the team teamID of projectID
+// (ADR 099 §1), or nil. A member holds at most one: SetRole replaces it.
+func teamRoleOf(ctx context.Context, stmts AllStatements, projectID, teamID, userID string) ([]*domain.AuthzAssignment, error) {
+	held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	var roles []*domain.AuthzAssignment
+	for _, a := range held {
+		for _, role := range domain.ProjectRoles {
+			if a.HoldsTeamRole(teamID, role, now) {
+				roles = append(roles, a)
+				break
+			}
+		}
+	}
+	return roles, nil
+}
+
+// GetRole returns the role userID holds on the team, or team.role_not_found.
+func (s *TeamService) GetRole(ctx context.Context, projectID, teamID, userID string) (_ *domain.AuthzAssignment, err error) {
+	ctx, end := startSpan(ctx, "TeamService.GetRole")
+	defer end(&err)
+
+	roles, err := teamRoleOf(ctx, s.v2Pool.Statements(), projectID, teamID, userID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the team role")
+	}
+	if len(roles) == 0 {
+		return nil, domain.ErrTeamRoleNotFound()
+	}
+	return strongestTeamRole(roles), nil
+}
+
+// strongestTeamRole is the admin role among roles, else editor, else viewer.
+func strongestTeamRole(roles []*domain.AuthzAssignment) *domain.AuthzAssignment {
+	for _, role := range []string{domain.ProjectRoleAdmin, domain.ProjectRoleEditor, domain.ProjectRoleViewer} {
+		for _, a := range roles {
+			if a.Relation == role {
+				return a
+			}
+		}
+	}
+	return roles[0]
+}
+
+// SetRole gives an active member of the active team role on it, in place of
+// the role they held there (ADR 099 §1). Setting the role a member already
+// holds alone changes nothing and writes no event. Taking admin from the last
+// active admin of a team that holds a project is proj.last_owner.
+func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, role string) (_ *domain.AuthzAssignment, err error) {
+	ctx, end := startSpan(ctx, "TeamService.SetRole")
+	defer end(&err)
+
+	if !slices.Contains(domain.ProjectRoles, role) {
+		return nil, domain.ErrRequestInvalid().WithMessage("role must be one of admin, editor or viewer")
+	}
+	var given *domain.AuthzAssignment
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		// The team stays active until the role commits, as for adding a
+		// member: a deactivation that overlaps waits, then revokes the role.
+		if err := stmts.LockActiveTeam(ctx, projectID, teamID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrTeamNotFound()
+			}
+			return err
+		}
+		membership, err := stmts.GetTeamMembership(ctx, projectID, teamID, userID)
+		if err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrTeamMemberNotFound()
+			}
+			return err
+		}
+		if membership.Status != domain.MembershipStatusActive {
+			return domain.ErrTeamMemberNotFound()
+		}
+		held, err := teamRoleOf(ctx, stmts, projectID, teamID, userID)
+		if err != nil {
+			return err
+		}
+		if len(held) == 1 && held[0].Relation == role {
+			given = held[0]
+			return nil
+		}
+		if role != domain.ProjectRoleAdmin && slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
+			return a.Relation == domain.ProjectRoleAdmin
+		}) {
+			if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
+				return err
+			}
+		}
+		for _, a := range held {
+			if err := revokeManagedGrant(ctx, stmts, projectID, a); err != nil {
+				return err
+			}
+		}
+		given = domain.NewTeamRoleAssignment(projectID, teamID, userID, role)
+		if err := stmts.CreateAuthzAssignment(ctx, given); err != nil {
+			return err
+		}
+		return emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, given, domain.RoleAssignmentCreatedPayload{
+			PrincipalType: given.PrincipalType.String(),
+			PrincipalID:   given.PrincipalID,
+			Role:          given.Relation,
+		})
+	})
+	if err != nil {
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return nil, de
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to set the team role")
+	}
+	return given, nil
+}
+
+// RemoveRole takes userID's role on the team away; they stay a member. A
+// user who holds none is success with no event. Taking admin from the last
+// active admin of a team that holds a project is proj.last_owner.
+func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID string) (err error) {
+	ctx, end := startSpan(ctx, "TeamService.RemoveRole")
+	defer end(&err)
+
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		exists, err := stmts.UserExists(ctx, projectID, userID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return domain.ErrUserNotFound()
+		}
+		held, err := teamRoleOf(ctx, stmts, projectID, teamID, userID)
+		if err != nil || len(held) == 0 {
+			return err
+		}
+		if slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
+			return a.Relation == domain.ProjectRoleAdmin
+		}) {
+			if err := ensureProjectOwnerRemains(ctx, stmts, userID, teamID); err != nil {
+				return err
+			}
+		}
+		for _, a := range held {
+			if err := revokeManagedGrant(ctx, stmts, projectID, a); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return de
+		}
+		return domain.ErrInternal(err).WithMessage("failed to remove the team role")
 	}
 	return nil
 }

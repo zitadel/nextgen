@@ -104,6 +104,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	DeleteTeamMembershipOperation: []string{
 		"team_membership.delete",
 	},
+	DeleteTeamRoleOperation: []string{
+		"team_membership.write",
+	},
 	DeleteUserOperation: []string{
 		"user.delete",
 	},
@@ -187,6 +190,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetTeamOperation: []string{
 		"team.read",
+	},
+	GetTeamRoleOperation: []string{
+		"team_membership.read",
 	},
 	GetUserOperation: []string{
 		"user.read",
@@ -349,6 +355,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SearchOperation: []string{
 		"project.write",
 	},
+	SetTeamRoleOperation: []string{
+		"team_membership.write",
+	},
 	SetUserPasswordOperation: []string{
 		"user.set_password",
 	},
@@ -409,6 +418,7 @@ var operationRolesSessionCookie = map[string][]string{
 	CreateUserOperation:                  []string{},
 	DeleteRoleAssignmentOperation:        []string{},
 	DeleteTeamMembershipOperation:        []string{},
+	DeleteTeamRoleOperation:              []string{},
 	DeleteUserOperation:                  []string{},
 	EvaluatePolicyOperation:              []string{},
 	GetApplicationOperation:              []string{},
@@ -433,6 +443,7 @@ var operationRolesSessionCookie = map[string][]string{
 	GetRoleAssignmentOperation:           []string{},
 	GetSchemaOperation:                   []string{},
 	GetTeamOperation:                     []string{},
+	GetTeamRoleOperation:                 []string{},
 	GetUserOperation:                     []string{},
 	GetUserPasswordStateOperation:        []string{},
 	GetVariableOperation:                 []string{},
@@ -472,6 +483,7 @@ var operationRolesSessionCookie = map[string][]string{
 	RevokeReleaseOperation:               []string{},
 	RollbackDeploymentOperation:          []string{},
 	SearchOperation:                      []string{},
+	SetTeamRoleOperation:                 []string{},
 	UpdateMyUserOperation:                []string{},
 	UpdateProjectOperation:               []string{},
 	UpdateTeamOperation:                  []string{},

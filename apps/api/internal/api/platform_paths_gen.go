@@ -64,6 +64,7 @@ var platformRoutes = []platformRoute{
 	{Platform: "/platform/teams/{team_id}", Project: "/teams/{team_id}"},
 	{Platform: "/platform/teams/{team_id}/memberships", Project: "/teams/{team_id}/memberships"},
 	{Platform: "/platform/teams/{team_id}/memberships/{user_id}", Project: "/teams/{team_id}/memberships/{user_id}"},
+	{Platform: "/platform/teams/{team_id}/memberships/{user_id}/role", Project: "/teams/{team_id}/memberships/{user_id}/role"},
 	{Platform: "/platform/users", Project: "/users"},
 	{Platform: "/platform/users/me", Project: "/users/me"},
 	{Platform: "/platform/users/me/consents", Project: "/users/me/consents"},

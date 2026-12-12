@@ -76,6 +76,11 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
     "answers with the one project the calling secret is bound to; `zitadel project list` lists the projects you can act on, as you",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
+  // A member's role on a team (ADR 099 §1). No `zitadel team member role`
+  // command is built yet; the console and the API give team roles.
+  getTeamRole: "a team member's role; no `zitadel team member role` command yet",
+  setTeamRole: "a team member's role; no `zitadel team member role` command yet",
+  deleteTeamRole: "a team member's role; no `zitadel team member role` command yet",
   // These two are reached by nothing in the CLI at all — not the registry, not
   // `zitadel claim`. Either the claim flow is incomplete or they are dead
   // generated surface; recorded as a question rather than implied to be owned.

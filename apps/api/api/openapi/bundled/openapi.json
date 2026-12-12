@@ -7223,6 +7223,249 @@
         }
       }
     },
+    "/projects/{project_id}/teams/{team_id}/memberships/{user_id}/role": {
+      "get": {
+        "operationId": "getTeamRole",
+        "x-zitadel-availability": "both",
+        "summary": "Get a team member's role",
+        "description": "Returns the role a member holds on a team, or `404 team.role_not_found`\nwhen they hold none: membership alone gives nothing\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs to read the team.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "team_membership.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member's role on the team.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-role"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/getTeamRole-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/getTeamRole-not-found",
+            "description": "The team is unknown, or the user holds no role on it."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setTeamRole",
+        "x-zitadel-availability": "both",
+        "summary": "Set a team member's role",
+        "description": "Gives an active member of a team `admin`, `editor` or `viewer` on the\nteam, in place of the role they held there\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\nA role on a team holds on every project the team holds.\n\nThe caller needs the `admin` role on the team or on the team's project. A\nplatform admin holds both. On the deployment's platform project, a team\nthat holds a project is changed by its admins and platform admins only\n(`403 team.permission_denied`, reason `team_admins_only`).\n\nThe request is idempotent: setting the role a member holds answers `200`\nwith it and changes nothing. A change revokes the old role assignment and\nmakes a new one, with a `role_assignment.deleted` and a\n`role_assignment.created` event.\n\nA user who is not an active member of the team answers\n`404 team.member_not_found`: add them with `createTeamMembership` first.\nTaking `admin` from the last active admin of a team that holds a project\nanswers `409 proj.last_owner`, which names those projects: make another\nmember the team's admin first.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "team_membership.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/set-team-role-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The member holds the role on the team.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-role"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/setTeamRole-bad-request",
+            "description": "The provided input was not valid."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/setTeamRole-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/setTeamRole-not-found",
+            "description": "The team is unknown, or the user is not an active member of it."
+          },
+          "409": {
+            "$ref": "#/components/responses/setTeamRole-conflict",
+            "description": "The change would leave a team that holds a project without an active admin."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTeamRole",
+        "x-zitadel-availability": "both",
+        "summary": "Delete a team member's role",
+        "description": "Takes a member's role on a team away; they stay a member, which gives\nnothing on the team's projects\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs what `setTeamRole` needs. The request is idempotent: a\nmember who holds no role answers `204` and changes nothing. A change\nsends a `role_assignment.deleted` event. Taking `admin` from the last\nactive admin of a team that holds a project answers `409 proj.last_owner`.\n",
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "team_membership.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The user holds no role on the team."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteTeamRole-bad-request",
+            "description": "The provided input was not valid."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteTeamRole-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteTeamRole-not-found",
+            "description": "The team is unknown, or the user is unknown or belongs to another project."
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteTeamRole-conflict",
+            "description": "The change would leave a team that holds a project without an active admin."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/platform/search": {
       "post": {
         "operationId": "search",
@@ -19729,6 +19972,243 @@
         "x-zitadel-platform-of": "deleteTeamMembership"
       }
     },
+    "/platform/teams/{team_id}/memberships/{user_id}/role": {
+      "get": {
+        "operationId": "getPlatformTeamRole",
+        "x-zitadel-availability": "platform",
+        "summary": "Get a team member's role on the platform",
+        "description": "Returns the role a member holds on a team, or `404 team.role_not_found`\nwhen they hold none: membership alone gives nothing\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs to read the team.\n\nThe platform's own `getTeamRole`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "team_membership.read"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member's role on the team.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-role"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/getTeamRole-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/getTeamRole-not-found",
+            "description": "The team is unknown, or the user holds no role on it."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "getTeamRole"
+      },
+      "put": {
+        "operationId": "setPlatformTeamRole",
+        "x-zitadel-availability": "platform",
+        "summary": "Set a team member's role on the platform",
+        "description": "Gives an active member of a team `admin`, `editor` or `viewer` on the\nteam, in place of the role they held there\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\nA role on a team holds on every project the team holds.\n\nThe caller needs the `admin` role on the team or on the team's project. A\nplatform admin holds both. On the deployment's platform project, a team\nthat holds a project is changed by its admins and platform admins only\n(`403 team.permission_denied`, reason `team_admins_only`).\n\nThe request is idempotent: setting the role a member holds answers `200`\nwith it and changes nothing. A change revokes the old role assignment and\nmakes a new one, with a `role_assignment.deleted` and a\n`role_assignment.created` event.\n\nA user who is not an active member of the team answers\n`404 team.member_not_found`: add them with `createTeamMembership` first.\nTaking `admin` from the last active admin of a team that holds a project\nanswers `409 proj.last_owner`, which names those projects: make another\nmember the team's admin first.\n\nThe platform's own `setTeamRole`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "team_membership.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/set-team-role-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The member holds the role on the team.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/team-role"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/setTeamRole-bad-request",
+            "description": "The provided input was not valid."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/setTeamRole-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/setTeamRole-not-found",
+            "description": "The team is unknown, or the user is not an active member of it."
+          },
+          "409": {
+            "$ref": "#/components/responses/setTeamRole-conflict",
+            "description": "The change would leave a team that holds a project without an active admin."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "setTeamRole"
+      },
+      "delete": {
+        "operationId": "deletePlatformTeamRole",
+        "x-zitadel-availability": "platform",
+        "summary": "Delete a team member's role on the platform",
+        "description": "Takes a member's role on a team away; they stay a member, which gives\nnothing on the team's projects\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs what `setTeamRole` needs. The request is idempotent: a\nmember who holds no role answers `204` and changes nothing. A change\nsends a `role_assignment.deleted` event. Taking `admin` from the last\nactive admin of a team that holds a project answers `409 proj.last_owner`.\n\nThe platform's own `deleteTeamRole`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/team-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/user-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "team_membership.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The user holds no role on the team."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteTeamRole-bad-request",
+            "description": "The provided input was not valid."
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteTeamRole-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteTeamRole-not-found",
+            "description": "The team is unknown, or the user is unknown or belongs to another project."
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteTeamRole-conflict",
+            "description": "The change would leave a team that holds a project without an active admin."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "deleteTeamRole"
+      }
+    },
     "/platform/branding": {
       "post": {
         "operationId": "publishPlatformBranding",
@@ -27234,6 +27714,7 @@
               "team.delete": "Permission to delete teams",
               "team_membership.read": "Permission to read team memberships",
               "team_membership.create": "Permission to add users to teams",
+              "team_membership.write": "Permission to change the roles of team members",
               "team_membership.delete": "Permission to remove members from teams",
               "flow_definition.read": "Permission to read flow definitions",
               "flow_definition.write": "Permission to create and manage flow definitions",
@@ -27301,6 +27782,7 @@
               "team.delete": "Permission to delete teams",
               "team_membership.read": "Permission to read team memberships",
               "team_membership.create": "Permission to add users to teams",
+              "team_membership.write": "Permission to change the roles of team members",
               "team_membership.delete": "Permission to remove members from teams",
               "flow_definition.read": "Permission to read flow definitions",
               "flow_definition.write": "Permission to create and manage flow definitions",
@@ -34702,6 +35184,101 @@
               "code": {
                 "type": "string",
                 "const": "team.user_not_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "team-role-name": {
+        "title": "TeamRoleName",
+        "type": "string",
+        "description": "A role on a team: `admin` manages the team and its roles and administers\nevery project the team holds, `editor` changes those projects, `viewer`\nreads them.\n",
+        "enum": [
+          "admin",
+          "editor",
+          "viewer"
+        ]
+      },
+      "team-role": {
+        "title": "TeamRole",
+        "type": "object",
+        "description": "The role a member holds on a team (ADR 099 §1). A role on a team holds on\nevery project the team holds: `admin` manages the team and administers\nthose projects, `editor` changes them, `viewer` reads them.\n",
+        "required": [
+          "team_id",
+          "user_id",
+          "role",
+          "role_assignment_id",
+          "created_at"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string",
+            "description": "The team the role is held on."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The member who holds the role."
+          },
+          "role": {
+            "$ref": "#/components/schemas/team-role-name"
+          },
+          "role_assignment_id": {
+            "type": "string",
+            "description": "The role assignment (`asgn_<opaque>`) that gives the role. Each change\nof the role makes a new one.\n"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time the member was given this role."
+          }
+        }
+      },
+      "team-role_not_found": {
+        "description": "The user holds no role on the team.\n\nError code: team.role_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.role_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "set-team-role-request": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/team-role-name"
+          }
+        }
+      },
+      "team-member_not_found": {
+        "description": "The user is not an active member of the team. Add them to the team first.\n\nError code: team.member_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.member_not_found"
               }
             },
             "required": [
@@ -44417,6 +44994,20 @@
           "message": "The user is not active, so they cannot be added to the team."
         }
       },
+      "team-role_not_found": {
+        "summary": "team.role_not_found",
+        "value": {
+          "code": "team.role_not_found",
+          "message": "The user holds no role on the team."
+        }
+      },
+      "team-member_not_found": {
+        "summary": "team.member_not_found",
+        "value": {
+          "code": "team.member_not_found",
+          "message": "The user is not an active member of the team. Add them to the team first."
+        }
+      },
       "sess-token_invalid": {
         "summary": "sess.token_invalid",
         "value": {
@@ -52405,6 +52996,347 @@
         }
       },
       "deleteTeamMembership-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-last_owner"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.last_owner": "#/components/schemas/proj-last_owner"
+                }
+              }
+            },
+            "examples": {
+              "proj.last_owner": {
+                "$ref": "#/components/examples/proj-last_owner"
+              }
+            }
+          }
+        }
+      },
+      "getTeamRole-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "getTeamRole-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-role_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "team.role_not_found": "#/components/schemas/team-role_not_found"
+                }
+              }
+            },
+            "examples": {
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "team.role_not_found": {
+                "$ref": "#/components/examples/team-role_not_found"
+              }
+            }
+          }
+        }
+      },
+      "setTeamRole-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "setTeamRole-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "setTeamRole-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/team-member_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "team.member_not_found": "#/components/schemas/team-member_not_found",
+                  "team.team_not_found": "#/components/schemas/team-team_not_found"
+                }
+              }
+            },
+            "examples": {
+              "team.member_not_found": {
+                "$ref": "#/components/examples/team-member_not_found"
+              },
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              }
+            }
+          }
+        }
+      },
+      "setTeamRole-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-last_owner"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.last_owner": "#/components/schemas/proj-last_owner"
+                }
+              }
+            },
+            "examples": {
+              "proj.last_owner": {
+                "$ref": "#/components/examples/proj-last_owner"
+              }
+            }
+          }
+        }
+      },
+      "deleteTeamRole-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteTeamRole-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/team-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "team.permission_denied": "#/components/schemas/team-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "team.permission_denied": {
+                "$ref": "#/components/examples/team-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "deleteTeamRole-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "team.team_not_found": {
+                "$ref": "#/components/examples/team-team_not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteTeamRole-conflict": {
         "description": "Conflict",
         "content": {
           "application/json": {

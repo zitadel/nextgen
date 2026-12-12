@@ -210,6 +210,10 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrTeamProjectNotFound().Code:
 		return errorResponseWithStatusCode(http.StatusNotFound, err)
+	case domain.ErrTeamMemberNotFound().Code:
+		return errorResponseWithStatusCode(http.StatusNotFound, err)
+	case domain.ErrTeamRoleNotFound().Code:
+		return errorResponseWithStatusCode(http.StatusNotFound, err)
 	case domain.ErrTeamPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrTeamAlreadyExists().Code:
@@ -222,5 +226,62 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)
+	}
+}
+
+// GetTeamRole reads a member's role on a team: reading the team is enough.
+func (h *Handler) GetTeamRole(ctx context.Context, params api.GetTeamRoleParams) (api.GetTeamRoleRes, error) {
+	projectID, err := h.requireResourceAccess(ctx, string(params.TeamID), teamAccess, opRead)
+	if errors.Is(err, errResourceGone) {
+		return nil, domain.ErrTeamNotFound()
+	}
+	if err != nil {
+		return nil, err
+	}
+	role, err := h.teamService.GetRole(ctx, projectID, string(params.TeamID), string(params.UserID))
+	if err != nil {
+		return nil, err
+	}
+	return teamRoleResponse(role), nil
+}
+
+// SetTeamRole is held to the team rule adding a member is held to: a role on
+// the team holds on every project the team holds, so a team admin or a
+// platform admin gives it (ADR 099 §2).
+func (h *Handler) SetTeamRole(ctx context.Context, req *api.SetTeamRoleRequest, params api.SetTeamRoleParams) (api.SetTeamRoleRes, error) {
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
+	if err != nil {
+		return nil, err
+	}
+	role, err := h.teamService.SetRole(ctx, projectID, string(params.TeamID), string(params.UserID), string(req.Role))
+	if err != nil {
+		return nil, err
+	}
+	return teamRoleResponse(role), nil
+}
+
+// DeleteTeamRole takes a member's role on a team away, held as SetTeamRole is.
+func (h *Handler) DeleteTeamRole(ctx context.Context, params api.DeleteTeamRoleParams) (api.DeleteTeamRoleRes, error) {
+	projectID, err := h.requireTeamMembershipChange(ctx, string(params.TeamID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.teamService.RemoveRole(ctx, projectID, string(params.TeamID), string(params.UserID)); err != nil {
+		return nil, err
+	}
+	return &api.DeleteTeamRoleNoContent{}, nil
+}
+
+func teamRoleResponse(a *domain.AuthzAssignment) *api.TeamRole {
+	teamID := ""
+	if a.ScopeTeamID != nil {
+		teamID = *a.ScopeTeamID
+	}
+	return &api.TeamRole{
+		TeamID:           teamID,
+		UserID:           a.PrincipalID,
+		Role:             api.TeamRoleName(a.Relation),
+		RoleAssignmentID: a.ID,
+		CreatedAt:        a.CreatedAt,
 	}
 }
