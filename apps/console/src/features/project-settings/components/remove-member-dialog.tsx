@@ -47,7 +47,7 @@ export function RemoveMemberDialog({
       onConfirm={async () => {
         const results = await Promise.allSettled(
           action.roleAssignmentIds.map((roleAssignmentId) =>
-            api.deleteRoleAssignment(roleAssignmentId, { project_id: projectId }),
+            api.deleteRoleAssignment(projectId, roleAssignmentId),
           ),
         );
         // A role assignment someone else revoked first is gone either way. The server

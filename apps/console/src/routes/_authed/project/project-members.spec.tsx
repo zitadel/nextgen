@@ -8,6 +8,7 @@ import { scopedPath } from "@/test/project-scope.fixture";
 import { makeTestSession } from "@/test/session.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -26,7 +27,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
  */
 const PROJECT_ID = "proj_1";
 const PROJECTS_URL = "http://localhost/api/v1/projects";
-const ROLE_ASSIGNMENTS_URL = "http://localhost/api/v1/role_assignments";
+const ROLE_ASSIGNMENTS_URL = `http://localhost/api/v1/projects/:projectId/role_assignments`;
 const ROLE_ASSIGNMENTS_QUERY_URL = `${ROLE_ASSIGNMENTS_URL}/query`;
 /** The signed-in address, read from the fixture rather than restated here. */
 const SELF = makeTestSession().user?.identifier ?? "";
@@ -86,8 +87,8 @@ function stubProject(
   const limits: (string | null)[] = [];
   server.use(
     http.get(`${PROJECTS_URL}/:id`, () => HttpResponse.json(record)),
-    http.get("http://localhost/api/v1/variables", () => HttpResponse.json({})),
-    http.get("http://localhost/api/v1/deployments", () =>
+    http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),
+    http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
       HttpResponse.json({ deployments: [], next_page_token: null }),
     ),
     http.get(`${PROJECTS_URL}/:id/members`, ({ params, request }) => {
@@ -96,13 +97,13 @@ function stubProject(
       return HttpResponse.json({ members });
     }),
     http.post(ROLE_ASSIGNMENTS_QUERY_URL, async ({ request }) => {
-      roleAssignmentReads.push(new URL(request.url).searchParams.get("project_id"));
+      roleAssignmentReads.push(projectOf(request.url));
       const body = (await request.json()) as { limit?: number };
       limits.push(String(body.limit));
       return HttpResponse.json({ role_assignments: roleAssignments });
     }),
     // The Invitations tab is read with the page; its own spec covers it.
-    http.get("http://localhost/api/v1/invitations", () =>
+    http.get(`http://localhost/api/v1/projects/:projectId/invitations`, () =>
       HttpResponse.json({ invitations: [], next_page_token: null }),
     ),
   );
@@ -116,7 +117,7 @@ function stubDeleteRoleAssignment() {
     http.delete(`${ROLE_ASSIGNMENTS_URL}/:id`, ({ params, request }) => {
       deleted.push({
         id: params.id as string,
-        projectId: new URL(request.url).searchParams.get("project_id"),
+        projectId: projectOf(request.url),
       });
       return new HttpResponse(null, { status: 204 });
     }),

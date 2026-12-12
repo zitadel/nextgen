@@ -16,8 +16,8 @@ vi.mock("@/auth/session", async (importOriginal) => {
 });
 
 const TEAM_ID = "team_1";
-const TEAM_URL = `http://localhost/api/v1/teams/${TEAM_ID}`;
-const USERS_QUERY_URL = "*/api/v1/users/query";
+const TEAM_URL = `http://localhost/api/v1/projects/:projectId/teams/${TEAM_ID}`;
+const USERS_QUERY_URL = `*/api/v1/projects/:projectId/users/query`;
 
 function team(overrides: Record<string, unknown> = {}) {
   return {
@@ -31,8 +31,8 @@ function team(overrides: Record<string, unknown> = {}) {
 }
 
 const USERS_PATH = `/teams/${TEAM_ID}/users`;
-const USERS_URL = "http://localhost/api/v1/users";
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
+const USERS_URL = "http://localhost/api/v1/projects/:projectId/users";
+const SCHEMAS_URL = "http://localhost/api/v1/projects/:projectId/schemas";
 
 function user(id: string, display: string, metadata: Record<string, unknown> = {}) {
   return {
@@ -72,7 +72,9 @@ describe("team detail", () => {
   // and the Users page reads its first page.
   beforeEach(() =>
     server.use(
-      http.post("*/api/v1/teams/query", () => HttpResponse.json({ teams: [team()] })),
+      http.post("*/api/v1/projects/:project_id/teams/query", () =>
+        HttpResponse.json({ teams: [team()] }),
+      ),
       http.post(USERS_QUERY_URL, () => HttpResponse.json({ users: [] })),
     ),
   );
@@ -144,7 +146,9 @@ describe("team detail", () => {
     let name = "Acme Web";
     server.use(
       http.get(TEAM_URL, () => HttpResponse.json(team({ name }))),
-      http.post("*/api/v1/teams/query", () => HttpResponse.json({ teams: [team({ name })] })),
+      http.post("*/api/v1/projects/:project_id/teams/query", () =>
+        HttpResponse.json({ teams: [team({ name })] }),
+      ),
       http.patch(TEAM_URL, async ({ request }) => {
         name = ((await request.json()) as { name: string }).name;
         return HttpResponse.json(team({ name }));
@@ -222,9 +226,11 @@ describe("team detail", () => {
 
   it("opens a member from the row's empty space", async () => {
     server.use(
-      http.get("*/api/v1/users/user_1", () => HttpResponse.json({ id: "user_1", attributes: {} })),
+      http.get("*/api/v1/projects/:projectId/users/user_1", () =>
+        HttpResponse.json({ id: "user_1", attributes: {} }),
+      ),
       // The detail the row opens reads these; this spec only checks where it lands.
-      http.get("*/api/v1/users/user_1/:section", () => HttpResponse.json({})),
+      http.get("*/api/v1/projects/:projectId/users/user_1/:section", () => HttpResponse.json({})),
     );
     stubUsers(() => HttpResponse.json({ users: [user("user_1", "Ada Lovelace")] }));
     const router = await renderDetail(USERS_PATH);
@@ -341,10 +347,7 @@ describe("team detail", () => {
 
       await waitFor(() => expect(created).toBeDefined());
       // One parameter names the team: the server makes an owned user a member.
-      expect(Object.fromEntries(created?.url.searchParams ?? [])).toEqual({
-        project_id: expect.any(String),
-        [param]: TEAM_ID,
-      });
+      expect(Object.fromEntries(created?.url.searchParams ?? [])).toEqual({ [param]: TEAM_ID });
       expect(created?.body).toEqual({
         schema: "sch_minimal",
         attributes: { email: "maya@acme.com" },

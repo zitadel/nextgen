@@ -128,8 +128,8 @@ async function signIn(
     timeoutMs: REQUEST_TIMEOUT_MS,
   });
 
-  const attempts = new AuthAttemptService(client, new URL(serverUrl).origin);
-  const attemptId = await attempts.open(PLATFORM_PROJECT_ID);
+  const attempts = new AuthAttemptService(client, PLATFORM_PROJECT_ID, new URL(serverUrl).origin);
+  const attemptId = await attempts.open();
   // Just the value: the server resolves it against the platform project's
   // designated identifier — the default user schema designates `email`, the
   // attribute the bootstrap document writes — rather than a property the

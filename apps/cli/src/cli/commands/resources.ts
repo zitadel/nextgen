@@ -12,6 +12,7 @@ import {
 } from "@/lib/backend";
 import {
   type GetRelease200,
+  type ListMyProjectsParams,
   ListEventsCategoryItem,
   ListEventsStatusClassItem,
   ListFlowDefinitionsRevisions,
@@ -62,8 +63,7 @@ import {
   QueryApplicationsResponse,
   QueryIdpsBody,
   QueryIdpsResponse,
-  QueryProjectsBody,
-  QueryProjectsResponse,
+  ListMyProjectsResponse,
   QuerySessionsBody,
   QuerySessionsResponse,
   QueryTeamsBody,
@@ -82,6 +82,7 @@ import {
   type GetSpec,
   type Json,
   type ListSpec,
+  type ResourceCommandOptions,
   type ResourceDescriptor,
   type ResourceRegistry,
   type Schema,
@@ -90,10 +91,13 @@ import {
   type WriteShape,
 } from "@/cli/core/crud";
 import { CommandGroups } from "@/cli/commands/groups";
-import type { Tabulate } from "@/cli/core/tabulatable";
 import { OnAProject } from "@/cli/commands/on-a-project";
 import type { EnvironmentCommand } from "@/cli/core";
+import type { Tabulate } from "@/cli/core/tabulatable";
+import type { Connection } from "@/cli/core/types";
 import { ServerCommand } from "@/cli/commands/server-command";
+import { PlatformAsYou } from "@/cli/commands/signed-in";
+import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** A user update's body as its flags write it: `--dry-run` sets `dry_run`. */
@@ -295,11 +299,8 @@ type GetList<B, T> = Readonly<{
   sortParam?: string extends keyof B ? never : NoInfer<keyof B & string>;
 }>;
 
-/** What a `GET` list's call takes: the client function's query, less what the platform fills. */
-type Query<K extends OperationName> = Omit<
-  NonNullable<Parameters<ZitadelClient[K]>[0]>,
-  "project_id"
->;
+/** What a `GET` list's call takes: the client function's query, after the project it runs in. */
+type Query<K extends OperationName> = NonNullable<Parameters<ZitadelClient[K]>[1]>;
 
 /**
  * Builds a resource's `list` verb. Infers a list's page `P` from `call` and its
@@ -397,7 +398,6 @@ const SESSION_OPERATIONS = general(QuerySessionsBodyFilterItemOperation);
 const ROLE_ASSIGNMENT_OPERATIONS = general(QueryRoleAssignmentsBodyFilterItemOperation);
 const IDP_OPERATIONS = general(QueryIdpsBodyFilterItemOperation);
 const APPLICATION_OPERATIONS = general(QueryApplicationsBodyFilterItemOperation);
-const PROJECT_OPERATIONS = general(QueryProjectsBodyFilterItemOperation);
 
 /** A filter operation any of the API's structured queries takes. */
 type Operation =
@@ -508,7 +508,7 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * else names no policy: sending it as the filter would be refused as a
  * malformed query rather than reported as not found.
  */
-export const RESOURCES = {
+const PROJECT_RESOURCES = {
   user: resource({
     group: CommandGroups.usersAndAccess,
     groupOrder: 1,
@@ -565,29 +565,29 @@ export const RESOURCES = {
         },
       ],
       sorts: ["created_at", "id", "schema", "status", "lifecycle_owner_team_id"],
-      call: ({ client }, body) => {
-        return client.queryUsers(body);
+      call: ({ client, projectId }, body) => {
+        return client.queryUsers(projectId, body);
       },
       items: pagedFunctions.queryUsers.items,
       next: pagedFunctions.queryUsers.next,
     }),
     get: get({
-      call: ({ client }, id) => {
-        return client.getUser(id);
+      call: ({ client, projectId }, id) => {
+        return client.getUser(projectId, id);
       },
       response: GetUserResponse,
     }),
     create: create(CreateUserBody, ({ client, projectId }, body) => {
-      return client.createUser(body, { project_id: projectId });
+      return client.createUser(projectId, body);
     }),
     update: update(
       USER_UPDATE_BODY,
-      ({ client }, id, body) => {
-        return client.updateUser(id, body);
+      ({ client, projectId }, id, body) => {
+        return client.updateUser(projectId, id, body);
       },
       {
-        check: ({ client }, id, body) => {
-          return client.updateUser(id, {
+        check: ({ client, projectId }, id, body) => {
+          return client.updateUser(projectId, id, {
             ...body,
             dry_run: true,
           });
@@ -595,8 +595,8 @@ export const RESOURCES = {
       },
     ),
     delete: {
-      call: ({ client }, id) => {
-        return client.deleteUser(id);
+      call: ({ client, projectId }, id) => {
+        return client.deleteUser(projectId, id);
       },
     },
   }),
@@ -629,27 +629,27 @@ export const RESOURCES = {
       ],
       sorts: ["created_at", "name", "status"],
       call: ({ client, projectId }, body) => {
-        return client.queryTeams(body, { project_id: projectId });
+        return client.queryTeams(projectId, body);
       },
       items: pagedFunctions.queryTeams.items,
       next: pagedFunctions.queryTeams.next,
     }),
     get: get({
-      call: ({ client }, id) => {
-        return client.getTeam(id);
+      call: ({ client, projectId }, id) => {
+        return client.getTeam(projectId, id);
       },
       response: GetTeamResponse,
     }),
     create: create(CreateTeamBody, ({ client, projectId }, body) => {
-      return client.createTeam(body, { project_id: projectId });
+      return client.createTeam(projectId, body);
     }),
-    update: update(UpdateTeamBody, ({ client }, id, body) => {
-      return client.updateTeam(id, body);
+    update: update(UpdateTeamBody, ({ client, projectId }, id, body) => {
+      return client.updateTeam(projectId, id, body);
     }),
     delete: {
       verb: "deactivate",
-      call: ({ client }, id) => {
-        return client.deactivateTeam(id);
+      call: ({ client, projectId }, id) => {
+        return client.deactivateTeam(projectId, id);
       },
     },
   }),
@@ -686,21 +686,21 @@ export const RESOURCES = {
       ],
       sorts: ["created_at", "user_id"],
       call: ({ client, projectId }, body) => {
-        return client.querySessions(body, { project_id: projectId });
+        return client.querySessions(projectId, body);
       },
       items: pagedFunctions.querySessions.items,
       next: pagedFunctions.querySessions.next,
     }),
     get: get({
-      call: ({ client }, id) => {
-        return client.getSession(id);
+      call: ({ client, projectId }, id) => {
+        return client.getSession(projectId, id);
       },
       response: GetSessionResponse,
     }),
     delete: {
       verb: "revoke",
-      call: ({ client }, id) => {
-        return client.revokeSession(id);
+      call: ({ client, projectId }, id) => {
+        return client.revokeSession(projectId, id);
       },
     },
   }),
@@ -737,21 +737,21 @@ export const RESOURCES = {
         { field: "active", operations: ["equals"] },
       ],
       call: ({ client, projectId }, body) => {
-        return client.queryDelegations(body, { project_id: projectId });
+        return client.queryDelegations(projectId, body);
       },
       items: pagedFunctions.queryDelegations.items,
       next: pagedFunctions.queryDelegations.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getDelegation(id, { project_id: projectId });
+        return client.getDelegation(projectId, id);
       },
       response: GetDelegationResponse,
     }),
     delete: {
       verb: "revoke",
       call: async ({ client, projectId }, id) => {
-        await client.revokeDelegation(id, { project_id: projectId });
+        await client.revokeDelegation(projectId, id);
       },
     },
   }),
@@ -846,17 +846,14 @@ export const RESOURCES = {
       sorts: ["occurred_at"],
       sortParam: "order",
       call: ({ client, projectId }: Platform, params: Query<"listEvents">) => {
-        return client.listEvents({
-          project_id: projectId,
-          ...params,
-        });
+        return client.listEvents(projectId, { ...params });
       },
       items: pagedFunctions.listEvents.items,
       next: pagedFunctions.listEvents.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getEvent(id, { project_id: projectId });
+        return client.getEvent(projectId, id);
       },
     }),
   }),
@@ -897,25 +894,23 @@ export const RESOURCES = {
       ],
       sorts: ["created_at", "expires_at", "id"],
       call: ({ client, projectId }, body) => {
-        return client.queryRoleAssignments(body, { project_id: projectId });
+        return client.queryRoleAssignments(projectId, body);
       },
       items: pagedFunctions.queryRoleAssignments.items,
       next: pagedFunctions.queryRoleAssignments.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getRoleAssignment(id, { project_id: projectId });
+        return client.getRoleAssignment(projectId, id);
       },
       response: GetRoleAssignmentResponse,
     }),
     create: create(
       CreateRoleAssignmentBody,
       ({ client, projectId }, body) => {
-        return client
-          .createRoleAssignment(body, { project_id: projectId })
-          .then((roleAssignment) => {
-            return roleAssignment ?? undefined;
-          });
+        return client.createRoleAssignment(projectId, body).then((roleAssignment) => {
+          return roleAssignment ?? undefined;
+        });
       },
       {
         example: "--role viewer --user-identifier alice@acme.com",
@@ -926,7 +921,7 @@ export const RESOURCES = {
     ),
     delete: {
       call: ({ client, projectId }, id) => {
-        return client.deleteRoleAssignment(id, { project_id: projectId });
+        return client.deleteRoleAssignment(projectId, id);
       },
     },
   }),
@@ -955,21 +950,21 @@ export const RESOURCES = {
       ],
       sorts: ["slug", "created_at"],
       call: ({ client, projectId }, body) => {
-        return client.queryIdps(body, { project_id: projectId });
+        return client.queryIdps(projectId, body);
       },
       items: pagedFunctions.queryIdps.items,
       next: pagedFunctions.queryIdps.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getIdp(id, { project_id: projectId });
+        return client.getIdp(projectId, id);
       },
       response: GetIdpResponse,
     }),
     create: create(
       PublishIdpBody,
       ({ client, projectId }, body) => {
-        return client.publishIdp(body, { project_id: projectId });
+        return client.publishIdp(projectId, body);
       },
       {
         root: "idp",
@@ -1002,51 +997,16 @@ export const RESOURCES = {
       ],
       sorts: ["slug", "created_at"],
       call: ({ client, projectId }, body) => {
-        return client.queryApplications(body, { project_id: projectId });
+        return client.queryApplications(projectId, body);
       },
       items: pagedFunctions.queryApplications.items,
       next: pagedFunctions.queryApplications.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getApplication(id, { project_id: projectId });
+        return client.getApplication(projectId, id);
       },
       response: GetApplicationResponse,
-    }),
-  }),
-
-  project: resource({
-    group: CommandGroups.projectSettings,
-    groupOrder: 1,
-    singular: "project",
-    idField: "id",
-    columns: ["id", "name", "created_at"],
-    heading: "name",
-    detail: ["id", "origins", "created_at", "updated_at"],
-    list: list({
-      body: QueryProjectsBody,
-      item: QueryProjectsResponse.shape.projects.element,
-      filters: [
-        {
-          field: "created_at",
-          operations: PROJECT_OPERATIONS,
-        },
-      ],
-      sorts: ["created_at"],
-      call: ({ client }, body) => {
-        return client.queryProjects(body);
-      },
-      items: pagedFunctions.queryProjects.items,
-      next: pagedFunctions.queryProjects.next,
-    }),
-    get: get({
-      call: ({ client }, id) => {
-        return client.getProject(id);
-      },
-      response: GetProjectResponse,
-    }),
-    update: update(UpdateProjectBody, ({ client }, id, body) => {
-      return client.updateProject(id, body);
     }),
   }),
 
@@ -1119,17 +1079,14 @@ export const RESOURCES = {
     list: list({
       item: ListReleasesResponse.shape.releases.element,
       call: ({ client, projectId }: Platform, params: Query<"listReleases">) => {
-        return client.listReleases({
-          ...params,
-          project_id: projectId,
-        });
+        return client.listReleases(projectId, { ...params });
       },
       items: pagedFunctions.listReleases.items,
       next: pagedFunctions.listReleases.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getRelease(id, { project_id: projectId });
+        return client.getRelease(projectId, id);
       },
       response: GetReleaseResponse,
       sections: async (release, tabulate) => {
@@ -1276,36 +1233,172 @@ export const RESOURCES = {
 } satisfies CheckedRegistry;
 
 /**
- * The `<resource> <verb>` commands, ready for the explicit command table. They
- * connect like every command that talks to a project (see
- * `EnvironmentCommand`), so they take `--env` and `--env-file` too. A
+ * The connection acting on the platform: its project is the platform's own
+ * id, and the client sends every call that names it to the platform's paths
+ * (`/api/v1/platform/users`), which take the same request and give the same
+ * answer as the project's.
+ *
+ * @param platform - The connection a command opened.
+ * @returns The same connection, on the platform.
+ */
+const onThePlatform = (platform: Platform): Platform => {
+  return { ...platform, projectId: PLATFORM_PROJECT_ID };
+};
+
+/** A verb's spec, run on the platform's paths. */
+const platformSpec = <S extends Readonly<{ call: unknown; check?: unknown }>>(
+  spec: S | undefined,
+): S | undefined => {
+  if (spec === undefined) {
+    return undefined;
+  }
+  const lift = (fn: unknown) => {
+    return (ctx: Platform, ...rest: readonly unknown[]) => {
+      return (fn as (ctx: Platform, ...rest: readonly unknown[]) => unknown)(
+        onThePlatform(ctx),
+        ...rest,
+      );
+    };
+  };
+  return {
+    ...spec,
+    call: lift(spec.call),
+    ...(spec.check === undefined ? {} : { check: lift(spec.check) }),
+  };
+};
+
+/**
+ * A project resource's commands for the platform's own accounts: the same
+ * columns, filters and bodies, sent to the platform's paths.
+ */
+const platformResource = <D extends Checked>(
+  base: D,
+  shape: Readonly<{ singular: string; groupOrder: number }>,
+): D => {
+  return {
+    ...base,
+    ...shape,
+    group: CommandGroups.platformAccounts,
+    list: platformSpec(base.list),
+    get: platformSpec(base.get),
+    create: platformSpec(base.create),
+    update: platformSpec(base.update),
+    delete: platformSpec(base.delete),
+  };
+};
+
+/**
+ * The projects you can act on. Which projects are yours is a question about
+ * you, not about the project a folder is linked to, so these act as you
+ * wherever they run: `project list` lists every project you hold a role on,
+ * never the platform's own, and `project get` and `project update` reach any
+ * of them by id.
+ */
+const YOUR_PROJECTS = {
+  project: resource({
+    group: CommandGroups.projects,
+    groupOrder: 1,
+    singular: "project",
+    idField: "id",
+    columns: ["id", "name", "created_at"],
+    heading: "name",
+    detail: ["id", "origins", "created_at", "updated_at"],
+    list: list({
+      item: ListMyProjectsResponse.shape.projects.element,
+      sorts: ["created_at"],
+      sortParam: "order",
+      call: ({ client }: Platform, params: ListMyProjectsParams) => {
+        return client.listMyProjects({ ...params, exclude_platform: true });
+      },
+      items: pagedFunctions.listMyProjects.items,
+      next: pagedFunctions.listMyProjects.next,
+    }),
+    get: get({
+      call: ({ client }, id) => {
+        return client.getProject(id);
+      },
+      response: GetProjectResponse,
+    }),
+    update: update(UpdateProjectBody, ({ client }, id, body) => {
+      return client.updateProject(id, body);
+    }),
+  }),
+} satisfies CheckedRegistry;
+
+/**
+ * The platform's own accounts: the people who sign in to the console and the
+ * CLI, with their teams and sessions. Adding a person to the platform makes a
+ * Zitadel account, which is not adding an end user to a project, so these have
+ * their own commands (`zitadel platform user list`) and their own paths
+ * (`/api/v1/platform/users`).
+ */
+const PLATFORM_ACCOUNTS = {
+  "platform:user": platformResource(PROJECT_RESOURCES.user, {
+    singular: "platform user",
+    groupOrder: 1,
+  }),
+  "platform:team": platformResource(PROJECT_RESOURCES.team, {
+    singular: "platform team",
+    groupOrder: 2,
+  }),
+  "platform:session": platformResource(PROJECT_RESOURCES.session, {
+    singular: "platform session",
+    groupOrder: 3,
+  }),
+} satisfies CheckedRegistry;
+
+/** Every resource the CLI has commands for: a project's, then the platform's own accounts. */
+export const RESOURCES = {
+  ...PROJECT_RESOURCES,
+  ...YOUR_PROJECTS,
+  ...PLATFORM_ACCOUNTS,
+} satisfies CheckedRegistry;
+
+/** How every generated command opens the connection its verbs call through. */
+const COMMAND_OPTIONS = {
+  operations: OPERATIONS,
+  references: {
+    matches: isVariableReference,
+    example: "'${{ NAME }}'",
+  },
+  connect: async (open: () => Promise<Connection>): Promise<Platform> => {
+    const { client, projectId } = await open();
+    return {
+      client,
+      projectId,
+    };
+  },
+} satisfies ResourceCommandOptions<Platform>;
+
+/**
+ * The `<resource> <verb>` commands, ready for the explicit command table.
+ *
+ * A project's resources connect like every command that talks to a project
+ * (see `EnvironmentCommand`), so they take `--env` and `--env-file` too. A
  * `${{ NAME }}` reference to a project variable (ADR 062) names a credential
  * without revealing it, and is the only form a connection's `client_secret`
  * takes, so it may stand on a command line.
+ *
+ * Your projects and the platform's own accounts act as you, as
+ * `personal-access-token` does:
+ * your personal access token in `ZITADEL_TOKEN`, else your sign-in. They name
+ * no project, so they never read a project secret and take no `--env` or
+ * `--env-file`.
  */
-export const RESOURCE_COMMANDS = buildResourceCommands<Platform>(
-  RESOURCES,
-  {
-    operations: OPERATIONS,
-    references: {
-      matches: isVariableReference,
-      example: "'${{ NAME }}'",
-    },
-    connect: async (open) => {
-      const { client, projectId } = await open();
-      return {
-        client,
-        projectId,
-      };
-    },
-  },
-  // Every generated command connects to a server, acts on the project
-  // `--project` names or the folder's, and reports on its own run.
-  (Base) => {
+export const RESOURCE_COMMANDS = {
+  ...buildResourceCommands<Platform>(PROJECT_RESOURCES, COMMAND_OPTIONS, (Base) => {
     // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
     return Telemetered(OnAProject(ServerCommand(Base as typeof Base & typeof EnvironmentCommand)));
-  },
-);
+  }),
+  ...buildResourceCommands<Platform>(YOUR_PROJECTS, COMMAND_OPTIONS, (Base) => {
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(PlatformAsYou(Base as typeof Base & typeof EnvironmentCommand));
+  }),
+  ...buildResourceCommands<Platform>(PLATFORM_ACCOUNTS, COMMAND_OPTIONS, (Base) => {
+    // Every generated command is a `ResourceCommand`, an `EnvironmentCommand`.
+    return Telemetered(PlatformAsYou(Base as typeof Base & typeof EnvironmentCommand));
+  }),
+};
 
 /**
  * A generated resource command as a suggestion is checked against it. Its

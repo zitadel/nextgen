@@ -3,7 +3,8 @@ import { Environment } from "@/lib/environment";
 import { Runtime } from "@/lib/runtime";
 import { ZitadelRuntime } from "@/lib/server";
 import { SignIn } from "@/lib/sign-in";
-import type { BaseCommand } from "@/cli/core";
+import type { BaseCommand, EnvironmentCommand } from "@/cli/core";
+import type { Connection, ConnectOptions } from "@/cli/core/types";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import type { CommandClass } from "@/lib/oclif/command-class";
 import { ServerCommand } from "./server-command";
@@ -71,20 +72,101 @@ export function SignedIn<
     protected async asYou<Service>(
       Service: new (client: ZitadelClient) => Service,
     ): Promise<Service> {
+      return new Service(await this.yourClient());
+    }
+
+    /**
+     * A client that acts as the person, with the sign-in's access token.
+     *
+     * @param timeoutMs - How long one request may take, when not as long as the run.
+     * @returns The client.
+     * @throws {ZitadelError} When nobody signed in at the server, or the sign-in ended.
+     */
+    protected async yourClient(timeoutMs?: number): Promise<ZitadelClient> {
       const server = this.meta.source;
       const token = await this.signIn().accessToken();
       if (token === undefined) {
         throw refusalError(NOT_SIGNED_IN_REFUSAL, { server });
       }
-      return new Service(
-        createZitadelClient({
-          userAgent: Runtime.current().userAgent(),
-          baseUrl: server,
-          token,
-          signal: this.signal,
-        }),
-      );
+      return createZitadelClient({
+        userAgent: Runtime.current().userAgent(),
+        baseUrl: server,
+        token,
+        signal: this.signal,
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      });
     }
   }
   return SignedInCommand;
+}
+
+/**
+ * A command built to talk to a project that talks to the platform as you
+ * instead: your projects (`zitadel project list`) and the platform's own
+ * accounts (`zitadel platform user list`) belong to no project a folder is
+ * linked to, so its connection carries your sign-in rather than a project
+ * secret and is opened without `--env` or `--env-file`, which the command does
+ * not take. `--server` stays, as it does for every command that acts as you.
+ *
+ * @param Base - The project command class to extend.
+ * @returns The class to extend.
+ */
+export function PlatformAsYou<
+  TBase extends CommandClass<EnvironmentCommand> &
+    Pick<typeof EnvironmentCommand, "baseFlags" | "enableJsonFlag">,
+>(Base: TBase) {
+  const SignedInBase = SignedIn(Base);
+  const { env: _env, "env-file": _envFile, ...flags } = SignedInBase.baseFlags;
+  abstract class OnThePlatform extends SignedInBase {
+    static override baseFlags = flags;
+
+    private readonly opened = new Map<number | undefined, Promise<Connection>>();
+
+    /**
+     * The connection as you, opened once per deadline and shared; a failed one
+     * is forgotten, so a sign-in made after a refusal is tried.
+     *
+     * @param options - How to connect; only `timeoutMs` applies, because
+     *   nothing is asked.
+     * @returns The connection, whose project is empty.
+     */
+    protected override connect(options: ConnectOptions = {}): Promise<Connection> {
+      const { timeoutMs } = options;
+      const already = this.opened.get(timeoutMs);
+      if (already !== undefined) {
+        return already;
+      }
+      const open = this.openAsYou(timeoutMs).catch((error: unknown) => {
+        this.opened.delete(timeoutMs);
+        throw error;
+      });
+      this.opened.set(timeoutMs, open);
+      return open;
+    }
+
+    /**
+     * Where a question says the command acts: the platform, on its server.
+     *
+     * @returns The phrase.
+     */
+    protected override async projectOnServer(): Promise<string> {
+      const { server } = await this.connect();
+      return `the platform on ${server.replace(/^https?:\/\//, "")}`;
+    }
+
+    /**
+     * Builds the connection with your sign-in, recording the server for the
+     * run's foot; there is no project to record.
+     *
+     * @param timeoutMs - How long one request may take, when not as long as the run.
+     * @returns The connection.
+     */
+    private async openAsYou(timeoutMs: number | undefined): Promise<Connection> {
+      const server = this.meta.source;
+      const client = await this.yourClient(timeoutMs);
+      this.ui.ranAgainst(undefined, server);
+      return { client, projectId: "", server, environment: this.environment, asYou: true };
+    }
+  }
+  return OnThePlatform;
 }

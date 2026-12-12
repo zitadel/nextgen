@@ -146,7 +146,7 @@ describe("claim page", () => {
     fetchSession.mockResolvedValue(makeTestSession());
     let claimed = false;
     server.use(
-      http.get("*/api/v1/users/me/projects", () =>
+      http.get("*/api/v1/platform/users/me/projects", () =>
         HttpResponse.json({
           projects: claimed ? [{ id: PROJECT_ID, name: "Claimed" }] : [],
         }),
@@ -162,8 +162,10 @@ describe("claim page", () => {
           owning_team_id: "team_personal",
         }),
       ),
-      http.get("*/api/v1/deployments", () => HttpResponse.json({ deployments: [] })),
-      http.get("*/api/v1/events", () => HttpResponse.json({ events: [] })),
+      http.get("*/api/v1/projects/:project_id/deployments", () =>
+        HttpResponse.json({ deployments: [] }),
+      ),
+      http.get("*/api/v1/projects/:project_id/events", () => HttpResponse.json({ events: [] })),
     );
     stubComplete(() => {
       claimed = true;

@@ -13,6 +13,7 @@ import { ancestors } from "@/lib/paths";
 import { EMPTY_SUMMARY, type EnvSummary, isEnvSummary, LOCAL_DEFAULTS } from "./env-vars";
 import { Runtime } from "@/lib/runtime";
 import { CliPackage } from "@/lib/upgrade";
+import { PLATFORM_PROJECT_ID } from "@zitadel/api/runtime/platform";
 
 const LOCAL_SERVER_IMAGE_NAME = "ghcr.io/zitadel/nextgen";
 const DEFAULT_LOCAL_SERVER_IMAGE = `${LOCAL_SERVER_IMAGE_NAME}:latest`;
@@ -32,7 +33,7 @@ export const CONTAINER_HTTP_PORT = 8080;
  * `internal/domain/project.go`). A CLI-managed local server bootstraps it, which
  * is what gives the developer a team to own their projects with.
  */
-export const PLATFORM_PROJECT_ID = "proj_platform";
+export { PLATFORM_PROJECT_ID };
 
 /**
  * The platform project's browser-safe key, read from the console runtime

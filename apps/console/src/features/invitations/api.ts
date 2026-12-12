@@ -65,8 +65,7 @@ export async function readInvitations(
   projectId: string,
   pageToken?: string,
 ): Promise<{ invitations: Invitation[]; nextPageToken?: string }> {
-  const page = await api.listInvitations({
-    project_id: projectId,
+  const page = await api.listInvitations(projectId, {
     limit: LIST_PAGE_SIZE,
     status: LISTED,
     expand: ["inviter"],
@@ -91,15 +90,12 @@ export async function createProjectInvitation(
   },
 ): Promise<CreatedInvitation> {
   const { role, name, replaces } = invitation;
-  const created = await api.createInvitation(
-    {
-      type: "project_member",
-      project_member: { role },
-      ...(name ? { metadata: { name } } : {}),
-      ...(replaces ? { replaces_invitation_id: replaces } : {}),
-    },
-    { project_id: projectId },
-  );
+  const created = await api.createInvitation(projectId, {
+    type: "project_member",
+    project_member: { role },
+    ...(name ? { metadata: { name } } : {}),
+    ...(replaces ? { replaces_invitation_id: replaces } : {}),
+  });
   trackEvent("invitation_created", {
     role: analyticsRole(created),
     invitation_journey_id: created.journey_id,
