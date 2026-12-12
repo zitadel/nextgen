@@ -62,6 +62,11 @@
       "types": "./dist/runtime/paging.d.mts",
       "import": "./dist/runtime/paging.mjs"
     },
+    "./runtime/platform": {
+      "@zitadel/source": "./src/runtime/platform.ts",
+      "types": "./dist/runtime/platform.d.mts",
+      "import": "./dist/runtime/platform.mjs"
+    },
     "./runtime/fetch": {
       "@zitadel/source": "./src/runtime/fetch.ts",
       "types": "./dist/runtime/fetch.d.mts",
