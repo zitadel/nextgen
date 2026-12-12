@@ -12,7 +12,7 @@ import { exportpartsFor } from "./exportparts.js";
  * a host page restyles atom internals with
  * `zitadel-login::part(<atom>-<part>)`. Atoms stamp `part="..."` inside
  * their own shadow roots; the orchestrator forwards them across its
- * boundary by stamping manifest-derived `exportparts` after every render —
+ * boundary by stamping atom-data-derived `exportparts` after every render —
  * including atoms the mandatory-gates patcher appends after sanitisation,
  * which never appear in the authored template at all.
  */

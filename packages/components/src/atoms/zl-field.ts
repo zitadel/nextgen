@@ -11,7 +11,6 @@ import { emit } from "../internal/emit.js";
 import { FormAtom } from "../internal/form-atom.js";
 import { hookName } from "../internal/hook-name.js";
 import { nextUid } from "../internal/unique-id.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
 import type { ZlSubmitDetail } from "./events.js";
@@ -90,8 +89,8 @@ export class ZlField extends FormAtom {
     | undefined = undefined;
   @property({ type: Boolean, attribute: "trailing-icon" }) accessor trailingIcon = true;
   /**
-   * Offer a show/hide button on a `type="password"` field. Property-only and
-   * left out of the manifest: `<zitadel-login>` sets it on its fields after
+   * Offer a show/hide button on a `type="password"` field. Property-only, so it
+   * is not an attribute an atom takes: `<zitadel-login>` sets it on its fields after
    * each render from its own `suppress-password-toggle`, so neither a
    * template nor markup decides it.
    */
@@ -526,48 +525,6 @@ export class ZlField extends FormAtom {
     this.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   }
 }
-
-export const zlFieldManifest: AtomManifest = {
-  tag: "zl-field",
-  consumes: { field: { required: true } },
-  attrs: [
-    "name",
-    "label",
-    "type",
-    "value",
-    "placeholder",
-    "autocomplete",
-    "pattern",
-    "aria-label",
-    "data-testid",
-    "required",
-    "disabled",
-    "readonly",
-    "invalid",
-    "error",
-    "success",
-    "forgot-password-href",
-    "forgot-password-label",
-    "forgot-password-action",
-    "trailing-icon",
-  ],
-  parts: [
-    "root",
-    "label",
-    "label-row",
-    "forgot-link",
-    "input-wrap",
-    "input",
-    "trailing-icon",
-    "trailing-action",
-    "password-toggle",
-    "help",
-    "success",
-    "error",
-  ],
-  slots: ["prefix", "suffix", "help"],
-  events: ["zl-input", "zl-submit"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

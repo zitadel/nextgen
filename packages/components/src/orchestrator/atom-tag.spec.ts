@@ -1,8 +1,8 @@
-import { ATOM_NAMES, ATOM_TAG } from "@zitadel/config/template-tags";
+import { ATOMS } from "@zitadel/config/atoms";
+import { ATOM_TAG } from "@zitadel/config/template-tags";
 import { Liquid } from "liquidjs";
 import { describe, expect, it } from "vitest";
 
-import { manifestRegistry } from "../manifests.js";
 import { registerZitadelAtomTag } from "./atom-tag.js";
 import { en } from "./locales/en.js";
 import { createLiquidEngine } from "./liquid.js";
@@ -163,10 +163,6 @@ describe("registerZitadelAtomTag", () => {
     expect(html.startsWith("<zl-alert")).toBe(true);
   });
 
-  it("is listed in full for the template validator", () => {
-    expect([...ATOM_NAMES].sort()).toEqual(manifestRegistry.map((manifest) => manifest.tag).sort());
-  });
-
   it("keeps an attribute the sanitiser keeps on every element", async () => {
     const html = await engineWithAtomTag().parseAndRender('{% atom tag: "zl-alert", id: "a" %}');
 
@@ -194,20 +190,17 @@ describe("registerZitadelAtomTag", () => {
     expect(warnings).toEqual(['[zitadel-login] {% atom %} does not know the atom "zl-nope"']);
   });
 
-  it.each(manifestRegistry.map((manifest) => manifest.tag))(
-    "draws the %s element from its prepared props",
-    async (tag) => {
-      const source = sources[tag];
-      const engine = await createLiquidEngine({
-        locale: en,
-      });
-      const prepared = prepareContext(engine, contextOf(source?.context ?? {}), en);
-      const from = source ? `, from: ${source.from}` : "";
+  it.each(Object.keys(ATOMS))("draws the %s element from its prepared props", async (tag) => {
+    const source = sources[tag];
+    const engine = await createLiquidEngine({
+      locale: en,
+    });
+    const prepared = prepareContext(engine, contextOf(source?.context ?? {}), en);
+    const from = source ? `, from: ${source.from}` : "";
 
-      const html = engine.parseAndRenderSync(`{% atom tag: "${tag}"${from} %}`, prepared);
+    const html = engine.parseAndRenderSync(`{% atom tag: "${tag}"${from} %}`, prepared);
 
-      expect(html.startsWith(`<${tag}`)).toBe(true);
-      expect(html.endsWith(`</${tag}>`)).toBe(true);
-    },
-  );
+    expect(html.startsWith(`<${tag}`)).toBe(true);
+    expect(html.endsWith(`</${tag}>`)).toBe(true);
+  });
 });

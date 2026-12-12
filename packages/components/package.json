@@ -53,10 +53,6 @@
       "types": "./dist/atoms/index.d.mts",
       "import": "./dist/atoms/index.mjs"
     },
-    "./manifests": {
-      "types": "./dist/manifests.d.mts",
-      "import": "./dist/manifests.mjs"
-    },
     "./avatar": {
       "types": "./dist/avatar.d.mts",
       "import": "./dist/avatar.mjs"

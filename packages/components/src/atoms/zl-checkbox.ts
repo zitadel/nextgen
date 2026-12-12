@@ -9,7 +9,6 @@ import checkboxStyles from "./zl-checkbox.css?inline";
 import { emit } from "../internal/emit.js";
 import { FormAtom } from "../internal/form-atom.js";
 import { nextUid } from "../internal/unique-id.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
 import "./zl-icon.js";
@@ -167,25 +166,6 @@ export class ZlCheckbox extends FormAtom {
     }
   }
 }
-
-export const zlCheckboxManifest: AtomManifest = {
-  tag: "zl-checkbox",
-  attrs: [
-    "name",
-    "label",
-    "value",
-    "checked",
-    "disabled",
-    "required",
-    "error",
-    "invalid",
-    "aria-label",
-    "data-testid",
-  ],
-  parts: ["field", "root", "input", "box", "face", "check", "label", "error"],
-  slots: [""],
-  events: ["zl-change"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

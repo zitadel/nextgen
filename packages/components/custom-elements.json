@@ -23,14 +23,6 @@
         },
         {
           "kind": "js",
-          "name": "zlAccountManifest",
-          "declaration": {
-            "name": "zlAccountManifest",
-            "module": "./zl-account.js"
-          }
-        },
-        {
-          "kind": "js",
           "name": "ZlAlert",
           "declaration": {
             "name": "ZlAlert",
@@ -39,25 +31,9 @@
         },
         {
           "kind": "js",
-          "name": "zlAlertManifest",
-          "declaration": {
-            "name": "zlAlertManifest",
-            "module": "./zl-alert.js"
-          }
-        },
-        {
-          "kind": "js",
           "name": "ZlAvatar",
           "declaration": {
             "name": "ZlAvatar",
-            "module": "./zl-avatar.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlAvatarManifest",
-          "declaration": {
-            "name": "zlAvatarManifest",
             "module": "./zl-avatar.js"
           }
         },
@@ -79,14 +55,6 @@
         },
         {
           "kind": "js",
-          "name": "zlButtonManifest",
-          "declaration": {
-            "name": "zlButtonManifest",
-            "module": "./zl-button.js"
-          }
-        },
-        {
-          "kind": "js",
           "name": "ZlCard",
           "declaration": {
             "name": "ZlCard",
@@ -95,25 +63,9 @@
         },
         {
           "kind": "js",
-          "name": "zlCardManifest",
-          "declaration": {
-            "name": "zlCardManifest",
-            "module": "./zl-card.js"
-          }
-        },
-        {
-          "kind": "js",
           "name": "ZlCheckbox",
           "declaration": {
             "name": "ZlCheckbox",
-            "module": "./zl-checkbox.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlCheckboxManifest",
-          "declaration": {
-            "name": "zlCheckboxManifest",
             "module": "./zl-checkbox.js"
           }
         },
@@ -130,14 +82,6 @@
           "name": "ZlConsent",
           "declaration": {
             "name": "ZlConsent",
-            "module": "./zl-consent.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlConsentManifest",
-          "declaration": {
-            "name": "zlConsentManifest",
             "module": "./zl-consent.js"
           }
         },
@@ -167,14 +111,6 @@
         },
         {
           "kind": "js",
-          "name": "zlFieldManifest",
-          "declaration": {
-            "name": "zlFieldManifest",
-            "module": "./zl-field.js"
-          }
-        },
-        {
-          "kind": "js",
           "name": "ZlFieldInputDetail",
           "declaration": {
             "name": "ZlFieldInputDetail",
@@ -194,14 +130,6 @@
           "name": "ZlIcon",
           "declaration": {
             "name": "ZlIcon",
-            "module": "./zl-icon.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlIconManifest",
-          "declaration": {
-            "name": "zlIconManifest",
             "module": "./zl-icon.js"
           }
         },
@@ -263,25 +191,9 @@
         },
         {
           "kind": "js",
-          "name": "zlPageShellManifest",
-          "declaration": {
-            "name": "zlPageShellManifest",
-            "module": "./zl-page-shell.js"
-          }
-        },
-        {
-          "kind": "js",
           "name": "ZlPasskey",
           "declaration": {
             "name": "ZlPasskey",
-            "module": "./zl-passkey.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlPasskeyManifest",
-          "declaration": {
-            "name": "zlPasskeyManifest",
             "module": "./zl-passkey.js"
           }
         },
@@ -319,25 +231,9 @@
         },
         {
           "kind": "js",
-          "name": "zlPillManifest",
-          "declaration": {
-            "name": "zlPillManifest",
-            "module": "./zl-pill.js"
-          }
-        },
-        {
-          "kind": "js",
           "name": "ZlSsoProviders",
           "declaration": {
             "name": "ZlSsoProviders",
-            "module": "./zl-sso-providers.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlSsoProvidersManifest",
-          "declaration": {
-            "name": "zlSsoProvidersManifest",
             "module": "./zl-sso-providers.js"
           }
         },
@@ -362,14 +258,6 @@
           "name": "ZlSelect",
           "declaration": {
             "name": "ZlSelect",
-            "module": "./zl-select.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlSelectManifest",
-          "declaration": {
-            "name": "zlSelectManifest",
             "module": "./zl-select.js"
           }
         },
@@ -497,14 +385,6 @@
           },
           "tagName": "zl-account",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlAccountManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-account\",\n  attrs: [\"identifier\", \"action\", \"label\", \"avatar\"],\n  parts: [\"chip\"],\n  slots: [],\n  events: [\"zl-submit\"],\n}"
-          },
-          "default": "{ tag: \"zl-account\", attrs: [\"identifier\", \"action\", \"label\", \"avatar\"], parts: [\"chip\"], slots: [], events: [\"zl-submit\"], }"
         }
       ],
       "exports": [
@@ -521,14 +401,6 @@
           "name": "zl-account",
           "declaration": {
             "name": "ZlAccount",
-            "module": "src/atoms/zl-account.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlAccountManifest",
-          "declaration": {
-            "name": "zlAccountManifest",
             "module": "src/atoms/zl-account.ts"
           }
         }
@@ -656,14 +528,6 @@
           },
           "tagName": "zl-alert",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlAlertManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-alert\",\n  attrs: [\"severity\", \"heading\", \"dismissible\"],\n  parts: [\"alert\", \"icon\", \"body\", \"title\", \"message\", \"detail\", \"link\", \"close\"],\n  slots: [\"\", \"detail\", \"link\"],\n  events: [\"zl-dismiss\"],\n}"
-          },
-          "default": "{ tag: \"zl-alert\", attrs: [\"severity\", \"heading\", \"dismissible\"], parts: [\"alert\", \"icon\", \"body\", \"title\", \"message\", \"detail\", \"link\", \"close\"], slots: [\"\", \"detail\", \"link\"], events: [\"zl-dismiss\"], }"
         }
       ],
       "exports": [
@@ -680,14 +544,6 @@
           "name": "zl-alert",
           "declaration": {
             "name": "ZlAlert",
-            "module": "src/atoms/zl-alert.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlAlertManifest",
-          "declaration": {
-            "name": "zlAlertManifest",
             "module": "src/atoms/zl-alert.ts"
           }
         }
@@ -733,14 +589,6 @@
           },
           "tagName": "zl-avatar",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlAvatarManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-avatar\",\n  attrs: [\"seed\"],\n  parts: [\"avatar\"],\n  slots: [],\n  events: [],\n}"
-          },
-          "default": "{ tag: \"zl-avatar\", attrs: [\"seed\"], parts: [\"avatar\"], slots: [], events: [], }"
         }
       ],
       "exports": [
@@ -757,14 +605,6 @@
           "name": "zl-avatar",
           "declaration": {
             "name": "ZlAvatar",
-            "module": "src/atoms/zl-avatar.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlAvatarManifest",
-          "declaration": {
-            "name": "zlAvatarManifest",
             "module": "src/atoms/zl-avatar.ts"
           }
         }
@@ -1150,14 +990,6 @@
           },
           "tagName": "zl-button",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlButtonManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-button\",\n  consumes: { action: { kind: \"submit\", required: false } },\n  attrs: [\n    \"hierarchy\",\n    \"size\",\n    \"type\",\n    \"action\",\n    \"loading\",\n    \"disabled\",\n    \"block\",\n    \"label\",\n    \"data-testid\",\n  ],\n  parts: [\"root\", \"spinner\"],\n  slots: [\"\", \"leading\", \"trailing\"],\n  events: [\"zl-submit\"],\n}"
-          },
-          "default": "{ tag: \"zl-button\", consumes: { action: { kind: \"submit\", required: false } }, attrs: [ \"hierarchy\", \"size\", \"type\", \"action\", \"loading\", \"disabled\", \"block\", \"label\", \"data-testid\", ], parts: [\"root\", \"spinner\"], slots: [\"\", \"leading\", \"trailing\"], events: [\"zl-submit\"], }"
         }
       ],
       "exports": [
@@ -1174,14 +1006,6 @@
           "name": "zl-button",
           "declaration": {
             "name": "ZlButton",
-            "module": "src/atoms/zl-button.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlButtonManifest",
-          "declaration": {
-            "name": "zlButtonManifest",
             "module": "src/atoms/zl-button.ts"
           }
         }
@@ -1254,14 +1078,6 @@
           },
           "tagName": "zl-card",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlCardManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-card\",\n  attrs: [\"compact\"],\n  parts: [\"card\", \"header\", \"body\", \"footer\"],\n  slots: [\"\", \"header\", \"footer\"],\n  events: [],\n}"
-          },
-          "default": "{ tag: \"zl-card\", attrs: [\"compact\"], parts: [\"card\", \"header\", \"body\", \"footer\"], slots: [\"\", \"header\", \"footer\"], events: [], }"
         }
       ],
       "exports": [
@@ -1278,14 +1094,6 @@
           "name": "zl-card",
           "declaration": {
             "name": "ZlCard",
-            "module": "src/atoms/zl-card.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlCardManifest",
-          "declaration": {
-            "name": "zlCardManifest",
             "module": "src/atoms/zl-card.ts"
           }
         }
@@ -1840,14 +1648,6 @@
           },
           "tagName": "zl-checkbox",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlCheckboxManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-checkbox\",\n  attrs: [\n    \"name\",\n    \"label\",\n    \"value\",\n    \"checked\",\n    \"disabled\",\n    \"required\",\n    \"error\",\n    \"invalid\",\n    \"aria-label\",\n    \"data-testid\",\n  ],\n  parts: [\"field\", \"root\", \"input\", \"box\", \"face\", \"check\", \"label\", \"error\"],\n  slots: [\"\"],\n  events: [\"zl-change\"],\n}"
-          },
-          "default": "{ tag: \"zl-checkbox\", attrs: [ \"name\", \"label\", \"value\", \"checked\", \"disabled\", \"required\", \"error\", \"invalid\", \"aria-label\", \"data-testid\", ], parts: [\"field\", \"root\", \"input\", \"box\", \"face\", \"check\", \"label\", \"error\"], slots: [\"\"], events: [\"zl-change\"], }"
         }
       ],
       "exports": [
@@ -1864,14 +1664,6 @@
           "name": "zl-checkbox",
           "declaration": {
             "name": "ZlCheckbox",
-            "module": "src/atoms/zl-checkbox.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlCheckboxManifest",
-          "declaration": {
-            "name": "zlCheckboxManifest",
             "module": "src/atoms/zl-checkbox.ts"
           }
         }
@@ -2908,14 +2700,6 @@
           },
           "tagName": "zl-consent",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlConsentManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-consent\",\n  attrs: [\n    \"client\",\n    \"document-host\",\n    \"redirect-host\",\n    \"loopback-warning\",\n    \"resource\",\n    \"scopes\",\n    \"choices\",\n    \"name\",\n    \"view-label\",\n    \"edit-label\",\n    \"delete-label\",\n    \"count-label\",\n    \"details-label\",\n    \"offline-hint\",\n    \"open\",\n    \"required-label\",\n    \"client-label\",\n    \"document-label\",\n    \"redirect-label\",\n    \"resource-label\",\n    \"scopes-label\",\n    \"no-scopes-label\",\n  ],\n  parts: [\n    \"summary\",\n    \"label\",\n    \"value\",\n    \"warning\",\n    \"required\",\n    \"section\",\n    \"section-label\",\n    \"count\",\n    \"toggle\",\n    \"choice\",\n    \"checkbox\",\n    \"choice-label\",\n    \"offline\",\n    \"hint\",\n  ],\n  slots: [],\n  events: [\"zl-change\"],\n}"
-          },
-          "default": "{ tag: \"zl-consent\", attrs: [ \"client\", \"document-host\", \"redirect-host\", \"loopback-warning\", \"resource\", \"scopes\", \"choices\", \"name\", \"view-label\", \"edit-label\", \"delete-label\", \"count-label\", \"details-label\", \"offline-hint\", \"open\", \"required-label\", \"client-label\", \"document-label\", \"redirect-label\", \"resource-label\", \"scopes-label\", \"no-scopes-label\", ], parts: [ \"summary\", \"label\", \"value\", \"warning\", \"required\", \"section\", \"section-label\", \"count\", \"toggle\", \"choice\", \"checkbox\", \"choice-label\", \"offline\", \"hint\", ], slots: [], events: [\"zl-change\"], }"
         }
       ],
       "exports": [
@@ -2932,14 +2716,6 @@
           "name": "zl-consent",
           "declaration": {
             "name": "ZlConsent",
-            "module": "src/atoms/zl-consent.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlConsentManifest",
-          "declaration": {
-            "name": "zlConsentManifest",
             "module": "src/atoms/zl-consent.ts"
           }
         }
@@ -3129,7 +2905,7 @@
                 "text": "boolean"
               },
               "default": "false",
-              "description": "Offer a show/hide button on a `type=\"password\"` field. Property-only and\nleft out of the manifest: `<zitadel-login>` sets it on its fields after\neach render from its own `suppress-password-toggle`, so neither a\ntemplate nor markup decides it."
+              "description": "Offer a show/hide button on a `type=\"password\"` field. Property-only, so it\nis not an attribute an atom takes: `<zitadel-login>` sets it on its fields after\neach render from its own `suppress-password-toggle`, so neither a\ntemplate nor markup decides it."
             },
             {
               "kind": "field",
@@ -3844,14 +3620,6 @@
           },
           "tagName": "zl-field",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlFieldManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-field\",\n  consumes: { field: { required: true } },\n  attrs: [\n    \"name\",\n    \"label\",\n    \"type\",\n    \"value\",\n    \"placeholder\",\n    \"autocomplete\",\n    \"pattern\",\n    \"aria-label\",\n    \"data-testid\",\n    \"required\",\n    \"disabled\",\n    \"readonly\",\n    \"invalid\",\n    \"error\",\n    \"success\",\n    \"forgot-password-href\",\n    \"forgot-password-label\",\n    \"forgot-password-action\",\n    \"trailing-icon\",\n  ],\n  parts: [\n    \"root\",\n    \"label\",\n    \"label-row\",\n    \"forgot-link\",\n    \"input-wrap\",\n    \"input\",\n    \"trailing-icon\",\n    \"trailing-action\",\n    \"password-toggle\",\n    \"help\",\n    \"success\",\n    \"error\",\n  ],\n  slots: [\"prefix\", \"suffix\", \"help\"],\n  events: [\"zl-input\", \"zl-submit\"],\n}"
-          },
-          "default": "{ tag: \"zl-field\", consumes: { field: { required: true } }, attrs: [ \"name\", \"label\", \"type\", \"value\", \"placeholder\", \"autocomplete\", \"pattern\", \"aria-label\", \"data-testid\", \"required\", \"disabled\", \"readonly\", \"invalid\", \"error\", \"success\", \"forgot-password-href\", \"forgot-password-label\", \"forgot-password-action\", \"trailing-icon\", ], parts: [ \"root\", \"label\", \"label-row\", \"forgot-link\", \"input-wrap\", \"input\", \"trailing-icon\", \"trailing-action\", \"password-toggle\", \"help\", \"success\", \"error\", ], slots: [\"prefix\", \"suffix\", \"help\"], events: [\"zl-input\", \"zl-submit\"], }"
         }
       ],
       "exports": [
@@ -3868,14 +3636,6 @@
           "name": "zl-field",
           "declaration": {
             "name": "ZlField",
-            "module": "src/atoms/zl-field.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlFieldManifest",
-          "declaration": {
-            "name": "zlFieldManifest",
             "module": "src/atoms/zl-field.ts"
           }
         }
@@ -4017,14 +3777,6 @@
           "name": "SHIPPED_BRAND_ICON_NAMES",
           "default": "[ \"brand-google\", \"brand-github\", ] as const satisfies readonly BrandIconName[]",
           "description": "Brand marks only. `<zl-sso-providers>` reads this to decide whether a\nconnection's template has a mark of its own, so adding one here is what\nmakes a new vendor's button carry its logo."
-        },
-        {
-          "kind": "variable",
-          "name": "zlIconManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-icon\",\n  attrs: [\"name\", \"size\", \"tone\", \"spin\", \"decorative\", \"label\"],\n  parts: [],\n  slots: [],\n  events: [],\n}"
-          },
-          "default": "{ tag: \"zl-icon\", attrs: [\"name\", \"size\", \"tone\", \"spin\", \"decorative\", \"label\"], parts: [], slots: [], events: [], }"
         }
       ],
       "exports": [
@@ -4057,14 +3809,6 @@
           "name": "SHIPPED_BRAND_ICON_NAMES",
           "declaration": {
             "name": "SHIPPED_BRAND_ICON_NAMES",
-            "module": "src/atoms/zl-icon.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlIconManifest",
-          "declaration": {
-            "name": "zlIconManifest",
             "module": "src/atoms/zl-icon.ts"
           }
         }
@@ -4117,14 +3861,6 @@
           },
           "tagName": "zl-page-shell",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlPageShellManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-page-shell\",\n  attrs: [],\n  parts: [\"shell\", \"header\", \"main\", \"footer\"],\n  slots: [\"\", \"header\", \"footer\"],\n  events: [],\n}"
-          },
-          "default": "{ tag: \"zl-page-shell\", attrs: [], parts: [\"shell\", \"header\", \"main\", \"footer\"], slots: [\"\", \"header\", \"footer\"], events: [], }"
         }
       ],
       "exports": [
@@ -4141,14 +3877,6 @@
           "name": "zl-page-shell",
           "declaration": {
             "name": "ZlPageShell",
-            "module": "src/atoms/zl-page-shell.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlPageShellManifest",
-          "declaration": {
-            "name": "zlPageShellManifest",
             "module": "src/atoms/zl-page-shell.ts"
           }
         }
@@ -4520,14 +4248,6 @@
         {
           "kind": "variable",
           "name": "proof"
-        },
-        {
-          "kind": "variable",
-          "name": "zlPasskeyManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-passkey\",\n  consumes: {},\n  attrs: [\n    \"ceremony\",\n    \"method\",\n    \"challenge-id\",\n    \"options\",\n    \"manual\",\n    \"pending-label\",\n    \"cancel-label\",\n    \"silent\",\n  ],\n  parts: [],\n  slots: [],\n  events: [\"zl-passkey-result\", \"zl-passkey-error\", \"zl-passkey-started\"],\n}"
-          },
-          "default": "{ tag: \"zl-passkey\", consumes: {}, attrs: [ \"ceremony\", \"method\", \"challenge-id\", \"options\", \"manual\", \"pending-label\", \"cancel-label\", \"silent\", ], parts: [], slots: [], events: [\"zl-passkey-result\", \"zl-passkey-error\", \"zl-passkey-started\"], }"
         }
       ],
       "exports": [
@@ -4544,14 +4264,6 @@
           "name": "zl-passkey",
           "declaration": {
             "name": "ZlPasskey",
-            "module": "src/atoms/zl-passkey.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlPasskeyManifest",
-          "declaration": {
-            "name": "zlPasskeyManifest",
             "module": "src/atoms/zl-passkey.ts"
           }
         }
@@ -4636,14 +4348,6 @@
           },
           "tagName": "zl-pill",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlPillManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-pill\",\n  attrs: [\"tone\", \"href\", \"aria-label\"],\n  parts: [\"pill\"],\n  slots: [\"\"],\n  events: [],\n}"
-          },
-          "default": "{ tag: \"zl-pill\", attrs: [\"tone\", \"href\", \"aria-label\"], parts: [\"pill\"], slots: [\"\"], events: [], }"
         }
       ],
       "exports": [
@@ -4660,14 +4364,6 @@
           "name": "zl-pill",
           "declaration": {
             "name": "ZlPill",
-            "module": "src/atoms/zl-pill.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlPillManifest",
-          "declaration": {
-            "name": "zlPillManifest",
             "module": "src/atoms/zl-pill.ts"
           }
         }
@@ -5356,14 +5052,6 @@
           },
           "tagName": "zl-select",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlSelectManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-select\",\n  attrs: [\n    \"name\",\n    \"label\",\n    \"value\",\n    \"placeholder\",\n    \"options\",\n    \"required\",\n    \"error\",\n    \"invalid\",\n    \"disabled\",\n    \"open\",\n    \"aria-label\",\n    \"data-testid\",\n  ],\n  parts: [\"root\", \"label\", \"field\", \"native\", \"trigger\", \"listbox\", \"option\", \"error\"],\n  slots: [],\n  events: [\"zl-change\"],\n}"
-          },
-          "default": "{ tag: \"zl-select\", attrs: [ \"name\", \"label\", \"value\", \"placeholder\", \"options\", \"required\", \"error\", \"invalid\", \"disabled\", \"open\", \"aria-label\", \"data-testid\", ], parts: [\"root\", \"label\", \"field\", \"native\", \"trigger\", \"listbox\", \"option\", \"error\"], slots: [], events: [\"zl-change\"], }"
         }
       ],
       "exports": [
@@ -5380,14 +5068,6 @@
           "name": "zl-select",
           "declaration": {
             "name": "ZlSelect",
-            "module": "src/atoms/zl-select.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlSelectManifest",
-          "declaration": {
-            "name": "zlSelectManifest",
             "module": "src/atoms/zl-select.ts"
           }
         }
@@ -5558,14 +5238,6 @@
           },
           "tagName": "zl-sso-providers",
           "customElement": true
-        },
-        {
-          "kind": "variable",
-          "name": "zlSsoProvidersManifest",
-          "type": {
-            "text": "{\n  tag: \"zl-sso-providers\",\n  attrs: [\"providers\", \"label-format\", \"divider-label\", \"disabled\", \"data-testid\"],\n  parts: [\"root\", \"divider\", \"list\", \"provider\", \"provider-button\"],\n  slots: [],\n  events: [\"zl-sso-select\"],\n}"
-          },
-          "default": "{ tag: \"zl-sso-providers\", attrs: [\"providers\", \"label-format\", \"divider-label\", \"disabled\", \"data-testid\"], parts: [\"root\", \"divider\", \"list\", \"provider\", \"provider-button\"], slots: [], events: [\"zl-sso-select\"], }"
         }
       ],
       "exports": [
@@ -5582,14 +5254,6 @@
           "name": "zl-sso-providers",
           "declaration": {
             "name": "ZlSsoProviders",
-            "module": "src/atoms/zl-sso-providers.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlSsoProvidersManifest",
-          "declaration": {
-            "name": "zlSsoProvidersManifest",
             "module": "src/atoms/zl-sso-providers.ts"
           }
         }
@@ -5931,150 +5595,6 @@
           "declaration": {
             "name": "ZlSubmitDetail",
             "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlAccountManifest",
-          "declaration": {
-            "name": "zlAccountManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlAlertManifest",
-          "declaration": {
-            "name": "zlAlertManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlAvatarManifest",
-          "declaration": {
-            "name": "zlAvatarManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlButtonManifest",
-          "declaration": {
-            "name": "zlButtonManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlCardManifest",
-          "declaration": {
-            "name": "zlCardManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlCheckboxManifest",
-          "declaration": {
-            "name": "zlCheckboxManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlConsentManifest",
-          "declaration": {
-            "name": "zlConsentManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlFieldManifest",
-          "declaration": {
-            "name": "zlFieldManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlIconManifest",
-          "declaration": {
-            "name": "zlIconManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlPageShellManifest",
-          "declaration": {
-            "name": "zlPageShellManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlPasskeyManifest",
-          "declaration": {
-            "name": "zlPasskeyManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlPillManifest",
-          "declaration": {
-            "name": "zlPillManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlSelectManifest",
-          "declaration": {
-            "name": "zlSelectManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "zlSsoProvidersManifest",
-          "declaration": {
-            "name": "zlSsoProvidersManifest",
-            "module": "./atoms/index.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "manifestRegistry",
-          "declaration": {
-            "name": "manifestRegistry",
-            "module": "./manifests.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "findManifest",
-          "declaration": {
-            "name": "findManifest",
-            "module": "./manifests.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "listKnownTags",
-          "declaration": {
-            "name": "listKnownTags",
-            "module": "./manifests.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "AtomManifest",
-          "declaration": {
-            "name": "AtomManifest",
-            "module": "./manifests.js"
           }
         },
         {
@@ -7186,86 +6706,6 @@
           "declaration": {
             "name": "builtinLocales",
             "module": "src/locales.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/manifest.ts",
-      "declarations": [],
-      "exports": []
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/manifests.ts",
-      "declarations": [
-        {
-          "kind": "variable",
-          "name": "manifestRegistry",
-          "type": {
-            "text": "[\n  zlAccountManifest,\n  zlAlertManifest,\n  zlAvatarManifest,\n  zlButtonManifest,\n  zlCardManifest,\n  zlCheckboxManifest,\n  zlConsentManifest,\n  zlFieldManifest,\n  zlIconManifest,\n  zlPageShellManifest,\n  zlPasskeyManifest,\n  zlPillManifest,\n  zlSelectManifest,\n  zlSsoProvidersManifest,\n]"
-          },
-          "default": "[ zlAccountManifest, zlAlertManifest, zlAvatarManifest, zlButtonManifest, zlCardManifest, zlCheckboxManifest, zlConsentManifest, zlFieldManifest, zlIconManifest, zlPageShellManifest, zlPasskeyManifest, zlPillManifest, zlSelectManifest, zlSsoProvidersManifest, ]"
-        },
-        {
-          "kind": "function",
-          "name": "findManifest",
-          "return": {
-            "type": {
-              "text": "AtomManifest | undefined"
-            }
-          },
-          "parameters": [
-            {
-              "name": "tag",
-              "type": {
-                "text": "string"
-              }
-            }
-          ]
-        },
-        {
-          "kind": "function",
-          "name": "listKnownTags",
-          "return": {
-            "type": {
-              "text": "readonly string[]"
-            }
-          }
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "manifestRegistry",
-          "declaration": {
-            "name": "manifestRegistry",
-            "module": "src/manifests.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "findManifest",
-          "declaration": {
-            "name": "findManifest",
-            "module": "src/manifests.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "listKnownTags",
-          "declaration": {
-            "name": "listKnownTags",
-            "module": "src/manifests.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "AtomManifest",
-          "declaration": {
-            "name": "AtomManifest",
-            "module": "./manifest.js"
           }
         }
       ]
@@ -9219,20 +8659,11 @@
       "declarations": [
         {
           "kind": "variable",
-          "name": "COMMON_ATTRS",
-          "type": {
-            "text": "readonly string[]"
-          },
-          "default": "[ \"id\", \"class\", \"role\", \"slot\", \"tabindex\", \"lang\", \"dir\", \"alt\", \"title\", \"src\", \"srcset\", \"sizes\", \"href\", \"target\", \"rel\", \"style\", \"name\", \"for\", \"hidden\", \"width\", \"height\", \"loading\", ]",
-          "description": "Attributes templates use that the browser's safe list leaves out on purpose\n(it cannot judge them): styling hooks, ids, slots and form names. Per-atom\nattributes come from the manifest registry below — manifests are the single\nsource of truth for \"what attributes does `<zl-field>` accept?\"."
-        },
-        {
-          "kind": "variable",
           "name": "ELEMENTS",
           "type": {
             "text": "readonly string[]"
           },
-          "default": "[ ...new Set([...STRUCTURAL_TAGS, ...manifestRegistry.map((manifest) => manifest.tag)]), ]",
+          "default": "[ ...new Set([...STRUCTURAL_TAGS, ...Object.keys(ATOMS)]), ]",
           "description": "The elements a template may use: the structural tags and every atom."
         },
         {
@@ -9281,14 +8712,6 @@
         }
       ],
       "exports": [
-        {
-          "kind": "js",
-          "name": "COMMON_ATTRS",
-          "declaration": {
-            "name": "COMMON_ATTRS",
-            "module": "src/orchestrator/sanitiser/allowlist.ts"
-          }
-        },
         {
           "kind": "js",
           "name": "ELEMENTS",

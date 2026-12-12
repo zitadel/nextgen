@@ -4,7 +4,6 @@ import { customElement } from "lit/decorators.js";
 import pageShellStyles from "./zl-page-shell.css?inline";
 
 import { lightDomSlotFilled } from "../internal/slot-filled.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, surfaceStyles } from "../styles/index.js";
 
 /**
@@ -67,14 +66,6 @@ export class ZlPageShell extends LitElement {
     this.requestUpdate();
   };
 }
-
-export const zlPageShellManifest: AtomManifest = {
-  tag: "zl-page-shell",
-  attrs: [],
-  parts: ["shell", "header", "main", "footer"],
-  slots: ["", "header", "footer"],
-  events: [],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

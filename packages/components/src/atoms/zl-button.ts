@@ -5,7 +5,6 @@ import { classMap } from "lit/directives/class-map.js";
 import buttonStyles from "./zl-button.css?inline";
 
 import { emit } from "../internal/emit.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, surfaceStyles } from "../styles/index.js";
 
 import type { ZlSubmitDetail } from "./events.js";
@@ -212,25 +211,6 @@ export class ZlButton extends LitElement {
     return value === true || this.hasAttribute(attribute);
   }
 }
-
-export const zlButtonManifest: AtomManifest = {
-  tag: "zl-button",
-  consumes: { action: { kind: "submit", required: false } },
-  attrs: [
-    "hierarchy",
-    "size",
-    "type",
-    "action",
-    "loading",
-    "disabled",
-    "block",
-    "label",
-    "data-testid",
-  ],
-  parts: ["root", "spinner"],
-  slots: ["", "leading", "trailing"],
-  events: ["zl-submit"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

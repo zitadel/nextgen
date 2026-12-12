@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { exportpartsFor, stampExportparts } from "./exportparts.js";
 
 describe("exportparts forwarding map", () => {
-  it("derives <atom>-<part> mappings from the manifest registry", () => {
+  it("derives <atom>-<part> mappings from the generated atom data", () => {
     expect(exportpartsFor("zl-field")).toContain("input: field-input");
     expect(exportpartsFor("zl-field")).toContain("error: field-error");
     expect(exportpartsFor("zl-button")).toBe("root: button-root, spinner: button-spinner");

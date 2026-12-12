@@ -10,8 +10,8 @@
  * Lit, and never defines an element. Without `browser` the root stays the full
  * entry, which Node-flavoured edge setups rely on.
  *
- * Every name is the same binding as the one `index.ts` exports. The elements,
- * their manifests and anything else that needs Lit stay in `index.ts`:
+ * Every name is the same binding as the one `index.ts` exports. The elements
+ * and anything else that needs Lit stay in `index.ts`:
  * `server.spec.ts` fails if a name here drifts from it.
  */
 

@@ -45,23 +45,7 @@ export {
   type SsoProvider,
   type ZlSsoSelectDetail,
   type ZlSubmitDetail,
-  zlAccountManifest,
-  zlAlertManifest,
-  zlAvatarManifest,
-  zlButtonManifest,
-  zlCardManifest,
-  zlCheckboxManifest,
-  zlConsentManifest,
-  zlFieldManifest,
-  zlIconManifest,
-  zlPageShellManifest,
-  zlPasskeyManifest,
-  zlPillManifest,
-  zlSelectManifest,
-  zlSsoProvidersManifest,
 } from "./atoms/index.js";
-
-export { manifestRegistry, findManifest, listKnownTags, type AtomManifest } from "./manifests.js";
 
 /**
  * The "Secured with Zitadel" trustmark markup. Exported because the orchestrator

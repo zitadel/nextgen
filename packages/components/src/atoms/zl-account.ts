@@ -4,7 +4,6 @@ import { customElement, property } from "lit/decorators.js";
 import accountStyles from "./zl-account.css?inline";
 
 import { emit } from "../internal/emit.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
 import type { ZlSubmitDetail } from "./events.js";
@@ -77,14 +76,6 @@ export class ZlAccount extends LitElement {
     ></a>`;
   }
 }
-
-export const zlAccountManifest: AtomManifest = {
-  tag: "zl-account",
-  attrs: ["identifier", "action", "label", "avatar"],
-  parts: ["chip"],
-  slots: [],
-  events: ["zl-submit"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

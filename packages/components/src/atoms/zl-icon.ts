@@ -23,7 +23,6 @@ import {
   X,
 } from "lucide";
 
-import type { AtomManifest } from "../manifest.js";
 import { surfaceStyles } from "../styles/index.js";
 
 /**
@@ -253,14 +252,6 @@ function nodeToSvgMarkup(node: IconNode): string {
     })
     .join("");
 }
-
-export const zlIconManifest: AtomManifest = {
-  tag: "zl-icon",
-  attrs: ["name", "size", "tone", "spin", "decorative", "label"],
-  parts: [],
-  slots: [],
-  events: [],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

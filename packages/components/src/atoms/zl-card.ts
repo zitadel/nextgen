@@ -4,7 +4,6 @@ import { customElement, property } from "lit/decorators.js";
 import cardStyles from "./zl-card.css?inline";
 
 import { lightDomSlotFilled } from "../internal/slot-filled.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, surfaceStyles } from "../styles/index.js";
 
 /**
@@ -66,14 +65,6 @@ export class ZlCard extends LitElement {
     this.requestUpdate();
   };
 }
-
-export const zlCardManifest: AtomManifest = {
-  tag: "zl-card",
-  attrs: ["compact"],
-  parts: ["card", "header", "body", "footer"],
-  slots: ["", "header", "footer"],
-  events: [],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

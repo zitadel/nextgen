@@ -6,7 +6,6 @@ import { avatarVars } from "../avatar.js";
 import avatarSurfaceStyles from "../styles/avatar.css?inline";
 import avatarStyles from "./zl-avatar.css?inline";
 
-import type { AtomManifest } from "../manifest.js";
 import { surfaceStyles } from "../styles/index.js";
 
 /**
@@ -40,14 +39,6 @@ export class ZlAvatar extends LitElement {
     ></span>`;
   }
 }
-
-export const zlAvatarManifest: AtomManifest = {
-  tag: "zl-avatar",
-  attrs: ["seed"],
-  parts: ["avatar"],
-  slots: [],
-  events: [],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

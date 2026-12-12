@@ -10,7 +10,6 @@ import { emit } from "../internal/emit.js";
 import { FormAtom } from "../internal/form-atom.js";
 import { parseJsonAttribute } from "../internal/json-attribute.js";
 import { nextUid } from "../internal/unique-id.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
 import "./zl-icon.js";
@@ -339,27 +338,6 @@ export class ZlSelect extends FormAtom {
     }
   }
 }
-
-export const zlSelectManifest: AtomManifest = {
-  tag: "zl-select",
-  attrs: [
-    "name",
-    "label",
-    "value",
-    "placeholder",
-    "options",
-    "required",
-    "error",
-    "invalid",
-    "disabled",
-    "open",
-    "aria-label",
-    "data-testid",
-  ],
-  parts: ["root", "label", "field", "native", "trigger", "listbox", "option", "error"],
-  slots: [],
-  events: ["zl-change"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

@@ -4,7 +4,6 @@ import { customElement, property } from "lit/decorators.js";
 import alertStyles from "./zl-alert.css?inline";
 
 import { emit } from "../internal/emit.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
 import "./zl-icon.js";
@@ -81,14 +80,6 @@ const ICON_FOR_SEVERITY: Record<NonNullable<ZlAlert["severity"]>, IconName> = {
   success: "check",
   info: "info",
 };
-
-export const zlAlertManifest: AtomManifest = {
-  tag: "zl-alert",
-  attrs: ["severity", "heading", "dismissible"],
-  parts: ["alert", "icon", "body", "title", "message", "detail", "link", "close"],
-  slots: ["", "detail", "link"],
-  events: ["zl-dismiss"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

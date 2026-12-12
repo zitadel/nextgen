@@ -7,7 +7,6 @@ import consentStyles from "./zl-consent.css?inline";
 import { emit } from "../internal/emit.js";
 import { FormAtom } from "../internal/form-atom.js";
 import { nextUid } from "../internal/unique-id.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
 /** What a scope lets the client do, as the step's `scopes[].access` says. */
@@ -465,52 +464,6 @@ export class ZlConsent extends FormAtom {
     </div>`;
   }
 }
-
-export const zlConsentManifest: AtomManifest = {
-  tag: "zl-consent",
-  attrs: [
-    "client",
-    "document-host",
-    "redirect-host",
-    "loopback-warning",
-    "resource",
-    "scopes",
-    "choices",
-    "name",
-    "view-label",
-    "edit-label",
-    "delete-label",
-    "count-label",
-    "details-label",
-    "offline-hint",
-    "open",
-    "required-label",
-    "client-label",
-    "document-label",
-    "redirect-label",
-    "resource-label",
-    "scopes-label",
-    "no-scopes-label",
-  ],
-  parts: [
-    "summary",
-    "label",
-    "value",
-    "warning",
-    "required",
-    "section",
-    "section-label",
-    "count",
-    "toggle",
-    "choice",
-    "checkbox",
-    "choice-label",
-    "offline",
-    "hint",
-  ],
-  slots: [],
-  events: ["zl-change"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

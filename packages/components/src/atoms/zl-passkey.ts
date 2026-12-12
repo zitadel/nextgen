@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { bufferToBase64Url, base64UrlToBuffer } from "../internal/base64url.js";
 import { emit } from "../internal/emit.js";
 import { parseJsonAttribute } from "../internal/json-attribute.js";
-import type { AtomManifest } from "../manifest.js";
 
 import "./zl-alert.js";
 import "./zl-button.js";
@@ -439,24 +438,6 @@ export class ZlPasskey extends LitElement {
     return this;
   }
 }
-
-export const zlPasskeyManifest: AtomManifest = {
-  tag: "zl-passkey",
-  consumes: {},
-  attrs: [
-    "ceremony",
-    "method",
-    "challenge-id",
-    "options",
-    "manual",
-    "pending-label",
-    "cancel-label",
-    "silent",
-  ],
-  parts: [],
-  slots: [],
-  events: ["zl-passkey-result", "zl-passkey-error", "zl-passkey-started"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

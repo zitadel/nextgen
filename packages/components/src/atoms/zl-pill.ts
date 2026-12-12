@@ -4,7 +4,6 @@ import { classMap } from "lit/directives/class-map.js";
 
 import pillStyles from "./zl-pill.css?inline";
 
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, sharedStyles, surfaceStyles } from "../styles/index.js";
 
 /**
@@ -52,14 +51,6 @@ export class ZlPill extends LitElement {
     return html`<span class=${classes} part="pill"><slot></slot></span>`;
   }
 }
-
-export const zlPillManifest: AtomManifest = {
-  tag: "zl-pill",
-  attrs: ["tone", "href", "aria-label"],
-  parts: ["pill"],
-  slots: [""],
-  events: [],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

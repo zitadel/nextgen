@@ -5,7 +5,6 @@ import ssoStyles from "./zl-sso-providers.css?inline";
 
 import { emit } from "../internal/emit.js";
 import { parseJsonAttribute } from "../internal/json-attribute.js";
-import type { AtomManifest } from "../manifest.js";
 import { baseHostStyles, surfaceStyles } from "../styles/index.js";
 
 import { SHIPPED_BRAND_ICON_NAMES, type BrandIconName } from "./zl-icon.js";
@@ -208,14 +207,6 @@ function brandIconFor(template: string | undefined): BrandIconName | undefined {
     ? (name as BrandIconName)
     : undefined;
 }
-
-export const zlSsoProvidersManifest: AtomManifest = {
-  tag: "zl-sso-providers",
-  attrs: ["providers", "label-format", "divider-label", "disabled", "data-testid"],
-  parts: ["root", "divider", "list", "provider", "provider-button"],
-  slots: [],
-  events: ["zl-sso-select"],
-} as const;
 
 declare global {
   interface HTMLElementTagNameMap {

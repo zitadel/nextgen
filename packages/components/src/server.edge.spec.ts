@@ -8,7 +8,7 @@ import * as entry from "../dist/server.mjs";
  * entry in the exports map must load in the edge VM, so a new one is tested
  * here unless it is added to this list on purpose.
  */
-const NEEDS_A_DOM = ["./standalone", "./atoms", "./manifests", "./orchestrator"];
+const NEEDS_A_DOM = ["./standalone", "./atoms", "./orchestrator"];
 
 /**
  * Loads the built `server.ts` inside the `edge-runtime` VM (the `edge` project
