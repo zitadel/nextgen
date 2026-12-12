@@ -41,9 +41,10 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
 - Never call `CSS.escape` in runtime code: jsdom does not ship it.
 - Atom CSS references `var(--zl-*)`; a Lit `css` template uses the `t` helper
   (`src/styles/tokens.ts`). New tokens belong in `@zitadel/design-tokens`.
-- A new attribute or part on an atom goes into its manifest
-  (`src/manifests.ts`): the sanitiser's allowlist and `exportparts` derive
-  from `manifestRegistry`, so an unlisted part is unreachable.
+- Never list an atom's attributes, parts, slots or events by hand: `pnpm cem`
+  generates `packages/config/src/generated/atoms.ts` from the classes and
+  templates, and the sanitiser, `{% atom %}` and `exportparts` read it. The
+  drift test fails until it is rerun.
 - Never mutate `innerHTML`; only the orchestrator renders Liquid output, with
   `unsafeHTML` inside `render()`.
 - Coordinate before adding a `template` accessor to `<zitadel-login>`: it
@@ -85,8 +86,8 @@ The widget never broadcasts a password or one-time-code value through its own ev
 - Put a test in the lowest project that proves it (the ladder in
   [`packages/testing/AGENTS.md`](../testing/AGENTS.md#which-layer-a-test-belongs-in)):
   form association and focus in `browser`, markup and ARIA in `unit`.
-- A new atom ships with a manifest entry, a unit spec, a browser spec if it
-  takes input, and a spec that the sanitiser keeps it.
+- A new atom ships with a unit spec, a browser spec if it takes input, a spec
+  that the sanitiser keeps it, and its events in `atoms/event-contract.spec.ts`.
 - Mock the Flow API with `setupMockHandlers()` from `@zitadel/api-mock`, never
   hand-rolled handlers.
 - The sign-in handover (exchange, `Set-Cookie`, navigation) is covered by the

@@ -80,13 +80,12 @@ Each step's package has its own `AGENTS.md`; follow it.
    then the painted `.zr-<id>` surface.
 4. **Atom**: `src/atoms/zl-<id>.ts`. An atom that holds a value extends
    `FormAtom` (`src/internal/form-atom.ts`); never hand-roll
-   `formAssociated`. Import the CSS with `?inline`, export a manifest, export
-   the atom from `src/atoms/index.ts`, add the manifest to `src/manifests.ts`
-   and the public API to `src/index.ts`.
+   `formAssociated`. Import the CSS with `?inline`, export the atom from
+   `src/atoms/index.ts` and the public API from `src/index.ts`, then run
+   `pnpm cem` in `packages/components` to regenerate the atom data.
 5. **Tests**, at the lowest layer that proves the property: `zl-<id>.spec.ts`
    (jsdom: markup, ARIA), `zl-<id>.browser.spec.ts` (Chromium: form, keyboard,
-   focus) only if needed, the tag in `src/manifests.spec.ts` and its events in
-   `src/atoms/event-contract.spec.ts`.
+   focus) only if needed, and its events in `src/atoms/event-contract.spec.ts`.
 6. **Story**: `src/<id>.stories.ts`, one `Default` under `Atoms/<Name>`.
 7. **Verify** with `turbo run dev --filter=@zitadel/storybook` (HMR from
    source), then `turbo run test --filter=@zitadel/components` and

@@ -7,7 +7,7 @@
 - **Authoring validator** (`validateLoginTemplate` in `@zitadel/config/template`), run by `zitadel plan` / `apply`. It checks four things: the template is within the size cap, contains none of the banned patterns, carries a `{% mandatory_gates %}` tag, and parses as LiquidJS. It does not look at steps, fields, or atoms.
 - **Server gate**, on publish. It mirrors the size cap and the banned patterns only; it cannot parse the LiquidJS dialect.
 - **Runtime safety net** in the component, described below.
-- **Atom manifests**, one per shipped atom, each defined beside its atom in `packages/components/src/atoms/` and collected in the registry `packages/components/src/manifests.ts`. The sanitiser and the part forwarding read the registry. Nothing validates templates against them yet.
+- **Atom data**, one entry per shipped atom, generated from the atom classes and their templates into `packages/config/src/generated/atoms.ts` (`ATOMS`). The sanitiser, the part forwarding and the `{% atom %}` validator read it. The structural checks below do not read it yet.
 
 The component runs no template validator. It parses and renders the template, and a template that throws renders the bundled default instead.
 
@@ -30,37 +30,30 @@ flowchart TB
 |---|---|---|---|
 | XSS, auto-escape, banned filters (`raw`), CSP enforcement, DOMPurify sanitisation | **Security** | [`../flowengine/template-security.md`](../flowengine/template-security.md) | Server-side on save. Non-negotiable. |
 | `{% mandatory_gates %}` emitted, template parses | **Authoring** (shipped) | `@zitadel/config/template` | `zitadel plan` / `apply`. |
-| Required fields/gates present, one primary action, no unknown atoms | **Structural** (design) | Atom manifests + flow definition | Not built. |
+| Required fields/gates present, one primary action, no unknown atoms | **Structural** (design) | Atom data + flow definition | Not built. |
 
 Authoritative XSS/CSP rules live in `template-security.md`. This file is capability coverage only.
 
-## Atom manifest
+## Atom data
 
-Every `<zl-*>` atom ships a machine-readable manifest. Two shipped ones, with the longer lists shortened:
+Every `<zl-*>` atom's public surface is generated, not written by hand. `pnpm cem` in `packages/components` reads each atom class and the `part` and `<slot>` names its templates write, and writes `ATOMS` to `packages/config/src/generated/atoms.ts`. For each atom it holds the attributes the class takes, its parts, its slots and its `zl-*` events. Two entries, with the longer lists shortened:
 
-```json
-{
-  "tag": "zl-field",
-  "consumes": { "field": { "required": true } },
-  "attrs":    ["name", "label", "type", "value", "autocomplete", "required", "invalid", "error"],
-  "parts":    ["root", "label", "input", "help", "error"],
-  "slots":    ["prefix", "suffix", "help"],
-  "events":   ["zl-input", "zl-submit"]
-}
-
-{
-  "tag": "zl-button",
-  "consumes": { "action": { "kind": "submit", "required": false } },
-  "attrs":    ["hierarchy", "size", "type", "action", "loading", "disabled", "block", "label"],
-  "parts":    ["root", "spinner"],
-  "slots":    ["", "leading", "trailing"],
-  "events":   ["zl-submit"]
-}
+```ts
+"zl-field": {
+  attributes: ["name", "label", "type", "value", "autocomplete", "required", "invalid", "error"],
+  parts: ["root", "label", "input", "help", "error"],
+  slots: ["prefix", "suffix", "help"],
+  events: ["zl-input", "zl-submit"],
+},
+"zl-button": {
+  attributes: ["hierarchy", "size", "type", "action", "loading", "disabled", "block", "label"],
+  parts: ["root", "spinner"],
+  slots: ["", "leading", "trailing"],
+  events: ["zl-submit"],
+},
 ```
 
-The manifest type also has a `satisfies_gate` field for an atom that satisfies a gate. No shipped atom sets it.
-
-Manifests are the single source of truth for parts, slots, and what an atom binds to on the step.
+The data is the single source of truth for parts, slots and attributes. It has no step binding (`consumes`) or gate (`satisfies_gate`) field: nothing read them.
 
 ## Static validation (design)
 
@@ -74,7 +67,7 @@ Given a flow definition (from the flow engine) and a template:
    - Exactly one primary `<zl-button>` is reachable.
    - Every secondary entry in `actions` has at most one matching affordance.
    - A trailing `{% mandatory_gates %}` tag is present.
-   - No `<zl-*>` tags are unknown to the manifest registry.
+   - No `<zl-*>` tags are unknown to `ATOMS`.
 
 Output is structured: `{ step_name, missing[], unknown[], duplicated[] }`. An editor would surface these inline, and `zitadel plan` / `apply` before upload.
 

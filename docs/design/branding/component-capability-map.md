@@ -92,7 +92,7 @@ A runtime action's `kind` is one of `submit`, `passkey`, `passkey_register`, `na
 
 ## Component Inventory
 
-The shipped atoms (`packages/components/src/manifests.ts`):
+The shipped atoms (the generated `ATOMS` in `packages/config/src/generated/atoms.ts`):
 
 | Component | Covers |
 |---|---|

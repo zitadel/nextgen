@@ -34,7 +34,7 @@ Custom properties inherit across shadow boundaries, so these reach the atoms' in
 
 Use `::part()` to restyle internals of a named atom without forking it. Two scopes:
 
-**Through the orchestrator** — the page embedding `<zitadel-login>` addresses atom internals as `<atom>-<part>`: the atom's tag minus `zl-`, a hyphen, the part name. The orchestrator stamps the forwarding (`exportparts`, derived from the manifest registry in `packages/components/src/orchestrator/exportparts.ts`) on every atom it renders — template-rendered and gate-patched alike — so the mapping holds for tenant templates too. Templates cannot author their own forwarding; the sanitiser strips `exportparts`.
+**Through the orchestrator** — the page embedding `<zitadel-login>` addresses atom internals as `<atom>-<part>`: the atom's tag minus `zl-`, a hyphen, the part name. The orchestrator stamps the forwarding (`exportparts`, derived from the generated atom data in `packages/components/src/orchestrator/exportparts.ts`) on every atom it renders — template-rendered and gate-patched alike — so the mapping holds for tenant templates too. Templates cannot author their own forwarding; the sanitiser strips `exportparts`.
 
 ```css
 zitadel-login::part(field-input) {
@@ -50,7 +50,7 @@ The orchestrator additionally exposes its own chrome parts directly: `form`, `pa
 
 **Directly composed atoms** — a page using atoms without the orchestrator addresses bare part names: `zl-field::part(input)`.
 
-Each atom's manifest is the canonical part catalogue ([`validator.md`](validator.md)). Part names and the `<atom>-<part>` forwarding rule are public contract and follow the same stability rules as token names.
+The generated atom data is the canonical part catalogue ([`validator.md`](validator.md)). Part names and the `<atom>-<part>` forwarding rule are public contract and follow the same stability rules as token names.
 
 ## Tier 3: Named slots
 
@@ -63,7 +63,7 @@ Inject content into well-defined slots on atoms:
 </zl-field>
 ```
 
-Slots are declared per-atom; the set of available slots is part of each atom's manifest (see [`validator.md`](validator.md)).
+Slots are declared per-atom; the set of available slots is part of each atom's generated data (see [`validator.md`](validator.md)).
 
 ## Tier 4: Eject
 
@@ -90,5 +90,5 @@ This is separate from `zitadel branding eject`, which ships and copies the login
 ## See also
 
 - [`tokens.md`](tokens.md): tier 1.
-- [`validator.md`](validator.md): manifests list parts and slots.
+- [`validator.md`](validator.md): the generated atom data lists parts and slots.
 - [`../platform/overview.md`](../platform/overview.md): `npx zitadel add`, protocol pin.

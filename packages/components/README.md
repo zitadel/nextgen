@@ -16,9 +16,9 @@ The package exports:
   and form submission, and applies branding/theme/locale; `<zitadel-logout>`
   for sign-out; and `<zitadel-session>`, the post-sign-in "signed in" card
   (session read + sign-out in one element).
-- **Tokens & manifests** — design tokens (`--zl-*` CSS custom properties), a
-  Liquid template registry, and per-atom manifests describing allowed
-  attributes/parts/events for sanitiser allowlists.
+- **Tokens & atom data** — design tokens (`--zl-*` CSS custom properties), a
+  Liquid template registry, and the generated per-atom data (attributes, parts,
+  slots, events) that the sanitiser allowlists read.
 
 It is consumed directly by tenants embedding the auth UI on their own pages
 and indirectly by the `apps/console` shell.
@@ -79,7 +79,7 @@ What `<zitadel-login>` handles for you:
   `branding.theme.mode`, else the variant default (`page` dark, `widget`
   follows `prefers-color-scheme`).
 - Mandatory gates (terms, captcha) enforced before submit.
-- Output sanitised before injection with the browser's `Element.setHTML()`, or DOMPurify (loaded on demand) where the browser lacks it: safe HTML plus the `<zl-*>` atoms and the attributes their manifests declare.
+- Output sanitised before injection with the browser's `Element.setHTML()`, or DOMPurify (loaded on demand) where the browser lacks it: safe HTML plus the `<zl-*>` atoms and the attributes they take.
 - Stateless server: each flow's HttpOnly `_zflow_{flow_id}` cookie is the
   source of truth between requests; every call runs with
   `credentials: "include"`.
@@ -244,7 +244,7 @@ Resolution runs strongest-first: this `theme` property → the tenant's
 
 Atom internals forward through the orchestrator as `<atom>-<part>` names —
 `zitadel-login::part(field-input)`, `zitadel-login::part(button-root)` — for
-every part an atom's manifest declares; bare names (`zl-field::part(input)`)
+every part an atom's templates declare; bare names (`zl-field::part(input)`)
 apply when composing atoms directly without the orchestrator
 (`exportparts.browser.spec.ts` pins the forwarding).
 
@@ -277,7 +277,7 @@ Do not build on server-rendered markup that carries an object-valued prop. React
 
 ### Edge runtimes
 
-Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with the `browser` condition next to `workerd`, `worker` or `edge-light`, so Lit's browser build throws `HTMLElement is not defined` as soon as it is imported. When one of those conditions is active together with `browser`, the package root therefore resolves to a build that never loads Lit and defines no element. It keeps what does not need one: `en` and `businessLocales`, `tokens` and `cssVars`, the branding helpers, the attribution markup and the flow API client. The elements, their manifests, the sanitiser and `ThemeController` are not in it, so a bundle for those runtimes fails at build time if it imports one. The other entries (`./atoms`, `./manifests`, `./orchestrator`, `./standalone`) are unchanged and still need a DOM, as does the root under `browser` alone. Without `browser`, `workerd`, `worker` and `edge-light` resolve to the full root as before.
+Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with the `browser` condition next to `workerd`, `worker` or `edge-light`, so Lit's browser build throws `HTMLElement is not defined` as soon as it is imported. When one of those conditions is active together with `browser`, the package root therefore resolves to a build that never loads Lit and defines no element. It keeps what does not need one: `en` and `businessLocales`, `tokens` and `cssVars`, the branding helpers, the attribution markup and the flow API client. The elements, the sanitiser and `ThemeController` are not in it, so a bundle for those runtimes fails at build time if it imports one. The other entries (`./atoms`, `./orchestrator`, `./standalone`) are unchanged and still need a DOM, as does the root under `browser` alone. Without `browser`, `workerd`, `worker` and `edge-light` resolve to the full root as before.
 
 ## Element APIs
 
@@ -483,7 +483,6 @@ packages/components/
 │   │   └── templates/     default.liquid (all steps) + layout-chrome.css
 │   ├── tokens/            re-export of @zitadel/design-tokens
 │   ├── styles/            shared host styles, focus ring, t() css-var bridge
-│   ├── manifests.ts       per-atom attribute / part / event manifests
 │   ├── server.ts          Lit-free subset the root resolves to on edge
 │   └── index.ts           barrel
 ├── tsdown.config.ts       library build (externalises its runtime deps)
