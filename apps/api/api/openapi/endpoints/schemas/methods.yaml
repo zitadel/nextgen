@@ -88,8 +88,8 @@ post:
 
 get:
   operationId: listSchemas
-  x-zitadel-availability: both
   x-zitadel-cli: schema list
+  x-zitadel-availability: both
   summary: List schemas
   description: |
     Lists the schemas of a project, newest first, paginated with a cursor.

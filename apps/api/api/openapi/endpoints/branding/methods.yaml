@@ -59,8 +59,8 @@ post:
 
 get:
   operationId: listBranding
-  x-zitadel-availability: both
   x-zitadel-cli: branding list
+  x-zitadel-availability: both
   summary: List branding revisions
   description: |
     Lists a project's branding revisions, newest first, paginated with a cursor.

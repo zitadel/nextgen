@@ -1,7 +1,7 @@
 get:
   operationId: getApplication
-  x-zitadel-availability: both
   x-zitadel-cli: application get
+  x-zitadel-availability: both
   summary: Get an application by ID
   description: |
     Returns an application that authenticates its users via Zitadel, by ID

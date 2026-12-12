@@ -86,8 +86,8 @@ post:
 
 get:
   operationId: listFlowDefinitions
-  x-zitadel-availability: both
   x-zitadel-cli: flow-definition list
+  x-zitadel-availability: both
   summary: List flow definitions
   description: |
     Lists the project's flow definitions with their configurations, newest by

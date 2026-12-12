@@ -1,7 +1,7 @@
 post:
   operationId: createDeployment
-  x-zitadel-availability: both
   x-zitadel-cli: deployment create
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   summary: Create a deployment
   description: |
@@ -263,8 +263,8 @@ post:
             $ref: ../../components/error-details.yaml
 get:
   operationId: listDeployments
-  x-zitadel-availability: both
   x-zitadel-cli: deployment list
+  x-zitadel-availability: both
   summary: List deployments
   description: |
     Lists the project's deployments: the history of what ran where and when,

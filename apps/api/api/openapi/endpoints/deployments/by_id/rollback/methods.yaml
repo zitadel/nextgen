@@ -1,7 +1,7 @@
 post:
   operationId: rollbackDeployment
-  x-zitadel-availability: both
   x-zitadel-cli: deployment rollback
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   summary: Roll back to a deployment
   description: |

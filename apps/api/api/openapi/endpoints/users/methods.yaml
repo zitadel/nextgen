@@ -1,7 +1,7 @@
 post:
   operationId: createUser
-  x-zitadel-availability: both
   x-zitadel-cli: user create
+  x-zitadel-availability: both
   summary: Create a user
   description: |
     Creates a user whose attributes satisfy the user schema named in the request.

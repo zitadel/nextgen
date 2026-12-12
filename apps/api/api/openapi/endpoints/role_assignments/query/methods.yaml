@@ -1,7 +1,7 @@
 post:
   operationId: queryRoleAssignments
-  x-zitadel-availability: project
   x-zitadel-cli: role-assignment list
+  x-zitadel-availability: project
   x-zitadel-read-only: true
   summary: Query role assignments
   # Role assignments are not in `resource_scope_index`, so the project scope is required

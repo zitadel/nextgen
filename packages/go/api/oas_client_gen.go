@@ -1772,16 +1772,13 @@ type Invoker interface {
 	//
 	// Returns a page of a project's teams.
 	//
-	// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-	// project to list; without it, the credential's own project is listed.
+	// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 	//
 	// POST /projects/{project_id}/teams/query
 	QueryTeams(ctx context.Context, request *QueryTeamsRequest, params QueryTeamsParams) (QueryTeamsRes, error)
 	// QueryUsers invokes queryUsers operation.
 	//
 	// Returns the users of a project, paginated with a cursor.
-	//
-	// `project_id` names the project to list; without it, the credential's own project is listed.
 	//
 	// Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 	// Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).
@@ -20522,8 +20519,7 @@ func (c *Client) sendQuerySessions(ctx context.Context, request *QuerySessionsRe
 //
 // Returns a page of a project's teams.
 //
-// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-// project to list; without it, the credential's own project is listed.
+// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 //
 // POST /projects/{project_id}/teams/query
 func (c *Client) QueryTeams(ctx context.Context, request *QueryTeamsRequest, params QueryTeamsParams) (QueryTeamsRes, error) {
@@ -20683,8 +20679,6 @@ func (c *Client) sendQueryTeams(ctx context.Context, request *QueryTeamsRequest,
 // QueryUsers invokes queryUsers operation.
 //
 // Returns the users of a project, paginated with a cursor.
-//
-// `project_id` names the project to list; without it, the credential's own project is listed.
 //
 // Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 // Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).

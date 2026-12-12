@@ -1,7 +1,7 @@
 get:
   operationId: getRoleAssignment
-  x-zitadel-availability: project
   x-zitadel-cli: role-assignment get
+  x-zitadel-availability: project
   summary: Get a role assignment by ID
   # Role assignments are not registered in `resource_scope_index`, which is why the
   # project scope is required on the query, as it is for events.
@@ -78,8 +78,8 @@ get:
 
 delete:
   operationId: deleteRoleAssignment
-  x-zitadel-availability: project
   x-zitadel-cli: role-assignment delete
+  x-zitadel-availability: project
   summary: Delete a role assignment
   description: |
     Revokes a role assignment this API manages and emits `role_assignment.deleted`.

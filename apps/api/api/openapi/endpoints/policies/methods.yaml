@@ -1,7 +1,7 @@
 get:
   operationId: listPolicies
-  x-zitadel-availability: both
   x-zitadel-cli: policy list
+  x-zitadel-availability: both
   summary: List policies
   description: |
     Lists the project's policies, one per policy name, each as its newest

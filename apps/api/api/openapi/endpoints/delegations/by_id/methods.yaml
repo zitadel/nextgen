@@ -1,7 +1,7 @@
 get:
   operationId: getDelegation
-  x-zitadel-availability: both
   x-zitadel-cli: delegation get
+  x-zitadel-availability: both
   summary: Get a delegation by ID
   description: |
     Returns a delegation, revoked, expired or not.

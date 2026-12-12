@@ -37481,8 +37481,7 @@ func (s *Server) handleQueryPlatformSessionsRequest(args [0]string, argsEscaped 
 //
 // Returns a page of a project's teams.
 //
-// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-// project to list; without it, the credential's own project is listed.
+// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 //
 // The platform's own `queryTeams`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -37691,8 +37690,6 @@ func (s *Server) handleQueryPlatformTeamsRequest(args [0]string, argsEscaped boo
 // handleQueryPlatformUsersRequest handles queryPlatformUsers operation.
 //
 // Returns the users of a project, paginated with a cursor.
-//
-// `project_id` names the project to list; without it, the credential's own project is listed.
 //
 // Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 // Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).
@@ -38540,8 +38537,7 @@ func (s *Server) handleQuerySessionsRequest(args [1]string, argsEscaped bool, w 
 //
 // Returns a page of a project's teams.
 //
-// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-// project to list; without it, the credential's own project is listed.
+// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 //
 // POST /projects/{project_id}/teams/query
 func (s *Server) handleQueryTeamsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -38762,8 +38758,6 @@ func (s *Server) handleQueryTeamsRequest(args [1]string, argsEscaped bool, w htt
 // handleQueryUsersRequest handles queryUsers operation.
 //
 // Returns the users of a project, paginated with a cursor.
-//
-// `project_id` names the project to list; without it, the credential's own project is listed.
 //
 // Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 // Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).

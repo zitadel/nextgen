@@ -1,7 +1,7 @@
 get:
   operationId: listEvents
-  x-zitadel-availability: both
   x-zitadel-cli: event list
+  x-zitadel-availability: both
   x-zitadel-agent-note: >-
     To read one sign-in, filter by the `correlation_id` of any of its events:
     it starts with `auth.request.created` or `auth.attempt.created`, a failed

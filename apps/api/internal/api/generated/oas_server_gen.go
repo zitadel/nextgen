@@ -3272,8 +3272,7 @@ type Handler interface {
 	//
 	// Returns a page of a project's teams.
 	//
-	// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-	// project to list; without it, the credential's own project is listed.
+	// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 	//
 	// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
 	// people who sign in to the console and manage projects.
@@ -3283,8 +3282,6 @@ type Handler interface {
 	// QueryPlatformUsers implements queryPlatformUsers operation.
 	//
 	// Returns the users of a project, paginated with a cursor.
-	//
-	// `project_id` names the project to list; without it, the credential's own project is listed.
 	//
 	// Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 	// Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).
@@ -3342,16 +3339,13 @@ type Handler interface {
 	//
 	// Returns a page of a project's teams.
 	//
-	// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-	// project to list; without it, the credential's own project is listed.
+	// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 	//
 	// POST /projects/{project_id}/teams/query
 	QueryTeams(ctx context.Context, req *QueryTeamsRequest, params QueryTeamsParams) (QueryTeamsRes, error)
 	// QueryUsers implements queryUsers operation.
 	//
 	// Returns the users of a project, paginated with a cursor.
-	//
-	// `project_id` names the project to list; without it, the credential's own project is listed.
 	//
 	// Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 	// Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).

@@ -1,7 +1,7 @@
 get:
   operationId: getPolicy
-  x-zitadel-availability: both
   x-zitadel-cli: policy get
+  x-zitadel-availability: both
   summary: Get a policy by ID
   description: |
     Returns a policy as its newest revision. A revision applies once a deployed

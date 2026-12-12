@@ -1,7 +1,7 @@
 post:
   operationId: createTeamMembership
-  x-zitadel-availability: both
   x-zitadel-cli: team member add
+  x-zitadel-availability: both
   summary: Create a team membership
   description: |
     Adds an existing user of the team's project to the team as an active member.

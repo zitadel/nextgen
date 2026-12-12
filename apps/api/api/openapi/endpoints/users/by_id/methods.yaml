@@ -1,7 +1,7 @@
 get:
   operationId: getUser
-  x-zitadel-availability: both
   x-zitadel-cli: user get
+  x-zitadel-availability: both
   summary: Get a user by ID
   description: |
     Returns a user by ID, with the attributes its schema defines.
@@ -77,8 +77,8 @@ get:
 
 patch:
   operationId: updateUser
-  x-zitadel-availability: both
   x-zitadel-cli: user update
+  x-zitadel-availability: both
   summary: Update a user by ID
   description: |
     Partially updates a user's schema-defined attributes, and optionally
@@ -186,8 +186,8 @@ patch:
 
 delete:
     operationId: deleteUser
-    x-zitadel-availability: both
     x-zitadel-cli: user delete
+    x-zitadel-availability: both
     summary: Delete a user by ID
     description: |
       Deletes a user, removes them from every team they belong to, and revokes

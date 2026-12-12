@@ -187,8 +187,8 @@ post:
 
 get:
   operationId: listReleases
-  x-zitadel-availability: both
   x-zitadel-cli: release list
+  x-zitadel-availability: both
   summary: List releases
   description: |
     Lists the project's releases, newest first. A release is a snapshot of the

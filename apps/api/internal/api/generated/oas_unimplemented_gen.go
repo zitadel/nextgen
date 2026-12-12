@@ -3796,8 +3796,7 @@ func (UnimplementedHandler) QueryPlatformSessions(ctx context.Context, req *Quer
 //
 // Returns a page of a project's teams.
 //
-// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-// project to list; without it, the credential's own project is listed.
+// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 //
 // The platform's own `queryTeams`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -3810,8 +3809,6 @@ func (UnimplementedHandler) QueryPlatformTeams(ctx context.Context, req *QueryTe
 // QueryPlatformUsers implements queryPlatformUsers operation.
 //
 // Returns the users of a project, paginated with a cursor.
-//
-// `project_id` names the project to list; without it, the credential's own project is listed.
 //
 // Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 // Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).
@@ -3881,8 +3878,7 @@ func (UnimplementedHandler) QuerySessions(ctx context.Context, req *QuerySession
 //
 // Returns a page of a project's teams.
 //
-// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
-// project to list; without it, the credential's own project is listed.
+// Pass the response's `next_page_token` as `page_token` to fetch the next page.
 //
 // POST /projects/{project_id}/teams/query
 func (UnimplementedHandler) QueryTeams(ctx context.Context, req *QueryTeamsRequest, params QueryTeamsParams) (r QueryTeamsRes, _ error) {
@@ -3892,8 +3888,6 @@ func (UnimplementedHandler) QueryTeams(ctx context.Context, req *QueryTeamsReque
 // QueryUsers implements queryUsers operation.
 //
 // Returns the users of a project, paginated with a cursor.
-//
-// `project_id` names the project to list; without it, the credential's own project is listed.
 //
 // Accepts either a project secret (`oauth2`) or a user-bound console session cookie (`sessionCookie`).
 // Cookie-authenticated requests follow the scheme's CSRF rules (`sessionCookie`).

@@ -235,8 +235,8 @@
     "/projects/{project_id}/users": {
       "post": {
         "operationId": "createUser",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "user create",
+        "x-zitadel-availability": "both",
         "summary": "Create a user",
         "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only an operator creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `operators_only`.\n",
         "tags": [
@@ -339,11 +339,11 @@
     "/projects/{project_id}/users/query": {
       "post": {
         "operationId": "queryUsers",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "user list",
+        "x-zitadel-availability": "both",
         "x-zitadel-read-only": true,
         "summary": "Query users",
-        "description": "Returns the users of a project, paginated with a cursor.\n\n`project_id` names the project to list; without it, the credential's own\nproject is listed.\n\nAccepts either a project secret (`oauth2`) or a user-bound console\nsession cookie (`sessionCookie`). Cookie-authenticated requests\nfollow the scheme's CSRF rules (`sessionCookie`).\n\nWith a project secret, embedding `teams` with `expand`, or filtering by\n`team_id`, also needs `team_membership.read`. Embedding\n`lifecycle_owner_team` needs `team.read`. A console session carries no\nscopes: it may do both when it may read the whole project, and gets\n`403 user.permission_denied` otherwise.\n",
+        "description": "Returns the users of a project, paginated with a cursor.\n\nAccepts either a project secret (`oauth2`) or a user-bound console\nsession cookie (`sessionCookie`). Cookie-authenticated requests\nfollow the scheme's CSRF rules (`sessionCookie`).\n\nWith a project secret, embedding `teams` with `expand`, or filtering by\n`team_id`, also needs `team_membership.read`. Embedding\n`lifecycle_owner_team` needs `team.read`. A console session carries no\nscopes: it may do both when it may read the whole project, and gets\n`403 user.permission_denied` otherwise.\n",
         "tags": [
           "Users"
         ],
@@ -424,8 +424,8 @@
     "/projects/{project_id}/users/{user_id}": {
       "get": {
         "operationId": "getUser",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "user get",
+        "x-zitadel-availability": "both",
         "summary": "Get a user by ID",
         "description": "Returns a user by ID, with the attributes its schema defines.\n\nWith `team_id`, the user is returned only while they are an active member\nof that team.\n",
         "tags": [
@@ -505,8 +505,8 @@
       },
       "patch": {
         "operationId": "updateUser",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "user update",
+        "x-zitadel-availability": "both",
         "summary": "Update a user by ID",
         "description": "Partially updates a user's schema-defined attributes, and optionally\nmoves the user to another registered schema. The merged result is\nvalidated against the schema before commit. Concurrent writes are\nlast-write-wins.\n\nTo move the user, send `schema` with the `id` of a registered schema, as\n`publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.\n\nTo ask whether a patch would succeed, send it with `\"dry_run\": true`. It takes\nthe same permission and answers the same status and `details` as the real\nrequest, and it changes nothing and emits no `user.updated`. The request\nitself is still recorded as `request.api`, like any other API call. A `200`\nholds for the moment of the check: a unique value that is free then can be\ntaken before the real request, which then answers `409`.\n\n`dry_run` is a body field so that a server from before it refuses the\nrequest as malformed (`400 req.invalid`) instead of applying the patch.\n\nA change to the attribute a sign-in identifies the user by (the one the\nschema designates with `x-identifier`, such as `email`), or a move to a\nschema that designates another, asks more than the editor role\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is\none. A caller who does not answers `403 user.permission_denied`, with\n`details.details.reason` `target_holds_more` when the user holds more. On\nthe reserved platform project only an operator changes another user's\nidentifier (reason `operators_only`), or, on a deployment that names no\noperator, its admins under the same check. A dry run answers the same.\n",
         "tags": [
@@ -595,8 +595,8 @@
       },
       "delete": {
         "operationId": "deleteUser",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "user delete",
+        "x-zitadel-availability": "both",
         "summary": "Delete a user by ID",
         "description": "Deletes a user, removes them from every team they belong to, and revokes\nevery role assignment they hold, on any project.\n\nThe user is removed, not deactivated, and the deletion emits `user.deleted`,\nplus `role_assignment.deleted` for each role assignment, on its project.\nWith a project secret the request is idempotent: deleting a user that exists\nin no project succeeds without changing anything. Deleting the last active\nmember of a project's owning team returns 409 `proj.last_owner` and changes\nnothing.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n",
         "tags": [
@@ -2018,8 +2018,8 @@
     "/platform/users/me/personal_access_tokens": {
       "post": {
         "operationId": "createMyPersonalAccessToken",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "personal-access-token create",
+        "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "x-zitadel-asks": true,
         "x-zitadel-returns-secret": true,
@@ -2113,8 +2113,8 @@
       },
       "get": {
         "operationId": "listMyPersonalAccessTokens",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "personal-access-token list",
+        "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "x-zitadel-agent-note": "Lists the records of the caller's own personal access tokens; it never returns a token.",
         "summary": "List my personal access tokens",
@@ -2193,8 +2193,8 @@
     "/platform/users/me/personal_access_tokens/{personal_access_token_id}": {
       "delete": {
         "operationId": "revokeMyPersonalAccessToken",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "personal-access-token revoke",
+        "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "x-zitadel-destructive": true,
         "x-zitadel-agent-note": "Revokes one of the caller's own personal access tokens; a token may revoke itself, after which it is refused.",
@@ -2262,6 +2262,7 @@
     "/platform/users/me/projects": {
       "get": {
         "operationId": "listMyProjects",
+        "x-zitadel-cli": "project list",
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "List the projects I can act on",
@@ -3540,7 +3541,6 @@
     "/projects/query": {
       "post": {
         "operationId": "queryProjects",
-        "x-zitadel-cli": "project list",
         "x-zitadel-read-only": true,
         "x-zitadel-secret-only": true,
         "summary": "Query projects",
@@ -3627,8 +3627,8 @@
     "/projects/{project_id}": {
       "get": {
         "operationId": "getProject",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "project get",
+        "x-zitadel-availability": "both",
         "summary": "Get a project by ID",
         "description": "Returns a project's current state: its name, origins, password hashing\nmethod and owning team.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who holds a role on the project.\n",
         "tags": [
@@ -3697,8 +3697,8 @@
       },
       "patch": {
         "operationId": "updateProject",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "project update",
+        "x-zitadel-availability": "both",
         "summary": "Update a project",
         "description": "Updates a project's name or password hashing method.\n\nFields you leave out keep their value. Sending `password_hash: null` drops\nthe project's own method and returns to the server default. A change of\nmethod rewrites no stored password: each moves to the new method when its\nowner next signs in or sets a new password.\n\nAuthenticate with the project secret, or with the session of a signed-in\nperson who can act on the project.\n",
         "tags": [
@@ -4306,8 +4306,8 @@
     "/projects/{project_id}/origins": {
       "post": {
         "operationId": "addProjectOrigin",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "origin add",
+        "x-zitadel-availability": "both",
         "summary": "Add an origin pattern",
         "description": "Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.\n\nAn origin pattern says which web origins the project accepts. A `primary`\npattern must be an exact URL with no wildcard. A `preview` pattern may\ninclude a single DNS-label wildcard.\n\nWhile the project has no patterns, it admits no origin except a loopback\norigin, so the first pattern you add opens it to the origins that\npattern matches. Admitting an origin is not serving it: a new `primary`\norigin answers `rel.not_deployed` until the next deploy to primary\n(`zitadel deploy`).\n\nAdding a pattern that already exists with the same kind is idempotent and\nanswers `201` with the stored origin. If the pattern exists with the other\nkind, the request is refused with `origin.kind_conflict`: remove it with\n`removeProjectOrigin` (`POST /projects/{project_id}/origins/remove`), then add it again.\n",
         "tags": [
@@ -4389,8 +4389,8 @@
     "/projects/{project_id}/origins/remove": {
       "post": {
         "operationId": "removeProjectOrigin",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "origin rm",
+        "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Remove an origin pattern",
         "description": "Removes one origin pattern from the project's origins.\n\nRequests from URLs only that pattern admitted are refused from then on.\nLive previews and deployment history are untouched. Removing the last\npattern leaves an empty list, which admits no origin except a loopback\norigin.\nRemoving a pattern that is already absent is idempotent and answers `204`.\n\nThe body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.\n",
@@ -4473,8 +4473,8 @@
     "/projects/{project_id}/previews": {
       "get": {
         "operationId": "listProjectPreviews",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "preview list",
+        "x-zitadel-availability": "both",
         "summary": "List a project's previews",
         "description": "Lists the project's live previews, newest first by `created_at`.\n\nA preview is a URL with a deployment on it, served until it expires.\nAn expired or removed preview is not listed. What was deployed to it stays\nin `GET /deployments`.\n",
         "tags": [
@@ -4567,8 +4567,8 @@
     "/projects/{project_id}/previews/remove": {
       "post": {
         "operationId": "removeProjectPreview",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "preview rm",
+        "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Remove a preview",
         "description": "Ends a preview before it expires: the URL stops being served at once.\n\nThe deployments to it stay in the history. The call is idempotent.\nA URL with no live preview answers `204` too. That includes one that\nexpired or was removed before, so a cleanup that races the expiry still\nsucceeds.\n\nThe URL travels in the body rather than the path because an origin\ncontains `/`. Take it from `listProjectPreviews` (`GET /projects/{project_id}/previews`).\n",
@@ -4727,8 +4727,8 @@
     "/projects/{project_id}/sessions/query": {
       "post": {
         "operationId": "querySessions",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "session list",
+        "x-zitadel-availability": "both",
         "x-zitadel-read-only": true,
         "summary": "Query sessions",
         "description": "Returns a page of a project's sessions.\n\nSessions of every lifecycle state are returned; each carries its `state`.\nRequires the `session.read` scope and the admin role on the project: each\nsession records the IP and user agent its user signed in from, so a viewer\nor an editor is refused.\n",
@@ -4903,8 +4903,8 @@
     "/projects/{project_id}/sessions/{session_id}": {
       "get": {
         "operationId": "getSession",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "session get",
+        "x-zitadel-availability": "both",
         "summary": "Get a session by ID",
         "description": "Returns the current state of a session, including its factors and all currently satisfied assurance levels.\n\nAn assurance level is a profile, such as `urn:nist:aal:2`, that the\nsession's verified factors satisfy. `assurance_levels[]` may shrink over time\nas factor freshness windows expire, without the session itself expiring.\nTo restore a dropped level, use step-up authentication: create an\nauthentication attempt with the same `session_id`.\n\nA session is read by its own user, by an admin of its project and by the\ndeployment's operators. A viewer or an editor of the project is refused.\n",
         "tags": [
@@ -4974,8 +4974,8 @@
       },
       "delete": {
         "operationId": "revokeSession",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "session revoke",
+        "x-zitadel-availability": "both",
         "summary": "Revoke a session",
         "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, and is allowed to the session's own\nuser, to an admin of its project and to the deployment's operators.\nEnd-user sign-out with the session cookie is `DELETE /sessions/me`\n(`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n",
         "tags": [
@@ -5571,8 +5571,8 @@
       },
       "get": {
         "operationId": "listSchemas",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "schema list",
+        "x-zitadel-availability": "both",
         "summary": "List schemas",
         "description": "Lists the schemas of a project, newest first, paginated with a cursor.\nFilter by `object_type` or `kind`, and choose which revisions to return\nwith `revisions`.\n\nA schema's `id` is what `createUser` (`POST /users`) takes as `schema`.\n",
         "tags": [
@@ -5695,8 +5695,8 @@
     "/projects/{project_id}/schemas/{schema_id}": {
       "get": {
         "operationId": "getSchema",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "schema get",
+        "x-zitadel-availability": "both",
         "summary": "Get a schema by ID",
         "description": "Returns a schema by ID. A schema ID identifies one immutable revision, so\nthis returns exactly that revision. To find the current revision of an\nobject type, call `listSchemas` (`GET /schemas`) with `revisions=latest`.\n\nSchema IDs are unique within a project, not across projects (the seeded\ndefault schema carries the same `$id` in every project). A console\nsession that manages more than one project names the project with\n`project_id`; without it, the ID is resolved in the credential's own\nproject when it is ambiguous. A project secret always resolves in its\nown project and ignores `project_id`.\n",
         "tags": [
@@ -6435,8 +6435,8 @@
       },
       "get": {
         "operationId": "listFlowDefinitions",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "flow-definition list",
+        "x-zitadel-availability": "both",
         "summary": "List flow definitions",
         "description": "Lists the project's flow definitions with their configurations, newest by\ncreation time first. A flow definition sets which step of a sign-in\nrenders when, and which fields each step collects.\n\nThe `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)\ntakes. Filter by `name` to list the revisions of one flow.\n",
         "tags": [
@@ -6565,8 +6565,8 @@
     "/projects/{project_id}/flow_definitions/{flow_definition_id}": {
       "get": {
         "operationId": "getFlowDefinition",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "flow-definition get",
+        "x-zitadel-availability": "both",
         "summary": "Get a flow definition by ID",
         "description": "Returns one flow definition revision. Pass the `id` that\n`publishFlowDefinition` (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.\n",
         "tags": [
@@ -6638,8 +6638,8 @@
     "/projects/{project_id}/teams": {
       "post": {
         "operationId": "createTeam",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "team create",
+        "x-zitadel-availability": "both",
         "summary": "Create a team",
         "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet.\n",
         "tags": [
@@ -6736,11 +6736,11 @@
     "/projects/{project_id}/teams/query": {
       "post": {
         "operationId": "queryTeams",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "team list",
+        "x-zitadel-availability": "both",
         "x-zitadel-read-only": true,
         "summary": "Query teams",
-        "description": "Returns a page of a project's teams.\n\nPass the response's `next_page_token` as `page_token` to fetch the next\npage. `project_id` names the project to list; without it, the credential's\nown project is listed.\n",
+        "description": "Returns a page of a project's teams.\n\nPass the response's `next_page_token` as `page_token` to fetch the next\npage.\n",
         "tags": [
           "Teams"
         ],
@@ -6832,8 +6832,8 @@
     "/projects/{project_id}/teams/{team_id}": {
       "get": {
         "operationId": "getTeam",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "team get",
+        "x-zitadel-availability": "both",
         "summary": "Get a team by ID",
         "description": "Returns a team, a group of users inside a project, by ID.\n\nA deactivated team is still returned, with status `deactivated`.\n",
         "tags": [
@@ -6905,8 +6905,8 @@
       },
       "delete": {
         "operationId": "deactivateTeam",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "team deactivate",
+        "x-zitadel-availability": "both",
         "summary": "Deactivate a team",
         "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n",
         "tags": [
@@ -6973,8 +6973,8 @@
       },
       "patch": {
         "operationId": "updateTeam",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "team update",
+        "x-zitadel-availability": "both",
         "summary": "Update a team",
         "description": "Renames an active team.\n\nOnly active teams can be updated. A deactivated team answers `404`. The new\nname must be unique within the project, and a taken name answers `409`:\nchoose another name.\n",
         "tags": [
@@ -7065,8 +7065,8 @@
     "/projects/{project_id}/teams/{team_id}/memberships": {
       "post": {
         "operationId": "createTeamMembership",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "team member add",
+        "x-zitadel-availability": "both",
         "summary": "Create a team membership",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a role assignment, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a role assignment on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n",
         "tags": [
@@ -7156,8 +7156,8 @@
     "/projects/{project_id}/teams/{team_id}/memberships/{user_id}": {
       "delete": {
         "operationId": "deleteTeamMembership",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "team member rm",
+        "x-zitadel-availability": "both",
         "summary": "Delete a team membership",
         "description": "Removes a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a role assignment on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n",
         "tags": [
@@ -7402,8 +7402,8 @@
       },
       "get": {
         "operationId": "listBranding",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "branding list",
+        "x-zitadel-availability": "both",
         "summary": "List branding revisions",
         "description": "Lists a project's branding revisions, newest first, paginated with a cursor.\nThe first entry of the first page is the newest revision.\n\nEvery publish adds a revision, so the list grows without bound. Pass\n`next_page_token` back as `page_token` to read the next page.\n\nThe `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and\nthat a release pins for `kind: branding`.\n",
         "tags": [
@@ -7507,8 +7507,8 @@
     "/projects/{project_id}/branding/{branding_id}": {
       "get": {
         "operationId": "getBranding",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "branding get",
+        "x-zitadel-availability": "both",
         "summary": "Get a branding revision by ID",
         "description": "Returns one branding revision, including its stored configuration. Pass the\n`id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.\n",
         "tags": [
@@ -7654,8 +7654,8 @@
     "/projects/{project_id}/idps": {
       "post": {
         "operationId": "publishIdp",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "idp create",
+        "x-zitadel-availability": "both",
         "summary": "Publish an identity provider",
         "description": "Creates or revises an identity provider, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new identity provider is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the identity provider and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is an identity provider\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 idp.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `idp_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `idp-connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `idp.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n",
         "tags": [
@@ -7980,8 +7980,8 @@
     "/projects/{project_id}/idps/query": {
       "post": {
         "operationId": "queryIdps",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "idp list",
+        "x-zitadel-availability": "both",
         "x-zitadel-read-only": true,
         "summary": "Query identity providers",
         "description": "Returns the identity providers of a project, external sign-ins such as\nGoogle, paginated with a cursor. Each identity provider appears once, with\nits newest revision.\n",
@@ -8220,8 +8220,8 @@
     "/projects/{project_id}/idps/{idp_id}": {
       "get": {
         "operationId": "getIdp",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "idp get",
+        "x-zitadel-availability": "both",
         "summary": "Get an identity provider by ID",
         "description": "Returns an identity provider, an external sign-in such as Google, by ID at\nits newest revision. `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists\nevery revision of it.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
@@ -8876,8 +8876,8 @@
     "/projects/{project_id}/applications/query": {
       "post": {
         "operationId": "queryApplications",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "application list",
+        "x-zitadel-availability": "both",
         "x-zitadel-read-only": true,
         "summary": "Query applications",
         "description": "Returns the applications of a project, paginated with a cursor. Each\napplication appears once, at its newest revision, with each client's\n`client_id` in `definition`.\n\nThe list holds both the applications a release declares and the ones\nregistered through `publishApplication` (`POST /applications`). An entry\nwith `declared: true` comes from a release: to change it, edit its file\nunder `.zitadel/applications/` and deploy. An entry with\n`declared: false` is registered: to change it, call `publishApplication`.\n\nIt never returns a client secret. A registered client's secret is only\nin the response of the `publishApplication` call that creates the client.\nA declared client's `secret` is the `${{ NAME }}` reference from its\nfile, which names the variable holding the secret.\n",
@@ -9083,8 +9083,8 @@
     "/projects/{project_id}/applications/{application_id}": {
       "get": {
         "operationId": "getApplication",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "application get",
+        "x-zitadel-availability": "both",
         "summary": "Get an application by ID",
         "description": "Returns an application that authenticates its users via Zitadel, by ID\nat its newest revision, with each client's `client_id` in `definition`. It\nnever returns a client secret: `publishApplication` (`POST /applications`)\nshows one once, when it creates the client.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
@@ -9417,8 +9417,8 @@
     "/projects/{project_id}/policies": {
       "get": {
         "operationId": "listPolicies",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "policy list",
+        "x-zitadel-availability": "both",
         "summary": "List policies",
         "description": "Lists the project's policies, one per policy name, each as its newest\nrevision.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. The list is ordered by `created_at` (first\npublish) and then `id`. Filter by `policy` to read the policy of one name; a project\nthat never published one gets an empty list.\n\nThe lookup is scoped to the project in `project_id`.\n",
         "tags": [
@@ -9846,8 +9846,8 @@
     "/projects/{project_id}/policies/{policy_id}": {
       "get": {
         "operationId": "getPolicy",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "policy get",
+        "x-zitadel-availability": "both",
         "summary": "Get a policy by ID",
         "description": "Returns a policy as its newest revision. A revision applies once a deployed\nrelease pins it.\n\nA policy holds a project's rules for the operations that evaluate it,\nsuch as setting a password. Pass the `id` that `listPolicies` (`GET /policies`) or `publishPolicy` (`POST /policies`) returns.\n\nThe lookup is scoped to the project in `project_id`: a policy of another\nproject answers not found exactly as an unknown ID does.\n",
         "tags": [
@@ -10277,8 +10277,8 @@
       },
       "get": {
         "operationId": "listReleases",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "release list",
+        "x-zitadel-availability": "both",
         "summary": "List releases",
         "description": "Lists the project's releases, newest first. A release is a snapshot of the\nproject's configuration.\n\nEntries carry the digest, the metadata and `revoked_at`. The pinned set is\nomitted: read one release with `getRelease` (`GET /releases/{release_id}`) to get its pointers.\n\nThe `id` of an entry is the release ID that `getRelease`,\n`revokeRelease` (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.\n\n`content_hash` looks a release up by its content, as the CLI does when a\nperson types the digest a transcript printed. The project holds at most\none release per digest, so the filtered list has one entry or none. An\nunknown digest is an empty list rather than an error. Paths take the\n`rel_` ID only, so use the matched entry's `id` there.\n",
         "tags": [
@@ -10444,8 +10444,8 @@
     "/projects/{project_id}/releases/build": {
       "post": {
         "operationId": "buildRelease",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "deploy",
+        "x-zitadel-availability": "both",
         "summary": "Build a release from files",
         "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
         "tags": [
@@ -10822,8 +10822,8 @@
     "/projects/{project_id}/releases/{release_id}": {
       "get": {
         "operationId": "getRelease",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "release get",
+        "x-zitadel-availability": "both",
         "summary": "Get a release by ID",
         "description": "Returns one release: its digest, its metadata, whether it was revoked, and\nthe `(kind, handle, revision_id)` tuples it pins. A release is a snapshot\nof the project's configuration.\n\nThe path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`),\n`buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its\ndigest, list with the `content_hash` filter and read the matched entry's\n`id`.\n\nThe response does not embed resource content. Resolve each `revision_id`\nthrough the per-kind read endpoints when the bytes are needed.\n\nThe lookup is scoped to the project in `project_id`. A release ID\nbelonging to another project answers not found exactly as an unknown ID\ndoes, so the endpoint cannot be used to probe for releases in projects the\ncaller cannot read.\n",
         "tags": [
@@ -10987,8 +10987,8 @@
     "/projects/{project_id}/releases/{release_id}/revoke": {
       "post": {
         "operationId": "revokeRelease",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "release revoke",
+        "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Revoke a release",
         "description": "Revokes a release, so that its content is never served again. Pass the\n`id` that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. It\nrecords a `release.revoked` event.\n\nFrom then on the release cannot be deployed. Every path that would serve\nit refuses it with `rel.revoked`, including a build that pins its digest.\n\nA release that any origin still serves cannot be revoked. An origin serves\nthe release of the newest deployment to it, so the call answers `409` with\n`rel.in_use`, naming each such origin, that deployment and whether the\norigin is primary or a preview. Deploy another release to a primary origin\nor roll it back, and remove a preview, then revoke. Revoking therefore\nnever takes an origin down. Deployments that named the release earlier stay in\nthe history.\n\nThe call is idempotent: revoking a release that is already revoked answers\n`200` with the release unchanged, and `revoked_at` still names the first\nrevocation. There is no un-revoke. To serve that configuration again,\nchange it and build a new release: rebuilding unchanged content returns\nthe same revoked release.\n\nThe call takes no body. The lookup is scoped to the project in\n`project_id`, so a release ID of another project answers not found exactly\nas an unknown ID does.\n",
@@ -11135,8 +11135,8 @@
     "/projects/{project_id}/role_assignments": {
       "post": {
         "operationId": "createRoleAssignment",
-        "x-zitadel-availability": "project",
         "x-zitadel-cli": "role-assignment create",
+        "x-zitadel-availability": "project",
         "summary": "Create a role assignment",
         "description": "Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or `project.admin` role on a project.\n\nThe project is the one named by the `project_id` query parameter. Name the\nprincipal with `user` (`user_id` or `identifier`) or `team` (`team_id` or\n`name`). The `id` in the response (`asgn_<opaque>`) is the role assignment ID that\n`getRoleAssignment` (`GET /role_assignments/{role_assignment_id}`) and `deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role assignments are not\ncreated here: a claim, which attaches a project to a team, creates them.\n\nAn unrevoked role assignment with the same principal and role holds that binding\neven after `expires_at`. Revoke it with `deleteRoleAssignment` before you create it\nagain.\n\nCreate does not accept `expand`. The `user_id` and team locators return `201`,\nwhose `user` and `team` carry only `user_id` and `team_id`. They still answer\n`404` or `409` when the principal is missing or the role assignment already exists.\nCreating by `user.identifier` answers `202` with no body on every outcome.\nAssigning a role to the session caller's own user is `role_assignment.invalid` on either user\nlocator. A `201` role assignment names its user or team by ID only: read it back\nwith `getRoleAssignment` for the identifier and display name. A `202` returns no\nrole assignment ID: find the role assignment with `queryRoleAssignments` (`POST /role_assignments/query`), filtered by `user_id`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A session caller is authorized as the signed-in person\nagainst the target project, even when the session belongs to another project.\nCookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -11236,8 +11236,8 @@
     "/projects/{project_id}/role_assignments/query": {
       "post": {
         "operationId": "queryRoleAssignments",
-        "x-zitadel-availability": "project",
         "x-zitadel-cli": "role-assignment list",
+        "x-zitadel-availability": "project",
         "x-zitadel-read-only": true,
         "summary": "Query role assignments",
         "description": "Returns a page of a project's role assignments.\n\nOnly unrevoked role assignments this API manages are listed, which bind a user or team\nto the viewer, editor or admin role. Expired role assignments are included, so a client\ncan revoke them with `deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) before it assigns the same binding again.\nProject-secret setup (`sk_proj`) and owning-team (`project.team`) rows are\nnot returned. It answers a project secret, and a console session whose\nperson holds `viewer` on the project. The scope it declares is `role_assignment.read`,\nwhich the server does not check yet.\n\n`expand: [\"principal\"]` adds envelope fields on `user` and `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
@@ -11321,8 +11321,8 @@
     "/projects/{project_id}/role_assignments/{role_assignment_id}": {
       "get": {
         "operationId": "getRoleAssignment",
-        "x-zitadel-availability": "project",
         "x-zitadel-cli": "role-assignment get",
+        "x-zitadel-availability": "project",
         "summary": "Get a role assignment by ID",
         "description": "Returns a role assignment by ID, when this API manages it and it has not been revoked.\n\nThis API manages role assignments that bind a user or team to the viewer, editor or\nadmin role. An expired role assignment is still returned, so you can revoke it with\n`deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) before you assign the same binding again. Authorization still\nignores expired role assignments. Send `project_id` as well as the role assignment ID.\nMisses, revoked role assignments, project-secret setup rows (`sk_proj`), owning-team\n(`project.team`) rows and role assignments of another project all return `404`.\n\n`expand=principal` adds envelope fields on `user` or `team`. Expanding\nrequires read access to the principal's home project (the platform project\nwhen the server has one), for project secrets and for console sessions alike.\nA caller without it gets `403` `user.permission_denied`.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -11408,8 +11408,8 @@
       },
       "delete": {
         "operationId": "deleteRoleAssignment",
-        "x-zitadel-availability": "project",
         "x-zitadel-cli": "role-assignment delete",
+        "x-zitadel-availability": "project",
         "summary": "Delete a role assignment",
         "description": "Revokes a role assignment this API manages and emits `role_assignment.deleted`.\n\nA revoked role assignment cannot be restored: create a new one. Already-revoked, missing,\nproject-secret setup and owning-team role assignments return `404`. Expired role assignments can\nstill be revoked, so the binding can be reused.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cookie requests follow that scheme's CSRF rules.\n",
         "tags": [
@@ -11477,8 +11477,8 @@
     "/projects/{project_id}/delegations/query": {
       "post": {
         "operationId": "queryDelegations",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "delegation list",
+        "x-zitadel-availability": "both",
         "x-zitadel-read-only": true,
         "summary": "Query delegations",
         "description": "Returns a page of a project's delegations: which client acts for which\nuser, on an identity assertion of an issuer the project trusts.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come by `created_at`, oldest\nfirst, unless `sorting` says otherwise. Filter by `user_id`,\n`client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with\n`equals`, and by `created_at` or `expires_at` with a comparison.\n\nRequires the `delegation.read` scope and the admin role on the project.\n",
@@ -11560,8 +11560,8 @@
     "/projects/{project_id}/delegations/{delegation_id}": {
       "get": {
         "operationId": "getDelegation",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "delegation get",
+        "x-zitadel-availability": "both",
         "summary": "Get a delegation by ID",
         "description": "Returns a delegation, revoked, expired or not.\n\nSend `project_id` as well as the delegation ID; one of another project\nanswers `404`. Requires the `delegation.read` scope and the admin role on\nthe project.\n",
         "tags": [
@@ -11633,8 +11633,8 @@
     "/projects/{project_id}/delegations/{delegation_id}/revoke": {
       "post": {
         "operationId": "revokeDelegation",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "delegation revoke",
+        "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Revoke a delegation",
         "description": "Revokes a delegation. Once this server answers the JWT bearer grant\nthat creates delegations, the token issued under one is refused from\nits next call after the revoke. It writes `authz.delegation.revoked`\nwith `reason` `admin_revoked`.\n\nIt answers the delegation as it is afterwards. Revoking one that is\nalready revoked changes nothing and answers it as it is. Send\n`project_id` as well as the delegation ID. Requires the\n`delegation.delete` scope and the admin role on the project.\n",
@@ -11707,8 +11707,8 @@
     "/projects/{project_id}/invitations": {
       "post": {
         "operationId": "createInvitation",
-        "x-zitadel-availability": "project",
         "x-zitadel-cli": "invitation create",
+        "x-zitadel-availability": "project",
         "x-zitadel-returns-secret": true,
         "summary": "Create an invitation",
         "description": "Creates an invitation for a project, or replaces an existing one, and\nreturns the invitation and its one-shot link.\n\nSend `type` and the object named after it. `project_member` takes\n`role` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`\nand `role`, and answers `501` `not_implemented` until team invitations\nship. Optional `metadata.name` (1–200 characters) labels who the link is\nfor. Optional `replaces_invitation_id` replaces that invitation: the new\nrow keeps the original's `journey_id`, and the original is deleted in the\nsame transaction. An accepted original cannot be replaced: the request\nanswers `404`.\n\nThe `link` appears only in this response. Send it to the recipient\nyourself; whoever opens it and is signed in can redeem the role. It\nexpires in 72 hours.\nRefused for an unclaimed project, on a server without a platform project,\nand when the project already has 100 pending unexpired invitations.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Creation needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`), and of a token its scope, `role_assignment.create`:\nan invitation ends in a role assignment. A replace also needs `role_assignment.delete` of an\naccess token issued for a person, since it deletes the original, and\n`role_assignment.read` when it sends no `metadata`, since the answer then holds the\noriginal's. Cookie requests follow that scheme's CSRF rules.\n",
@@ -11838,8 +11838,8 @@
       },
       "get": {
         "operationId": "listInvitations",
-        "x-zitadel-availability": "project",
         "x-zitadel-cli": "invitation list",
+        "x-zitadel-availability": "project",
         "summary": "List invitations",
         "description": "Lists a project's invitations, newest first, in any status, paginated with\n`limit` and `page_token`.\n\nOptional `status` and `type` filters narrow the page. Repeat `status` to\nmatch any of several statuses, for example\n`status=pending&status=expired&status=rejected`. `expired` is derived on\nread from `expires_at`. `expand=inviter` adds `inviter` to each\ninvitation; an access token issued for a person needs `user.read` for it.\nAuthenticate with a project secret (`oauth2`) or\na console session cookie (`sessionCookie`). Listing needs the same project\n`admin` check as `createRoleAssignment` (`POST /role_assignments`).\n",
         "tags": [
@@ -12206,8 +12206,8 @@
     "/projects/{project_id}/invitations/{invitation_id}": {
       "get": {
         "operationId": "getInvitation",
-        "x-zitadel-availability": "project",
         "x-zitadel-cli": "invitation get",
+        "x-zitadel-availability": "project",
         "summary": "Get an invitation",
         "description": "Returns one invitation by ID for the project named by `project_id`.\n\nThe response never includes the redeem token or the create-time `link`.\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Reading needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`).\n",
         "tags": [
@@ -12280,8 +12280,8 @@
       },
       "delete": {
         "operationId": "cancelInvitation",
-        "x-zitadel-availability": "project",
         "x-zitadel-cli": "invitation cancel",
+        "x-zitadel-availability": "project",
         "x-zitadel-unasked": true,
         "summary": "Cancel an invitation",
         "description": "Deletes a pending, expired or rejected invitation, with its metadata. A\npending invitation's link can no longer be redeemed. An accepted\ninvitation answers the same opaque `404` as a miss.\n\nAuthenticate with a project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). Cancelling needs the same project `admin` check as\n`createRoleAssignment` (`POST /role_assignments`). Cookie requests follow that scheme's CSRF\nrules.\n",
@@ -12350,8 +12350,8 @@
     "/projects/{project_id}/events": {
       "get": {
         "operationId": "listEvents",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "event list",
+        "x-zitadel-availability": "both",
         "x-zitadel-agent-note": "To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`.",
         "summary": "List events",
         "description": "Lists a project's audit events, newest first. Pass `order=asc` for oldest\nfirst. Requires `events.read`.\n\nA project that is not claimed yet returns an empty list: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform operators read them from the start.\n\nTeam-scoped credentials see only the events whose `team_id` matches the\ncredential's team. Team-scoped credentials are not issued today.\n\nEach item carries an `event_type` that says which type of event it is, and\nthe matching `payload`. To read one event, pass its `id` to `getEvent` (`GET /events/{event_id}`).\n\nOne sign-in writes several events, which share a `correlation_id`: filter\nby it to read that sign-in. It starts with `auth.request.created` or\n`auth.attempt.created`, a failed check is `auth.check.failed`, and it ends\nwith `session.established` or `auth.token.issued`. Only `request.api`\nevents carry the caller's IP address and user agent, in `metadata.client`.\n\nFilters combine. These are answered from an index and fill their pages: no\nfilter, `category`, `event_type`, `status_class`, `operation_id` with or\nwithout `status_class`, `request_id`, `flow_id`, `correlation_id`, and `session_id`,\n`entity_id`, `user_id`, `actor_id` or `entity_type` with or without\n`category`, each with or without the time bounds. Any other filter or combination is\nmatched event by event, over at most a few thousand events per request.\nSuch a page can hold fewer events than `limit`, or none, and still carry\n`next_page_token`: keep passing the token until a response has none.\n",
@@ -12619,8 +12619,8 @@
     "/projects/{project_id}/events/{event_id}": {
       "get": {
         "operationId": "getEvent",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "event get",
+        "x-zitadel-availability": "both",
         "summary": "Get an event by ID",
         "description": "Returns one event of a project by its ID. Requires `events.read`.\n\nPass the `id` of an event that `listEvents` (`GET /events`) returns, with its\n`project_id`. An unknown ID and the ID of another project's event both\nanswer `404`.\n\nA project that is not claimed yet also answers `404`: its events are\nstored but stay invisible until the\n[claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's\nplatform operators read them from the start.\n",
         "tags": [
@@ -12695,8 +12695,8 @@
     "/projects/{project_id}/variables": {
       "get": {
         "operationId": "listVariables",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "variable list",
+        "x-zitadel-availability": "both",
         "summary": "List a project's variables",
         "description": "Returns the project's variables, keyed by name, each with its value for\neach kind: `primary` for primary origins and `preview` for preview URLs.\nWith `kind`, only that kind's values are returned.\n\nSecret values are not returned. A secret appears as `{\"secret\": true}`,\nwhich says a value is held without disclosing it.\n",
         "tags": [
@@ -12766,8 +12766,8 @@
       },
       "patch": {
         "operationId": "setVariables",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "variable set",
+        "x-zitadel-availability": "both",
         "x-zitadel-takes-secret": true,
         "summary": "Set a project's variables",
         "description": "Sets, replaces and removes the project's variables for the requested\nkind, in one request. Names not in the body are untouched. Existing\ndeployments keep the values they froze.\n\nA bare scalar enters a non-secret value. `{\"value\": …, \"secret\": true}`\nstores the value encrypted under the project's active `secret` key, after\nwhich it can be referenced but not read back. `null` removes the name\n(RFC 7386), which is how several variables are removed in one request.\nRemoving a name the project does not hold is a no-op rather than an error.\n\nWithout `kind`, a plain value is written for both kinds. A secret is\nwritten for `primary` only and removes the name's `preview` value, so a\npreview never keeps a plaintext copy. Set a preview secret with\n`kind=preview`. `null` removes the name from both kinds.\n\nThe body is applied whole or not at all, so a rejected request leaves the\nproject's variables exactly as they were. Fix what the error reports and\nsend the request again. Writing the same name twice replaces the value\nrather than duplicating it, which makes a retry safe.\n\nEach kind written records a `variable.set` event, and each kind removed a\n`variable.removed` event. The value never appears in either.\n",
@@ -12861,8 +12861,8 @@
     "/projects/{project_id}/variables/{variable_name}": {
       "get": {
         "operationId": "getVariable",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "variable get",
+        "x-zitadel-availability": "both",
         "summary": "Get a variable by name",
         "description": "Returns one variable by name, with its value for each kind. A variable\nholds a value per kind: `primary` for primary origins and `preview` for\npreview URLs.\n\nPass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists\nit. A name with no value for the requested kind answers `var.not_found`;\nset it with `setVariables` (`PATCH /variables`). A secret reads back as `{\"secret\": true}`.\n",
         "tags": [
@@ -12935,8 +12935,8 @@
       },
       "delete": {
         "operationId": "deleteVariable",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "variable rm",
+        "x-zitadel-availability": "both",
         "summary": "Delete a variable by name",
         "description": "Deletes a variable for the requested kind, or for both kinds without\n`kind`. Existing deployments keep the values they froze. Each kind removed\nrecords a `variable.removed` event.\n\nA name with no value for that kind answers `var.not_found`: there is\nnothing to delete. `listVariables` (`GET /variables`) lists the names the project holds. To\nremove several names in one request, or to remove a name that may already\nbe absent, send `null` for each name to `setVariables` (`PATCH /variables`).\n",
         "tags": [
@@ -13001,8 +13001,8 @@
     "/projects/{project_id}/deployments": {
       "post": {
         "operationId": "createDeployment",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "deployment create",
+        "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Create a deployment",
         "description": "Creates a deployment: it makes a release live on the project's primary\norigins or on preview URLs.\n\nA release is a snapshot of the project's configuration. A deployment makes\na release live on origins and freezes the project's variable values for\nits kind, with no fallback between primary and preview values. The call is\natomic: on success every target serves the release and the deployment is\nrecorded, and it records a `deployment.created` event. On failure nothing\nchanges and nothing is recorded.\n\nName the release by exactly one of `release_id` or `content_hash`. Take the\nrelease ID from the `id` that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or\n`listReleases` (`GET /releases`) returns. The release must already exist in the project.\n`targets` is `primary`, which means every primary origin, or a list of\npreview URLs. `[\"primary\"]`, which clients released before this shape\nsend, still deploys to every primary origin until 1.0.0; its answer\ncarries a `Deprecation` header (RFC 9745) and a `Link` to these docs.\n\nThe project's newest primary deployment also serves every request with no\n`Origin`, such as a backend, a native app or the CLI, and the console's\nlogin preview of a project that does not list the console's origin. A\npreview URL serves only itself.\n\n`primary` records the project's current primary origins. One added later\nserves nothing until the next deployment to `primary`; one removed stops\nbeing served at once.\n\nA deployment to `primary` changes nothing when the project's newest\nprimary deployment has the same release and frozen values and covers\nexactly the current primary origins. The call then answers `200` with that\ndeployment. Any other request writes a new deployment and answers `201`.\nFor preview URLs, that deployment renews their previews.\n\nIf the request is refused, fix the cause and send it again:\n- `400 dep.invalid`: the request names both or neither of `release_id` and\n  `content_hash`, names a primary origin among the preview URLs, sends\n  `primary` for a project with no primary origin, sends\n  `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct\n  the request.\n- `400 dep.variables_missing`: a variable the release references has no\n  value for the kind. `details` names the kind and every missing variable.\n  Set each one for that kind with `setVariables` (`PATCH /variables`), then deploy again.\n- `403 proj.origin_not_allowed`: a preview URL matches no preview pattern\n  of the project, or is a loopback URL. Use a URL that matches a pattern.\n- `404 rel.not_found`: the release ID or digest names no release in this\n  project. List the project's releases with `listReleases`.\n- `409 dep.conflict`: `expected_deployment_id` is not the deployment this\n  write replaces, and `details.deployment` is that deployment. Inspect it,\n  then retry with its ID as `expected_deployment_id`, or stop.\n- `409 rel.revoked`: the release is revoked and cannot be deployed. Change\n  the configuration and build a new release, or deploy a release that is\n  not revoked. Rebuilding unchanged content returns the same revoked release.\n",
@@ -13301,8 +13301,8 @@
       },
       "get": {
         "operationId": "listDeployments",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "deployment list",
+        "x-zitadel-availability": "both",
         "summary": "List deployments",
         "description": "Lists the project's deployments: the history of what ran where and when,\nor with `live=true` what is served now.\n\nA deployment makes a release live on origins. By default the list is the\nhistory, newest first: every deployment of the project, with every target\nit made the release live on. With `origin`, it is the history of that\norigin alone. With `release_id`, it is every deployment of that release,\nsuperseded ones included.\n\nWith `live=true`, the list is what is served now, newest first. It holds\nthe project's newest primary deployment with every origin it names, an\norigin the project no longer lists included: that deployment also serves\nrequests with no `Origin`, so it stays live. It also holds the newest\ndeployment to each live preview URL, narrowed to the URLs it still\nserves. Combined with `origin`, it is the one deployment that origin\nserves, or empty, as it is for an origin the project no longer lists.\nCombined with `release_id`, it is the deployments of the live view that\nserve that release: the primary deployment only when it is of that\nrelease, and the previews serving it.\n\nThe `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),\n`listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment` (`POST /deployments/{deployment_id}/rollback`) take.\n\n`expand: [\"release\"]` embeds the release each deployment made live. It\nrequires `release.read` and does not change the ordering or the page\ntokens.\n",
         "tags": [
@@ -13616,8 +13616,8 @@
     "/projects/{project_id}/deployments/{deployment_id}": {
       "get": {
         "operationId": "getDeployment",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "deployment get",
+        "x-zitadel-availability": "both",
         "summary": "Get a deployment by ID",
         "description": "Returns one deployment: the release it made live, the origins it made it\nlive on, and whether they still serve it.\n\nPass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment` (`POST /deployments/{deployment_id}/rollback`) or\n`listDeployments` (`GET /deployments`) returns.\n\nThe lookup is scoped to the project in `project_id`. A deployment ID\nbelonging to another project answers not found exactly as an unknown ID\ndoes, so the endpoint cannot be used to probe for deployments in projects\nthe caller cannot read.\n",
         "tags": [
@@ -13718,8 +13718,8 @@
     "/projects/{project_id}/deployments/{deployment_id}/rollback": {
       "post": {
         "operationId": "rollbackDeployment",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "deployment rollback",
+        "x-zitadel-availability": "both",
         "x-zitadel-destructive": true,
         "summary": "Roll back to a deployment",
         "description": "Rolls back to an earlier deployment by deploying its release again to the\nsame origins, with the same variable values. A listed primary origin that\ndeployment left out serves nothing until the next deployment to `primary`,\nand one it named serves its release again, even when the live deployment\nleft it out.\n\nA release is a snapshot of the project's configuration. A deployment makes\na release live on origins and freezes the project's variable values with\nit.\n\nThe deployment ID in the path is the deployment to return to, not the one\nto undo. Take it from the `id` that `listDeployments` (`GET /deployments`) returns, which lists\nthe newest deployment first.\n\nA rollback is a new deployment, not an undo. It has `reason: rollback`,\nand its `rollback_to` names the deployment you returned to. It uses the\nvariable values that deployment froze, not the project's current ones, and\ncreates no release.\n\nTo guard against a deployment that landed since you looked, set\n`expected_deployment_id` in the request body to the newest primary\ndeployment, the one live now. The call then fails with `409 dep.conflict`\nif another deployment has replaced it.\n\nA rollback is idempotent like a deployment to `primary`. When nothing\nwould change, it answers `200` with the newest primary deployment.\n\nIf the request is refused:\n- `400 dep.invalid`: the deployment went to preview URLs, which cannot be\n  rolled back. Deploy to the preview again with `createDeployment` (`POST /deployments`).\n- `404 dep.not_found`: no deployment of the project has that ID, or that\n  deployment recorded no variables to restore, so it cannot be a rollback\n  target. List them with `listDeployments` and pick another.\n- `409 dep.conflict`: `expected_deployment_id` is not the project's\n  newest primary deployment, and `details.deployment` is that deployment.\n  Inspect it, then retry with its ID, or stop.\n- `409 rel.revoked`: the release of that deployment is revoked and cannot\n  be deployed. Roll back to a deployment of a release that is not revoked.\n",
@@ -13900,8 +13900,8 @@
     "/projects/{project_id}/deployments/{deployment_id}/variables": {
       "get": {
         "operationId": "listDeploymentVariables",
-        "x-zitadel-availability": "both",
         "x-zitadel-cli": "variable resolve",
+        "x-zitadel-availability": "both",
         "summary": "List a deployment's variables",
         "description": "Returns the variable values the deployment froze when it was made. Later\nchanges to the project's variables do not affect them. A secret reads\nback as `{\"secret\": true}`.\n\nPass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments` (`GET /deployments`) returns.\n",
         "tags": [
@@ -13971,8 +13971,8 @@
     "/platform/users": {
       "post": {
         "operationId": "createPlatformUser",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform user create",
+        "x-zitadel-availability": "platform",
         "summary": "Create a user on the platform",
         "description": "Creates a user whose attributes satisfy the user schema named in the request.\n\nThe server assigns the user's ID and returns it. `schema` is the `id` of a\nschema, as `publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it. With\n`team_id`, the user also becomes an active member of that team. A value the\nschema marks unique that another user already holds is refused with `409`;\nsend a different value.\n\nWith `team_id`, the new user joins that team, which confers its roles: the\nteam rule of `createTeamMembership` applies, answering\n`403 user.permission_denied` when the caller does not pass it.\n\nWith `lifecycle_owner_team_id`, that team also owns the user's lifecycle:\ndeactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)\ndeactivates the user. The user joins the team too, so the rule above\napplies. In the deployment's platform project only an operator creates a\nuser a team owns, the other callers answering `403 user.permission_denied`\nwith `details.details.reason` `operators_only`.\n\nThe platform's own `createUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -14073,11 +14073,11 @@
     "/platform/users/query": {
       "post": {
         "operationId": "queryPlatformUsers",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform user list",
+        "x-zitadel-availability": "platform",
         "x-zitadel-read-only": true,
         "summary": "Query users on the platform",
-        "description": "Returns the users of a project, paginated with a cursor.\n\n`project_id` names the project to list; without it, the credential's own\nproject is listed.\n\nAccepts either a project secret (`oauth2`) or a user-bound console\nsession cookie (`sessionCookie`). Cookie-authenticated requests\nfollow the scheme's CSRF rules (`sessionCookie`).\n\nWith a project secret, embedding `teams` with `expand`, or filtering by\n`team_id`, also needs `team_membership.read`. Embedding\n`lifecycle_owner_team` needs `team.read`. A console session carries no\nscopes: it may do both when it may read the whole project, and gets\n`403 user.permission_denied` otherwise.\n\nThe platform's own `queryUsers`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns the users of a project, paginated with a cursor.\n\nAccepts either a project secret (`oauth2`) or a user-bound console\nsession cookie (`sessionCookie`). Cookie-authenticated requests\nfollow the scheme's CSRF rules (`sessionCookie`).\n\nWith a project secret, embedding `teams` with `expand`, or filtering by\n`team_id`, also needs `team_membership.read`. Embedding\n`lifecycle_owner_team` needs `team.read`. A console session carries no\nscopes: it may do both when it may read the whole project, and gets\n`403 user.permission_denied` otherwise.\n\nThe platform's own `queryUsers`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -14154,8 +14154,8 @@
     "/platform/users/{user_id}": {
       "get": {
         "operationId": "getPlatformUser",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform user get",
+        "x-zitadel-availability": "platform",
         "summary": "Get a user by ID on the platform",
         "description": "Returns a user by ID, with the attributes its schema defines.\n\nWith `team_id`, the user is returned only while they are an active member\nof that team.\n\nThe platform's own `getUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -14233,8 +14233,8 @@
       },
       "patch": {
         "operationId": "updatePlatformUser",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform user update",
+        "x-zitadel-availability": "platform",
         "summary": "Update a user by ID on the platform",
         "description": "Partially updates a user's schema-defined attributes, and optionally\nmoves the user to another registered schema. The merged result is\nvalidated against the schema before commit. Concurrent writes are\nlast-write-wins.\n\nTo move the user, send `schema` with the `id` of a registered schema, as\n`publishSchema` (`POST /schemas`) returns it or `listSchemas` (`GET /schemas`) lists it.\n\nTo ask whether a patch would succeed, send it with `\"dry_run\": true`. It takes\nthe same permission and answers the same status and `details` as the real\nrequest, and it changes nothing and emits no `user.updated`. The request\nitself is still recorded as `request.api`, like any other API call. A `200`\nholds for the moment of the check: a unique value that is free then can be\ntaken before the real request, which then answers `409`.\n\n`dry_run` is a body field so that a server from before it refuses the\nrequest as malformed (`400 req.invalid`) instead of applying the patch.\n\nA change to the attribute a sign-in identifies the user by (the one the\nschema designates with `x-identifier`, such as `email`), or a move to a\nschema that designates another, asks more than the editor role\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is\none. A caller who does not answers `403 user.permission_denied`, with\n`details.details.reason` `target_holds_more` when the user holds more. On\nthe reserved platform project only an operator changes another user's\nidentifier (reason `operators_only`), or, on a deployment that names no\noperator, its admins under the same check. A dry run answers the same.\n\nThe platform's own `updateUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -14321,8 +14321,8 @@
       },
       "delete": {
         "operationId": "deletePlatformUser",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform user delete",
+        "x-zitadel-availability": "platform",
         "summary": "Delete a user by ID on the platform",
         "description": "Deletes a user, removes them from every team they belong to, and revokes\nevery role assignment they hold, on any project.\n\nThe user is removed, not deactivated, and the deletion emits `user.deleted`,\nplus `role_assignment.deleted` for each role assignment, on its project.\nWith a project secret the request is idempotent: deleting a user that exists\nin no project succeeds without changing anything. Deleting the last active\nmember of a project's owning team returns 409 `proj.last_owner` and changes\nnothing.\n\nWho may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):\nan admin of the user's project. For a user of the deployment's platform\nproject, the caller must also hold, on every other project, at least each\nrole the user holds there, and be a platform operator when the user is one;\na caller who does not answers `403 user.permission_denied` with\n`details.details.reason` `target_holds_more`, without saying what the user\nholds. On the reserved platform project another user is a customer account,\nso only an operator may call it there (reason `operators_only`); on a\ndeployment that names no operator, its admins may, under the same check. A\nuser of any other project is that project's to manage, whatever it holds\nelsewhere, and a user's own account is theirs.\n\nThe platform's own `deleteUser`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -17300,8 +17300,8 @@
     "/platform/sessions/query": {
       "post": {
         "operationId": "queryPlatformSessions",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform session list",
+        "x-zitadel-availability": "platform",
         "x-zitadel-read-only": true,
         "summary": "Query sessions on the platform",
         "description": "Returns a page of a project's sessions.\n\nSessions of every lifecycle state are returned; each carries its `state`.\nRequires the `session.read` scope and the admin role on the project: each\nsession records the IP and user agent its user signed in from, so a viewer\nor an editor is refused.\n\nThe platform's own `querySessions`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
@@ -17470,8 +17470,8 @@
     "/platform/sessions/{session_id}": {
       "get": {
         "operationId": "getPlatformSession",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform session get",
+        "x-zitadel-availability": "platform",
         "summary": "Get a session by ID on the platform",
         "description": "Returns the current state of a session, including its factors and all currently satisfied assurance levels.\n\nAn assurance level is a profile, such as `urn:nist:aal:2`, that the\nsession's verified factors satisfy. `assurance_levels[]` may shrink over time\nas factor freshness windows expire, without the session itself expiring.\nTo restore a dropped level, use step-up authentication: create an\nauthentication attempt with the same `session_id`.\n\nA session is read by its own user, by an admin of its project and by the\ndeployment's operators. A viewer or an editor of the project is refused.\n\nThe platform's own `getSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -17539,8 +17539,8 @@
       },
       "delete": {
         "operationId": "revokePlatformSession",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform session revoke",
+        "x-zitadel-availability": "platform",
         "summary": "Revoke a session on the platform",
         "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, and is allowed to the session's own\nuser, to an admin of its project and to the deployment's operators.\nEnd-user sign-out with the session cookie is `DELETE /sessions/me`\n(`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n\nThe platform's own `revokeSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -19171,8 +19171,8 @@
     "/platform/teams": {
       "post": {
         "operationId": "createPlatformTeam",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform team create",
+        "x-zitadel-availability": "platform",
         "summary": "Create a team on the platform",
         "description": "Creates a team in the project, with a name no other team in the project has.\n\nA team groups users inside a project and can represent a customer. A taken\nname is refused with `409 team.already_exists`: choose another name. The\nnew team has no members yet.\n\nThe platform's own `createTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -19265,11 +19265,11 @@
     "/platform/teams/query": {
       "post": {
         "operationId": "queryPlatformTeams",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform team list",
+        "x-zitadel-availability": "platform",
         "x-zitadel-read-only": true,
         "summary": "Query teams on the platform",
-        "description": "Returns a page of a project's teams.\n\nPass the response's `next_page_token` as `page_token` to fetch the next\npage. `project_id` names the project to list; without it, the credential's\nown project is listed.\n\nThe platform's own `queryTeams`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns a page of a project's teams.\n\nPass the response's `next_page_token` as `page_token` to fetch the next\npage.\n\nThe platform's own `queryTeams`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -19357,8 +19357,8 @@
     "/platform/teams/{team_id}": {
       "get": {
         "operationId": "getPlatformTeam",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform team get",
+        "x-zitadel-availability": "platform",
         "summary": "Get a team by ID on the platform",
         "description": "Returns a team, a group of users inside a project, by ID.\n\nA deactivated team is still returned, with status `deactivated`.\n\nThe platform's own `getTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -19428,8 +19428,8 @@
       },
       "delete": {
         "operationId": "deactivatePlatformTeam",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform team deactivate",
+        "x-zitadel-availability": "platform",
         "summary": "Deactivate a team on the platform",
         "description": "Deactivates a team and removes its memberships.\n\nThe team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with\nstatus `deactivated`. The users whose lifecycle the team owns are\ndeactivated with it.\n\nThe request is idempotent. Deleting a team that is already deactivated\nor does not exist succeeds without changing anything.\n\nA team that still owns a project is refused with `409 team.owns_project`.\nDeactivating it would leave the project owned by a deactivated team and so\nunmanageable. No endpoint ends a team's ownership of a project yet, so for\nnow such a team cannot be deactivated through the API. A team whose\ndeactivation would deactivate the last active member of a team that owns\na project is refused with `409 proj.last_owner`, which names those\nprojects: add another member to that team first. On the deployment's\nplatform project, a team that owns the lifecycle of an active account is\ndeactivated only by an operator (`403 team.permission_denied`, reason\n`operators_only`).\n\nDeactivating a team ends the roles its members hold through it\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team holds a role assignment on, at least the role it gives, or\nthe call answers `403 team.permission_denied` with\n`details.details.reason` `target_holds_more`.\n\nThe platform's own `deactivateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -19494,8 +19494,8 @@
       },
       "patch": {
         "operationId": "updatePlatformTeam",
-        "x-zitadel-availability": "platform",
         "x-zitadel-cli": "platform team update",
+        "x-zitadel-availability": "platform",
         "summary": "Update a team on the platform",
         "description": "Renames an active team.\n\nOnly active teams can be updated. A deactivated team answers `404`. The new\nname must be unique within the project, and a taken name answers `409`:\nchoose another name.\n\nThe platform's own `updateTeam`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -19585,7 +19585,6 @@
       "post": {
         "operationId": "createPlatformTeamMembership",
         "x-zitadel-availability": "platform",
-        "x-zitadel-cli": "platform team member add",
         "summary": "Create a team membership on the platform",
         "description": "Adds an existing user of the team's project to the team as an active member.\n\nThe caller needs the `admin` role on the team's project: a member of a team\nthat owns a project, or that holds a role assignment, gets that team's role.\n\nThe request is idempotent. Adding a user who is already an active member\nanswers `201` with the membership and changes nothing. Adding a user who\nwas removed makes the membership active again and keeps its `created_at`.\nEach change sends a `team.membership.updated` event.\n\nThe team must be active: a deactivated team answers `404 team.team_not_found`.\nA user who is not active is refused with `409 team.user_not_active`:\nreactivate the user first.\n\nA membership confers the team's roles\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7).\nFor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a role assignment on, at least the role it gives\n(owning a project gives admin), or the call answers `403` with\n`details.details.reason` `target_holds_more`; to a team that owns a\nproject, only one of its active members or an operator adds a member, not\nan admin of the team's own project (reason `owning_team_members_only`).\nThe one exception: on a deployment that names no operator, an admin of\nthe platform project adds a member to such a team that has no active\nmember ([ADR 054](https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md) §8),\nand the request's events carry `metadata.authorization.path`\n`owning_team_recovery`. A team of any other project is that project's to\nmanage.\n\nThe platform's own `createTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
@@ -19674,7 +19673,6 @@
       "delete": {
         "operationId": "deletePlatformTeamMembership",
         "x-zitadel-availability": "platform",
-        "x-zitadel-cli": "platform team member rm",
         "summary": "Delete a team membership on the platform",
         "description": "Removes a user from a team, and revokes the user's role assignments that are limited to that team.\n\nThe caller needs the `admin` role on the team's project. The user keeps\ntheir sessions and tokens, but they no longer carry the team's roles.\n\nThe request is idempotent. Removing a user who is not a member, or who was\nalready removed, answers `204` and changes nothing. A change sends a\n`team.membership.updated` event, and a `role_assignment.deleted` event for each\nrevoked role assignment.\n\nRemoving the last active member of a team that owns a project is refused\nwith `409 proj.last_owner`, which names those projects: add another member\nto the team with `createTeamMembership` (`POST /teams/{team_id}/memberships`),\nthen try again.\n\nRemoving a member ends the roles the team gave them, so it is held to the\nrule of `createTeamMembership`\n([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §7):\nfor a team of the deployment's platform project, the caller must hold, on\nevery project the team owns or holds a role assignment on, at least the role it\ngives (reason `target_holds_more`), and from a team that owns a project\nonly one of its active members or an operator removes a member (reason\n`owning_team_members_only`), both answering `403 team.permission_denied`.\n\nThe platform's own `deleteTeamMembership`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [

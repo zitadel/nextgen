@@ -1,7 +1,7 @@
 post:
   operationId: publishIdp
-  x-zitadel-availability: both
   x-zitadel-cli: idp create
+  x-zitadel-availability: both
   summary: Publish an identity provider
   description: |
     Creates or revises an identity provider, an external sign-in such as

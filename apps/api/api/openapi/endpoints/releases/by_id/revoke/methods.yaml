@@ -1,7 +1,7 @@
 post:
   operationId: revokeRelease
-  x-zitadel-availability: both
   x-zitadel-cli: release revoke
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   summary: Revoke a release
   description: |

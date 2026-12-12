@@ -1,7 +1,7 @@
 get:
   operationId: listDeploymentVariables
-  x-zitadel-availability: both
   x-zitadel-cli: variable resolve
+  x-zitadel-availability: both
   summary: List a deployment's variables
   description: |
     Returns the variable values the deployment froze when it was made. Later

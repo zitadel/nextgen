@@ -1,7 +1,7 @@
 get:
   operationId: getSchema
-  x-zitadel-availability: both
   x-zitadel-cli: schema get
+  x-zitadel-availability: both
   summary: Get a schema by ID
   description: |
     Returns a schema by ID. A schema ID identifies one immutable revision, so

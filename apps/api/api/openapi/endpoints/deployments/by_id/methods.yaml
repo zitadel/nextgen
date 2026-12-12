@@ -1,7 +1,7 @@
 get:
   operationId: getDeployment
-  x-zitadel-availability: both
   x-zitadel-cli: deployment get
+  x-zitadel-availability: both
   summary: Get a deployment by ID
   description: |
     Returns one deployment: the release it made live, the origins it made it

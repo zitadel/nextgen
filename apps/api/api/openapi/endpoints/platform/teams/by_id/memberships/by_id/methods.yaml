@@ -2,7 +2,6 @@
 delete:
   operationId: deletePlatformTeamMembership
   x-zitadel-availability: platform
-  x-zitadel-cli: platform team member rm
   summary: Delete a team membership on the platform
   description: |
     Removes a user from a team, and revokes the user's role assignments that are limited to that team.

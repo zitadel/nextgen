@@ -1,7 +1,7 @@
 get:
   operationId: listProjectPreviews
-  x-zitadel-availability: both
   x-zitadel-cli: preview list
+  x-zitadel-availability: both
   summary: List a project's previews
   description: |
     Lists the project's live previews, newest first by `created_at`.

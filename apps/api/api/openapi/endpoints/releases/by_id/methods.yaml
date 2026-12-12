@@ -1,7 +1,7 @@
 get:
   operationId: getRelease
-  x-zitadel-availability: both
   x-zitadel-cli: release get
+  x-zitadel-availability: both
   summary: Get a release by ID
   description: |
     Returns one release: its digest, its metadata, whether it was revoked, and
