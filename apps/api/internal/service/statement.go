@@ -538,6 +538,15 @@ type TeamMembershipStatements interface {
 	Statements
 	CreateTeamMembership(ctx context.Context, membership *domain.TeamMembership) error
 	GetTeamMembership(ctx context.Context, projectID, teamID, userID string) (*domain.TeamMembership, error)
+	// LockActiveTeamMembership holds the user's active membership of the team
+	// until the transaction ends, so a role change and a removal of the
+	// membership take turns: a removal that overlaps waits for the commit and
+	// then revokes what it wrote. Postgres takes FOR UPDATE, so two role
+	// changes for the same member also wait for each other. SQLite already
+	// holds the write lock from BEGIN IMMEDIATE, so its statement is a plain
+	// read. Returns [database.NoRowFoundError] when the user is no active
+	// member of the team.
+	LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error
 	ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error)
 	ListUserTeams(ctx context.Context, filter *database.ListOptions[domain.UserTeamField]) (*database.ListResult[*domain.UserTeam], error)
 	// UpdateTeamMembershipStatus sets the membership's status. changed is false

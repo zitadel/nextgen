@@ -3,12 +3,14 @@
 package integration_test
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -120,5 +122,119 @@ func TestTeamRole(t *testing.T) {
 		status, body := consoleCall(t, platformSessionCookie(t, memberID), "PUT", "/platform/teams/"+team.ID+"/memberships/"+adminID+"/role", `{"role":"viewer"}`)
 		assert.Equal(t, 200, status, body)
 		assert.Contains(t, body, `"role":"viewer"`)
+	})
+}
+
+// Who may change a role, and for whom: only an admin of that team, for an
+// active user who is an active member of it, and concurrent changes for one
+// member leave them exactly one role.
+func TestTeamRoleGuards(t *testing.T) {
+	t.Parallel()
+	f := newLastOwnerFixture(t)
+	stmts := harness.EnsureServiceDB(t).Statements()
+	sessionClient := func(t *testing.T, userID string) *helpers.ApiClient {
+		t.Helper()
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(platformSessionCookie(t, userID).Value)
+		return client
+	}
+	newTeam := func(t *testing.T) (*domain.Team, string, *helpers.ApiClient) {
+		t.Helper()
+		adminID := platformMember(t, f.platform.ID)
+		team := createLastOwnerTeam(t, f.platform.ID, adminID)
+		cleanupPlatformTeam(t, f.platform.ID, team.ID)
+		admin := sessionClient(t, adminID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, adminID)
+		return team, adminID, admin
+	}
+	set := func(t *testing.T, client *helpers.ApiClient, teamID, userID string, role api.TeamRoleName) api.SetTeamRoleRes {
+		t.Helper()
+		resp, err := client.SetTeamRole(t.Context(), &api.SetTeamRoleRequest{Role: role},
+			api.SetTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(teamID), UserID: api.UserID(userID)})
+		require.NoError(t, err)
+		return resp
+	}
+	rolesOn := func(t *testing.T, teamID, userID string) []string {
+		t.Helper()
+		held, err := stmts.ListAuthzAssignments(t.Context(), f.platform.ID, domain.AuthzPrincipalTypeUser, userID, false)
+		require.NoError(t, err)
+		var roles []string
+		for _, a := range held {
+			if a.RevokedAt == nil && a.ObjectType == "team" && a.ScopeTeamID != nil && *a.ScopeTeamID == teamID {
+				roles = append(roles, a.Relation)
+			}
+		}
+		return roles
+	}
+
+	t.Run("an admin of another team gives no role", func(t *testing.T) {
+		t.Parallel()
+		team, _, admin := newTeam(t)
+		_, _, otherAdmin := newTeam(t)
+		memberID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
+		resp := set(t, otherAdmin, team.ID, memberID, api.TeamRoleNameAdmin)
+		assert.IsType(t, &api.SetTeamRoleNotFound{}, resp, "a team the caller cannot read answers as an unknown one: %s", string(helpers.MustMarshal(t, resp)))
+		assert.Empty(t, rolesOn(t, team.ID, memberID))
+	})
+
+	t.Run("an editor does not raise their own role", func(t *testing.T) {
+		t.Parallel()
+		team, _, admin := newTeam(t)
+		editorID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, editorID)
+		_, ok := set(t, admin, team.ID, editorID, api.TeamRoleNameEditor).(*api.TeamRole)
+		require.True(t, ok)
+		resp := set(t, sessionClient(t, editorID), team.ID, editorID, api.TeamRoleNameAdmin)
+		assert.IsType(t, &api.SetTeamRoleForbidden{}, resp, string(helpers.MustMarshal(t, resp)))
+		assert.Equal(t, []string{domain.ProjectRoleEditor}, rolesOn(t, team.ID, editorID))
+	})
+
+	t.Run("a removed member is given no role", func(t *testing.T) {
+		t.Parallel()
+		team, _, admin := newTeam(t)
+		memberID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
+		removed, err := admin.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(memberID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeleteTeamMembershipNoContent{}, removed, string(helpers.MustMarshal(t, removed)))
+		resp := set(t, admin, team.ID, memberID, api.TeamRoleNameViewer)
+		assert.Contains(t, string(helpers.MustMarshal(t, resp)), "team.member_not_found")
+		assert.Empty(t, rolesOn(t, team.ID, memberID))
+	})
+
+	t.Run("a user who is not active is given no role", func(t *testing.T) {
+		t.Parallel()
+		team, _, admin := newTeam(t)
+		memberID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
+		require.NoError(t, stmts.DeactivateUser(t.Context(), f.platform.ID, memberID))
+		resp := set(t, admin, team.ID, memberID, api.TeamRoleNameViewer)
+		assert.Contains(t, string(helpers.MustMarshal(t, resp)), "team.user_not_active")
+		assert.Empty(t, rolesOn(t, team.ID, memberID))
+	})
+
+	t.Run("concurrent changes leave one role", func(t *testing.T) {
+		t.Parallel()
+		team, _, admin := newTeam(t)
+		memberID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
+		roles := []api.TeamRoleName{api.TeamRoleNameViewer, api.TeamRoleNameEditor, api.TeamRoleNameViewer, api.TeamRoleNameEditor, api.TeamRoleNameViewer, api.TeamRoleNameViewer}
+		answers := make([]api.SetTeamRoleRes, len(roles))
+		var wg sync.WaitGroup
+		for i, role := range roles {
+			wg.Go(func() {
+				resp, err := admin.SetTeamRole(t.Context(), &api.SetTeamRoleRequest{Role: role},
+					api.SetTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(memberID)})
+				assert.NoError(t, err)
+				answers[i] = resp
+			})
+		}
+		wg.Wait()
+		for i, resp := range answers {
+			assert.IsType(t, &api.TeamRole{}, resp, "change %d: %s", i, string(helpers.MustMarshal(t, resp)))
+		}
+		assert.Len(t, rolesOn(t, team.ID, memberID), 1)
 	})
 }

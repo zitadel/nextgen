@@ -53180,13 +53180,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/team-team_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "team.member_not_found": "#/components/schemas/team-member_not_found",
-                  "team.team_not_found": "#/components/schemas/team-team_not_found"
+                  "team.team_not_found": "#/components/schemas/team-team_not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
@@ -53196,6 +53200,9 @@
               },
               "team.team_not_found": {
                 "$ref": "#/components/examples/team-team_not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
               }
             }
           }
@@ -53209,18 +53216,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/proj-last_owner"
+                },
+                {
+                  "$ref": "#/components/schemas/team-user_not_active"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "proj.last_owner": "#/components/schemas/proj-last_owner"
+                  "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "team.user_not_active": "#/components/schemas/team-user_not_active"
                 }
               }
             },
             "examples": {
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "team.user_not_active": {
+                "$ref": "#/components/examples/team-user_not_active"
               }
             }
           }

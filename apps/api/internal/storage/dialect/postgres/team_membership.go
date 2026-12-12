@@ -16,6 +16,7 @@ import (
 const (
 	createTeamMembershipStmt       = `INSERT INTO zitadel_nextgen.team_memberships (project_id, team_id, user_id, status) VALUES ($1, $2, $3, $4) RETURNING created_at, updated_at`
 	getTeamMembershipStmt          = `SELECT project_id, team_id, user_id, status, created_at, updated_at FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND team_id = $2 AND user_id = $3`
+	lockActiveTeamMembershipStmt   = `SELECT user_id FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND team_id = $2 AND user_id = $3 AND status = $4 FOR UPDATE`
 	updateTeamMembershipStatusStmt = `UPDATE zitadel_nextgen.team_memberships SET status = $1, updated_at = NOW() WHERE project_id = $2 AND team_id = $3 AND user_id = $4 AND status <> $1`
 	teamMembershipQuery            = `SELECT project_id, team_id, user_id, status, created_at, updated_at FROM zitadel_nextgen.team_memberships`
 
@@ -61,6 +62,12 @@ func (s teamMembershipStatements) GetTeamMembership(ctx context.Context, project
 		return nil, wrapError(err)
 	}
 	return membership, nil
+}
+
+// LockActiveTeamMembership implements [service.TeamMembershipStatements].
+func (s teamMembershipStatements) LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error {
+	var locked string
+	return wrapError(s.client.QueryRow(ctx, lockActiveTeamMembershipStmt, projectID, teamID, userID, domain.MembershipStatusActive.String()).Scan(&locked))
 }
 
 // ListTeamMemberships implements [service.TeamMembershipStatements].

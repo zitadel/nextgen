@@ -178032,6 +178032,22 @@ func (s SetTeamRoleConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case TeamUserNotActiveSetTeamRoleConflict:
+		e.FieldStart("code")
+		e.Str("team.user_not_active")
+		{
+			s := s.TeamUserNotActive
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -178061,6 +178077,9 @@ func (s *SetTeamRoleConflict) Decode(d *jx.Decoder) error {
 				case "proj.last_owner":
 					s.Type = ProjLastOwnerSetTeamRoleConflict
 					found = true
+				case "team.user_not_active":
+					s.Type = TeamUserNotActiveSetTeamRoleConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -178077,6 +178096,10 @@ func (s *SetTeamRoleConflict) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case ProjLastOwnerSetTeamRoleConflict:
 		if err := s.ProjLastOwner.Decode(d); err != nil {
+			return err
+		}
+	case TeamUserNotActiveSetTeamRoleConflict:
+		if err := s.TeamUserNotActive.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -178299,6 +178322,22 @@ func (s SetTeamRoleNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case UserNotFoundSetTeamRoleNotFound:
+		e.FieldStart("code")
+		e.Str("user.not_found")
+		{
+			s := s.UserNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -178331,6 +178370,9 @@ func (s *SetTeamRoleNotFound) Decode(d *jx.Decoder) error {
 				case "team.team_not_found":
 					s.Type = TeamTeamNotFoundSetTeamRoleNotFound
 					found = true
+				case "user.not_found":
+					s.Type = UserNotFoundSetTeamRoleNotFound
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -178351,6 +178393,10 @@ func (s *SetTeamRoleNotFound) Decode(d *jx.Decoder) error {
 		}
 	case TeamTeamNotFoundSetTeamRoleNotFound:
 		if err := s.TeamTeamNotFound.Decode(d); err != nil {
+			return err
+		}
+	case UserNotFoundSetTeamRoleNotFound:
+		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:

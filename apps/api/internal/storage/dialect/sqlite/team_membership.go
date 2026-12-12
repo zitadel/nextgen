@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	lockActiveTeamMembershipStmt = `SELECT user_id FROM team_memberships WHERE project_id = ? AND team_id = ? AND user_id = ? AND status = ?`
+
 	createTeamMembershipStmt = `INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?) RETURNING created_at, updated_at`
 
@@ -75,6 +77,12 @@ func (s teamMembershipStatements) GetTeamMembership(ctx context.Context, project
 		return nil, wrapError(err)
 	}
 	return m, nil
+}
+
+// LockActiveTeamMembership implements [service.TeamMembershipStatements].
+func (s teamMembershipStatements) LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error {
+	var locked string
+	return wrapError(s.client.QueryRow(ctx, lockActiveTeamMembershipStmt, projectID, teamID, userID, domain.MembershipStatusActive.String()).Scan(&locked))
 }
 
 // ListTeamMemberships implements [service.TeamMembershipStatements].

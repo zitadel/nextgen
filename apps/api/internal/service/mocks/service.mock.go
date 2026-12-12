@@ -8263,6 +8263,44 @@ func (c *MockAllStatementsLockActiveTeamCall) DoAndReturn(f func(context.Context
 	return c
 }
 
+// LockActiveTeamMembership mocks base method.
+func (m *MockAllStatements) LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockActiveTeamMembership", ctx, projectID, teamID, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockActiveTeamMembership indicates an expected call of LockActiveTeamMembership.
+func (mr *MockAllStatementsMockRecorder) LockActiveTeamMembership(ctx, projectID, teamID, userID any) *MockAllStatementsLockActiveTeamMembershipCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockActiveTeamMembership", reflect.TypeOf((*MockAllStatements)(nil).LockActiveTeamMembership), ctx, projectID, teamID, userID)
+	return &MockAllStatementsLockActiveTeamMembershipCall{Call: call}
+}
+
+// MockAllStatementsLockActiveTeamMembershipCall wrap *gomock.Call
+type MockAllStatementsLockActiveTeamMembershipCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsLockActiveTeamMembershipCall) Return(arg0 error) *MockAllStatementsLockActiveTeamMembershipCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsLockActiveTeamMembershipCall) Do(f func(context.Context, string, string, string) error) *MockAllStatementsLockActiveTeamMembershipCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsLockActiveTeamMembershipCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockAllStatementsLockActiveTeamMembershipCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // LockApplication mocks base method.
 func (m *MockAllStatements) LockApplication(ctx context.Context, projectID, id string) error {
 	m.ctrl.T.Helper()
@@ -12275,6 +12313,44 @@ func (c *MockTeamMembershipStatementsListUserTeamsCall) Do(f func(context.Contex
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockTeamMembershipStatementsListUserTeamsCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.UserTeamField]) (*database.ListResult[*domain.UserTeam], error)) *MockTeamMembershipStatementsListUserTeamsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// LockActiveTeamMembership mocks base method.
+func (m *MockTeamMembershipStatements) LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "LockActiveTeamMembership", ctx, projectID, teamID, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// LockActiveTeamMembership indicates an expected call of LockActiveTeamMembership.
+func (mr *MockTeamMembershipStatementsMockRecorder) LockActiveTeamMembership(ctx, projectID, teamID, userID any) *MockTeamMembershipStatementsLockActiveTeamMembershipCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "LockActiveTeamMembership", reflect.TypeOf((*MockTeamMembershipStatements)(nil).LockActiveTeamMembership), ctx, projectID, teamID, userID)
+	return &MockTeamMembershipStatementsLockActiveTeamMembershipCall{Call: call}
+}
+
+// MockTeamMembershipStatementsLockActiveTeamMembershipCall wrap *gomock.Call
+type MockTeamMembershipStatementsLockActiveTeamMembershipCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTeamMembershipStatementsLockActiveTeamMembershipCall) Return(arg0 error) *MockTeamMembershipStatementsLockActiveTeamMembershipCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTeamMembershipStatementsLockActiveTeamMembershipCall) Do(f func(context.Context, string, string, string) error) *MockTeamMembershipStatementsLockActiveTeamMembershipCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTeamMembershipStatementsLockActiveTeamMembershipCall) DoAndReturn(f func(context.Context, string, string, string) error) *MockTeamMembershipStatementsLockActiveTeamMembershipCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -761,23 +761,42 @@ func (s *TeamService) SetRole(ctx context.Context, projectID, teamID, userID, ro
 	var given *domain.AuthzAssignment
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		// The team stays active until the role commits, as for adding a
-		// member: a deactivation that overlaps waits, then revokes the role.
+		// Locks in the order adding and removing a member take them: the
+		// team (held active, so a deactivation that overlaps waits and then
+		// revokes the role), the user (held, so a deletion waits), the
+		// projects the team owns (as a removal's last-owner check), then the
+		// membership (FOR UPDATE, so a removal of it, or another role change
+		// for the same member, waits for this one and then sees it).
 		if err := stmts.LockActiveTeam(ctx, projectID, teamID); err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrTeamNotFound()
 			}
 			return err
 		}
-		membership, err := stmts.GetTeamMembership(ctx, projectID, teamID, userID)
+		if err := stmts.LockUser(ctx, projectID, userID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return domain.ErrUserNotFound()
+			}
+			return err
+		}
+		user, err := stmts.GetUser(ctx, database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserFieldID), userID),
+		), UserQueryOptions{})
 		if err != nil {
+			return err
+		}
+		if user.Metadata.Status != domain.UserStatusActive {
+			return domain.ErrTeamUserNotActive().WithMessage("The user is not active, so they cannot be given a role on the team.")
+		}
+		if _, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID); err != nil {
+			return err
+		}
+		if err := stmts.LockActiveTeamMembership(ctx, projectID, teamID, userID); err != nil {
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return domain.ErrTeamMemberNotFound()
 			}
 			return err
-		}
-		if membership.Status != domain.MembershipStatusActive {
-			return domain.ErrTeamMemberNotFound()
 		}
 		held, err := teamRoleOf(ctx, stmts, projectID, teamID, userID)
 		if err != nil {
@@ -833,6 +852,19 @@ func (s *TeamService) RemoveRole(ctx context.Context, projectID, teamID, userID 
 		}
 		if !exists {
 			return domain.ErrUserNotFound()
+		}
+		// The order SetRole and removing a member lock in: the projects the
+		// team owns, then the membership, so a role change for the same
+		// member waits for this one. A user who is no active member of the
+		// team holds no role on it: removing the membership revoked them.
+		if _, err := lockProjectsOwnedThroughMember(ctx, stmts, userID, teamID); err != nil {
+			return err
+		}
+		if err := stmts.LockActiveTeamMembership(ctx, projectID, teamID, userID); err != nil {
+			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+				return nil
+			}
+			return err
 		}
 		held, err := teamRoleOf(ctx, stmts, projectID, teamID, userID)
 		if err != nil || len(held) == 0 {

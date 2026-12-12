@@ -679,6 +679,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	}
 	// The platform answers at /platform, never at its project path.
 	apiServers.PlatformProjectID = cfg.Platform.ResolvedProjectID()
+	// The platform project has no admins of its own (ADR 099 §3): without
+	// platform admins nobody deletes its users or sets their credentials.
+	if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID && len(cfg.Platform.Admins()) == 0 {
+		slog.Warn("no platform admins configured: nobody can manage the platform project's users; name them in platform.root_user_id and platform.operators")
+	}
 
 	// The OAuth authorization server (ADR 081), behind oauth.enabled. A
 	// project's primary origins are its issuers, and the release deployed to

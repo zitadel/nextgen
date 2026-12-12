@@ -114237,8 +114237,9 @@ func (*SetTeamRoleBadRequest) setTeamRoleRes()         {}
 // SetTeamRoleConflict represents sum type.
 type SetTeamRoleConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type          SetTeamRoleConflictType
-	ProjLastOwner ProjLastOwner
+	Type              SetTeamRoleConflictType
+	ProjLastOwner     ProjLastOwner
+	TeamUserNotActive TeamUserNotActive
 }
 
 // SetTeamRoleConflictType is oneOf type of SetTeamRoleConflict.
@@ -114246,12 +114247,18 @@ type SetTeamRoleConflictType string
 
 // Possible values for SetTeamRoleConflictType.
 const (
-	ProjLastOwnerSetTeamRoleConflict SetTeamRoleConflictType = "proj.last_owner"
+	ProjLastOwnerSetTeamRoleConflict     SetTeamRoleConflictType = "proj.last_owner"
+	TeamUserNotActiveSetTeamRoleConflict SetTeamRoleConflictType = "team.user_not_active"
 )
 
 // IsProjLastOwner reports whether SetTeamRoleConflict is ProjLastOwner.
 func (s SetTeamRoleConflict) IsProjLastOwner() bool {
 	return s.Type == ProjLastOwnerSetTeamRoleConflict
+}
+
+// IsTeamUserNotActive reports whether SetTeamRoleConflict is TeamUserNotActive.
+func (s SetTeamRoleConflict) IsTeamUserNotActive() bool {
+	return s.Type == TeamUserNotActiveSetTeamRoleConflict
 }
 
 // SetProjLastOwner sets SetTeamRoleConflict to ProjLastOwner.
@@ -114272,6 +114279,27 @@ func (s SetTeamRoleConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
 func NewProjLastOwnerSetTeamRoleConflict(v ProjLastOwner) SetTeamRoleConflict {
 	var s SetTeamRoleConflict
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamUserNotActive sets SetTeamRoleConflict to TeamUserNotActive.
+func (s *SetTeamRoleConflict) SetTeamUserNotActive(v TeamUserNotActive) {
+	s.Type = TeamUserNotActiveSetTeamRoleConflict
+	s.TeamUserNotActive = v
+}
+
+// GetTeamUserNotActive returns TeamUserNotActive and true boolean if SetTeamRoleConflict is TeamUserNotActive.
+func (s SetTeamRoleConflict) GetTeamUserNotActive() (v TeamUserNotActive, ok bool) {
+	if !s.IsTeamUserNotActive() {
+		return v, false
+	}
+	return s.TeamUserNotActive, true
+}
+
+// NewTeamUserNotActiveSetTeamRoleConflict returns new SetTeamRoleConflict from TeamUserNotActive.
+func NewTeamUserNotActiveSetTeamRoleConflict(v TeamUserNotActive) SetTeamRoleConflict {
+	var s SetTeamRoleConflict
+	s.SetTeamUserNotActive(v)
 	return s
 }
 
@@ -114412,6 +114440,7 @@ type SetTeamRoleNotFound struct {
 	Type               SetTeamRoleNotFoundType
 	TeamMemberNotFound TeamMemberNotFound
 	TeamTeamNotFound   TeamTeamNotFound
+	UserNotFound       UserNotFound
 }
 
 // SetTeamRoleNotFoundType is oneOf type of SetTeamRoleNotFound.
@@ -114421,6 +114450,7 @@ type SetTeamRoleNotFoundType string
 const (
 	TeamMemberNotFoundSetTeamRoleNotFound SetTeamRoleNotFoundType = "team.member_not_found"
 	TeamTeamNotFoundSetTeamRoleNotFound   SetTeamRoleNotFoundType = "team.team_not_found"
+	UserNotFoundSetTeamRoleNotFound       SetTeamRoleNotFoundType = "user.not_found"
 )
 
 // IsTeamMemberNotFound reports whether SetTeamRoleNotFound is TeamMemberNotFound.
@@ -114432,6 +114462,9 @@ func (s SetTeamRoleNotFound) IsTeamMemberNotFound() bool {
 func (s SetTeamRoleNotFound) IsTeamTeamNotFound() bool {
 	return s.Type == TeamTeamNotFoundSetTeamRoleNotFound
 }
+
+// IsUserNotFound reports whether SetTeamRoleNotFound is UserNotFound.
+func (s SetTeamRoleNotFound) IsUserNotFound() bool { return s.Type == UserNotFoundSetTeamRoleNotFound }
 
 // SetTeamMemberNotFound sets SetTeamRoleNotFound to TeamMemberNotFound.
 func (s *SetTeamRoleNotFound) SetTeamMemberNotFound(v TeamMemberNotFound) {
@@ -114472,6 +114505,27 @@ func (s SetTeamRoleNotFound) GetTeamTeamNotFound() (v TeamTeamNotFound, ok bool)
 func NewTeamTeamNotFoundSetTeamRoleNotFound(v TeamTeamNotFound) SetTeamRoleNotFound {
 	var s SetTeamRoleNotFound
 	s.SetTeamTeamNotFound(v)
+	return s
+}
+
+// SetUserNotFound sets SetTeamRoleNotFound to UserNotFound.
+func (s *SetTeamRoleNotFound) SetUserNotFound(v UserNotFound) {
+	s.Type = UserNotFoundSetTeamRoleNotFound
+	s.UserNotFound = v
+}
+
+// GetUserNotFound returns UserNotFound and true boolean if SetTeamRoleNotFound is UserNotFound.
+func (s SetTeamRoleNotFound) GetUserNotFound() (v UserNotFound, ok bool) {
+	if !s.IsUserNotFound() {
+		return v, false
+	}
+	return s.UserNotFound, true
+}
+
+// NewUserNotFoundSetTeamRoleNotFound returns new SetTeamRoleNotFound from UserNotFound.
+func NewUserNotFoundSetTeamRoleNotFound(v UserNotFound) SetTeamRoleNotFound {
+	var s SetTeamRoleNotFound
+	s.SetUserNotFound(v)
 	return s
 }
 
