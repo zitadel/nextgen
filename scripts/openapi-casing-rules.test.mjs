@@ -172,6 +172,8 @@ test("an operation that removes names its resource's own `.delete` scope", async
         path,
         method,
         id: item[method].operationId,
+        // A platform twin (ADR 101) carries its project operation's gate.
+        projectId: item[method]["x-zitadel-platform-of"] ?? item[method].operationId,
         scopes: item[method].security?.find((requirement) => requirement.oauth2)?.oauth2,
       })),
   );
@@ -194,7 +196,7 @@ test("an operation that removes names its resource's own `.delete` scope", async
   assert.ok(removals.length > 0, "found no operation that removes: the bundled document is stale");
   assert.deepEqual(
     removals
-      .filter((op) => !(op.id in REMOVALS_ON_A_WRITE_SCOPE) && !ownDelete(op))
+      .filter((op) => !(op.projectId in REMOVALS_ON_A_WRITE_SCOPE) && !ownDelete(op))
       .map((op) => `${op.id}: ${op.scopes.join(", ")}`),
     [],
     "operations that remove without their resource's own `.delete` scope",
