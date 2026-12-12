@@ -9,13 +9,13 @@ import { brandingPresets } from "./branding-presets.js";
 const STORY_IDENTIFIER = "qwertz@acme.com";
 
 /**
- * `<zitadel-account>` is the signed-in user's "my account" area. It fetches the
+ * `<zitadel-my-profile>` is the signed-in user's "my profile" page. It fetches the
  * identity from `GET /sessions/me`; here the api-mock seeds that session. The
  * story reads from the mock, so it is excluded from the Storybook test run
  * (`no-test`).
  */
 const meta: Meta = {
-  title: "Orchestrator/Account",
+  title: "Orchestrator/My Profile",
   tags: ["no-test"],
   parameters: { layout: "fullscreen", msw: { handlers: setupMockHandlers().handlers } },
   beforeEach: () => {
@@ -31,11 +31,63 @@ const meta: Meta = {
     });
     applyBranding(brandingPresets.centered);
   },
-  render: () => html`<zitadel-account variant="page"></zitadel-account>`,
+  args: {
+    variant: "page",
+    theme: "",
+    lang: "",
+  },
+  argTypes: {
+    lang: {
+      control: { type: "select" },
+      options: ["", "en", "de", "it"],
+      description:
+        "Host prop `lang`: the language of the texts and dates. Unset falls back to the browser's language, then the page's.",
+      table: {
+        category: "Component",
+        type: { summary: "string" },
+        defaultValue: { summary: "unset" },
+      },
+    },
+    variant: {
+      control: {
+        type: "inline-radio",
+        labels: { page: "page (full-page)", widget: "widget (embedded)" },
+      },
+      options: ["page", "widget"],
+      description:
+        "Host prop `variant`: how the element fills its container. `page` = fills its box and paints its own background (a full-page login; default theme `dark`). `widget` = shrinks to its content and stays transparent, to embed inside your own page (default theme `auto`).",
+      table: {
+        category: "Component",
+        type: { summary: '"page" | "widget"' },
+        defaultValue: { summary: "page" },
+      },
+    },
+    theme: {
+      control: {
+        type: "select",
+        labels: {
+          "": "unset (defer to branding)",
+          light: "light",
+          dark: "dark",
+          auto: "auto (follow OS)",
+        },
+      },
+      options: ["", "light", "dark", "auto"],
+      description:
+        "Host prop `theme`: the embedding page's colour-mode preference. `unset` defers to the branding's own mode; `light`/`dark` force a side; `auto` follows the visitor's OS. Takes precedence over the branding's mode — EXCEPT a branding that publishes only one side forces that side and ignores this (e.g. `dark`, `light-only`).",
+      table: {
+        category: "Component",
+        type: { summary: '"" | "light" | "dark" | "auto"' },
+        defaultValue: { summary: "unset" },
+      },
+    },
+  },
+  render: ({ variant, theme, lang }) =>
+    html`<zitadel-my-profile variant=${variant} theme=${theme} lang=${lang}></zitadel-my-profile>`,
 };
 
 export default meta;
 type Story = StoryObj;
 
-/** The shell for a signed-in user. */
+/** The page with a signed-in user. */
 export const SignedIn: Story = {};

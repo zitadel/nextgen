@@ -312,4 +312,17 @@ export const it: Locale = {
   "error.sso_failed.title": "Accesso non riuscito",
   "error.sso_failed.body": "Non è stato possibile completare l'accesso. Riprova.",
   "error.more_info": "Maggiori informazioni",
+
+  // --- Account area (`<zitadel-my-profile>`) ---
+  "account.title": "Account",
+  "account.nav.label": "Sezioni dell'account",
+  "account.identity.loading": "Caricamento del tuo account…",
+  "account.signed_out": "Non hai effettuato l'accesso.",
+  "account.session.error": "Impossibile caricare la sessione. Riprova.",
+  "account.session.signout_error": "Disconnessione non riuscita. Riprova.",
+  "account.section.loading": "Caricamento…",
+  "account.section.error": "Impossibile caricare questa sezione.",
+  "account.section.retry": "Riprova",
+  "account.section.empty": "Non c'è ancora nulla qui.",
+  "account.write.error": "Impossibile salvare le modifiche. Riprova.",
 };

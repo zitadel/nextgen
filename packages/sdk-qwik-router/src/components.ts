@@ -1,8 +1,8 @@
 /**
  * The Qwik widget components of `@zitadel/sdk-qwik-router`, for routes and layouts.
  *
- * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession} and {@link ZitadelAccount} wrap the
- * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>` and `<zitadel-account>`
+ * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession} and {@link ZitadelMyProfile} wrap the
+ * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>` and `<zitadel-my-profile>`
  * custom elements. They come from
  * `@zitadel/sdk-qwik`, which this entry re-exports by name. The re-export exists so that an app
  * imports everything Zitadel adds to Qwik Router from one package: the `onRequest`
@@ -38,7 +38,7 @@ export {
   configureZitadel,
   sessionStore,
   useSession,
-  ZitadelAccount,
+  ZitadelMyProfile,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -52,7 +52,7 @@ export type {
   ZitadelFlowInputDetail,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
-  ZitadelAccountProps,
+  ZitadelMyProfileProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
@@ -65,6 +65,7 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-qwik";
 
 /**

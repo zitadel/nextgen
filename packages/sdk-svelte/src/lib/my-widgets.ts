@@ -1,0 +1,40 @@
+import type { ZitadelMyEventMap } from "@zitadel/sdk-core/types";
+import { widgetTags, ZITADEL_MY_EVENTS, type ZitadelWidgetTag } from "@zitadel/sdk-core/types";
+
+/**
+ * What one `<zitadel-my-*>` wrapper is made of.
+ *
+ * @example
+ * ```ts
+ * const entry: MyWidgetEntry = MY_PROFILE;
+ * ```
+ */
+export interface MyWidgetEntry {
+  /**
+   * The custom element the wrapper renders.
+   */
+  readonly tag: ZitadelWidgetTag;
+  /**
+   * The string props the element has defaults for: assigned only when given in the browser, and
+   * written as attributes on the server.
+   */
+  readonly attributes: readonly ("variant" | "theme" | "lang")[];
+  /**
+   * The element events the wrapper forwards to its callback props.
+   */
+  readonly events: readonly (keyof ZitadelMyEventMap)[];
+}
+
+/**
+ * The entry of the account page.
+ *
+ * @example
+ * ```ts
+ * MY_PROFILE.tag;
+ * ```
+ */
+export const MY_PROFILE: MyWidgetEntry = {
+  tag: widgetTags.myProfile,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
