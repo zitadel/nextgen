@@ -15,6 +15,11 @@ var ErrSKTeamProjectScope = errors.New("authz: sk_team grants for team-bound per
 // make whoever manages that team's roster an operator issuer.
 var ErrPlatformAssignmentShape = errors.New("authz: platform assignments must name a user at project scope")
 
+// ErrTeamAssignmentShape is returned when a team role names anything but a
+// user scoped to one team (ADR 099 §1: team.admin, editor and viewer are
+// [user], and a team's roles hold on that team).
+var ErrTeamAssignmentShape = errors.New("authz: team roles must name a user scoped to one team")
+
 // ErrImpliedAssignment is returned for an assignment that names a session, or
 // an implied tupleset (ADR 094 §2): a relation that only the object's own row
 // decides cannot be granted around the row.
@@ -35,6 +40,13 @@ func ValidateAssignment(a *domain.AuthzAssignment) error {
 	if a.ObjectType == domain.AuthzObjectTypePlatform &&
 		(a.PrincipalType != domain.AuthzPrincipalTypeUser || a.ScopeKind != domain.AuthzScopeKindProject) {
 		return ErrPlatformAssignmentShape
+	}
+	// Only the system catalog's team: an app-group catalog may define a team
+	// type of its own.
+	if a.CatalogID == domain.SystemCatalogID && a.ObjectType == domain.AuthzObjectTypeTeam && a.Relation != "member" &&
+		(a.PrincipalType != domain.AuthzPrincipalTypeUser || a.ScopeKind != domain.AuthzScopeKindTeam ||
+			a.ScopeTeamID == nil || *a.ScopeTeamID == "") {
+		return ErrTeamAssignmentShape
 	}
 	if a.PrincipalType != domain.AuthzPrincipalTypeSKTeam {
 		return nil

@@ -13,11 +13,10 @@ import (
 
 // A person signed in to the platform may create a team of the platform
 // project without a role there (ADR 101, decided after review). They become
-// its first member and its team admin: admin scoped to that one team
-// (domain.NewTeamAdminAssignment), which stands in for ADR 099's team.admin.
-// Team admins and platform admins rename the team, change its members and
-// deactivate it through the team gates every role holder passes; a member
-// who is no team admin reads it and nothing more.
+// its first member and its admin (team.admin, ADR 099 §1). Team admins and
+// platform admins rename the team, change its members and deactivate it
+// through the team gates, which ask the team's own roles beside the
+// project's; a member who is no team admin reads it and nothing more.
 //
 // On the platform project nobody but an operator takes a user out of the
 // personal team sign-up gave them (which owns what they create and claim) or
@@ -126,9 +125,9 @@ func (h *Handler) refusePersonalTeamOf(ctx context.Context, projectID, teamID, u
 }
 
 // personalTeamOf reports whether teamID is the personal team sign-up gave
-// userID: their earliest team, on which they hold the owner row
-// EnsurePersonalTeam writes (domain.NewPersonalTeamOwnerAssignment). A team
-// a user merely joined first, without one, is not.
+// userID: their earliest team, of which they are the admin, as
+// EnsurePersonalTeam makes them (domain.NewPersonalTeamOwnerAssignment). A
+// team a user merely joined first, without that role, is not.
 func personalTeamOf(ctx context.Context, stmts service.AllStatements, projectID, teamID, userID string) (bool, error) {
 	earliest, err := stmts.GetEarliestTeamMembership(ctx, projectID, userID)
 	if errors.Is(err, new(database.NoRowFoundError)) {
@@ -146,7 +145,7 @@ func personalTeamOf(ctx context.Context, stmts service.AllStatements, projectID,
 	}
 	for _, a := range assignments {
 		if a.ProjectID == projectID && a.ScopeKind == domain.AuthzScopeKindTeam && a.ScopeTeamID != nil &&
-			*a.ScopeTeamID == teamID && a.ObjectType == "project" && a.Relation == domain.ProjectRoleEditor {
+			*a.ScopeTeamID == teamID && a.ObjectType == domain.AuthzObjectTypeTeam && a.Relation == domain.ProjectRoleAdmin {
 			return true, nil
 		}
 	}

@@ -202,7 +202,7 @@ delete:
     plus `role_assignment.deleted` for each role assignment, on its project.
     With a project secret the request is idempotent: deleting a user that exists
     in no project succeeds without changing anything. Deleting the last active
-    member of a project's owning team returns 409 `proj.last_owner` and changes
+    admin of a project's team returns 409 `proj.last_owner` and changes
     nothing.
 
     Who may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):
@@ -239,8 +239,8 @@ delete:
     '409':
       $ref: ../../../users/by_id/errors/deleteUser-conflict.yaml
       description: |
-        The user is the last active member of a project's owning team
-        (`proj.last_owner`). Add another member to that team, then retry.
+        The user is the last active admin of a project's team
+        (`proj.last_owner`). Make another member the team's admin, then retry.
         `details.details.project_ids` names the projects.
     '400':
       $ref: ../../../users/by_id/errors/deleteUser-bad-request.yaml

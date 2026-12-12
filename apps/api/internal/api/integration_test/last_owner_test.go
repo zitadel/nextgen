@@ -17,15 +17,15 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-// Deleting a user is refused only when they are the last active member of a
-// project's owning team, and the refused call leaves the user in place. Admin
-// grants stay freely revocable. People and teams live in the platform project;
+// Deleting a user is refused only when they are the last active admin of the
+// team that holds a project (ADR 099 §2), and the refused call leaves the user
+// in place. Admin grants stay freely revocable. People and teams live in the platform project;
 // the owning team and the grants sit on the customer project, which is the one
 // the refusal names.
 func TestLastProjectOwner(t *testing.T) {
 	t.Parallel()
 
-	t.Run("deleting the last member of an owning team is refused", func(t *testing.T) {
+	t.Run("deleting the last admin of an owning team is refused", func(t *testing.T) {
 		t.Parallel()
 		f := newLastOwnerFixture(t)
 		userID := harness.CreateUserWithTeam(t, f.platform.ID)
@@ -42,9 +42,15 @@ func TestLastProjectOwner(t *testing.T) {
 		require.NoError(t, err)
 		require.IsType(t, &api.User{}, got, helpers.MustMarshal(t, got))
 
-		other := harness.CreateUserWithTeam(t, f.platform.ID)
+		// A plain member is no admin, so the refusal stands.
+		member := harness.CreateUserWithTeam(t, f.platform.ID)
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().UpsertAuthzMembershipEdge(
-			t.Context(), domain.NewUserTeamMembershipEdge(f.platform.ID, team.ID, other)))
+			t.Context(), domain.NewUserTeamMembershipEdge(f.platform.ID, team.ID, member)))
+		resp, err = f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(f.platform.ID), UserID: api.UserID(userID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.DeleteUserConflict{}, resp, helpers.MustMarshal(t, resp))
+
+		harness.SeedTeamRole(t, f.platform.ID, team.ID, member, domain.ProjectRoleAdmin)
 		resp, err = f.operatorClient.DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(f.platform.ID), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
@@ -94,13 +100,14 @@ func TestLastProjectOwner(t *testing.T) {
 		require.IsType(t, &api.DeleteUserNoContent{}, resp, helpers.MustMarshal(t, resp))
 	})
 
-	t.Run("removing the last member of an owning team is refused", func(t *testing.T) {
+	t.Run("removing the last admin of an owning team is refused", func(t *testing.T) {
 		t.Parallel()
 		f := newLastOwnerFixture(t)
 		team := createLastOwnerTeam(t, f.platform.ID)
 		cleanupPlatformTeam(t, f.platform.ID, team.ID)
 		userID := platformMember(t, f.platform.ID)
 		addTeamMember(t, f.platformClient, f.platform.ID, team.ID, userID)
+		harness.SeedTeamRole(t, f.platform.ID, team.ID, userID, domain.ProjectRoleAdmin)
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
 		resp, err := f.operatorClient.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(userID)})
@@ -114,7 +121,7 @@ func TestLastProjectOwner(t *testing.T) {
 		assert.Equal(t, domain.MembershipStatusActive, membership.Status)
 	})
 
-	t.Run("two removals at once leave one active member", func(t *testing.T) {
+	t.Run("two removals at once leave one active admin", func(t *testing.T) {
 		t.Parallel()
 		f := newLastOwnerFixture(t)
 		team := createLastOwnerTeam(t, f.platform.ID)
@@ -122,6 +129,7 @@ func TestLastProjectOwner(t *testing.T) {
 		members := []string{platformMember(t, f.platform.ID), platformMember(t, f.platform.ID)}
 		for _, userID := range members {
 			addTeamMember(t, f.platformClient, f.platform.ID, team.ID, userID)
+			harness.SeedTeamRole(t, f.platform.ID, team.ID, userID, domain.ProjectRoleAdmin)
 		}
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
@@ -165,6 +173,7 @@ func TestLastProjectOwner(t *testing.T) {
 		userID := platformMember(t, f.platform.ID)
 		for _, member := range []string{userID, platformMember(t, f.platform.ID)} {
 			addTeamMember(t, f.platformClient, f.platform.ID, team.ID, member)
+			harness.SeedTeamRole(t, f.platform.ID, team.ID, member, domain.ProjectRoleAdmin)
 		}
 		// Each removal locks the owned project after reading the membership, so the requests overlap there.
 		harness.SeedOwningTeam(t, f.customer.ID, team.ID)
@@ -262,16 +271,19 @@ func operatorSessionClient(t *testing.T) *helpers.ApiClient {
 	return client
 }
 
-func createLastOwnerTeam(t *testing.T, projectID string, members ...string) *domain.Team {
+// createLastOwnerTeam creates a team of projectID whose admins are the given
+// users: each is a member and holds team.admin (ADR 099 §2).
+func createLastOwnerTeam(t *testing.T, projectID string, admins ...string) *domain.Team {
 	t.Helper()
 	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
 		ProjectID: projectID,
 		Name:      helpers.TeamName(),
 	})
 	require.NoError(t, err)
-	for _, member := range members {
+	for _, admin := range admins {
 		require.NoError(t, harness.EnsureServiceDB(t).Statements().UpsertAuthzMembershipEdge(
-			t.Context(), domain.NewUserTeamMembershipEdge(projectID, team.ID, member)))
+			t.Context(), domain.NewUserTeamMembershipEdge(projectID, team.ID, admin)))
+		harness.SeedTeamRole(t, projectID, team.ID, admin, domain.ProjectRoleAdmin)
 	}
 	return team
 }
@@ -288,7 +300,7 @@ func createLastOwnerGrant(t *testing.T, client *helpers.ApiClient, projectID str
 func assertLastOwner(t *testing.T, code api.ErrorCode, message string, details api.OptProjLastOwnerDetails, projectIDs ...string) {
 	t.Helper()
 	assert.Equal(t, api.ErrorCode("proj.last_owner"), code)
-	assert.Contains(t, message, "Add another member to that team")
+	assert.Contains(t, message, "Make another member the team's admin")
 	for _, id := range projectIDs {
 		assert.Contains(t, message, id)
 	}

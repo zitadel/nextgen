@@ -80,6 +80,11 @@ func (h *Harness) createUserInTeam(t testing.TB, projectID string, owned bool) (
 		user.LifecycleOwnerTeamID = &team.ID
 	}
 	require.NoError(t, h.EnsureUserFixture(t).Create(t.Context(), user))
+	// The user is the team's admin, as a team's creator and a personal
+	// team's owner are (ADR 099 §2): membership alone gives nothing on the
+	// projects the team holds.
+	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(),
+		domain.NewTeamAdminAssignment(projectID, team.ID, userID)))
 	return userID, team.ID
 }
 

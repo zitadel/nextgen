@@ -10,18 +10,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-// A member of the team that owns a project is that project's admin, so adding
-// a user to the team lets their session read the project, and removing them
-// takes that away again.
+// Membership in the team that holds a project gives nothing on it by itself
+// (ADR 099 §2): a role on the team does. Removing the member ends the roles
+// they hold on the team, and adding them again does not bring those back.
 func TestTeamMembership(t *testing.T) {
 	t.Parallel()
 	f := newLastOwnerFixture(t)
-	team := createLastOwnerTeam(t, f.platform.ID)
+	team := createLastOwnerTeam(t, f.platform.ID, platformMember(t, f.platform.ID))
 	cleanupPlatformTeam(t, f.platform.ID, team.ID)
-	addTeamMember(t, f.platformClient, f.platform.ID, team.ID, platformMember(t, f.platform.ID))
 	harness.SeedOwningTeam(t, f.customer.ID, team.ID)
 
 	userID := platformMember(t, f.platform.ID)
@@ -37,25 +37,27 @@ func TestTeamMembership(t *testing.T) {
 	}
 	require.False(t, readsProject(t), "not a member yet")
 
-	// The team owns the customer's project now, so a member is added by one
-	// of its members or an operator, not by the platform project's admins
-	// (ADR 094 §7).
+	// The team holds the customer's project now, so a member is added by one
+	// of its admins or a platform admin (ADR 099 §2).
 	added := addTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 	assert.Equal(t, team.ID, added.TeamID)
 	assert.Equal(t, userID, added.UserID)
 	assert.Equal(t, api.TeamMembershipStatusActive, added.Status)
-	assert.True(t, readsProject(t), "a member of the owning team reads the project")
+	assert.False(t, readsProject(t), "membership alone gives nothing on the team's projects")
 
 	again := addTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 	assert.Equal(t, added, again, "adding an active member changes nothing")
 
+	harness.SeedTeamRole(t, f.platform.ID, team.ID, userID, domain.ProjectRoleViewer)
+	assert.True(t, readsProject(t), "a team viewer reads the team's projects")
+
 	removeTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
-	assert.False(t, readsProject(t), "a removed member no longer reads the project")
+	assert.False(t, readsProject(t), "removing the member ends their roles on the team")
 	removeTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 
 	readded := addTeamMember(t, f.operatorClient, f.platform.ID, team.ID, userID)
 	assert.Equal(t, added.CreatedAt, readded.CreatedAt, "adding the user again keeps created_at")
-	assert.True(t, readsProject(t))
+	assert.False(t, readsProject(t), "adding the user again does not bring their roles back")
 }
 
 func TestTeamMembershipRefusals(t *testing.T) {

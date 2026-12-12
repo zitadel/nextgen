@@ -17,9 +17,10 @@ import (
 )
 
 // ListProjectMembers reads who has a role on a project the way the
-// authorization check decides it: active members of the owning team and of
-// granted teams, and active users granted a role, through unrevoked,
-// unexpired grants on that project only, each with their strongest role.
+// authorization check decides it: active users holding a role on the owning
+// team (ADR 099 §1; its plain members hold nothing), active members of granted
+// teams, and active users granted a role, through unrevoked, unexpired grants
+// on that project only, each with their strongest role.
 func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		// The people and teams live in their own project, as in the platform
@@ -75,7 +76,10 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 		reader := user("k")
 		deactivated := user("l")
 
-		owningTeam := team("owners", owner)
+		plainMember := user("m")
+		owningTeam := team("owners", owner, plainMember)
+		ownerRole := domain.NewTeamAdminAssignment(home, owningTeam, owner)
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), ownerRole))
 		opsTeam := team("ops", teamMember, owner, left)
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(projectID, owningTeam)))
 		opsGrant := grant(projectID, domain.AuthzPrincipalTypeTeam, opsTeam, "admin", nil)
@@ -118,7 +122,7 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 		}
 		all := []person{
 			{owner, "admin", []domain.ProjectMemberSourceRecord{
-				{OwningTeam: true, TeamID: owningTeam, TeamName: "owners"},
+				{OwningTeam: true, RoleAssignmentID: ownerRole.ID, TeamID: owningTeam, TeamName: "owners"},
 				{RoleAssignmentID: opsGrant, TeamID: opsTeam, TeamName: "ops"},
 				{RoleAssignmentID: ownerGrant},
 			}},
@@ -160,7 +164,7 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 		want := atLeast("admin")
 		got := list(100, byUserID, nil)
 		assert.Equal(t, want, got.Items,
-			"by user id, sources owning team, team grants and user grants, every team named; deleted, viewer, editor, expired, revoked, foreign, departed and deactivated left out")
+			"by user id, sources owning team, team grants and user grants, every team named; deleted, viewer, editor, expired, revoked, foreign, departed, deactivated and the owning team's plain member left out")
 		assert.NotContains(t, memberUserIDs(got.Items), viewer, "an editor is not an admin")
 		assert.Empty(t, got.NextCursor)
 
@@ -211,7 +215,7 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 		catalogID, err := d.stmts.ActiveSystemCatalogID(t.Context())
 		require.NoError(t, err)
 		var allowed []string
-		for _, userID := range []string{owner, teamMember, direct, expiring, deleted, viewer, expired, revoked, elsewhere, left, reader, deactivated} {
+		for _, userID := range []string{owner, teamMember, direct, expiring, deleted, viewer, expired, revoked, elsewhere, left, reader, deactivated, plainMember} {
 			ok, _, err := d.stmts.CheckAuthz(t.Context(), domain.AuthzCheckParams{
 				CatalogID: catalogID, ProjectID: projectID, PrincipalHomeProjectID: home,
 				PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: userID,

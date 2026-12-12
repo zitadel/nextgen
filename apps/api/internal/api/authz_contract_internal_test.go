@@ -606,6 +606,15 @@ func runGateRow(t *testing.T, row gateRow, p gatePrincipal, foothold bool) {
 	err := callOperation(t, f.handler, row.op, buildArgs(t, row, call), p.scope, nil)
 
 	checks := f.stmts.recordedChecks()
+	if row.kind == domain.ResourceKindTeam && row.target == onResource && p.scope.PrincipalType == domain.AuthzPrincipalTypeUser {
+		// A refused project role asks the team's own roles next (ADR 099
+		// §1): the same question of the team object.
+		require.Len(t, checks, 2, "the gate asks the project, then the team, before it refuses")
+		team := want
+		team.ObjectType = domain.AuthzObjectTypeTeam
+		assert.Equal(t, team, checks[1], "the team Check the gate asked")
+		checks = checks[:1]
+	}
 	require.Len(t, checks, 1, "the gate asks one Check before it refuses")
 	assert.Equal(t, want, checks[0], "the Check the gate asked")
 	assert.Empty(t, f.stmts.operators, "a principal outside the platform project is never asked the operator question")

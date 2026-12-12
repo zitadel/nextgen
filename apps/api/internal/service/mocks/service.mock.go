@@ -6010,41 +6010,41 @@ func (c *MockAllStatementsHasActiveOwningTeamGrantCall) DoAndReturn(f func(conte
 	return c
 }
 
-// HasActiveTeamMember mocks base method.
-func (m *MockAllStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+// HasActiveTeamAdmin mocks base method.
+func (m *MockAllStatements) HasActiveTeamAdmin(ctx context.Context, projectID, teamID string) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "HasActiveTeamMember", ctx, projectID, teamID)
+	ret := m.ctrl.Call(m, "HasActiveTeamAdmin", ctx, projectID, teamID)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// HasActiveTeamMember indicates an expected call of HasActiveTeamMember.
-func (mr *MockAllStatementsMockRecorder) HasActiveTeamMember(ctx, projectID, teamID any) *MockAllStatementsHasActiveTeamMemberCall {
+// HasActiveTeamAdmin indicates an expected call of HasActiveTeamAdmin.
+func (mr *MockAllStatementsMockRecorder) HasActiveTeamAdmin(ctx, projectID, teamID any) *MockAllStatementsHasActiveTeamAdminCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasActiveTeamMember", reflect.TypeOf((*MockAllStatements)(nil).HasActiveTeamMember), ctx, projectID, teamID)
-	return &MockAllStatementsHasActiveTeamMemberCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasActiveTeamAdmin", reflect.TypeOf((*MockAllStatements)(nil).HasActiveTeamAdmin), ctx, projectID, teamID)
+	return &MockAllStatementsHasActiveTeamAdminCall{Call: call}
 }
 
-// MockAllStatementsHasActiveTeamMemberCall wrap *gomock.Call
-type MockAllStatementsHasActiveTeamMemberCall struct {
+// MockAllStatementsHasActiveTeamAdminCall wrap *gomock.Call
+type MockAllStatementsHasActiveTeamAdminCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsHasActiveTeamMemberCall) Return(arg0 bool, arg1 error) *MockAllStatementsHasActiveTeamMemberCall {
+func (c *MockAllStatementsHasActiveTeamAdminCall) Return(arg0 bool, arg1 error) *MockAllStatementsHasActiveTeamAdminCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsHasActiveTeamMemberCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsHasActiveTeamMemberCall {
+func (c *MockAllStatementsHasActiveTeamAdminCall) Do(f func(context.Context, string, string) (bool, error)) *MockAllStatementsHasActiveTeamAdminCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsHasActiveTeamMemberCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsHasActiveTeamMemberCall {
+func (c *MockAllStatementsHasActiveTeamAdminCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAllStatementsHasActiveTeamAdminCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -16981,41 +16981,41 @@ func (c *MockAuthzMembershipEdgeStatementsGetAuthzMembershipEdgeCall) DoAndRetur
 	return c
 }
 
-// HasActiveTeamMember mocks base method.
-func (m *MockAuthzMembershipEdgeStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+// HasActiveTeamAdmin mocks base method.
+func (m *MockAuthzMembershipEdgeStatements) HasActiveTeamAdmin(ctx context.Context, projectID, teamID string) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "HasActiveTeamMember", ctx, projectID, teamID)
+	ret := m.ctrl.Call(m, "HasActiveTeamAdmin", ctx, projectID, teamID)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// HasActiveTeamMember indicates an expected call of HasActiveTeamMember.
-func (mr *MockAuthzMembershipEdgeStatementsMockRecorder) HasActiveTeamMember(ctx, projectID, teamID any) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+// HasActiveTeamAdmin indicates an expected call of HasActiveTeamAdmin.
+func (mr *MockAuthzMembershipEdgeStatementsMockRecorder) HasActiveTeamAdmin(ctx, projectID, teamID any) *MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasActiveTeamMember", reflect.TypeOf((*MockAuthzMembershipEdgeStatements)(nil).HasActiveTeamMember), ctx, projectID, teamID)
-	return &MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasActiveTeamAdmin", reflect.TypeOf((*MockAuthzMembershipEdgeStatements)(nil).HasActiveTeamAdmin), ctx, projectID, teamID)
+	return &MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall{Call: call}
 }
 
-// MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall wrap *gomock.Call
-type MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall struct {
+// MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall wrap *gomock.Call
+type MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) Return(arg0 bool, arg1 error) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall) Return(arg0 bool, arg1 error) *MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) Do(f func(context.Context, string, string) (bool, error)) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall) Do(f func(context.Context, string, string) (bool, error)) *MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAuthzMembershipEdgeStatementsHasActiveTeamMemberCall {
+func (c *MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAuthzMembershipEdgeStatementsHasActiveTeamAdminCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -1225,10 +1225,11 @@ type AuthzMembershipEdgeStatements interface {
 	UpsertAuthzMembershipEdge(ctx context.Context, edge *domain.AuthzMembershipEdge) error
 	GetAuthzMembershipEdge(ctx context.Context, key domain.AuthzMembershipEdgeKey) (*domain.AuthzMembershipEdge, error)
 	ListAuthzMembershipEdgesByMember(ctx context.Context, projectID string, memberType domain.AuthzMemberType, memberID string) ([]*domain.AuthzMembershipEdge, error)
-	// HasActiveTeamMember reports whether the team of projectID has a
-	// membership edge whose user is active in projectID: an owning team
-	// without one is ownerless (ADR 054 §8).
-	HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error)
+	// HasActiveTeamAdmin reports whether the team of projectID has an admin
+	// (an unrevoked, unexpired team.admin) who is an active user of
+	// projectID: a team that holds a project without one is ownerless
+	// (ADR 099 §2).
+	HasActiveTeamAdmin(ctx context.Context, projectID, teamID string) (bool, error)
 	DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error
 	DeleteAuthzMembershipEdgesForTeamDeactivate(ctx context.Context, projectID, teamID string) error
 }

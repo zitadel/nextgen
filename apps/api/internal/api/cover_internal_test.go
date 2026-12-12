@@ -129,10 +129,6 @@ func TestPlatformProjectUsersAreOperatorsOnly(t *testing.T) {
 		f.handler.platformProjectID = domain.PlatformProjectID
 		err := f.handler.requireUserCover(ctx(t, platformAdmin), userAccess, domain.PlatformProjectID, "user_customer")
 		assertCoverRefused(t, err, userCodes.denied, domain.AuthzRefusalOperatorsOnly)
-
-		recovers, err := f.handler.recoversOwnerlessTeam(ctx(t, platformAdmin), f.stmts, domain.PlatformProjectID, "team_ownerless", true)
-		require.NoError(t, err)
-		assert.False(t, recovers, "nor the recovery of an ownerless owning team")
 	})
 
 	t.Run("a user's own account is theirs", func(t *testing.T) {
@@ -234,9 +230,9 @@ func TestCoverCheckCountsOnlyThePlatformProject(t *testing.T) {
 // TestTeamRuleHoldsWhatTheTeamConfers holds ADR 094 §7's team-grant half: a
 // membership in a team of the platform project confers the team's grants on
 // other projects, so adding to, removing from or deactivating the team asks
-// the caller to hold at least each of them; an active member already does,
-// and a team that owns a project is left to its members, its operator and
-// the service's team.owns_project.
+// the caller to hold at least each of them; an active member already does.
+// Holding a project confers nothing on a member (ADR 099 §2), and
+// deactivating a team that holds one is the service's team.owns_project.
 func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 	t.Parallel()
 	const teamID = "team_confers"
@@ -247,7 +243,12 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 	// lifecycle answers which active users' lifecycle the team owns: none
 	// unless a case sets it.
 	var lifecycle *database.ListResult[*domain.User]
+	var teamFixture func(t *testing.T, callerRole string, member, teamAdmin bool, grants ...*domain.AuthzAssignment) *gateFixture
 	fixture := func(t *testing.T, callerRole string, member bool, grants ...*domain.AuthzAssignment) *gateFixture {
+		t.Helper()
+		return teamFixture(t, callerRole, member, false, grants...)
+	}
+	teamFixture = func(t *testing.T, callerRole string, member, teamAdmin bool, grants ...*domain.AuthzAssignment) *gateFixture {
 		t.Helper()
 		lifecycle := lifecycle
 		// The gate's admin Check allows: the caller administers the team's project.
@@ -261,6 +262,11 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 			lifecycle = &database.ListResult[*domain.User]{}
 		}
 		mock.ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(lifecycle, nil).AnyTimes()
+		var roles []*domain.AuthzAssignment
+		if teamAdmin {
+			roles = append(roles, domain.NewTeamAdminAssignment(contractTarget, teamID, caller.PrincipalID))
+		}
+		mock.ListAuthzAssignments(gomock.Any(), contractTarget, domain.AuthzPrincipalTypeUser, caller.PrincipalID, false).Return(roles, nil).AnyTimes()
 		if member {
 			mock.GetAuthzMembershipEdge(gomock.Any(), domain.NewUserTeamMembershipEdgeKey(contractTarget, teamID, caller.PrincipalID)).
 				Return(domain.NewUserTeamMembershipEdge(contractTarget, teamID, caller.PrincipalID), nil).AnyTimes()
@@ -290,22 +296,35 @@ func TestTeamRuleHoldsWhatTheTeamConfers(t *testing.T) {
 		require.NoError(t, f.handler.requireTeamDeactivation(ctx(t), contractTarget, teamID))
 	})
 
-	for _, adding := range []bool{true, false} {
-		change := map[bool]string{true: "adding", false: "removing"}[adding]
-		t.Run(change+" a member through the gate holds the team's grants", func(t *testing.T) {
-			t.Parallel()
-			_, err := fixture(t, viewer, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), teamID, adding)
-			assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
+	t.Run("changing a member through the gate holds the team's grants", func(t *testing.T) {
+		t.Parallel()
+		_, err := fixture(t, viewer, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), teamID)
+		assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalTargetHoldsMore)
 
-			projectID, err := fixture(t, editor, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), teamID, adding)
-			require.NoError(t, err)
-			assert.Equal(t, contractTarget, projectID)
-		})
-	}
+		projectID, err := fixture(t, editor, false, editorGrant).handler.requireTeamMembershipChange(ctx(t), teamID)
+		require.NoError(t, err)
+		assert.Equal(t, contractTarget, projectID)
+	})
+
+	t.Run("a team that holds a project is its admins' to change", func(t *testing.T) {
+		t.Parallel()
+		f := teamFixture(t, viewer, false, false, owningGrant)
+		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTeamAdminsOnly)
+		_, err := f.handler.requireTeamMembershipChange(ctx(t), teamID)
+		assertCoverRefused(t, err, teamCodes.denied, domain.AuthzRefusalTeamAdminsOnly)
+
+		f = teamFixture(t, viewer, true, false, owningGrant)
+		// A plain member holds nothing on the projects the team holds (ADR 099 §2).
+		assertCoverRefused(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID), teamCodes.denied, domain.AuthzRefusalTeamAdminsOnly)
+
+		f = teamFixture(t, viewer, false, true, owningGrant)
+		require.NoError(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID),
+			"holding the project confers nothing a team admin must cover")
+	})
 
 	t.Run("an active member holds what the team confers, unasked", func(t *testing.T) {
 		t.Parallel()
-		f := fixture(t, "", true, editorGrant, owningGrant)
+		f := fixture(t, "", true, editorGrant)
 		require.NoError(t, f.handler.requireTeamCover(ctx(t), teamAccess, contractTarget, teamID))
 		assert.Empty(t, f.stmts.operators, "nor is the operator question asked")
 	})

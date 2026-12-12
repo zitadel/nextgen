@@ -2,9 +2,10 @@ title: ProjectMemberSource
 description: |
   One way a person holds their role on the project. Discriminate on `type`.
 
-  - `owning_team`: the person is an active member of the owning team named by
-    `team`, which holds `admin`. There is no `role_assignment_id`: this access is not a
-    role assignment, so the role assignments API cannot revoke it.
+  - `owning_team`: the person holds a role on the team the project belongs to,
+    named by `team`, and that role holds on the project. Membership of the team
+    alone gives nothing. There is no `role_assignment_id`: the role is on the
+    team, not the project, so the project's role assignments API cannot revoke it.
   - `role_assignment`: a role assignment on the project, named by `role_assignment_id`. `team` is present
     when the role assignment is to a team the person is an active member of. It is
     absent when the role assignment is to the person directly.

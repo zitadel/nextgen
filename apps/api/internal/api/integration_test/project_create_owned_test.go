@@ -50,6 +50,8 @@ func personWithPersonalTeam(t *testing.T) (session *domain.Session, teamID strin
 		InitialMembershipTeamID: &team.ID,
 		Attributes:              domain.CreateAttributes{*email},
 	}))
+	// Sign-up makes the user their personal team's admin (ADR 099 §2).
+	harness.SeedTeamRole(t, platform.ID, team.ID, userID, domain.ProjectRoleAdmin)
 	cleanupPlatformUserAndTeam(t, userID)
 	return harness.CreateActiveSession(t, platform.ID, userID), team.ID
 }

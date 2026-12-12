@@ -4,7 +4,6 @@ package integration_test
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -18,8 +17,6 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/storage/database"
-	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -111,9 +108,10 @@ func reservedBearerCall(t *testing.T, h *helpers.Harness, bearer, method, path, 
 // that names no operator, as `zitadel start` makes one. Its bootstrap admin
 // holds no role on the platform project, so neither before ADR 094 nor after
 // does anyone write another user's credentials there; whoever is made an
-// admin of it stands in for the operator, under the cover check, and may
-// recover an owning team without an active member (ADR 054 §8). Once an
-// operator is named, those writes are the operator's again.
+// admin of it stands in for the operator on users, under the cover check, but
+// changes no member of a team that holds a project: ADR 099 §3 removes ADR
+// 054 §8's recovery. Once an operator is named, those writes are the
+// operator's again.
 func TestCoverCheckWithoutAnOperator(t *testing.T) {
 	t.Parallel()
 	h := reservedHarness(t)
@@ -225,38 +223,22 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		_, _ = h.EnsureServiceDB(t).Statements().DeactivateTeam(context.Background(), platform.ID, ownerless.ID)
 	})
 
-	t.Run("an admin of the platform project recovers an owning team without an active member", func(t *testing.T) {
+	// ADR 099 §3 removes ADR 054 §8's recovery: a team that holds a project
+	// and has no admin left is a platform admin's to fix, nobody else's.
+	t.Run("an admin of the platform project does not recover a team that holds a project and has no admin", func(t *testing.T) {
 		status, body := reservedCall(t, h, admin, http.MethodDelete, "/platform/teams/"+ownerless.ID+"/memberships/"+reservedUser(t, h), "")
 		_, reason := coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the recovery adds a member, it removes none")
-
-		recovered := reservedUser(t, h)
-		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+recovered+`"}`)
-		require.Equal(t, http.StatusCreated, status, body)
-
-		opts := events.ListOptions(platform.ID, 100)
-		opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.EventFieldActorID), adminID))
-		page, err := h.EnsureServiceDB(t).Statements().ListEvents(t.Context(), opts)
-		require.NoError(t, err)
-		marked := false
-		for _, ev := range page.Items {
-			var meta domain.EventMetadata
-			require.NoError(t, json.Unmarshal(ev.Metadata, &meta))
-			if meta.Authorization != nil && meta.Authorization.Path == domain.EventAuthorizationPathOwningTeamRecovery {
-				marked = true
-			}
-		}
-		assert.True(t, marked, "the recovery is marked in the platform project's events")
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 
 		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "a recovered team is a healthy one: its members add the next")
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 	})
 
-	t.Run("deactivating a lifecycle team does not make an owning team ownerless for a recovery", func(t *testing.T) {
+	t.Run("deactivating a lifecycle team does not end an owning team's last admin", func(t *testing.T) {
 		// The only member of a team that owns a customer project has their
 		// lifecycle owned by another team; deactivating that team would
-		// deactivate them and leave the owning team for a recovery.
+		// deactivate them and leave the owning team without an admin.
 		memberID, lifecycleTeamID := h.CreateUserOwnedByTeam(t, platform.ID)
 		t.Cleanup(func() {
 			_ = h.EnsureServiceDB(t).Statements().DeleteUserByID(context.Background(), platform.ID, memberID)
@@ -297,7 +279,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 
 		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+owning.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "the owning team kept its member, so there is nothing to recover")
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason, "an admin of the platform project changes no member of a team that holds a project")
 	})
 
 	// platform.operators lists an operator whose user is not seeded yet, or
@@ -324,7 +306,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		})
 		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "recovery is the named operator's")
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason, "a team that holds a project is its admins' and the operator's")
 	})
 
 	t.Run("once an operator is named, the platform project's admins are no operators", func(t *testing.T) {
@@ -352,7 +334,7 @@ func TestCoverCheckWithoutAnOperator(t *testing.T) {
 		})
 		status, body = reservedCall(t, h, admin, http.MethodPost, "/platform/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)
 		_, reason = coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "recovery is the operator's")
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason, "a team that holds a project is its admins' and the operator's")
 
 		operator := reservedCookie(t, h, operatorID)
 		status, body = reservedCall(t, h, operator, http.MethodPost, "/platform/teams/"+empty.ID+"/memberships", `{"user_id":"`+reservedUser(t, h)+`"}`)

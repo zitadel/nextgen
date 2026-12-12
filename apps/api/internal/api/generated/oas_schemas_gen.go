@@ -35336,11 +35336,6 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 // request carries it.
 type EventMetadataAuthorization struct {
 	// `platform_operator`: the deployment's platform operator relation, which administers every project.
-	//
-	// `owning_team_recovery`: an admin of the platform project added a member to a team that owns a
-	// project and had no active member, on a deployment that names no platform operator ([ADR 054] §8).
-	//
-	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 	Path EventMetadataAuthorizationPath `json:"path"`
 	// The project the actor's user belongs to.
 	ActorHomeProjectID OptString `json:"actor_home_project_id"`
@@ -35367,23 +35362,16 @@ func (s *EventMetadataAuthorization) SetActorHomeProjectID(val OptString) {
 }
 
 // `platform_operator`: the deployment's platform operator relation, which administers every project.
-//
-// `owning_team_recovery`: an admin of the platform project added a member to a team that owns a
-// project and had no active member, on a deployment that names no platform operator ([ADR 054] §8).
-//
-// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 type EventMetadataAuthorizationPath string
 
 const (
-	EventMetadataAuthorizationPathPlatformOperator   EventMetadataAuthorizationPath = "platform_operator"
-	EventMetadataAuthorizationPathOwningTeamRecovery EventMetadataAuthorizationPath = "owning_team_recovery"
+	EventMetadataAuthorizationPathPlatformOperator EventMetadataAuthorizationPath = "platform_operator"
 )
 
 // AllValues returns all EventMetadataAuthorizationPath values.
 func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPath {
 	return []EventMetadataAuthorizationPath{
 		EventMetadataAuthorizationPathPlatformOperator,
-		EventMetadataAuthorizationPathOwningTeamRecovery,
 	}
 }
 
@@ -35391,8 +35379,6 @@ func (EventMetadataAuthorizationPath) AllValues() []EventMetadataAuthorizationPa
 func (s EventMetadataAuthorizationPath) MarshalText() ([]byte, error) {
 	switch s {
 	case EventMetadataAuthorizationPathPlatformOperator:
-		return []byte(s), nil
-	case EventMetadataAuthorizationPathOwningTeamRecovery:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -35404,9 +35390,6 @@ func (s *EventMetadataAuthorizationPath) UnmarshalText(data []byte) error {
 	switch EventMetadataAuthorizationPath(data) {
 	case EventMetadataAuthorizationPathPlatformOperator:
 		*s = EventMetadataAuthorizationPathPlatformOperator
-		return nil
-	case EventMetadataAuthorizationPathOwningTeamRecovery:
-		*s = EventMetadataAuthorizationPathOwningTeamRecovery
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -94143,7 +94126,7 @@ func (s *ProjectMember) SetSources(val []ProjectMemberSource) {
 	s.Sources = val
 }
 
-// Admin access as an active member of the team that owns the project.
+// Access through a role on the team the project belongs to.
 // Ref: #
 type ProjectMemberOwningTeamSource struct {
 	Type ProjectMemberOwningTeamSourceType `json:"type"`
@@ -94331,9 +94314,10 @@ func (s *ProjectMemberRoleAssignmentSourceType) UnmarshalText(data []byte) error
 
 // One way a person holds their role on the project. Discriminate on `type`.
 //
-//   - `owning_team`: the person is an active member of the owning team named by `team`, which holds
-//     `admin`. There is no `role_assignment_id`: this access is not a role assignment, so the role
-//     assignments API cannot revoke it.
+//   - `owning_team`: the person holds a role on the team the project belongs to, named by `team`, and
+//     that role holds on the project. Membership of the team alone gives nothing. There is no
+//     `role_assignment_id`: the role is on the team, not the project, so the project's role assignments
+//     API cannot revoke it.
 //   - `role_assignment`: a role assignment on the project, named by `role_assignment_id`. `team` is
 //     present when the role assignment is to a team the person is an active member of. It is absent
 //     when the role assignment is to the person directly.

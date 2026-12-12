@@ -155,12 +155,14 @@ func TestPlatformTeamsOfTheirAdmins(t *testing.T) {
 		assert.NotEqual(t, http.StatusOK, status, body)
 	})
 
-	t.Run("the team admin deactivates it", func(t *testing.T) {
+	t.Run("the team admin deactivates it, which ends the roles held on it", func(t *testing.T) {
 		status, body := bearerCall(t, memberToken(t, creatorID), http.MethodDelete, teamPath, "")
 		require.Equal(t, http.StatusNoContent, status, body)
+		team, err := harness.EnsureTeamService(t).Get(t.Context(), platform.ID, teamID)
+		require.NoError(t, err)
+		assert.Equal(t, domain.TeamStatusDeactivated, team.Status)
 		status, body = consoleCall(t, creator, http.MethodGet, teamPath, "")
-		require.Equal(t, http.StatusOK, status, body)
-		assert.Contains(t, body, `"status":"deactivated"`)
+		assert.Equal(t, http.StatusNotFound, status, "the former admin holds nothing on it: %s", body)
 	})
 }
 

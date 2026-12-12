@@ -247,7 +247,7 @@ func (g *Graph) OracleFoothold(projectID, homeProjectID string, principalType do
 			return true
 		}
 	}
-	return false
+	return g.teamRoleFoothold(projectID, home, principalID, now)
 }
 
 // OracleFootholdParams mirrors the foothold column of CheckAuthz: with a
@@ -285,7 +285,7 @@ func (g *Graph) OracleFootholdParams(p domain.AuthzCheckParams) bool {
 			return true
 		}
 	}
-	return false
+	return g.teamRoleFoothold(p.ProjectID, home, p.PrincipalID, now)
 }
 
 func assignmentCoversTarget(a *domain.AuthzAssignment, p domain.AuthzCheckParams) bool {
@@ -347,6 +347,12 @@ func (g *Graph) ttuAllows(projectID, home string, pType domain.AuthzPrincipalTyp
 				g.isMember(home, ts.PrincipalID, pID) {
 				return true
 			}
+			if edge.Source.Type == domain.AuthzObjectTypeTeam &&
+				ts.PrincipalType == domain.AuthzPrincipalTypeTeam &&
+				pType == domain.AuthzPrincipalTypeUser &&
+				g.teamRoleAllows(home, ts.PrincipalID, pID, edge.Source.Type, edge.Source.Name, now) {
+				return true
+			}
 			for _, a := range g.Assignments {
 				if a.ProjectID != projectID || !assignmentActive(a, now) ||
 					!g.implies(a.ObjectType, a.Relation, edge.Source.Type, edge.Source.Name) ||
@@ -367,6 +373,42 @@ func (g *Graph) ttuAllows(projectID, home string, pType domain.AuthzPrincipalTyp
 						return true
 					}
 				}
+			}
+		}
+	}
+	return false
+}
+
+// teamRoleAllows mirrors writeTeamRoleExists: userID holds a team role on
+// teamID, in the team's own project (home), that closes to toType.toRel.
+func (g *Graph) teamRoleAllows(home, teamID, userID, toType, toRel string, now time.Time) bool {
+	for _, tr := range g.Assignments {
+		if tr.ProjectID == home && assignmentActive(tr, now) &&
+			tr.ObjectType == domain.AuthzObjectTypeTeam &&
+			tr.ScopeKind == domain.AuthzScopeKindTeam && tr.ScopeTeamID != nil && *tr.ScopeTeamID == teamID &&
+			tr.PrincipalType == domain.AuthzPrincipalTypeUser && tr.PrincipalID == userID &&
+			g.implies(tr.ObjectType, tr.Relation, toType, toRel) {
+			return true
+		}
+	}
+	return false
+}
+
+// teamRoleFoothold mirrors writeTeamRoleFoothold: a user holding any role on
+// a team that holds projectID.
+func (g *Graph) teamRoleFoothold(projectID, home, userID string, now time.Time) bool {
+	for _, ts := range g.Assignments {
+		if ts.ProjectID != projectID || ts.RevokedAt != nil ||
+			ts.ObjectType != "project" || ts.Relation != domain.AuthzTuplesetTeam ||
+			ts.PrincipalType != domain.AuthzPrincipalTypeTeam {
+			continue
+		}
+		for _, tr := range g.Assignments {
+			if tr.ProjectID == home && assignmentActive(tr, now) &&
+				tr.ObjectType == domain.AuthzObjectTypeTeam &&
+				tr.ScopeKind == domain.AuthzScopeKindTeam && tr.ScopeTeamID != nil && *tr.ScopeTeamID == ts.PrincipalID &&
+				tr.PrincipalType == domain.AuthzPrincipalTypeUser && tr.PrincipalID == userID {
+				return true
 			}
 		}
 	}

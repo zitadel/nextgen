@@ -35,9 +35,10 @@ func coverRefusal(t *testing.T, status int, body string) (code, reason string) {
 // TestCoverCheck closes ADR 094's escalation paths 2 to 5 end to end: a write
 // that can take over or lock out a user, or a membership that confers a
 // project role, needs the caller to hold at least what the target holds or
-// would gain. Customer accounts live in the platform project and own customer
-// projects through their teams; an admin of the platform project is not an
-// operator and holds none of those projects.
+// would gain. Customer accounts live in the platform project and hold customer
+// projects as admins of their teams (ADR 099 §2); an admin of the platform
+// project is not an operator and holds none of those projects, and changes no
+// member of a team that holds one.
 func TestCoverCheck(t *testing.T) {
 	t.Parallel()
 
@@ -106,7 +107,7 @@ func TestCoverCheck(t *testing.T) {
 			`{"user_id":"`+platformUser(t)+`"}`)
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "team.permission_denied", code)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 	})
 
 	t.Run("an admin of the platform project does not create a user into a customer's owning team", func(t *testing.T) {
@@ -114,7 +115,7 @@ func TestCoverCheck(t *testing.T) {
 			`{"schema":"`+defaultSchemaURL()+`","attributes":{"email":"smuggled-`+helpers.RandString(6)+`@example.com"}}`)
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "user.permission_denied", code)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 	})
 
 	// The cover check counts teams of the platform project only, so it must
@@ -131,13 +132,13 @@ func TestCoverCheck(t *testing.T) {
 		assert.Contains(t, body, `"code":"user.invalid"`)
 	})
 
-	t.Run("a member of the owning team adds a co-owner", func(t *testing.T) {
+	t.Run("the owning team's admin adds a member", func(t *testing.T) {
 		coOwnerID := platformUser(t)
 		status, body := consoleCall(t, owner, http.MethodPost, "/platform/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
 		assert.Equal(t, http.StatusCreated, status, body)
 	})
 
-	t.Run("an admin of the platform project does not remove a customer's co-owner, a member does", func(t *testing.T) {
+	t.Run("an admin of the platform project does not remove a customer's team member, the team's admin does", func(t *testing.T) {
 		coOwnerID := platformUser(t)
 		status, body := consoleCall(t, owner, http.MethodPost, "/platform/teams/"+owningTeam.ID+"/memberships", `{"user_id":"`+coOwnerID+`"}`)
 		require.Equal(t, http.StatusCreated, status, body)
@@ -145,7 +146,7 @@ func TestCoverCheck(t *testing.T) {
 		status, body = consoleCall(t, platformAdmin, http.MethodDelete, "/platform/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "team.permission_denied", code)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason, "removing a co-owner locks them out of the customer's projects")
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason, "removing a member ends the team roles they hold")
 
 		status, body = consoleCall(t, owner, http.MethodDelete, "/platform/teams/"+owningTeam.ID+"/memberships/"+coOwnerID, "")
 		assert.Equal(t, http.StatusNoContent, status, body)
@@ -165,11 +166,10 @@ func TestCoverCheck(t *testing.T) {
 		assert.Equal(t, http.StatusNoContent, status, body)
 	})
 
-	// Until #1261 brings ADR 054 §8's recovery path, an owning team left with
-	// no active member takes one from an operator alone. platform.operators
-	// names one on any deployment that has owning teams, since both need its
-	// platform project.
-	t.Run("an owning team with no active member takes a member from an operator only", func(t *testing.T) {
+	// A team that holds a project and has no admin left takes a member from a
+	// platform admin alone (ADR 099 §2, §3: no recovery by the platform
+	// project's admins).
+	t.Run("an owning team with no admin takes a member from an operator only", func(t *testing.T) {
 		ownerless := createLastOwnerTeam(t, platform.ID)
 		cleanupPlatformTeam(t, platform.ID, ownerless.ID)
 		owned, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
@@ -178,7 +178,7 @@ func TestCoverCheck(t *testing.T) {
 
 		status, body := consoleCall(t, platformAdmin, http.MethodPost, "/platform/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
 		_, reason := coverRefusal(t, status, body)
-		assert.Equal(t, domain.AuthzRefusalOwningTeamMembersOnly, reason)
+		assert.Equal(t, domain.AuthzRefusalTeamAdminsOnly, reason)
 
 		status, body = consoleCall(t, operator, http.MethodPost, "/platform/teams/"+ownerless.ID+"/memberships", `{"user_id":"`+platformUser(t)+`"}`)
 		assert.Equal(t, http.StatusCreated, status, body)

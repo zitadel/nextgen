@@ -11,10 +11,10 @@ import (
 )
 
 // ensureProjectOwnerRemains refuses removing userID when they are the last
-// active member of a project's owning team (ADR 054 §8). Admin grants stay
-// freely revocable, and suspending or deactivating a user is never refused:
-// the way back from an ownerless team is #1261's recovery. A project whose
-// owning team already has no active member is left alone. The affected project
+// active admin of a project's team (ADR 099 §2, after ADR 054 §8). Project
+// admin grants stay freely revocable, and suspending or deactivating a user is
+// never refused. A project whose team already has no active admin is left
+// alone. The affected project
 // rows are locked in project id order before the decisive read, so two such
 // removals cannot both commit.
 //
@@ -53,5 +53,5 @@ func ensureProjectOwnerRemains(ctx context.Context, stmts AllStatements, userID,
 }
 
 func projectLastOwnerMessage(projectIDs []string) string {
-	return "This user is the last active member of the team that owns " + strings.Join(projectIDs, ", ") + ". Add another member to that team, then try again."
+	return "This user is the last active admin of the team that holds " + strings.Join(projectIDs, ", ") + ". Make another member the team's admin, then try again."
 }

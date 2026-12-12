@@ -24,6 +24,19 @@ RETURNING project_id, id, name, status, created_at, updated_at`
 
 	deactivateTeamStmt = `UPDATE teams SET status = ?, updated_at = ? WHERE project_id = ? AND id = ? AND status = ?`
 
+	// revokeTeamRolesStmt revokes the roles held on a team that is being
+	// deactivated (ADR 099 §1): a deactivated team gives nobody anything.
+	revokeTeamRolesStmt = `
+UPDATE authz_assignments
+SET revoked_at = ?, updated_at = ?
+WHERE project_id = ? AND object_type = 'team' AND scope_kind = 'team' AND scope_team_id = ?
+  AND revoked_at IS NULL
+RETURNING id, project_id, catalog_id,
+          principal_type, principal_id, object_type, relation,
+          scope_kind, scope_team_id, scope_resource_id,
+          grantor_type, grantor_id, delegation_id,
+          expires_at, revoked_at, created_at, updated_at`
+
 	deactivateTeamMembershipsStmt = `UPDATE team_memberships SET status = ?, updated_at = ?
 WHERE project_id = ? AND team_id = ? AND status <> ?
 RETURNING team_id, user_id`
@@ -218,6 +231,14 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 		}
 		if err := query(deactivateOwnedUsersMembershipsStmt, membership, membershipRemoved, now, projectID, membershipRemoved, projectID, id); err != nil {
 			return err
+		}
+		roles, err := tx.Query(ctx, revokeTeamRolesStmt, now, now, projectID, id)
+		if err != nil {
+			return wrapError(err)
+		}
+		changed.RevokedRoles, err = collectRows(roles, scanAuthzAssignment)
+		if err != nil {
+			return wrapError(err)
 		}
 		deactivation = changed
 		edges := newAuthzMembershipEdgeStatements(tx)
