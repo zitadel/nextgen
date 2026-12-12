@@ -34,7 +34,7 @@ corepack pnpm add @zitadel/components@latest
 `lit`, `@lit/task`, `liquidjs`, `dompurify` and `lucide` are externalised runtime deps (consumers
 dedupe their own copies). A CDN `standalone` build is published (`unpkg` /
 `jsdelivr` → `./dist/standalone.mjs`). Subpath exports exist for `./atoms`,
-`./orchestrator`, `./tokens`, `./manifests`, and JSX types at `./jsx`. Importing
+`./orchestrator`, `./tokens`, and JSX types at `./jsx`. Importing
 the barrel side-effect-registers every element; import leaf subpaths to
 tree-shake.
 
@@ -119,12 +119,12 @@ authoritative and discover the current shape first:
 - `node_modules/@zitadel/components/README.md` — the element API tables, the
   customisation tiers, and the **canonical hook list** live here.
 - The published TypeScript types (`./dist/index.d.mts` and the `./atoms`,
-  `./orchestrator`, `./tokens`, `./jsx` subpaths) — exact prop/event/manifest
+  `./orchestrator`, `./tokens`, `./jsx` subpaths) — exact prop and event
   shapes.
 - [Customize the login design](https://preview.zitadel.com/docs/guides/customize-design.md)
   — the stable `--zl-*` tokens and the `::part()` names the login forwards.
-- Per-atom manifests (`@zitadel/components/manifests`) — the allowed
-  attributes/parts/events for each atom.
+- `custom-elements.json` in the package — the allowed attributes, parts, slots
+  and events for each atom.
 
 Read the pattern, then confirm the specific attribute/part/token/event against
 these before writing it — don't reproduce a catalogue from memory.
