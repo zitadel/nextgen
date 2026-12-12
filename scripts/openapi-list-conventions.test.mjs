@@ -48,10 +48,19 @@ const MAP_LISTS = {
   listDeploymentVariables: "returns the variables a deployment froze as one map",
 };
 
+/**
+ * Lists of a handful the deployment bounds, returned whole in their own
+ * order, which have no page to turn.
+ */
+const WHOLE_LISTS = {
+  listPlatformAdmins:
+    "the deployment's platform admins, a handful, returned whole with the root account first",
+};
+
 /** Departures by design. */
 const EXEMPT = {
-  "list-response-shape": MAP_LISTS,
-  "list-pagination": MAP_LISTS,
+  "list-response-shape": { ...MAP_LISTS, ...WHOLE_LISTS },
+  "list-pagination": { ...MAP_LISTS, ...WHOLE_LISTS },
   "collection-plural": {
     "/projects/{project_id}/branding":
       "the project's one branding; `{branding_id}` names a revision of it",
