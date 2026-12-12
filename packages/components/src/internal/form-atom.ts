@@ -90,6 +90,7 @@ export abstract class FormAtom extends LitElement {
    * Form key, also carried in the atom's event detail. The browser owns a
    * native `name` on form-associated elements and a `@property()` accessor
    * would lose sync with the attribute, so it is read from the attribute.
+   * @attr name
    */
   get name(): string {
     return this.getAttribute("name") ?? "";

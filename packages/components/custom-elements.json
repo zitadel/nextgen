@@ -399,6 +399,11 @@
           "kind": "class",
           "description": "Atom: `<zl-account>` — the account a step signs in to, as a full-width chip.\n\nValues:\n\n  height      36px (`--zl-spacing-9`), the height of a field\n  padding     6px start beside the avatar, 12px without it; 12px end\n  radius      `--zl-radius-md` × 2.25: a pill by default, following the\n              brand's radius (square with `none`)\n  gap         8px\n  border      1px `--zl-border`; `--zl-accent` behind it on hover\n  font        `--zl-text-sm-*`, the identifier at `--zl-font-weight-medium`\n\nThe engine decides what it shows, per step:\n\n  identifier  what the visitor typed; never a user id, so the chip\n              confirms no account\n  avatar      the `<zl-avatar>` generated from `identifier`. Leave it off\n              where no account exists yet, such as a sign-up step.\n  action      the flow action the whole chip runs, typically the step's\n              `back`; it then shows a swap icon. Without one the chip is\n              static.\n  label       what the action does, for its accessible name and tooltip\n              (atoms do not translate)\n\nA long identifier ends in an ellipsis; the accessible name carries it whole.",
           "name": "ZlAccount",
+          "cssParts": [
+            {
+              "name": "chip"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -537,6 +542,43 @@
           "kind": "class",
           "description": "Atom: `<zl-alert>` — inline status message replacing the legacy\n`<zl-error>`.\n\nSeverity is conveyed by icon shape and colour, not by tinting the\nbackground.\n\nTemplates render one per step when the flow returns errors; the\norchestrator surfaces flow-level errors through `errors` in the Liquid\ncontext.",
           "name": "ZlAlert",
+          "cssParts": [
+            {
+              "name": "alert"
+            },
+            {
+              "name": "icon"
+            },
+            {
+              "name": "body"
+            },
+            {
+              "name": "message"
+            },
+            {
+              "name": "detail"
+            },
+            {
+              "name": "link"
+            },
+            {
+              "name": "title"
+            },
+            {
+              "name": "close"
+            }
+          ],
+          "slots": [
+            {
+              "name": ""
+            },
+            {
+              "name": "detail"
+            },
+            {
+              "name": "link"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -659,6 +701,11 @@
           "kind": "class",
           "description": "Atom: `<zl-avatar>` — a person's generated avatar, the gradient the console\nshows for the same identifier (`src/avatar.ts`).\n\nValues:\n\n  size        24px (`--zl-spacing-6`); a template resizes the host\n  radius      full\n  surface     two `--zl-gradient-*-start` colours picked from `seed`\n\n`seed` is what the visitor typed, never a user id: the login must not\nconfirm that an account exists.\n\nDecorative: the identifier always sits beside it, so it is hidden from\nassistive technology.",
           "name": "ZlAvatar",
+          "cssParts": [
+            {
+              "name": "avatar"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -731,6 +778,25 @@
           "kind": "class",
           "description": "Atom: `<zl-button>` — every button variant in a single atom.\n\nVariant axes, matching the design system's own:\n  - hierarchy: primary | secondary | outline | text\n  - size:      medium (36 × auto) | small (32 × auto)\n  - state:     enabled / hovered / focused / pressed / disabled\n               (derived from interaction, not props)\n  - slots:     `leading` icon, `trailing` icon, default for the label.\n               When `loading` is set the trailing slot is replaced with a\n               spinning ring.\n\nForm-associated so it can participate in the orchestrator's `<form>`\nexactly like a native `<button>`. Setting `type=\"submit\"` triggers\n`form.requestSubmit()` on click; setting `type=\"reset\"` calls\n`form.reset()`. Otherwise the click event bubbles for SPA listeners.\n\nThe atom always renders a real `<button>` inside the shadow root —\n`delegatesFocus` ensures Tab lands on it and `<zl-field>`'s\nEnter-to-submit pipe still fires the host form.",
           "name": "ZlButton",
+          "cssParts": [
+            {
+              "name": "root"
+            },
+            {
+              "name": "spinner"
+            }
+          ],
+          "slots": [
+            {
+              "name": ""
+            },
+            {
+              "name": "leading"
+            },
+            {
+              "name": "trailing"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -1129,6 +1195,31 @@
           "kind": "class",
           "description": "Atom: `<zl-card>` — the auth-card surface used by every flow screen.\n\nThe shadcn `Card`, re-skinned with our tokens. Geometry is constant across\nevery flow screen:\n\n  width       384px (container.auth-card); narrower viewports let it shrink\n              to the page shell's content width\n  background  --zl-card (filled)\n  border      1px --zl-border\n  radius      --zl-radius-xl (14px)\n  padding     24px block on the card, 24px inline on each region\n  gap         24px between header / body / footer\n  shadow      --zl-shadow-sm\n\n  Internal gaps:\n    header    6px — title → description stack\n    body      20px — account → field group → action group. The groups\n              carry their own gaps (20px between fields, 12px between\n              actions) from the orchestrator's layout chrome, because the\n              card only sees a flat slot.",
           "name": "ZlCard",
+          "cssParts": [
+            {
+              "name": "card"
+            },
+            {
+              "name": "header"
+            },
+            {
+              "name": "body"
+            },
+            {
+              "name": "footer"
+            }
+          ],
+          "slots": [
+            {
+              "name": "header"
+            },
+            {
+              "name": ""
+            },
+            {
+              "name": "footer"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -1208,6 +1299,37 @@
           "kind": "class",
           "description": "Atom: `<zl-checkbox>` — labelled checkbox bound to a boolean choice.\n\nChecked is the real `:checked` input, and hover, focus and pressed are real\npseudo-classes drawn as a halo behind the box. The `data-state` hook forces\na state for stories only.\n\nForm participation: `<zl-checkbox>` is a form-associated custom element, so\nit submits its `value` only when checked, exactly like a native checkbox.",
           "name": "ZlCheckbox",
+          "cssParts": [
+            {
+              "name": "field"
+            },
+            {
+              "name": "root"
+            },
+            {
+              "name": "input"
+            },
+            {
+              "name": "box"
+            },
+            {
+              "name": "face"
+            },
+            {
+              "name": "check"
+            },
+            {
+              "name": "error"
+            },
+            {
+              "name": "label"
+            }
+          ],
+          "slots": [
+            {
+              "name": ""
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -1533,6 +1655,7 @@
                 "text": "string"
               },
               "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "attribute": "name",
               "inheritedFrom": {
                 "name": "FormAtom",
                 "module": "src/internal/form-atom.ts"
@@ -1674,6 +1797,18 @@
               "fieldName": "forcedState"
             },
             {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "fieldName": "name",
+              "inheritedFrom": {
+                "name": "FormAtom",
+                "module": "src/internal/form-atom.ts"
+              }
+            },
+            {
               "name": "disabled",
               "type": {
                 "text": "boolean"
@@ -1750,6 +1885,50 @@
           "kind": "class",
           "description": "Atom: `<zl-consent>` — what an OAuth client asks the visitor to allow, as\na summary above the step's two actions, and the scopes the visitor grants.\n\nValues:\n\n  layout      label beside value, so who asks, where the answer goes and\n              the API read as one block. A value too long for its line\n              wraps in full, so a host's end is never hidden. The\n              permissions sit under their label\n  gap         8px between rows (`--zl-spacing-2`)\n  font        `--zl-text-sm-*`; the label muted, the value at\n              `--zl-font-weight-medium`\n\nThe template passes what the step carries (`step.consent`):\n\n  client          the client's name\n  document-host   for a client nobody registered, the host that serves the\n                  document it is known by: who vouches for the name. Left\n                  out, the row is too\n  redirect-host   the host the answer goes to, shown beside the name: a\n                  client can take any name, and cannot take another's host\n  loopback-warning  what to say under that host when the answer goes to a\n                  program on the visitor's own device, which any program\n                  there could be. Left out, nothing is said\n  resource        the API the token is for; left out, the row is too\n  choices         a JSON array of the scopes the visitor chooses from\n                  (ConsentChoice), already worded. Each is a native\n                  checkbox, in a section per access: what the client may\n                  view, what it may create and change, what it may delete;\n                  `offline_access` is a choice of its own below the\n                  sections (\"stay connected\")\n  scopes          without `choices`: a JSON array of the lines to show,\n                  already worded, for a template that offers no choice\n\nand each row's label, already localised (atoms do not translate). The\nfallbacks are English, so a template that forgets one still renders a word\nrather than nothing.\n\nWith `choices` the atom holds the visitor's grant: its `formValue` is the\ngranted scope names separated by spaces, as OAuth's `scope` parameter\nwrites them. Reading and staying connected start ticked (`selected`);\nevery change and delete takes a deliberate tick. A section is one line:\na checkbox that grants or withdraws all of its scopes (mixed while only\nsome are granted), how many of them are granted, and a button that opens\nits scopes, a checkbox each. So what a client may change or delete is\nseen, and refused or allowed, without opening anything, and the step's\nanswers stay close however many scopes are asked for. `open` opens every\nsection.\n`allowsGrant` says whether the choice can be allowed: when the step offers\nany scope but `offline_access`, one of those must be ticked, since\ngranting none of them is a deny; a step that offers only\n`offline_access`, or nothing, can always be allowed. While it cannot, the\nchoice says why (`required-label`), as a live line that describes each\nsection's checkbox. `showChoice()` opens the first section and puts focus\non its first scope, for a page whose Allow was pressed while it could not\nbe.\n\nThe summary takes focus when asked (`focus()`), so the page can put a\nvisitor at what is asked rather than on a button, and it draws no ring.",
           "name": "ZlConsent",
+          "cssParts": [
+            {
+              "name": "summary"
+            },
+            {
+              "name": "label"
+            },
+            {
+              "name": "value"
+            },
+            {
+              "name": "required"
+            },
+            {
+              "name": "offline"
+            },
+            {
+              "name": "section"
+            },
+            {
+              "name": "checkbox"
+            },
+            {
+              "name": "section-label"
+            },
+            {
+              "name": "count"
+            },
+            {
+              "name": "toggle"
+            },
+            {
+              "name": "choice"
+            },
+            {
+              "name": "choice-label"
+            },
+            {
+              "name": "hint"
+            },
+            {
+              "name": "warning"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -2435,6 +2614,7 @@
                 "text": "string"
               },
               "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "attribute": "name",
               "inheritedFrom": {
                 "name": "FormAtom",
                 "module": "src/internal/form-atom.ts"
@@ -2685,6 +2865,18 @@
               "fieldName": "noScopesLabel"
             },
             {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "fieldName": "name",
+              "inheritedFrom": {
+                "name": "FormAtom",
+                "module": "src/internal/form-atom.ts"
+              }
+            },
+            {
               "name": "disabled",
               "type": {
                 "text": "boolean"
@@ -2761,6 +2953,55 @@
           "kind": "class",
           "description": "Atom: `<zl-field>` — labelled input bound to a step `field`. The shadcn\n`Field` + `Input` pair, re-skinned with our tokens.\n\n  root         flex column, 12px gap\n  label row    label, plus an optional right-aligned \"Forgot your password?\"\n               link — the design puts it here rather than under the control\n  input        36px tall, 10px/4px padding, `--zl-radius-md`, a\n               `--zl-input` edge over `--zl-input-fill`\n  focus        the edge takes `--zl-ring` and a 3px ring sits outside it\n  trailing     cross (clear) | alert-circle (error) | check (success), or\n               eye / eye-off on a password field with `passwordToggle` — the\n               toggle takes the slot in every state, so the field never\n               shows two icons. The clear button is a pointer-only affordance\n               (`tabindex=\"-1\"`) — keyboard users clear via the input\n               itself — drawn only while there is something to clear; an\n               empty field keeps its space, so text does not shift when\n               typing starts. The toggle has no keyboard equivalent, so it\n               sits in the tab order right after the input.\n  description  14/20 in `--zl-muted-foreground`\n  read-only    `--zl-muted` fill at full contrast, no hover edge and no\n               clear button; still focusable and still submitted\n\nForm participation: `<zl-field>` is a form-associated custom element.",
           "name": "ZlField",
+          "cssParts": [
+            {
+              "name": "root"
+            },
+            {
+              "name": "input-wrap"
+            },
+            {
+              "name": "input"
+            },
+            {
+              "name": "help"
+            },
+            {
+              "name": "success"
+            },
+            {
+              "name": "error"
+            },
+            {
+              "name": "label"
+            },
+            {
+              "name": "label-row"
+            },
+            {
+              "name": "forgot-link"
+            },
+            {
+              "name": "trailing-icon"
+            },
+            {
+              "name": "trailing-action"
+            },
+            {
+              "name": "password-toggle"
+            }
+          ],
+          "slots": [
+            {
+              "name": "prefix"
+            },
+            {
+              "name": "suffix"
+            },
+            {
+              "name": "help"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -3341,6 +3582,7 @@
                 "text": "string"
               },
               "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "attribute": "name",
               "inheritedFrom": {
                 "name": "FormAtom",
                 "module": "src/internal/form-atom.ts"
@@ -3557,6 +3799,18 @@
               },
               "default": "false",
               "fieldName": "invalid"
+            },
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "fieldName": "name",
+              "inheritedFrom": {
+                "name": "FormAtom",
+                "module": "src/internal/form-atom.ts"
+              }
             },
             {
               "name": "disabled",
@@ -3824,6 +4078,31 @@
           "kind": "class",
           "description": "Atom: `<zl-page-shell>` — the full-bleed auth-page chrome the\norchestrator injects around every flow template. Responsible for the\ndark background, vertical centring, responsive padding, and footer\nattribution slot.\n\nValues:\n\n  background  --zl-background\n  color       --zl-foreground, inherited\n  min-height  100vh — anchors the trustmark to the viewport bottom even\n              behind a short card\n  padding     40px at the desktop frame (1280 wide), 24px below 48rem —\n              the mobile frame is 360 wide around a 312 card\n  gap         24px between header / main / footer slots (card → trustmark)\n\nAll of the above is page chrome. In widget mode (`data-widget`, stamped\nby the orchestrators whenever their `variant` is not `page`) the shell\nsheds it entirely — background, viewport min-height, AND the responsive\npadding — leaving a transparent, content-sized pass-through: the\nembedding app owns spacing around the card. Only the region gap\nsurvives, because it separates real content (card → attribution pill).",
           "name": "ZlPageShell",
+          "cssParts": [
+            {
+              "name": "shell"
+            },
+            {
+              "name": "header"
+            },
+            {
+              "name": "main"
+            },
+            {
+              "name": "footer"
+            }
+          ],
+          "slots": [
+            {
+              "name": "header"
+            },
+            {
+              "name": ""
+            },
+            {
+              "name": "footer"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -4286,6 +4565,16 @@
           "kind": "class",
           "description": "Atom: `<zl-pill>` — the shadcn `Badge`, used for status and for the session\nchip in the trustmark.\n\nValues:\n\n  height      20px, with the 1px border inside it — left to hug, the same\n              padding and line-height render 22px\n  padding     8px inline, 2px block\n  radius      full\n  gap         4px\n  font        `--zl-text-xs-*` at `--zl-font-weight-medium`\n  surface     `--zl-secondary` / `--zl-secondary-foreground`\n\n`tone` follows the Badge's variants.",
           "name": "ZlPill",
+          "cssParts": [
+            {
+              "name": "pill"
+            }
+          ],
+          "slots": [
+            {
+              "name": ""
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -4392,6 +4681,32 @@
           "kind": "class",
           "description": "Atom: `<zl-select>` — a select bound to a single choice.\n\nAgent-first contract (see `packages/components/AGENTS.md` → \"Input atoms expose\na real native control\"): the operable, accessible, form-associated, and\nautomatable control is a real native `<select>`. Screen readers, keyboard\nusers, password managers, native form submission/validation, and automation\ndrivers (Playwright `selectOption`, the chrome-devtools accessibility\nsnapshot, the Codex in-app browser) all interact with that native element via\nthe stable `data-testid=\"zitadel-select-${name}\"`.\n\nThe styled trigger + popup (`.zr-select__trigger` / `.zr-select__listbox`)\nare a pointer-only **visual** layer: they are `aria-hidden` and never in the\ntab order, so they don't duplicate the native control in the accessibility\ntree. A mouse user sees the styled popup; everyone else (keyboard, AT, agents)\nuses the native `<select>` and its native popup. Both paths converge on\n`value`, emit `zl-change`, and mirror `internals.setFormValue()`.",
           "name": "ZlSelect",
+          "cssParts": [
+            {
+              "name": "root"
+            },
+            {
+              "name": "field"
+            },
+            {
+              "name": "native"
+            },
+            {
+              "name": "trigger"
+            },
+            {
+              "name": "listbox"
+            },
+            {
+              "name": "error"
+            },
+            {
+              "name": "label"
+            },
+            {
+              "name": "option"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -4848,6 +5163,7 @@
                 "text": "string"
               },
               "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "attribute": "name",
               "inheritedFrom": {
                 "name": "FormAtom",
                 "module": "src/internal/form-atom.ts"
@@ -4997,6 +5313,18 @@
               "fieldName": "ariaLabelText"
             },
             {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "fieldName": "name",
+              "inheritedFrom": {
+                "name": "FormAtom",
+                "module": "src/internal/form-atom.ts"
+              }
+            },
+            {
               "name": "disabled",
               "type": {
                 "text": "boolean"
@@ -5073,6 +5401,23 @@
           "kind": "class",
           "description": "Atom: `<zl-sso-providers>` — one button per identity provider the step\noffers.\n\nDriven entirely by data. The step carries `sso_providers`, each entry a\n`{id, name, template}` the engine resolved from the connection, and this\natom renders one button each in the order given. Nothing here knows which\nvendors exist: Google and GitHub ship today, and Microsoft and the rest\narrive as catalog entries plus a mark in `<zl-icon>`, with no change to this\nfile.\n\nA template with no mark of its own still gets a working button, labelled\nwith the vendor's name and no glyph. That is deliberate — a placeholder\nglyph would be a wrong logo, and a tenant's private OIDC connection is\nexactly the case that will never have artwork here.\n\nChoosing one emits `zl-sso-select`; the orchestrator submits\n`{action: \"sso\", sso_provider_id}` and follows the redirect the server\nanswers with. The atom does not navigate: the flow owns that, as it owns\nevery other transition.\n\nIt holds no in-flight state of its own. Submitting re-renders the step —\nthe orchestrator injects the rendered string with `unsafeHTML`, so this\nelement is replaced, not updated — and the template passes `disabled` while\nthe step is submitting. Any \"pending\" flag kept here would be thrown away\non that same frame, so the disabled attribute is the whole mechanism.",
           "name": "ZlSsoProviders",
+          "cssParts": [
+            {
+              "name": "root"
+            },
+            {
+              "name": "list"
+            },
+            {
+              "name": "divider"
+            },
+            {
+              "name": "provider"
+            },
+            {
+              "name": "provider-button"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -6506,7 +6851,8 @@
               "type": {
                 "text": "string"
               },
-              "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute."
+              "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "attribute": "name"
             },
             {
               "kind": "method",
@@ -6558,6 +6904,14 @@
             }
           ],
           "attributes": [
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Form key, also carried in the atom's event detail. The browser owns a\nnative `name` on form-associated elements and a `@property()` accessor\nwould lose sync with the attribute, so it is read from the attribute.",
+              "fieldName": "name"
+            },
             {
               "name": "disabled",
               "type": {
@@ -10263,6 +10617,19 @@
           "kind": "class",
           "description": "Orchestrator element `<zitadel-login>` — drives a login flow end to end and\nsurfaces its progress through the public `zitadel-*` events.",
           "name": "ZitadelLogin",
+          "cssParts": [
+            {
+              "name": "form"
+            },
+            {
+              "name": "paired-identifier"
+            }
+          ],
+          "slots": [
+            {
+              "name": "loader"
+            }
+          ],
           "members": [
             {
               "kind": "field",
