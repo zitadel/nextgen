@@ -137,7 +137,7 @@ const ApplicationIdempotencyKeyTTL = 24 * time.Hour
 // the document: no plaintext is stored.
 type ApplicationIdempotencyKey struct {
 	ProjectID     string
-	KeyHash       string
+	KeyHash       Hashed
 	RequestHash   string
 	ApplicationID string
 	// Created is true when the first request answered 201.
@@ -164,7 +164,7 @@ type ApplicationClientSecret struct {
 	ProjectID           string
 	ID                  string
 	ApplicationClientID string
-	SecretHash          string
+	SecretHash          Hashed
 	CreatedAt           time.Time
 }
 

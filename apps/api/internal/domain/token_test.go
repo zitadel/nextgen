@@ -52,11 +52,11 @@ func TestToken_ValidatePersisted(t *testing.T) {
 
 	t.Run("personal_access_token", func(t *testing.T) {
 		t.Parallel()
-		require.NoError(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, UserID: "user_1", SecretHash: "hash"}).ValidatePersisted())
+		require.NoError(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, UserID: "user_1", SecretHash: domain.NewHashed("hash")}).ValidatePersisted())
 		require.Error(t, (&domain.Token{
-			Type: domain.TokenTypePersonalAccessToken, UserID: "user_1", SecretHash: "hash", SessionID: &sess,
+			Type: domain.TokenTypePersonalAccessToken, UserID: "user_1", SecretHash: domain.NewHashed("hash"), SessionID: &sess,
 		}).ValidatePersisted())
-		require.Error(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, SecretHash: "hash"}).ValidatePersisted(), "a PAT is a person's")
+		require.Error(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, SecretHash: domain.NewHashed("hash")}).ValidatePersisted(), "a PAT is a person's")
 		require.Error(t, (&domain.Token{Type: domain.TokenTypePersonalAccessToken, UserID: "user_1"}).ValidatePersisted(), "a PAT is found by the hash of its secret")
 	})
 

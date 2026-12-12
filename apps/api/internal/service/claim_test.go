@@ -36,7 +36,7 @@ func pendingClaimChallenge(expiresAt time.Time) *domain.ClaimChallenge {
 	return &domain.ClaimChallenge{
 		ID:                   claimTokenID,
 		ProjectID:            "proj_1",
-		InitiatingSecretHash: "secret_hash_1",
+		InitiatingSecretHash: domain.NewHashed("secret_hash_1"),
 		Status:               domain.ClaimChallengeStatusPending,
 		ExpiresAt:            expiresAt,
 	}
@@ -95,7 +95,7 @@ func TestClaimService_Init(t *testing.T) {
 				assert.True(t, strings.HasPrefix(got.ChallengeID, "ch_"))
 				assert.Equal(t, domain.HashClaimChallengeToken(got.ChallengeID), captured.ID)
 				assert.Equal(t, "proj_1", captured.ProjectID)
-				assert.Equal(t, "secret_hash_1", captured.InitiatingSecretHash)
+				assert.Equal(t, domain.NewHashed("secret_hash_1"), captured.InitiatingSecretHash)
 				assert.Equal(t, domain.ClaimChallengeStatusPending, captured.Status)
 				assert.WithinDuration(t, time.Now().Add(domain.ClaimChallengeTTL), captured.ExpiresAt, 2*time.Second)
 				assert.Equal(t, captured.ExpiresAt, got.ExpiresAt)
@@ -158,7 +158,7 @@ func TestClaimService_Init(t *testing.T) {
 				tc.setupStmt(t, s, &captured)
 			})
 
-			got, err := svc.Init(t.Context(), "proj_1", "secret_hash_1")
+			got, err := svc.Init(t.Context(), "proj_1", domain.NewHashed("secret_hash_1"))
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
@@ -202,7 +202,7 @@ func TestClaimService_InitRecordsTheChallenge(t *testing.T) {
 		}),
 	)
 
-	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).Init(t.Context(), "proj_1", "secret_hash_1")
+	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).Init(t.Context(), "proj_1", domain.NewHashed("secret_hash_1"))
 	require.NoError(t, err)
 
 	require.NotNil(t, event)
@@ -432,7 +432,7 @@ func TestClaimService_Status(t *testing.T) {
 
 			svc := newMockedClaimService(t, tc.setupStmt)
 
-			got, err := svc.Status(t.Context(), "proj_1", claimToken, tc.secretHash)
+			got, err := svc.Status(t.Context(), "proj_1", claimToken, domain.NewHashed(tc.secretHash))
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)

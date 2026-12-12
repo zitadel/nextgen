@@ -595,7 +595,7 @@ func TestFlowService_Start_StoresTheChainInTheState(t *testing.T) {
 			binding: bindingNonce, origin: issuerOrigin,
 		},
 		"a request that already has its code": {
-			request: openRequest(func(r *domain.AuthRequest) { r.CodeHash = domain.HashSecret("code") }),
+			request: openRequest(func(r *domain.AuthRequest) { r.CodeHash = domain.HashOf("code") }),
 			binding: bindingNonce, origin: issuerOrigin,
 		},
 		"a request whose client is gone": {

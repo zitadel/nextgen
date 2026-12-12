@@ -581,7 +581,7 @@ func requireActiveRedeemer(ctx context.Context, stmts AllStatements, userID stri
 // pendingInvitationByToken finds the invitation a link's token redeems. An
 // unknown token and a finished invitation miss alike.
 func pendingInvitationByToken(ctx context.Context, stmts InvitationStatements, token string, now time.Time) (*domain.Invitation, error) {
-	entity, err := stmts.GetInvitationByTokenHash(ctx, domain.HashSecret(token))
+	entity, err := stmts.GetInvitationByTokenHash(ctx, domain.HashOf(token))
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrInvitationNotFound()

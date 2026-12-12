@@ -7,12 +7,12 @@ const InvitationExpiration = 72 * time.Hour
 
 // NewInvitationToken mints a link token: 16 random bytes, of which only the
 // HashSecret is stored.
-func NewInvitationToken() (plain, hash string, err error) {
+func NewInvitationToken() (plain string, hash Hashed, err error) {
 	plain, err = randomSecret(16)
 	if err != nil {
-		return "", "", err
+		return "", Hashed{}, err
 	}
-	return plain, HashSecret(plain), nil
+	return plain, HashOf(plain), nil
 }
 
 // PrefixInvitation is the dialect-minted ID prefix for invitations (inv_<opaque>)
@@ -132,7 +132,7 @@ type Invitation struct {
 	RespondedBy *string
 	RespondedAt *time.Time
 	// TokenHash is HashSecret of the link's token.
-	TokenHash string
+	TokenHash Hashed
 }
 
 // StatusAt is the invitation's status at now: pending past ExpiresAt is

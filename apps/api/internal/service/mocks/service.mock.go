@@ -3589,7 +3589,7 @@ func (c *MockAllStatementsGetApplicationClientByClientIDCall) DoAndReturn(f func
 }
 
 // GetApplicationIdempotencyKey mocks base method.
-func (m *MockAllStatements) GetApplicationIdempotencyKey(ctx context.Context, projectID, keyHash string, now time.Time) (*domain.ApplicationIdempotencyKey, error) {
+func (m *MockAllStatements) GetApplicationIdempotencyKey(ctx context.Context, projectID string, keyHash domain.Hashed, now time.Time) (*domain.ApplicationIdempotencyKey, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetApplicationIdempotencyKey", ctx, projectID, keyHash, now)
 	ret0, _ := ret[0].(*domain.ApplicationIdempotencyKey)
@@ -3616,13 +3616,13 @@ func (c *MockAllStatementsGetApplicationIdempotencyKeyCall) Return(arg0 *domain.
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsGetApplicationIdempotencyKeyCall) Do(f func(context.Context, string, string, time.Time) (*domain.ApplicationIdempotencyKey, error)) *MockAllStatementsGetApplicationIdempotencyKeyCall {
+func (c *MockAllStatementsGetApplicationIdempotencyKeyCall) Do(f func(context.Context, string, domain.Hashed, time.Time) (*domain.ApplicationIdempotencyKey, error)) *MockAllStatementsGetApplicationIdempotencyKeyCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsGetApplicationIdempotencyKeyCall) DoAndReturn(f func(context.Context, string, string, time.Time) (*domain.ApplicationIdempotencyKey, error)) *MockAllStatementsGetApplicationIdempotencyKeyCall {
+func (c *MockAllStatementsGetApplicationIdempotencyKeyCall) DoAndReturn(f func(context.Context, string, domain.Hashed, time.Time) (*domain.ApplicationIdempotencyKey, error)) *MockAllStatementsGetApplicationIdempotencyKeyCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -4564,7 +4564,7 @@ func (c *MockAllStatementsGetInvitationByIDCall) DoAndReturn(f func(context.Cont
 }
 
 // GetInvitationByTokenHash mocks base method.
-func (m *MockAllStatements) GetInvitationByTokenHash(ctx context.Context, tokenHash string) (*domain.Invitation, error) {
+func (m *MockAllStatements) GetInvitationByTokenHash(ctx context.Context, tokenHash domain.Hashed) (*domain.Invitation, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetInvitationByTokenHash", ctx, tokenHash)
 	ret0, _ := ret[0].(*domain.Invitation)
@@ -4591,13 +4591,13 @@ func (c *MockAllStatementsGetInvitationByTokenHashCall) Return(arg0 *domain.Invi
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsGetInvitationByTokenHashCall) Do(f func(context.Context, string) (*domain.Invitation, error)) *MockAllStatementsGetInvitationByTokenHashCall {
+func (c *MockAllStatementsGetInvitationByTokenHashCall) Do(f func(context.Context, domain.Hashed) (*domain.Invitation, error)) *MockAllStatementsGetInvitationByTokenHashCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsGetInvitationByTokenHashCall) DoAndReturn(f func(context.Context, string) (*domain.Invitation, error)) *MockAllStatementsGetInvitationByTokenHashCall {
+func (c *MockAllStatementsGetInvitationByTokenHashCall) DoAndReturn(f func(context.Context, domain.Hashed) (*domain.Invitation, error)) *MockAllStatementsGetInvitationByTokenHashCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -8799,7 +8799,7 @@ func (c *MockAllStatementsPutConsentCall) DoAndReturn(f func(context.Context, *d
 }
 
 // RedeemAuthRequestCode mocks base method.
-func (m *MockAllStatements) RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error) {
+func (m *MockAllStatements) RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "RedeemAuthRequestCode", ctx, projectID, codeHash)
 	ret0, _ := ret[0].(*domain.AuthRequest)
@@ -8826,13 +8826,13 @@ func (c *MockAllStatementsRedeemAuthRequestCodeCall) Return(arg0 *domain.AuthReq
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsRedeemAuthRequestCodeCall) Do(f func(context.Context, string, string) (*domain.AuthRequest, error)) *MockAllStatementsRedeemAuthRequestCodeCall {
+func (c *MockAllStatementsRedeemAuthRequestCodeCall) Do(f func(context.Context, string, domain.Hashed) (*domain.AuthRequest, error)) *MockAllStatementsRedeemAuthRequestCodeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsRedeemAuthRequestCodeCall) DoAndReturn(f func(context.Context, string, string) (*domain.AuthRequest, error)) *MockAllStatementsRedeemAuthRequestCodeCall {
+func (c *MockAllStatementsRedeemAuthRequestCodeCall) DoAndReturn(f func(context.Context, string, domain.Hashed) (*domain.AuthRequest, error)) *MockAllStatementsRedeemAuthRequestCodeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -9999,7 +9999,7 @@ func (c *MockAllStatementsUpdateUserPasskeyCall) DoAndReturn(f func(context.Cont
 }
 
 // UpdateUserPasswordHash mocks base method.
-func (m *MockAllStatements) UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated string) error {
+func (m *MockAllStatements) UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated domain.Hashed) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "UpdateUserPasswordHash", ctx, pw, updated)
 	ret0, _ := ret[0].(error)
@@ -10025,13 +10025,13 @@ func (c *MockAllStatementsUpdateUserPasswordHashCall) Return(arg0 error) *MockAl
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsUpdateUserPasswordHashCall) Do(f func(context.Context, *domain.UserPassword, string) error) *MockAllStatementsUpdateUserPasswordHashCall {
+func (c *MockAllStatementsUpdateUserPasswordHashCall) Do(f func(context.Context, *domain.UserPassword, domain.Hashed) error) *MockAllStatementsUpdateUserPasswordHashCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsUpdateUserPasswordHashCall) DoAndReturn(f func(context.Context, *domain.UserPassword, string) error) *MockAllStatementsUpdateUserPasswordHashCall {
+func (c *MockAllStatementsUpdateUserPasswordHashCall) DoAndReturn(f func(context.Context, *domain.UserPassword, domain.Hashed) error) *MockAllStatementsUpdateUserPasswordHashCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -14353,7 +14353,7 @@ func (c *MockUserPasswordStatementsSetUserPasswordCall) DoAndReturn(f func(conte
 }
 
 // UpdateUserPasswordHash mocks base method.
-func (m *MockUserPasswordStatements) UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated string) error {
+func (m *MockUserPasswordStatements) UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated domain.Hashed) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "UpdateUserPasswordHash", ctx, pw, updated)
 	ret0, _ := ret[0].(error)
@@ -14379,13 +14379,13 @@ func (c *MockUserPasswordStatementsUpdateUserPasswordHashCall) Return(arg0 error
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockUserPasswordStatementsUpdateUserPasswordHashCall) Do(f func(context.Context, *domain.UserPassword, string) error) *MockUserPasswordStatementsUpdateUserPasswordHashCall {
+func (c *MockUserPasswordStatementsUpdateUserPasswordHashCall) Do(f func(context.Context, *domain.UserPassword, domain.Hashed) error) *MockUserPasswordStatementsUpdateUserPasswordHashCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockUserPasswordStatementsUpdateUserPasswordHashCall) DoAndReturn(f func(context.Context, *domain.UserPassword, string) error) *MockUserPasswordStatementsUpdateUserPasswordHashCall {
+func (c *MockUserPasswordStatementsUpdateUserPasswordHashCall) DoAndReturn(f func(context.Context, *domain.UserPassword, domain.Hashed) error) *MockUserPasswordStatementsUpdateUserPasswordHashCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -19559,7 +19559,7 @@ func (c *MockClaimServiceCompleteCall) DoAndReturn(f func(context.Context, strin
 }
 
 // Init mocks base method.
-func (m *MockClaimService) Init(ctx context.Context, projectID, secretHash string) (*service.ClaimInitResult, error) {
+func (m *MockClaimService) Init(ctx context.Context, projectID string, secretHash domain.Hashed) (*service.ClaimInitResult, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Init", ctx, projectID, secretHash)
 	ret0, _ := ret[0].(*service.ClaimInitResult)
@@ -19586,19 +19586,19 @@ func (c *MockClaimServiceInitCall) Return(arg0 *service.ClaimInitResult, arg1 er
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockClaimServiceInitCall) Do(f func(context.Context, string, string) (*service.ClaimInitResult, error)) *MockClaimServiceInitCall {
+func (c *MockClaimServiceInitCall) Do(f func(context.Context, string, domain.Hashed) (*service.ClaimInitResult, error)) *MockClaimServiceInitCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimServiceInitCall) DoAndReturn(f func(context.Context, string, string) (*service.ClaimInitResult, error)) *MockClaimServiceInitCall {
+func (c *MockClaimServiceInitCall) DoAndReturn(f func(context.Context, string, domain.Hashed) (*service.ClaimInitResult, error)) *MockClaimServiceInitCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // Status mocks base method.
-func (m *MockClaimService) Status(ctx context.Context, projectID, challengeID, secretHash string) (*service.ClaimStatusResult, error) {
+func (m *MockClaimService) Status(ctx context.Context, projectID, challengeID string, secretHash domain.Hashed) (*service.ClaimStatusResult, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Status", ctx, projectID, challengeID, secretHash)
 	ret0, _ := ret[0].(*service.ClaimStatusResult)
@@ -19625,13 +19625,13 @@ func (c *MockClaimServiceStatusCall) Return(arg0 *service.ClaimStatusResult, arg
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockClaimServiceStatusCall) Do(f func(context.Context, string, string, string) (*service.ClaimStatusResult, error)) *MockClaimServiceStatusCall {
+func (c *MockClaimServiceStatusCall) Do(f func(context.Context, string, string, domain.Hashed) (*service.ClaimStatusResult, error)) *MockClaimServiceStatusCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockClaimServiceStatusCall) DoAndReturn(f func(context.Context, string, string, string) (*service.ClaimStatusResult, error)) *MockClaimServiceStatusCall {
+func (c *MockClaimServiceStatusCall) DoAndReturn(f func(context.Context, string, string, domain.Hashed) (*service.ClaimStatusResult, error)) *MockClaimServiceStatusCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

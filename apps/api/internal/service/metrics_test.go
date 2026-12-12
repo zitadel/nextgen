@@ -162,7 +162,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 			hashers := mocks.NewMockProjectHasherResolver(ctrl)
 			stmts := mocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(newAttempt(), nil)
-			password := &domain.UserPassword{EncodedHash: "encoded"}
+			password := &domain.UserPassword{EncodedHash: domain.NewHashed("encoded")}
 			if tc.passwordErr != nil {
 				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, tc.passwordErr)
 			} else {
@@ -171,7 +171,7 @@ func TestAuthAttemptService_VerifyProof_password_metrics(t *testing.T) {
 				projectHasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "pw").Return(tc.updated, tc.verifyErr)
 			}
 			if tc.updated != "" {
-				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, tc.updated).Return(nil)
+				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, domain.NewHashed(tc.updated)).Return(nil)
 			}
 			switch tc.wantOutcome {
 			case metrics.AuthSuccess:

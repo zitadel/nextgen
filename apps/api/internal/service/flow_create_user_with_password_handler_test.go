@@ -134,7 +134,7 @@ func TestFlowCreateUserWithPassword_PreMintsSharedUserID(t *testing.T) {
 	require.NotNil(t, password)
 	assert.Equal(t, "user_premint01", created.ID, "create and password must share the pre-minted id")
 	assert.Equal(t, "user_premint01", password.UserID)
-	assert.Equal(t, "hash-s3cret", password.EncodedHash)
+	assert.Equal(t, domain.NewHashed("hash-s3cret"), password.EncodedHash)
 
 	require.Len(t, recordedFactors, 2)
 	userFactor, ok := recordedFactors[0].(*domain.AuthFactorUser)

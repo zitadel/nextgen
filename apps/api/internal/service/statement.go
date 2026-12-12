@@ -418,7 +418,7 @@ type ApplicationStatements interface {
 	// GetApplicationIdempotencyKey returns the record of keyHash in the
 	// project when it expires after now. No such record returns
 	// *database.NoRowFoundError.
-	GetApplicationIdempotencyKey(ctx context.Context, projectID, keyHash string, now time.Time) (*domain.ApplicationIdempotencyKey, error)
+	GetApplicationIdempotencyKey(ctx context.Context, projectID string, keyHash domain.Hashed, now time.Time) (*domain.ApplicationIdempotencyKey, error)
 	// CreateApplicationIdempotencyKey stores key, replacing a record of the
 	// same key that expired by key.CreatedAt. A record that has not expired
 	// returns *database.UniqueError.
@@ -826,7 +826,7 @@ type UserPasswordStatements interface {
 	// password keeps its row, its created_at and its place in the history. It
 	// changes nothing when pw.EncodedHash is no longer stored: a concurrent
 	// rehash got there first.
-	UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated string) error
+	UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated domain.Hashed) error
 	GetUserPassword(ctx context.Context, filter database.Filter[domain.UserPasswordField]) (*domain.UserPassword, error)
 	ListUserPasswords(ctx context.Context, filter *database.ListOptions[domain.UserPasswordField]) (*database.ListResult[*domain.UserPassword], error)
 	GetUserPasswordHistory(ctx context.Context, projectID, userID string) ([]*domain.UserPassword, error)
@@ -975,7 +975,7 @@ type AuthRequestStatements interface {
 	ExpireAuthRequest(ctx context.Context, projectID, id string, now time.Time) error
 	// RedeemAuthRequestCode deletes the request whose code has codeHash and
 	// returns it, expired or not, or a [database.NoRowFoundError].
-	RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error)
+	RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error)
 }
 
 // RefreshGrantStatements persists the grants clients renew with refresh tokens
@@ -1042,7 +1042,7 @@ type InvitationStatements interface {
 	GetInvitationByID(ctx context.Context, projectID, id string) (*domain.Invitation, error)
 	// GetInvitationByTokenHash finds an invitation in any project by the hash
 	// of its link's token.
-	GetInvitationByTokenHash(ctx context.Context, tokenHash string) (*domain.Invitation, error)
+	GetInvitationByTokenHash(ctx context.Context, tokenHash domain.Hashed) (*domain.Invitation, error)
 	// ListInvitations lists invitations; invitation.ListOptions builds the
 	// project, status and type filters.
 	ListInvitations(ctx context.Context, filter *database.ListOptions[domain.InvitationField]) (*database.ListResult[*domain.Invitation], error)

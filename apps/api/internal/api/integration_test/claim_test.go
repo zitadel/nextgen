@@ -157,7 +157,7 @@ func TestClaimHappyPath(t *testing.T) {
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 		ProjectID:   platform.ID,
 		UserID:      userID,
-		EncodedHash: encodedHash,
+		EncodedHash: domain.NewHashed(encodedHash),
 	}))
 
 	// Real password login over the flow REST API (password_flow_test shape).
@@ -315,7 +315,7 @@ func TestClaimExpiredChallenge(t *testing.T) {
 
 	plain := "ch_" + helpers.RandString(16)
 	challenge, err := domain.NewClaimChallenge(domain.HashClaimChallengeToken(plain), project.ID,
-		domain.HashSecret(secret), time.Now().Add(-time.Minute))
+		domain.HashOf(secret), time.Now().Add(-time.Minute))
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateChallenge(t.Context(), challenge))
 

@@ -129,7 +129,7 @@ func (s authRequestStatements) ExpireAuthRequest(ctx context.Context, projectID,
 }
 
 // RedeemAuthRequestCode implements [service.AuthRequestStatements].
-func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projectID, codeHash string) (*domain.AuthRequest, error) {
+func (s authRequestStatements) RedeemAuthRequestCode(ctx context.Context, projectID string, codeHash domain.Hashed) (*domain.AuthRequest, error) {
 	rows, err := s.client.Query(ctx, redeemAuthRequestCodeStmt, projectID, codeHash)
 	if err != nil {
 		return nil, wrapError(err)
@@ -186,7 +186,7 @@ func scanAuthRequest(rows *sql.Rows) (*domain.AuthRequest, error) {
 	}
 	request.CreatedAt = timeFromUnixNano(createdNano)
 	request.ExpiresAt = timeFromUnixNano(expiresNano)
-	request.CodeHash = codeHash.String
+	request.CodeHash = domain.NewHashed(codeHash.String)
 	request.UserID = userID.String
 	request.SessionID = sessionID.String
 	request.CorrelationID = correlationID.String

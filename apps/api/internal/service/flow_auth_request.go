@@ -74,7 +74,7 @@ func (a *FlowAuthRequests) Consent(ctx context.Context, in flowengine.AuthReques
 	}
 	// Another flow answered the request: its scopes are the ones that flow
 	// granted, and nothing is left to consent to.
-	if request.CodeHash != "" {
+	if !request.CodeHash.IsZero() {
 		return nil, domain.ErrFlowAuthRequestInvalid()
 	}
 	client, err := requestingClient(ctx, a.clients, request)
@@ -281,7 +281,7 @@ func (a *FlowAuthRequests) Answer(ctx context.Context, in flowengine.AuthRequest
 	// The answer is remembered before the code is issued: a code that a
 	// failed write left without its consent would ask the person again,
 	// which is the safe way round.
-	if in.Answered && request.CodeHash == "" {
+	if in.Answered && request.CodeHash.IsZero() {
 		if err := a.remember(ctx, in, request); err != nil {
 			return "", err
 		}

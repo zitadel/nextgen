@@ -33,7 +33,7 @@ func TestAuthAttemptService_VerifyProof_PasswordBusyIsNotAFailure(t *testing.T) 
 			domain.SetAuthChallengePassword("ch-pass", time.Now(), time.Time{}, 0),
 		},
 	}, nil)
-	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: "encoded"}, nil)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domain.NewHashed("encoded")}, nil)
 	hasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return("", crypto.ErrHashingBusy)
 	// No AuthAttemptChallengeFailed: recording one here fails the test.
 
@@ -52,7 +52,7 @@ func TestAuthAttemptService_VerifyProof_PasswordBusyIsNotAFailure(t *testing.T) 
 // set is answered busy, not failed closed as an internal error.
 func TestPasswordPolicy_HistoryBusyPassesThrough(t *testing.T) {
 	f := newHistoryFixture(t, 2)
-	f.stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{ID: "upw_current", EncodedHash: "current"}, nil)
+	f.stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{ID: "upw_current", EncodedHash: domain.NewHashed("current")}, nil)
 	f.stmts.EXPECT().GetUserPasswordHistory(gomock.Any(), "p", "u").Return(nil, nil)
 	f.verifier.EXPECT().VerifyHash(gomock.Any(), "current", gomock.Any()).Return(crypto.ErrHashingBusy)
 

@@ -49,7 +49,7 @@ func TestPasskeyRegisterAfterIdentifierOnlyIsRefused(t *testing.T) {
 	hash, err := harness.EnsureHasher(t).Hash(t.Context(), "correct-horse-battery-staple")
 	require.NoError(t, err)
 	require.NoError(t, users.SetPassword(t.Context(), &domain.SetUserPassword{
-		ProjectID: project.ID, UserID: victimID, EncodedHash: hash,
+		ProjectID: project.ID, UserID: victimID, EncodedHash: domain.NewHashed(hash),
 	}))
 
 	client, err := helpers.NewApiClient(testServer.URL)

@@ -157,7 +157,7 @@ func importFile(
 		pwSet := &domain.SetUserPassword{
 			ProjectID:   doc.Header.ProjectID,
 			UserID:      doc.Header.ID,
-			EncodedHash: pw.EncodedHash,
+			EncodedHash: domain.NewHashed(pw.EncodedHash),
 		}
 		if err := tx.Statements().SetUserPassword(ctx, pwSet); err != nil {
 			return fmt.Errorf("set password: %w", err)

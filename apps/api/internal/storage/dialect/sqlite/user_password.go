@@ -71,7 +71,7 @@ func (ps userPasswordStatements) SetUserPassword(ctx context.Context, pw *domain
 }
 
 // UpdateUserPasswordHash implements [service.UserPasswordStatements].
-func (ps userPasswordStatements) UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated string) error {
+func (ps userPasswordStatements) UpdateUserPasswordHash(ctx context.Context, pw *domain.UserPassword, updated domain.Hashed) error {
 	_, err := ps.client.Exec(ctx, updateUserPasswordHashStmt, updated, pw.ProjectID, pw.ID, pw.EncodedHash)
 	return wrapError(err)
 }

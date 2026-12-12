@@ -74,7 +74,7 @@ func TestAuthAttemptService_VerifyProof_Password_wrongPasswordSpan(t *testing.T)
 			domain.SetAuthChallengePassword("ch-pass", time.Now(), time.Time{}, 0),
 		},
 	}, nil)
-	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: "encoded"}, nil)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domain.NewHashed("encoded")}, nil)
 	verifier.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "wrong").Return("", errors.New("mismatch"))
 	stmts.EXPECT().AuthAttemptChallengeFailed(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 

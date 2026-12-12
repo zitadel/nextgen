@@ -615,7 +615,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 			)
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
 			session := activeSession(new("user_1"))
-			stmts.EXPECT().RedeemAuthRequestCode(gomock.Any(), "proj_1", domain.HashSecret(redeemCode)).Return(&domain.AuthRequest{
+			stmts.EXPECT().RedeemAuthRequestCode(gomock.Any(), "proj_1", domain.HashOf(redeemCode)).Return(&domain.AuthRequest{
 				ProjectID:     "proj_1",
 				ID:            "authreq_1",
 				ClientID:      "shop",
@@ -623,7 +623,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				Scopes:        []string{"user.read", oidc.ScopeOfflineAccess},
 				Resource:      "https://zitadel.example.com/api/v1/mcp",
 				Issuer:        "https://zitadel.example.com/oauth",
-				CodeHash:      domain.HashSecret(redeemCode),
+				CodeHash:      domain.HashOf(redeemCode),
 				UserID:        "user_1",
 				SessionID:     "sess_1",
 				CodeExpiresAt: new(time.Now().Add(domain.AuthCodeTTL)),

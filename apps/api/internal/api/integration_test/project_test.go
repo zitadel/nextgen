@@ -591,7 +591,7 @@ func TestProjectPasswordHashPolicyGovernsHashing(t *testing.T) {
 			database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
 		))
 		require.NoError(t, err)
-		return stored.EncodedHash
+		return rawHash(stored.EncodedHash)
 	}
 
 	setPassword := func(t *testing.T, projectID string) (userID, encodedHash string) {

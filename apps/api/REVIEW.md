@@ -38,3 +38,29 @@ missing emitter.
   Path A and without a comment saying why, is Important. So is a payload that
   breaks the allowlist, as a security hole. A missing assert in a test is a
   Nit.
+
+## Secrets in logs
+
+A hash or a secret that reaches a log line, an error message or a response
+is a security hole, and no test sees it.
+
+- Hashes: a value the server keeps only as a hash (a password's encoded hash,
+  a `HashSecret` digest of a token, code, key or client secret) is a
+  `domain.Hashed`, never a `string` or `[]byte`. Check it with `Equal`,
+  `Matches` or `Verify`; never read its raw value through `Value()` outside
+  the storage layer and its tests.
+- New fields: a new field, parameter or column that holds such a hash takes
+  `domain.Hashed`. A plain string for one is Important.
+- Cursors: never give a hash column an `Accessor` in its storage schema. A
+  cursor is JSON a client holds, so a column with one can back an order and
+  put the hash in it.
+- Errors: an error message carries codes and ids, never a value. Flag an
+  error built with `%v` or `%s` of a request body, a token, a password or a
+  struct that holds one, and a database error whose text includes the
+  driver's `Detail`, which holds row values.
+- Logs: flag a log attribute that names a secret (`password`, `token`,
+  `secret`, `authorization`, `cookie`) and passes its value, and a struct
+  logged whole when it holds one and has no `LogValue` of its own.
+- Severity: any of these is Important, as a security hole. A CodeQL "clear-text
+  logging" alert on a `domain.Hashed` is a false positive once the value goes
+  through the type.

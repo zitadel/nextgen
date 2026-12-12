@@ -89,7 +89,7 @@ func TestHandleOAuth2(t *testing.T) {
 			require.Equal(t, domain.AuthzPrincipalTypeSKProj, got.PrincipalType)
 			require.Equal(t, tc.token.ProjectID, got.PrincipalID)
 			require.Equal(t, tc.token.Scope, got.Scope)
-			require.Equal(t, domain.HashSecret("raw-bearer"), got.SecretHash)
+			require.Equal(t, domain.HashOf("raw-bearer"), got.SecretHash)
 		})
 	}
 
