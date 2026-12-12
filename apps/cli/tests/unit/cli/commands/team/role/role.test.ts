@@ -104,6 +104,27 @@ describe("team role set", () => {
   });
 });
 
+describe("team role set to a user who is not a member", () => {
+  it("refuses it, naming how to add them", async () => {
+    const { cwd } = await aTeamWithOneMember("zitadel-team-role-set-member-", { owning: false });
+    server.use(
+      http.put(ROLE_PATH, () =>
+        HttpResponse.json(
+          { code: "team.member_not_found", message: "the user is not an active member" },
+          { status: 404 },
+        ),
+      ),
+    );
+
+    const result = await runCliForTest(
+      roleArgumentsIn(cwd, "set", TEAM_NAME, MEMBER_IDENTIFIER, "editor"),
+    );
+
+    expect(result).toFailWith("E_NOT_FOUND");
+    expect(result.stdout).toContain("team member add");
+  });
+});
+
 describe("team role get", () => {
   it("shows the role the member holds", async () => {
     const { cwd } = await aTeamWithOneMember("zitadel-team-role-get-", { owning: false });

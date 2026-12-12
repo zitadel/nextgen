@@ -175,23 +175,24 @@ connected to it always reads the ones that match the server.
   in it).
 - **Acting as the person signed in.** Every resource command, `api` and the
   `team` commands take `--project <id>`. They send the folder's
-  `ZITADEL_PROJECT_SECRET` only to the folder's own project, and only when the
-  secret is for that project: a `zsk_<project>.…` secret for another project
-  is never sent, and without a sign-in the run fails with
-  `E_CREDENTIAL_MISSING` naming both projects. Anywhere else they act as the
+  `ZITADEL_PROJECT_SECRET` only to the folder's own project. A
+  `zsk_<project>.…` secret is never sent to another project than the one it
+  names, by any command: the run fails with `E_CREDENTIAL_MISSING` naming
+  both projects. Anywhere else they act as the
   person: with `ZITADEL_TOKEN` (a personal access token) when it is set, else
   with the sign-in `zitadel login` kept for that server. `ZITADEL_TOKEN` goes
   only to a server `--server`, the process environment or `zitadel project
-  use` names, never to one only a file in the folder names
-  (`E_CREDENTIAL_MISSING`). The project is the one `--project` names, else the
+  use` names, never to one only a file in the folder names: there the run
+  uses the sign-in kept for that server, and fails with
+  `E_CREDENTIAL_MISSING` when there is none. The project is the one `--project` names, else the
   folder's, else the one `zitadel project use` chose; where none is named the
   run fails with `E_VALIDATION`, and it never falls back to the platform
   project: pass `--project proj_platform` to act on it on purpose. A change
   (create, update, delete, or an `api` operation that is not a read) acts as
   the person only on a project `--project` or `zitadel project use` names: a
   folder that names its project asks for its secret as before. Where nothing
-  names a server, that is the server `zitadel project use` chose, else the
-  cloud. Some operations take only a project secret (claim, `queryProjects`):
+  names a server, these commands use the server `zitadel project use` chose,
+  else the cloud; every other command that acts as you uses the cloud. Some operations take only a project secret (claim, `queryProjects`):
   as the person they fail with `E_AUTH`, and signing in again does not help.
   `zitadel login` needs a browser: a person runs it in a terminal, and you
   never do. Telemetry's `credential` dimension says `person` for such a run.
@@ -199,9 +200,11 @@ connected to it always reads the ones that match the server.
   <project-id>` keeps a project, and its server, for the commands a person
   runs outside a linked folder; without an id it lets them pick one of theirs,
   and `--unset` forgets it. `--project`, `ZITADEL_PROJECT_ID` and a linked
-  folder always win over it. You never rely on it: a run from a coding agent
-  on a project only `project use` named fails with `E_VALIDATION`, so pass
-  `--project <id>` on every command that acts on a project.
+  folder always win over it, and it is never read with `--env` or
+  `--env-file`. You never rely on it: a run from a coding agent ignores it, so
+  pass `--project <id>` on every command that acts on a project, and you never
+  run `project use` yourself (it is refused to an agent). It keeps only a
+  server `--server` or the process environment names.
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
   **not** an OAuth or OIDC client id and secret, and a project `project create`

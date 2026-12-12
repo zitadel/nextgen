@@ -5,6 +5,7 @@ import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
+import { NotFoundError } from "@/lib/backend/errors";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { ChangeCommand } from "@/cli/commands/bases";
 import { OnAProject } from "@/cli/commands/on-a-project";
@@ -24,6 +25,17 @@ export const LAST_ADMIN_REFUSAL = {
     team_id: "{teamId}",
     user_id: "{userId}",
   },
+} as const satisfies Refusal;
+
+/**
+ * How giving a role to a user who is not an active member is refused: they
+ * join the team first.
+ */
+const NOT_A_MEMBER_REFUSAL = {
+  code: "E_NOT_FOUND",
+  message: "{user} is not an active member of team {team}",
+  hint: "Add them with `zitadel team member add`, then give the role.",
+  next: ["{next}"],
 } as const satisfies Refusal;
 
 /**
@@ -87,7 +99,23 @@ export default class TeamRoleSet extends Telemetered(OnAProject(ChangeCommand)) 
     const teamService = await this.service(TeamService);
     const team = await teamService.get(args.team);
     const user = await (await this.service(UserService)).get(args.user);
-    const outcome = await teamService.setRole(team.id, user.id, args.role);
+    const outcome = await teamService
+      .setRole(team.id, user.id, args.role)
+      .catch((error: unknown) => {
+        if (error instanceof NotFoundError && error.serverCode === "team.member_not_found") {
+          throw refusalError(
+            NOT_A_MEMBER_REFUSAL,
+            { user: user.identifier ?? user.id, team: team.name },
+            {
+              next: {
+                id: "team:member:add",
+                args: { team: team.name, user: user.identifier ?? user.id },
+              },
+            },
+          );
+        }
+        throw error;
+      });
     if (outcome.outcome === "last-admin") {
       throw refusalError(
         LAST_ADMIN_REFUSAL,

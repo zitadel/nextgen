@@ -70,7 +70,7 @@ export default class TeamRoleRm extends Telemetered(
       verb: "remove",
       name: `remove the role of ${args.user} on team ${args.team}`,
       message: async () => {
-        return `Remove the role of ${args.user} on team ${args.team} in ${await this.projectOnServer()}?`;
+        return `Remove the role of ${escapeControlCharacters(args.user)} on team ${escapeControlCharacters(args.team)} in ${await this.projectOnServer()}?`;
       },
       prepare: async () => {
         const team = await (await this.service(TeamService)).get(args.team);

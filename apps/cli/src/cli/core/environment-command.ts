@@ -51,15 +51,14 @@ const SECRET_FOR_ANOTHER_PROJECT_REFUSAL = {
 } as const satisfies Refusal;
 
 /**
- * How an agent is refused a project only `zitadel project use` named: the
- * choice is the person's, made for their own terminal, and an agent acting as
- * them names the project it acts on every time.
+ * How a run is refused when the secret it would send is for another project
+ * than the one it acts on: a `zsk_<project>.…` secret goes to its own project
+ * alone, whatever names the project and whoever is signed in.
  */
-const AGENT_NAMES_THE_PROJECT_REFUSAL = {
-  code: "E_VALIDATION",
-  message:
-    "Name the project with --project: {project} is only the default chosen with `zitadel project use`",
-  hint: "An agent acting as you names the project on every command, so a default chosen in another terminal never decides where it acts. Add `--project {project}` if that is the one.",
+const SECRET_NOT_FOR_THIS_PROJECT_REFUSAL = {
+  code: "E_CREDENTIAL_MISSING",
+  message: "The project secret here is for {secretProject}, not {project}",
+  hint: "Use the secret of {project}, or pass --project {project} to act on it as yourself. The secret here acts on {secretProject} alone.",
 } as const satisfies Refusal;
 
 /**
@@ -69,7 +68,7 @@ const AGENT_NAMES_THE_PROJECT_REFUSAL = {
  * @param env - The process environment.
  * @returns Whether an agent runs it.
  */
-function ranByAgent(env: NodeJS.ProcessEnv): boolean {
+export function ranByAgent(env: NodeJS.ProcessEnv): boolean {
   const set = Object.fromEntries(
     Object.entries(env).filter(([, value]) => {
       return value !== undefined && value !== "";
@@ -86,7 +85,7 @@ function ranByAgent(env: NodeJS.ProcessEnv): boolean {
 const UNNAMED_PROJECT_REFUSAL = {
   code: "E_VALIDATION",
   message: "Nothing names the project on {server}, and acting as you needs a project you name",
-  hint: "Pass --project with the project's id, such as --project proj_platform for the platform, choose one with `zitadel project use`, or run in the folder of a project that holds its secret.",
+  hint: "Pass --project with the project's id, such as --project proj_platform for the platform, or run in the folder of a project that holds its secret. In your own terminal, `zitadel project use` chooses one for later runs.",
 } as const satisfies Refusal;
 
 /**
@@ -128,6 +127,9 @@ export abstract class EnvironmentCommand extends BaseCommand {
    * the one `zitadel project use` chose, else the cloud.
    */
   private defaultServer: string = ZitadelRuntime.DEFAULT;
+
+  /** Where {@link defaultServer} came from: `zitadel project use`, or undefined for the cloud. */
+  private defaultServerSource: string | undefined;
 
   /**
    * Whether this run changes the project, which decides whether it may act
@@ -194,7 +196,16 @@ export abstract class EnvironmentCommand extends BaseCommand {
     }
     const { targetsProject } = this.constructor as typeof EnvironmentCommand;
     this.projectFlag = targetsProject ? text(flags.project) : undefined;
-    const chosen = targetsProject ? await DefaultProject.of(process.env)?.read() : undefined;
+    // The choice is the person's, for runs in their own terminal: never in a
+    // named environment or an --env-file, and never for an agent, which
+    // names its project on every command. Its server is then no default either.
+    const chosen =
+      targetsProject &&
+      text(flags.env) === undefined &&
+      text(flags.envFile) === undefined &&
+      !ranByAgent(process.env)
+        ? await DefaultProject.of(process.env)?.read()
+        : undefined;
     this.environment = await Environment.resolve({
       servers: this.servers(),
       folder: Folder.of(resolveCwd(text(flags.cwd))),
@@ -207,13 +218,8 @@ export abstract class EnvironmentCommand extends BaseCommand {
         ? {}
         : { chosenProject: { server: chosen.server, projectId: chosen.project_id } }),
     });
-    const named = this.environment.values.ZITADEL_PROJECT_ID;
-    // Refused here, before any command reads the project, so no command acts
-    // on the choice for an agent, whether or not it connects.
-    if (named?.source === Environment.CHOSEN_PROJECT && ranByAgent(process.env)) {
-      throw refusalError(AGENT_NAMES_THE_PROJECT_REFUSAL, { project: named.value });
-    }
     this.defaultServer = chosen?.server ?? ZitadelRuntime.DEFAULT;
+    this.defaultServerSource = chosen === undefined ? undefined : Environment.CHOSEN_PROJECT;
 
     // A project named outright, in a folder that names no server, is on the
     // server of the project chosen with `zitadel project use`, else on the
@@ -332,6 +338,15 @@ export abstract class EnvironmentCommand extends BaseCommand {
     const server = await LocalRuntime.addressFor(this.cwd, named);
     const projectId = await environment.requireInteractive("ZITADEL_PROJECT_ID", ask);
     const token = await environment.requireInteractive(CREDENTIALS[credential], ask);
+    // Every path that sends a project secret passes here, so a secret that
+    // names another project never leaves, whatever named this one.
+    const secretProject = projectOfSecret(token);
+    if (secretProject !== undefined && secretProject !== projectId) {
+      throw refusalError(SECRET_NOT_FOR_THIS_PROJECT_REFUSAL, {
+        secretProject,
+        project: projectId,
+      });
+    }
     this.ui.ranAgainst(projectId, server);
 
     return {
@@ -397,7 +412,7 @@ export abstract class EnvironmentCommand extends BaseCommand {
     ) {
       return undefined;
     }
-    const serverSource = environment.values.ZITADEL_URL?.source;
+    const serverSource = environment.values.ZITADEL_URL?.source ?? this.defaultServerSource;
     const named = environment.values.ZITADEL_URL?.value ?? this.defaultServer;
     const token = await this.personToken(named, serverSource);
     if (token === undefined) {

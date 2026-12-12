@@ -39,7 +39,7 @@ export function SignedIn<
      * named. `ZITADEL_TOKEN` is not sent to a server only a file in the folder
      * names.
      */
-    private serverNamedBy: string | undefined;
+    protected serverNamedBy: string | undefined;
 
     /**
      * The server the run acts on: `--server`, else the one the environment
@@ -94,6 +94,16 @@ export function SignedIn<
      * @returns The client.
      * @throws {ZitadelError} When neither is there, or the sign-in ended.
      */
+    /**
+     * Whether the run acts with `ZITADEL_TOKEN` rather than the sign-in, so
+     * what the sign-in recorded says nothing about the credential sent.
+     *
+     * @returns Whether `ZITADEL_TOKEN` is the credential.
+     */
+    protected actsWithGivenToken(): boolean {
+      return givenPersonToken(this.env, this.serverNamedBy).token !== undefined;
+    }
+
     protected async yourClient(timeoutMs?: number): Promise<ZitadelClient> {
       const server = this.meta.source;
       const given = givenPersonToken(this.env, this.serverNamedBy);

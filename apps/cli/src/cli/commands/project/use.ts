@@ -11,6 +11,7 @@ import { dryRunResult } from "@/cli/core/crud/shared";
 import { nonBlankArg } from "@/cli/core/flags";
 import { Promptable } from "@/cli/core/promptable";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
+import { ranByAgent } from "@/cli/core/environment-command";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /** How a bare `project use` is refused when it cannot ask. */
@@ -27,6 +28,29 @@ const NO_PROJECTS_REFUSAL = {
 } as const satisfies Refusal;
 
 /** How `project use` refuses an id and `--unset` together. */
+/**
+ * How a coding agent is refused `project use`: the choice decides where the
+ * person's later commands act, so only the person makes it, in their own
+ * terminal.
+ */
+const AGENT_REFUSAL = {
+  message: "An agent does not choose the project for the person's later commands",
+  hint: "Pass --project with the project's id on each command instead.",
+} as const satisfies Refusal;
+
+/**
+ * How `project use` is refused a server only a file in the folder names: the
+ * choice makes that server one `ZITADEL_TOKEN` is sent to, and anyone who can
+ * commit to the folder writes its files.
+ */
+const FOLDER_SERVER_REFUSAL = {
+  message: "{server} is named only by {source}, so it is not chosen",
+  hint: "Pass --server {server} to choose a project on it.",
+} as const satisfies Refusal;
+
+/** Where a server may come from for `project use` to keep it. */
+const SERVER_SOURCES_TO_KEEP: ReadonlySet<string> = new Set(["--server", "process environment"]);
+
 const BOTH_REFUSAL = {
   message: "Name a project or pass --unset, not both",
 } as const satisfies Refusal;
@@ -99,6 +123,9 @@ export default class ProjectUse extends Telemetered(Promptable(PersonChangeComma
    */
   protected async apply({ args, flags }: Admitted<typeof ProjectUse>): Promise<CommandResult> {
     this.refuseConflicts(args.projectId, flags.unset);
+    if (ranByAgent(process.env)) {
+      throw refusalError(AGENT_REFUSAL, {});
+    }
     if (flags.unset) {
       const forgotten = await DefaultProject.required(this.env).forget();
       const title =
@@ -115,6 +142,9 @@ export default class ProjectUse extends Telemetered(Promptable(PersonChangeComma
       throw refusalError(NO_PROJECT_REFUSAL, {});
     }
     const server = this.meta.source;
+    if (this.serverNamedBy !== undefined && !SERVER_SOURCES_TO_KEEP.has(this.serverNamedBy)) {
+      throw refusalError(FOLDER_SERVER_REFUSAL, { server, source: this.serverNamedBy });
+    }
     const service = await this.asYou(ProjectService);
     const projectId = args.projectId ?? (await this.pick(server));
     // A project you cannot read is refused here, by the server, rather than on
