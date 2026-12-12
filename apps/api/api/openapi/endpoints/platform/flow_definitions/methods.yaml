@@ -2,11 +2,8 @@
 post:
   operationId: publishPlatformFlowDefinition
   x-zitadel-availability: platform
-  summary: 'Platform: Publish a flow definition'
+  summary: Publish a flow definition on the platform
   description: |
-    The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Publishes a new revision of a flow definition, creating the flow definition
     on its first publish. It records a `flowdef.created` event.
 
@@ -22,6 +19,9 @@ post:
     existing `name` publishes a new revision of that flow, which is not a
     conflict. List with `name` to see a flow's revisions, newest by creation
     time first.
+
+    The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:
@@ -89,17 +89,17 @@ post:
 get:
   operationId: listPlatformFlowDefinitions
   x-zitadel-availability: platform
-  summary: 'Platform: List flow definitions'
+  summary: List flow definitions on the platform
   description: |
-    The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists the project's flow definitions with their configurations, newest by
     creation time first. A flow definition sets which step of a sign-in
     renders when, and which fields each step collects.
 
     The `id` of an entry is the flow definition ID that `getFlowDefinition` (`GET /flow_definitions/{flow_definition_id}`)
     takes. Filter by `name` to list the revisions of one flow.
+
+    The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

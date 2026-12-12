@@ -2,14 +2,14 @@
 get:
   operationId: listPlatformUserIdentityLinks
   x-zitadel-availability: platform
-  summary: 'Platform: List the provider accounts linked to a user'
+  summary: List the provider accounts linked to a user on the platform
   description: |
-    The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Lists the identity provider accounts a sign-in linked to the user, oldest
     first. The provider's subject and claims, the data it asserts about the
     account, are never returned.
+
+    The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

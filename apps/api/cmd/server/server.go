@@ -1592,13 +1592,13 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			// endpoint is taken on these calls and on no other.
 			// The path's project goes into the context as the API's mount
 			// puts it there (api.PathProject).
-			API: api.ThroughEndpoint(chain(api.WithToolPathProjects(servers.API))),
+			API: api.ThroughEndpoint(chain(api.WithToolPathProjects(servers.API, servers.PlatformProjectID))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.
 			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
-				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers}, ok, err
+				return mcp.Credential{ProjectID: credential.ProjectID, Person: credential.Person(), Covers: credential.Covers}, ok, err
 			},
 			// What the client says it is, on the call's request.api event.
 			Annotate:  annotateMCPCall,

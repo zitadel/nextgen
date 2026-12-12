@@ -32,7 +32,11 @@ const (
 	userReader = "secret_user_reader"
 	// personToken is one the API takes on two operations and no other.
 	personToken = "token_person"
-	testProject = "proj_1"
+	// platformPerson is a token issued for a person, who signed in to the
+	// platform: their account is there, their work in the projects they
+	// name.
+	platformPerson = "token_platform_person"
+	testProject    = "proj_1"
 	// brokenSecret is a credential the server cannot check: the store is down.
 	brokenSecret = "secret_unreadable"
 	apiPrefix    = "/api/v1"
@@ -125,6 +129,8 @@ func newEndpointBehind(t *testing.T, allows func(scope string) bool, api *fakeAP
 				return Credential{ProjectID: testProject, Covers: func(operationID string, _ []string) bool {
 					return operationID == "getUser" || operationID == "createTeam"
 				}}, true, nil
+			case platformPerson:
+				return Credential{ProjectID: "proj_platform", Person: true, Covers: byScope(everyScope)}, true, nil
 			case brokenSecret:
 				return Credential{}, false, errors.New("dial tcp 10.0.0.7:5432: connection refused")
 			default:
@@ -1686,4 +1692,58 @@ func TestFieldsAreNoArgumentOfAToolThatAnswersACredential(t *testing.T) {
 	assert.Contains(t, textOf(t, result), "takes no argument called fields")
 	assert.Empty(t, at.questions())
 	assert.Empty(t, api.requests())
+}
+
+// A person names the project of every call: none stands in, so a forgotten
+// project_id never acts on the platform, where their account is. A project
+// secret's own project still does (TestToolCallFillsWhatTheCallLeavesOut).
+func TestPersonNamesTheProjectOfEveryCall(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{status: http.StatusOK, body: `{}`}
+	session := newEndpoint(t, everyScope, api).connectWith(t, &person{}, platformPerson)
+
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryUsers"})
+	require.NoError(t, err)
+	assert.True(t, result.IsError)
+	assert.Contains(t, textOf(t, result), "listMyProjects")
+	assert.Empty(t, api.requests(), "nothing is sent")
+
+	_, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryUsers", Arguments: map[string]any{"project_id": "proj_acme"}})
+	require.NoError(t, err)
+	platform := newEndpoint(t, everyScope, api).connectTo(t, "/x/all,platform_accounts", &person{}, platformPerson)
+	_, err = platform.CallTool(t.Context(), &sdk.CallToolParams{Name: "queryPlatformUsers"})
+	require.NoError(t, err)
+	sent := api.requests()
+	require.Len(t, sent, 2)
+	assert.Equal(t, apiPrefix+"/projects/proj_acme/users/query", sent[0].Target)
+	assert.Equal(t, apiPrefix+"/platform/users/query", sent[1].Target, "the platform's own tool is its /platform operation")
+}
+
+// The platform's own tools are a person's: listed where the URL names their
+// sets, but for the person's own, which a plain connection lists in place of
+// a project's end-user /users/me. A project secret is shown none of them.
+func TestPlatformToolsAreListedWhereTheURLNamesThem(t *testing.T) {
+	t.Parallel()
+	e := newEndpoint(t, everyScope, &fakeAPI{status: http.StatusOK})
+
+	plain := toolNames(t, e.connectWith(t, &person{}, platformPerson))
+	assert.Contains(t, plain, "getMyPlatformUser", "who the agent acts for")
+	assert.Contains(t, plain, "listMyProjects")
+	assert.Contains(t, plain, "queryUsers")
+	for _, name := range []string{"queryPlatformUsers", "listPlatformDeployments", "getMyUser"} {
+		assert.NotContains(t, plain, name)
+	}
+
+	named := toolNames(t, e.connectTo(t, "/x/all,platform,platform_accounts", &person{}, platformPerson))
+	for _, name := range []string{"queryPlatformUsers", "listPlatformDeployments", "getMyPlatformUser", "queryUsers"} {
+		assert.Contains(t, named, name)
+	}
+	for _, name := range []string{"queryPlatformRoleAssignments", "listPlatformMembers", "createPlatformInvitation"} {
+		assert.NotContains(t, named, name, "available on projects only, so the platform has none")
+	}
+
+	secret := toolNames(t, e.connectTo(t, "/x/all,platform,platform_accounts", &person{}, testSecret))
+	for _, name := range []string{"queryPlatformUsers", "getMyPlatformUser"} {
+		assert.NotContains(t, secret, name)
+	}
 }

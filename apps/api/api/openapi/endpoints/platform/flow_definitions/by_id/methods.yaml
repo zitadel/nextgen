@@ -2,13 +2,13 @@
 get:
   operationId: getPlatformFlowDefinition
   x-zitadel-availability: platform
-  summary: 'Platform: Get a flow definition by ID'
+  summary: Get a flow definition by ID on the platform
   description: |
-    The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one flow definition revision. Pass the `id` that
     `publishFlowDefinition` (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+
+    The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

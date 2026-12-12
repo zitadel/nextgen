@@ -3,11 +3,8 @@ post:
   operationId: createPlatformUser
   x-zitadel-availability: platform
   x-zitadel-cli: platform user create
-  summary: 'Platform: Create a user'
+  summary: Create a user on the platform
   description: |
-    The platform's own `createUser`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Creates a user whose attributes satisfy the user schema named in the request.
 
     The server assigns the user's ID and returns it. `schema` is the `id` of a
@@ -26,6 +23,9 @@ post:
     applies. In the deployment's platform project only an operator creates a
     user a team owns, the other callers answering `403 user.permission_denied`
     with `details.details.reason` `operators_only`.
+
+    The platform's own `createUser`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

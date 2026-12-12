@@ -2,16 +2,16 @@
 get:
   operationId: listPlatformPreviews
   x-zitadel-availability: platform
-  summary: 'Platform: List a project''s previews'
+  summary: List a project's previews on the platform
   description: |
-    The platform's own `listProjectPreviews`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists the project's live previews, newest first by `created_at`.
 
     A preview is a URL with a deployment on it, served until it expires.
     An expired or removed preview is not listed. What was deployed to it stays
     in `GET /deployments`.
+
+    The platform's own `listProjectPreviews`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

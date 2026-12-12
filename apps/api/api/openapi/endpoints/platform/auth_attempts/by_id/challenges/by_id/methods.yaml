@@ -3,11 +3,8 @@ post:
   operationId: verifyPlatformAuthAttemptChallenge
   x-zitadel-availability: platform
   x-zitadel-plane: app
-  summary: 'Platform: Verify a challenge proof'
+  summary: Verify a challenge proof on the platform
   description: |
-    The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.
 
     The proof format depends on the challenge method. For example:
@@ -23,6 +20,9 @@ post:
 
     A `409` with `att.proof_rejected` means the proof was wrong. Check it and try
     again. There is no retry limit: you can retry until the attempt expires.
+
+    The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

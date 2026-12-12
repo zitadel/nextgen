@@ -3,11 +3,8 @@ post:
   operationId: queryPlatformApplications
   x-zitadel-availability: platform
   x-zitadel-read-only: true
-  summary: 'Platform: Query applications'
+  summary: Query applications on the platform
   description: |
-    The platform's own `queryApplications`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns the applications of a project, paginated with a cursor. Each
     application appears once, at its newest revision, with each client's
     `client_id` in `definition`.
@@ -22,6 +19,9 @@ post:
     in the response of the `publishApplication` call that creates the client.
     A declared client's `secret` is the `${{ NAME }}` reference from its
     file, which names the variable holding the secret.
+
+    The platform's own `queryApplications`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

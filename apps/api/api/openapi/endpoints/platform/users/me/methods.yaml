@@ -3,11 +3,8 @@ get:
   operationId: getMyPlatformUser
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Get my user information'
+  summary: Get my user information on the platform
   description: |
-    The platform's own `getMyUser`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns the user signed in to the session that authenticates the request.
 
     The project and the user both come from the session cookie, so a caller only
@@ -19,6 +16,9 @@ get:
     A token issued for the person reads the user too, when it carries
     `user.read`. A project secret is no person: it is answered `401`, as
     a request without a credential.
+
+    The platform's own `getMyUser`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:
@@ -68,11 +68,8 @@ patch:
   operationId: updateMyPlatformUser
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Update my user information'
+  summary: Update my user information on the platform
   description: |
-    The platform's own `updateMyUser`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Partially updates the caller's own schema-defined attributes. The merged
     result is validated against the user's schema before commit. Concurrent
     writes are last-write-wins.
@@ -82,6 +79,9 @@ patch:
 
     A token issued for the person, or one of their personal access tokens,
     updates them as their session does, with the `user.write` scope.
+
+    The platform's own `updateMyUser`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

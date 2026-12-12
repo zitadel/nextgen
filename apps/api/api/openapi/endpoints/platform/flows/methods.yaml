@@ -3,11 +3,8 @@ post:
   operationId: createPlatformFlow
   x-zitadel-availability: platform
   x-zitadel-returns-secret: true
-  summary: 'Platform: Start a flow'
+  summary: Start a flow on the platform
   description: |
-    The platform's own `createFlow`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Starts a flow: resolves a flow definition from the request's purpose and
     audience, and returns the first step.
 
@@ -65,6 +62,9 @@ post:
     A flow for an authorization request can end as it starts: the step is
     terminal, with `complete: redirect`, and no cookie is set, since nothing
     is left to continue. See `auth_request_id`.
+
+    The platform's own `createFlow`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security: []

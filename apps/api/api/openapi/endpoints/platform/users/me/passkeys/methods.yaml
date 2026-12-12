@@ -3,11 +3,8 @@ get:
   operationId: listMyPlatformPasskeys
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: List my passkeys'
+  summary: List my passkeys on the platform
   description: |
-    The platform's own `listMyPasskeys`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Lists the signed-in user's own passkeys, newest first, paginated with a
     cursor. A passkey is a WebAuthn credential that signs a user in without a
     password. Each passkey carries its ID, its name and when it was registered,
@@ -19,6 +16,9 @@ get:
     A token issued for the person reads the passkeys too, when it carries
     `user.read`. A project secret is no person: it is answered `401`, as
     a request without a credential.
+
+    The platform's own `listMyPasskeys`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

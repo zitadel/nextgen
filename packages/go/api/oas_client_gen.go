@@ -47,9 +47,6 @@ type Invoker interface {
 	AcceptInvitation(ctx context.Context, request *InvitationTokenRequest) (AcceptInvitationRes, error)
 	// AddPlatformOrigin invokes addPlatformOrigin operation.
 	//
-	// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
 	//
 	// An origin pattern says which web origins the project accepts. A `primary` pattern must be an exact
@@ -64,6 +61,9 @@ type Invoker interface {
 	// stored origin. If the pattern exists with the other kind, the request is refused with
 	// `origin.kind_conflict`: remove it with `removeProjectOrigin`
 	// (`POST /projects/{project_id}/origins/remove`), then add it again.
+	//
+	// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/origins
 	AddPlatformOrigin(ctx context.Context, request *ProjectOrigin) (AddPlatformOriginRes, error)
@@ -87,9 +87,6 @@ type Invoker interface {
 	// POST /projects/{project_id}/origins
 	AddProjectOrigin(ctx context.Context, request *ProjectOrigin, params AddProjectOriginParams) (AddProjectOriginRes, error)
 	// BuildPlatformRelease invokes buildPlatformRelease operation.
-	//
-	// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
 	// transaction.
@@ -125,6 +122,9 @@ type Invoker interface {
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 	// (`POST /deployments`).
+	//
+	// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/releases/build
 	BuildPlatformRelease(ctx context.Context, request *BuildReleaseRequest) (BuildPlatformReleaseRes, error)
@@ -180,9 +180,6 @@ type Invoker interface {
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
 	// CompletePlatformUserPasskeyRegistration invokes completePlatformUserPasskeyRegistration operation.
 	//
-	// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
-	// whose users are the people who sign in to the console and manage projects.
-	//
 	// Verifies the attestation against the registration ceremony and stores the new passkey for the user.
 	// `registration_id` is the one that `createUserPasskeyRegistration`
 	// (`POST /users/{user_id}/passkeys/registrations`) returned when it started the ceremony. The
@@ -200,6 +197,9 @@ type Invoker interface {
 	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 	// admins may, under the same check. A user of any other project is that project's to manage, whatever
 	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
+	// whose users are the people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -467,9 +467,6 @@ type Invoker interface {
 	CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreatePlatformAuthAttempt invokes createPlatformAuthAttempt operation.
 	//
-	// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.
 	//
 	// An authentication attempt collects the proofs for one sign-in and ends in a handoff token. A handoff
@@ -499,12 +496,12 @@ type Invoker interface {
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 	// `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
 	//
+	// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/auth_attempts
 	CreatePlatformAuthAttempt(ctx context.Context, request *CreateAuthAttemptRequest) (CreatePlatformAuthAttemptRes, error)
 	// CreatePlatformAuthAttemptChallenge invokes createPlatformAuthAttemptChallenge operation.
-	//
-	// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Issues a challenge, a request to prove one factor, within an authentication attempt.
 	//
@@ -513,12 +510,12 @@ type Invoker interface {
 	// the proof with `verifyAuthAttemptChallenge`
 	// (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
 	//
+	// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges
 	CreatePlatformAuthAttemptChallenge(ctx context.Context, request *IssueChallengeRequest, params CreatePlatformAuthAttemptChallengeParams) (CreatePlatformAuthAttemptChallengeRes, error)
 	// CreatePlatformAuthAttemptHandoff invokes createPlatformAuthAttemptHandoff operation.
-	//
-	// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Completes an authentication attempt and mints a `handoff_token`.
 	//
@@ -537,12 +534,12 @@ type Invoker interface {
 	// A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 	// that `zitadel deploy` publishes.
 	//
+	// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/auth_attempts/{attempt_id}/handoff
 	CreatePlatformAuthAttemptHandoff(ctx context.Context, params CreatePlatformAuthAttemptHandoffParams) (CreatePlatformAuthAttemptHandoffRes, error)
 	// CreatePlatformDeployment invokes createPlatformDeployment operation.
-	//
-	// The platform's own `createDeployment`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
 	//
@@ -590,12 +587,12 @@ type Invoker interface {
 	//    build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 	//    returns the same revoked release.
 	//
+	// The platform's own `createDeployment`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/deployments
 	CreatePlatformDeployment(ctx context.Context, request *CreateDeploymentRequest) (CreatePlatformDeploymentRes, error)
 	// CreatePlatformFlow invokes createPlatformFlow operation.
-	//
-	// The platform's own `createFlow`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
 	// first step.
@@ -645,12 +642,12 @@ type Invoker interface {
 	// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 	// `auth_request_id`.
 	//
+	// The platform's own `createFlow`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/flows
 	CreatePlatformFlow(ctx context.Context, request *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
 	// CreatePlatformRelease invokes createPlatformRelease operation.
-	//
-	// The platform's own `createRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
 	// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
@@ -687,12 +684,12 @@ type Invoker interface {
 	// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
 	// (`POST /deployments`) to make the release live.
 	//
+	// The platform's own `createRelease`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/releases
 	CreatePlatformRelease(ctx context.Context, request *CreateReleaseRequest) (CreatePlatformReleaseRes, error)
 	// CreatePlatformSession invokes createPlatformSession operation.
-	//
-	// The platform's own `createSession`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Creates an anonymous session with no user and no factors (`state: building`).
 	//
@@ -719,24 +716,24 @@ type Invoker interface {
 	// Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 	// lifetime when a completing authentication attempt writes the first authentication factor.
 	//
+	// The platform's own `createSession`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/sessions
 	CreatePlatformSession(ctx context.Context, request *CreateSessionRequest) (CreatePlatformSessionRes, error)
 	// CreatePlatformTeam invokes createPlatformTeam operation.
-	//
-	// The platform's own `createTeam`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Creates a team in the project, with a name no other team in the project has.
 	//
 	// A team groups users inside a project and can represent a customer. A taken name is refused with
 	// `409 team.already_exists`: choose another name. The new team has no members yet.
 	//
+	// The platform's own `createTeam`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/teams
 	CreatePlatformTeam(ctx context.Context, request *CreateTeamRequest) (CreatePlatformTeamRes, error)
 	// CreatePlatformTeamMembership invokes createPlatformTeamMembership operation.
-	//
-	// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
 	//
 	// Adds an existing user of the team's project to the team as an active member.
 	//
@@ -760,15 +757,15 @@ type Invoker interface {
 	// request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
 	// project is that project's to manage.
 	//
+	// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 	//
 	// POST /platform/teams/{team_id}/memberships
 	CreatePlatformTeamMembership(ctx context.Context, request *CreateTeamMembershipRequest, params CreatePlatformTeamMembershipParams) (CreatePlatformTeamMembershipRes, error)
 	// CreatePlatformUser invokes createPlatformUser operation.
-	//
-	// The platform's own `createUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Creates a user whose attributes satisfy the user schema named in the request.
 	//
@@ -787,12 +784,12 @@ type Invoker interface {
 	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
 	// `operators_only`.
 	//
+	// The platform's own `createUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/users
 	CreatePlatformUser(ctx context.Context, request *CreateUserRequest, params CreatePlatformUserParams) (CreatePlatformUserRes, error)
 	// CreatePlatformUserPasskeyRegistration invokes createPlatformUserPasskeyRegistration operation.
-	//
-	// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
-	// whose users are the people who sign in to the console and manage projects.
 	//
 	// Starts a WebAuthn registration ceremony for the user and returns the creation options for
 	// `navigator.credentials.create()`. A passkey is registered in two steps: this one returns options for
@@ -811,6 +808,9 @@ type Invoker interface {
 	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 	// admins may, under the same check. A user of any other project is that project's to manage, whatever
 	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
+	// whose users are the people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1044,9 +1044,6 @@ type Invoker interface {
 	CreateUserPasskeyRegistration(ctx context.Context, request *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error)
 	// DeactivatePlatformTeam invokes deactivatePlatformTeam operation.
 	//
-	// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Deactivates a team and removes its memberships.
 	//
 	// The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
@@ -1067,6 +1064,9 @@ type Invoker interface {
 	// deployment's platform project, the caller must hold, on every project the team holds a role
 	// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 	// `details.details.reason` `target_holds_more`.
+	//
+	// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1101,9 +1101,6 @@ type Invoker interface {
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
 	// DeletePlatformTeamMembership invokes deletePlatformTeamMembership operation.
 	//
-	// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
-	//
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 	//
 	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
@@ -1124,14 +1121,14 @@ type Invoker interface {
 	// an operator removes a member (reason `owning_team_members_only`), both answering
 	// `403 team.permission_denied`.
 	//
+	// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /platform/teams/{team_id}/memberships/{user_id}
 	DeletePlatformTeamMembership(ctx context.Context, params DeletePlatformTeamMembershipParams) (DeletePlatformTeamMembershipRes, error)
 	// DeletePlatformUser invokes deletePlatformUser operation.
-	//
-	// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
 	// hold, on any project.
@@ -1151,14 +1148,14 @@ type Invoker interface {
 	// admins may, under the same check. A user of any other project is that project's to manage, whatever
 	// it holds elsewhere, and a user's own account is theirs.
 	//
+	// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /platform/users/{user_id}
 	DeletePlatformUser(ctx context.Context, params DeletePlatformUserParams) (DeletePlatformUserRes, error)
 	// DeletePlatformVariable invokes deletePlatformVariable operation.
-	//
-	// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
 	// keep the values they froze. Each kind removed records a `variable.removed` event.
@@ -1167,6 +1164,9 @@ type Invoker interface {
 	// `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
 	// request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
 	// (`PATCH /variables`).
+	//
+	// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// DELETE /platform/variables/{variable_name}
 	DeletePlatformVariable(ctx context.Context, params DeletePlatformVariableParams) (DeletePlatformVariableRes, error)
@@ -1247,9 +1247,6 @@ type Invoker interface {
 	DeleteVariable(ctx context.Context, params DeleteVariableParams) (DeleteVariableRes, error)
 	// EvaluatePlatformPolicy invokes evaluatePlatformPolicy operation.
 	//
-	// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Evaluates a policy config against one request, without side effects, and answers the decision the
 	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 	// setting a password.
@@ -1273,6 +1270,9 @@ type Invoker interface {
 	// example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
 	//
 	// The caller needs read access to the project in `project_id`.
+	//
+	// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/policies/evaluate
 	EvaluatePlatformPolicy(ctx context.Context, request EvaluatePolicyRequest) (EvaluatePlatformPolicyRes, error)
@@ -1338,9 +1338,6 @@ type Invoker interface {
 	ExchangeHandoff(ctx context.Context, request *ExchangeRequest, params ExchangeHandoffParams) (ExchangeHandoffRes, error)
 	// ExchangePlatformHandoff invokes exchangePlatformHandoff operation.
 	//
-	// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Exchanges a handoff token for a session and a `session_token`.
 	//
 	// A handoff token is the short-lived, single-use credential that `createAuthAttemptHandoff`
@@ -1368,6 +1365,9 @@ type Invoker interface {
 	// release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
 	// `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 	// run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+	//
+	// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
 	//
 	// POST /platform/sessions/exchange
 	ExchangePlatformHandoff(ctx context.Context, request *ExchangeRequest, params ExchangePlatformHandoffParams) (ExchangePlatformHandoffRes, error)
@@ -1531,9 +1531,6 @@ type Invoker interface {
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMyPlatformPasswordState invokes getMyPlatformPasswordState operation.
 	//
-	// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
-	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 	// none. The password and its hash are never returned.
 	//
@@ -1542,12 +1539,12 @@ type Invoker interface {
 	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/password
 	GetMyPlatformPasswordState(ctx context.Context) (GetMyPlatformPasswordStateRes, error)
 	// GetMyPlatformSession invokes getMyPlatformSession operation.
-	//
-	// The platform's own `getMySession`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns the current state of the caller's session, including its factors and all currently satisfied
 	// assurance levels.
@@ -1559,12 +1556,12 @@ type Invoker interface {
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
 	//
+	// The platform's own `getMySession`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/sessions/me
 	GetMyPlatformSession(ctx context.Context) (GetMyPlatformSessionRes, error)
 	// GetMyPlatformSessionCsrfToken invokes getMyPlatformSessionCsrfToken operation.
-	//
-	// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
 	//
 	// Returns the session-bound token that protects against cross-site request forgery (CSRF). Browser
 	// code sends it in the `X-Zitadel-CSRF` header on the state-changing requests that the session cookie
@@ -1574,12 +1571,12 @@ type Invoker interface {
 	//
 	// With `project_id`, the token is returned only when the session belongs to that project.
 	//
+	// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// GET /platform/sessions/me/csrf
 	GetMyPlatformSessionCsrfToken(ctx context.Context) (GetMyPlatformSessionCsrfTokenRes, error)
 	// GetMyPlatformUser invokes getMyPlatformUser operation.
-	//
-	// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns the user signed in to the session that authenticates the request.
 	//
@@ -1591,12 +1588,12 @@ type Invoker interface {
 	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me
 	GetMyPlatformUser(ctx context.Context) (GetMyPlatformUserRes, error)
 	// GetMyPlatformUserSchema invokes getMyPlatformUserSchema operation.
-	//
-	// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Returns the schema that validates the signed-in user's own record.
 	//
@@ -1604,6 +1601,9 @@ type Invoker interface {
 	//
 	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
+	//
+	// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
 	//
 	// GET /platform/users/me/schema
 	GetMyPlatformUserSchema(ctx context.Context) (GetMyPlatformUserSchemaRes, error)
@@ -1671,20 +1671,17 @@ type Invoker interface {
 	GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error)
 	// GetPlatform invokes getPlatform operation.
 	//
-	// The platform's own `getProject`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns a project's current state: its name, origins, password hashing method and owning team.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 	// the project.
 	//
+	// The platform's own `getProject`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform
 	GetPlatform(ctx context.Context) (GetPlatformRes, error)
 	// GetPlatformApplication invokes getPlatformApplication operation.
-	//
-	// The platform's own `getApplication`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns an application that authenticates its users via Zitadel, by ID at its newest revision, with
 	// each client's `client_id` in `definition`. It never returns a client secret: `publishApplication`
@@ -1692,12 +1689,12 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `getApplication`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/applications/{application_id}
 	GetPlatformApplication(ctx context.Context, params GetPlatformApplicationParams) (GetPlatformApplicationRes, error)
 	// GetPlatformApplicationRevision invokes getPlatformApplicationRevision operation.
-	//
-	// The platform's own `getApplicationRevision`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one revision of an application that authenticates its users via Zitadel, by its
 	// `revision_id`, the value a release pins. A declared application is served at the revision its
@@ -1706,12 +1703,12 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `getApplicationRevision`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/applications/revisions/{revision_id}
 	GetPlatformApplicationRevision(ctx context.Context, params GetPlatformApplicationRevisionParams) (GetPlatformApplicationRevisionRes, error)
 	// GetPlatformAuthAttempt invokes getPlatformAuthAttempt operation.
-	//
-	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns the current state of an authentication attempt, one sign-in round.
 	//
@@ -1721,34 +1718,34 @@ type Invoker interface {
 	// Use it to poll during long-running factor verifications, for example waiting for a federated
 	// identity provider (IdP) callback or a device flow.
 	//
+	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/auth_attempts/{attempt_id}
 	GetPlatformAuthAttempt(ctx context.Context, params GetPlatformAuthAttemptParams) (GetPlatformAuthAttemptRes, error)
 	// GetPlatformBranding invokes getPlatformBranding operation.
 	//
-	// The platform's own `getBranding`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns one branding revision, including its stored configuration. Pass the `id` that
 	// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+	//
+	// The platform's own `getBranding`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/branding/{branding_id}
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
 	// GetPlatformDelegation invokes getPlatformDelegation operation.
-	//
-	// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns a delegation, revoked, expired or not.
 	//
 	// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
 	// `delegation.read` scope and the admin role on the project.
 	//
+	// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/delegations/{delegation_id}
 	GetPlatformDelegation(ctx context.Context, params GetPlatformDelegationParams) (GetPlatformDelegationRes, error)
 	// GetPlatformDeployment invokes getPlatformDeployment operation.
-	//
-	// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one deployment: the release it made live, the origins it made it live on, and whether they
 	// still serve it.
@@ -1760,12 +1757,12 @@ type Invoker interface {
 	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 	// deployments in projects the caller cannot read.
 	//
+	// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/deployments/{deployment_id}
 	GetPlatformDeployment(ctx context.Context, params GetPlatformDeploymentParams) (GetPlatformDeploymentRes, error)
 	// GetPlatformEvent invokes getPlatformEvent operation.
-	//
-	// The platform's own `getEvent`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one event of a project by its ID. Requires `events.read`.
 	//
@@ -1775,24 +1772,24 @@ type Invoker interface {
 	// A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
 	// the [claim] succeeds. The deployment's platform operators read them from the start.
 	//
+	// The platform's own `getEvent`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// [claim]: /docs/concepts/project-team-user#claim
 	//
 	// GET /platform/events/{event_id}
 	GetPlatformEvent(ctx context.Context, params GetPlatformEventParams) (GetPlatformEventRes, error)
 	// GetPlatformFlowDefinition invokes getPlatformFlowDefinition operation.
 	//
-	// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
 	// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+	//
+	// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/flow_definitions/{flow_definition_id}
 	GetPlatformFlowDefinition(ctx context.Context, params GetPlatformFlowDefinitionParams) (GetPlatformFlowDefinitionRes, error)
 	// GetPlatformFlowStep invokes getPlatformFlowStep operation.
-	//
-	// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns the current step of a flow without advancing it. Use it to render the step again after a
 	// page reload or a network error.
@@ -1813,36 +1810,36 @@ type Invoker interface {
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
 	//
+	// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/flows/{flow_id}
 	GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (GetPlatformFlowStepRes, error)
 	// GetPlatformIdp invokes getPlatformIdp operation.
-	//
-	// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-	// who use the console, the CLI and other clients of the platform.
 	//
 	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
 	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
+	// who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/idps/{idp_id}
 	GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (GetPlatformIdpRes, error)
 	// GetPlatformIdpRevision invokes getPlatformIdpRevision operation.
-	//
-	// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one revision of an identity provider, an external sign-in such as Google, by its
 	// `revision_id`, the value an authentication attempt or a release pins.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/idps/revisions/{revision_id}
 	GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error)
 	// GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
-	//
-	// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
 	// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
@@ -1851,12 +1848,12 @@ type Invoker interface {
 	// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 	// on its own: put `oauth` in the bundle that `buildRelease` takes.
 	//
+	// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/oauth_settings/{oauth_settings_id}
 	GetPlatformOAuthSettings(ctx context.Context, params GetPlatformOAuthSettingsParams) (GetPlatformOAuthSettingsRes, error)
 	// GetPlatformPolicy invokes getPlatformPolicy operation.
-	//
-	// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 	//
@@ -1866,12 +1863,12 @@ type Invoker interface {
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
 	//
+	// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/policies/{policy_id}
 	GetPlatformPolicy(ctx context.Context, params GetPlatformPolicyParams) (GetPlatformPolicyRes, error)
 	// GetPlatformPolicyRevision invokes getPlatformPolicyRevision operation.
-	//
-	// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one revision of a policy, the newest or an older one.
 	//
@@ -1881,12 +1878,12 @@ type Invoker interface {
 	// The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 	// exactly as an unknown ID does.
 	//
+	// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/policies/revisions/{revision_id}
 	GetPlatformPolicyRevision(ctx context.Context, params GetPlatformPolicyRevisionParams) (GetPlatformPolicyRevisionRes, error)
 	// GetPlatformRelease invokes getPlatformRelease operation.
-	//
-	// The platform's own `getRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one release: its digest, its metadata, whether it was revoked, and the
 	// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
@@ -1903,12 +1900,12 @@ type Invoker interface {
 	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 	// releases in projects the caller cannot read.
 	//
+	// The platform's own `getRelease`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/releases/{release_id}
 	GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (GetPlatformReleaseRes, error)
 	// GetPlatformSchema invokes getPlatformSchema operation.
-	//
-	// The platform's own `getSchema`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
 	// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
@@ -1919,12 +1916,12 @@ type Invoker interface {
 	// with `project_id`; without it, the ID is resolved in the credential's own project when it is
 	// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
 	//
+	// The platform's own `getSchema`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/schemas/{schema_id}
 	GetPlatformSchema(ctx context.Context, params GetPlatformSchemaParams) (GetPlatformSchemaRes, error)
 	// GetPlatformSession invokes getPlatformSession operation.
-	//
-	// The platform's own `getSession`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns the current state of a session, including its factors and all currently satisfied assurance
 	// levels.
@@ -1937,44 +1934,44 @@ type Invoker interface {
 	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
 	// viewer or an editor of the project is refused.
 	//
+	// The platform's own `getSession`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/sessions/{session_id}
 	GetPlatformSession(ctx context.Context, params GetPlatformSessionParams) (GetPlatformSessionRes, error)
 	// GetPlatformTeam invokes getPlatformTeam operation.
-	//
-	// The platform's own `getTeam`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns a team, a group of users inside a project, by ID.
 	//
 	// A deactivated team is still returned, with status `deactivated`.
 	//
+	// The platform's own `getTeam`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/teams/{team_id}
 	GetPlatformTeam(ctx context.Context, params GetPlatformTeamParams) (GetPlatformTeamRes, error)
 	// GetPlatformUser invokes getPlatformUser operation.
-	//
-	// The platform's own `getUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns a user by ID, with the attributes its schema defines.
 	//
 	// With `team_id`, the user is returned only while they are an active member of that team.
 	//
+	// The platform's own `getUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/{user_id}
 	GetPlatformUser(ctx context.Context, params GetPlatformUserParams) (GetPlatformUserRes, error)
 	// GetPlatformUserPasswordState invokes getPlatformUserPasswordState operation.
 	//
-	// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
-	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	//
+	// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
 	//
 	// GET /platform/users/{user_id}/password
 	GetPlatformUserPasswordState(ctx context.Context, params GetPlatformUserPasswordStateParams) (GetPlatformUserPasswordStateRes, error)
 	// GetPlatformVariable invokes getPlatformVariable operation.
-	//
-	// The platform's own `getVariable`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one variable by name, with its value for each kind. A variable holds a value per kind:
 	// `primary` for primary origins and `preview` for preview URLs.
@@ -1982,6 +1979,9 @@ type Invoker interface {
 	// Pass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists it. A
 	// name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
 	// (`PATCH /variables`). A secret reads back as `{"secret": true}`.
+	//
+	// The platform's own `getVariable`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/variables/{variable_name}
 	GetPlatformVariable(ctx context.Context, params GetPlatformVariableParams) (GetPlatformVariableRes, error)
@@ -2339,9 +2339,6 @@ type Invoker interface {
 	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyPlatformConsents invokes listMyPlatformConsents operation.
 	//
-	// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
 	// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
 	// client was offered.
@@ -2355,12 +2352,12 @@ type Invoker interface {
 	// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/consents
 	ListMyPlatformConsents(ctx context.Context, params ListMyPlatformConsentsParams) (ListMyPlatformConsentsRes, error)
 	// ListMyPlatformIdentityLinks invokes listMyPlatformIdentityLinks operation.
-	//
-	// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
 	//
 	// Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
 	// provider's subject and claims, the data it asserts about the account, are never returned.
@@ -2370,12 +2367,12 @@ type Invoker interface {
 	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/identity_links
 	ListMyPlatformIdentityLinks(ctx context.Context, params ListMyPlatformIdentityLinksParams) (ListMyPlatformIdentityLinksRes, error)
 	// ListMyPlatformPasskeys invokes listMyPlatformPasskeys operation.
-	//
-	// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Lists the signed-in user's own passkeys, newest first, paginated with a cursor. A passkey is a
 	// WebAuthn credential that signs a user in without a password. Each passkey carries its ID, its name
@@ -2386,12 +2383,12 @@ type Invoker interface {
 	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/passkeys
 	ListMyPlatformPasskeys(ctx context.Context, params ListMyPlatformPasskeysParams) (ListMyPlatformPasskeysRes, error)
 	// ListMyPlatformSessions invokes listMyPlatformSessions operation.
-	//
-	// The platform's own `listMySessions`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
 	// the IP address and user agent it began with.
@@ -2406,12 +2403,12 @@ type Invoker interface {
 	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
 	// secret is no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `listMySessions`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/sessions
 	ListMyPlatformSessions(ctx context.Context, params ListMyPlatformSessionsParams) (ListMyPlatformSessionsRes, error)
 	// ListMyPlatformTeams invokes listMyPlatformTeams operation.
-	//
-	// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Lists the teams the signed-in user belongs to, ordered by team name.
 	//
@@ -2419,6 +2416,9 @@ type Invoker interface {
 	//
 	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
+	//
+	// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
 	//
 	// GET /platform/users/me/teams
 	ListMyPlatformTeams(ctx context.Context, params ListMyPlatformTeamsParams) (ListMyPlatformTeamsRes, error)
@@ -2479,9 +2479,6 @@ type Invoker interface {
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
 	// ListPlatformBranding invokes listPlatformBranding operation.
 	//
-	// The platform's own `listBranding`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
 	// first page is the newest revision.
 	//
@@ -2491,12 +2488,12 @@ type Invoker interface {
 	// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
 	// that a release pins for `kind: branding`.
 	//
+	// The platform's own `listBranding`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/branding
 	ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (ListPlatformBrandingRes, error)
 	// ListPlatformDeploymentVariables invokes listPlatformDeploymentVariables operation.
-	//
-	// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
 	// variables do not affect them. A secret reads back as `{"secret": true}`.
@@ -2504,12 +2501,12 @@ type Invoker interface {
 	// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
 	// (`GET /deployments`) returns.
 	//
+	// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/deployments/{deployment_id}/variables
 	ListPlatformDeploymentVariables(ctx context.Context, params ListPlatformDeploymentVariablesParams) (ListPlatformDeploymentVariablesRes, error)
 	// ListPlatformDeployments invokes listPlatformDeployments operation.
-	//
-	// The platform's own `listDeployments`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
 	// served now.
@@ -2534,12 +2531,12 @@ type Invoker interface {
 	// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 	// does not change the ordering or the page tokens.
 	//
+	// The platform's own `listDeployments`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/deployments
 	ListPlatformDeployments(ctx context.Context, params ListPlatformDeploymentsParams) (ListPlatformDeploymentsRes, error)
 	// ListPlatformEvents invokes listPlatformEvents operation.
-	//
-	// The platform's own `listEvents`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
 	// `events.read`.
@@ -2566,14 +2563,14 @@ type Invoker interface {
 	// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
 	// response has none.
 	//
+	// The platform's own `listEvents`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// [claim]: /docs/concepts/project-team-user#claim
 	//
 	// GET /platform/events
 	ListPlatformEvents(ctx context.Context, params ListPlatformEventsParams) (ListPlatformEventsRes, error)
 	// ListPlatformFlowDefinitions invokes listPlatformFlowDefinitions operation.
-	//
-	// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's flow definitions with their configurations, newest by creation time first. A
 	// flow definition sets which step of a sign-in renders when, and which fields each step collects.
@@ -2582,24 +2579,24 @@ type Invoker interface {
 	// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
 	// flow.
 	//
+	// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/flow_definitions
 	ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (ListPlatformFlowDefinitionsRes, error)
 	// ListPlatformIdpRevisions invokes listPlatformIdpRevisions operation.
-	//
-	// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
 	// paginated with a cursor. The order is fixed, so there is no `sorting`.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/idps/{idp_id}/revisions
 	ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error)
 	// ListPlatformPolicies invokes listPlatformPolicies operation.
-	//
-	// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
 	//
@@ -2609,12 +2606,12 @@ type Invoker interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/policies
 	ListPlatformPolicies(ctx context.Context, params ListPlatformPoliciesParams) (ListPlatformPoliciesRes, error)
 	// ListPlatformPolicyRevisions invokes listPlatformPolicyRevisions operation.
-	//
-	// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists every revision of one policy, newest first, one page at a time. The order is fixed, so there
 	// is no `sorting`.
@@ -2625,24 +2622,24 @@ type Invoker interface {
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
 	//
+	// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/policies/{policy_id}/revisions
 	ListPlatformPolicyRevisions(ctx context.Context, params ListPlatformPolicyRevisionsParams) (ListPlatformPolicyRevisionsRes, error)
 	// ListPlatformPreviews invokes listPlatformPreviews operation.
-	//
-	// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's live previews, newest first by `created_at`.
 	//
 	// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
 	// is not listed. What was deployed to it stays in `GET /deployments`.
 	//
+	// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/previews
 	ListPlatformPreviews(ctx context.Context, params ListPlatformPreviewsParams) (ListPlatformPreviewsRes, error)
 	// ListPlatformReleases invokes listPlatformReleases operation.
-	//
-	// The platform's own `listReleases`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
 	//
@@ -2657,46 +2654,46 @@ type Invoker interface {
 	// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 	// only, so use the matched entry's `id` there.
 	//
+	// The platform's own `listReleases`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/releases
 	ListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (ListPlatformReleasesRes, error)
 	// ListPlatformSchemas invokes listPlatformSchemas operation.
-	//
-	// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
 	// `kind`, and choose which revisions to return with `revisions`.
 	//
 	// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
+	// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/schemas
 	ListPlatformSchemas(ctx context.Context, params ListPlatformSchemasParams) (ListPlatformSchemasRes, error)
 	// ListPlatformUserIdentityLinks invokes listPlatformUserIdentityLinks operation.
 	//
-	// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
-	//
 	// Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 	// subject and claims, the data it asserts about the account, are never returned.
+	//
+	// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
 	//
 	// GET /platform/users/{user_id}/identity_links
 	ListPlatformUserIdentityLinks(ctx context.Context, params ListPlatformUserIdentityLinksParams) (ListPlatformUserIdentityLinksRes, error)
 	// ListPlatformUserPasskeys invokes listPlatformUserPasskeys operation.
-	//
-	// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Lists the passkeys registered for a user, newest first, paginated with a cursor. A passkey is a
 	// WebAuthn credential that signs a user in without a password.
 	//
 	// Each passkey carries its ID, its name and when it was registered, never the credential itself.
 	//
+	// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/{user_id}/passkeys
 	ListPlatformUserPasskeys(ctx context.Context, params ListPlatformUserPasskeysParams) (ListPlatformUserPasskeysRes, error)
 	// ListPlatformUserTeams invokes listPlatformUserTeams operation.
-	//
-	// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Lists the teams a user belongs to, ordered by team name. Each entry carries the team's name, so a
 	// client renders a page without resolving IDs one by one.
@@ -2705,18 +2702,21 @@ type Invoker interface {
 	// lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 	// the user was removed from are not returned.
 	//
+	// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/{user_id}/teams
 	ListPlatformUserTeams(ctx context.Context, params ListPlatformUserTeamsParams) (ListPlatformUserTeamsRes, error)
 	// ListPlatformVariables invokes listPlatformVariables operation.
-	//
-	// The platform's own `listVariables`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns the project's variables, keyed by name, each with its value for each kind: `primary` for
 	// primary origins and `preview` for preview URLs. With `kind`, only that kind's values are returned.
 	//
 	// Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 	// without disclosing it.
+	//
+	// The platform's own `listVariables`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/variables
 	ListPlatformVariables(ctx context.Context, params ListPlatformVariablesParams) (ListPlatformVariablesRes, error)
@@ -2984,9 +2984,6 @@ type Invoker interface {
 	PublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
 	// PublishPlatformApplication invokes publishPlatformApplication operation.
 	//
-	// The platform's own `publishApplication`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Creates or revises a registered application that authenticates its users via Zitadel. If the slug
 	// does not already exist in the project, a new application is created. If one with that slug already
 	// exists, a revision is created.
@@ -3016,12 +3013,12 @@ type Invoker interface {
 	// If the document is refused, no change is stored and an existing application keeps its current
 	// revision.
 	//
+	// The platform's own `publishApplication`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/applications
 	PublishPlatformApplication(ctx context.Context, request *CreateApplicationRequest, params PublishPlatformApplicationParams) (PublishPlatformApplicationRes, error)
 	// PublishPlatformBranding invokes publishPlatformBranding operation.
-	//
-	// The platform's own `publishBranding`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Publishes a new immutable branding revision for the project, and records a `branding.created` event.
 	// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
@@ -3033,12 +3030,12 @@ type Invoker interface {
 	// `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 	// runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
 	//
+	// The platform's own `publishBranding`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/branding
 	PublishPlatformBranding(ctx context.Context, request *Branding) (PublishPlatformBrandingRes, error)
 	// PublishPlatformFlowDefinition invokes publishPlatformFlowDefinition operation.
-	//
-	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
 	// records a `flowdef.created` event.
@@ -3054,14 +3051,14 @@ type Invoker interface {
 	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
 	// newest by creation time first.
 	//
+	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// [flow definition]: /docs/concepts/flows-and-schemas
 	//
 	// POST /platform/flow_definitions
 	PublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error)
 	// PublishPlatformIdp invokes publishPlatformIdp operation.
-	//
-	// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
 	// document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3103,12 +3100,12 @@ type Invoker interface {
 	//
 	// A refused document stores nothing, and on a revise the current revision stays unchanged.
 	//
+	// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/idps
 	PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (PublishPlatformIdpRes, error)
 	// PublishPlatformPolicy invokes publishPlatformPolicy operation.
-	//
-	// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
 	// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
@@ -3130,12 +3127,12 @@ type Invoker interface {
 	//
 	// A setting left out is off, and `{}` switches every rule off; there are no defaults.
 	//
+	// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/policies
 	PublishPlatformPolicy(ctx context.Context, request PublishPolicyRequest) (PublishPlatformPolicyRes, error)
 	// PublishPlatformSchema invokes publishPlatformSchema operation.
-	//
-	// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Publishes a user schema, the JSON Schema that says which attributes a user has and which attribute
 	// identifies the user.
@@ -3149,6 +3146,9 @@ type Invoker interface {
 	// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
 	// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 	// project is refused; pick another or omit it.
+	//
+	// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/schemas
 	PublishPlatformSchema(ctx context.Context, request PublishPlatformSchemaReq, params PublishPlatformSchemaParams) (PublishPlatformSchemaRes, error)
@@ -3232,9 +3232,6 @@ type Invoker interface {
 	QueryIdps(ctx context.Context, request *QueryIdpsRequest, params QueryIdpsParams) (QueryIdpsRes, error)
 	// QueryPlatformApplications invokes queryPlatformApplications operation.
 	//
-	// The platform's own `queryApplications`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns the applications of a project, paginated with a cursor. Each application appears once, at
 	// its newest revision, with each client's `client_id` in `definition`.
 	//
@@ -3247,12 +3244,12 @@ type Invoker interface {
 	// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 	// reference from its file, which names the variable holding the secret.
 	//
+	// The platform's own `queryApplications`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/applications/query
 	QueryPlatformApplications(ctx context.Context, request *QueryApplicationsRequest) (QueryPlatformApplicationsRes, error)
 	// QueryPlatformDelegations invokes queryPlatformDelegations operation.
-	//
-	// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns a page of a project's delegations: which client acts for which user, on an identity
 	// assertion of an issuer the project trusts.
@@ -3264,22 +3261,22 @@ type Invoker interface {
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
+	// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/delegations/query
 	QueryPlatformDelegations(ctx context.Context, request *QueryDelegationsRequest) (QueryPlatformDelegationsRes, error)
 	// QueryPlatformIdps invokes queryPlatformIdps operation.
 	//
-	// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 	// cursor. Each identity provider appears once, with its newest revision.
+	//
+	// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/idps/query
 	QueryPlatformIdps(ctx context.Context, request *QueryIdpsRequest) (QueryPlatformIdpsRes, error)
 	// QueryPlatformSessions invokes queryPlatformSessions operation.
-	//
-	// The platform's own `querySessions`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns a page of a project's sessions.
 	//
@@ -3287,24 +3284,24 @@ type Invoker interface {
 	// `session.read` scope and the admin role on the project: each session records the IP and user agent
 	// its user signed in from, so a viewer or an editor is refused.
 	//
+	// The platform's own `querySessions`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/sessions/query
 	QueryPlatformSessions(ctx context.Context, request *QuerySessionsRequest) (QueryPlatformSessionsRes, error)
 	// QueryPlatformTeams invokes queryPlatformTeams operation.
-	//
-	// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns a page of a project's teams.
 	//
 	// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
 	// project to list; without it, the credential's own project is listed.
 	//
+	// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/teams/query
 	QueryPlatformTeams(ctx context.Context, request *QueryTeamsRequest) (QueryPlatformTeamsRes, error)
 	// QueryPlatformUsers invokes queryPlatformUsers operation.
-	//
-	// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns the users of a project, paginated with a cursor.
 	//
@@ -3317,6 +3314,9 @@ type Invoker interface {
 	// `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 	// carries no scopes: it may do both when it may read the whole project, and gets
 	// `403 user.permission_denied` otherwise.
+	//
+	// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
 	//
 	// POST /platform/users/query
 	QueryPlatformUsers(ctx context.Context, request *QueryUsersRequest) (QueryPlatformUsersRes, error)
@@ -3401,9 +3401,6 @@ type Invoker interface {
 	RejectInvitation(ctx context.Context, request *InvitationTokenRequest) (RejectInvitationRes, error)
 	// RemovePlatformOrigin invokes removePlatformOrigin operation.
 	//
-	// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
 	// Removes one origin pattern from the project's origins.
 	//
 	// Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
@@ -3412,12 +3409,12 @@ type Invoker interface {
 	//
 	// The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 	//
+	// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/origins/remove
 	RemovePlatformOrigin(ctx context.Context, request *RemovePlatformOriginReq) (RemovePlatformOriginRes, error)
 	// RemovePlatformPreview invokes removePlatformPreview operation.
-	//
-	// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Ends a preview before it expires: the URL stops being served at once.
 	//
@@ -3427,6 +3424,9 @@ type Invoker interface {
 	//
 	// The URL travels in the body rather than the path because an origin contains `/`. Take it from
 	// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
+	//
+	// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/previews/remove
 	RemovePlatformPreview(ctx context.Context, request *RemovePreviewRequest) (RemovePlatformPreviewRes, error)
@@ -3516,9 +3516,6 @@ type Invoker interface {
 	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMyPlatformConsent invokes revokeMyPlatformConsent operation.
 	//
-	// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 	//
@@ -3532,12 +3529,12 @@ type Invoker interface {
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 	// consent: a token issued to a client does not, as it does not end a session either.
 	//
+	// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// DELETE /platform/users/me/consents/{consent_id}
 	RevokeMyPlatformConsent(ctx context.Context, params RevokeMyPlatformConsentParams) (RevokeMyPlatformConsentRes, error)
 	// RevokeMyPlatformConsents invokes revokeMyPlatformConsents operation.
-	//
-	// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
 	// token any client holds for the user, including the project's own clients that never asked for
@@ -3553,12 +3550,12 @@ type Invoker interface {
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 	// a token issued to a client does not.
 	//
+	// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// DELETE /platform/users/me/consents
 	RevokeMyPlatformConsents(ctx context.Context) (RevokeMyPlatformConsentsRes, error)
 	// RevokeMyPlatformSession invokes revokeMyPlatformSession operation.
-	//
-	// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Revokes the caller's own session by deleting it, which signs the user out.
 	//
@@ -3569,6 +3566,9 @@ type Invoker interface {
 	//
 	// With `project_id`, only a session of that project is revoked. A session of another project is left
 	// alone, and so is its cookie.
+	//
+	// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
 	//
 	// DELETE /platform/sessions/me
 	RevokeMyPlatformSession(ctx context.Context) (RevokeMyPlatformSessionRes, error)
@@ -3588,9 +3588,6 @@ type Invoker interface {
 	RevokeMySession(ctx context.Context, params RevokeMySessionParams) (RevokeMySessionRes, error)
 	// RevokePlatformDelegation invokes revokePlatformDelegation operation.
 	//
-	// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
 	// token issued under one is refused from its next call after the revoke. It writes
 	// `authz.delegation.revoked` with `reason` `admin_revoked`.
@@ -3599,12 +3596,12 @@ type Invoker interface {
 	// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
 	// `delegation.delete` scope and the admin role on the project.
 	//
+	// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/delegations/{delegation_id}/revoke
 	RevokePlatformDelegation(ctx context.Context, params RevokePlatformDelegationParams) (RevokePlatformDelegationRes, error)
 	// RevokePlatformRelease invokes revokePlatformRelease operation.
-	//
-	// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
 	// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
@@ -3627,12 +3624,12 @@ type Invoker interface {
 	// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 	// another project answers not found exactly as an unknown ID does.
 	//
+	// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/releases/{release_id}/revoke
 	RevokePlatformRelease(ctx context.Context, params RevokePlatformReleaseParams) (RevokePlatformReleaseRes, error)
 	// RevokePlatformSession invokes revokePlatformSession operation.
-	//
-	// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
@@ -3644,12 +3641,12 @@ type Invoker interface {
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
+	// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// DELETE /platform/sessions/{session_id}
 	RevokePlatformSession(ctx context.Context, params RevokePlatformSessionParams) (RevokePlatformSessionRes, error)
 	// RevokePlatformUserConsents invokes revokePlatformUserConsents operation.
-	//
-	// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
 	//
 	// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
 	// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
@@ -3672,6 +3669,9 @@ type Invoker interface {
 	// user is one, or answers `403 user.permission_denied` with `details.details.reason`
 	// `target_holds_more`. On the reserved platform project only an operator may call it for another user
 	// (reason `operators_only`).
+	//
+	// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -3784,9 +3784,6 @@ type Invoker interface {
 	RollbackDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
 	// RollbackPlatformDeployment invokes rollbackPlatformDeployment operation.
 	//
-	// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
 	// same variable values. A listed primary origin that deployment left out serves nothing until the next
 	// deployment to `primary`, and one it named serves its release again, even when the live deployment
@@ -3820,6 +3817,9 @@ type Invoker interface {
 	//    `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
 	//  - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 	//    a deployment of a release that is not revoked.
+	//
+	// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/deployments/{deployment_id}/rollback
 	RollbackPlatformDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (RollbackPlatformDeploymentRes, error)
@@ -3855,9 +3855,6 @@ type Invoker interface {
 	RotateApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error)
 	// RotatePlatformApplicationClientSecret invokes rotatePlatformApplicationClientSecret operation.
 	//
-	// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
-	// which signs in the people who use the console, the CLI and other clients of the platform.
-	//
 	// Replaces the secret of one confidential client of an application and returns the new secret once.
 	// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
 	// `getApplication` (`GET /applications/{application_id}`) returns it.
@@ -3883,6 +3880,9 @@ type Invoker interface {
 	// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
 	// client holds no secret and is refused with `app.invalid`. The application is looked up in the
 	// project in `project_id`.
+	//
+	// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
+	// which signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/applications/{application_id}/client_secret/rotate
 	RotatePlatformApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotatePlatformApplicationClientSecretParams) (RotatePlatformApplicationClientSecretRes, error)
@@ -3936,9 +3936,6 @@ type Invoker interface {
 	Search(ctx context.Context, request *SearchRequest, params SearchParams) (SearchRes, error)
 	// SetPlatformUserPassword invokes setPlatformUserPassword operation.
 	//
-	// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Sets a user's password, hashed with the project's current password hashing policy.
 	//
 	// The new password replaces the current one, and setting it emits `auth.factor.password.set`. A
@@ -3979,14 +3976,14 @@ type Invoker interface {
 	// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 	// scope, which no other operation takes.
 	//
+	// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PUT /platform/users/{user_id}/password
 	SetPlatformUserPassword(ctx context.Context, request *SetUserPasswordRequest, params SetPlatformUserPasswordParams) (SetPlatformUserPasswordRes, error)
 	// SetPlatformVariables invokes setPlatformVariables operation.
-	//
-	// The platform's own `setVariables`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
 	// in the body are untouched. Existing deployments keep the values they froze.
@@ -4006,6 +4003,9 @@ type Invoker interface {
 	//
 	// Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 	// The value never appears in either.
+	//
+	// The platform's own `setVariables`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// PATCH /platform/variables
 	SetPlatformVariables(ctx context.Context, request UpdateVariablesRequest, params SetPlatformVariablesParams) (SetPlatformVariablesRes, error)
@@ -4143,9 +4143,6 @@ type Invoker interface {
 	SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
 	// SubmitPlatformFlowStep invokes submitPlatformFlowStep operation.
 	//
-	// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Submits the user's input for the current step of a flow. The server validates it, processes it (for
 	// example, verifies a credential), advances the flow through any invisible steps, and returns the next
 	// visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
@@ -4205,12 +4202,12 @@ type Invoker interface {
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
 	//
+	// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/flows/{flow_id}/submit
 	SubmitPlatformFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error)
 	// UpdateMyPlatformUser invokes updateMyPlatformUser operation.
-	//
-	// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
 	// the user's schema before commit. Concurrent writes are last-write-wins.
@@ -4219,6 +4216,9 @@ type Invoker interface {
 	//
 	// A token issued for the person, or one of their personal access tokens, updates them as their session
 	// does, with the `user.write` scope.
+	//
+	// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
 	//
 	// PATCH /platform/users/me
 	UpdateMyPlatformUser(ctx context.Context, request *PatchMyUserRequest) (UpdateMyPlatformUserRes, error)
@@ -4236,9 +4236,6 @@ type Invoker interface {
 	UpdateMyUser(ctx context.Context, request *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
 	// UpdatePlatform invokes updatePlatform operation.
 	//
-	// The platform's own `updateProject`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Updates a project's name or password hashing method.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
@@ -4248,24 +4245,24 @@ type Invoker interface {
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
 	//
+	// The platform's own `updateProject`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// PATCH /platform
 	UpdatePlatform(ctx context.Context, request *PatchProjectRequest) (UpdatePlatformRes, error)
 	// UpdatePlatformTeam invokes updatePlatformTeam operation.
-	//
-	// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Renames an active team.
 	//
 	// Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 	// within the project, and a taken name answers `409`: choose another name.
 	//
+	// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// PATCH /platform/teams/{team_id}
 	UpdatePlatformTeam(ctx context.Context, request *UpdateTeamRequest, params UpdatePlatformTeamParams) (UpdatePlatformTeamRes, error)
 	// UpdatePlatformUser invokes updatePlatformUser operation.
-	//
-	// The platform's own `updateUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Partially updates a user's schema-defined attributes, and optionally moves the user to another
 	// registered schema. The merged result is validated against the schema before commit. Concurrent
@@ -4292,6 +4289,9 @@ type Invoker interface {
 	// more. On the reserved platform project only an operator changes another user's identifier (reason
 	// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
 	// dry run answers the same.
+	//
+	// The platform's own `updateUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -4373,9 +4373,6 @@ type Invoker interface {
 	VerifyAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (VerifyAuthAttemptChallengeRes, error)
 	// VerifyPlatformAuthAttemptChallenge invokes verifyPlatformAuthAttemptChallenge operation.
 	//
-	// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
-	//
 	// Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.
 	//
 	// The proof format depends on the challenge method. For example:
@@ -4391,6 +4388,9 @@ type Invoker interface {
 	//
 	// A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 	// retry limit: you can retry until the attempt expires.
+	//
+	// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyPlatformAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error)
@@ -4586,9 +4586,6 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 
 // AddPlatformOrigin invokes addPlatformOrigin operation.
 //
-// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
 //
 // An origin pattern says which web origins the project accepts. A `primary` pattern must be an exact
@@ -4603,6 +4600,9 @@ func (c *Client) sendAcceptInvitation(ctx context.Context, request *InvitationTo
 // stored origin. If the pattern exists with the other kind, the request is refused with
 // `origin.kind_conflict`: remove it with `removeProjectOrigin`
 // (`POST /projects/{project_id}/origins/remove`), then add it again.
+//
+// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/origins
 func (c *Client) AddPlatformOrigin(ctx context.Context, request *ProjectOrigin) (AddPlatformOriginRes, error) {
@@ -4911,9 +4911,6 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 
 // BuildPlatformRelease invokes buildPlatformRelease operation.
 //
-// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
 // transaction.
 //
@@ -4948,6 +4945,9 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`).
+//
+// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/releases/build
 func (c *Client) BuildPlatformRelease(ctx context.Context, request *BuildReleaseRequest) (BuildPlatformReleaseRes, error) {
@@ -5425,9 +5425,6 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 
 // CompletePlatformUserPasskeyRegistration invokes completePlatformUserPasskeyRegistration operation.
 //
-// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
-// whose users are the people who sign in to the console and manage projects.
-//
 // Verifies the attestation against the registration ceremony and stores the new passkey for the user.
 // `registration_id` is the one that `createUserPasskeyRegistration`
 // (`POST /users/{user_id}/passkeys/registrations`) returned when it started the ceremony. The
@@ -5445,6 +5442,9 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
+// whose users are the people who sign in to the console and manage projects.
 //
 // POST /platform/users/{user_id}/passkeys/registrations/{registration_id}
 //
@@ -7209,9 +7209,6 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 
 // CreatePlatformAuthAttempt invokes createPlatformAuthAttempt operation.
 //
-// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.
 //
 // An authentication attempt collects the proofs for one sign-in and ends in a handoff token. A handoff
@@ -7240,6 +7237,9 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 // `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
+//
+// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts
 func (c *Client) CreatePlatformAuthAttempt(ctx context.Context, request *CreateAuthAttemptRequest) (CreatePlatformAuthAttemptRes, error) {
@@ -7364,15 +7364,15 @@ func (c *Client) sendCreatePlatformAuthAttempt(ctx context.Context, request *Cre
 
 // CreatePlatformAuthAttemptChallenge invokes createPlatformAuthAttemptChallenge operation.
 //
-// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Issues a challenge, a request to prove one factor, within an authentication attempt.
 //
 // A challenge names one factor method, such as password, passkey, TOTP or OTP via SMS. The response
 // carries the challenge's `challenge_id`, method, metadata and any UI hints. The client then submits
 // the proof with `verifyAuthAttemptChallenge`
 // (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
+//
+// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges
 func (c *Client) CreatePlatformAuthAttemptChallenge(ctx context.Context, request *IssueChallengeRequest, params CreatePlatformAuthAttemptChallengeParams) (CreatePlatformAuthAttemptChallengeRes, error) {
@@ -7519,9 +7519,6 @@ func (c *Client) sendCreatePlatformAuthAttemptChallenge(ctx context.Context, req
 
 // CreatePlatformAuthAttemptHandoff invokes createPlatformAuthAttemptHandoff operation.
 //
-// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Completes an authentication attempt and mints a `handoff_token`.
 //
 // A handoff token is the short-lived credential that a completed attempt hands to the session
@@ -7538,6 +7535,9 @@ func (c *Client) sendCreatePlatformAuthAttemptChallenge(ctx context.Context, req
 //
 // A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 // that `zitadel deploy` publishes.
+//
+// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts/{attempt_id}/handoff
 func (c *Client) CreatePlatformAuthAttemptHandoff(ctx context.Context, params CreatePlatformAuthAttemptHandoffParams) (CreatePlatformAuthAttemptHandoffRes, error) {
@@ -7689,9 +7689,6 @@ func (c *Client) sendCreatePlatformAuthAttemptHandoff(ctx context.Context, param
 
 // CreatePlatformDeployment invokes createPlatformDeployment operation.
 //
-// The platform's own `createDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
 //
 // A release is a snapshot of the project's configuration. A deployment makes a release live on origins
@@ -7737,6 +7734,9 @@ func (c *Client) sendCreatePlatformAuthAttemptHandoff(ctx context.Context, param
 //   - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
 //     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 //     returns the same revoked release.
+//
+// The platform's own `createDeployment`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/deployments
 func (c *Client) CreatePlatformDeployment(ctx context.Context, request *CreateDeploymentRequest) (CreatePlatformDeploymentRes, error) {
@@ -7873,9 +7873,6 @@ func (c *Client) sendCreatePlatformDeployment(ctx context.Context, request *Crea
 
 // CreatePlatformFlow invokes createPlatformFlow operation.
 //
-// The platform's own `createFlow`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
 // first step.
 //
@@ -7923,6 +7920,9 @@ func (c *Client) sendCreatePlatformDeployment(ctx context.Context, request *Crea
 // A flow for an authorization request can end as it starts: the step is terminal, with
 // `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 // `auth_request_id`.
+//
+// The platform's own `createFlow`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/flows
 func (c *Client) CreatePlatformFlow(ctx context.Context, request *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error) {
@@ -8031,9 +8031,6 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 
 // CreatePlatformRelease invokes createPlatformRelease operation.
 //
-// The platform's own `createRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
 // files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
 //
@@ -8068,6 +8065,9 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 //
 // Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`) to make the release live.
+//
+// The platform's own `createRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/releases
 func (c *Client) CreatePlatformRelease(ctx context.Context, request *CreateReleaseRequest) (CreatePlatformReleaseRes, error) {
@@ -8192,9 +8192,6 @@ func (c *Client) sendCreatePlatformRelease(ctx context.Context, request *CreateR
 
 // CreatePlatformSession invokes createPlatformSession operation.
 //
-// The platform's own `createSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Creates an anonymous session with no user and no factors (`state: building`).
 //
 // A session is the durable record of a signed-in user. This call is optional: an authentication
@@ -8219,6 +8216,9 @@ func (c *Client) sendCreatePlatformRelease(ctx context.Context, request *CreateR
 //
 // Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 // lifetime when a completing authentication attempt writes the first authentication factor.
+//
+// The platform's own `createSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/sessions
 func (c *Client) CreatePlatformSession(ctx context.Context, request *CreateSessionRequest) (CreatePlatformSessionRes, error) {
@@ -8334,13 +8334,13 @@ func (c *Client) sendCreatePlatformSession(ctx context.Context, request *CreateS
 
 // CreatePlatformTeam invokes createPlatformTeam operation.
 //
-// The platform's own `createTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Creates a team in the project, with a name no other team in the project has.
 //
 // A team groups users inside a project and can represent a customer. A taken name is refused with
 // `409 team.already_exists`: choose another name. The new team has no members yet.
+//
+// The platform's own `createTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/teams
 func (c *Client) CreatePlatformTeam(ctx context.Context, request *CreateTeamRequest) (CreatePlatformTeamRes, error) {
@@ -8477,9 +8477,6 @@ func (c *Client) sendCreatePlatformTeam(ctx context.Context, request *CreateTeam
 
 // CreatePlatformTeamMembership invokes createPlatformTeamMembership operation.
 //
-// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Adds an existing user of the team's project to the team as an active member.
 //
 // The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
@@ -8501,6 +8498,9 @@ func (c *Client) sendCreatePlatformTeam(ctx context.Context, request *CreateTeam
 // the platform project adds a member to such a team that has no active member ([ADR 054] §8), and the
 // request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
 // project is that project's to manage.
+//
+// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // POST /platform/teams/{team_id}/memberships
 //
@@ -8662,9 +8662,6 @@ func (c *Client) sendCreatePlatformTeamMembership(ctx context.Context, request *
 
 // CreatePlatformUser invokes createPlatformUser operation.
 //
-// The platform's own `createUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
 // The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
@@ -8681,6 +8678,9 @@ func (c *Client) sendCreatePlatformTeamMembership(ctx context.Context, request *
 // the rule above applies. In the deployment's platform project only an operator creates a user a team
 // owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
 // `operators_only`.
+//
+// The platform's own `createUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/users
 func (c *Client) CreatePlatformUser(ctx context.Context, request *CreateUserRequest, params CreatePlatformUserParams) (CreatePlatformUserRes, error) {
@@ -8861,9 +8861,6 @@ func (c *Client) sendCreatePlatformUser(ctx context.Context, request *CreateUser
 
 // CreatePlatformUserPasskeyRegistration invokes createPlatformUserPasskeyRegistration operation.
 //
-// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
-// whose users are the people who sign in to the console and manage projects.
-//
 // Starts a WebAuthn registration ceremony for the user and returns the creation options for
 // `navigator.credentials.create()`. A passkey is registered in two steps: this one returns options for
 // the browser, and `completeUserPasskeyRegistration`
@@ -8881,6 +8878,9 @@ func (c *Client) sendCreatePlatformUser(ctx context.Context, request *CreateUser
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
+// whose users are the people who sign in to the console and manage projects.
 //
 // POST /platform/users/{user_id}/passkeys/registrations
 //
@@ -10618,9 +10618,6 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 
 // DeactivatePlatformTeam invokes deactivatePlatformTeam operation.
 //
-// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Deactivates a team and removes its memberships.
 //
 // The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
@@ -10641,6 +10638,9 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 // deployment's platform project, the caller must hold, on every project the team holds a role
 // assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
+//
+// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/teams/{team_id}
 //
@@ -10953,9 +10953,6 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 
 // DeletePlatformTeamMembership invokes deletePlatformTeamMembership operation.
 //
-// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
@@ -10975,6 +10972,9 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 // (reason `target_holds_more`), and from a team that owns a project only one of its active members or
 // an operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
+//
+// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // DELETE /platform/teams/{team_id}/memberships/{user_id}
 //
@@ -11144,9 +11144,6 @@ func (c *Client) sendDeletePlatformTeamMembership(ctx context.Context, params De
 
 // DeletePlatformUser invokes deletePlatformUser operation.
 //
-// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Deletes a user, removes them from every team they belong to, and revokes every role assignment they
 // hold, on any project.
 //
@@ -11164,6 +11161,9 @@ func (c *Client) sendDeletePlatformTeamMembership(ctx context.Context, params De
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/{user_id}
 //
@@ -11311,9 +11311,6 @@ func (c *Client) sendDeletePlatformUser(ctx context.Context, params DeletePlatfo
 
 // DeletePlatformVariable invokes deletePlatformVariable operation.
 //
-// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
 // keep the values they froze. Each kind removed records a `variable.removed` event.
 //
@@ -11321,6 +11318,9 @@ func (c *Client) sendDeletePlatformUser(ctx context.Context, params DeletePlatfo
 // `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
 // request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
 // (`PATCH /variables`).
+//
+// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // DELETE /platform/variables/{variable_name}
 func (c *Client) DeletePlatformVariable(ctx context.Context, params DeletePlatformVariableParams) (DeletePlatformVariableRes, error) {
@@ -12226,9 +12226,6 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 
 // EvaluatePlatformPolicy invokes evaluatePlatformPolicy operation.
 //
-// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Evaluates a policy config against one request, without side effects, and answers the decision the
 // operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 // setting a password.
@@ -12252,6 +12249,9 @@ func (c *Client) sendDeleteVariable(ctx context.Context, params DeleteVariablePa
 // example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
 //
 // The caller needs read access to the project in `project_id`.
+//
+// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/policies/evaluate
 func (c *Client) EvaluatePlatformPolicy(ctx context.Context, request EvaluatePolicyRequest) (EvaluatePlatformPolicyRes, error) {
@@ -12750,9 +12750,6 @@ func (c *Client) sendExchangeHandoff(ctx context.Context, request *ExchangeReque
 
 // ExchangePlatformHandoff invokes exchangePlatformHandoff operation.
 //
-// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Exchanges a handoff token for a session and a `session_token`.
 //
 // A handoff token is the short-lived, single-use credential that `createAuthAttemptHandoff`
@@ -12780,6 +12777,9 @@ func (c *Client) sendExchangeHandoff(ctx context.Context, request *ExchangeReque
 // release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 // run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+//
+// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // POST /platform/sessions/exchange
 func (c *Client) ExchangePlatformHandoff(ctx context.Context, request *ExchangeRequest, params ExchangePlatformHandoffParams) (ExchangePlatformHandoffRes, error) {
@@ -15139,9 +15139,6 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 
 // GetMyPlatformPasswordState invokes getMyPlatformPasswordState operation.
 //
-// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 // none. The password and its hash are never returned.
 //
@@ -15149,6 +15146,9 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 //
 // A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/password
 func (c *Client) GetMyPlatformPasswordState(ctx context.Context) (GetMyPlatformPasswordStateRes, error) {
@@ -15273,9 +15273,6 @@ func (c *Client) sendGetMyPlatformPasswordState(ctx context.Context) (res GetMyP
 
 // GetMyPlatformSession invokes getMyPlatformSession operation.
 //
-// The platform's own `getMySession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns the current state of the caller's session, including its factors and all currently satisfied
 // assurance levels.
 //
@@ -15285,6 +15282,9 @@ func (c *Client) sendGetMyPlatformPasswordState(ctx context.Context) (res GetMyP
 // satisfy. `assurance_levels[]` may shrink over time as factor freshness windows expire, without the
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
+//
+// The platform's own `getMySession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/sessions/me
 func (c *Client) GetMyPlatformSession(ctx context.Context) (GetMyPlatformSessionRes, error) {
@@ -15397,9 +15397,6 @@ func (c *Client) sendGetMyPlatformSession(ctx context.Context) (res GetMyPlatfor
 
 // GetMyPlatformSessionCsrfToken invokes getMyPlatformSessionCsrfToken operation.
 //
-// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Returns the session-bound token that protects against cross-site request forgery (CSRF). Browser
 // code sends it in the `X-Zitadel-CSRF` header on the state-changing requests that the session cookie
 // authenticates and that require it; see the `sessionCookie` scheme. It authorizes nothing on its own:
@@ -15407,6 +15404,9 @@ func (c *Client) sendGetMyPlatformSession(ctx context.Context) (res GetMyPlatfor
 // stays the same for the life of the session, so a client fetches it once per session.
 //
 // With `project_id`, the token is returned only when the session belongs to that project.
+//
+// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/sessions/me/csrf
 func (c *Client) GetMyPlatformSessionCsrfToken(ctx context.Context) (GetMyPlatformSessionCsrfTokenRes, error) {
@@ -15519,9 +15519,6 @@ func (c *Client) sendGetMyPlatformSessionCsrfToken(ctx context.Context) (res Get
 
 // GetMyPlatformUser invokes getMyPlatformUser operation.
 //
-// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns the user signed in to the session that authenticates the request.
 //
 // The project and the user both come from the session cookie, so a caller only ever reads their own
@@ -15531,6 +15528,9 @@ func (c *Client) sendGetMyPlatformSessionCsrfToken(ctx context.Context) (res Get
 //
 // A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/me
 func (c *Client) GetMyPlatformUser(ctx context.Context) (GetMyPlatformUserRes, error) {
@@ -15655,15 +15655,15 @@ func (c *Client) sendGetMyPlatformUser(ctx context.Context) (res GetMyPlatformUs
 
 // GetMyPlatformUserSchema invokes getMyPlatformUserSchema operation.
 //
-// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Returns the schema that validates the signed-in user's own record.
 //
 // With `project_id`, the schema is returned only when the session belongs to that project.
 //
 // A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/schema
 func (c *Client) GetMyPlatformUserSchema(ctx context.Context) (GetMyPlatformUserSchemaRes, error) {
@@ -16549,13 +16549,13 @@ func (c *Client) sendGetOAuthSettings(ctx context.Context, params GetOAuthSettin
 
 // GetPlatform invokes getPlatform operation.
 //
-// The platform's own `getProject`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a project's current state: its name, origins, password hashing method and owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
+//
+// The platform's own `getProject`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform
 func (c *Client) GetPlatform(ctx context.Context) (GetPlatformRes, error) {
@@ -16680,14 +16680,14 @@ func (c *Client) sendGetPlatform(ctx context.Context) (res GetPlatformRes, err e
 
 // GetPlatformApplication invokes getPlatformApplication operation.
 //
-// The platform's own `getApplication`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns an application that authenticates its users via Zitadel, by ID at its newest revision, with
 // each client's `client_id` in `definition`. It never returns a client secret: `publishApplication`
 // (`POST /applications`) shows one once, when it creates the client.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getApplication`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/applications/{application_id}
 func (c *Client) GetPlatformApplication(ctx context.Context, params GetPlatformApplicationParams) (GetPlatformApplicationRes, error) {
@@ -16830,15 +16830,15 @@ func (c *Client) sendGetPlatformApplication(ctx context.Context, params GetPlatf
 
 // GetPlatformApplicationRevision invokes getPlatformApplicationRevision operation.
 //
-// The platform's own `getApplicationRevision`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one revision of an application that authenticates its users via Zitadel, by its
 // `revision_id`, the value a release pins. A declared application is served at the revision its
 // deployment's release pins, so this is how to read what a release serves. It never returns a client
 // secret.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getApplicationRevision`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/applications/revisions/{revision_id}
 func (c *Client) GetPlatformApplicationRevision(ctx context.Context, params GetPlatformApplicationRevisionParams) (GetPlatformApplicationRevisionRes, error) {
@@ -16984,9 +16984,6 @@ func (c *Client) sendGetPlatformApplicationRevision(ctx context.Context, params 
 
 // GetPlatformAuthAttempt invokes getPlatformAuthAttempt operation.
 //
-// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the current state of an authentication attempt, one sign-in round.
 //
 // The response holds the attempt's state, available factors for the next challenge, challenges issued
@@ -16994,6 +16991,9 @@ func (c *Client) sendGetPlatformApplicationRevision(ctx context.Context, params 
 //
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
+//
+// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/auth_attempts/{attempt_id}
 func (c *Client) GetPlatformAuthAttempt(ctx context.Context, params GetPlatformAuthAttemptParams) (GetPlatformAuthAttemptRes, error) {
@@ -17127,11 +17127,11 @@ func (c *Client) sendGetPlatformAuthAttempt(ctx context.Context, params GetPlatf
 
 // GetPlatformBranding invokes getPlatformBranding operation.
 //
-// The platform's own `getBranding`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one branding revision, including its stored configuration. Pass the `id` that
 // `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+//
+// The platform's own `getBranding`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/branding/{branding_id}
 func (c *Client) GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error) {
@@ -17274,13 +17274,13 @@ func (c *Client) sendGetPlatformBranding(ctx context.Context, params GetPlatform
 
 // GetPlatformDelegation invokes getPlatformDelegation operation.
 //
-// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a delegation, revoked, expired or not.
 //
 // Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
 // `delegation.read` scope and the admin role on the project.
+//
+// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/delegations/{delegation_id}
 func (c *Client) GetPlatformDelegation(ctx context.Context, params GetPlatformDelegationParams) (GetPlatformDelegationRes, error) {
@@ -17414,9 +17414,6 @@ func (c *Client) sendGetPlatformDelegation(ctx context.Context, params GetPlatfo
 
 // GetPlatformDeployment invokes getPlatformDeployment operation.
 //
-// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one deployment: the release it made live, the origins it made it live on, and whether they
 // still serve it.
 //
@@ -17426,6 +17423,9 @@ func (c *Client) sendGetPlatformDelegation(ctx context.Context, params GetPlatfo
 // The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // deployments in projects the caller cannot read.
+//
+// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/deployments/{deployment_id}
 func (c *Client) GetPlatformDeployment(ctx context.Context, params GetPlatformDeploymentParams) (GetPlatformDeploymentRes, error) {
@@ -17571,9 +17571,6 @@ func (c *Client) sendGetPlatformDeployment(ctx context.Context, params GetPlatfo
 
 // GetPlatformEvent invokes getPlatformEvent operation.
 //
-// The platform's own `getEvent`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one event of a project by its ID. Requires `events.read`.
 //
 // Pass the `id` of an event that `listEvents` (`GET /events`) returns, with its `project_id`. An
@@ -17581,6 +17578,9 @@ func (c *Client) sendGetPlatformDeployment(ctx context.Context, params GetPlatfo
 //
 // A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
 // the [claim] succeeds. The deployment's platform operators read them from the start.
+//
+// The platform's own `getEvent`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -17725,11 +17725,11 @@ func (c *Client) sendGetPlatformEvent(ctx context.Context, params GetPlatformEve
 
 // GetPlatformFlowDefinition invokes getPlatformFlowDefinition operation.
 //
-// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+//
+// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flow_definitions/{flow_definition_id}
 func (c *Client) GetPlatformFlowDefinition(ctx context.Context, params GetPlatformFlowDefinitionParams) (GetPlatformFlowDefinitionRes, error) {
@@ -17872,9 +17872,6 @@ func (c *Client) sendGetPlatformFlowDefinition(ctx context.Context, params GetPl
 
 // GetPlatformFlowStep invokes getPlatformFlowStep operation.
 //
-// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the current step of a flow without advancing it. Use it to render the step again after a
 // page reload or a network error.
 //
@@ -17893,6 +17890,9 @@ func (c *Client) sendGetPlatformFlowDefinition(ctx context.Context, params GetPl
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
+//
+// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flows/{flow_id}
 func (c *Client) GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (GetPlatformFlowStepRes, error) {
@@ -17990,13 +17990,13 @@ func (c *Client) sendGetPlatformFlowStep(ctx context.Context, params GetPlatform
 
 // GetPlatformIdp invokes getPlatformIdp operation.
 //
-// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-// who use the console, the CLI and other clients of the platform.
-//
 // Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
 // `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
+// who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/{idp_id}
 func (c *Client) GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (GetPlatformIdpRes, error) {
@@ -18139,13 +18139,13 @@ func (c *Client) sendGetPlatformIdp(ctx context.Context, params GetPlatformIdpPa
 
 // GetPlatformIdpRevision invokes getPlatformIdpRevision operation.
 //
-// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one revision of an identity provider, an external sign-in such as Google, by its
 // `revision_id`, the value an authentication attempt or a release pins.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/revisions/{revision_id}
 func (c *Client) GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error) {
@@ -18288,15 +18288,15 @@ func (c *Client) sendGetPlatformIdpRevision(ctx context.Context, params GetPlatf
 
 // GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 //
-// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
 // `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
 // (`GET /releases/{release_id}`) return.
 //
 // A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 // on its own: put `oauth` in the bundle that `buildRelease` takes.
+//
+// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/oauth_settings/{oauth_settings_id}
 func (c *Client) GetPlatformOAuthSettings(ctx context.Context, params GetPlatformOAuthSettingsParams) (GetPlatformOAuthSettingsRes, error) {
@@ -18439,9 +18439,6 @@ func (c *Client) sendGetPlatformOAuthSettings(ctx context.Context, params GetPla
 
 // GetPlatformPolicy invokes getPlatformPolicy operation.
 //
-// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
 // A policy holds a project's rules for the operations that evaluate it, such as setting a password.
@@ -18449,6 +18446,9 @@ func (c *Client) sendGetPlatformOAuthSettings(ctx context.Context, params GetPla
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
+//
+// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/policies/{policy_id}
 func (c *Client) GetPlatformPolicy(ctx context.Context, params GetPlatformPolicyParams) (GetPlatformPolicyRes, error) {
@@ -18594,9 +18594,6 @@ func (c *Client) sendGetPlatformPolicy(ctx context.Context, params GetPlatformPo
 
 // GetPlatformPolicyRevision invokes getPlatformPolicyRevision operation.
 //
-// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one revision of a policy, the newest or an older one.
 //
 // Pass the `revision_id` that `publishPolicy` (`POST /policies`) or `listPolicyRevisions`
@@ -18604,6 +18601,9 @@ func (c *Client) sendGetPlatformPolicy(ctx context.Context, params GetPlatformPo
 //
 // The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 // exactly as an unknown ID does.
+//
+// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/policies/revisions/{revision_id}
 func (c *Client) GetPlatformPolicyRevision(ctx context.Context, params GetPlatformPolicyRevisionParams) (GetPlatformPolicyRevisionRes, error) {
@@ -18749,9 +18749,6 @@ func (c *Client) sendGetPlatformPolicyRevision(ctx context.Context, params GetPl
 
 // GetPlatformRelease invokes getPlatformRelease operation.
 //
-// The platform's own `getRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one release: its digest, its metadata, whether it was revoked, and the
 // `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
 // configuration.
@@ -18766,6 +18763,9 @@ func (c *Client) sendGetPlatformPolicyRevision(ctx context.Context, params GetPl
 // The lookup is scoped to the project in `project_id`. A release ID belonging to another project
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // releases in projects the caller cannot read.
+//
+// The platform's own `getRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/releases/{release_id}
 func (c *Client) GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (GetPlatformReleaseRes, error) {
@@ -18911,9 +18911,6 @@ func (c *Client) sendGetPlatformRelease(ctx context.Context, params GetPlatformR
 
 // GetPlatformSchema invokes getPlatformSchema operation.
 //
-// The platform's own `getSchema`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
 // revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
 // `revisions=latest`.
@@ -18922,6 +18919,9 @@ func (c *Client) sendGetPlatformRelease(ctx context.Context, params GetPlatformR
 // same `$id` in every project). A console session that manages more than one project names the project
 // with `project_id`; without it, the ID is resolved in the credential's own project when it is
 // ambiguous. A project secret always resolves in its own project and ignores `project_id`.
+//
+// The platform's own `getSchema`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/schemas/{schema_id}
 func (c *Client) GetPlatformSchema(ctx context.Context, params GetPlatformSchemaParams) (GetPlatformSchemaRes, error) {
@@ -19088,9 +19088,6 @@ func (c *Client) sendGetPlatformSchema(ctx context.Context, params GetPlatformSc
 
 // GetPlatformSession invokes getPlatformSession operation.
 //
-// The platform's own `getSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns the current state of a session, including its factors and all currently satisfied assurance
 // levels.
 //
@@ -19101,6 +19098,9 @@ func (c *Client) sendGetPlatformSchema(ctx context.Context, params GetPlatformSc
 //
 // A session is read by its own user, by an admin of its project and by the deployment's operators. A
 // viewer or an editor of the project is refused.
+//
+// The platform's own `getSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/sessions/{session_id}
 func (c *Client) GetPlatformSession(ctx context.Context, params GetPlatformSessionParams) (GetPlatformSessionRes, error) {
@@ -19234,12 +19234,12 @@ func (c *Client) sendGetPlatformSession(ctx context.Context, params GetPlatformS
 
 // GetPlatformTeam invokes getPlatformTeam operation.
 //
-// The platform's own `getTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a team, a group of users inside a project, by ID.
 //
 // A deactivated team is still returned, with status `deactivated`.
+//
+// The platform's own `getTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/teams/{team_id}
 func (c *Client) GetPlatformTeam(ctx context.Context, params GetPlatformTeamParams) (GetPlatformTeamRes, error) {
@@ -19385,12 +19385,12 @@ func (c *Client) sendGetPlatformTeam(ctx context.Context, params GetPlatformTeam
 
 // GetPlatformUser invokes getPlatformUser operation.
 //
-// The platform's own `getUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a user by ID, with the attributes its schema defines.
 //
 // With `team_id`, the user is returned only while they are an active member of that team.
+//
+// The platform's own `getUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}
 func (c *Client) GetPlatformUser(ctx context.Context, params GetPlatformUserParams) (GetPlatformUserRes, error) {
@@ -19560,11 +19560,11 @@ func (c *Client) sendGetPlatformUser(ctx context.Context, params GetPlatformUser
 
 // GetPlatformUserPasswordState invokes getPlatformUserPasswordState operation.
 //
-// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+//
+// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/password
 func (c *Client) GetPlatformUserPasswordState(ctx context.Context, params GetPlatformUserPasswordStateParams) (GetPlatformUserPasswordStateRes, error) {
@@ -19711,15 +19711,15 @@ func (c *Client) sendGetPlatformUserPasswordState(ctx context.Context, params Ge
 
 // GetPlatformVariable invokes getPlatformVariable operation.
 //
-// The platform's own `getVariable`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one variable by name, with its value for each kind. A variable holds a value per kind:
 // `primary` for primary origins and `preview` for preview URLs.
 //
 // Pass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists it. A
 // name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
 // (`PATCH /variables`). A secret reads back as `{"secret": true}`.
+//
+// The platform's own `getVariable`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/variables/{variable_name}
 func (c *Client) GetPlatformVariable(ctx context.Context, params GetPlatformVariableParams) (GetPlatformVariableRes, error) {
@@ -24978,9 +24978,6 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 
 // ListMyPlatformConsents invokes listMyPlatformConsents operation.
 //
-// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
 // with a cursor. A consent is kept per client and API, with the user's answer for each scope the
 // client was offered.
@@ -24993,6 +24990,9 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 //
 // A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/consents
 func (c *Client) ListMyPlatformConsents(ctx context.Context, params ListMyPlatformConsentsParams) (ListMyPlatformConsentsRes, error) {
@@ -25161,9 +25161,6 @@ func (c *Client) sendListMyPlatformConsents(ctx context.Context, params ListMyPl
 
 // ListMyPlatformIdentityLinks invokes listMyPlatformIdentityLinks operation.
 //
-// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
 // provider's subject and claims, the data it asserts about the account, are never returned.
 //
@@ -25171,6 +25168,9 @@ func (c *Client) sendListMyPlatformConsents(ctx context.Context, params ListMyPl
 //
 // A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/identity_links
 func (c *Client) ListMyPlatformIdentityLinks(ctx context.Context, params ListMyPlatformIdentityLinksParams) (ListMyPlatformIdentityLinksRes, error) {
@@ -25339,9 +25339,6 @@ func (c *Client) sendListMyPlatformIdentityLinks(ctx context.Context, params Lis
 
 // ListMyPlatformPasskeys invokes listMyPlatformPasskeys operation.
 //
-// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists the signed-in user's own passkeys, newest first, paginated with a cursor. A passkey is a
 // WebAuthn credential that signs a user in without a password. Each passkey carries its ID, its name
 // and when it was registered, never the credential itself.
@@ -25350,6 +25347,9 @@ func (c *Client) sendListMyPlatformIdentityLinks(ctx context.Context, params Lis
 //
 // A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/passkeys
 func (c *Client) ListMyPlatformPasskeys(ctx context.Context, params ListMyPlatformPasskeysParams) (ListMyPlatformPasskeysRes, error) {
@@ -25518,9 +25518,6 @@ func (c *Client) sendListMyPlatformPasskeys(ctx context.Context, params ListMyPl
 
 // ListMyPlatformSessions invokes listMyPlatformSessions operation.
 //
-// The platform's own `listMySessions`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
 // the IP address and user agent it began with.
 //
@@ -25533,6 +25530,9 @@ func (c *Client) sendListMyPlatformPasskeys(ctx context.Context, params ListMyPl
 //
 // A token issued for the person reads the sessions too, when it carries `session.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMySessions`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/sessions
 func (c *Client) ListMyPlatformSessions(ctx context.Context, params ListMyPlatformSessionsParams) (ListMyPlatformSessionsRes, error) {
@@ -25701,15 +25701,15 @@ func (c *Client) sendListMyPlatformSessions(ctx context.Context, params ListMyPl
 
 // ListMyPlatformTeams invokes listMyPlatformTeams operation.
 //
-// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Lists the teams the signed-in user belongs to, ordered by team name.
 //
 // With `project_id`, the teams are listed only when the session belongs to that project.
 //
 // A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/teams
 func (c *Client) ListMyPlatformTeams(ctx context.Context, params ListMyPlatformTeamsParams) (ListMyPlatformTeamsRes, error) {
@@ -26517,9 +26517,6 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 
 // ListPlatformBranding invokes listPlatformBranding operation.
 //
-// The platform's own `listBranding`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
 // first page is the newest revision.
 //
@@ -26528,6 +26525,9 @@ func (c *Client) sendListMyTeams(ctx context.Context, params ListMyTeamsParams) 
 //
 // The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
 // that a release pins for `kind: branding`.
+//
+// The platform's own `listBranding`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/branding
 func (c *Client) ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (ListPlatformBrandingRes, error) {
@@ -26696,14 +26696,14 @@ func (c *Client) sendListPlatformBranding(ctx context.Context, params ListPlatfo
 
 // ListPlatformDeploymentVariables invokes listPlatformDeploymentVariables operation.
 //
-// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Returns the variable values the deployment froze when it was made. Later changes to the project's
 // variables do not affect them. A secret reads back as `{"secret": true}`.
 //
 // Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
 // (`GET /deployments`) returns.
+//
+// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/deployments/{deployment_id}/variables
 func (c *Client) ListPlatformDeploymentVariables(ctx context.Context, params ListPlatformDeploymentVariablesParams) (ListPlatformDeploymentVariablesRes, error) {
@@ -26838,9 +26838,6 @@ func (c *Client) sendListPlatformDeploymentVariables(ctx context.Context, params
 
 // ListPlatformDeployments invokes listPlatformDeployments operation.
 //
-// The platform's own `listDeployments`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
 // served now.
 //
@@ -26863,6 +26860,9 @@ func (c *Client) sendListPlatformDeploymentVariables(ctx context.Context, params
 //
 // `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 // does not change the ordering or the page tokens.
+//
+// The platform's own `listDeployments`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/deployments
 func (c *Client) ListPlatformDeployments(ctx context.Context, params ListPlatformDeploymentsParams) (ListPlatformDeploymentsRes, error) {
@@ -27114,9 +27114,6 @@ func (c *Client) sendListPlatformDeployments(ctx context.Context, params ListPla
 
 // ListPlatformEvents invokes listPlatformEvents operation.
 //
-// The platform's own `listEvents`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
 // `events.read`.
 //
@@ -27141,6 +27138,9 @@ func (c *Client) sendListPlatformDeployments(ctx context.Context, params ListPla
 // matched event by event, over at most a few thousand events per request. Such a page can hold fewer
 // events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
 // response has none.
+//
+// The platform's own `listEvents`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -27653,15 +27653,15 @@ func (c *Client) sendListPlatformEvents(ctx context.Context, params ListPlatform
 
 // ListPlatformFlowDefinitions invokes listPlatformFlowDefinitions operation.
 //
-// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's flow definitions with their configurations, newest by creation time first. A
 // flow definition sets which step of a sign-in renders when, and which fields each step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
 // flow.
+//
+// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flow_definitions
 func (c *Client) ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (ListPlatformFlowDefinitionsRes, error) {
@@ -27907,13 +27907,13 @@ func (c *Client) sendListPlatformFlowDefinitions(ctx context.Context, params Lis
 
 // ListPlatformIdpRevisions invokes listPlatformIdpRevisions operation.
 //
-// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Lists every revision of one identity provider, an external sign-in such as Google, newest first,
 // paginated with a cursor. The order is fixed, so there is no `sorting`.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/{idp_id}/revisions
 func (c *Client) ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error) {
@@ -28089,9 +28089,6 @@ func (c *Client) sendListPlatformIdpRevisions(ctx context.Context, params ListPl
 
 // ListPlatformPolicies invokes listPlatformPolicies operation.
 //
-// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's policies, one per policy name, each as its newest revision.
 //
 // A policy holds a project's rules for the operations that evaluate it, such as setting a password.
@@ -28099,6 +28096,9 @@ func (c *Client) sendListPlatformIdpRevisions(ctx context.Context, params ListPl
 // policy of one name; a project that never published one gets an empty list.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/policies
 func (c *Client) ListPlatformPolicies(ctx context.Context, params ListPlatformPoliciesParams) (ListPlatformPoliciesRes, error) {
@@ -28284,9 +28284,6 @@ func (c *Client) sendListPlatformPolicies(ctx context.Context, params ListPlatfo
 
 // ListPlatformPolicyRevisions invokes listPlatformPolicyRevisions operation.
 //
-// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Lists every revision of one policy, newest first, one page at a time. The order is fixed, so there
 // is no `sorting`.
 //
@@ -28295,6 +28292,9 @@ func (c *Client) sendListPlatformPolicies(ctx context.Context, params ListPlatfo
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
+//
+// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/policies/{policy_id}/revisions
 func (c *Client) ListPlatformPolicyRevisions(ctx context.Context, params ListPlatformPolicyRevisionsParams) (ListPlatformPolicyRevisionsRes, error) {
@@ -28485,13 +28485,13 @@ func (c *Client) sendListPlatformPolicyRevisions(ctx context.Context, params Lis
 
 // ListPlatformPreviews invokes listPlatformPreviews operation.
 //
-// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's live previews, newest first by `created_at`.
 //
 // A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
 // is not listed. What was deployed to it stays in `GET /deployments`.
+//
+// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/previews
 func (c *Client) ListPlatformPreviews(ctx context.Context, params ListPlatformPreviewsParams) (ListPlatformPreviewsRes, error) {
@@ -28648,9 +28648,6 @@ func (c *Client) sendListPlatformPreviews(ctx context.Context, params ListPlatfo
 
 // ListPlatformReleases invokes listPlatformReleases operation.
 //
-// The platform's own `listReleases`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
 //
 // Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
@@ -28663,6 +28660,9 @@ func (c *Client) sendListPlatformPreviews(ctx context.Context, params ListPlatfo
 // transcript printed. The project holds at most one release per digest, so the filtered list has one
 // entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 // only, so use the matched entry's `id` there.
+//
+// The platform's own `listReleases`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/releases
 func (c *Client) ListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (ListPlatformReleasesRes, error) {
@@ -28851,13 +28851,13 @@ func (c *Client) sendListPlatformReleases(ctx context.Context, params ListPlatfo
 
 // ListPlatformSchemas invokes listPlatformSchemas operation.
 //
-// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
 // `kind`, and choose which revisions to return with `revisions`.
 //
 // A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+//
+// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/schemas
 func (c *Client) ListPlatformSchemas(ctx context.Context, params ListPlatformSchemasParams) (ListPlatformSchemasRes, error) {
@@ -29103,11 +29103,11 @@ func (c *Client) sendListPlatformSchemas(ctx context.Context, params ListPlatfor
 
 // ListPlatformUserIdentityLinks invokes listPlatformUserIdentityLinks operation.
 //
-// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 // subject and claims, the data it asserts about the account, are never returned.
+//
+// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/identity_links
 func (c *Client) ListPlatformUserIdentityLinks(ctx context.Context, params ListPlatformUserIdentityLinksParams) (ListPlatformUserIdentityLinksRes, error) {
@@ -29298,13 +29298,13 @@ func (c *Client) sendListPlatformUserIdentityLinks(ctx context.Context, params L
 
 // ListPlatformUserPasskeys invokes listPlatformUserPasskeys operation.
 //
-// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists the passkeys registered for a user, newest first, paginated with a cursor. A passkey is a
 // WebAuthn credential that signs a user in without a password.
 //
 // Each passkey carries its ID, its name and when it was registered, never the credential itself.
+//
+// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/passkeys
 func (c *Client) ListPlatformUserPasskeys(ctx context.Context, params ListPlatformUserPasskeysParams) (ListPlatformUserPasskeysRes, error) {
@@ -29495,15 +29495,15 @@ func (c *Client) sendListPlatformUserPasskeys(ctx context.Context, params ListPl
 
 // ListPlatformUserTeams invokes listPlatformUserTeams operation.
 //
-// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Lists the teams a user belongs to, ordered by team name. Each entry carries the team's name, so a
 // client renders a page without resolving IDs one by one.
 //
 // This is the user's team memberships, not lifecycle ownership: the single team that owns the user's
 // lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 // the user was removed from are not returned.
+//
+// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/teams
 func (c *Client) ListPlatformUserTeams(ctx context.Context, params ListPlatformUserTeamsParams) (ListPlatformUserTeamsRes, error) {
@@ -29694,14 +29694,14 @@ func (c *Client) sendListPlatformUserTeams(ctx context.Context, params ListPlatf
 
 // ListPlatformVariables invokes listPlatformVariables operation.
 //
-// The platform's own `listVariables`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the project's variables, keyed by name, each with its value for each kind: `primary` for
 // primary origins and `preview` for preview URLs. With `kind`, only that kind's values are returned.
 //
 // Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 // without disclosing it.
+//
+// The platform's own `listVariables`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/variables
 func (c *Client) ListPlatformVariables(ctx context.Context, params ListPlatformVariablesParams) (ListPlatformVariablesRes, error) {
@@ -32855,9 +32855,6 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 
 // PublishPlatformApplication invokes publishPlatformApplication operation.
 //
-// The platform's own `publishApplication`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Creates or revises a registered application that authenticates its users via Zitadel. If the slug
 // does not already exist in the project, a new application is created. If one with that slug already
 // exists, a revision is created.
@@ -32886,6 +32883,9 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 //
 // If the document is refused, no change is stored and an existing application keeps its current
 // revision.
+//
+// The platform's own `publishApplication`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/applications
 func (c *Client) PublishPlatformApplication(ctx context.Context, request *CreateApplicationRequest, params PublishPlatformApplicationParams) (PublishPlatformApplicationRes, error) {
@@ -33027,9 +33027,6 @@ func (c *Client) sendPublishPlatformApplication(ctx context.Context, request *Cr
 
 // PublishPlatformBranding invokes publishPlatformBranding operation.
 //
-// The platform's own `publishBranding`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Publishes a new immutable branding revision for the project, and records a `branding.created` event.
 // Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
 // carry the branding revision the request's release pins.
@@ -33039,6 +33036,9 @@ func (c *Client) sendPublishPlatformApplication(ctx context.Context, request *Cr
 // The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 // runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
+//
+// The platform's own `publishBranding`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/branding
 func (c *Client) PublishPlatformBranding(ctx context.Context, request *Branding) (PublishPlatformBrandingRes, error) {
@@ -33163,9 +33163,6 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 
 // PublishPlatformFlowDefinition invokes publishPlatformFlowDefinition operation.
 //
-// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
 // records a `flowdef.created` event.
 //
@@ -33179,6 +33176,9 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 // Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
 // new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
 // newest by creation time first.
+//
+// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
@@ -33305,9 +33305,6 @@ func (c *Client) sendPublishPlatformFlowDefinition(ctx context.Context, request 
 
 // PublishPlatformIdp invokes publishPlatformIdp operation.
 //
-// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Creates or revises an identity provider, an external sign-in such as Google, from its connection
 // document. If the slug does not already exist, a new identity provider is created. If one with that
 // slug already exists, a revision is created.
@@ -33347,6 +33344,9 @@ func (c *Client) sendPublishPlatformFlowDefinition(ctx context.Context, request 
 // the missing endpoints.
 //
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
+//
+// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/idps
 func (c *Client) PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (PublishPlatformIdpRes, error) {
@@ -33471,9 +33471,6 @@ func (c *Client) sendPublishPlatformIdp(ctx context.Context, request *CreateIdpR
 
 // PublishPlatformPolicy invokes publishPlatformPolicy operation.
 //
-// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Publishes one policy of the project as a new immutable revision, creating the policy on its first
 // publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
 // so a stricter password policy applies the next time a password is set.
@@ -33493,6 +33490,9 @@ func (c *Client) sendPublishPlatformIdp(ctx context.Context, request *CreateIdpR
 // config without publishing it, call `evaluatePolicy` (`POST /policies/evaluate`).
 //
 // A setting left out is off, and `{}` switches every rule off; there are no defaults.
+//
+// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/policies
 func (c *Client) PublishPlatformPolicy(ctx context.Context, request PublishPolicyRequest) (PublishPlatformPolicyRes, error) {
@@ -33617,9 +33617,6 @@ func (c *Client) sendPublishPlatformPolicy(ctx context.Context, request PublishP
 
 // PublishPlatformSchema invokes publishPlatformSchema operation.
 //
-// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Publishes a user schema, the JSON Schema that says which attributes a user has and which attribute
 // identifies the user.
 //
@@ -33632,6 +33629,9 @@ func (c *Client) sendPublishPlatformPolicy(ctx context.Context, request PublishP
 // generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
 // be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 // project is refused; pick another or omit it.
+//
+// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/schemas
 func (c *Client) PublishPlatformSchema(ctx context.Context, request PublishPlatformSchemaReq, params PublishPlatformSchemaParams) (PublishPlatformSchemaRes, error) {
@@ -34611,9 +34611,6 @@ func (c *Client) sendQueryIdps(ctx context.Context, request *QueryIdpsRequest, p
 
 // QueryPlatformApplications invokes queryPlatformApplications operation.
 //
-// The platform's own `queryApplications`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns the applications of a project, paginated with a cursor. Each application appears once, at
 // its newest revision, with each client's `client_id` in `definition`.
 //
@@ -34625,6 +34622,9 @@ func (c *Client) sendQueryIdps(ctx context.Context, request *QueryIdpsRequest, p
 // It never returns a client secret. A registered client's secret is only in the response of the
 // `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 // reference from its file, which names the variable holding the secret.
+//
+// The platform's own `queryApplications`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/applications/query
 func (c *Client) QueryPlatformApplications(ctx context.Context, request *QueryApplicationsRequest) (QueryPlatformApplicationsRes, error) {
@@ -34761,9 +34761,6 @@ func (c *Client) sendQueryPlatformApplications(ctx context.Context, request *Que
 
 // QueryPlatformDelegations invokes queryPlatformDelegations operation.
 //
-// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns a page of a project's delegations: which client acts for which user, on an identity
 // assertion of an issuer the project trusts.
 //
@@ -34773,6 +34770,9 @@ func (c *Client) sendQueryPlatformApplications(ctx context.Context, request *Que
 // `created_at` or `expires_at` with a comparison.
 //
 // Requires the `delegation.read` scope and the admin role on the project.
+//
+// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/delegations/query
 func (c *Client) QueryPlatformDelegations(ctx context.Context, request *QueryDelegationsRequest) (QueryPlatformDelegationsRes, error) {
@@ -34897,11 +34897,11 @@ func (c *Client) sendQueryPlatformDelegations(ctx context.Context, request *Quer
 
 // QueryPlatformIdps invokes queryPlatformIdps operation.
 //
-// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 // cursor. Each identity provider appears once, with its newest revision.
+//
+// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/idps/query
 func (c *Client) QueryPlatformIdps(ctx context.Context, request *QueryIdpsRequest) (QueryPlatformIdpsRes, error) {
@@ -35038,14 +35038,14 @@ func (c *Client) sendQueryPlatformIdps(ctx context.Context, request *QueryIdpsRe
 
 // QueryPlatformSessions invokes queryPlatformSessions operation.
 //
-// The platform's own `querySessions`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a page of a project's sessions.
 //
 // Sessions of every lifecycle state are returned; each carries its `state`. Requires the
 // `session.read` scope and the admin role on the project: each session records the IP and user agent
 // its user signed in from, so a viewer or an editor is refused.
+//
+// The platform's own `querySessions`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/sessions/query
 func (c *Client) QueryPlatformSessions(ctx context.Context, request *QuerySessionsRequest) (QueryPlatformSessionsRes, error) {
@@ -35170,13 +35170,13 @@ func (c *Client) sendQueryPlatformSessions(ctx context.Context, request *QuerySe
 
 // QueryPlatformTeams invokes queryPlatformTeams operation.
 //
-// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a page of a project's teams.
 //
 // Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
 // project to list; without it, the credential's own project is listed.
+//
+// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/teams/query
 func (c *Client) QueryPlatformTeams(ctx context.Context, request *QueryTeamsRequest) (QueryPlatformTeamsRes, error) {
@@ -35313,9 +35313,6 @@ func (c *Client) sendQueryPlatformTeams(ctx context.Context, request *QueryTeams
 
 // QueryPlatformUsers invokes queryPlatformUsers operation.
 //
-// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns the users of a project, paginated with a cursor.
 //
 // `project_id` names the project to list; without it, the credential's own project is listed.
@@ -35327,6 +35324,9 @@ func (c *Client) sendQueryPlatformTeams(ctx context.Context, request *QueryTeams
 // `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 // carries no scopes: it may do both when it may read the whole project, and gets
 // `403 user.permission_denied` otherwise.
+//
+// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/users/query
 func (c *Client) QueryPlatformUsers(ctx context.Context, request *QueryUsersRequest) (QueryPlatformUsersRes, error) {
@@ -36392,9 +36392,6 @@ func (c *Client) sendRejectInvitation(ctx context.Context, request *InvitationTo
 
 // RemovePlatformOrigin invokes removePlatformOrigin operation.
 //
-// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Removes one origin pattern from the project's origins.
 //
 // Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
@@ -36402,6 +36399,9 @@ func (c *Client) sendRejectInvitation(ctx context.Context, request *InvitationTo
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
 //
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
+//
+// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/origins/remove
 func (c *Client) RemovePlatformOrigin(ctx context.Context, request *RemovePlatformOriginReq) (RemovePlatformOriginRes, error) {
@@ -36529,9 +36529,6 @@ func (c *Client) sendRemovePlatformOrigin(ctx context.Context, request *RemovePl
 
 // RemovePlatformPreview invokes removePlatformPreview operation.
 //
-// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Ends a preview before it expires: the URL stops being served at once.
 //
 // The deployments to it stay in the history. The call is idempotent. A URL with no live preview
@@ -36540,6 +36537,9 @@ func (c *Client) sendRemovePlatformOrigin(ctx context.Context, request *RemovePl
 //
 // The URL travels in the body rather than the path because an origin contains `/`. Take it from
 // `listProjectPreviews` (`GET /projects/{project_id}/previews`).
+//
+// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/previews/remove
 func (c *Client) RemovePlatformPreview(ctx context.Context, request *RemovePreviewRequest) (RemovePlatformPreviewRes, error) {
@@ -37603,9 +37603,6 @@ func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params Rev
 
 // RevokeMyPlatformConsent invokes revokeMyPlatformConsent operation.
 //
-// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 // (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 //
@@ -37618,6 +37615,9 @@ func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params Rev
 // With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 // consent: a token issued to a client does not, as it does not end a session either.
+//
+// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/me/consents/{consent_id}
 func (c *Client) RevokeMyPlatformConsent(ctx context.Context, params RevokeMyPlatformConsentParams) (RevokeMyPlatformConsentRes, error) {
@@ -37751,9 +37751,6 @@ func (c *Client) sendRevokeMyPlatformConsent(ctx context.Context, params RevokeM
 
 // RevokeMyPlatformConsents invokes revokeMyPlatformConsents operation.
 //
-// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
 // token any client holds for the user, including the project's own clients that never asked for
 // consent, and every authorization code not redeemed yet.
@@ -37767,6 +37764,9 @@ func (c *Client) sendRevokeMyPlatformConsent(ctx context.Context, params RevokeM
 // With `project_id`, the consents are revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 // a token issued to a client does not.
+//
+// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/me/consents
 func (c *Client) RevokeMyPlatformConsents(ctx context.Context) (RevokeMyPlatformConsentsRes, error) {
@@ -37879,9 +37879,6 @@ func (c *Client) sendRevokeMyPlatformConsents(ctx context.Context) (res RevokeMy
 
 // RevokeMyPlatformSession invokes revokeMyPlatformSession operation.
 //
-// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Revokes the caller's own session by deleting it, which signs the user out.
 //
 // The request needs the session cookie issued at creation (or superseded by a handoff exchange). It
@@ -37891,6 +37888,9 @@ func (c *Client) sendRevokeMyPlatformConsents(ctx context.Context) (res RevokeMy
 //
 // With `project_id`, only a session of that project is revoked. A session of another project is left
 // alone, and so is its cookie.
+//
+// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/sessions/me
 func (c *Client) RevokeMyPlatformSession(ctx context.Context) (RevokeMyPlatformSessionRes, error) {
@@ -38146,9 +38146,6 @@ func (c *Client) sendRevokeMySession(ctx context.Context, params RevokeMySession
 
 // RevokePlatformDelegation invokes revokePlatformDelegation operation.
 //
-// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
 // token issued under one is refused from its next call after the revoke. It writes
 // `authz.delegation.revoked` with `reason` `admin_revoked`.
@@ -38156,6 +38153,9 @@ func (c *Client) sendRevokeMySession(ctx context.Context, params RevokeMySession
 // It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
 // and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
 // `delegation.delete` scope and the admin role on the project.
+//
+// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/delegations/{delegation_id}/revoke
 func (c *Client) RevokePlatformDelegation(ctx context.Context, params RevokePlatformDelegationParams) (RevokePlatformDelegationRes, error) {
@@ -38290,9 +38290,6 @@ func (c *Client) sendRevokePlatformDelegation(ctx context.Context, params Revoke
 
 // RevokePlatformRelease invokes revokePlatformRelease operation.
 //
-// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
 // (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
 // returns. It records a `release.revoked` event.
@@ -38313,6 +38310,9 @@ func (c *Client) sendRevokePlatformDelegation(ctx context.Context, params Revoke
 //
 // The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 // another project answers not found exactly as an unknown ID does.
+//
+// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/releases/{release_id}/revoke
 func (c *Client) RevokePlatformRelease(ctx context.Context, params RevokePlatformReleaseParams) (RevokePlatformReleaseRes, error) {
@@ -38459,9 +38459,6 @@ func (c *Client) sendRevokePlatformRelease(ctx context.Context, params RevokePla
 
 // RevokePlatformSession invokes revokePlatformSession operation.
 //
-// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
@@ -38471,6 +38468,9 @@ func (c *Client) sendRevokePlatformRelease(ctx context.Context, params RevokePla
 //
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 // After revocation, any tokens derived from the session are invalidated.
+//
+// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // DELETE /platform/sessions/{session_id}
 func (c *Client) RevokePlatformSession(ctx context.Context, params RevokePlatformSessionParams) (RevokePlatformSessionRes, error) {
@@ -38604,9 +38604,6 @@ func (c *Client) sendRevokePlatformSession(ctx context.Context, params RevokePla
 
 // RevokePlatformUserConsents invokes revokePlatformUserConsents operation.
 //
-// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
 // for the signed-in user: revokes all of the user's consents and ends every refresh token any client
 // holds for them, including the project's own clients that never asked for consent, and every
@@ -38628,6 +38625,9 @@ func (c *Client) sendRevokePlatformSession(ctx context.Context, params RevokePla
 // user is one, or answers `403 user.permission_denied` with `details.details.reason`
 // `target_holds_more`. On the reserved platform project only an operator may call it for another user
 // (reason `operators_only`).
+//
+// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/{user_id}/consents
 //
@@ -39515,9 +39515,6 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 
 // RollbackPlatformDeployment invokes rollbackPlatformDeployment operation.
 //
-// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Rolls back to an earlier deployment by deploying its release again to the same origins, with the
 // same variable values. A listed primary origin that deployment left out serves nothing until the next
 // deployment to `primary`, and one it named serves its release again, even when the live deployment
@@ -39551,6 +39548,9 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 //     `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
 //   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 //     a deployment of a release that is not revoked.
+//
+// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/deployments/{deployment_id}/rollback
 func (c *Client) RollbackPlatformDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (RollbackPlatformDeploymentRes, error) {
@@ -39906,9 +39906,6 @@ func (c *Client) sendRotateApplicationClientSecret(ctx context.Context, request 
 
 // RotatePlatformApplicationClientSecret invokes rotatePlatformApplicationClientSecret operation.
 //
-// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
-// which signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Replaces the secret of one confidential client of an application and returns the new secret once.
 // Name the client by its slug in `client`; the application's `definition.clients` lists them, as
 // `getApplication` (`GET /applications/{application_id}`) returns it.
@@ -39934,6 +39931,9 @@ func (c *Client) sendRotateApplicationClientSecret(ctx context.Context, request 
 // with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
 // client holds no secret and is refused with `app.invalid`. The application is looked up in the
 // project in `project_id`.
+//
+// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
+// which signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/applications/{application_id}/client_secret/rotate
 func (c *Client) RotatePlatformApplicationClientSecret(ctx context.Context, request *RotateClientSecretRequest, params RotatePlatformApplicationClientSecretParams) (RotatePlatformApplicationClientSecretRes, error) {
@@ -40280,9 +40280,6 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 
 // SetPlatformUserPassword invokes setPlatformUserPassword operation.
 //
-// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Sets a user's password, hashed with the project's current password hashing policy.
 //
 // The new password replaces the current one, and setting it emits `auth.factor.password.set`. A
@@ -40322,6 +40319,9 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 //
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
+//
+// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // PUT /platform/users/{user_id}/password
 //
@@ -40478,9 +40478,6 @@ func (c *Client) sendSetPlatformUserPassword(ctx context.Context, request *SetUs
 
 // SetPlatformVariables invokes setPlatformVariables operation.
 //
-// The platform's own `setVariables`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
 // in the body are untouched. Existing deployments keep the values they froze.
 //
@@ -40499,6 +40496,9 @@ func (c *Client) sendSetPlatformUserPassword(ctx context.Context, request *SetUs
 //
 // Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 // The value never appears in either.
+//
+// The platform's own `setVariables`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // PATCH /platform/variables
 func (c *Client) SetPlatformVariables(ctx context.Context, request UpdateVariablesRequest, params SetPlatformVariablesParams) (SetPlatformVariablesRes, error) {
@@ -41253,9 +41253,6 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 
 // SubmitPlatformFlowStep invokes submitPlatformFlowStep operation.
 //
-// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Submits the user's input for the current step of a flow. The server validates it, processes it (for
 // example, verifies a credential), advances the flow through any invisible steps, and returns the next
 // visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
@@ -41314,6 +41311,9 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
+//
+// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/flows/{flow_id}/submit
 func (c *Client) SubmitPlatformFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error) {
@@ -41441,9 +41441,6 @@ func (c *Client) sendSubmitPlatformFlowStep(ctx context.Context, request *FlowSu
 
 // UpdateMyPlatformUser invokes updateMyPlatformUser operation.
 //
-// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Partially updates the caller's own schema-defined attributes. The merged result is validated against
 // the user's schema before commit. Concurrent writes are last-write-wins.
 //
@@ -41451,6 +41448,9 @@ func (c *Client) sendSubmitPlatformFlowStep(ctx context.Context, request *FlowSu
 //
 // A token issued for the person, or one of their personal access tokens, updates them as their session
 // does, with the `user.write` scope.
+//
+// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/users/me
 func (c *Client) UpdateMyPlatformUser(ctx context.Context, request *PatchMyUserRequest) (UpdateMyPlatformUserRes, error) {
@@ -41752,9 +41752,6 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 
 // UpdatePlatform invokes updatePlatform operation.
 //
-// The platform's own `updateProject`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Updates a project's name or password hashing method.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
@@ -41763,6 +41760,9 @@ func (c *Client) sendUpdateMyUser(ctx context.Context, request *PatchMyUserReque
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
+//
+// The platform's own `updateProject`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // PATCH /platform
 func (c *Client) UpdatePlatform(ctx context.Context, request *PatchProjectRequest) (UpdatePlatformRes, error) {
@@ -41899,13 +41899,13 @@ func (c *Client) sendUpdatePlatform(ctx context.Context, request *PatchProjectRe
 
 // UpdatePlatformTeam invokes updatePlatformTeam operation.
 //
-// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Renames an active team.
 //
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 // within the project, and a taken name answers `409`: choose another name.
+//
+// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/teams/{team_id}
 func (c *Client) UpdatePlatformTeam(ctx context.Context, request *UpdateTeamRequest, params UpdatePlatformTeamParams) (UpdatePlatformTeamRes, error) {
@@ -42063,9 +42063,6 @@ func (c *Client) sendUpdatePlatformTeam(ctx context.Context, request *UpdateTeam
 
 // UpdatePlatformUser invokes updatePlatformUser operation.
 //
-// The platform's own `updateUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Partially updates a user's schema-defined attributes, and optionally moves the user to another
 // registered schema. The merged result is validated against the schema before commit. Concurrent
 // writes are last-write-wins.
@@ -42091,6 +42088,9 @@ func (c *Client) sendUpdatePlatformTeam(ctx context.Context, request *UpdateTeam
 // more. On the reserved platform project only an operator changes another user's identifier (reason
 // `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
 // dry run answers the same.
+//
+// The platform's own `updateUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/users/{user_id}
 //
@@ -43017,9 +43017,6 @@ func (c *Client) sendVerifyAuthAttemptChallenge(ctx context.Context, request *Ve
 
 // VerifyPlatformAuthAttemptChallenge invokes verifyPlatformAuthAttemptChallenge operation.
 //
-// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.
 //
 // The proof format depends on the challenge method. For example:
@@ -43035,6 +43032,9 @@ func (c *Client) sendVerifyAuthAttemptChallenge(ctx context.Context, request *Ve
 //
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
+//
+// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (c *Client) VerifyPlatformAuthAttemptChallenge(ctx context.Context, request *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error) {

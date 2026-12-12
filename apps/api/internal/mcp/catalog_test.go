@@ -394,16 +394,20 @@ func TestRewriteTellsNamesAndDataFromKeywords(t *testing.T) {
 	}, rewritten)
 }
 
-// shownBy is what a plain connection lists to a credential that carries the
-// scopes allows says, and what the list weighs as a client gets it.
+// shownBy is what a plain connection lists to a person's credential that
+// carries the scopes allows says, and what the list weighs as a client gets
+// it.
 func shownBy(t *testing.T, allows func(scope string) bool) ([]string, int) {
 	t.Helper()
 	offerings, err := embeddedCatalog(t).tools()
 	require.NoError(t, err)
+	person := Credential{Person: true, Covers: func(_ string, scopes []string) bool {
+		return !slices.ContainsFunc(scopes, func(scope string) bool { return !allows(scope) })
+	}}
 	var names []string
 	var listed []any
 	for _, offering := range offerings {
-		if !(selection{}).includes(offering) || slices.ContainsFunc(offering.op.scopes, func(scope string) bool { return !allows(scope) }) {
+		if !(selection{}).includes(offering) || !person.covers(offering.op) {
 			continue
 		}
 		names = append(names, offering.op.id)
@@ -444,8 +448,9 @@ func TestOnlyTheseToolsAreHeavy(t *testing.T) {
 	}
 
 	// buildRelease takes the files of .zitadel/ as written on disk, and its
-	// input repeats the schema of every kind of config.
-	assert.Equal(t, []string{"buildRelease"}, heavy)
+	// input repeats the schema of every kind of config; so does the
+	// platform's.
+	assert.Equal(t, []string{"buildPlatformRelease", "buildRelease"}, heavy)
 }
 
 // The tool sets are the spec's tags, each operation in the set of its one
@@ -457,9 +462,9 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "build_release", "delegations", "deployments", "events",
+		"applications", "branding", "build_platform_release", "build_release", "delegations", "deployments", "events",
 		"flow_definitions", "identity_providers", "invitations",
-		"oauth_settings", "policies", "previews", "projects", "releases",
+		"oauth_settings", "platform", "platform_accounts", "policies", "previews", "projects", "releases",
 		"role_assignments", "schemas", "search", "sessions", "teams", "users",
 		"variables",
 	}, sets)
@@ -508,7 +513,7 @@ func TestToolsThatAnswerWithACredentialSaySo(t *testing.T) {
 		}
 	}
 	slices.Sort(saying)
-	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "rotateApplicationClientSecret"}, saying)
+	assert.Equal(t, []string{"createInvitation", "createMyPersonalAccessToken", "createProject", "createProjectClaim", "publishApplication", "publishPlatformApplication", "rotateApplicationClientSecret", "rotatePlatformApplicationClientSecret"}, saying)
 	for _, op := range c.operations {
 		if op.returnsSecret && op.appPlane {
 			assert.False(t, op.offered(), "%s is an application's, and no tool", op.id)

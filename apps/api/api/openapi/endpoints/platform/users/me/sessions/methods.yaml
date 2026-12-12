@@ -3,11 +3,8 @@ get:
   operationId: listMyPlatformSessions
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: List my sessions'
+  summary: List my sessions on the platform
   description: |
-    The platform's own `listMySessions`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Lists the signed-in user's own sessions in the project they signed in to,
     newest first, each with the IP address and user agent it began with.
 
@@ -24,6 +21,9 @@ get:
     A token issued for the person reads the sessions too, when it carries
     `session.read`. A project secret is no person: it is answered `401`, as
     a request without a credential.
+
+    The platform's own `listMySessions`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

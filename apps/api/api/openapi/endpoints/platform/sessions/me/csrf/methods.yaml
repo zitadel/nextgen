@@ -3,12 +3,9 @@ get:
   operationId: getMyPlatformSessionCsrfToken
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Get my session''s CSRF token'
+  summary: Get my session's CSRF token on the platform
   # The CSRF design is in ADR 053 §5.
   description: |
-    The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns the session-bound token that protects against cross-site request
     forgery (CSRF). Browser code sends it in the `X-Zitadel-CSRF` header on the
     state-changing requests that the session cookie authenticates and that
@@ -19,6 +16,9 @@ get:
 
     With `project_id`, the token is returned only when the session belongs to
     that project.
+
+    The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

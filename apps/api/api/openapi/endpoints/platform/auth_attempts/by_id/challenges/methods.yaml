@@ -3,17 +3,17 @@ post:
   operationId: createPlatformAuthAttemptChallenge
   x-zitadel-availability: platform
   x-zitadel-plane: app
-  summary: 'Platform: Issue a factor challenge'
+  summary: Issue a factor challenge on the platform
   description: |
-    The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Issues a challenge, a request to prove one factor, within an authentication attempt.
 
     A challenge names one factor method, such as password, passkey, TOTP or OTP
     via SMS. The response carries the challenge's `challenge_id`, method,
     metadata and any UI hints. The client then submits the proof with
     `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
+
+    The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

@@ -3,11 +3,8 @@ post:
   operationId: createPlatformDeployment
   x-zitadel-availability: platform
   x-zitadel-destructive: true
-  summary: 'Platform: Create a deployment'
+  summary: Create a deployment on the platform
   description: |
-    The platform's own `createDeployment`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Creates a deployment: it makes a release live on the project's primary
     origins or on preview URLs.
 
@@ -60,6 +57,9 @@ post:
     - `409 rel.revoked`: the release is revoked and cannot be deployed. Change
       the configuration and build a new release, or deploy a release that is
       not revoked. Rebuilding unchanged content returns the same revoked release.
+
+    The platform's own `createDeployment`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:
@@ -266,11 +266,8 @@ post:
 get:
   operationId: listPlatformDeployments
   x-zitadel-availability: platform
-  summary: 'Platform: List deployments'
+  summary: List deployments on the platform
   description: |
-    The platform's own `listDeployments`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists the project's deployments: the history of what ran where and when,
     or with `live=true` what is served now.
 
@@ -297,6 +294,9 @@ get:
     `expand: ["release"]` embeds the release each deployment made live. It
     requires `release.read` and does not change the ordering or the page
     tokens.
+
+    The platform's own `listDeployments`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

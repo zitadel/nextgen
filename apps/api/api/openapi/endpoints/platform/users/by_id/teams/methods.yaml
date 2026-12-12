@@ -2,11 +2,8 @@
 get:
   operationId: listPlatformUserTeams
   x-zitadel-availability: platform
-  summary: 'Platform: List the teams a user belongs to'
+  summary: List the teams a user belongs to on the platform
   description: |
-    The platform's own `listUserTeams`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Lists the teams a user belongs to, ordered by team name. Each entry carries
     the team's name, so a client renders a page without resolving IDs one by
     one.
@@ -15,6 +12,9 @@ get:
     team that owns the user's lifecycle is reported as
     `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
     the user was removed from are not returned.
+
+    The platform's own `listUserTeams`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

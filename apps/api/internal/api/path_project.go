@@ -44,6 +44,13 @@ type pathProjectRouter struct {
 }
 
 func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	servePathProject(w, r, p.prefix, p.platformProjectID, p.Router)
+}
+
+// servePathProject serves r with next, the path's project in its context: a
+// /platform path on the platform project's path that serves it, and the
+// platform project's own project paths refused.
+func servePathProject(w http.ResponseWriter, r *http.Request, prefix, platformProjectID string, next http.Handler) {
 	// The generated router matches the escaped path with the escapes of
 	// unreserved characters undone, so every path check here reads that
 	// path: "/projects/%70roj_platform" is the platform project's.
@@ -51,29 +58,24 @@ func (p pathProjectRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if normalized, ok := uri.NormalizeEscapedPath(path); ok {
 		path = normalized
 	}
-	if refusePlatformProjectPath(w, r, path, p.prefix, p.platformProjectID) {
+	if refusePlatformProjectPath(w, r, path, prefix, platformProjectID) {
 		return
 	}
-	if served, ok := platformProjectPath(path, p.prefix, p.platformProjectID); ok {
+	if served, ok := platformProjectPath(path, prefix, platformProjectID); ok {
 		r, path = onPath(r, served), served
 	}
-	if id, ok := httputil.ProjectOfPath(path, p.prefix); ok {
+	if id, ok := httputil.ProjectOfPath(path, prefix); ok {
 		r = r.WithContext(withPathProject(r.Context(), id))
 	}
-	p.Router.ServeHTTP(w, r)
+	next.ServeHTTP(w, r)
 }
 
-// WithToolPathProjects puts the path's project into the context of the MCP
-// endpoint's in-process requests (see PathProject), as the API's mount does
-// for the network's. A tool is the project operation it names, for the
-// platform project too (internal/mcp), so its path is the endpoint's own
-// address and not one a caller chose: the refusal of the platform project's
-// own paths is the network's alone.
-func WithToolPathProjects(next http.Handler) http.Handler {
+// WithToolPathProjects serves the MCP endpoint's in-process requests as the
+// API's mount serves the network's (see PathProject): a tool is an
+// operation of the API, the platform's own at their /platform paths, and a
+// project tool named with the platform project is refused as its path is.
+func WithToolPathProjects(next http.Handler, platformProjectID string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if id, ok := httputil.ProjectOfPath(r.URL.EscapedPath(), client.PathPrefix); ok {
-			r = r.WithContext(withPathProject(r.Context(), id))
-		}
-		next.ServeHTTP(w, r)
+		servePathProject(w, r, client.PathPrefix, platformProjectID, next)
 	})
 }

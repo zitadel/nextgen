@@ -3,11 +3,8 @@ get:
   operationId: getPlatformSession
   x-zitadel-availability: platform
   x-zitadel-cli: platform session get
-  summary: 'Platform: Get a session by ID'
+  summary: Get a session by ID on the platform
   description: |
-    The platform's own `getSession`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns the current state of a session, including its factors and all currently satisfied assurance levels.
 
     An assurance level is a profile, such as `urn:nist:aal:2`, that the
@@ -18,6 +15,9 @@ get:
 
     A session is read by its own user, by an admin of its project and by the
     deployment's operators. A viewer or an editor of the project is refused.
+
+    The platform's own `getSession`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:
@@ -60,11 +60,8 @@ delete:
   operationId: revokePlatformSession
   x-zitadel-availability: platform
   x-zitadel-cli: platform session revoke
-  summary: 'Platform: Revoke a session'
+  summary: Revoke a session on the platform
   description: |
-    The platform's own `revokeSession`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Revokes a session by deleting it, immediately and for good. A later
     `getSession` (`GET /sessions/{session_id}`) for it answers `404`.
 
@@ -76,6 +73,9 @@ delete:
     Idempotent: revoking a session that does not exist, or was already revoked,
     still returns `204`. After revocation, any tokens derived from the session are
     invalidated.
+
+    The platform's own `revokeSession`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

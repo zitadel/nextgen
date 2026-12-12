@@ -3,11 +3,8 @@ get:
   operationId: getPlatformAuthAttempt
   x-zitadel-availability: platform
   x-zitadel-plane: app
-  summary: 'Platform: Get an authentication attempt by ID'
+  summary: Get an authentication attempt by ID on the platform
   description: |
-    The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns the current state of an authentication attempt, one sign-in round.
 
     The response holds the attempt's state, available factors for the next
@@ -15,6 +12,9 @@ get:
 
     Use it to poll during long-running factor verifications, for example waiting
     for a federated identity provider (IdP) callback or a device flow.
+
+    The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

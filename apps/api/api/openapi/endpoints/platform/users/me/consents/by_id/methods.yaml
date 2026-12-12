@@ -3,11 +3,8 @@ delete:
   operationId: revokeMyPlatformConsent
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Revoke my consent'
+  summary: Revoke my consent on the platform
   description: |
-    The platform's own `revokeMyConsent`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Revokes one of the signed-in user's consents, by the `id` that
     `listMyConsents` (`GET /users/me/consents`) lists, and ends every refresh
     token its client holds for the user.
@@ -23,6 +20,9 @@ delete:
     that project. Cookie requests follow the `sessionCookie` scheme's CSRF
     rules. Only the person's session revokes a consent: a token issued to a
     client does not, as it does not end a session either.
+
+    The platform's own `revokeMyConsent`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

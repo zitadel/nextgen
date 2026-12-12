@@ -3,11 +3,8 @@ post:
   operationId: createPlatformTeamMembership
   x-zitadel-availability: platform
   x-zitadel-cli: platform team member add
-  summary: 'Platform: Create a team membership'
+  summary: Create a team membership on the platform
   description: |
-    The platform's own `createTeamMembership`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Adds an existing user of the team's project to the team as an active member.
 
     The caller needs the `admin` role on the team's project: a member of a team
@@ -36,6 +33,9 @@ post:
     and the request's events carry `metadata.authorization.path`
     `owning_team_recovery`. A team of any other project is that project's to
     manage.
+
+    The platform's own `createTeamMembership`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

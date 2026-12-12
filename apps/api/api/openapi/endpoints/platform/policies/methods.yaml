@@ -2,11 +2,8 @@
 get:
   operationId: listPlatformPolicies
   x-zitadel-availability: platform
-  summary: 'Platform: List policies'
+  summary: List policies on the platform
   description: |
-    The platform's own `listPolicies`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists the project's policies, one per policy name, each as its newest
     revision.
 
@@ -16,6 +13,9 @@ get:
     that never published one gets an empty list.
 
     The lookup is scoped to the project in `project_id`.
+
+    The platform's own `listPolicies`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:
@@ -75,11 +75,8 @@ get:
 post:
   operationId: publishPlatformPolicy
   x-zitadel-availability: platform
-  summary: 'Platform: Publish a policy'
+  summary: Publish a policy on the platform
   description: |
-    The platform's own `publishPolicy`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Publishes one policy of the project as a new immutable
     revision, creating the policy on its first publish. A revision applies
     once a deployed release pins it. Nothing already stored is
@@ -106,6 +103,9 @@ post:
 
     A setting left out is off, and `{}` switches every rule off; there are no
     defaults.
+
+    The platform's own `publishPolicy`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

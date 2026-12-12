@@ -3,11 +3,8 @@ post:
   operationId: removePlatformOrigin
   x-zitadel-availability: platform
   x-zitadel-destructive: true
-  summary: 'Platform: Remove an origin pattern'
+  summary: Remove an origin pattern on the platform
   description: |
-    The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Removes one origin pattern from the project's origins.
 
     Requests from URLs only that pattern admitted are refused from then on.
@@ -17,6 +14,9 @@ post:
     Removing a pattern that is already absent is idempotent and answers `204`.
 
     The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
+
+    The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

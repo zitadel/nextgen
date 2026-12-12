@@ -3,11 +3,8 @@ post:
   operationId: revokePlatformRelease
   x-zitadel-availability: platform
   x-zitadel-destructive: true
-  summary: 'Platform: Revoke a release'
+  summary: Revoke a release on the platform
   description: |
-    The platform's own `revokeRelease`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Revokes a release, so that its content is never served again. Pass the
     `id` that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. It
     records a `release.revoked` event.
@@ -32,6 +29,9 @@ post:
     The call takes no body. The lookup is scoped to the project in
     `project_id`, so a release ID of another project answers not found exactly
     as an unknown ID does.
+
+    The platform's own `revokeRelease`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

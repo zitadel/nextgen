@@ -2,11 +2,8 @@
 post:
   operationId: publishPlatformBranding
   x-zitadel-availability: platform
-  summary: 'Platform: Publish a branding revision'
+  summary: Publish a branding revision on the platform
   description: |
-    The platform's own `publishBranding`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Publishes a new immutable branding revision for the project, and records a
     `branding.created` event. Branding revisions cannot be updated or deleted.
     Every edit publishes a new revision. Flow responses carry the branding
@@ -19,6 +16,9 @@ post:
     banned patterns such as `<script>` tags, inline event handlers, and the
     `| raw` filter). Authoritative LiquidJS validation runs at authoring
     time, in `zitadel deploy` and `zitadel deploy --dry-run`.
+
+    The platform's own `publishBranding`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:
@@ -62,11 +62,8 @@ post:
 get:
   operationId: listPlatformBranding
   x-zitadel-availability: platform
-  summary: 'Platform: List branding revisions'
+  summary: List branding revisions on the platform
   description: |
-    The platform's own `listBranding`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists a project's branding revisions, newest first, paginated with a cursor.
     The first entry of the first page is the newest revision.
 
@@ -75,6 +72,9 @@ get:
 
     The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
     that a release pins for `kind: branding`.
+
+    The platform's own `listBranding`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

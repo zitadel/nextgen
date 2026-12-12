@@ -2,14 +2,14 @@
 get:
   operationId: getPlatformUserPasswordState
   x-zitadel-availability: platform
-  summary: 'Platform: Get a user''s password state'
+  summary: Get a user's password state on the platform
   description: |
-    The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns when the user's current password was set, and leaves `set_at` out
     when the user has none. The password and its hash are never returned;
     `setUserPassword` (`PUT` on the same path) sets one.
+
+    The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:
@@ -55,11 +55,8 @@ put:
   x-zitadel-availability: platform
   x-zitadel-destructive: true
   x-zitadel-takes-secret: true
-  summary: 'Platform: Set a user''s password'
+  summary: Set a user's password on the platform
   description: |
-    The platform's own `setUserPassword`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Sets a user's password, hashed with the project's current password hashing
     policy.
 
@@ -107,6 +104,9 @@ put:
 
     A person's token, or one of their personal access tokens, calls it with
     the `user.set_password` scope, which no other operation takes.
+
+    The platform's own `setUserPassword`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

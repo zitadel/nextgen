@@ -3,11 +3,8 @@ delete:
   operationId: deletePlatformTeamMembership
   x-zitadel-availability: platform
   x-zitadel-cli: platform team member rm
-  summary: 'Platform: Delete a team membership'
+  summary: Delete a team membership on the platform
   description: |
-    The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 
     The caller needs the `admin` role on the team's project. The user keeps
@@ -31,6 +28,9 @@ delete:
     gives (reason `target_holds_more`), and from a team that owns a project
     only one of its active members or an operator removes a member (reason
     `owning_team_members_only`), both answering `403 team.permission_denied`.
+
+    The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

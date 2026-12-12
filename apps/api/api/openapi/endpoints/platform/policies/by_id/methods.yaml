@@ -2,11 +2,8 @@
 get:
   operationId: getPlatformPolicy
   x-zitadel-availability: platform
-  summary: 'Platform: Get a policy by ID'
+  summary: Get a policy by ID on the platform
   description: |
-    The platform's own `getPolicy`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns a policy as its newest revision. A revision applies once a deployed
     release pins it.
 
@@ -15,6 +12,9 @@ get:
 
     The lookup is scoped to the project in `project_id`: a policy of another
     project answers not found exactly as an unknown ID does.
+
+    The platform's own `getPolicy`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

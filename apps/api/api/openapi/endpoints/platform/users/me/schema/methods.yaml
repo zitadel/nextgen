@@ -3,11 +3,8 @@ get:
   operationId: getMyPlatformUserSchema
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Get my user schema'
+  summary: Get my user schema on the platform
   description: |
-    The platform's own `getMyUserSchema`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns the schema that validates the signed-in user's own record.
 
     With `project_id`, the schema is returned only when the session belongs to
@@ -16,6 +13,9 @@ get:
     A token issued for the person reads the schema too, when it carries
     `schema.read`. A project secret is no person: it is answered `401`, as
     a request without a credential.
+
+    The platform's own `getMyUserSchema`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

@@ -200,9 +200,15 @@ func (c Config) challenge(below string) string {
 
 // Credential is an accepted bearer, as far as the endpoint needs to know it.
 type Credential struct {
-	// ProjectID is the project the credential belongs to. A call that leaves
-	// project_id out means this one.
+	// ProjectID is the project the credential belongs to. A project secret's
+	// call that leaves project_id out means this one.
 	ProjectID string
+	// Person says the credential is a person's: a token issued for them or
+	// one of their personal access tokens. Their project is the platform,
+	// where their account is and not their work, so a call names its
+	// project and none stands in. The platform's own operations are a
+	// person's alone.
+	Person bool
 	// Covers reports whether the credential may be used on an operation
 	// that names scopes, by the rules the API checks one with. The endpoint
 	// lists a tool only to a credential that covers its operation. Nil covers
@@ -212,7 +218,16 @@ type Credential struct {
 
 // covers reports whether the credential may be used on an operation.
 func (c Credential) covers(op operation) bool {
-	return c.Covers != nil && c.Covers(op.id, op.scopes)
+	if op.platformOf != "" && !c.Person {
+		return false
+	}
+	// A person's own operation on a project (/projects/{project_id}/users/me)
+	// is an end user's of that project: a person's account is the
+	// platform's, getMyPlatformUser and the rest.
+	if c.Person && op.ownOnProject() {
+		return false
+	}
+	return c.Covers != nil && c.Covers(op.authorizedAs(), op.scopes)
 }
 
 // credentialExtra is the key a request's credential travels under from the
@@ -643,8 +658,8 @@ func (s *server) verify(ctx context.Context, token string, _ *http.Request) (*au
 
 // instructions is what the server tells every client about its tools.
 const instructions = "Each tool is one operation of the Zitadel API, called with the credential this connection carries. " +
-	"A project_id you leave out means the credential's own project: a project secret's project, or the home project of the person signed in, which holds their account and not necessarily their work; search reads further, as its description says. " +
-	"Signed in as a person, start with getMyUser, which says who they are, then listMyProjects, the projects they can act on, to learn where their work is. " +
+	"A tool on a project takes project_id. Signed in as a person, name it on every call: start with getMyPlatformUser, which says who they are, then listMyProjects, the projects they can act on. A project secret's own project stands in when it is left out. " +
+	"The platform is not a project: its own users, teams, sessions and sign-in are the tools named with Platform, such as queryPlatformUsers. " +
 	"A tool's name is the operation's operationId, as the API reference names it. " +
 	"To add sign-in to an app, read skill://zitadel-add-login/SKILL.md, which creates the project and points at the skill for the app's framework, skill://zitadel-sdk-<framework>/SKILL.md. " +
 	"You are shown the tools this credential's scopes allow. " +
@@ -889,6 +904,10 @@ func emptyList(body []byte, items string) bool {
 	return len(list) == 0
 }
 
+// errNoProjectNamed refuses a person's call that names no project: none
+// stands in, so a forgotten project_id never acts on the platform.
+var errNoProjectNamed = errors.New("project_id names the project to act on, and a person's call names it: listMyProjects lists the projects you can act on. The platform's own users, teams and sessions are the tools named with Platform, such as queryPlatformUsers")
+
 // request is the operation's own request for a call: the path filled in, the
 // query parameters the call names (a list repeats its name), and the body. It
 // carries the caller's credential, address and user agent, so the API sees who
@@ -911,6 +930,9 @@ func (op operation) request(ctx context.Context, prefix string, args map[string]
 			return nil, fmt.Errorf("%s: %w", param.name, err)
 		}
 		if value == "" && param.name == projectArgument {
+			if from.credential.Person {
+				return nil, errNoProjectNamed
+			}
 			value = from.credential.ProjectID
 		}
 		if unsafePathValue(value) {
@@ -924,6 +946,9 @@ func (op operation) request(ctx context.Context, prefix string, args map[string]
 		raw, given := args[param.name]
 		if !given || string(raw) == "null" {
 			if param.name == projectArgument && param.required {
+				if from.credential.Person {
+					return nil, errNoProjectNamed
+				}
 				query.Set(param.name, from.credential.ProjectID)
 			}
 			continue

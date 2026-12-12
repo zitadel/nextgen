@@ -3,11 +3,8 @@ get:
   operationId: getMyPlatformPasswordState
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Get my password state'
+  summary: Get my password state on the platform
   description: |
-    The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns when the signed-in user's current password was set, and leaves
     `set_at` out when they have none. The password and its hash are never
     returned.
@@ -18,6 +15,9 @@ get:
     A token issued for the person reads the state too, when it carries
     `user.read`. A project secret is no person: it is answered `401`, as
     a request without a credential.
+
+    The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

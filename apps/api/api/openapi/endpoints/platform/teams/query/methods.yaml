@@ -4,16 +4,16 @@ post:
   x-zitadel-availability: platform
   x-zitadel-cli: platform team list
   x-zitadel-read-only: true
-  summary: 'Platform: Query teams'
+  summary: Query teams on the platform
   description: |
-    The platform's own `queryTeams`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns a page of a project's teams.
 
     Pass the response's `next_page_token` as `page_token` to fetch the next
     page. `project_id` names the project to list; without it, the credential's
     own project is listed.
+
+    The platform's own `queryTeams`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

@@ -217,14 +217,10 @@ func platformOperation(op *yaml.Node, account bool) error {
 		case availability:
 			// A twin is the platform's: it says so.
 			v.Value = "platform"
-		case "x-zitadel-agent-note", "x-zitadel-unasked", "x-zitadel-asks":
-			// Only the MCP endpoint reads these, and it offers the project
-			// operation for the platform, never its twin (internal/mcp).
-			continue
 		case "tags":
 			v.Content = []*yaml.Node{{Kind: yaml.ScalarNode, Tag: "!!str", Value: tag}}
 		case "summary":
-			v.Value = "Platform: " + v.Value
+			v.Value = platformSummary(v.Value)
 		case "parameters":
 			params := v.Content[:0]
 			for _, p := range v.Content {
@@ -256,10 +252,22 @@ func platformOperation(op *yaml.Node, account bool) error {
 			what = "the same operation for the platform project, which signs in\n" +
 				"the people who use the console, the CLI and other clients of the platform."
 		}
-		d.Value = "The platform's own `" + id + "`: " + what + "\n\n" + d.Value
+		d.Value = strings.TrimRight(d.Value, "\n") + "\n\nThe platform's own `" + id + "`: " + what + "\n"
 		d.Style = yaml.LiteralStyle
 	}
 	return nil
+}
+
+// platformSummary is the summary of the platform's twin of an operation
+// summarized as summary: the same words, the verb first as every title opens,
+// and the platform named. The project's own record is the platform itself.
+func platformSummary(summary string) string {
+	for _, project := range []string{"a project by ID", "a project"} {
+		if strings.HasSuffix(summary, " "+project) {
+			return strings.TrimSuffix(summary, project) + "the platform"
+		}
+	}
+	return summary + " on the platform"
 }
 
 // projectIDParameter reports whether p is the project_id path parameter,

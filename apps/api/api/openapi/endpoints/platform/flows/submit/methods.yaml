@@ -4,11 +4,8 @@ post:
   x-zitadel-availability: platform
   x-zitadel-cookie: _zflow_{flow_id}
   x-zitadel-returns-secret: true
-  summary: 'Platform: Submit a flow step'
+  summary: Submit a flow step on the platform
   description: |
-    The platform's own `submitFlowStep`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Submits the user's input for the current step of a flow. The server
     validates it, processes it (for example, verifies a credential), advances
     the flow through any invisible steps, and returns the next visible step.
@@ -77,6 +74,9 @@ post:
     Reuses the deployment sealed into the flow's cookie at `createFlow`; it
     does not re-resolve from `Origin`. If that release was revoked since the attempt
     started, the response is `409` with `rel.revoked`.
+
+    The platform's own `submitFlowStep`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security: []

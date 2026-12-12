@@ -3,11 +3,8 @@ post:
   operationId: evaluatePlatformPolicy
   x-zitadel-availability: platform
   x-zitadel-read-only: true
-  summary: 'Platform: Evaluate a policy'
+  summary: Evaluate a policy on the platform
   description: |
-    The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Evaluates a policy config against one request, without side effects, and
     answers the decision the operation would reach. A policy holds a
     project's rules for the operations that evaluate it, such as setting a
@@ -36,6 +33,9 @@ post:
     Read that policy, for example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
 
     The caller needs read access to the project in `project_id`.
+
+    The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

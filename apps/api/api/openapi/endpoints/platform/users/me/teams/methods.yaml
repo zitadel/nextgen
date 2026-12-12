@@ -3,11 +3,8 @@ get:
   operationId: listMyPlatformTeams
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: List the teams I belong to'
+  summary: List the teams I belong to on the platform
   description: |
-    The platform's own `listMyTeams`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Lists the teams the signed-in user belongs to, ordered by team name.
 
     With `project_id`, the teams are listed only when the session belongs to
@@ -16,6 +13,9 @@ get:
     A token issued for the person reads the teams too, when it carries
     `team.read`. A project secret is no person: it is answered `401`, as
     a request without a credential.
+
+    The platform's own `listMyTeams`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

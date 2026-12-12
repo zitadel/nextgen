@@ -2,11 +2,8 @@
 post:
   operationId: addPlatformOrigin
   x-zitadel-availability: platform
-  summary: 'Platform: Add an origin pattern'
+  summary: Add an origin pattern on the platform
   description: |
-    The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
 
     An origin pattern says which web origins the project accepts. A `primary`
@@ -23,6 +20,9 @@ post:
     answers `201` with the stored origin. If the pattern exists with the other
     kind, the request is refused with `origin.kind_conflict`: remove it with
     `removeProjectOrigin` (`POST /projects/{project_id}/origins/remove`), then add it again.
+
+    The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

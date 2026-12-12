@@ -2,16 +2,16 @@
 get:
   operationId: getPlatform
   x-zitadel-availability: platform
-  summary: 'Platform: Get a project by ID'
+  summary: Get the platform
   description: |
-    The platform's own `getProject`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns a project's current state: its name, origins, password hashing
     method and owning team.
 
     Authenticate with the project secret, or with the session of a signed-in
     person who holds a role on the project.
+
+    The platform's own `getProject`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:
@@ -58,11 +58,8 @@ get:
 patch:
   operationId: updatePlatform
   x-zitadel-availability: platform
-  summary: 'Platform: Update a project'
+  summary: Update the platform
   description: |
-    The platform's own `updateProject`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Updates a project's name or password hashing method.
 
     Fields you leave out keep their value. Sending `password_hash: null` drops
@@ -72,6 +69,9 @@ patch:
 
     Authenticate with the project secret, or with the session of a signed-in
     person who can act on the project.
+
+    The platform's own `updateProject`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

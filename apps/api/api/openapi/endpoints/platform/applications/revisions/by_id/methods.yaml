@@ -2,11 +2,8 @@
 get:
   operationId: getPlatformApplicationRevision
   x-zitadel-availability: platform
-  summary: 'Platform: Get a revision of an application'
+  summary: Get a revision of an application on the platform
   description: |
-    The platform's own `getApplicationRevision`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one revision of an application that authenticates its users via
     Zitadel, by its `revision_id`, the value a release pins. A declared
     application is served at the revision its deployment's release pins, so
@@ -14,6 +11,9 @@ get:
     secret.
 
     The lookup is scoped to the project in `project_id`.
+
+    The platform's own `getApplicationRevision`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

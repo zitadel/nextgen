@@ -4,11 +4,9 @@ post:
   x-zitadel-availability: platform
   x-zitadel-destructive: true
   x-zitadel-returns-secret: true
-  summary: 'Platform: Rotate a client secret'
+  x-zitadel-agent-note: Ask the user which `previous_secrets` to send. `revoke` is for a secret that leaked, and stops sign-in until every app has the new secret; `keep_one_day` replaces a secret without signing anyone out.
+  summary: Rotate a client secret on the platform
   description: |
-    The platform's own `rotateApplicationClientSecret`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Replaces the secret of one confidential client of an application and
     returns the new secret once. Name the client by its slug in `client`;
     the application's `definition.clients` lists them, as
@@ -42,6 +40,9 @@ post:
     with `setVariables` (`PATCH /variables`) and deploy. A public client
     holds no secret and is refused with `app.invalid`. The application is
     looked up in the project in `project_id`.
+
+    The platform's own `rotateApplicationClientSecret`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

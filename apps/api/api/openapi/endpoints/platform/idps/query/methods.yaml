@@ -3,14 +3,14 @@ post:
   operationId: queryPlatformIdps
   x-zitadel-availability: platform
   x-zitadel-read-only: true
-  summary: 'Platform: Query identity providers'
+  summary: Query identity providers on the platform
   description: |
-    The platform's own `queryIdps`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns the identity providers of a project, external sign-ins such as
     Google, paginated with a cursor. Each identity provider appears once, with
     its newest revision.
+
+    The platform's own `queryIdps`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

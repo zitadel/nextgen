@@ -4,11 +4,8 @@ post:
   x-zitadel-availability: platform
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
-  summary: 'Platform: Complete an authentication attempt and create a handoff token'
+  summary: Complete an authentication attempt and create a handoff token on the platform
   description: |
-    The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Completes an authentication attempt and mints a `handoff_token`.
 
     A handoff token is the short-lived credential that a completed attempt hands
@@ -26,6 +23,9 @@ post:
 
     A revoked release is refused when the handoff is exchanged, not here. A
     release is the configuration that `zitadel deploy` publishes.
+
+    The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

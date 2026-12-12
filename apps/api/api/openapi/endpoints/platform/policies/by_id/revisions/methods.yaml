@@ -2,11 +2,8 @@
 get:
   operationId: listPlatformPolicyRevisions
   x-zitadel-availability: platform
-  summary: 'Platform: List the revisions of a policy'
+  summary: List the revisions of a policy on the platform
   description: |
-    The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists every revision of one policy, newest first, one page at a time. The
     order is fixed, so there is no `sorting`.
 
@@ -15,6 +12,9 @@ get:
 
     The lookup is scoped to the project in `project_id`: a policy of another
     project answers not found exactly as an unknown ID does.
+
+    The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

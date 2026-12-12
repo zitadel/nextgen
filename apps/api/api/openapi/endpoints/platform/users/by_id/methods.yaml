@@ -3,15 +3,15 @@ get:
   operationId: getPlatformUser
   x-zitadel-availability: platform
   x-zitadel-cli: platform user get
-  summary: 'Platform: Get a user by ID'
+  summary: Get a user by ID on the platform
   description: |
-    The platform's own `getUser`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns a user by ID, with the attributes its schema defines.
 
     With `team_id`, the user is returned only while they are an active member
     of that team.
+
+    The platform's own `getUser`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:
@@ -82,11 +82,8 @@ patch:
   operationId: updatePlatformUser
   x-zitadel-availability: platform
   x-zitadel-cli: platform user update
-  summary: 'Platform: Update a user by ID'
+  summary: Update a user by ID on the platform
   description: |
-    The platform's own `updateUser`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Partially updates a user's schema-defined attributes, and optionally
     moves the user to another registered schema. The merged result is
     validated against the schema before commit. Concurrent writes are
@@ -117,6 +114,9 @@ patch:
     the reserved platform project only an operator changes another user's
     identifier (reason `operators_only`), or, on a deployment that names no
     operator, its admins under the same check. A dry run answers the same.
+
+    The platform's own `updateUser`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:
@@ -193,11 +193,8 @@ delete:
   operationId: deletePlatformUser
   x-zitadel-availability: platform
   x-zitadel-cli: platform user delete
-  summary: 'Platform: Delete a user by ID'
+  summary: Delete a user by ID on the platform
   description: |
-    The platform's own `deleteUser`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Deletes a user, removes them from every team they belong to, and revokes
     every role assignment they hold, on any project.
 
@@ -219,6 +216,9 @@ delete:
     deployment that names no operator, its admins may, under the same check. A
     user of any other project is that project's to manage, whatever it holds
     elsewhere, and a user's own account is theirs.
+
+    The platform's own `deleteUser`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

@@ -2,17 +2,17 @@
 get:
   operationId: getPlatformApplication
   x-zitadel-availability: platform
-  summary: 'Platform: Get an application by ID'
+  summary: Get an application by ID on the platform
   description: |
-    The platform's own `getApplication`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns an application that authenticates its users via Zitadel, by ID
     at its newest revision, with each client's `client_id` in `definition`. It
     never returns a client secret: `publishApplication` (`POST /applications`)
     shows one once, when it creates the client.
 
     The lookup is scoped to the project in `project_id`.
+
+    The platform's own `getApplication`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

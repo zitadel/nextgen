@@ -3,11 +3,8 @@ post:
   operationId: removePlatformPreview
   x-zitadel-availability: platform
   x-zitadel-destructive: true
-  summary: 'Platform: Remove a preview'
+  summary: Remove a preview on the platform
   description: |
-    The platform's own `removeProjectPreview`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Ends a preview before it expires: the URL stops being served at once.
 
     The deployments to it stay in the history. The call is idempotent.
@@ -17,6 +14,9 @@ post:
 
     The URL travels in the body rather than the path because an origin
     contains `/`. Take it from `listProjectPreviews` (`GET /projects/{project_id}/previews`).
+
+    The platform's own `removeProjectPreview`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

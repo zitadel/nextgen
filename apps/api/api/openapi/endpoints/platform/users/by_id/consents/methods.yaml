@@ -4,11 +4,8 @@ delete:
   x-zitadel-availability: platform
   x-zitadel-destructive: true
   x-zitadel-secret-only: true
-  summary: 'Platform: Revoke all of a user''s consents'
+  summary: Revoke all of a user's consents on the platform
   description: |
-    The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Disconnects every app of a user at once, as `revokeMyConsents`
     (`DELETE /users/me/consents`) does for the signed-in user: revokes all of
     the user's consents and ends every refresh token any client holds for
@@ -36,6 +33,9 @@ delete:
     answers `403 user.permission_denied` with `details.details.reason`
     `target_holds_more`. On the reserved platform project only an operator
     may call it for another user (reason `operators_only`).
+
+    The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

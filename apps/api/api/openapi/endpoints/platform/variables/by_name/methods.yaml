@@ -2,11 +2,8 @@
 get:
   operationId: getPlatformVariable
   x-zitadel-availability: platform
-  summary: 'Platform: Get a variable by name'
+  summary: Get a variable by name on the platform
   description: |
-    The platform's own `getVariable`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one variable by name, with its value for each kind. A variable
     holds a value per kind: `primary` for primary origins and `preview` for
     preview URLs.
@@ -14,6 +11,9 @@ get:
     Pass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists
     it. A name with no value for the requested kind answers `var.not_found`;
     set it with `setVariables` (`PATCH /variables`). A secret reads back as `{"secret": true}`.
+
+    The platform's own `getVariable`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:
@@ -54,11 +54,8 @@ get:
 delete:
   operationId: deletePlatformVariable
   x-zitadel-availability: platform
-  summary: 'Platform: Delete a variable by name'
+  summary: Delete a variable by name on the platform
   description: |
-    The platform's own `deleteVariable`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Deletes a variable for the requested kind, or for both kinds without
     `kind`. Existing deployments keep the values they froze. Each kind removed
     records a `variable.removed` event.
@@ -67,6 +64,9 @@ delete:
     nothing to delete. `listVariables` (`GET /variables`) lists the names the project holds. To
     remove several names in one request, or to remove a name that may already
     be absent, send `null` for each name to `setVariables` (`PATCH /variables`).
+
+    The platform's own `deleteVariable`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

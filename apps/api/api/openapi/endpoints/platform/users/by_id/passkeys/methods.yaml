@@ -2,17 +2,17 @@
 get:
   operationId: listPlatformUserPasskeys
   x-zitadel-availability: platform
-  summary: 'Platform: List a user''s passkeys'
+  summary: List a user's passkeys on the platform
   description: |
-    The platform's own `listUserPasskeys`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Lists the passkeys registered for a user, newest first, paginated with a
     cursor. A passkey is a WebAuthn credential that signs a user in without a
     password.
 
     Each passkey carries its ID, its name and when it was registered, never the
     credential itself.
+
+    The platform's own `listUserPasskeys`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

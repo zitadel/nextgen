@@ -256,3 +256,31 @@ func TestPlatformTwinsMirrorTheirProjectOperation(t *testing.T) {
 		}), "%s: security differs from %s", tw.op.OperationID, of.OperationID)
 	}
 }
+
+// TestToolRequestsAreServedAsTheNetworksAre: the MCP endpoint's in-process
+// requests take the same paths as the network's: a platform tool's /platform
+// path is served by the platform project's operation, and a project tool
+// named with the platform project is refused.
+func TestToolRequestsAreServedAsTheNetworksAre(t *testing.T) {
+	var served []string
+	handler := WithToolPathProjects(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		project, _ := PathProject(r.Context())
+		served = append(served, r.URL.Path+" "+project)
+	}), "proj_platform")
+
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/platform/users/query", nil))
+	assert.Equal(t, http.StatusOK, w.Code)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_acme/users/query", nil))
+	assert.Equal(t, http.StatusOK, w.Code)
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/projects/proj_platform/users/query", nil))
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Contains(t, w.Body.String(), "/api/v1/platform/users/query")
+
+	assert.Equal(t, []string{
+		"/api/v1/projects/proj_platform/users/query proj_platform",
+		"/api/v1/projects/proj_acme/users/query proj_acme",
+	}, served)
+}

@@ -365,6 +365,10 @@ type BearerCredential struct {
 	personalAccessToken bool
 }
 
+// Person reports whether the credential is a person's: a token issued for
+// them or one of their personal access tokens.
+func (c BearerCredential) Person() bool { return c.person }
+
 // Covers reports whether the credential may be used on an operation that
 // names scopes, by the rules the API checks one with: a secret by its scopes,
 // a person's token by its scopes and only where a Console session may call.

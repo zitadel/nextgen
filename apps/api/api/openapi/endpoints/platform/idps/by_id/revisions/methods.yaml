@@ -2,16 +2,16 @@
 get:
   operationId: listPlatformIdpRevisions
   x-zitadel-availability: platform
-  summary: 'Platform: List the revisions of an identity provider'
+  summary: List the revisions of an identity provider on the platform
   description: |
-    The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists every revision of one identity provider, an external sign-in such as
     Google, newest first, paginated with a cursor. The order is fixed, so there
     is no `sorting`.
 
     The lookup is scoped to the project in `project_id`.
+
+    The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

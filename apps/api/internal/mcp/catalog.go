@@ -65,9 +65,11 @@ type operation struct {
 	returnsSecret  bool
 	takesSecret    bool
 	appPlane       bool
-	// platformTwin is a /platform path (x-zitadel-platform-of): the project
-	// operation it names is the tool, for the platform project too.
-	platformTwin bool
+	// platformOf is, for one of the platform's own operations generated from
+	// a project operation (x-zitadel-platform-of), that operation's ID. The
+	// API serves and authorizes the platform's as that one, so a
+	// credential's cover is read for it.
+	platformOf string
 	// self says the operation is a person's own (x-zitadel-self): only the
 	// person, with their session or a token issued for them, calls it, and
 	// no project secret can.
@@ -264,7 +266,7 @@ func newOperation(method, path string, declared documentOperation, shared []docu
 		returnsSecret:  declared.ReturnsSecret,
 		takesSecret:    declared.TakesSecret,
 		appPlane:       declared.Plane == "app",
-		platformTwin:   declared.PlatformOf != "",
+		platformOf:     declared.PlatformOf,
 		self:           declared.Self,
 		tags:           declared.Tags,
 	}
@@ -449,7 +451,32 @@ func objectSchema(schema map[string]any) bool {
 // decides who is shown it: a person's own reads are a person's token's, never
 // a project secret's (ADR 094 §6).
 func (op operation) offered() bool {
-	return op.bearer && !op.cookie && !op.appPlane && !op.platformTwin
+	return op.bearer && !op.cookie && !op.appPlane
+}
+
+// optIn reports whether the operation's set is listed only where the URL
+// names it: the platform's own operations, which act on the people who use
+// Zitadel and on the console's sign-in, not on a project. A person's own
+// (x-zitadel-self), such as getMyPlatformUser, is listed with the rest: it
+// is who the agent acts for.
+func (op operation) optIn() bool {
+	return op.platformOf != "" && !op.self
+}
+
+// ownOnProject reports whether the operation is a person's own on a project
+// path, the credential's project filling it in: an end user's /users/me.
+func (op operation) ownOnProject() bool {
+	return slices.ContainsFunc(op.pathParams, func(p parameter) bool { return p.credentials })
+}
+
+// authorizedAs is the ID of the operation the API authorizes a call of op
+// as: the project operation a platform operation is generated from, else
+// op's own.
+func (op operation) authorizedAs() string {
+	if op.platformOf != "" {
+		return op.platformOf
+	}
+	return op.id
 }
 
 // bodyArgument is the argument a tool takes its JSON body under.
@@ -459,11 +486,12 @@ const bodyArgument = "body"
 // or a page of them, takes the dot-paths to keep under.
 const fieldsArgument = "fields"
 
-// projectArgument is the parameter a call may leave out: the credential's
-// project stands in for it.
+// projectArgument is the parameter that names the project a call acts on. A
+// project secret may leave it out, its own project standing in; a person
+// names it (Credential.Person).
 const projectArgument = "project_id"
 
-const projectDefault = "Defaults to the project the credential belongs to."
+const projectDefault = "The project to act on (listMyProjects)."
 
 // inputSchema is the JSON Schema of a tool's arguments: the path and query
 // parameters by name and the JSON body as "body". The component schemas it

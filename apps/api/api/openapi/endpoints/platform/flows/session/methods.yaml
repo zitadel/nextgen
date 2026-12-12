@@ -4,11 +4,8 @@ get:
   x-zitadel-availability: platform
   x-zitadel-cookie: _zflow_{flow_id}
   x-zitadel-returns-secret: true
-  summary: 'Platform: Get the current step of a flow'
+  summary: Get the current step of a flow on the platform
   description: |
-    The platform's own `getFlowStep`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns the current step of a flow without advancing it. Use it to render
     the step again after a page reload or a network error.
 
@@ -30,6 +27,9 @@ get:
     Reuses the deployment sealed into the flow's cookie at `createFlow`; it
     does not re-resolve from `Origin`. If that release was revoked since the attempt
     started, the response is `409` with `rel.revoked`.
+
+    The platform's own `getFlowStep`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security: []

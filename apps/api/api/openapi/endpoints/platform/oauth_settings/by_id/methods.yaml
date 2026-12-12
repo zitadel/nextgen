@@ -2,11 +2,8 @@
 get:
   operationId: getPlatformOAuthSettings
   x-zitadel-availability: platform
-  summary: 'Platform: Get an OAuth settings revision by ID'
+  summary: Get an OAuth settings revision by ID on the platform
   description: |
-    The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one OAuth settings revision, including its stored settings. Pass
     the `revision_id` of the `kind: oauth` pointer on a release, which
     `buildRelease` (`POST /releases/build`) and `getRelease`
@@ -15,6 +12,9 @@ get:
     A release is the only writer of OAuth settings, so there is no operation
     that publishes a revision on its own: put `oauth` in the bundle that
     `buildRelease` takes.
+
+    The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

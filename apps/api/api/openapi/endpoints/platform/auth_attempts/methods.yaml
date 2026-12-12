@@ -3,14 +3,11 @@ post:
   operationId: createPlatformAuthAttempt
   x-zitadel-availability: platform
   x-zitadel-plane: app
-  summary: 'Platform: Create an authentication attempt'
+  summary: Create an authentication attempt on the platform
   # Sealed `deployment_id` and `release_id` are filled only when create runs
   # with a runtime resolution already on the context (the flow create path).
   # This HTTP entry point does not resolve the browser `Origin` itself.
   description: |
-    The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.
 
     An authentication attempt collects the proofs for one sign-in and ends in a
@@ -40,6 +37,9 @@ post:
     project. The attempt seals the project's newest primary deployment, whatever
     the caller's `Origin`. With none it answers `409` with `rel.no_default`, and a
     revoked release answers `409` with `rel.revoked`.
+
+    The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

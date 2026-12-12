@@ -2,11 +2,8 @@
 get:
   operationId: getPlatformSchema
   x-zitadel-availability: platform
-  summary: 'Platform: Get a schema by ID'
+  summary: Get a schema by ID on the platform
   description: |
-    The platform's own `getSchema`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns a schema by ID. A schema ID identifies one immutable revision, so
     this returns exactly that revision. To find the current revision of an
     object type, call `listSchemas` (`GET /schemas`) with `revisions=latest`.
@@ -17,6 +14,9 @@ get:
     `project_id`; without it, the ID is resolved in the credential's own
     project when it is ambiguous. A project secret always resolves in its
     own project and ignores `project_id`.
+
+    The platform's own `getSchema`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

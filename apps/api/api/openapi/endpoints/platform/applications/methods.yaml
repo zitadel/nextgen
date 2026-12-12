@@ -3,11 +3,8 @@ post:
   operationId: publishPlatformApplication
   x-zitadel-availability: platform
   x-zitadel-returns-secret: true
-  summary: 'Platform: Publish an application'
+  summary: Publish an application on the platform
   description: |
-    The platform's own `publishApplication`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Creates or revises a registered application that authenticates its users
     via Zitadel. If the slug does not already exist in the project, a new
     application is created. If one with that slug already exists, a revision
@@ -45,6 +42,9 @@ post:
 
     If the document is refused, no change is stored and an existing
     application keeps its current revision.
+
+    The platform's own `publishApplication`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

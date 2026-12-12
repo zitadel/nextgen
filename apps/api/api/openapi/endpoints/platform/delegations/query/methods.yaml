@@ -3,11 +3,8 @@ post:
   operationId: queryPlatformDelegations
   x-zitadel-availability: platform
   x-zitadel-read-only: true
-  summary: 'Platform: Query delegations'
+  summary: Query delegations on the platform
   description: |
-    The platform's own `queryDelegations`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns a page of a project's delegations: which client acts for which
     user, on an identity assertion of an issuer the project trusts.
 
@@ -18,6 +15,12 @@ post:
     `equals`, and by `created_at` or `expires_at` with a comparison.
 
     Requires the `delegation.read` scope and the admin role on the project.
+
+    The platform's own `queryDelegations`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
+  x-zitadel-agent-note: |
+    To trace what an agent did for a user, filter by `user_id` and read
+    `client_id`, `issuer` and `resource`; revokeDelegation ends one.
   tags:
     - Platform
   security:

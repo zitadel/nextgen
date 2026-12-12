@@ -2,11 +2,8 @@
 post:
   operationId: publishPlatformSchema
   x-zitadel-availability: platform
-  summary: 'Platform: Publish a schema'
+  summary: Publish a schema on the platform
   description: |
-    The platform's own `publishSchema`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Publishes a user schema, the JSON Schema that says which attributes a user
     has and which attribute identifies the user.
 
@@ -22,6 +19,9 @@ post:
     should ideally be a valid URI pointing at where the schema can be accessed.
     A `$id` that already exists in the project is refused; pick another or
     omit it.
+
+    The platform's own `publishSchema`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:
@@ -92,16 +92,16 @@ post:
 get:
   operationId: listPlatformSchemas
   x-zitadel-availability: platform
-  summary: 'Platform: List schemas'
+  summary: List schemas on the platform
   description: |
-    The platform's own `listSchemas`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists the schemas of a project, newest first, paginated with a cursor.
     Filter by `object_type` or `kind`, and choose which revisions to return
     with `revisions`.
 
     A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+
+    The platform's own `listSchemas`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

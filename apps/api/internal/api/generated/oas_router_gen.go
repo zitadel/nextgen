@@ -6936,7 +6936,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "GET":
 							r.name = GetPlatformOperation
-							r.summary = "Platform: Get a project by ID"
+							r.summary = "Get the platform"
 							r.operationID = "getPlatform"
 							r.operationGroup = ""
 							r.pathPattern = "/platform"
@@ -6945,7 +6945,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return r, true
 						case "PATCH":
 							r.name = UpdatePlatformOperation
-							r.summary = "Platform: Update a project"
+							r.summary = "Update the platform"
 							r.operationID = "updatePlatform"
 							r.operationGroup = ""
 							r.pathPattern = "/platform"
@@ -6993,7 +6993,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = PublishPlatformApplicationOperation
-										r.summary = "Platform: Publish an application"
+										r.summary = "Publish an application on the platform"
 										r.operationID = "publishPlatformApplication"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/applications"
@@ -7030,7 +7030,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = QueryPlatformApplicationsOperation
-												r.summary = "Platform: Query applications"
+												r.summary = "Query applications on the platform"
 												r.operationID = "queryPlatformApplications"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/applications/query"
@@ -7065,7 +7065,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = GetPlatformApplicationRevisionOperation
-												r.summary = "Platform: Get a revision of an application"
+												r.summary = "Get a revision of an application on the platform"
 												r.operationID = "getPlatformApplicationRevision"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/applications/revisions/{revision_id}"
@@ -7092,7 +7092,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformApplicationOperation
-											r.summary = "Platform: Get an application by ID"
+											r.summary = "Get an application by ID on the platform"
 											r.operationID = "getPlatformApplication"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/applications/{application_id}"
@@ -7117,7 +7117,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = RotatePlatformApplicationClientSecretOperation
-												r.summary = "Platform: Rotate a client secret"
+												r.summary = "Rotate a client secret on the platform"
 												r.operationID = "rotatePlatformApplicationClientSecret"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/applications/{application_id}/client_secret/rotate"
@@ -7145,7 +7145,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = CreatePlatformAuthAttemptOperation
-										r.summary = "Platform: Create an authentication attempt"
+										r.summary = "Create an authentication attempt on the platform"
 										r.operationID = "createPlatformAuthAttempt"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/auth_attempts"
@@ -7178,7 +7178,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformAuthAttemptOperation
-											r.summary = "Platform: Get an authentication attempt by ID"
+											r.summary = "Get an authentication attempt by ID on the platform"
 											r.operationID = "getPlatformAuthAttempt"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/auth_attempts/{attempt_id}"
@@ -7214,7 +7214,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = CreatePlatformAuthAttemptChallengeOperation
-													r.summary = "Platform: Issue a factor challenge"
+													r.summary = "Issue a factor challenge on the platform"
 													r.operationID = "createPlatformAuthAttemptChallenge"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/auth_attempts/{attempt_id}/challenges"
@@ -7260,7 +7260,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 														switch method {
 														case "POST":
 															r.name = VerifyPlatformAuthAttemptChallengeOperation
-															r.summary = "Platform: Verify a challenge proof"
+															r.summary = "Verify a challenge proof on the platform"
 															r.operationID = "verifyPlatformAuthAttemptChallenge"
 															r.operationGroup = ""
 															r.pathPattern = "/platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify"
@@ -7289,7 +7289,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = CreatePlatformAuthAttemptHandoffOperation
-													r.summary = "Platform: Complete an authentication attempt and create a handoff token"
+													r.summary = "Complete an authentication attempt and create a handoff token on the platform"
 													r.operationID = "createPlatformAuthAttemptHandoff"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/auth_attempts/{attempt_id}/handoff"
@@ -7321,7 +7321,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ListPlatformBrandingOperation
-									r.summary = "Platform: List branding revisions"
+									r.summary = "List branding revisions on the platform"
 									r.operationID = "listPlatformBranding"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/branding"
@@ -7330,7 +7330,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return r, true
 								case "POST":
 									r.name = PublishPlatformBrandingOperation
-									r.summary = "Platform: Publish a branding revision"
+									r.summary = "Publish a branding revision on the platform"
 									r.operationID = "publishPlatformBranding"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/branding"
@@ -7364,7 +7364,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = GetPlatformBrandingOperation
-										r.summary = "Platform: Get a branding revision by ID"
+										r.summary = "Get a branding revision by ID on the platform"
 										r.operationID = "getPlatformBranding"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/branding/{branding_id}"
@@ -7415,7 +7415,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = QueryPlatformDelegationsOperation
-											r.summary = "Platform: Query delegations"
+											r.summary = "Query delegations on the platform"
 											r.operationID = "queryPlatformDelegations"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/delegations/query"
@@ -7442,7 +7442,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = GetPlatformDelegationOperation
-										r.summary = "Platform: Get a delegation by ID"
+										r.summary = "Get a delegation by ID on the platform"
 										r.operationID = "getPlatformDelegation"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/delegations/{delegation_id}"
@@ -7467,7 +7467,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = RevokePlatformDelegationOperation
-											r.summary = "Platform: Revoke a delegation"
+											r.summary = "Revoke a delegation on the platform"
 											r.operationID = "revokePlatformDelegation"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/delegations/{delegation_id}/revoke"
@@ -7493,7 +7493,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = ListPlatformDeploymentsOperation
-										r.summary = "Platform: List deployments"
+										r.summary = "List deployments on the platform"
 										r.operationID = "listPlatformDeployments"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/deployments"
@@ -7502,7 +7502,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "POST":
 										r.name = CreatePlatformDeploymentOperation
-										r.summary = "Platform: Create a deployment"
+										r.summary = "Create a deployment on the platform"
 										r.operationID = "createPlatformDeployment"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/deployments"
@@ -7535,7 +7535,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformDeploymentOperation
-											r.summary = "Platform: Get a deployment by ID"
+											r.summary = "Get a deployment by ID on the platform"
 											r.operationID = "getPlatformDeployment"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/deployments/{deployment_id}"
@@ -7572,7 +7572,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = RollbackPlatformDeploymentOperation
-													r.summary = "Platform: Roll back to a deployment"
+													r.summary = "Roll back to a deployment on the platform"
 													r.operationID = "rollbackPlatformDeployment"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/deployments/{deployment_id}/rollback"
@@ -7597,7 +7597,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = ListPlatformDeploymentVariablesOperation
-													r.summary = "Platform: List a deployment's variables"
+													r.summary = "List a deployment's variables on the platform"
 													r.operationID = "listPlatformDeploymentVariables"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/deployments/{deployment_id}/variables"
@@ -7629,7 +7629,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ListPlatformEventsOperation
-									r.summary = "Platform: List events"
+									r.summary = "List events on the platform"
 									r.operationID = "listPlatformEvents"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/events"
@@ -7663,7 +7663,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = GetPlatformEventOperation
-										r.summary = "Platform: Get an event by ID"
+										r.summary = "Get an event by ID on the platform"
 										r.operationID = "getPlatformEvent"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/events/{event_id}"
@@ -7701,7 +7701,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = ListPlatformFlowDefinitionsOperation
-										r.summary = "Platform: List flow definitions"
+										r.summary = "List flow definitions on the platform"
 										r.operationID = "listPlatformFlowDefinitions"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/flow_definitions"
@@ -7710,7 +7710,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "POST":
 										r.name = PublishPlatformFlowDefinitionOperation
-										r.summary = "Platform: Publish a flow definition"
+										r.summary = "Publish a flow definition on the platform"
 										r.operationID = "publishPlatformFlowDefinition"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/flow_definitions"
@@ -7744,7 +7744,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformFlowDefinitionOperation
-											r.summary = "Platform: Get a flow definition by ID"
+											r.summary = "Get a flow definition by ID on the platform"
 											r.operationID = "getPlatformFlowDefinition"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/flow_definitions/{flow_definition_id}"
@@ -7770,7 +7770,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = CreatePlatformFlowOperation
-										r.summary = "Platform: Start a flow"
+										r.summary = "Start a flow on the platform"
 										r.operationID = "createPlatformFlow"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/flows"
@@ -7803,7 +7803,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformFlowStepOperation
-											r.summary = "Platform: Get the current step of a flow"
+											r.summary = "Get the current step of a flow on the platform"
 											r.operationID = "getPlatformFlowStep"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/flows/{flow_id}"
@@ -7828,7 +7828,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = SubmitPlatformFlowStepOperation
-												r.summary = "Platform: Submit a flow step"
+												r.summary = "Submit a flow step on the platform"
 												r.operationID = "submitPlatformFlowStep"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/flows/{flow_id}/submit"
@@ -7870,7 +7870,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = PublishPlatformIdpOperation
-										r.summary = "Platform: Publish an identity provider"
+										r.summary = "Publish an identity provider on the platform"
 										r.operationID = "publishPlatformIdp"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/idps"
@@ -7907,7 +7907,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = QueryPlatformIdpsOperation
-												r.summary = "Platform: Query identity providers"
+												r.summary = "Query identity providers on the platform"
 												r.operationID = "queryPlatformIdps"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/idps/query"
@@ -7942,7 +7942,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = GetPlatformIdpRevisionOperation
-												r.summary = "Platform: Get a revision of an identity provider"
+												r.summary = "Get a revision of an identity provider on the platform"
 												r.operationID = "getPlatformIdpRevision"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/idps/revisions/{revision_id}"
@@ -7969,7 +7969,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformIdpOperation
-											r.summary = "Platform: Get an identity provider by ID"
+											r.summary = "Get an identity provider by ID on the platform"
 											r.operationID = "getPlatformIdp"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/idps/{idp_id}"
@@ -7994,7 +7994,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = ListPlatformIdpRevisionsOperation
-												r.summary = "Platform: List the revisions of an identity provider"
+												r.summary = "List the revisions of an identity provider on the platform"
 												r.operationID = "listPlatformIdpRevisions"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/idps/{idp_id}/revisions"
@@ -8135,7 +8135,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = GetPlatformOAuthSettingsOperation
-										r.summary = "Platform: Get an OAuth settings revision by ID"
+										r.summary = "Get an OAuth settings revision by ID on the platform"
 										r.operationID = "getPlatformOAuthSettings"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/oauth_settings/{oauth_settings_id}"
@@ -8159,7 +8159,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = AddPlatformOriginOperation
-										r.summary = "Platform: Add an origin pattern"
+										r.summary = "Add an origin pattern on the platform"
 										r.operationID = "addPlatformOrigin"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/origins"
@@ -8184,7 +8184,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = RemovePlatformOriginOperation
-											r.summary = "Platform: Remove an origin pattern"
+											r.summary = "Remove an origin pattern on the platform"
 											r.operationID = "removePlatformOrigin"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/origins/remove"
@@ -8224,7 +8224,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = ListPlatformPoliciesOperation
-										r.summary = "Platform: List policies"
+										r.summary = "List policies on the platform"
 										r.operationID = "listPlatformPolicies"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/policies"
@@ -8233,7 +8233,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "POST":
 										r.name = PublishPlatformPolicyOperation
-										r.summary = "Platform: Publish a policy"
+										r.summary = "Publish a policy on the platform"
 										r.operationID = "publishPlatformPolicy"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/policies"
@@ -8270,7 +8270,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = EvaluatePlatformPolicyOperation
-												r.summary = "Platform: Evaluate a policy"
+												r.summary = "Evaluate a policy on the platform"
 												r.operationID = "evaluatePlatformPolicy"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/policies/evaluate"
@@ -8305,7 +8305,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = GetPlatformPolicyRevisionOperation
-												r.summary = "Platform: Get a policy revision by ID"
+												r.summary = "Get a policy revision by ID on the platform"
 												r.operationID = "getPlatformPolicyRevision"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/policies/revisions/{revision_id}"
@@ -8332,7 +8332,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformPolicyOperation
-											r.summary = "Platform: Get a policy by ID"
+											r.summary = "Get a policy by ID on the platform"
 											r.operationID = "getPlatformPolicy"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/policies/{policy_id}"
@@ -8357,7 +8357,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = ListPlatformPolicyRevisionsOperation
-												r.summary = "Platform: List the revisions of a policy"
+												r.summary = "List the revisions of a policy on the platform"
 												r.operationID = "listPlatformPolicyRevisions"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/policies/{policy_id}/revisions"
@@ -8385,7 +8385,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = ListPlatformPreviewsOperation
-										r.summary = "Platform: List a project's previews"
+										r.summary = "List a project's previews on the platform"
 										r.operationID = "listPlatformPreviews"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/previews"
@@ -8410,7 +8410,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = RemovePlatformPreviewOperation
-											r.summary = "Platform: Remove a preview"
+											r.summary = "Remove a preview on the platform"
 											r.operationID = "removePlatformPreview"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/previews/remove"
@@ -8438,7 +8438,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ListPlatformReleasesOperation
-									r.summary = "Platform: List releases"
+									r.summary = "List releases on the platform"
 									r.operationID = "listPlatformReleases"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/releases"
@@ -8447,7 +8447,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return r, true
 								case "POST":
 									r.name = CreatePlatformReleaseOperation
-									r.summary = "Platform: Create a release"
+									r.summary = "Create a release on the platform"
 									r.operationID = "createPlatformRelease"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/releases"
@@ -8484,7 +8484,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = BuildPlatformReleaseOperation
-											r.summary = "Platform: Build a release from files"
+											r.summary = "Build a release from files on the platform"
 											r.operationID = "buildPlatformRelease"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/releases/build"
@@ -8511,7 +8511,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = GetPlatformReleaseOperation
-										r.summary = "Platform: Get a release by ID"
+										r.summary = "Get a release by ID on the platform"
 										r.operationID = "getPlatformRelease"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/releases/{release_id}"
@@ -8536,7 +8536,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = RevokePlatformReleaseOperation
-											r.summary = "Platform: Revoke a release"
+											r.summary = "Revoke a release on the platform"
 											r.operationID = "revokePlatformRelease"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/releases/{release_id}/revoke"
@@ -8576,7 +8576,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = ListPlatformSchemasOperation
-										r.summary = "Platform: List schemas"
+										r.summary = "List schemas on the platform"
 										r.operationID = "listPlatformSchemas"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/schemas"
@@ -8585,7 +8585,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "POST":
 										r.name = PublishPlatformSchemaOperation
-										r.summary = "Platform: Publish a schema"
+										r.summary = "Publish a schema on the platform"
 										r.operationID = "publishPlatformSchema"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/schemas"
@@ -8619,7 +8619,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformSchemaOperation
-											r.summary = "Platform: Get a schema by ID"
+											r.summary = "Get a schema by ID on the platform"
 											r.operationID = "getPlatformSchema"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/schemas/{schema_id}"
@@ -8682,7 +8682,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = CreatePlatformSessionOperation
-											r.summary = "Platform: Create an anonymous session"
+											r.summary = "Create an anonymous session on the platform"
 											r.operationID = "createPlatformSession"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/sessions"
@@ -8719,7 +8719,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = ExchangePlatformHandoffOperation
-													r.summary = "Platform: Exchange a handoff token for a session"
+													r.summary = "Exchange a handoff token for a session on the platform"
 													r.operationID = "exchangePlatformHandoff"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/sessions/exchange"
@@ -8744,7 +8744,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "DELETE":
 													r.name = RevokeMyPlatformSessionOperation
-													r.summary = "Platform: Revoke my session"
+													r.summary = "Revoke my session on the platform"
 													r.operationID = "revokeMyPlatformSession"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/sessions/me"
@@ -8753,7 +8753,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													return r, true
 												case "GET":
 													r.name = GetMyPlatformSessionOperation
-													r.summary = "Platform: Get my session"
+													r.summary = "Get my session on the platform"
 													r.operationID = "getMyPlatformSession"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/sessions/me"
@@ -8778,7 +8778,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "GET":
 														r.name = GetMyPlatformSessionCsrfTokenOperation
-														r.summary = "Platform: Get my session's CSRF token"
+														r.summary = "Get my session's CSRF token on the platform"
 														r.operationID = "getMyPlatformSessionCsrfToken"
 														r.operationGroup = ""
 														r.pathPattern = "/platform/sessions/me/csrf"
@@ -8806,7 +8806,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = QueryPlatformSessionsOperation
-													r.summary = "Platform: Query sessions"
+													r.summary = "Query sessions on the platform"
 													r.operationID = "queryPlatformSessions"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/sessions/query"
@@ -8834,7 +8834,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "DELETE":
 												r.name = RevokePlatformSessionOperation
-												r.summary = "Platform: Revoke a session"
+												r.summary = "Revoke a session on the platform"
 												r.operationID = "revokePlatformSession"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/sessions/{session_id}"
@@ -8843,7 +8843,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												return r, true
 											case "GET":
 												r.name = GetPlatformSessionOperation
-												r.summary = "Platform: Get a session by ID"
+												r.summary = "Get a session by ID on the platform"
 												r.operationID = "getPlatformSession"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/sessions/{session_id}"
@@ -8873,7 +8873,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "POST":
 									r.name = CreatePlatformTeamOperation
-									r.summary = "Platform: Create a team"
+									r.summary = "Create a team on the platform"
 									r.operationID = "createPlatformTeam"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/teams"
@@ -8910,7 +8910,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = QueryPlatformTeamsOperation
-											r.summary = "Platform: Query teams"
+											r.summary = "Query teams on the platform"
 											r.operationID = "queryPlatformTeams"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/teams/query"
@@ -8937,7 +8937,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "DELETE":
 										r.name = DeactivatePlatformTeamOperation
-										r.summary = "Platform: Deactivate a team"
+										r.summary = "Deactivate a team on the platform"
 										r.operationID = "deactivatePlatformTeam"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/teams/{team_id}"
@@ -8946,7 +8946,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "GET":
 										r.name = GetPlatformTeamOperation
-										r.summary = "Platform: Get a team by ID"
+										r.summary = "Get a team by ID on the platform"
 										r.operationID = "getPlatformTeam"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/teams/{team_id}"
@@ -8955,7 +8955,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "PATCH":
 										r.name = UpdatePlatformTeamOperation
-										r.summary = "Platform: Update a team"
+										r.summary = "Update a team on the platform"
 										r.operationID = "updatePlatformTeam"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/teams/{team_id}"
@@ -8979,7 +8979,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = CreatePlatformTeamMembershipOperation
-											r.summary = "Platform: Create a team membership"
+											r.summary = "Create a team membership on the platform"
 											r.operationID = "createPlatformTeamMembership"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/teams/{team_id}/memberships"
@@ -9013,7 +9013,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "DELETE":
 												r.name = DeletePlatformTeamMembershipOperation
-												r.summary = "Platform: Delete a team membership"
+												r.summary = "Delete a team membership on the platform"
 												r.operationID = "deletePlatformTeamMembership"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/teams/{team_id}/memberships/{user_id}"
@@ -9043,7 +9043,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "POST":
 									r.name = CreatePlatformUserOperation
-									r.summary = "Platform: Create a user"
+									r.summary = "Create a user on the platform"
 									r.operationID = "createPlatformUser"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/users"
@@ -9079,7 +9079,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetMyPlatformUserOperation
-											r.summary = "Platform: Get my user information"
+											r.summary = "Get my user information on the platform"
 											r.operationID = "getMyPlatformUser"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/users/me"
@@ -9088,7 +9088,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											return r, true
 										case "PATCH":
 											r.name = UpdateMyPlatformUserOperation
-											r.summary = "Platform: Update my user information"
+											r.summary = "Update my user information on the platform"
 											r.operationID = "updateMyPlatformUser"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/users/me"
@@ -9124,7 +9124,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "DELETE":
 													r.name = RevokeMyPlatformConsentsOperation
-													r.summary = "Platform: Revoke all my consents"
+													r.summary = "Revoke all my consents on the platform"
 													r.operationID = "revokeMyPlatformConsents"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/users/me/consents"
@@ -9133,7 +9133,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													return r, true
 												case "GET":
 													r.name = ListMyPlatformConsentsOperation
-													r.summary = "Platform: List my consents"
+													r.summary = "List my consents on the platform"
 													r.operationID = "listMyPlatformConsents"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/users/me/consents"
@@ -9167,7 +9167,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "DELETE":
 														r.name = RevokeMyPlatformConsentOperation
-														r.summary = "Platform: Revoke my consent"
+														r.summary = "Revoke my consent on the platform"
 														r.operationID = "revokeMyPlatformConsent"
 														r.operationGroup = ""
 														r.pathPattern = "/platform/users/me/consents/{consent_id}"
@@ -9194,7 +9194,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = ListMyPlatformIdentityLinksOperation
-													r.summary = "Platform: List the provider accounts linked to me"
+													r.summary = "List the provider accounts linked to me on the platform"
 													r.operationID = "listMyPlatformIdentityLinks"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/users/me/identity_links"
@@ -9243,7 +9243,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 														switch method {
 														case "GET":
 															r.name = ListMyPlatformPasskeysOperation
-															r.summary = "Platform: List my passkeys"
+															r.summary = "List my passkeys on the platform"
 															r.operationID = "listMyPlatformPasskeys"
 															r.operationGroup = ""
 															r.pathPattern = "/platform/users/me/passkeys"
@@ -9268,7 +9268,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 														switch method {
 														case "GET":
 															r.name = GetMyPlatformPasswordStateOperation
-															r.summary = "Platform: Get my password state"
+															r.summary = "Get my password state on the platform"
 															r.operationID = "getMyPlatformPasswordState"
 															r.operationGroup = ""
 															r.pathPattern = "/platform/users/me/password"
@@ -9403,7 +9403,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "GET":
 														r.name = GetMyPlatformUserSchemaOperation
-														r.summary = "Platform: Get my user schema"
+														r.summary = "Get my user schema on the platform"
 														r.operationID = "getMyPlatformUserSchema"
 														r.operationGroup = ""
 														r.pathPattern = "/platform/users/me/schema"
@@ -9428,7 +9428,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "GET":
 														r.name = ListMyPlatformSessionsOperation
-														r.summary = "Platform: List my sessions"
+														r.summary = "List my sessions on the platform"
 														r.operationID = "listMyPlatformSessions"
 														r.operationGroup = ""
 														r.pathPattern = "/platform/users/me/sessions"
@@ -9455,7 +9455,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = ListMyPlatformTeamsOperation
-													r.summary = "Platform: List the teams I belong to"
+													r.summary = "List the teams I belong to on the platform"
 													r.operationID = "listMyPlatformTeams"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/users/me/teams"
@@ -9485,7 +9485,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = QueryPlatformUsersOperation
-											r.summary = "Platform: Query users"
+											r.summary = "Query users on the platform"
 											r.operationID = "queryPlatformUsers"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/users/query"
@@ -9512,7 +9512,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "DELETE":
 										r.name = DeletePlatformUserOperation
-										r.summary = "Platform: Delete a user by ID"
+										r.summary = "Delete a user by ID on the platform"
 										r.operationID = "deletePlatformUser"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/users/{user_id}"
@@ -9521,7 +9521,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "GET":
 										r.name = GetPlatformUserOperation
-										r.summary = "Platform: Get a user by ID"
+										r.summary = "Get a user by ID on the platform"
 										r.operationID = "getPlatformUser"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/users/{user_id}"
@@ -9530,7 +9530,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "PATCH":
 										r.name = UpdatePlatformUserOperation
-										r.summary = "Platform: Update a user by ID"
+										r.summary = "Update a user by ID on the platform"
 										r.operationID = "updatePlatformUser"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/users/{user_id}"
@@ -9567,7 +9567,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "DELETE":
 												r.name = RevokePlatformUserConsentsOperation
-												r.summary = "Platform: Revoke all of a user's consents"
+												r.summary = "Revoke all of a user's consents on the platform"
 												r.operationID = "revokePlatformUserConsents"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/users/{user_id}/consents"
@@ -9592,7 +9592,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = ListPlatformUserIdentityLinksOperation
-												r.summary = "Platform: List the provider accounts linked to a user"
+												r.summary = "List the provider accounts linked to a user on the platform"
 												r.operationID = "listPlatformUserIdentityLinks"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/users/{user_id}/identity_links"
@@ -9628,7 +9628,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = ListPlatformUserPasskeysOperation
-													r.summary = "Platform: List a user's passkeys"
+													r.summary = "List a user's passkeys on the platform"
 													r.operationID = "listPlatformUserPasskeys"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/users/{user_id}/passkeys"
@@ -9652,7 +9652,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "POST":
 														r.name = CreatePlatformUserPasskeyRegistrationOperation
-														r.summary = "Platform: Begin a passkey registration"
+														r.summary = "Begin a passkey registration on the platform"
 														r.operationID = "createPlatformUserPasskeyRegistration"
 														r.operationGroup = ""
 														r.pathPattern = "/platform/users/{user_id}/passkeys/registrations"
@@ -9686,7 +9686,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 														switch method {
 														case "POST":
 															r.name = CompletePlatformUserPasskeyRegistrationOperation
-															r.summary = "Platform: Finish a passkey registration"
+															r.summary = "Finish a passkey registration on the platform"
 															r.operationID = "completePlatformUserPasskeyRegistration"
 															r.operationGroup = ""
 															r.pathPattern = "/platform/users/{user_id}/passkeys/registrations/{registration_id}"
@@ -9715,7 +9715,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = GetPlatformUserPasswordStateOperation
-													r.summary = "Platform: Get a user's password state"
+													r.summary = "Get a user's password state on the platform"
 													r.operationID = "getPlatformUserPasswordState"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/users/{user_id}/password"
@@ -9724,7 +9724,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													return r, true
 												case "PUT":
 													r.name = SetPlatformUserPasswordOperation
-													r.summary = "Platform: Set a user's password"
+													r.summary = "Set a user's password on the platform"
 													r.operationID = "setPlatformUserPassword"
 													r.operationGroup = ""
 													r.pathPattern = "/platform/users/{user_id}/password"
@@ -9751,7 +9751,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = ListPlatformUserTeamsOperation
-												r.summary = "Platform: List the teams a user belongs to"
+												r.summary = "List the teams a user belongs to on the platform"
 												r.operationID = "listPlatformUserTeams"
 												r.operationGroup = ""
 												r.pathPattern = "/platform/users/{user_id}/teams"
@@ -9781,7 +9781,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = ListPlatformVariablesOperation
-									r.summary = "Platform: List a project's variables"
+									r.summary = "List a project's variables on the platform"
 									r.operationID = "listPlatformVariables"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/variables"
@@ -9790,7 +9790,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									return r, true
 								case "PATCH":
 									r.name = SetPlatformVariablesOperation
-									r.summary = "Platform: Set a project's variables"
+									r.summary = "Set a project's variables on the platform"
 									r.operationID = "setPlatformVariables"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/variables"
@@ -9824,7 +9824,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "DELETE":
 										r.name = DeletePlatformVariableOperation
-										r.summary = "Platform: Delete a variable by name"
+										r.summary = "Delete a variable by name on the platform"
 										r.operationID = "deletePlatformVariable"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/variables/{variable_name}"
@@ -9833,7 +9833,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "GET":
 										r.name = GetPlatformVariableOperation
-										r.summary = "Platform: Get a variable by name"
+										r.summary = "Get a variable by name on the platform"
 										r.operationID = "getPlatformVariable"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/variables/{variable_name}"

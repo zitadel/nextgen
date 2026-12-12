@@ -3,11 +3,8 @@ post:
   operationId: completePlatformUserPasskeyRegistration
   x-zitadel-availability: platform
   x-zitadel-plane: app
-  summary: 'Platform: Finish a passkey registration'
+  summary: Finish a passkey registration on the platform
   description: |
-    The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Verifies the attestation against the registration ceremony and stores
     the new passkey for the user. `registration_id` is the one that
     `createUserPasskeyRegistration` (`POST /users/{user_id}/passkeys/registrations`)
@@ -29,6 +26,9 @@ post:
     deployment that names no operator, its admins may, under the same check. A
     user of any other project is that project's to manage, whatever it holds
     elsewhere, and a user's own account is theirs.
+
+    The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   parameters:

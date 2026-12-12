@@ -34,9 +34,6 @@ func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *Invitatio
 
 // AddPlatformOrigin implements addPlatformOrigin operation.
 //
-// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
 //
 // An origin pattern says which web origins the project accepts. A `primary` pattern must be an exact
@@ -51,6 +48,9 @@ func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *Invitatio
 // stored origin. If the pattern exists with the other kind, the request is refused with
 // `origin.kind_conflict`: remove it with `removeProjectOrigin`
 // (`POST /projects/{project_id}/origins/remove`), then add it again.
+//
+// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/origins
 func (UnimplementedHandler) AddPlatformOrigin(ctx context.Context, req *ProjectOrigin) (r AddPlatformOriginRes, _ error) {
@@ -80,9 +80,6 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 }
 
 // BuildPlatformRelease implements buildPlatformRelease operation.
-//
-// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
 // transaction.
@@ -118,6 +115,9 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`).
+//
+// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/releases/build
 func (UnimplementedHandler) BuildPlatformRelease(ctx context.Context, req *BuildReleaseRequest) (r BuildPlatformReleaseRes, _ error) {
@@ -182,9 +182,6 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 
 // CompletePlatformUserPasskeyRegistration implements completePlatformUserPasskeyRegistration operation.
 //
-// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
-// whose users are the people who sign in to the console and manage projects.
-//
 // Verifies the attestation against the registration ceremony and stores the new passkey for the user.
 // `registration_id` is the one that `createUserPasskeyRegistration`
 // (`POST /users/{user_id}/passkeys/registrations`) returned when it started the ceremony. The
@@ -202,6 +199,9 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
+// whose users are the people who sign in to the console and manage projects.
 //
 // POST /platform/users/{user_id}/passkeys/registrations/{registration_id}
 //
@@ -499,9 +499,6 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 
 // CreatePlatformAuthAttempt implements createPlatformAuthAttempt operation.
 //
-// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.
 //
 // An authentication attempt collects the proofs for one sign-in and ends in a handoff token. A handoff
@@ -531,15 +528,15 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 // `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
 //
+// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/auth_attempts
 func (UnimplementedHandler) CreatePlatformAuthAttempt(ctx context.Context, req *CreateAuthAttemptRequest) (r CreatePlatformAuthAttemptRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // CreatePlatformAuthAttemptChallenge implements createPlatformAuthAttemptChallenge operation.
-//
-// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // Issues a challenge, a request to prove one factor, within an authentication attempt.
 //
@@ -548,15 +545,15 @@ func (UnimplementedHandler) CreatePlatformAuthAttempt(ctx context.Context, req *
 // the proof with `verifyAuthAttemptChallenge`
 // (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
 //
+// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/auth_attempts/{attempt_id}/challenges
 func (UnimplementedHandler) CreatePlatformAuthAttemptChallenge(ctx context.Context, req *IssueChallengeRequest, params CreatePlatformAuthAttemptChallengeParams) (r CreatePlatformAuthAttemptChallengeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // CreatePlatformAuthAttemptHandoff implements createPlatformAuthAttemptHandoff operation.
-//
-// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // Completes an authentication attempt and mints a `handoff_token`.
 //
@@ -575,15 +572,15 @@ func (UnimplementedHandler) CreatePlatformAuthAttemptChallenge(ctx context.Conte
 // A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 // that `zitadel deploy` publishes.
 //
+// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/auth_attempts/{attempt_id}/handoff
 func (UnimplementedHandler) CreatePlatformAuthAttemptHandoff(ctx context.Context, params CreatePlatformAuthAttemptHandoffParams) (r CreatePlatformAuthAttemptHandoffRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // CreatePlatformDeployment implements createPlatformDeployment operation.
-//
-// The platform's own `createDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
 //
 // Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
 //
@@ -631,15 +628,15 @@ func (UnimplementedHandler) CreatePlatformAuthAttemptHandoff(ctx context.Context
 //     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 //     returns the same revoked release.
 //
+// The platform's own `createDeployment`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/deployments
 func (UnimplementedHandler) CreatePlatformDeployment(ctx context.Context, req *CreateDeploymentRequest) (r CreatePlatformDeploymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // CreatePlatformFlow implements createPlatformFlow operation.
-//
-// The platform's own `createFlow`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
 // first step.
@@ -689,15 +686,15 @@ func (UnimplementedHandler) CreatePlatformDeployment(ctx context.Context, req *C
 // `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 // `auth_request_id`.
 //
+// The platform's own `createFlow`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/flows
 func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateFlowRequest, params CreatePlatformFlowParams) (r CreatePlatformFlowRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // CreatePlatformRelease implements createPlatformRelease operation.
-//
-// The platform's own `createRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
 // files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
@@ -734,15 +731,15 @@ func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateF
 // Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`) to make the release live.
 //
+// The platform's own `createRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/releases
 func (UnimplementedHandler) CreatePlatformRelease(ctx context.Context, req *CreateReleaseRequest) (r CreatePlatformReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // CreatePlatformSession implements createPlatformSession operation.
-//
-// The platform's own `createSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Creates an anonymous session with no user and no factors (`state: building`).
 //
@@ -769,6 +766,9 @@ func (UnimplementedHandler) CreatePlatformRelease(ctx context.Context, req *Crea
 // Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 // lifetime when a completing authentication attempt writes the first authentication factor.
 //
+// The platform's own `createSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
+//
 // POST /platform/sessions
 func (UnimplementedHandler) CreatePlatformSession(ctx context.Context, req *CreateSessionRequest) (r CreatePlatformSessionRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -776,13 +776,13 @@ func (UnimplementedHandler) CreatePlatformSession(ctx context.Context, req *Crea
 
 // CreatePlatformTeam implements createPlatformTeam operation.
 //
-// The platform's own `createTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Creates a team in the project, with a name no other team in the project has.
 //
 // A team groups users inside a project and can represent a customer. A taken name is refused with
 // `409 team.already_exists`: choose another name. The new team has no members yet.
+//
+// The platform's own `createTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/teams
 func (UnimplementedHandler) CreatePlatformTeam(ctx context.Context, req *CreateTeamRequest) (r CreatePlatformTeamRes, _ error) {
@@ -790,9 +790,6 @@ func (UnimplementedHandler) CreatePlatformTeam(ctx context.Context, req *CreateT
 }
 
 // CreatePlatformTeamMembership implements createPlatformTeamMembership operation.
-//
-// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
 //
 // Adds an existing user of the team's project to the team as an active member.
 //
@@ -816,6 +813,9 @@ func (UnimplementedHandler) CreatePlatformTeam(ctx context.Context, req *CreateT
 // request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
 // project is that project's to manage.
 //
+// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
+//
 // POST /platform/teams/{team_id}/memberships
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
@@ -825,9 +825,6 @@ func (UnimplementedHandler) CreatePlatformTeamMembership(ctx context.Context, re
 }
 
 // CreatePlatformUser implements createPlatformUser operation.
-//
-// The platform's own `createUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
@@ -846,15 +843,15 @@ func (UnimplementedHandler) CreatePlatformTeamMembership(ctx context.Context, re
 // owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
 // `operators_only`.
 //
+// The platform's own `createUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
+//
 // POST /platform/users
 func (UnimplementedHandler) CreatePlatformUser(ctx context.Context, req *CreateUserRequest, params CreatePlatformUserParams) (r CreatePlatformUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // CreatePlatformUserPasskeyRegistration implements createPlatformUserPasskeyRegistration operation.
-//
-// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
-// whose users are the people who sign in to the console and manage projects.
 //
 // Starts a WebAuthn registration ceremony for the user and returns the creation options for
 // `navigator.credentials.create()`. A passkey is registered in two steps: this one returns options for
@@ -873,6 +870,9 @@ func (UnimplementedHandler) CreatePlatformUser(ctx context.Context, req *CreateU
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
+// whose users are the people who sign in to the console and manage projects.
 //
 // POST /platform/users/{user_id}/passkeys/registrations
 //
@@ -1136,9 +1136,6 @@ func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, r
 
 // DeactivatePlatformTeam implements deactivatePlatformTeam operation.
 //
-// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Deactivates a team and removes its memberships.
 //
 // The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
@@ -1159,6 +1156,9 @@ func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, r
 // deployment's platform project, the caller must hold, on every project the team holds a role
 // assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
+//
+// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/teams/{team_id}
 //
@@ -1199,9 +1199,6 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 
 // DeletePlatformTeamMembership implements deletePlatformTeamMembership operation.
 //
-// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
@@ -1222,6 +1219,9 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 // an operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
 //
+// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
+//
 // DELETE /platform/teams/{team_id}/memberships/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
@@ -1230,9 +1230,6 @@ func (UnimplementedHandler) DeletePlatformTeamMembership(ctx context.Context, pa
 }
 
 // DeletePlatformUser implements deletePlatformUser operation.
-//
-// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Deletes a user, removes them from every team they belong to, and revokes every role assignment they
 // hold, on any project.
@@ -1252,6 +1249,9 @@ func (UnimplementedHandler) DeletePlatformTeamMembership(ctx context.Context, pa
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
 //
+// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
+//
 // DELETE /platform/users/{user_id}
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
@@ -1261,9 +1261,6 @@ func (UnimplementedHandler) DeletePlatformUser(ctx context.Context, params Delet
 
 // DeletePlatformVariable implements deletePlatformVariable operation.
 //
-// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
 // keep the values they froze. Each kind removed records a `variable.removed` event.
 //
@@ -1271,6 +1268,9 @@ func (UnimplementedHandler) DeletePlatformUser(ctx context.Context, params Delet
 // `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
 // request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
 // (`PATCH /variables`).
+//
+// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // DELETE /platform/variables/{variable_name}
 func (UnimplementedHandler) DeletePlatformVariable(ctx context.Context, params DeletePlatformVariableParams) (r DeletePlatformVariableRes, _ error) {
@@ -1366,9 +1366,6 @@ func (UnimplementedHandler) DeleteVariable(ctx context.Context, params DeleteVar
 
 // EvaluatePlatformPolicy implements evaluatePlatformPolicy operation.
 //
-// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Evaluates a policy config against one request, without side effects, and answers the decision the
 // operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 // setting a password.
@@ -1392,6 +1389,9 @@ func (UnimplementedHandler) DeleteVariable(ctx context.Context, params DeleteVar
 // example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
 //
 // The caller needs read access to the project in `project_id`.
+//
+// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/policies/evaluate
 func (UnimplementedHandler) EvaluatePlatformPolicy(ctx context.Context, req EvaluatePolicyRequest) (r EvaluatePlatformPolicyRes, _ error) {
@@ -1466,9 +1466,6 @@ func (UnimplementedHandler) ExchangeHandoff(ctx context.Context, req *ExchangeRe
 
 // ExchangePlatformHandoff implements exchangePlatformHandoff operation.
 //
-// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Exchanges a handoff token for a session and a `session_token`.
 //
 // A handoff token is the short-lived, single-use credential that `createAuthAttemptHandoff`
@@ -1496,6 +1493,9 @@ func (UnimplementedHandler) ExchangeHandoff(ctx context.Context, req *ExchangeRe
 // release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 // run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+//
+// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // POST /platform/sessions/exchange
 func (UnimplementedHandler) ExchangePlatformHandoff(ctx context.Context, req *ExchangeRequest, params ExchangePlatformHandoffParams) (r ExchangePlatformHandoffRes, _ error) {
@@ -1704,9 +1704,6 @@ func (UnimplementedHandler) GetMyPasswordState(ctx context.Context, params GetMy
 
 // GetMyPlatformPasswordState implements getMyPlatformPasswordState operation.
 //
-// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 // none. The password and its hash are never returned.
 //
@@ -1715,15 +1712,15 @@ func (UnimplementedHandler) GetMyPasswordState(ctx context.Context, params GetMy
 // A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
+// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
+//
 // GET /platform/users/me/password
 func (UnimplementedHandler) GetMyPlatformPasswordState(ctx context.Context) (r GetMyPlatformPasswordStateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetMyPlatformSession implements getMyPlatformSession operation.
-//
-// The platform's own `getMySession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Returns the current state of the caller's session, including its factors and all currently satisfied
 // assurance levels.
@@ -1735,15 +1732,15 @@ func (UnimplementedHandler) GetMyPlatformPasswordState(ctx context.Context) (r G
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
 //
+// The platform's own `getMySession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
+//
 // GET /platform/sessions/me
 func (UnimplementedHandler) GetMyPlatformSession(ctx context.Context) (r GetMyPlatformSessionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetMyPlatformSessionCsrfToken implements getMyPlatformSessionCsrfToken operation.
-//
-// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
 //
 // Returns the session-bound token that protects against cross-site request forgery (CSRF). Browser
 // code sends it in the `X-Zitadel-CSRF` header on the state-changing requests that the session cookie
@@ -1753,15 +1750,15 @@ func (UnimplementedHandler) GetMyPlatformSession(ctx context.Context) (r GetMyPl
 //
 // With `project_id`, the token is returned only when the session belongs to that project.
 //
+// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
+//
 // GET /platform/sessions/me/csrf
 func (UnimplementedHandler) GetMyPlatformSessionCsrfToken(ctx context.Context) (r GetMyPlatformSessionCsrfTokenRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetMyPlatformUser implements getMyPlatformUser operation.
-//
-// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Returns the user signed in to the session that authenticates the request.
 //
@@ -1773,6 +1770,9 @@ func (UnimplementedHandler) GetMyPlatformSessionCsrfToken(ctx context.Context) (
 // A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
+// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
+//
 // GET /platform/users/me
 func (UnimplementedHandler) GetMyPlatformUser(ctx context.Context) (r GetMyPlatformUserRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -1780,15 +1780,15 @@ func (UnimplementedHandler) GetMyPlatformUser(ctx context.Context) (r GetMyPlatf
 
 // GetMyPlatformUserSchema implements getMyPlatformUserSchema operation.
 //
-// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Returns the schema that validates the signed-in user's own record.
 //
 // With `project_id`, the schema is returned only when the session belongs to that project.
 //
 // A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/schema
 func (UnimplementedHandler) GetMyPlatformUserSchema(ctx context.Context) (r GetMyPlatformUserSchemaRes, _ error) {
@@ -1874,13 +1874,13 @@ func (UnimplementedHandler) GetOAuthSettings(ctx context.Context, params GetOAut
 
 // GetPlatform implements getPlatform operation.
 //
-// The platform's own `getProject`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a project's current state: its name, origins, password hashing method and owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
+//
+// The platform's own `getProject`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform
 func (UnimplementedHandler) GetPlatform(ctx context.Context) (r GetPlatformRes, _ error) {
@@ -1889,14 +1889,14 @@ func (UnimplementedHandler) GetPlatform(ctx context.Context) (r GetPlatformRes, 
 
 // GetPlatformApplication implements getPlatformApplication operation.
 //
-// The platform's own `getApplication`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns an application that authenticates its users via Zitadel, by ID at its newest revision, with
 // each client's `client_id` in `definition`. It never returns a client secret: `publishApplication`
 // (`POST /applications`) shows one once, when it creates the client.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getApplication`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/applications/{application_id}
 func (UnimplementedHandler) GetPlatformApplication(ctx context.Context, params GetPlatformApplicationParams) (r GetPlatformApplicationRes, _ error) {
@@ -1905,9 +1905,6 @@ func (UnimplementedHandler) GetPlatformApplication(ctx context.Context, params G
 
 // GetPlatformApplicationRevision implements getPlatformApplicationRevision operation.
 //
-// The platform's own `getApplicationRevision`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one revision of an application that authenticates its users via Zitadel, by its
 // `revision_id`, the value a release pins. A declared application is served at the revision its
 // deployment's release pins, so this is how to read what a release serves. It never returns a client
@@ -1915,15 +1912,15 @@ func (UnimplementedHandler) GetPlatformApplication(ctx context.Context, params G
 //
 // The lookup is scoped to the project in `project_id`.
 //
+// The platform's own `getApplicationRevision`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/applications/revisions/{revision_id}
 func (UnimplementedHandler) GetPlatformApplicationRevision(ctx context.Context, params GetPlatformApplicationRevisionParams) (r GetPlatformApplicationRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetPlatformAuthAttempt implements getPlatformAuthAttempt operation.
-//
-// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Returns the current state of an authentication attempt, one sign-in round.
 //
@@ -1933,6 +1930,9 @@ func (UnimplementedHandler) GetPlatformApplicationRevision(ctx context.Context, 
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
 //
+// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/auth_attempts/{attempt_id}
 func (UnimplementedHandler) GetPlatformAuthAttempt(ctx context.Context, params GetPlatformAuthAttemptParams) (r GetPlatformAuthAttemptRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -1940,11 +1940,11 @@ func (UnimplementedHandler) GetPlatformAuthAttempt(ctx context.Context, params G
 
 // GetPlatformBranding implements getPlatformBranding operation.
 //
-// The platform's own `getBranding`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one branding revision, including its stored configuration. Pass the `id` that
 // `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+//
+// The platform's own `getBranding`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/branding/{branding_id}
 func (UnimplementedHandler) GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (r GetPlatformBrandingRes, _ error) {
@@ -1953,13 +1953,13 @@ func (UnimplementedHandler) GetPlatformBranding(ctx context.Context, params GetP
 
 // GetPlatformDelegation implements getPlatformDelegation operation.
 //
-// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a delegation, revoked, expired or not.
 //
 // Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
 // `delegation.read` scope and the admin role on the project.
+//
+// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/delegations/{delegation_id}
 func (UnimplementedHandler) GetPlatformDelegation(ctx context.Context, params GetPlatformDelegationParams) (r GetPlatformDelegationRes, _ error) {
@@ -1967,9 +1967,6 @@ func (UnimplementedHandler) GetPlatformDelegation(ctx context.Context, params Ge
 }
 
 // GetPlatformDeployment implements getPlatformDeployment operation.
-//
-// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Returns one deployment: the release it made live, the origins it made it live on, and whether they
 // still serve it.
@@ -1981,15 +1978,15 @@ func (UnimplementedHandler) GetPlatformDelegation(ctx context.Context, params Ge
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // deployments in projects the caller cannot read.
 //
+// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/deployments/{deployment_id}
 func (UnimplementedHandler) GetPlatformDeployment(ctx context.Context, params GetPlatformDeploymentParams) (r GetPlatformDeploymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetPlatformEvent implements getPlatformEvent operation.
-//
-// The platform's own `getEvent`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Returns one event of a project by its ID. Requires `events.read`.
 //
@@ -1998,6 +1995,9 @@ func (UnimplementedHandler) GetPlatformDeployment(ctx context.Context, params Ge
 //
 // A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
 // the [claim] succeeds. The deployment's platform operators read them from the start.
+//
+// The platform's own `getEvent`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -2008,11 +2008,11 @@ func (UnimplementedHandler) GetPlatformEvent(ctx context.Context, params GetPlat
 
 // GetPlatformFlowDefinition implements getPlatformFlowDefinition operation.
 //
-// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+//
+// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flow_definitions/{flow_definition_id}
 func (UnimplementedHandler) GetPlatformFlowDefinition(ctx context.Context, params GetPlatformFlowDefinitionParams) (r GetPlatformFlowDefinitionRes, _ error) {
@@ -2020,9 +2020,6 @@ func (UnimplementedHandler) GetPlatformFlowDefinition(ctx context.Context, param
 }
 
 // GetPlatformFlowStep implements getPlatformFlowStep operation.
-//
-// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Returns the current step of a flow without advancing it. Use it to render the step again after a
 // page reload or a network error.
@@ -2043,6 +2040,9 @@ func (UnimplementedHandler) GetPlatformFlowDefinition(ctx context.Context, param
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
 //
+// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/flows/{flow_id}
 func (UnimplementedHandler) GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (r GetPlatformFlowStepRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -2050,13 +2050,13 @@ func (UnimplementedHandler) GetPlatformFlowStep(ctx context.Context, params GetP
 
 // GetPlatformIdp implements getPlatformIdp operation.
 //
-// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-// who use the console, the CLI and other clients of the platform.
-//
 // Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
 // `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
+// who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/{idp_id}
 func (UnimplementedHandler) GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (r GetPlatformIdpRes, _ error) {
@@ -2065,13 +2065,13 @@ func (UnimplementedHandler) GetPlatformIdp(ctx context.Context, params GetPlatfo
 
 // GetPlatformIdpRevision implements getPlatformIdpRevision operation.
 //
-// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one revision of an identity provider, an external sign-in such as Google, by its
 // `revision_id`, the value an authentication attempt or a release pins.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/revisions/{revision_id}
 func (UnimplementedHandler) GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (r GetPlatformIdpRevisionRes, _ error) {
@@ -2080,9 +2080,6 @@ func (UnimplementedHandler) GetPlatformIdpRevision(ctx context.Context, params G
 
 // GetPlatformOAuthSettings implements getPlatformOAuthSettings operation.
 //
-// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
 // `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
 // (`GET /releases/{release_id}`) return.
@@ -2090,15 +2087,15 @@ func (UnimplementedHandler) GetPlatformIdpRevision(ctx context.Context, params G
 // A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 // on its own: put `oauth` in the bundle that `buildRelease` takes.
 //
+// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/oauth_settings/{oauth_settings_id}
 func (UnimplementedHandler) GetPlatformOAuthSettings(ctx context.Context, params GetPlatformOAuthSettingsParams) (r GetPlatformOAuthSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetPlatformPolicy implements getPlatformPolicy operation.
-//
-// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
@@ -2108,15 +2105,15 @@ func (UnimplementedHandler) GetPlatformOAuthSettings(ctx context.Context, params
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
 //
+// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/policies/{policy_id}
 func (UnimplementedHandler) GetPlatformPolicy(ctx context.Context, params GetPlatformPolicyParams) (r GetPlatformPolicyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetPlatformPolicyRevision implements getPlatformPolicyRevision operation.
-//
-// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
 //
 // Returns one revision of a policy, the newest or an older one.
 //
@@ -2126,15 +2123,15 @@ func (UnimplementedHandler) GetPlatformPolicy(ctx context.Context, params GetPla
 // The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 // exactly as an unknown ID does.
 //
+// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/policies/revisions/{revision_id}
 func (UnimplementedHandler) GetPlatformPolicyRevision(ctx context.Context, params GetPlatformPolicyRevisionParams) (r GetPlatformPolicyRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetPlatformRelease implements getPlatformRelease operation.
-//
-// The platform's own `getRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Returns one release: its digest, its metadata, whether it was revoked, and the
 // `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
@@ -2151,15 +2148,15 @@ func (UnimplementedHandler) GetPlatformPolicyRevision(ctx context.Context, param
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // releases in projects the caller cannot read.
 //
+// The platform's own `getRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/releases/{release_id}
 func (UnimplementedHandler) GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (r GetPlatformReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetPlatformSchema implements getPlatformSchema operation.
-//
-// The platform's own `getSchema`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
 // revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
@@ -2170,15 +2167,15 @@ func (UnimplementedHandler) GetPlatformRelease(ctx context.Context, params GetPl
 // with `project_id`; without it, the ID is resolved in the credential's own project when it is
 // ambiguous. A project secret always resolves in its own project and ignores `project_id`.
 //
+// The platform's own `getSchema`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/schemas/{schema_id}
 func (UnimplementedHandler) GetPlatformSchema(ctx context.Context, params GetPlatformSchemaParams) (r GetPlatformSchemaRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetPlatformSession implements getPlatformSession operation.
-//
-// The platform's own `getSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Returns the current state of a session, including its factors and all currently satisfied assurance
 // levels.
@@ -2191,6 +2188,9 @@ func (UnimplementedHandler) GetPlatformSchema(ctx context.Context, params GetPla
 // A session is read by its own user, by an admin of its project and by the deployment's operators. A
 // viewer or an editor of the project is refused.
 //
+// The platform's own `getSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
+//
 // GET /platform/sessions/{session_id}
 func (UnimplementedHandler) GetPlatformSession(ctx context.Context, params GetPlatformSessionParams) (r GetPlatformSessionRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -2198,12 +2198,12 @@ func (UnimplementedHandler) GetPlatformSession(ctx context.Context, params GetPl
 
 // GetPlatformTeam implements getPlatformTeam operation.
 //
-// The platform's own `getTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a team, a group of users inside a project, by ID.
 //
 // A deactivated team is still returned, with status `deactivated`.
+//
+// The platform's own `getTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/teams/{team_id}
 func (UnimplementedHandler) GetPlatformTeam(ctx context.Context, params GetPlatformTeamParams) (r GetPlatformTeamRes, _ error) {
@@ -2212,12 +2212,12 @@ func (UnimplementedHandler) GetPlatformTeam(ctx context.Context, params GetPlatf
 
 // GetPlatformUser implements getPlatformUser operation.
 //
-// The platform's own `getUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a user by ID, with the attributes its schema defines.
 //
 // With `team_id`, the user is returned only while they are an active member of that team.
+//
+// The platform's own `getUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}
 func (UnimplementedHandler) GetPlatformUser(ctx context.Context, params GetPlatformUserParams) (r GetPlatformUserRes, _ error) {
@@ -2226,11 +2226,11 @@ func (UnimplementedHandler) GetPlatformUser(ctx context.Context, params GetPlatf
 
 // GetPlatformUserPasswordState implements getPlatformUserPasswordState operation.
 //
-// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+//
+// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/password
 func (UnimplementedHandler) GetPlatformUserPasswordState(ctx context.Context, params GetPlatformUserPasswordStateParams) (r GetPlatformUserPasswordStateRes, _ error) {
@@ -2239,15 +2239,15 @@ func (UnimplementedHandler) GetPlatformUserPasswordState(ctx context.Context, pa
 
 // GetPlatformVariable implements getPlatformVariable operation.
 //
-// The platform's own `getVariable`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one variable by name, with its value for each kind. A variable holds a value per kind:
 // `primary` for primary origins and `preview` for preview URLs.
 //
 // Pass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists it. A
 // name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
 // (`PATCH /variables`). A secret reads back as `{"secret": true}`.
+//
+// The platform's own `getVariable`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/variables/{variable_name}
 func (UnimplementedHandler) GetPlatformVariable(ctx context.Context, params GetPlatformVariableParams) (r GetPlatformVariableRes, _ error) {
@@ -2683,9 +2683,6 @@ func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, para
 
 // ListMyPlatformConsents implements listMyPlatformConsents operation.
 //
-// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
 // with a cursor. A consent is kept per client and API, with the user's answer for each scope the
 // client was offered.
@@ -2699,15 +2696,15 @@ func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, para
 // A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
+// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
 // GET /platform/users/me/consents
 func (UnimplementedHandler) ListMyPlatformConsents(ctx context.Context, params ListMyPlatformConsentsParams) (r ListMyPlatformConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // ListMyPlatformIdentityLinks implements listMyPlatformIdentityLinks operation.
-//
-// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
 //
 // Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
 // provider's subject and claims, the data it asserts about the account, are never returned.
@@ -2717,15 +2714,15 @@ func (UnimplementedHandler) ListMyPlatformConsents(ctx context.Context, params L
 // A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
+// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
+//
 // GET /platform/users/me/identity_links
 func (UnimplementedHandler) ListMyPlatformIdentityLinks(ctx context.Context, params ListMyPlatformIdentityLinksParams) (r ListMyPlatformIdentityLinksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // ListMyPlatformPasskeys implements listMyPlatformPasskeys operation.
-//
-// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
 //
 // Lists the signed-in user's own passkeys, newest first, paginated with a cursor. A passkey is a
 // WebAuthn credential that signs a user in without a password. Each passkey carries its ID, its name
@@ -2736,15 +2733,15 @@ func (UnimplementedHandler) ListMyPlatformIdentityLinks(ctx context.Context, par
 // A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
+// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
 // GET /platform/users/me/passkeys
 func (UnimplementedHandler) ListMyPlatformPasskeys(ctx context.Context, params ListMyPlatformPasskeysParams) (r ListMyPlatformPasskeysRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // ListMyPlatformSessions implements listMyPlatformSessions operation.
-//
-// The platform's own `listMySessions`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
 //
 // Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
 // the IP address and user agent it began with.
@@ -2759,6 +2756,9 @@ func (UnimplementedHandler) ListMyPlatformPasskeys(ctx context.Context, params L
 // A token issued for the person reads the sessions too, when it carries `session.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
+// The platform's own `listMySessions`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
 // GET /platform/users/me/sessions
 func (UnimplementedHandler) ListMyPlatformSessions(ctx context.Context, params ListMyPlatformSessionsParams) (r ListMyPlatformSessionsRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -2766,15 +2766,15 @@ func (UnimplementedHandler) ListMyPlatformSessions(ctx context.Context, params L
 
 // ListMyPlatformTeams implements listMyPlatformTeams operation.
 //
-// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Lists the teams the signed-in user belongs to, ordered by team name.
 //
 // With `project_id`, the teams are listed only when the session belongs to that project.
 //
 // A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/teams
 func (UnimplementedHandler) ListMyPlatformTeams(ctx context.Context, params ListMyPlatformTeamsParams) (r ListMyPlatformTeamsRes, _ error) {
@@ -2847,9 +2847,6 @@ func (UnimplementedHandler) ListMyTeams(ctx context.Context, params ListMyTeamsP
 
 // ListPlatformBranding implements listPlatformBranding operation.
 //
-// The platform's own `listBranding`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
 // first page is the newest revision.
 //
@@ -2859,6 +2856,9 @@ func (UnimplementedHandler) ListMyTeams(ctx context.Context, params ListMyTeamsP
 // The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
 // that a release pins for `kind: branding`.
 //
+// The platform's own `listBranding`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/branding
 func (UnimplementedHandler) ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (r ListPlatformBrandingRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -2866,14 +2866,14 @@ func (UnimplementedHandler) ListPlatformBranding(ctx context.Context, params Lis
 
 // ListPlatformDeploymentVariables implements listPlatformDeploymentVariables operation.
 //
-// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Returns the variable values the deployment froze when it was made. Later changes to the project's
 // variables do not affect them. A secret reads back as `{"secret": true}`.
 //
 // Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
 // (`GET /deployments`) returns.
+//
+// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/deployments/{deployment_id}/variables
 func (UnimplementedHandler) ListPlatformDeploymentVariables(ctx context.Context, params ListPlatformDeploymentVariablesParams) (r ListPlatformDeploymentVariablesRes, _ error) {
@@ -2881,9 +2881,6 @@ func (UnimplementedHandler) ListPlatformDeploymentVariables(ctx context.Context,
 }
 
 // ListPlatformDeployments implements listPlatformDeployments operation.
-//
-// The platform's own `listDeployments`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
 //
 // Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
 // served now.
@@ -2908,15 +2905,15 @@ func (UnimplementedHandler) ListPlatformDeploymentVariables(ctx context.Context,
 // `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 // does not change the ordering or the page tokens.
 //
+// The platform's own `listDeployments`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/deployments
 func (UnimplementedHandler) ListPlatformDeployments(ctx context.Context, params ListPlatformDeploymentsParams) (r ListPlatformDeploymentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // ListPlatformEvents implements listPlatformEvents operation.
-//
-// The platform's own `listEvents`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
 // `events.read`.
@@ -2943,6 +2940,9 @@ func (UnimplementedHandler) ListPlatformDeployments(ctx context.Context, params 
 // events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
 // response has none.
 //
+// The platform's own `listEvents`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // [claim]: /docs/concepts/project-team-user#claim
 //
 // GET /platform/events
@@ -2952,15 +2952,15 @@ func (UnimplementedHandler) ListPlatformEvents(ctx context.Context, params ListP
 
 // ListPlatformFlowDefinitions implements listPlatformFlowDefinitions operation.
 //
-// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's flow definitions with their configurations, newest by creation time first. A
 // flow definition sets which step of a sign-in renders when, and which fields each step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
 // flow.
+//
+// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flow_definitions
 func (UnimplementedHandler) ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (r ListPlatformFlowDefinitionsRes, _ error) {
@@ -2969,13 +2969,13 @@ func (UnimplementedHandler) ListPlatformFlowDefinitions(ctx context.Context, par
 
 // ListPlatformIdpRevisions implements listPlatformIdpRevisions operation.
 //
-// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Lists every revision of one identity provider, an external sign-in such as Google, newest first,
 // paginated with a cursor. The order is fixed, so there is no `sorting`.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/{idp_id}/revisions
 func (UnimplementedHandler) ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (r ListPlatformIdpRevisionsRes, _ error) {
@@ -2983,9 +2983,6 @@ func (UnimplementedHandler) ListPlatformIdpRevisions(ctx context.Context, params
 }
 
 // ListPlatformPolicies implements listPlatformPolicies operation.
-//
-// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Lists the project's policies, one per policy name, each as its newest revision.
 //
@@ -2995,15 +2992,15 @@ func (UnimplementedHandler) ListPlatformIdpRevisions(ctx context.Context, params
 //
 // The lookup is scoped to the project in `project_id`.
 //
+// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/policies
 func (UnimplementedHandler) ListPlatformPolicies(ctx context.Context, params ListPlatformPoliciesParams) (r ListPlatformPoliciesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // ListPlatformPolicyRevisions implements listPlatformPolicyRevisions operation.
-//
-// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
 //
 // Lists every revision of one policy, newest first, one page at a time. The order is fixed, so there
 // is no `sorting`.
@@ -3014,6 +3011,9 @@ func (UnimplementedHandler) ListPlatformPolicies(ctx context.Context, params Lis
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
 //
+// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/policies/{policy_id}/revisions
 func (UnimplementedHandler) ListPlatformPolicyRevisions(ctx context.Context, params ListPlatformPolicyRevisionsParams) (r ListPlatformPolicyRevisionsRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -3021,13 +3021,13 @@ func (UnimplementedHandler) ListPlatformPolicyRevisions(ctx context.Context, par
 
 // ListPlatformPreviews implements listPlatformPreviews operation.
 //
-// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's live previews, newest first by `created_at`.
 //
 // A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
 // is not listed. What was deployed to it stays in `GET /deployments`.
+//
+// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/previews
 func (UnimplementedHandler) ListPlatformPreviews(ctx context.Context, params ListPlatformPreviewsParams) (r ListPlatformPreviewsRes, _ error) {
@@ -3035,9 +3035,6 @@ func (UnimplementedHandler) ListPlatformPreviews(ctx context.Context, params Lis
 }
 
 // ListPlatformReleases implements listPlatformReleases operation.
-//
-// The platform's own `listReleases`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
 //
@@ -3052,6 +3049,9 @@ func (UnimplementedHandler) ListPlatformPreviews(ctx context.Context, params Lis
 // entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 // only, so use the matched entry's `id` there.
 //
+// The platform's own `listReleases`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // GET /platform/releases
 func (UnimplementedHandler) ListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (r ListPlatformReleasesRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -3059,13 +3059,13 @@ func (UnimplementedHandler) ListPlatformReleases(ctx context.Context, params Lis
 
 // ListPlatformSchemas implements listPlatformSchemas operation.
 //
-// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
 // `kind`, and choose which revisions to return with `revisions`.
 //
 // A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+//
+// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/schemas
 func (UnimplementedHandler) ListPlatformSchemas(ctx context.Context, params ListPlatformSchemasParams) (r ListPlatformSchemasRes, _ error) {
@@ -3074,11 +3074,11 @@ func (UnimplementedHandler) ListPlatformSchemas(ctx context.Context, params List
 
 // ListPlatformUserIdentityLinks implements listPlatformUserIdentityLinks operation.
 //
-// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 // subject and claims, the data it asserts about the account, are never returned.
+//
+// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/identity_links
 func (UnimplementedHandler) ListPlatformUserIdentityLinks(ctx context.Context, params ListPlatformUserIdentityLinksParams) (r ListPlatformUserIdentityLinksRes, _ error) {
@@ -3087,13 +3087,13 @@ func (UnimplementedHandler) ListPlatformUserIdentityLinks(ctx context.Context, p
 
 // ListPlatformUserPasskeys implements listPlatformUserPasskeys operation.
 //
-// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists the passkeys registered for a user, newest first, paginated with a cursor. A passkey is a
 // WebAuthn credential that signs a user in without a password.
 //
 // Each passkey carries its ID, its name and when it was registered, never the credential itself.
+//
+// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/passkeys
 func (UnimplementedHandler) ListPlatformUserPasskeys(ctx context.Context, params ListPlatformUserPasskeysParams) (r ListPlatformUserPasskeysRes, _ error) {
@@ -3102,15 +3102,15 @@ func (UnimplementedHandler) ListPlatformUserPasskeys(ctx context.Context, params
 
 // ListPlatformUserTeams implements listPlatformUserTeams operation.
 //
-// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Lists the teams a user belongs to, ordered by team name. Each entry carries the team's name, so a
 // client renders a page without resolving IDs one by one.
 //
 // This is the user's team memberships, not lifecycle ownership: the single team that owns the user's
 // lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 // the user was removed from are not returned.
+//
+// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/teams
 func (UnimplementedHandler) ListPlatformUserTeams(ctx context.Context, params ListPlatformUserTeamsParams) (r ListPlatformUserTeamsRes, _ error) {
@@ -3119,14 +3119,14 @@ func (UnimplementedHandler) ListPlatformUserTeams(ctx context.Context, params Li
 
 // ListPlatformVariables implements listPlatformVariables operation.
 //
-// The platform's own `listVariables`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the project's variables, keyed by name, each with its value for each kind: `primary` for
 // primary origins and `preview` for preview URLs. With `kind`, only that kind's values are returned.
 //
 // Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 // without disclosing it.
+//
+// The platform's own `listVariables`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/variables
 func (UnimplementedHandler) ListPlatformVariables(ctx context.Context, params ListPlatformVariablesParams) (r ListPlatformVariablesRes, _ error) {
@@ -3442,9 +3442,6 @@ func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpReques
 
 // PublishPlatformApplication implements publishPlatformApplication operation.
 //
-// The platform's own `publishApplication`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Creates or revises a registered application that authenticates its users via Zitadel. If the slug
 // does not already exist in the project, a new application is created. If one with that slug already
 // exists, a revision is created.
@@ -3474,15 +3471,15 @@ func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpReques
 // If the document is refused, no change is stored and an existing application keeps its current
 // revision.
 //
+// The platform's own `publishApplication`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/applications
 func (UnimplementedHandler) PublishPlatformApplication(ctx context.Context, req *CreateApplicationRequest, params PublishPlatformApplicationParams) (r PublishPlatformApplicationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // PublishPlatformBranding implements publishPlatformBranding operation.
-//
-// The platform's own `publishBranding`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
 //
 // Publishes a new immutable branding revision for the project, and records a `branding.created` event.
 // Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
@@ -3494,15 +3491,15 @@ func (UnimplementedHandler) PublishPlatformApplication(ctx context.Context, req 
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 // runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
 //
+// The platform's own `publishBranding`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/branding
 func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Branding) (r PublishPlatformBrandingRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
-//
-// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
 //
 // Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
 // records a `flowdef.created` event.
@@ -3518,6 +3515,9 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 // new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
 // newest by creation time first.
 //
+// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
 // POST /platform/flow_definitions
@@ -3526,9 +3526,6 @@ func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, r
 }
 
 // PublishPlatformIdp implements publishPlatformIdp operation.
-//
-// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Creates or revises an identity provider, an external sign-in such as Google, from its connection
 // document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3570,15 +3567,15 @@ func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, r
 //
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
 //
+// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/idps
 func (UnimplementedHandler) PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest) (r PublishPlatformIdpRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // PublishPlatformPolicy implements publishPlatformPolicy operation.
-//
-// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Publishes one policy of the project as a new immutable revision, creating the policy on its first
 // publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
@@ -3600,15 +3597,15 @@ func (UnimplementedHandler) PublishPlatformIdp(ctx context.Context, req *CreateI
 //
 // A setting left out is off, and `{}` switches every rule off; there are no defaults.
 //
+// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/policies
 func (UnimplementedHandler) PublishPlatformPolicy(ctx context.Context, req PublishPolicyRequest) (r PublishPlatformPolicyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // PublishPlatformSchema implements publishPlatformSchema operation.
-//
-// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Publishes a user schema, the JSON Schema that says which attributes a user has and which attribute
 // identifies the user.
@@ -3622,6 +3619,9 @@ func (UnimplementedHandler) PublishPlatformPolicy(ctx context.Context, req Publi
 // generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
 // be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 // project is refused; pick another or omit it.
+//
+// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/schemas
 func (UnimplementedHandler) PublishPlatformSchema(ctx context.Context, req PublishPlatformSchemaReq, params PublishPlatformSchemaParams) (r PublishPlatformSchemaRes, _ error) {
@@ -3723,9 +3723,6 @@ func (UnimplementedHandler) QueryIdps(ctx context.Context, req *QueryIdpsRequest
 
 // QueryPlatformApplications implements queryPlatformApplications operation.
 //
-// The platform's own `queryApplications`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns the applications of a project, paginated with a cursor. Each application appears once, at
 // its newest revision, with each client's `client_id` in `definition`.
 //
@@ -3738,15 +3735,15 @@ func (UnimplementedHandler) QueryIdps(ctx context.Context, req *QueryIdpsRequest
 // `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 // reference from its file, which names the variable holding the secret.
 //
+// The platform's own `queryApplications`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/applications/query
 func (UnimplementedHandler) QueryPlatformApplications(ctx context.Context, req *QueryApplicationsRequest) (r QueryPlatformApplicationsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // QueryPlatformDelegations implements queryPlatformDelegations operation.
-//
-// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
 //
 // Returns a page of a project's delegations: which client acts for which user, on an identity
 // assertion of an issuer the project trusts.
@@ -3758,6 +3755,9 @@ func (UnimplementedHandler) QueryPlatformApplications(ctx context.Context, req *
 //
 // Requires the `delegation.read` scope and the admin role on the project.
 //
+// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/delegations/query
 func (UnimplementedHandler) QueryPlatformDelegations(ctx context.Context, req *QueryDelegationsRequest) (r QueryPlatformDelegationsRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -3765,11 +3765,11 @@ func (UnimplementedHandler) QueryPlatformDelegations(ctx context.Context, req *Q
 
 // QueryPlatformIdps implements queryPlatformIdps operation.
 //
-// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 // cursor. Each identity provider appears once, with its newest revision.
+//
+// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/idps/query
 func (UnimplementedHandler) QueryPlatformIdps(ctx context.Context, req *QueryIdpsRequest) (r QueryPlatformIdpsRes, _ error) {
@@ -3778,14 +3778,14 @@ func (UnimplementedHandler) QueryPlatformIdps(ctx context.Context, req *QueryIdp
 
 // QueryPlatformSessions implements queryPlatformSessions operation.
 //
-// The platform's own `querySessions`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a page of a project's sessions.
 //
 // Sessions of every lifecycle state are returned; each carries its `state`. Requires the
 // `session.read` scope and the admin role on the project: each session records the IP and user agent
 // its user signed in from, so a viewer or an editor is refused.
+//
+// The platform's own `querySessions`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/sessions/query
 func (UnimplementedHandler) QueryPlatformSessions(ctx context.Context, req *QuerySessionsRequest) (r QueryPlatformSessionsRes, _ error) {
@@ -3794,13 +3794,13 @@ func (UnimplementedHandler) QueryPlatformSessions(ctx context.Context, req *Quer
 
 // QueryPlatformTeams implements queryPlatformTeams operation.
 //
-// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a page of a project's teams.
 //
 // Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
 // project to list; without it, the credential's own project is listed.
+//
+// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/teams/query
 func (UnimplementedHandler) QueryPlatformTeams(ctx context.Context, req *QueryTeamsRequest) (r QueryPlatformTeamsRes, _ error) {
@@ -3808,9 +3808,6 @@ func (UnimplementedHandler) QueryPlatformTeams(ctx context.Context, req *QueryTe
 }
 
 // QueryPlatformUsers implements queryPlatformUsers operation.
-//
-// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Returns the users of a project, paginated with a cursor.
 //
@@ -3823,6 +3820,9 @@ func (UnimplementedHandler) QueryPlatformTeams(ctx context.Context, req *QueryTe
 // `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 // carries no scopes: it may do both when it may read the whole project, and gets
 // `403 user.permission_denied` otherwise.
+//
+// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/users/query
 func (UnimplementedHandler) QueryPlatformUsers(ctx context.Context, req *QueryUsersRequest) (r QueryPlatformUsersRes, _ error) {
@@ -3928,9 +3928,6 @@ func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *Invitatio
 
 // RemovePlatformOrigin implements removePlatformOrigin operation.
 //
-// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Removes one origin pattern from the project's origins.
 //
 // Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
@@ -3939,15 +3936,15 @@ func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *Invitatio
 //
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 //
+// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/origins/remove
 func (UnimplementedHandler) RemovePlatformOrigin(ctx context.Context, req *RemovePlatformOriginReq) (r RemovePlatformOriginRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // RemovePlatformPreview implements removePlatformPreview operation.
-//
-// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
 //
 // Ends a preview before it expires: the URL stops being served at once.
 //
@@ -3957,6 +3954,9 @@ func (UnimplementedHandler) RemovePlatformOrigin(ctx context.Context, req *Remov
 //
 // The URL travels in the body rather than the path because an origin contains `/`. Take it from
 // `listProjectPreviews` (`GET /projects/{project_id}/previews`).
+//
+// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/previews/remove
 func (UnimplementedHandler) RemovePlatformPreview(ctx context.Context, req *RemovePreviewRequest) (r RemovePlatformPreviewRes, _ error) {
@@ -4067,9 +4067,6 @@ func (UnimplementedHandler) RevokeMyPersonalAccessToken(ctx context.Context, par
 
 // RevokeMyPlatformConsent implements revokeMyPlatformConsent operation.
 //
-// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 // (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 //
@@ -4083,15 +4080,15 @@ func (UnimplementedHandler) RevokeMyPersonalAccessToken(ctx context.Context, par
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 // consent: a token issued to a client does not, as it does not end a session either.
 //
+// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
 // DELETE /platform/users/me/consents/{consent_id}
 func (UnimplementedHandler) RevokeMyPlatformConsent(ctx context.Context, params RevokeMyPlatformConsentParams) (r RevokeMyPlatformConsentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // RevokeMyPlatformConsents implements revokeMyPlatformConsents operation.
-//
-// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
 //
 // Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
 // token any client holds for the user, including the project's own clients that never asked for
@@ -4107,15 +4104,15 @@ func (UnimplementedHandler) RevokeMyPlatformConsent(ctx context.Context, params 
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 // a token issued to a client does not.
 //
+// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
 // DELETE /platform/users/me/consents
 func (UnimplementedHandler) RevokeMyPlatformConsents(ctx context.Context) (r RevokeMyPlatformConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // RevokeMyPlatformSession implements revokeMyPlatformSession operation.
-//
-// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
 //
 // Revokes the caller's own session by deleting it, which signs the user out.
 //
@@ -4126,6 +4123,9 @@ func (UnimplementedHandler) RevokeMyPlatformConsents(ctx context.Context) (r Rev
 //
 // With `project_id`, only a session of that project is revoked. A session of another project is left
 // alone, and so is its cookie.
+//
+// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/sessions/me
 func (UnimplementedHandler) RevokeMyPlatformSession(ctx context.Context) (r RevokeMyPlatformSessionRes, _ error) {
@@ -4151,9 +4151,6 @@ func (UnimplementedHandler) RevokeMySession(ctx context.Context, params RevokeMy
 
 // RevokePlatformDelegation implements revokePlatformDelegation operation.
 //
-// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
 // token issued under one is refused from its next call after the revoke. It writes
 // `authz.delegation.revoked` with `reason` `admin_revoked`.
@@ -4162,15 +4159,15 @@ func (UnimplementedHandler) RevokeMySession(ctx context.Context, params RevokeMy
 // and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
 // `delegation.delete` scope and the admin role on the project.
 //
+// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/delegations/{delegation_id}/revoke
 func (UnimplementedHandler) RevokePlatformDelegation(ctx context.Context, params RevokePlatformDelegationParams) (r RevokePlatformDelegationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // RevokePlatformRelease implements revokePlatformRelease operation.
-//
-// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
 // (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
@@ -4193,15 +4190,15 @@ func (UnimplementedHandler) RevokePlatformDelegation(ctx context.Context, params
 // The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 // another project answers not found exactly as an unknown ID does.
 //
+// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/releases/{release_id}/revoke
 func (UnimplementedHandler) RevokePlatformRelease(ctx context.Context, params RevokePlatformReleaseParams) (r RevokePlatformReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // RevokePlatformSession implements revokePlatformSession operation.
-//
-// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
 // (`GET /sessions/{session_id}`) for it answers `404`.
@@ -4213,15 +4210,15 @@ func (UnimplementedHandler) RevokePlatformRelease(ctx context.Context, params Re
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 // After revocation, any tokens derived from the session are invalidated.
 //
+// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
+//
 // DELETE /platform/sessions/{session_id}
 func (UnimplementedHandler) RevokePlatformSession(ctx context.Context, params RevokePlatformSessionParams) (r RevokePlatformSessionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // RevokePlatformUserConsents implements revokePlatformUserConsents operation.
-//
-// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
 //
 // Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
 // for the signed-in user: revokes all of the user's consents and ends every refresh token any client
@@ -4244,6 +4241,9 @@ func (UnimplementedHandler) RevokePlatformSession(ctx context.Context, params Re
 // user is one, or answers `403 user.permission_denied` with `details.details.reason`
 // `target_holds_more`. On the reserved platform project only an operator may call it for another user
 // (reason `operators_only`).
+//
+// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/{user_id}/consents
 //
@@ -4371,9 +4371,6 @@ func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollb
 
 // RollbackPlatformDeployment implements rollbackPlatformDeployment operation.
 //
-// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Rolls back to an earlier deployment by deploying its release again to the same origins, with the
 // same variable values. A listed primary origin that deployment left out serves nothing until the next
 // deployment to `primary`, and one it named serves its release again, even when the live deployment
@@ -4407,6 +4404,9 @@ func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollb
 //     `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
 //   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 //     a deployment of a release that is not revoked.
+//
+// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/deployments/{deployment_id}/rollback
 func (UnimplementedHandler) RollbackPlatformDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (r RollbackPlatformDeploymentRes, _ error) {
@@ -4448,9 +4448,6 @@ func (UnimplementedHandler) RotateApplicationClientSecret(ctx context.Context, r
 
 // RotatePlatformApplicationClientSecret implements rotatePlatformApplicationClientSecret operation.
 //
-// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
-// which signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Replaces the secret of one confidential client of an application and returns the new secret once.
 // Name the client by its slug in `client`; the application's `definition.clients` lists them, as
 // `getApplication` (`GET /applications/{application_id}`) returns it.
@@ -4476,6 +4473,9 @@ func (UnimplementedHandler) RotateApplicationClientSecret(ctx context.Context, r
 // with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
 // client holds no secret and is refused with `app.invalid`. The application is looked up in the
 // project in `project_id`.
+//
+// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
+// which signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/applications/{application_id}/client_secret/rotate
 func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Context, req *RotateClientSecretRequest, params RotatePlatformApplicationClientSecretParams) (r RotatePlatformApplicationClientSecretRes, _ error) {
@@ -4535,9 +4535,6 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 
 // SetPlatformUserPassword implements setPlatformUserPassword operation.
 //
-// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Sets a user's password, hashed with the project's current password hashing policy.
 //
 // The new password replaces the current one, and setting it emits `auth.factor.password.set`. A
@@ -4578,6 +4575,9 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
 //
+// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
+//
 // PUT /platform/users/{user_id}/password
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
@@ -4586,9 +4586,6 @@ func (UnimplementedHandler) SetPlatformUserPassword(ctx context.Context, req *Se
 }
 
 // SetPlatformVariables implements setPlatformVariables operation.
-//
-// The platform's own `setVariables`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
 // in the body are untouched. Existing deployments keep the values they froze.
@@ -4608,6 +4605,9 @@ func (UnimplementedHandler) SetPlatformUserPassword(ctx context.Context, req *Se
 //
 // Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 // The value never appears in either.
+//
+// The platform's own `setVariables`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // PATCH /platform/variables
 func (UnimplementedHandler) SetPlatformVariables(ctx context.Context, req UpdateVariablesRequest, params SetPlatformVariablesParams) (r SetPlatformVariablesRes, _ error) {
@@ -4757,9 +4757,6 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 
 // SubmitPlatformFlowStep implements submitPlatformFlowStep operation.
 //
-// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Submits the user's input for the current step of a flow. The server validates it, processes it (for
 // example, verifies a credential), advances the flow through any invisible steps, and returns the next
 // visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
@@ -4819,15 +4816,15 @@ func (UnimplementedHandler) SubmitFlowStep(ctx context.Context, req *FlowSubmitR
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
 //
+// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // POST /platform/flows/{flow_id}/submit
 func (UnimplementedHandler) SubmitPlatformFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (r SubmitPlatformFlowStepRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // UpdateMyPlatformUser implements updateMyPlatformUser operation.
-//
-// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Partially updates the caller's own schema-defined attributes. The merged result is validated against
 // the user's schema before commit. Concurrent writes are last-write-wins.
@@ -4836,6 +4833,9 @@ func (UnimplementedHandler) SubmitPlatformFlowStep(ctx context.Context, req *Flo
 //
 // A token issued for the person, or one of their personal access tokens, updates them as their session
 // does, with the `user.write` scope.
+//
+// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/users/me
 func (UnimplementedHandler) UpdateMyPlatformUser(ctx context.Context, req *PatchMyUserRequest) (r UpdateMyPlatformUserRes, _ error) {
@@ -4859,9 +4859,6 @@ func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRe
 
 // UpdatePlatform implements updatePlatform operation.
 //
-// The platform's own `updateProject`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Updates a project's name or password hashing method.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
@@ -4871,6 +4868,9 @@ func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRe
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
 //
+// The platform's own `updateProject`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
 // PATCH /platform
 func (UnimplementedHandler) UpdatePlatform(ctx context.Context, req *PatchProjectRequest) (r UpdatePlatformRes, _ error) {
 	return r, ht.ErrNotImplemented
@@ -4878,13 +4878,13 @@ func (UnimplementedHandler) UpdatePlatform(ctx context.Context, req *PatchProjec
 
 // UpdatePlatformTeam implements updatePlatformTeam operation.
 //
-// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Renames an active team.
 //
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 // within the project, and a taken name answers `409`: choose another name.
+//
+// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/teams/{team_id}
 func (UnimplementedHandler) UpdatePlatformTeam(ctx context.Context, req *UpdateTeamRequest, params UpdatePlatformTeamParams) (r UpdatePlatformTeamRes, _ error) {
@@ -4892,9 +4892,6 @@ func (UnimplementedHandler) UpdatePlatformTeam(ctx context.Context, req *UpdateT
 }
 
 // UpdatePlatformUser implements updatePlatformUser operation.
-//
-// The platform's own `updateUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
 //
 // Partially updates a user's schema-defined attributes, and optionally moves the user to another
 // registered schema. The merged result is validated against the schema before commit. Concurrent
@@ -4921,6 +4918,9 @@ func (UnimplementedHandler) UpdatePlatformTeam(ctx context.Context, req *UpdateT
 // more. On the reserved platform project only an operator changes another user's identifier (reason
 // `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
 // dry run answers the same.
+//
+// The platform's own `updateUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/users/{user_id}
 //
@@ -5017,9 +5017,6 @@ func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req 
 
 // VerifyPlatformAuthAttemptChallenge implements verifyPlatformAuthAttemptChallenge operation.
 //
-// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.
 //
 // The proof format depends on the challenge method. For example:
@@ -5035,6 +5032,9 @@ func (UnimplementedHandler) VerifyAuthAttemptChallenge(ctx context.Context, req 
 //
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
+//
+// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (UnimplementedHandler) VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (r VerifyPlatformAuthAttemptChallengeRes, _ error) {

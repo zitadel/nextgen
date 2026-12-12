@@ -3,11 +3,8 @@ post:
   operationId: rollbackPlatformDeployment
   x-zitadel-availability: platform
   x-zitadel-destructive: true
-  summary: 'Platform: Roll back to a deployment'
+  summary: Roll back to a deployment on the platform
   description: |
-    The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Rolls back to an earlier deployment by deploying its release again to the
     same origins, with the same variable values. A listed primary origin that
     deployment left out serves nothing until the next deployment to `primary`,
@@ -46,6 +43,9 @@ post:
       Inspect it, then retry with its ID, or stop.
     - `409 rel.revoked`: the release of that deployment is revoked and cannot
       be deployed. Roll back to a deployment of a release that is not revoked.
+
+    The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

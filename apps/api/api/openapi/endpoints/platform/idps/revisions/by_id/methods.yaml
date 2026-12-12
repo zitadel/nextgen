@@ -2,16 +2,16 @@
 get:
   operationId: getPlatformIdpRevision
   x-zitadel-availability: platform
-  summary: 'Platform: Get a revision of an identity provider'
+  summary: Get a revision of an identity provider on the platform
   description: |
-    The platform's own `getIdpRevision`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one revision of an identity provider, an external sign-in such as
     Google, by its `revision_id`, the value an authentication attempt or a
     release pins.
 
     The lookup is scoped to the project in `project_id`.
+
+    The platform's own `getIdpRevision`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

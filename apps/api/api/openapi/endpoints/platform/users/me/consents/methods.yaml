@@ -3,11 +3,8 @@ get:
   operationId: listMyPlatformConsents
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: List my consents'
+  summary: List my consents on the platform
   description: |
-    The platform's own `listMyConsents`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Lists what the signed-in user consented to OAuth clients doing, the last
     answered first, paginated with a cursor. A consent is kept per client and
     API, with the user's answer for each scope the client was offered.
@@ -23,6 +20,9 @@ get:
     A token issued for the person reads the consents too, when it carries
     `user.read`. A project secret is no person: it is answered `401`, as a
     request without a credential.
+
+    The platform's own `listMyConsents`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:
@@ -76,11 +76,8 @@ delete:
   operationId: revokeMyPlatformConsents
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Revoke all my consents'
+  summary: Revoke all my consents on the platform
   description: |
-    The platform's own `revokeMyConsents`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Disconnects every app at once: revokes all of the signed-in user's
     consents and ends every refresh token any client holds for the user,
     including the project's own clients that never asked for consent, and
@@ -97,6 +94,9 @@ delete:
     belongs to that project. Cookie requests follow the `sessionCookie`
     scheme's CSRF rules. Only the person's session revokes consents: a token
     issued to a client does not.
+
+    The platform's own `revokeMyConsents`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

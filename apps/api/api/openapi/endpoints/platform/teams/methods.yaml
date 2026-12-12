@@ -3,16 +3,16 @@ post:
   operationId: createPlatformTeam
   x-zitadel-availability: platform
   x-zitadel-cli: platform team create
-  summary: 'Platform: Create a team'
+  summary: Create a team on the platform
   description: |
-    The platform's own `createTeam`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Creates a team in the project, with a name no other team in the project has.
 
     A team groups users inside a project and can represent a customer. A taken
     name is refused with `409 team.already_exists`: choose another name. The
     new team has no members yet.
+
+    The platform's own `createTeam`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

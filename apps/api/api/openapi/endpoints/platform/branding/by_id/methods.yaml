@@ -2,13 +2,13 @@
 get:
   operationId: getPlatformBranding
   x-zitadel-availability: platform
-  summary: 'Platform: Get a branding revision by ID'
+  summary: Get a branding revision by ID on the platform
   description: |
-    The platform's own `getBranding`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one branding revision, including its stored configuration. Pass the
     `id` that `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+
+    The platform's own `getBranding`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

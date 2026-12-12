@@ -26,9 +26,6 @@ type Handler interface {
 	AcceptInvitation(ctx context.Context, req *InvitationTokenRequest) (AcceptInvitationRes, error)
 	// AddPlatformOrigin implements addPlatformOrigin operation.
 	//
-	// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
 	//
 	// An origin pattern says which web origins the project accepts. A `primary` pattern must be an exact
@@ -43,6 +40,9 @@ type Handler interface {
 	// stored origin. If the pattern exists with the other kind, the request is refused with
 	// `origin.kind_conflict`: remove it with `removeProjectOrigin`
 	// (`POST /projects/{project_id}/origins/remove`), then add it again.
+	//
+	// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/origins
 	AddPlatformOrigin(ctx context.Context, req *ProjectOrigin) (AddPlatformOriginRes, error)
@@ -66,9 +66,6 @@ type Handler interface {
 	// POST /projects/{project_id}/origins
 	AddProjectOrigin(ctx context.Context, req *ProjectOrigin, params AddProjectOriginParams) (AddProjectOriginRes, error)
 	// BuildPlatformRelease implements buildPlatformRelease operation.
-	//
-	// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
 	// transaction.
@@ -104,6 +101,9 @@ type Handler interface {
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 	// (`POST /deployments`).
+	//
+	// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/releases/build
 	BuildPlatformRelease(ctx context.Context, req *BuildReleaseRequest) (BuildPlatformReleaseRes, error)
@@ -159,9 +159,6 @@ type Handler interface {
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
 	// CompletePlatformUserPasskeyRegistration implements completePlatformUserPasskeyRegistration operation.
 	//
-	// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
-	// whose users are the people who sign in to the console and manage projects.
-	//
 	// Verifies the attestation against the registration ceremony and stores the new passkey for the user.
 	// `registration_id` is the one that `createUserPasskeyRegistration`
 	// (`POST /users/{user_id}/passkeys/registrations`) returned when it started the ceremony. The
@@ -179,6 +176,9 @@ type Handler interface {
 	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 	// admins may, under the same check. A user of any other project is that project's to manage, whatever
 	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
+	// whose users are the people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -446,9 +446,6 @@ type Handler interface {
 	CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreatePlatformAuthAttempt implements createPlatformAuthAttempt operation.
 	//
-	// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.
 	//
 	// An authentication attempt collects the proofs for one sign-in and ends in a handoff token. A handoff
@@ -478,12 +475,12 @@ type Handler interface {
 	// newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 	// `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
 	//
+	// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/auth_attempts
 	CreatePlatformAuthAttempt(ctx context.Context, req *CreateAuthAttemptRequest) (CreatePlatformAuthAttemptRes, error)
 	// CreatePlatformAuthAttemptChallenge implements createPlatformAuthAttemptChallenge operation.
-	//
-	// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Issues a challenge, a request to prove one factor, within an authentication attempt.
 	//
@@ -492,12 +489,12 @@ type Handler interface {
 	// the proof with `verifyAuthAttemptChallenge`
 	// (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
 	//
+	// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges
 	CreatePlatformAuthAttemptChallenge(ctx context.Context, req *IssueChallengeRequest, params CreatePlatformAuthAttemptChallengeParams) (CreatePlatformAuthAttemptChallengeRes, error)
 	// CreatePlatformAuthAttemptHandoff implements createPlatformAuthAttemptHandoff operation.
-	//
-	// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Completes an authentication attempt and mints a `handoff_token`.
 	//
@@ -516,12 +513,12 @@ type Handler interface {
 	// A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 	// that `zitadel deploy` publishes.
 	//
+	// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/auth_attempts/{attempt_id}/handoff
 	CreatePlatformAuthAttemptHandoff(ctx context.Context, params CreatePlatformAuthAttemptHandoffParams) (CreatePlatformAuthAttemptHandoffRes, error)
 	// CreatePlatformDeployment implements createPlatformDeployment operation.
-	//
-	// The platform's own `createDeployment`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
 	//
@@ -569,12 +566,12 @@ type Handler interface {
 	//    build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 	//    returns the same revoked release.
 	//
+	// The platform's own `createDeployment`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/deployments
 	CreatePlatformDeployment(ctx context.Context, req *CreateDeploymentRequest) (CreatePlatformDeploymentRes, error)
 	// CreatePlatformFlow implements createPlatformFlow operation.
-	//
-	// The platform's own `createFlow`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
 	// first step.
@@ -624,12 +621,12 @@ type Handler interface {
 	// `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 	// `auth_request_id`.
 	//
+	// The platform's own `createFlow`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/flows
 	CreatePlatformFlow(ctx context.Context, req *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
 	// CreatePlatformRelease implements createPlatformRelease operation.
-	//
-	// The platform's own `createRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
 	// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
@@ -666,12 +663,12 @@ type Handler interface {
 	// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
 	// (`POST /deployments`) to make the release live.
 	//
+	// The platform's own `createRelease`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/releases
 	CreatePlatformRelease(ctx context.Context, req *CreateReleaseRequest) (CreatePlatformReleaseRes, error)
 	// CreatePlatformSession implements createPlatformSession operation.
-	//
-	// The platform's own `createSession`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Creates an anonymous session with no user and no factors (`state: building`).
 	//
@@ -698,24 +695,24 @@ type Handler interface {
 	// Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 	// lifetime when a completing authentication attempt writes the first authentication factor.
 	//
+	// The platform's own `createSession`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/sessions
 	CreatePlatformSession(ctx context.Context, req *CreateSessionRequest) (CreatePlatformSessionRes, error)
 	// CreatePlatformTeam implements createPlatformTeam operation.
-	//
-	// The platform's own `createTeam`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Creates a team in the project, with a name no other team in the project has.
 	//
 	// A team groups users inside a project and can represent a customer. A taken name is refused with
 	// `409 team.already_exists`: choose another name. The new team has no members yet.
 	//
+	// The platform's own `createTeam`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/teams
 	CreatePlatformTeam(ctx context.Context, req *CreateTeamRequest) (CreatePlatformTeamRes, error)
 	// CreatePlatformTeamMembership implements createPlatformTeamMembership operation.
-	//
-	// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
 	//
 	// Adds an existing user of the team's project to the team as an active member.
 	//
@@ -739,15 +736,15 @@ type Handler interface {
 	// request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
 	// project is that project's to manage.
 	//
+	// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	// [ADR 054]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/054-customer-collaboration-grants.md
 	//
 	// POST /platform/teams/{team_id}/memberships
 	CreatePlatformTeamMembership(ctx context.Context, req *CreateTeamMembershipRequest, params CreatePlatformTeamMembershipParams) (CreatePlatformTeamMembershipRes, error)
 	// CreatePlatformUser implements createPlatformUser operation.
-	//
-	// The platform's own `createUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Creates a user whose attributes satisfy the user schema named in the request.
 	//
@@ -766,12 +763,12 @@ type Handler interface {
 	// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
 	// `operators_only`.
 	//
+	// The platform's own `createUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/users
 	CreatePlatformUser(ctx context.Context, req *CreateUserRequest, params CreatePlatformUserParams) (CreatePlatformUserRes, error)
 	// CreatePlatformUserPasskeyRegistration implements createPlatformUserPasskeyRegistration operation.
-	//
-	// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
-	// whose users are the people who sign in to the console and manage projects.
 	//
 	// Starts a WebAuthn registration ceremony for the user and returns the creation options for
 	// `navigator.credentials.create()`. A passkey is registered in two steps: this one returns options for
@@ -790,6 +787,9 @@ type Handler interface {
 	// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 	// admins may, under the same check. A user of any other project is that project's to manage, whatever
 	// it holds elsewhere, and a user's own account is theirs.
+	//
+	// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
+	// whose users are the people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1023,9 +1023,6 @@ type Handler interface {
 	CreateUserPasskeyRegistration(ctx context.Context, req *BeginUserPasskeyRegistrationRequest, params CreateUserPasskeyRegistrationParams) (CreateUserPasskeyRegistrationRes, error)
 	// DeactivatePlatformTeam implements deactivatePlatformTeam operation.
 	//
-	// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Deactivates a team and removes its memberships.
 	//
 	// The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
@@ -1046,6 +1043,9 @@ type Handler interface {
 	// deployment's platform project, the caller must hold, on every project the team holds a role
 	// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 	// `details.details.reason` `target_holds_more`.
+	//
+	// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -1080,9 +1080,6 @@ type Handler interface {
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
 	// DeletePlatformTeamMembership implements deletePlatformTeamMembership operation.
 	//
-	// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
-	//
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 	//
 	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
@@ -1103,14 +1100,14 @@ type Handler interface {
 	// an operator removes a member (reason `owning_team_members_only`), both answering
 	// `403 team.permission_denied`.
 	//
+	// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /platform/teams/{team_id}/memberships/{user_id}
 	DeletePlatformTeamMembership(ctx context.Context, params DeletePlatformTeamMembershipParams) (DeletePlatformTeamMembershipRes, error)
 	// DeletePlatformUser implements deletePlatformUser operation.
-	//
-	// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
 	// hold, on any project.
@@ -1130,14 +1127,14 @@ type Handler interface {
 	// admins may, under the same check. A user of any other project is that project's to manage, whatever
 	// it holds elsewhere, and a user's own account is theirs.
 	//
+	// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// DELETE /platform/users/{user_id}
 	DeletePlatformUser(ctx context.Context, params DeletePlatformUserParams) (DeletePlatformUserRes, error)
 	// DeletePlatformVariable implements deletePlatformVariable operation.
-	//
-	// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
 	// keep the values they froze. Each kind removed records a `variable.removed` event.
@@ -1146,6 +1143,9 @@ type Handler interface {
 	// `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
 	// request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
 	// (`PATCH /variables`).
+	//
+	// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// DELETE /platform/variables/{variable_name}
 	DeletePlatformVariable(ctx context.Context, params DeletePlatformVariableParams) (DeletePlatformVariableRes, error)
@@ -1226,9 +1226,6 @@ type Handler interface {
 	DeleteVariable(ctx context.Context, params DeleteVariableParams) (DeleteVariableRes, error)
 	// EvaluatePlatformPolicy implements evaluatePlatformPolicy operation.
 	//
-	// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Evaluates a policy config against one request, without side effects, and answers the decision the
 	// operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 	// setting a password.
@@ -1252,6 +1249,9 @@ type Handler interface {
 	// example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
 	//
 	// The caller needs read access to the project in `project_id`.
+	//
+	// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/policies/evaluate
 	EvaluatePlatformPolicy(ctx context.Context, req EvaluatePolicyRequest) (EvaluatePlatformPolicyRes, error)
@@ -1317,9 +1317,6 @@ type Handler interface {
 	ExchangeHandoff(ctx context.Context, req *ExchangeRequest, params ExchangeHandoffParams) (ExchangeHandoffRes, error)
 	// ExchangePlatformHandoff implements exchangePlatformHandoff operation.
 	//
-	// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Exchanges a handoff token for a session and a `session_token`.
 	//
 	// A handoff token is the short-lived, single-use credential that `createAuthAttemptHandoff`
@@ -1347,6 +1344,9 @@ type Handler interface {
 	// release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
 	// `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 	// run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+	//
+	// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
 	//
 	// POST /platform/sessions/exchange
 	ExchangePlatformHandoff(ctx context.Context, req *ExchangeRequest, params ExchangePlatformHandoffParams) (ExchangePlatformHandoffRes, error)
@@ -1510,9 +1510,6 @@ type Handler interface {
 	GetMyPasswordState(ctx context.Context, params GetMyPasswordStateParams) (GetMyPasswordStateRes, error)
 	// GetMyPlatformPasswordState implements getMyPlatformPasswordState operation.
 	//
-	// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
-	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 	// none. The password and its hash are never returned.
 	//
@@ -1521,12 +1518,12 @@ type Handler interface {
 	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/password
 	GetMyPlatformPasswordState(ctx context.Context) (GetMyPlatformPasswordStateRes, error)
 	// GetMyPlatformSession implements getMyPlatformSession operation.
-	//
-	// The platform's own `getMySession`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns the current state of the caller's session, including its factors and all currently satisfied
 	// assurance levels.
@@ -1538,12 +1535,12 @@ type Handler interface {
 	// session itself expiring. To restore a dropped level, use step-up authentication: create an
 	// authentication attempt with the same `session_id`.
 	//
+	// The platform's own `getMySession`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/sessions/me
 	GetMyPlatformSession(ctx context.Context) (GetMyPlatformSessionRes, error)
 	// GetMyPlatformSessionCsrfToken implements getMyPlatformSessionCsrfToken operation.
-	//
-	// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
 	//
 	// Returns the session-bound token that protects against cross-site request forgery (CSRF). Browser
 	// code sends it in the `X-Zitadel-CSRF` header on the state-changing requests that the session cookie
@@ -1553,12 +1550,12 @@ type Handler interface {
 	//
 	// With `project_id`, the token is returned only when the session belongs to that project.
 	//
+	// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// GET /platform/sessions/me/csrf
 	GetMyPlatformSessionCsrfToken(ctx context.Context) (GetMyPlatformSessionCsrfTokenRes, error)
 	// GetMyPlatformUser implements getMyPlatformUser operation.
-	//
-	// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns the user signed in to the session that authenticates the request.
 	//
@@ -1570,12 +1567,12 @@ type Handler interface {
 	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me
 	GetMyPlatformUser(ctx context.Context) (GetMyPlatformUserRes, error)
 	// GetMyPlatformUserSchema implements getMyPlatformUserSchema operation.
-	//
-	// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Returns the schema that validates the signed-in user's own record.
 	//
@@ -1583,6 +1580,9 @@ type Handler interface {
 	//
 	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
+	//
+	// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
 	//
 	// GET /platform/users/me/schema
 	GetMyPlatformUserSchema(ctx context.Context) (GetMyPlatformUserSchemaRes, error)
@@ -1650,20 +1650,17 @@ type Handler interface {
 	GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error)
 	// GetPlatform implements getPlatform operation.
 	//
-	// The platform's own `getProject`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns a project's current state: its name, origins, password hashing method and owning team.
 	//
 	// Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 	// the project.
 	//
+	// The platform's own `getProject`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform
 	GetPlatform(ctx context.Context) (GetPlatformRes, error)
 	// GetPlatformApplication implements getPlatformApplication operation.
-	//
-	// The platform's own `getApplication`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns an application that authenticates its users via Zitadel, by ID at its newest revision, with
 	// each client's `client_id` in `definition`. It never returns a client secret: `publishApplication`
@@ -1671,12 +1668,12 @@ type Handler interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `getApplication`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/applications/{application_id}
 	GetPlatformApplication(ctx context.Context, params GetPlatformApplicationParams) (GetPlatformApplicationRes, error)
 	// GetPlatformApplicationRevision implements getPlatformApplicationRevision operation.
-	//
-	// The platform's own `getApplicationRevision`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one revision of an application that authenticates its users via Zitadel, by its
 	// `revision_id`, the value a release pins. A declared application is served at the revision its
@@ -1685,12 +1682,12 @@ type Handler interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `getApplicationRevision`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/applications/revisions/{revision_id}
 	GetPlatformApplicationRevision(ctx context.Context, params GetPlatformApplicationRevisionParams) (GetPlatformApplicationRevisionRes, error)
 	// GetPlatformAuthAttempt implements getPlatformAuthAttempt operation.
-	//
-	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns the current state of an authentication attempt, one sign-in round.
 	//
@@ -1700,34 +1697,34 @@ type Handler interface {
 	// Use it to poll during long-running factor verifications, for example waiting for a federated
 	// identity provider (IdP) callback or a device flow.
 	//
+	// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/auth_attempts/{attempt_id}
 	GetPlatformAuthAttempt(ctx context.Context, params GetPlatformAuthAttemptParams) (GetPlatformAuthAttemptRes, error)
 	// GetPlatformBranding implements getPlatformBranding operation.
 	//
-	// The platform's own `getBranding`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns one branding revision, including its stored configuration. Pass the `id` that
 	// `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+	//
+	// The platform's own `getBranding`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/branding/{branding_id}
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
 	// GetPlatformDelegation implements getPlatformDelegation operation.
-	//
-	// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns a delegation, revoked, expired or not.
 	//
 	// Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
 	// `delegation.read` scope and the admin role on the project.
 	//
+	// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/delegations/{delegation_id}
 	GetPlatformDelegation(ctx context.Context, params GetPlatformDelegationParams) (GetPlatformDelegationRes, error)
 	// GetPlatformDeployment implements getPlatformDeployment operation.
-	//
-	// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one deployment: the release it made live, the origins it made it live on, and whether they
 	// still serve it.
@@ -1739,12 +1736,12 @@ type Handler interface {
 	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 	// deployments in projects the caller cannot read.
 	//
+	// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/deployments/{deployment_id}
 	GetPlatformDeployment(ctx context.Context, params GetPlatformDeploymentParams) (GetPlatformDeploymentRes, error)
 	// GetPlatformEvent implements getPlatformEvent operation.
-	//
-	// The platform's own `getEvent`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one event of a project by its ID. Requires `events.read`.
 	//
@@ -1754,24 +1751,24 @@ type Handler interface {
 	// A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
 	// the [claim] succeeds. The deployment's platform operators read them from the start.
 	//
+	// The platform's own `getEvent`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// [claim]: /docs/concepts/project-team-user#claim
 	//
 	// GET /platform/events/{event_id}
 	GetPlatformEvent(ctx context.Context, params GetPlatformEventParams) (GetPlatformEventRes, error)
 	// GetPlatformFlowDefinition implements getPlatformFlowDefinition operation.
 	//
-	// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
 	// (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+	//
+	// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/flow_definitions/{flow_definition_id}
 	GetPlatformFlowDefinition(ctx context.Context, params GetPlatformFlowDefinitionParams) (GetPlatformFlowDefinitionRes, error)
 	// GetPlatformFlowStep implements getPlatformFlowStep operation.
-	//
-	// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns the current step of a flow without advancing it. Use it to render the step again after a
 	// page reload or a network error.
@@ -1792,36 +1789,36 @@ type Handler interface {
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
 	//
+	// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/flows/{flow_id}
 	GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (GetPlatformFlowStepRes, error)
 	// GetPlatformIdp implements getPlatformIdp operation.
-	//
-	// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-	// who use the console, the CLI and other clients of the platform.
 	//
 	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
 	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
+	// who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/idps/{idp_id}
 	GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (GetPlatformIdpRes, error)
 	// GetPlatformIdpRevision implements getPlatformIdpRevision operation.
-	//
-	// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one revision of an identity provider, an external sign-in such as Google, by its
 	// `revision_id`, the value an authentication attempt or a release pins.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/idps/revisions/{revision_id}
 	GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error)
 	// GetPlatformOAuthSettings implements getPlatformOAuthSettings operation.
-	//
-	// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
 	// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
@@ -1830,12 +1827,12 @@ type Handler interface {
 	// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 	// on its own: put `oauth` in the bundle that `buildRelease` takes.
 	//
+	// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/oauth_settings/{oauth_settings_id}
 	GetPlatformOAuthSettings(ctx context.Context, params GetPlatformOAuthSettingsParams) (GetPlatformOAuthSettingsRes, error)
 	// GetPlatformPolicy implements getPlatformPolicy operation.
-	//
-	// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 	//
@@ -1845,12 +1842,12 @@ type Handler interface {
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
 	//
+	// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/policies/{policy_id}
 	GetPlatformPolicy(ctx context.Context, params GetPlatformPolicyParams) (GetPlatformPolicyRes, error)
 	// GetPlatformPolicyRevision implements getPlatformPolicyRevision operation.
-	//
-	// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one revision of a policy, the newest or an older one.
 	//
@@ -1860,12 +1857,12 @@ type Handler interface {
 	// The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 	// exactly as an unknown ID does.
 	//
+	// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/policies/revisions/{revision_id}
 	GetPlatformPolicyRevision(ctx context.Context, params GetPlatformPolicyRevisionParams) (GetPlatformPolicyRevisionRes, error)
 	// GetPlatformRelease implements getPlatformRelease operation.
-	//
-	// The platform's own `getRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one release: its digest, its metadata, whether it was revoked, and the
 	// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
@@ -1882,12 +1879,12 @@ type Handler interface {
 	// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 	// releases in projects the caller cannot read.
 	//
+	// The platform's own `getRelease`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/releases/{release_id}
 	GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (GetPlatformReleaseRes, error)
 	// GetPlatformSchema implements getPlatformSchema operation.
-	//
-	// The platform's own `getSchema`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
 	// revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
@@ -1898,12 +1895,12 @@ type Handler interface {
 	// with `project_id`; without it, the ID is resolved in the credential's own project when it is
 	// ambiguous. A project secret always resolves in its own project and ignores `project_id`.
 	//
+	// The platform's own `getSchema`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/schemas/{schema_id}
 	GetPlatformSchema(ctx context.Context, params GetPlatformSchemaParams) (GetPlatformSchemaRes, error)
 	// GetPlatformSession implements getPlatformSession operation.
-	//
-	// The platform's own `getSession`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns the current state of a session, including its factors and all currently satisfied assurance
 	// levels.
@@ -1916,44 +1913,44 @@ type Handler interface {
 	// A session is read by its own user, by an admin of its project and by the deployment's operators. A
 	// viewer or an editor of the project is refused.
 	//
+	// The platform's own `getSession`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/sessions/{session_id}
 	GetPlatformSession(ctx context.Context, params GetPlatformSessionParams) (GetPlatformSessionRes, error)
 	// GetPlatformTeam implements getPlatformTeam operation.
-	//
-	// The platform's own `getTeam`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns a team, a group of users inside a project, by ID.
 	//
 	// A deactivated team is still returned, with status `deactivated`.
 	//
+	// The platform's own `getTeam`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/teams/{team_id}
 	GetPlatformTeam(ctx context.Context, params GetPlatformTeamParams) (GetPlatformTeamRes, error)
 	// GetPlatformUser implements getPlatformUser operation.
-	//
-	// The platform's own `getUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns a user by ID, with the attributes its schema defines.
 	//
 	// With `team_id`, the user is returned only while they are an active member of that team.
 	//
+	// The platform's own `getUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/{user_id}
 	GetPlatformUser(ctx context.Context, params GetPlatformUserParams) (GetPlatformUserRes, error)
 	// GetPlatformUserPasswordState implements getPlatformUserPasswordState operation.
 	//
-	// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
-	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	//
+	// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
 	//
 	// GET /platform/users/{user_id}/password
 	GetPlatformUserPasswordState(ctx context.Context, params GetPlatformUserPasswordStateParams) (GetPlatformUserPasswordStateRes, error)
 	// GetPlatformVariable implements getPlatformVariable operation.
-	//
-	// The platform's own `getVariable`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns one variable by name, with its value for each kind. A variable holds a value per kind:
 	// `primary` for primary origins and `preview` for preview URLs.
@@ -1961,6 +1958,9 @@ type Handler interface {
 	// Pass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists it. A
 	// name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
 	// (`PATCH /variables`). A secret reads back as `{"secret": true}`.
+	//
+	// The platform's own `getVariable`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/variables/{variable_name}
 	GetPlatformVariable(ctx context.Context, params GetPlatformVariableParams) (GetPlatformVariableRes, error)
@@ -2318,9 +2318,6 @@ type Handler interface {
 	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyPlatformConsents implements listMyPlatformConsents operation.
 	//
-	// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
 	// with a cursor. A consent is kept per client and API, with the user's answer for each scope the
 	// client was offered.
@@ -2334,12 +2331,12 @@ type Handler interface {
 	// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/consents
 	ListMyPlatformConsents(ctx context.Context, params ListMyPlatformConsentsParams) (ListMyPlatformConsentsRes, error)
 	// ListMyPlatformIdentityLinks implements listMyPlatformIdentityLinks operation.
-	//
-	// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
 	//
 	// Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
 	// provider's subject and claims, the data it asserts about the account, are never returned.
@@ -2349,12 +2346,12 @@ type Handler interface {
 	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/identity_links
 	ListMyPlatformIdentityLinks(ctx context.Context, params ListMyPlatformIdentityLinksParams) (ListMyPlatformIdentityLinksRes, error)
 	// ListMyPlatformPasskeys implements listMyPlatformPasskeys operation.
-	//
-	// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Lists the signed-in user's own passkeys, newest first, paginated with a cursor. A passkey is a
 	// WebAuthn credential that signs a user in without a password. Each passkey carries its ID, its name
@@ -2365,12 +2362,12 @@ type Handler interface {
 	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/passkeys
 	ListMyPlatformPasskeys(ctx context.Context, params ListMyPlatformPasskeysParams) (ListMyPlatformPasskeysRes, error)
 	// ListMyPlatformSessions implements listMyPlatformSessions operation.
-	//
-	// The platform's own `listMySessions`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
 	// the IP address and user agent it began with.
@@ -2385,12 +2382,12 @@ type Handler interface {
 	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
 	// secret is no person: it is answered `401`, as a request without a credential.
 	//
+	// The platform's own `listMySessions`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/me/sessions
 	ListMyPlatformSessions(ctx context.Context, params ListMyPlatformSessionsParams) (ListMyPlatformSessionsRes, error)
 	// ListMyPlatformTeams implements listMyPlatformTeams operation.
-	//
-	// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Lists the teams the signed-in user belongs to, ordered by team name.
 	//
@@ -2398,6 +2395,9 @@ type Handler interface {
 	//
 	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
+	//
+	// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
 	//
 	// GET /platform/users/me/teams
 	ListMyPlatformTeams(ctx context.Context, params ListMyPlatformTeamsParams) (ListMyPlatformTeamsRes, error)
@@ -2458,9 +2458,6 @@ type Handler interface {
 	ListMyTeams(ctx context.Context, params ListMyTeamsParams) (ListMyTeamsRes, error)
 	// ListPlatformBranding implements listPlatformBranding operation.
 	//
-	// The platform's own `listBranding`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
 	// first page is the newest revision.
 	//
@@ -2470,12 +2467,12 @@ type Handler interface {
 	// The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
 	// that a release pins for `kind: branding`.
 	//
+	// The platform's own `listBranding`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/branding
 	ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (ListPlatformBrandingRes, error)
 	// ListPlatformDeploymentVariables implements listPlatformDeploymentVariables operation.
-	//
-	// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
 	// variables do not affect them. A secret reads back as `{"secret": true}`.
@@ -2483,12 +2480,12 @@ type Handler interface {
 	// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
 	// (`GET /deployments`) returns.
 	//
+	// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/deployments/{deployment_id}/variables
 	ListPlatformDeploymentVariables(ctx context.Context, params ListPlatformDeploymentVariablesParams) (ListPlatformDeploymentVariablesRes, error)
 	// ListPlatformDeployments implements listPlatformDeployments operation.
-	//
-	// The platform's own `listDeployments`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
 	// served now.
@@ -2513,12 +2510,12 @@ type Handler interface {
 	// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 	// does not change the ordering or the page tokens.
 	//
+	// The platform's own `listDeployments`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/deployments
 	ListPlatformDeployments(ctx context.Context, params ListPlatformDeploymentsParams) (ListPlatformDeploymentsRes, error)
 	// ListPlatformEvents implements listPlatformEvents operation.
-	//
-	// The platform's own `listEvents`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
 	// `events.read`.
@@ -2545,14 +2542,14 @@ type Handler interface {
 	// events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
 	// response has none.
 	//
+	// The platform's own `listEvents`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// [claim]: /docs/concepts/project-team-user#claim
 	//
 	// GET /platform/events
 	ListPlatformEvents(ctx context.Context, params ListPlatformEventsParams) (ListPlatformEventsRes, error)
 	// ListPlatformFlowDefinitions implements listPlatformFlowDefinitions operation.
-	//
-	// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's flow definitions with their configurations, newest by creation time first. A
 	// flow definition sets which step of a sign-in renders when, and which fields each step collects.
@@ -2561,24 +2558,24 @@ type Handler interface {
 	// (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
 	// flow.
 	//
+	// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/flow_definitions
 	ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (ListPlatformFlowDefinitionsRes, error)
 	// ListPlatformIdpRevisions implements listPlatformIdpRevisions operation.
-	//
-	// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
 	// paginated with a cursor. The order is fixed, so there is no `sorting`.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/idps/{idp_id}/revisions
 	ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error)
 	// ListPlatformPolicies implements listPlatformPolicies operation.
-	//
-	// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
 	//
@@ -2588,12 +2585,12 @@ type Handler interface {
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
+	// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/policies
 	ListPlatformPolicies(ctx context.Context, params ListPlatformPoliciesParams) (ListPlatformPoliciesRes, error)
 	// ListPlatformPolicyRevisions implements listPlatformPolicyRevisions operation.
-	//
-	// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists every revision of one policy, newest first, one page at a time. The order is fixed, so there
 	// is no `sorting`.
@@ -2604,24 +2601,24 @@ type Handler interface {
 	// The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 	// exactly as an unknown ID does.
 	//
+	// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/policies/{policy_id}/revisions
 	ListPlatformPolicyRevisions(ctx context.Context, params ListPlatformPolicyRevisionsParams) (ListPlatformPolicyRevisionsRes, error)
 	// ListPlatformPreviews implements listPlatformPreviews operation.
-	//
-	// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's live previews, newest first by `created_at`.
 	//
 	// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
 	// is not listed. What was deployed to it stays in `GET /deployments`.
 	//
+	// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/previews
 	ListPlatformPreviews(ctx context.Context, params ListPlatformPreviewsParams) (ListPlatformPreviewsRes, error)
 	// ListPlatformReleases implements listPlatformReleases operation.
-	//
-	// The platform's own `listReleases`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
 	//
@@ -2636,46 +2633,46 @@ type Handler interface {
 	// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 	// only, so use the matched entry's `id` there.
 	//
+	// The platform's own `listReleases`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/releases
 	ListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (ListPlatformReleasesRes, error)
 	// ListPlatformSchemas implements listPlatformSchemas operation.
-	//
-	// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
 	// `kind`, and choose which revisions to return with `revisions`.
 	//
 	// A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
 	//
+	// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// GET /platform/schemas
 	ListPlatformSchemas(ctx context.Context, params ListPlatformSchemasParams) (ListPlatformSchemasRes, error)
 	// ListPlatformUserIdentityLinks implements listPlatformUserIdentityLinks operation.
 	//
-	// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
-	//
 	// Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 	// subject and claims, the data it asserts about the account, are never returned.
+	//
+	// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
 	//
 	// GET /platform/users/{user_id}/identity_links
 	ListPlatformUserIdentityLinks(ctx context.Context, params ListPlatformUserIdentityLinksParams) (ListPlatformUserIdentityLinksRes, error)
 	// ListPlatformUserPasskeys implements listPlatformUserPasskeys operation.
-	//
-	// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Lists the passkeys registered for a user, newest first, paginated with a cursor. A passkey is a
 	// WebAuthn credential that signs a user in without a password.
 	//
 	// Each passkey carries its ID, its name and when it was registered, never the credential itself.
 	//
+	// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/{user_id}/passkeys
 	ListPlatformUserPasskeys(ctx context.Context, params ListPlatformUserPasskeysParams) (ListPlatformUserPasskeysRes, error)
 	// ListPlatformUserTeams implements listPlatformUserTeams operation.
-	//
-	// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Lists the teams a user belongs to, ordered by team name. Each entry carries the team's name, so a
 	// client renders a page without resolving IDs one by one.
@@ -2684,18 +2681,21 @@ type Handler interface {
 	// lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 	// the user was removed from are not returned.
 	//
+	// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// GET /platform/users/{user_id}/teams
 	ListPlatformUserTeams(ctx context.Context, params ListPlatformUserTeamsParams) (ListPlatformUserTeamsRes, error)
 	// ListPlatformVariables implements listPlatformVariables operation.
-	//
-	// The platform's own `listVariables`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns the project's variables, keyed by name, each with its value for each kind: `primary` for
 	// primary origins and `preview` for preview URLs. With `kind`, only that kind's values are returned.
 	//
 	// Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 	// without disclosing it.
+	//
+	// The platform's own `listVariables`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// GET /platform/variables
 	ListPlatformVariables(ctx context.Context, params ListPlatformVariablesParams) (ListPlatformVariablesRes, error)
@@ -2963,9 +2963,6 @@ type Handler interface {
 	PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
 	// PublishPlatformApplication implements publishPlatformApplication operation.
 	//
-	// The platform's own `publishApplication`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Creates or revises a registered application that authenticates its users via Zitadel. If the slug
 	// does not already exist in the project, a new application is created. If one with that slug already
 	// exists, a revision is created.
@@ -2995,12 +2992,12 @@ type Handler interface {
 	// If the document is refused, no change is stored and an existing application keeps its current
 	// revision.
 	//
+	// The platform's own `publishApplication`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/applications
 	PublishPlatformApplication(ctx context.Context, req *CreateApplicationRequest, params PublishPlatformApplicationParams) (PublishPlatformApplicationRes, error)
 	// PublishPlatformBranding implements publishPlatformBranding operation.
-	//
-	// The platform's own `publishBranding`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Publishes a new immutable branding revision for the project, and records a `branding.created` event.
 	// Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
@@ -3012,12 +3009,12 @@ type Handler interface {
 	// `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 	// runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
 	//
+	// The platform's own `publishBranding`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/branding
 	PublishPlatformBranding(ctx context.Context, req *Branding) (PublishPlatformBrandingRes, error)
 	// PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
-	//
-	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
 	// records a `flowdef.created` event.
@@ -3033,14 +3030,14 @@ type Handler interface {
 	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
 	// newest by creation time first.
 	//
+	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// [flow definition]: /docs/concepts/flows-and-schemas
 	//
 	// POST /platform/flow_definitions
 	PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error)
 	// PublishPlatformIdp implements publishPlatformIdp operation.
-	//
-	// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
 	// document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3082,12 +3079,12 @@ type Handler interface {
 	//
 	// A refused document stores nothing, and on a revise the current revision stays unchanged.
 	//
+	// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/idps
 	PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest) (PublishPlatformIdpRes, error)
 	// PublishPlatformPolicy implements publishPlatformPolicy operation.
-	//
-	// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
 	// publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
@@ -3109,12 +3106,12 @@ type Handler interface {
 	//
 	// A setting left out is off, and `{}` switches every rule off; there are no defaults.
 	//
+	// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/policies
 	PublishPlatformPolicy(ctx context.Context, req PublishPolicyRequest) (PublishPlatformPolicyRes, error)
 	// PublishPlatformSchema implements publishPlatformSchema operation.
-	//
-	// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Publishes a user schema, the JSON Schema that says which attributes a user has and which attribute
 	// identifies the user.
@@ -3128,6 +3125,9 @@ type Handler interface {
 	// generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
 	// be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 	// project is refused; pick another or omit it.
+	//
+	// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/schemas
 	PublishPlatformSchema(ctx context.Context, req PublishPlatformSchemaReq, params PublishPlatformSchemaParams) (PublishPlatformSchemaRes, error)
@@ -3211,9 +3211,6 @@ type Handler interface {
 	QueryIdps(ctx context.Context, req *QueryIdpsRequest, params QueryIdpsParams) (QueryIdpsRes, error)
 	// QueryPlatformApplications implements queryPlatformApplications operation.
 	//
-	// The platform's own `queryApplications`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns the applications of a project, paginated with a cursor. Each application appears once, at
 	// its newest revision, with each client's `client_id` in `definition`.
 	//
@@ -3226,12 +3223,12 @@ type Handler interface {
 	// `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 	// reference from its file, which names the variable holding the secret.
 	//
+	// The platform's own `queryApplications`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/applications/query
 	QueryPlatformApplications(ctx context.Context, req *QueryApplicationsRequest) (QueryPlatformApplicationsRes, error)
 	// QueryPlatformDelegations implements queryPlatformDelegations operation.
-	//
-	// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// Returns a page of a project's delegations: which client acts for which user, on an identity
 	// assertion of an issuer the project trusts.
@@ -3243,22 +3240,22 @@ type Handler interface {
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
+	// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/delegations/query
 	QueryPlatformDelegations(ctx context.Context, req *QueryDelegationsRequest) (QueryPlatformDelegationsRes, error)
 	// QueryPlatformIdps implements queryPlatformIdps operation.
 	//
-	// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 	// cursor. Each identity provider appears once, with its newest revision.
+	//
+	// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/idps/query
 	QueryPlatformIdps(ctx context.Context, req *QueryIdpsRequest) (QueryPlatformIdpsRes, error)
 	// QueryPlatformSessions implements queryPlatformSessions operation.
-	//
-	// The platform's own `querySessions`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns a page of a project's sessions.
 	//
@@ -3266,24 +3263,24 @@ type Handler interface {
 	// `session.read` scope and the admin role on the project: each session records the IP and user agent
 	// its user signed in from, so a viewer or an editor is refused.
 	//
+	// The platform's own `querySessions`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/sessions/query
 	QueryPlatformSessions(ctx context.Context, req *QuerySessionsRequest) (QueryPlatformSessionsRes, error)
 	// QueryPlatformTeams implements queryPlatformTeams operation.
-	//
-	// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns a page of a project's teams.
 	//
 	// Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
 	// project to list; without it, the credential's own project is listed.
 	//
+	// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// POST /platform/teams/query
 	QueryPlatformTeams(ctx context.Context, req *QueryTeamsRequest) (QueryPlatformTeamsRes, error)
 	// QueryPlatformUsers implements queryPlatformUsers operation.
-	//
-	// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Returns the users of a project, paginated with a cursor.
 	//
@@ -3296,6 +3293,9 @@ type Handler interface {
 	// `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 	// carries no scopes: it may do both when it may read the whole project, and gets
 	// `403 user.permission_denied` otherwise.
+	//
+	// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
 	//
 	// POST /platform/users/query
 	QueryPlatformUsers(ctx context.Context, req *QueryUsersRequest) (QueryPlatformUsersRes, error)
@@ -3380,9 +3380,6 @@ type Handler interface {
 	RejectInvitation(ctx context.Context, req *InvitationTokenRequest) (RejectInvitationRes, error)
 	// RemovePlatformOrigin implements removePlatformOrigin operation.
 	//
-	// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
 	// Removes one origin pattern from the project's origins.
 	//
 	// Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
@@ -3391,12 +3388,12 @@ type Handler interface {
 	//
 	// The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
 	//
+	// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/origins/remove
 	RemovePlatformOrigin(ctx context.Context, req *RemovePlatformOriginReq) (RemovePlatformOriginRes, error)
 	// RemovePlatformPreview implements removePlatformPreview operation.
-	//
-	// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// Ends a preview before it expires: the URL stops being served at once.
 	//
@@ -3406,6 +3403,9 @@ type Handler interface {
 	//
 	// The URL travels in the body rather than the path because an origin contains `/`. Take it from
 	// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
+	//
+	// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/previews/remove
 	RemovePlatformPreview(ctx context.Context, req *RemovePreviewRequest) (RemovePlatformPreviewRes, error)
@@ -3495,9 +3495,6 @@ type Handler interface {
 	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMyPlatformConsent implements revokeMyPlatformConsent operation.
 	//
-	// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 	// (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 	//
@@ -3511,12 +3508,12 @@ type Handler interface {
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 	// consent: a token issued to a client does not, as it does not end a session either.
 	//
+	// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// DELETE /platform/users/me/consents/{consent_id}
 	RevokeMyPlatformConsent(ctx context.Context, params RevokeMyPlatformConsentParams) (RevokeMyPlatformConsentRes, error)
 	// RevokeMyPlatformConsents implements revokeMyPlatformConsents operation.
-	//
-	// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
 	// token any client holds for the user, including the project's own clients that never asked for
@@ -3532,12 +3529,12 @@ type Handler interface {
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 	// a token issued to a client does not.
 	//
+	// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// DELETE /platform/users/me/consents
 	RevokeMyPlatformConsents(ctx context.Context) (RevokeMyPlatformConsentsRes, error)
 	// RevokeMyPlatformSession implements revokeMyPlatformSession operation.
-	//
-	// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
 	//
 	// Revokes the caller's own session by deleting it, which signs the user out.
 	//
@@ -3548,6 +3545,9 @@ type Handler interface {
 	//
 	// With `project_id`, only a session of that project is revoked. A session of another project is left
 	// alone, and so is its cookie.
+	//
+	// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
 	//
 	// DELETE /platform/sessions/me
 	RevokeMyPlatformSession(ctx context.Context) (RevokeMyPlatformSessionRes, error)
@@ -3567,9 +3567,6 @@ type Handler interface {
 	RevokeMySession(ctx context.Context, params RevokeMySessionParams) (RevokeMySessionRes, error)
 	// RevokePlatformDelegation implements revokePlatformDelegation operation.
 	//
-	// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
 	// token issued under one is refused from its next call after the revoke. It writes
 	// `authz.delegation.revoked` with `reason` `admin_revoked`.
@@ -3578,12 +3575,12 @@ type Handler interface {
 	// and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
 	// `delegation.delete` scope and the admin role on the project.
 	//
+	// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/delegations/{delegation_id}/revoke
 	RevokePlatformDelegation(ctx context.Context, params RevokePlatformDelegationParams) (RevokePlatformDelegationRes, error)
 	// RevokePlatformRelease implements revokePlatformRelease operation.
-	//
-	// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
 	// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
@@ -3606,12 +3603,12 @@ type Handler interface {
 	// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 	// another project answers not found exactly as an unknown ID does.
 	//
+	// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/releases/{release_id}/revoke
 	RevokePlatformRelease(ctx context.Context, params RevokePlatformReleaseParams) (RevokePlatformReleaseRes, error)
 	// RevokePlatformSession implements revokePlatformSession operation.
-	//
-	// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
@@ -3623,12 +3620,12 @@ type Handler interface {
 	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
+	// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// DELETE /platform/sessions/{session_id}
 	RevokePlatformSession(ctx context.Context, params RevokePlatformSessionParams) (RevokePlatformSessionRes, error)
 	// RevokePlatformUserConsents implements revokePlatformUserConsents operation.
-	//
-	// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
-	// are the people who sign in to the console and manage projects.
 	//
 	// Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
 	// for the signed-in user: revokes all of the user's consents and ends every refresh token any client
@@ -3651,6 +3648,9 @@ type Handler interface {
 	// user is one, or answers `403 user.permission_denied` with `details.details.reason`
 	// `target_holds_more`. On the reserved platform project only an operator may call it for another user
 	// (reason `operators_only`).
+	//
+	// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
+	// are the people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -3763,9 +3763,6 @@ type Handler interface {
 	RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
 	// RollbackPlatformDeployment implements rollbackPlatformDeployment operation.
 	//
-	// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
 	// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
 	// same variable values. A listed primary origin that deployment left out serves nothing until the next
 	// deployment to `primary`, and one it named serves its release again, even when the live deployment
@@ -3799,6 +3796,9 @@ type Handler interface {
 	//    `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
 	//  - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 	//    a deployment of a release that is not revoked.
+	//
+	// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/deployments/{deployment_id}/rollback
 	RollbackPlatformDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (RollbackPlatformDeploymentRes, error)
@@ -3834,9 +3834,6 @@ type Handler interface {
 	RotateApplicationClientSecret(ctx context.Context, req *RotateClientSecretRequest, params RotateApplicationClientSecretParams) (RotateApplicationClientSecretRes, error)
 	// RotatePlatformApplicationClientSecret implements rotatePlatformApplicationClientSecret operation.
 	//
-	// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
-	// which signs in the people who use the console, the CLI and other clients of the platform.
-	//
 	// Replaces the secret of one confidential client of an application and returns the new secret once.
 	// Name the client by its slug in `client`; the application's `definition.clients` lists them, as
 	// `getApplication` (`GET /applications/{application_id}`) returns it.
@@ -3862,6 +3859,9 @@ type Handler interface {
 	// with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
 	// client holds no secret and is refused with `app.invalid`. The application is looked up in the
 	// project in `project_id`.
+	//
+	// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
+	// which signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/applications/{application_id}/client_secret/rotate
 	RotatePlatformApplicationClientSecret(ctx context.Context, req *RotateClientSecretRequest, params RotatePlatformApplicationClientSecretParams) (RotatePlatformApplicationClientSecretRes, error)
@@ -3915,9 +3915,6 @@ type Handler interface {
 	Search(ctx context.Context, req *SearchRequest, params SearchParams) (SearchRes, error)
 	// SetPlatformUserPassword implements setPlatformUserPassword operation.
 	//
-	// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
-	// the people who sign in to the console and manage projects.
-	//
 	// Sets a user's password, hashed with the project's current password hashing policy.
 	//
 	// The new password replaces the current one, and setting it emits `auth.factor.password.set`. A
@@ -3958,14 +3955,14 @@ type Handler interface {
 	// A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 	// scope, which no other operation takes.
 	//
+	// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
+	// the people who sign in to the console and manage projects.
+	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
 	// PUT /platform/users/{user_id}/password
 	SetPlatformUserPassword(ctx context.Context, req *SetUserPasswordRequest, params SetPlatformUserPasswordParams) (SetPlatformUserPasswordRes, error)
 	// SetPlatformVariables implements setPlatformVariables operation.
-	//
-	// The platform's own `setVariables`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
 	//
 	// Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
 	// in the body are untouched. Existing deployments keep the values they froze.
@@ -3985,6 +3982,9 @@ type Handler interface {
 	//
 	// Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 	// The value never appears in either.
+	//
+	// The platform's own `setVariables`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
 	//
 	// PATCH /platform/variables
 	SetPlatformVariables(ctx context.Context, req UpdateVariablesRequest, params SetPlatformVariablesParams) (SetPlatformVariablesRes, error)
@@ -4122,9 +4122,6 @@ type Handler interface {
 	SubmitFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
 	// SubmitPlatformFlowStep implements submitPlatformFlowStep operation.
 	//
-	// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Submits the user's input for the current step of a flow. The server validates it, processes it (for
 	// example, verifies a credential), advances the flow through any invisible steps, and returns the next
 	// visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
@@ -4184,12 +4181,12 @@ type Handler interface {
 	// `Origin`. If that release was revoked since the attempt started, the response is `409` with
 	// `rel.revoked`.
 	//
+	// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// POST /platform/flows/{flow_id}/submit
 	SubmitPlatformFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error)
 	// UpdateMyPlatformUser implements updateMyPlatformUser operation.
-	//
-	// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
 	// the user's schema before commit. Concurrent writes are last-write-wins.
@@ -4198,6 +4195,9 @@ type Handler interface {
 	//
 	// A token issued for the person, or one of their personal access tokens, updates them as their session
 	// does, with the `user.write` scope.
+	//
+	// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
 	//
 	// PATCH /platform/users/me
 	UpdateMyPlatformUser(ctx context.Context, req *PatchMyUserRequest) (UpdateMyPlatformUserRes, error)
@@ -4215,9 +4215,6 @@ type Handler interface {
 	UpdateMyUser(ctx context.Context, req *PatchMyUserRequest, params UpdateMyUserParams) (UpdateMyUserRes, error)
 	// UpdatePlatform implements updatePlatform operation.
 	//
-	// The platform's own `updateProject`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
 	// Updates a project's name or password hashing method.
 	//
 	// Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
@@ -4227,24 +4224,24 @@ type Handler interface {
 	// Authenticate with the project secret, or with the session of a signed-in person who can act on the
 	// project.
 	//
+	// The platform's own `updateProject`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
 	// PATCH /platform
 	UpdatePlatform(ctx context.Context, req *PatchProjectRequest) (UpdatePlatformRes, error)
 	// UpdatePlatformTeam implements updatePlatformTeam operation.
-	//
-	// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Renames an active team.
 	//
 	// Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 	// within the project, and a taken name answers `409`: choose another name.
 	//
+	// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
+	//
 	// PATCH /platform/teams/{team_id}
 	UpdatePlatformTeam(ctx context.Context, req *UpdateTeamRequest, params UpdatePlatformTeamParams) (UpdatePlatformTeamRes, error)
 	// UpdatePlatformUser implements updatePlatformUser operation.
-	//
-	// The platform's own `updateUser`: the same operation for the platform project, whose users are the
-	// people who sign in to the console and manage projects.
 	//
 	// Partially updates a user's schema-defined attributes, and optionally moves the user to another
 	// registered schema. The merged result is validated against the schema before commit. Concurrent
@@ -4271,6 +4268,9 @@ type Handler interface {
 	// more. On the reserved platform project only an operator changes another user's identifier (reason
 	// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
 	// dry run answers the same.
+	//
+	// The platform's own `updateUser`: the same operation for the platform project, whose users are the
+	// people who sign in to the console and manage projects.
 	//
 	// [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 	//
@@ -4352,9 +4352,6 @@ type Handler interface {
 	VerifyAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyAuthAttemptChallengeParams) (VerifyAuthAttemptChallengeRes, error)
 	// VerifyPlatformAuthAttemptChallenge implements verifyPlatformAuthAttemptChallenge operation.
 	//
-	// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
-	// signs in the people who use the console, the CLI and other clients of the platform.
-	//
 	// Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.
 	//
 	// The proof format depends on the challenge method. For example:
@@ -4370,6 +4367,9 @@ type Handler interface {
 	//
 	// A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 	// retry limit: you can retry until the attempt expires.
+	//
+	// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 	VerifyPlatformAuthAttemptChallenge(ctx context.Context, req *VerifyChallengeRequest, params VerifyPlatformAuthAttemptChallengeParams) (VerifyPlatformAuthAttemptChallengeRes, error)

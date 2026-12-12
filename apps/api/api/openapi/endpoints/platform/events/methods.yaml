@@ -2,13 +2,12 @@
 get:
   operationId: listPlatformEvents
   x-zitadel-availability: platform
-  summary: 'Platform: List events'
+  x-zitadel-agent-note: >-
+    To read one sign-in, filter by the `correlation_id` of any of its events: it starts with `auth.request.created` or `auth.attempt.created`, a failed check is `auth.check.failed`, and it ends with `session.established` or `auth.token.issued`. Only `request.api` events carry the caller's IP and user agent, in `metadata.client`.
+  summary: List events on the platform
   # Pages are keyset-paginated on (created_at, id) (ADR 027 / ADR 049). The
   # event types are catalogued in docs/design/api/events-catalog.md.
   description: |
-    The platform's own `listEvents`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists a project's audit events, newest first. Pass `order=asc` for oldest
     first. Requires `events.read`.
 
@@ -37,6 +36,9 @@ get:
     matched event by event, over at most a few thousand events per request.
     Such a page can hold fewer events than `limit`, or none, and still carry
     `next_page_token`: keep passing the token until a response has none.
+
+    The platform's own `listEvents`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

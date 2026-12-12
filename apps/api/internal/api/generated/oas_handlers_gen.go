@@ -250,9 +250,6 @@ func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool,
 
 // handleAddPlatformOriginRequest handles addPlatformOrigin operation.
 //
-// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Adds an origin pattern, a `pattern` and its `kind`, to the project's origins.
 //
 // An origin pattern says which web origins the project accepts. A `primary` pattern must be an exact
@@ -267,6 +264,9 @@ func (s *Server) handleAcceptInvitationRequest(args [0]string, argsEscaped bool,
 // stored origin. If the pattern exists with the other kind, the request is refused with
 // `origin.kind_conflict`: remove it with `removeProjectOrigin`
 // (`POST /projects/{project_id}/origins/remove`), then add it again.
+//
+// The platform's own `addProjectOrigin`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/origins
 func (s *Server) handleAddPlatformOriginRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -425,7 +425,7 @@ func (s *Server) handleAddPlatformOriginRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    AddPlatformOriginOperation,
-			OperationSummary: "Platform: Add an origin pattern",
+			OperationSummary: "Add an origin pattern on the platform",
 			OperationID:      "addPlatformOrigin",
 			Body:             request,
 			RawBody:          rawBody,
@@ -704,9 +704,6 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 
 // handleBuildPlatformReleaseRequest handles buildPlatformRelease operation.
 //
-// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
 // transaction.
 //
@@ -741,6 +738,9 @@ func (s *Server) handleAddProjectOriginRequest(args [1]string, argsEscaped bool,
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`).
+//
+// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/releases/build
 func (s *Server) handleBuildPlatformReleaseRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -881,7 +881,7 @@ func (s *Server) handleBuildPlatformReleaseRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    BuildPlatformReleaseOperation,
-			OperationSummary: "Platform: Build a release from files",
+			OperationSummary: "Build a release from files on the platform",
 			OperationID:      "buildPlatformRelease",
 			Body:             request,
 			RawBody:          rawBody,
@@ -1376,9 +1376,6 @@ func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool,
 
 // handleCompletePlatformUserPasskeyRegistrationRequest handles completePlatformUserPasskeyRegistration operation.
 //
-// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
-// whose users are the people who sign in to the console and manage projects.
-//
 // Verifies the attestation against the registration ceremony and stores the new passkey for the user.
 // `registration_id` is the one that `createUserPasskeyRegistration`
 // (`POST /users/{user_id}/passkeys/registrations`) returned when it started the ceremony. The
@@ -1396,6 +1393,9 @@ func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool,
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
+// whose users are the people who sign in to the console and manage projects.
 //
 // POST /platform/users/{user_id}/passkeys/registrations/{registration_id}
 //
@@ -1548,7 +1548,7 @@ func (s *Server) handleCompletePlatformUserPasskeyRegistrationRequest(args [2]st
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CompletePlatformUserPasskeyRegistrationOperation,
-			OperationSummary: "Platform: Finish a passkey registration",
+			OperationSummary: "Finish a passkey registration on the platform",
 			OperationID:      "completePlatformUserPasskeyRegistration",
 			Body:             request,
 			RawBody:          rawBody,
@@ -3631,9 +3631,6 @@ func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEs
 
 // handleCreatePlatformAuthAttemptRequest handles createPlatformAuthAttempt operation.
 //
-// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.
 //
 // An authentication attempt collects the proofs for one sign-in and ends in a handoff token. A handoff
@@ -3662,6 +3659,9 @@ func (s *Server) handleCreateMyPersonalAccessTokenRequest(args [0]string, argsEs
 // `403` with `proj.mismatch`: send the credential's own project. The attempt seals the project's
 // newest primary deployment, whatever the caller's `Origin`. With none it answers `409` with
 // `rel.no_default`, and a revoked release answers `409` with `rel.revoked`.
+//
+// The platform's own `createAuthAttempt`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts
 func (s *Server) handleCreatePlatformAuthAttemptRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -3802,7 +3802,7 @@ func (s *Server) handleCreatePlatformAuthAttemptRequest(args [0]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformAuthAttemptOperation,
-			OperationSummary: "Platform: Create an authentication attempt",
+			OperationSummary: "Create an authentication attempt on the platform",
 			OperationID:      "createPlatformAuthAttempt",
 			Body:             request,
 			RawBody:          rawBody,
@@ -3848,15 +3848,15 @@ func (s *Server) handleCreatePlatformAuthAttemptRequest(args [0]string, argsEsca
 
 // handleCreatePlatformAuthAttemptChallengeRequest handles createPlatformAuthAttemptChallenge operation.
 //
-// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Issues a challenge, a request to prove one factor, within an authentication attempt.
 //
 // A challenge names one factor method, such as password, passkey, TOTP or OTP via SMS. The response
 // carries the challenge's `challenge_id`, method, metadata and any UI hints. The client then submits
 // the proof with `verifyAuthAttemptChallenge`
 // (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`), using that `challenge_id`.
+//
+// The platform's own `createAuthAttemptChallenge`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges
 func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -4007,7 +4007,7 @@ func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformAuthAttemptChallengeOperation,
-			OperationSummary: "Platform: Issue a factor challenge",
+			OperationSummary: "Issue a factor challenge on the platform",
 			OperationID:      "createPlatformAuthAttemptChallenge",
 			Body:             request,
 			RawBody:          rawBody,
@@ -4058,9 +4058,6 @@ func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string,
 
 // handleCreatePlatformAuthAttemptHandoffRequest handles createPlatformAuthAttemptHandoff operation.
 //
-// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Completes an authentication attempt and mints a `handoff_token`.
 //
 // A handoff token is the short-lived credential that a completed attempt hands to the session
@@ -4077,6 +4074,9 @@ func (s *Server) handleCreatePlatformAuthAttemptChallengeRequest(args [1]string,
 //
 // A revoked release is refused when the handoff is exchanged, not here. A release is the configuration
 // that `zitadel deploy` publishes.
+//
+// The platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts/{attempt_id}/handoff
 func (s *Server) handleCreatePlatformAuthAttemptHandoffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -4212,7 +4212,7 @@ func (s *Server) handleCreatePlatformAuthAttemptHandoffRequest(args [1]string, a
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformAuthAttemptHandoffOperation,
-			OperationSummary: "Platform: Complete an authentication attempt and create a handoff token",
+			OperationSummary: "Complete an authentication attempt and create a handoff token on the platform",
 			OperationID:      "createPlatformAuthAttemptHandoff",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -4267,9 +4267,6 @@ func (s *Server) handleCreatePlatformAuthAttemptHandoffRequest(args [1]string, a
 
 // handleCreatePlatformDeploymentRequest handles createPlatformDeployment operation.
 //
-// The platform's own `createDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
 //
 // A release is a snapshot of the project's configuration. A deployment makes a release live on origins
@@ -4315,6 +4312,9 @@ func (s *Server) handleCreatePlatformAuthAttemptHandoffRequest(args [1]string, a
 //   - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
 //     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
 //     returns the same revoked release.
+//
+// The platform's own `createDeployment`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/deployments
 func (s *Server) handleCreatePlatformDeploymentRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -4473,7 +4473,7 @@ func (s *Server) handleCreatePlatformDeploymentRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformDeploymentOperation,
-			OperationSummary: "Platform: Create a deployment",
+			OperationSummary: "Create a deployment on the platform",
 			OperationID:      "createPlatformDeployment",
 			Body:             request,
 			RawBody:          rawBody,
@@ -4518,9 +4518,6 @@ func (s *Server) handleCreatePlatformDeploymentRequest(args [0]string, argsEscap
 }
 
 // handleCreatePlatformFlowRequest handles createPlatformFlow operation.
-//
-// The platform's own `createFlow`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
 //
 // Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
 // first step.
@@ -4569,6 +4566,9 @@ func (s *Server) handleCreatePlatformDeploymentRequest(args [0]string, argsEscap
 // A flow for an authorization request can end as it starts: the step is terminal, with
 // `complete: redirect`, and no cookie is set, since nothing is left to continue. See
 // `auth_request_id`.
+//
+// The platform's own `createFlow`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/flows
 func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -4675,7 +4675,7 @@ func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformFlowOperation,
-			OperationSummary: "Platform: Start a flow",
+			OperationSummary: "Start a flow on the platform",
 			OperationID:      "createPlatformFlow",
 			Body:             request,
 			RawBody:          rawBody,
@@ -4726,9 +4726,6 @@ func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped boo
 
 // handleCreatePlatformReleaseRequest handles createPlatformRelease operation.
 //
-// The platform's own `createRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
 // files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
 //
@@ -4763,6 +4760,9 @@ func (s *Server) handleCreatePlatformFlowRequest(args [0]string, argsEscaped boo
 //
 // Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
 // (`POST /deployments`) to make the release live.
+//
+// The platform's own `createRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/releases
 func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -4903,7 +4903,7 @@ func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformReleaseOperation,
-			OperationSummary: "Platform: Create a release",
+			OperationSummary: "Create a release on the platform",
 			OperationID:      "createPlatformRelease",
 			Body:             request,
 			RawBody:          rawBody,
@@ -4949,9 +4949,6 @@ func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped 
 
 // handleCreatePlatformSessionRequest handles createPlatformSession operation.
 //
-// The platform's own `createSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Creates an anonymous session with no user and no factors (`state: building`).
 //
 // A session is the durable record of a signed-in user. This call is optional: an authentication
@@ -4976,6 +4973,9 @@ func (s *Server) handleCreatePlatformReleaseRequest(args [0]string, argsEscaped 
 //
 // Anonymous sessions expire after 10 minutes. The lifetime resets to the configured full session
 // lifetime when a completing authentication attempt writes the first authentication factor.
+//
+// The platform's own `createSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/sessions
 func (s *Server) handleCreatePlatformSessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5116,7 +5116,7 @@ func (s *Server) handleCreatePlatformSessionRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformSessionOperation,
-			OperationSummary: "Platform: Create an anonymous session",
+			OperationSummary: "Create an anonymous session on the platform",
 			OperationID:      "createPlatformSession",
 			Body:             request,
 			RawBody:          rawBody,
@@ -5162,13 +5162,13 @@ func (s *Server) handleCreatePlatformSessionRequest(args [0]string, argsEscaped 
 
 // handleCreatePlatformTeamRequest handles createPlatformTeam operation.
 //
-// The platform's own `createTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Creates a team in the project, with a name no other team in the project has.
 //
 // A team groups users inside a project and can represent a customer. A taken name is refused with
 // `409 team.already_exists`: choose another name. The new team has no members yet.
+//
+// The platform's own `createTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/teams
 func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5327,7 +5327,7 @@ func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformTeamOperation,
-			OperationSummary: "Platform: Create a team",
+			OperationSummary: "Create a team on the platform",
 			OperationID:      "createPlatformTeam",
 			Body:             request,
 			RawBody:          rawBody,
@@ -5373,9 +5373,6 @@ func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped boo
 
 // handleCreatePlatformTeamMembershipRequest handles createPlatformTeamMembership operation.
 //
-// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Adds an existing user of the team's project to the team as an active member.
 //
 // The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
@@ -5397,6 +5394,9 @@ func (s *Server) handleCreatePlatformTeamRequest(args [0]string, argsEscaped boo
 // the platform project adds a member to such a team that has no active member ([ADR 054] §8), and the
 // request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
 // project is that project's to manage.
+//
+// The platform's own `createTeamMembership`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // POST /platform/teams/{team_id}/memberships
 //
@@ -5568,7 +5568,7 @@ func (s *Server) handleCreatePlatformTeamMembershipRequest(args [1]string, argsE
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformTeamMembershipOperation,
-			OperationSummary: "Platform: Create a team membership",
+			OperationSummary: "Create a team membership on the platform",
 			OperationID:      "createPlatformTeamMembership",
 			Body:             request,
 			RawBody:          rawBody,
@@ -5619,9 +5619,6 @@ func (s *Server) handleCreatePlatformTeamMembershipRequest(args [1]string, argsE
 
 // handleCreatePlatformUserRequest handles createPlatformUser operation.
 //
-// The platform's own `createUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Creates a user whose attributes satisfy the user schema named in the request.
 //
 // The server assigns the user's ID and returns it. `schema` is the `id` of a schema, as
@@ -5638,6 +5635,9 @@ func (s *Server) handleCreatePlatformTeamMembershipRequest(args [1]string, argsE
 // the rule above applies. In the deployment's platform project only an operator creates a user a team
 // owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
 // `operators_only`.
+//
+// The platform's own `createUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/users
 func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5806,7 +5806,7 @@ func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformUserOperation,
-			OperationSummary: "Platform: Create a user",
+			OperationSummary: "Create a user on the platform",
 			OperationID:      "createPlatformUser",
 			Body:             request,
 			RawBody:          rawBody,
@@ -5861,9 +5861,6 @@ func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped boo
 
 // handleCreatePlatformUserPasskeyRegistrationRequest handles createPlatformUserPasskeyRegistration operation.
 //
-// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
-// whose users are the people who sign in to the console and manage projects.
-//
 // Starts a WebAuthn registration ceremony for the user and returns the creation options for
 // `navigator.credentials.create()`. A passkey is registered in two steps: this one returns options for
 // the browser, and `completeUserPasskeyRegistration`
@@ -5881,6 +5878,9 @@ func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped boo
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
+// whose users are the people who sign in to the console and manage projects.
 //
 // POST /platform/users/{user_id}/passkeys/registrations
 //
@@ -6033,7 +6033,7 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreatePlatformUserPasskeyRegistrationOperation,
-			OperationSummary: "Platform: Begin a passkey registration",
+			OperationSummary: "Begin a passkey registration on the platform",
 			OperationID:      "createPlatformUserPasskeyRegistration",
 			Body:             request,
 			RawBody:          rawBody,
@@ -8133,9 +8133,6 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, args
 
 // handleDeactivatePlatformTeamRequest handles deactivatePlatformTeam operation.
 //
-// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Deactivates a team and removes its memberships.
 //
 // The team is kept rather than erased: `getTeam` (`GET /teams/{team_id}`) still returns it with status
@@ -8156,6 +8153,9 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, args
 // deployment's platform project, the caller must hold, on every project the team holds a role
 // assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
+//
+// The platform's own `deactivateTeam`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/teams/{team_id}
 //
@@ -8293,7 +8293,7 @@ func (s *Server) handleDeactivatePlatformTeamRequest(args [1]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeactivatePlatformTeamOperation,
-			OperationSummary: "Platform: Deactivate a team",
+			OperationSummary: "Deactivate a team on the platform",
 			OperationID:      "deactivatePlatformTeam",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -8556,9 +8556,6 @@ func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w
 
 // handleDeletePlatformTeamMembershipRequest handles deletePlatformTeamMembership operation.
 //
-// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
@@ -8578,6 +8575,9 @@ func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w
 // (reason `target_holds_more`), and from a team that owns a project only one of its active members or
 // an operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
+//
+// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // DELETE /platform/teams/{team_id}/memberships/{user_id}
 //
@@ -8733,7 +8733,7 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeletePlatformTeamMembershipOperation,
-			OperationSummary: "Platform: Delete a team membership",
+			OperationSummary: "Delete a team membership on the platform",
 			OperationID:      "deletePlatformTeamMembership",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -8788,9 +8788,6 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 
 // handleDeletePlatformUserRequest handles deletePlatformUser operation.
 //
-// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Deletes a user, removes them from every team they belong to, and revokes every role assignment they
 // hold, on any project.
 //
@@ -8808,6 +8805,9 @@ func (s *Server) handleDeletePlatformTeamMembershipRequest(args [2]string, argsE
 // operator may call it there (reason `operators_only`); on a deployment that names no operator, its
 // admins may, under the same check. A user of any other project is that project's to manage, whatever
 // it holds elsewhere, and a user's own account is theirs.
+//
+// The platform's own `deleteUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/{user_id}
 //
@@ -8963,7 +8963,7 @@ func (s *Server) handleDeletePlatformUserRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeletePlatformUserOperation,
-			OperationSummary: "Platform: Delete a user by ID",
+			OperationSummary: "Delete a user by ID on the platform",
 			OperationID:      "deletePlatformUser",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -9014,9 +9014,6 @@ func (s *Server) handleDeletePlatformUserRequest(args [1]string, argsEscaped boo
 
 // handleDeletePlatformVariableRequest handles deletePlatformVariable operation.
 //
-// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Deletes a variable for the requested kind, or for both kinds without `kind`. Existing deployments
 // keep the values they froze. Each kind removed records a `variable.removed` event.
 //
@@ -9024,6 +9021,9 @@ func (s *Server) handleDeletePlatformUserRequest(args [1]string, argsEscaped boo
 // `listVariables` (`GET /variables`) lists the names the project holds. To remove several names in one
 // request, or to remove a name that may already be absent, send `null` for each name to `setVariables`
 // (`PATCH /variables`).
+//
+// The platform's own `deleteVariable`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // DELETE /platform/variables/{variable_name}
 func (s *Server) handleDeletePlatformVariableRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9159,7 +9159,7 @@ func (s *Server) handleDeletePlatformVariableRequest(args [1]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeletePlatformVariableOperation,
-			OperationSummary: "Platform: Delete a variable by name",
+			OperationSummary: "Delete a variable by name on the platform",
 			OperationID:      "deletePlatformVariable",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -10091,9 +10091,6 @@ func (s *Server) handleDeleteVariableRequest(args [2]string, argsEscaped bool, w
 
 // handleEvaluatePlatformPolicyRequest handles evaluatePlatformPolicy operation.
 //
-// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Evaluates a policy config against one request, without side effects, and answers the decision the
 // operation would reach. A policy holds a project's rules for the operations that evaluate it, such as
 // setting a password.
@@ -10117,6 +10114,9 @@ func (s *Server) handleDeleteVariableRequest(args [2]string, argsEscaped bool, w
 // example with `getPolicy` (`GET /policies/{policy_id}`), and pass its `config`.
 //
 // The caller needs read access to the project in `project_id`.
+//
+// The platform's own `evaluatePolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/policies/evaluate
 func (s *Server) handleEvaluatePlatformPolicyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -10275,7 +10275,7 @@ func (s *Server) handleEvaluatePlatformPolicyRequest(args [0]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    EvaluatePlatformPolicyOperation,
-			OperationSummary: "Platform: Evaluate a policy",
+			OperationSummary: "Evaluate a policy on the platform",
 			OperationID:      "evaluatePlatformPolicy",
 			Body:             request,
 			RawBody:          rawBody,
@@ -10795,9 +10795,6 @@ func (s *Server) handleExchangeHandoffRequest(args [1]string, argsEscaped bool, 
 
 // handleExchangePlatformHandoffRequest handles exchangePlatformHandoff operation.
 //
-// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Exchanges a handoff token for a session and a `session_token`.
 //
 // A handoff token is the short-lived, single-use credential that `createAuthAttemptHandoff`
@@ -10825,6 +10822,9 @@ func (s *Server) handleExchangeHandoffRequest(args [1]string, argsEscaped bool, 
 // release live, and a release is the configuration that `zitadel deploy` publishes. With no browser
 // `Origin` and nothing deployed to the resolved target, the response is `409` with `rel.not_deployed`:
 // run `zitadel deploy`, then retry. A revoked release answers `409` with `rel.revoked`.
+//
+// The platform's own `exchangeHandoff`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // POST /platform/sessions/exchange
 func (s *Server) handleExchangePlatformHandoffRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -10975,7 +10975,7 @@ func (s *Server) handleExchangePlatformHandoffRequest(args [0]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExchangePlatformHandoffOperation,
-			OperationSummary: "Platform: Exchange a handoff token for a session",
+			OperationSummary: "Exchange a handoff token for a session on the platform",
 			OperationID:      "exchangePlatformHandoff",
 			Body:             request,
 			RawBody:          rawBody,
@@ -13839,9 +13839,6 @@ func (s *Server) handleGetMyPasswordStateRequest(args [1]string, argsEscaped boo
 
 // handleGetMyPlatformPasswordStateRequest handles getMyPlatformPasswordState operation.
 //
-// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
 // none. The password and its hash are never returned.
 //
@@ -13849,6 +13846,9 @@ func (s *Server) handleGetMyPasswordStateRequest(args [1]string, argsEscaped boo
 //
 // A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `getMyPasswordState`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/password
 func (s *Server) handleGetMyPlatformPasswordStateRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -13992,7 +13992,7 @@ func (s *Server) handleGetMyPlatformPasswordStateRequest(args [0]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetMyPlatformPasswordStateOperation,
-			OperationSummary: "Platform: Get my password state",
+			OperationSummary: "Get my password state on the platform",
 			OperationID:      "getMyPlatformPasswordState",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -14038,9 +14038,6 @@ func (s *Server) handleGetMyPlatformPasswordStateRequest(args [0]string, argsEsc
 
 // handleGetMyPlatformSessionRequest handles getMyPlatformSession operation.
 //
-// The platform's own `getMySession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns the current state of the caller's session, including its factors and all currently satisfied
 // assurance levels.
 //
@@ -14050,6 +14047,9 @@ func (s *Server) handleGetMyPlatformPasswordStateRequest(args [0]string, argsEsc
 // satisfy. `assurance_levels[]` may shrink over time as factor freshness windows expire, without the
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
+//
+// The platform's own `getMySession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/sessions/me
 func (s *Server) handleGetMyPlatformSessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -14175,7 +14175,7 @@ func (s *Server) handleGetMyPlatformSessionRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetMyPlatformSessionOperation,
-			OperationSummary: "Platform: Get my session",
+			OperationSummary: "Get my session on the platform",
 			OperationID:      "getMyPlatformSession",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -14221,9 +14221,6 @@ func (s *Server) handleGetMyPlatformSessionRequest(args [0]string, argsEscaped b
 
 // handleGetMyPlatformSessionCsrfTokenRequest handles getMyPlatformSessionCsrfToken operation.
 //
-// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Returns the session-bound token that protects against cross-site request forgery (CSRF). Browser
 // code sends it in the `X-Zitadel-CSRF` header on the state-changing requests that the session cookie
 // authenticates and that require it; see the `sessionCookie` scheme. It authorizes nothing on its own:
@@ -14231,6 +14228,9 @@ func (s *Server) handleGetMyPlatformSessionRequest(args [0]string, argsEscaped b
 // stays the same for the life of the session, so a client fetches it once per session.
 //
 // With `project_id`, the token is returned only when the session belongs to that project.
+//
+// The platform's own `getMySessionCsrfToken`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/sessions/me/csrf
 func (s *Server) handleGetMyPlatformSessionCsrfTokenRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -14356,7 +14356,7 @@ func (s *Server) handleGetMyPlatformSessionCsrfTokenRequest(args [0]string, args
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetMyPlatformSessionCsrfTokenOperation,
-			OperationSummary: "Platform: Get my session's CSRF token",
+			OperationSummary: "Get my session's CSRF token on the platform",
 			OperationID:      "getMyPlatformSessionCsrfToken",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -14402,9 +14402,6 @@ func (s *Server) handleGetMyPlatformSessionCsrfTokenRequest(args [0]string, args
 
 // handleGetMyPlatformUserRequest handles getMyPlatformUser operation.
 //
-// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns the user signed in to the session that authenticates the request.
 //
 // The project and the user both come from the session cookie, so a caller only ever reads their own
@@ -14414,6 +14411,9 @@ func (s *Server) handleGetMyPlatformSessionCsrfTokenRequest(args [0]string, args
 //
 // A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `getMyUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/me
 func (s *Server) handleGetMyPlatformUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -14557,7 +14557,7 @@ func (s *Server) handleGetMyPlatformUserRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetMyPlatformUserOperation,
-			OperationSummary: "Platform: Get my user information",
+			OperationSummary: "Get my user information on the platform",
 			OperationID:      "getMyPlatformUser",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -14603,15 +14603,15 @@ func (s *Server) handleGetMyPlatformUserRequest(args [0]string, argsEscaped bool
 
 // handleGetMyPlatformUserSchemaRequest handles getMyPlatformUserSchema operation.
 //
-// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Returns the schema that validates the signed-in user's own record.
 //
 // With `project_id`, the schema is returned only when the session belongs to that project.
 //
 // A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `getMyUserSchema`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/schema
 func (s *Server) handleGetMyPlatformUserSchemaRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -14755,7 +14755,7 @@ func (s *Server) handleGetMyPlatformUserSchemaRequest(args [0]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetMyPlatformUserSchemaOperation,
-			OperationSummary: "Platform: Get my user schema",
+			OperationSummary: "Get my user schema on the platform",
 			OperationID:      "getMyPlatformUserSchema",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -15826,13 +15826,13 @@ func (s *Server) handleGetOAuthSettingsRequest(args [2]string, argsEscaped bool,
 
 // handleGetPlatformRequest handles getPlatform operation.
 //
-// The platform's own `getProject`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a project's current state: its name, origins, password hashing method and owning team.
 //
 // Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
+//
+// The platform's own `getProject`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform
 func (s *Server) handleGetPlatformRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -15976,7 +15976,7 @@ func (s *Server) handleGetPlatformRequest(args [0]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformOperation,
-			OperationSummary: "Platform: Get a project by ID",
+			OperationSummary: "Get the platform",
 			OperationID:      "getPlatform",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -16022,14 +16022,14 @@ func (s *Server) handleGetPlatformRequest(args [0]string, argsEscaped bool, w ht
 
 // handleGetPlatformApplicationRequest handles getPlatformApplication operation.
 //
-// The platform's own `getApplication`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns an application that authenticates its users via Zitadel, by ID at its newest revision, with
 // each client's `client_id` in `definition`. It never returns a client secret: `publishApplication`
 // (`POST /applications`) shows one once, when it creates the client.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getApplication`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/applications/{application_id}
 func (s *Server) handleGetPlatformApplicationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16183,7 +16183,7 @@ func (s *Server) handleGetPlatformApplicationRequest(args [1]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformApplicationOperation,
-			OperationSummary: "Platform: Get an application by ID",
+			OperationSummary: "Get an application by ID on the platform",
 			OperationID:      "getPlatformApplication",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -16234,15 +16234,15 @@ func (s *Server) handleGetPlatformApplicationRequest(args [1]string, argsEscaped
 
 // handleGetPlatformApplicationRevisionRequest handles getPlatformApplicationRevision operation.
 //
-// The platform's own `getApplicationRevision`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one revision of an application that authenticates its users via Zitadel, by its
 // `revision_id`, the value a release pins. A declared application is served at the revision its
 // deployment's release pins, so this is how to read what a release serves. It never returns a client
 // secret.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getApplicationRevision`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/applications/revisions/{revision_id}
 func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16396,7 +16396,7 @@ func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, arg
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformApplicationRevisionOperation,
-			OperationSummary: "Platform: Get a revision of an application",
+			OperationSummary: "Get a revision of an application on the platform",
 			OperationID:      "getPlatformApplicationRevision",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -16447,9 +16447,6 @@ func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, arg
 
 // handleGetPlatformAuthAttemptRequest handles getPlatformAuthAttempt operation.
 //
-// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the current state of an authentication attempt, one sign-in round.
 //
 // The response holds the attempt's state, available factors for the next challenge, challenges issued
@@ -16457,6 +16454,9 @@ func (s *Server) handleGetPlatformApplicationRevisionRequest(args [1]string, arg
 //
 // Use it to poll during long-running factor verifications, for example waiting for a federated
 // identity provider (IdP) callback or a device flow.
+//
+// The platform's own `getAuthAttempt`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/auth_attempts/{attempt_id}
 func (s *Server) handleGetPlatformAuthAttemptRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16592,7 +16592,7 @@ func (s *Server) handleGetPlatformAuthAttemptRequest(args [1]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformAuthAttemptOperation,
-			OperationSummary: "Platform: Get an authentication attempt by ID",
+			OperationSummary: "Get an authentication attempt by ID on the platform",
 			OperationID:      "getPlatformAuthAttempt",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -16643,11 +16643,11 @@ func (s *Server) handleGetPlatformAuthAttemptRequest(args [1]string, argsEscaped
 
 // handleGetPlatformBrandingRequest handles getPlatformBranding operation.
 //
-// The platform's own `getBranding`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one branding revision, including its stored configuration. Pass the `id` that
 // `publishBranding` (`POST /branding`) or `listBranding` (`GET /branding`) returns.
+//
+// The platform's own `getBranding`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/branding/{branding_id}
 func (s *Server) handleGetPlatformBrandingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16801,7 +16801,7 @@ func (s *Server) handleGetPlatformBrandingRequest(args [1]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformBrandingOperation,
-			OperationSummary: "Platform: Get a branding revision by ID",
+			OperationSummary: "Get a branding revision by ID on the platform",
 			OperationID:      "getPlatformBranding",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -16852,13 +16852,13 @@ func (s *Server) handleGetPlatformBrandingRequest(args [1]string, argsEscaped bo
 
 // handleGetPlatformDelegationRequest handles getPlatformDelegation operation.
 //
-// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a delegation, revoked, expired or not.
 //
 // Send `project_id` as well as the delegation ID; one of another project answers `404`. Requires the
 // `delegation.read` scope and the admin role on the project.
+//
+// The platform's own `getDelegation`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/delegations/{delegation_id}
 func (s *Server) handleGetPlatformDelegationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16994,7 +16994,7 @@ func (s *Server) handleGetPlatformDelegationRequest(args [1]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformDelegationOperation,
-			OperationSummary: "Platform: Get a delegation by ID",
+			OperationSummary: "Get a delegation by ID on the platform",
 			OperationID:      "getPlatformDelegation",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -17045,9 +17045,6 @@ func (s *Server) handleGetPlatformDelegationRequest(args [1]string, argsEscaped 
 
 // handleGetPlatformDeploymentRequest handles getPlatformDeployment operation.
 //
-// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one deployment: the release it made live, the origins it made it live on, and whether they
 // still serve it.
 //
@@ -17057,6 +17054,9 @@ func (s *Server) handleGetPlatformDelegationRequest(args [1]string, argsEscaped 
 // The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // deployments in projects the caller cannot read.
+//
+// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/deployments/{deployment_id}
 func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -17210,7 +17210,7 @@ func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformDeploymentOperation,
-			OperationSummary: "Platform: Get a deployment by ID",
+			OperationSummary: "Get a deployment by ID on the platform",
 			OperationID:      "getPlatformDeployment",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -17261,9 +17261,6 @@ func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped 
 
 // handleGetPlatformEventRequest handles getPlatformEvent operation.
 //
-// The platform's own `getEvent`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one event of a project by its ID. Requires `events.read`.
 //
 // Pass the `id` of an event that `listEvents` (`GET /events`) returns, with its `project_id`. An
@@ -17271,6 +17268,9 @@ func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped 
 //
 // A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
 // the [claim] succeeds. The deployment's platform operators read them from the start.
+//
+// The platform's own `getEvent`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -17426,7 +17426,7 @@ func (s *Server) handleGetPlatformEventRequest(args [1]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformEventOperation,
-			OperationSummary: "Platform: Get an event by ID",
+			OperationSummary: "Get an event by ID on the platform",
 			OperationID:      "getPlatformEvent",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -17477,11 +17477,11 @@ func (s *Server) handleGetPlatformEventRequest(args [1]string, argsEscaped bool,
 
 // handleGetPlatformFlowDefinitionRequest handles getPlatformFlowDefinition operation.
 //
-// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one flow definition revision. Pass the `id` that `publishFlowDefinition`
 // (`POST /flow_definitions`) or `listFlowDefinitions` (`GET /flow_definitions`) returns.
+//
+// The platform's own `getFlowDefinition`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flow_definitions/{flow_definition_id}
 func (s *Server) handleGetPlatformFlowDefinitionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -17635,7 +17635,7 @@ func (s *Server) handleGetPlatformFlowDefinitionRequest(args [1]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformFlowDefinitionOperation,
-			OperationSummary: "Platform: Get a flow definition by ID",
+			OperationSummary: "Get a flow definition by ID on the platform",
 			OperationID:      "getPlatformFlowDefinition",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -17686,9 +17686,6 @@ func (s *Server) handleGetPlatformFlowDefinitionRequest(args [1]string, argsEsca
 
 // handleGetPlatformFlowStepRequest handles getPlatformFlowStep operation.
 //
-// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the current step of a flow without advancing it. Use it to render the step again after a
 // page reload or a network error.
 //
@@ -17707,6 +17704,9 @@ func (s *Server) handleGetPlatformFlowDefinitionRequest(args [1]string, argsEsca
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
+//
+// The platform's own `getFlowStep`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flows/{flow_id}
 func (s *Server) handleGetPlatformFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -17798,7 +17798,7 @@ func (s *Server) handleGetPlatformFlowStepRequest(args [1]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformFlowStepOperation,
-			OperationSummary: "Platform: Get the current step of a flow",
+			OperationSummary: "Get the current step of a flow on the platform",
 			OperationID:      "getPlatformFlowStep",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -17849,13 +17849,13 @@ func (s *Server) handleGetPlatformFlowStepRequest(args [1]string, argsEscaped bo
 
 // handleGetPlatformIdpRequest handles getPlatformIdp operation.
 //
-// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-// who use the console, the CLI and other clients of the platform.
-//
 // Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
 // `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
+// who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/{idp_id}
 func (s *Server) handleGetPlatformIdpRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18009,7 +18009,7 @@ func (s *Server) handleGetPlatformIdpRequest(args [1]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformIdpOperation,
-			OperationSummary: "Platform: Get an identity provider by ID",
+			OperationSummary: "Get an identity provider by ID on the platform",
 			OperationID:      "getPlatformIdp",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -18060,13 +18060,13 @@ func (s *Server) handleGetPlatformIdpRequest(args [1]string, argsEscaped bool, w
 
 // handleGetPlatformIdpRevisionRequest handles getPlatformIdpRevision operation.
 //
-// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one revision of an identity provider, an external sign-in such as Google, by its
 // `revision_id`, the value an authentication attempt or a release pins.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/revisions/{revision_id}
 func (s *Server) handleGetPlatformIdpRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18220,7 +18220,7 @@ func (s *Server) handleGetPlatformIdpRevisionRequest(args [1]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformIdpRevisionOperation,
-			OperationSummary: "Platform: Get a revision of an identity provider",
+			OperationSummary: "Get a revision of an identity provider on the platform",
 			OperationID:      "getPlatformIdpRevision",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -18271,15 +18271,15 @@ func (s *Server) handleGetPlatformIdpRevisionRequest(args [1]string, argsEscaped
 
 // handleGetPlatformOAuthSettingsRequest handles getPlatformOAuthSettings operation.
 //
-// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
 // `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
 // (`GET /releases/{release_id}`) return.
 //
 // A release is the only writer of OAuth settings, so there is no operation that publishes a revision
 // on its own: put `oauth` in the bundle that `buildRelease` takes.
+//
+// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/oauth_settings/{oauth_settings_id}
 func (s *Server) handleGetPlatformOAuthSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18433,7 +18433,7 @@ func (s *Server) handleGetPlatformOAuthSettingsRequest(args [1]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformOAuthSettingsOperation,
-			OperationSummary: "Platform: Get an OAuth settings revision by ID",
+			OperationSummary: "Get an OAuth settings revision by ID on the platform",
 			OperationID:      "getPlatformOAuthSettings",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -18484,9 +18484,6 @@ func (s *Server) handleGetPlatformOAuthSettingsRequest(args [1]string, argsEscap
 
 // handleGetPlatformPolicyRequest handles getPlatformPolicy operation.
 //
-// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a policy as its newest revision. A revision applies once a deployed release pins it.
 //
 // A policy holds a project's rules for the operations that evaluate it, such as setting a password.
@@ -18494,6 +18491,9 @@ func (s *Server) handleGetPlatformOAuthSettingsRequest(args [1]string, argsEscap
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
+//
+// The platform's own `getPolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/policies/{policy_id}
 func (s *Server) handleGetPlatformPolicyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18647,7 +18647,7 @@ func (s *Server) handleGetPlatformPolicyRequest(args [1]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformPolicyOperation,
-			OperationSummary: "Platform: Get a policy by ID",
+			OperationSummary: "Get a policy by ID on the platform",
 			OperationID:      "getPlatformPolicy",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -18698,9 +18698,6 @@ func (s *Server) handleGetPlatformPolicyRequest(args [1]string, argsEscaped bool
 
 // handleGetPlatformPolicyRevisionRequest handles getPlatformPolicyRevision operation.
 //
-// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns one revision of a policy, the newest or an older one.
 //
 // Pass the `revision_id` that `publishPolicy` (`POST /policies`) or `listPolicyRevisions`
@@ -18708,6 +18705,9 @@ func (s *Server) handleGetPlatformPolicyRequest(args [1]string, argsEscaped bool
 //
 // The lookup is scoped to the project in `project_id`: a revision of another project answers not found
 // exactly as an unknown ID does.
+//
+// The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/policies/revisions/{revision_id}
 func (s *Server) handleGetPlatformPolicyRevisionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -18861,7 +18861,7 @@ func (s *Server) handleGetPlatformPolicyRevisionRequest(args [1]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformPolicyRevisionOperation,
-			OperationSummary: "Platform: Get a policy revision by ID",
+			OperationSummary: "Get a policy revision by ID on the platform",
 			OperationID:      "getPlatformPolicyRevision",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -18912,9 +18912,6 @@ func (s *Server) handleGetPlatformPolicyRevisionRequest(args [1]string, argsEsca
 
 // handleGetPlatformReleaseRequest handles getPlatformRelease operation.
 //
-// The platform's own `getRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one release: its digest, its metadata, whether it was revoked, and the
 // `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
 // configuration.
@@ -18929,6 +18926,9 @@ func (s *Server) handleGetPlatformPolicyRevisionRequest(args [1]string, argsEsca
 // The lookup is scoped to the project in `project_id`. A release ID belonging to another project
 // answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
 // releases in projects the caller cannot read.
+//
+// The platform's own `getRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/releases/{release_id}
 func (s *Server) handleGetPlatformReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -19082,7 +19082,7 @@ func (s *Server) handleGetPlatformReleaseRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformReleaseOperation,
-			OperationSummary: "Platform: Get a release by ID",
+			OperationSummary: "Get a release by ID on the platform",
 			OperationID:      "getPlatformRelease",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -19133,9 +19133,6 @@ func (s *Server) handleGetPlatformReleaseRequest(args [1]string, argsEscaped boo
 
 // handleGetPlatformSchemaRequest handles getPlatformSchema operation.
 //
-// The platform's own `getSchema`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns a schema by ID. A schema ID identifies one immutable revision, so this returns exactly that
 // revision. To find the current revision of an object type, call `listSchemas` (`GET /schemas`) with
 // `revisions=latest`.
@@ -19144,6 +19141,9 @@ func (s *Server) handleGetPlatformReleaseRequest(args [1]string, argsEscaped boo
 // same `$id` in every project). A console session that manages more than one project names the project
 // with `project_id`; without it, the ID is resolved in the credential's own project when it is
 // ambiguous. A project secret always resolves in its own project and ignores `project_id`.
+//
+// The platform's own `getSchema`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/schemas/{schema_id}
 func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -19297,7 +19297,7 @@ func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformSchemaOperation,
-			OperationSummary: "Platform: Get a schema by ID",
+			OperationSummary: "Get a schema by ID on the platform",
 			OperationID:      "getPlatformSchema",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -19352,9 +19352,6 @@ func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool
 
 // handleGetPlatformSessionRequest handles getPlatformSession operation.
 //
-// The platform's own `getSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns the current state of a session, including its factors and all currently satisfied assurance
 // levels.
 //
@@ -19365,6 +19362,9 @@ func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool
 //
 // A session is read by its own user, by an admin of its project and by the deployment's operators. A
 // viewer or an editor of the project is refused.
+//
+// The platform's own `getSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/sessions/{session_id}
 func (s *Server) handleGetPlatformSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -19500,7 +19500,7 @@ func (s *Server) handleGetPlatformSessionRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformSessionOperation,
-			OperationSummary: "Platform: Get a session by ID",
+			OperationSummary: "Get a session by ID on the platform",
 			OperationID:      "getPlatformSession",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -19551,12 +19551,12 @@ func (s *Server) handleGetPlatformSessionRequest(args [1]string, argsEscaped boo
 
 // handleGetPlatformTeamRequest handles getPlatformTeam operation.
 //
-// The platform's own `getTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a team, a group of users inside a project, by ID.
 //
 // A deactivated team is still returned, with status `deactivated`.
+//
+// The platform's own `getTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/teams/{team_id}
 func (s *Server) handleGetPlatformTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -19710,7 +19710,7 @@ func (s *Server) handleGetPlatformTeamRequest(args [1]string, argsEscaped bool, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformTeamOperation,
-			OperationSummary: "Platform: Get a team by ID",
+			OperationSummary: "Get a team by ID on the platform",
 			OperationID:      "getPlatformTeam",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -19761,12 +19761,12 @@ func (s *Server) handleGetPlatformTeamRequest(args [1]string, argsEscaped bool, 
 
 // handleGetPlatformUserRequest handles getPlatformUser operation.
 //
-// The platform's own `getUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a user by ID, with the attributes its schema defines.
 //
 // With `team_id`, the user is returned only while they are an active member of that team.
+//
+// The platform's own `getUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}
 func (s *Server) handleGetPlatformUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -19920,7 +19920,7 @@ func (s *Server) handleGetPlatformUserRequest(args [1]string, argsEscaped bool, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformUserOperation,
-			OperationSummary: "Platform: Get a user by ID",
+			OperationSummary: "Get a user by ID on the platform",
 			OperationID:      "getPlatformUser",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -19975,11 +19975,11 @@ func (s *Server) handleGetPlatformUserRequest(args [1]string, argsEscaped bool, 
 
 // handleGetPlatformUserPasswordStateRequest handles getPlatformUserPasswordState operation.
 //
-// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+//
+// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/password
 func (s *Server) handleGetPlatformUserPasswordStateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -20133,7 +20133,7 @@ func (s *Server) handleGetPlatformUserPasswordStateRequest(args [1]string, argsE
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformUserPasswordStateOperation,
-			OperationSummary: "Platform: Get a user's password state",
+			OperationSummary: "Get a user's password state on the platform",
 			OperationID:      "getPlatformUserPasswordState",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -20184,15 +20184,15 @@ func (s *Server) handleGetPlatformUserPasswordStateRequest(args [1]string, argsE
 
 // handleGetPlatformVariableRequest handles getPlatformVariable operation.
 //
-// The platform's own `getVariable`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns one variable by name, with its value for each kind. A variable holds a value per kind:
 // `primary` for primary origins and `preview` for preview URLs.
 //
 // Pass the name of a variable the project holds, as `listVariables` (`GET /variables`) lists it. A
 // name with no value for the requested kind answers `var.not_found`; set it with `setVariables`
 // (`PATCH /variables`). A secret reads back as `{"secret": true}`.
+//
+// The platform's own `getVariable`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/variables/{variable_name}
 func (s *Server) handleGetPlatformVariableRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -20346,7 +20346,7 @@ func (s *Server) handleGetPlatformVariableRequest(args [1]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformVariableOperation,
-			OperationSummary: "Platform: Get a variable by name",
+			OperationSummary: "Get a variable by name on the platform",
 			OperationID:      "getPlatformVariable",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -25777,9 +25777,6 @@ func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEsc
 
 // handleListMyPlatformConsentsRequest handles listMyPlatformConsents operation.
 //
-// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
 // with a cursor. A consent is kept per client and API, with the user's answer for each scope the
 // client was offered.
@@ -25792,6 +25789,9 @@ func (s *Server) handleListMyPersonalAccessTokensRequest(args [0]string, argsEsc
 //
 // A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyConsents`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/consents
 func (s *Server) handleListMyPlatformConsentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -25945,7 +25945,7 @@ func (s *Server) handleListMyPlatformConsentsRequest(args [0]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListMyPlatformConsentsOperation,
-			OperationSummary: "Platform: List my consents",
+			OperationSummary: "List my consents on the platform",
 			OperationID:      "listMyPlatformConsents",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -26000,9 +26000,6 @@ func (s *Server) handleListMyPlatformConsentsRequest(args [0]string, argsEscaped
 
 // handleListMyPlatformIdentityLinksRequest handles listMyPlatformIdentityLinks operation.
 //
-// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Lists the identity provider accounts a sign-in linked to the signed-in user, oldest first. The
 // provider's subject and claims, the data it asserts about the account, are never returned.
 //
@@ -26010,6 +26007,9 @@ func (s *Server) handleListMyPlatformConsentsRequest(args [0]string, argsEscaped
 //
 // A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyIdentityLinks`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/identity_links
 func (s *Server) handleListMyPlatformIdentityLinksRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26163,7 +26163,7 @@ func (s *Server) handleListMyPlatformIdentityLinksRequest(args [0]string, argsEs
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListMyPlatformIdentityLinksOperation,
-			OperationSummary: "Platform: List the provider accounts linked to me",
+			OperationSummary: "List the provider accounts linked to me on the platform",
 			OperationID:      "listMyPlatformIdentityLinks",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -26218,9 +26218,6 @@ func (s *Server) handleListMyPlatformIdentityLinksRequest(args [0]string, argsEs
 
 // handleListMyPlatformPasskeysRequest handles listMyPlatformPasskeys operation.
 //
-// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists the signed-in user's own passkeys, newest first, paginated with a cursor. A passkey is a
 // WebAuthn credential that signs a user in without a password. Each passkey carries its ID, its name
 // and when it was registered, never the credential itself.
@@ -26229,6 +26226,9 @@ func (s *Server) handleListMyPlatformIdentityLinksRequest(args [0]string, argsEs
 //
 // A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyPasskeys`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/passkeys
 func (s *Server) handleListMyPlatformPasskeysRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26382,7 +26382,7 @@ func (s *Server) handleListMyPlatformPasskeysRequest(args [0]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListMyPlatformPasskeysOperation,
-			OperationSummary: "Platform: List my passkeys",
+			OperationSummary: "List my passkeys on the platform",
 			OperationID:      "listMyPlatformPasskeys",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -26437,9 +26437,6 @@ func (s *Server) handleListMyPlatformPasskeysRequest(args [0]string, argsEscaped
 
 // handleListMyPlatformSessionsRequest handles listMyPlatformSessions operation.
 //
-// The platform's own `listMySessions`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists the signed-in user's own sessions in the project they signed in to, newest first, each with
 // the IP address and user agent it began with.
 //
@@ -26452,6 +26449,9 @@ func (s *Server) handleListMyPlatformPasskeysRequest(args [0]string, argsEscaped
 //
 // A token issued for the person reads the sessions too, when it carries `session.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMySessions`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/sessions
 func (s *Server) handleListMyPlatformSessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26605,7 +26605,7 @@ func (s *Server) handleListMyPlatformSessionsRequest(args [0]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListMyPlatformSessionsOperation,
-			OperationSummary: "Platform: List my sessions",
+			OperationSummary: "List my sessions on the platform",
 			OperationID:      "listMyPlatformSessions",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -26660,15 +26660,15 @@ func (s *Server) handleListMyPlatformSessionsRequest(args [0]string, argsEscaped
 
 // handleListMyPlatformTeamsRequest handles listMyPlatformTeams operation.
 //
-// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Lists the teams the signed-in user belongs to, ordered by team name.
 //
 // With `project_id`, the teams are listed only when the session belongs to that project.
 //
 // A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
+//
+// The platform's own `listMyTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/me/teams
 func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26822,7 +26822,7 @@ func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListMyPlatformTeamsOperation,
-			OperationSummary: "Platform: List the teams I belong to",
+			OperationSummary: "List the teams I belong to on the platform",
 			OperationID:      "listMyPlatformTeams",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -27561,9 +27561,6 @@ func (s *Server) handleListMyTeamsRequest(args [1]string, argsEscaped bool, w ht
 
 // handleListPlatformBrandingRequest handles listPlatformBranding operation.
 //
-// The platform's own `listBranding`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists a project's branding revisions, newest first, paginated with a cursor. The first entry of the
 // first page is the newest revision.
 //
@@ -27572,6 +27569,9 @@ func (s *Server) handleListMyTeamsRequest(args [1]string, argsEscaped bool, w ht
 //
 // The `id` of an entry is the revision ID that `getBranding` (`GET /branding/{branding_id}`) takes and
 // that a release pins for `kind: branding`.
+//
+// The platform's own `listBranding`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/branding
 func (s *Server) handleListPlatformBrandingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -27725,7 +27725,7 @@ func (s *Server) handleListPlatformBrandingRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformBrandingOperation,
-			OperationSummary: "Platform: List branding revisions",
+			OperationSummary: "List branding revisions on the platform",
 			OperationID:      "listPlatformBranding",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -27780,14 +27780,14 @@ func (s *Server) handleListPlatformBrandingRequest(args [0]string, argsEscaped b
 
 // handleListPlatformDeploymentVariablesRequest handles listPlatformDeploymentVariables operation.
 //
-// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Returns the variable values the deployment froze when it was made. Later changes to the project's
 // variables do not affect them. A secret reads back as `{"secret": true}`.
 //
 // Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
 // (`GET /deployments`) returns.
+//
+// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/deployments/{deployment_id}/variables
 func (s *Server) handleListPlatformDeploymentVariablesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -27923,7 +27923,7 @@ func (s *Server) handleListPlatformDeploymentVariablesRequest(args [1]string, ar
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformDeploymentVariablesOperation,
-			OperationSummary: "Platform: List a deployment's variables",
+			OperationSummary: "List a deployment's variables on the platform",
 			OperationID:      "listPlatformDeploymentVariables",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -27974,9 +27974,6 @@ func (s *Server) handleListPlatformDeploymentVariablesRequest(args [1]string, ar
 
 // handleListPlatformDeploymentsRequest handles listPlatformDeployments operation.
 //
-// The platform's own `listDeployments`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
 // served now.
 //
@@ -27999,6 +27996,9 @@ func (s *Server) handleListPlatformDeploymentVariablesRequest(args [1]string, ar
 //
 // `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
 // does not change the ordering or the page tokens.
+//
+// The platform's own `listDeployments`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/deployments
 func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -28152,7 +28152,7 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformDeploymentsOperation,
-			OperationSummary: "Platform: List deployments",
+			OperationSummary: "List deployments on the platform",
 			OperationID:      "listPlatformDeployments",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -28223,9 +28223,6 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 
 // handleListPlatformEventsRequest handles listPlatformEvents operation.
 //
-// The platform's own `listEvents`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
 // `events.read`.
 //
@@ -28250,6 +28247,9 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 // matched event by event, over at most a few thousand events per request. Such a page can hold fewer
 // events than `limit`, or none, and still carry `next_page_token`: keep passing the token until a
 // response has none.
+//
+// The platform's own `listEvents`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -28405,7 +28405,7 @@ func (s *Server) handleListPlatformEventsRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformEventsOperation,
-			OperationSummary: "Platform: List events",
+			OperationSummary: "List events on the platform",
 			OperationID:      "listPlatformEvents",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -28532,15 +28532,15 @@ func (s *Server) handleListPlatformEventsRequest(args [0]string, argsEscaped boo
 
 // handleListPlatformFlowDefinitionsRequest handles listPlatformFlowDefinitions operation.
 //
-// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's flow definitions with their configurations, newest by creation time first. A
 // flow definition sets which step of a sign-in renders when, and which fields each step collects.
 //
 // The `id` of an entry is the flow definition ID that `getFlowDefinition`
 // (`GET /flow_definitions/{flow_definition_id}`) takes. Filter by `name` to list the revisions of one
 // flow.
+//
+// The platform's own `listFlowDefinitions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/flow_definitions
 func (s *Server) handleListPlatformFlowDefinitionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -28694,7 +28694,7 @@ func (s *Server) handleListPlatformFlowDefinitionsRequest(args [0]string, argsEs
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformFlowDefinitionsOperation,
-			OperationSummary: "Platform: List flow definitions",
+			OperationSummary: "List flow definitions on the platform",
 			OperationID:      "listPlatformFlowDefinitions",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -28765,13 +28765,13 @@ func (s *Server) handleListPlatformFlowDefinitionsRequest(args [0]string, argsEs
 
 // handleListPlatformIdpRevisionsRequest handles listPlatformIdpRevisions operation.
 //
-// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Lists every revision of one identity provider, an external sign-in such as Google, newest first,
 // paginated with a cursor. The order is fixed, so there is no `sorting`.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/idps/{idp_id}/revisions
 func (s *Server) handleListPlatformIdpRevisionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -28907,7 +28907,7 @@ func (s *Server) handleListPlatformIdpRevisionsRequest(args [1]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformIdpRevisionsOperation,
-			OperationSummary: "Platform: List the revisions of an identity provider",
+			OperationSummary: "List the revisions of an identity provider on the platform",
 			OperationID:      "listPlatformIdpRevisions",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -28966,9 +28966,6 @@ func (s *Server) handleListPlatformIdpRevisionsRequest(args [1]string, argsEscap
 
 // handleListPlatformPoliciesRequest handles listPlatformPolicies operation.
 //
-// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's policies, one per policy name, each as its newest revision.
 //
 // A policy holds a project's rules for the operations that evaluate it, such as setting a password.
@@ -28976,6 +28973,9 @@ func (s *Server) handleListPlatformIdpRevisionsRequest(args [1]string, argsEscap
 // policy of one name; a project that never published one gets an empty list.
 //
 // The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/policies
 func (s *Server) handleListPlatformPoliciesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29129,7 +29129,7 @@ func (s *Server) handleListPlatformPoliciesRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformPoliciesOperation,
-			OperationSummary: "Platform: List policies",
+			OperationSummary: "List policies on the platform",
 			OperationID:      "listPlatformPolicies",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -29188,9 +29188,6 @@ func (s *Server) handleListPlatformPoliciesRequest(args [0]string, argsEscaped b
 
 // handleListPlatformPolicyRevisionsRequest handles listPlatformPolicyRevisions operation.
 //
-// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Lists every revision of one policy, newest first, one page at a time. The order is fixed, so there
 // is no `sorting`.
 //
@@ -29199,6 +29196,9 @@ func (s *Server) handleListPlatformPoliciesRequest(args [0]string, argsEscaped b
 //
 // The lookup is scoped to the project in `project_id`: a policy of another project answers not found
 // exactly as an unknown ID does.
+//
+// The platform's own `listPolicyRevisions`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/policies/{policy_id}/revisions
 func (s *Server) handleListPlatformPolicyRevisionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29352,7 +29352,7 @@ func (s *Server) handleListPlatformPolicyRevisionsRequest(args [1]string, argsEs
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformPolicyRevisionsOperation,
-			OperationSummary: "Platform: List the revisions of a policy",
+			OperationSummary: "List the revisions of a policy on the platform",
 			OperationID:      "listPlatformPolicyRevisions",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -29411,13 +29411,13 @@ func (s *Server) handleListPlatformPolicyRevisionsRequest(args [1]string, argsEs
 
 // handleListPlatformPreviewsRequest handles listPlatformPreviews operation.
 //
-// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's live previews, newest first by `created_at`.
 //
 // A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
 // is not listed. What was deployed to it stays in `GET /deployments`.
+//
+// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/previews
 func (s *Server) handleListPlatformPreviewsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29553,7 +29553,7 @@ func (s *Server) handleListPlatformPreviewsRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformPreviewsOperation,
-			OperationSummary: "Platform: List a project's previews",
+			OperationSummary: "List a project's previews on the platform",
 			OperationID:      "listPlatformPreviews",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -29608,9 +29608,6 @@ func (s *Server) handleListPlatformPreviewsRequest(args [0]string, argsEscaped b
 
 // handleListPlatformReleasesRequest handles listPlatformReleases operation.
 //
-// The platform's own `listReleases`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
 //
 // Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
@@ -29623,6 +29620,9 @@ func (s *Server) handleListPlatformPreviewsRequest(args [0]string, argsEscaped b
 // transcript printed. The project holds at most one release per digest, so the filtered list has one
 // entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
 // only, so use the matched entry's `id` there.
+//
+// The platform's own `listReleases`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/releases
 func (s *Server) handleListPlatformReleasesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29776,7 +29776,7 @@ func (s *Server) handleListPlatformReleasesRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformReleasesOperation,
-			OperationSummary: "Platform: List releases",
+			OperationSummary: "List releases on the platform",
 			OperationID:      "listPlatformReleases",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -29835,13 +29835,13 @@ func (s *Server) handleListPlatformReleasesRequest(args [0]string, argsEscaped b
 
 // handleListPlatformSchemasRequest handles listPlatformSchemas operation.
 //
-// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
 // `kind`, and choose which revisions to return with `revisions`.
 //
 // A schema's `id` is what `createUser` (`POST /users`) takes as `schema`.
+//
+// The platform's own `listSchemas`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/schemas
 func (s *Server) handleListPlatformSchemasRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29995,7 +29995,7 @@ func (s *Server) handleListPlatformSchemasRequest(args [0]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformSchemasOperation,
-			OperationSummary: "Platform: List schemas",
+			OperationSummary: "List schemas on the platform",
 			OperationID:      "listPlatformSchemas",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -30066,11 +30066,11 @@ func (s *Server) handleListPlatformSchemasRequest(args [0]string, argsEscaped bo
 
 // handleListPlatformUserIdentityLinksRequest handles listPlatformUserIdentityLinks operation.
 //
-// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Lists the identity provider accounts a sign-in linked to the user, oldest first. The provider's
 // subject and claims, the data it asserts about the account, are never returned.
+//
+// The platform's own `listUserIdentityLinks`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/identity_links
 func (s *Server) handleListPlatformUserIdentityLinksRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30224,7 +30224,7 @@ func (s *Server) handleListPlatformUserIdentityLinksRequest(args [1]string, args
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformUserIdentityLinksOperation,
-			OperationSummary: "Platform: List the provider accounts linked to a user",
+			OperationSummary: "List the provider accounts linked to a user on the platform",
 			OperationID:      "listPlatformUserIdentityLinks",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -30283,13 +30283,13 @@ func (s *Server) handleListPlatformUserIdentityLinksRequest(args [1]string, args
 
 // handleListPlatformUserPasskeysRequest handles listPlatformUserPasskeys operation.
 //
-// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Lists the passkeys registered for a user, newest first, paginated with a cursor. A passkey is a
 // WebAuthn credential that signs a user in without a password.
 //
 // Each passkey carries its ID, its name and when it was registered, never the credential itself.
+//
+// The platform's own `listUserPasskeys`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/passkeys
 func (s *Server) handleListPlatformUserPasskeysRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30443,7 +30443,7 @@ func (s *Server) handleListPlatformUserPasskeysRequest(args [1]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformUserPasskeysOperation,
-			OperationSummary: "Platform: List a user's passkeys",
+			OperationSummary: "List a user's passkeys on the platform",
 			OperationID:      "listPlatformUserPasskeys",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -30502,15 +30502,15 @@ func (s *Server) handleListPlatformUserPasskeysRequest(args [1]string, argsEscap
 
 // handleListPlatformUserTeamsRequest handles listPlatformUserTeams operation.
 //
-// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Lists the teams a user belongs to, ordered by team name. Each entry carries the team's name, so a
 // client renders a page without resolving IDs one by one.
 //
 // This is the user's team memberships, not lifecycle ownership: the single team that owns the user's
 // lifecycle is reported as `metadata.lifecycle_owner_team_id` on the user read endpoints. Memberships
 // the user was removed from are not returned.
+//
+// The platform's own `listUserTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // GET /platform/users/{user_id}/teams
 func (s *Server) handleListPlatformUserTeamsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30664,7 +30664,7 @@ func (s *Server) handleListPlatformUserTeamsRequest(args [1]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformUserTeamsOperation,
-			OperationSummary: "Platform: List the teams a user belongs to",
+			OperationSummary: "List the teams a user belongs to on the platform",
 			OperationID:      "listPlatformUserTeams",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -30723,14 +30723,14 @@ func (s *Server) handleListPlatformUserTeamsRequest(args [1]string, argsEscaped 
 
 // handleListPlatformVariablesRequest handles listPlatformVariables operation.
 //
-// The platform's own `listVariables`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the project's variables, keyed by name, each with its value for each kind: `primary` for
 // primary origins and `preview` for preview URLs. With `kind`, only that kind's values are returned.
 //
 // Secret values are not returned. A secret appears as `{"secret": true}`, which says a value is held
 // without disclosing it.
+//
+// The platform's own `listVariables`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // GET /platform/variables
 func (s *Server) handleListPlatformVariablesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30884,7 +30884,7 @@ func (s *Server) handleListPlatformVariablesRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformVariablesOperation,
-			OperationSummary: "Platform: List a project's variables",
+			OperationSummary: "List a project's variables on the platform",
 			OperationID:      "listPlatformVariables",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -34276,9 +34276,6 @@ func (s *Server) handlePublishIdpRequest(args [1]string, argsEscaped bool, w htt
 
 // handlePublishPlatformApplicationRequest handles publishPlatformApplication operation.
 //
-// The platform's own `publishApplication`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Creates or revises a registered application that authenticates its users via Zitadel. If the slug
 // does not already exist in the project, a new application is created. If one with that slug already
 // exists, a revision is created.
@@ -34307,6 +34304,9 @@ func (s *Server) handlePublishIdpRequest(args [1]string, argsEscaped bool, w htt
 //
 // If the document is refused, no change is stored and an existing application keeps its current
 // revision.
+//
+// The platform's own `publishApplication`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/applications
 func (s *Server) handlePublishPlatformApplicationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -34457,7 +34457,7 @@ func (s *Server) handlePublishPlatformApplicationRequest(args [0]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishPlatformApplicationOperation,
-			OperationSummary: "Platform: Publish an application",
+			OperationSummary: "Publish an application on the platform",
 			OperationID:      "publishPlatformApplication",
 			Body:             request,
 			RawBody:          rawBody,
@@ -34508,9 +34508,6 @@ func (s *Server) handlePublishPlatformApplicationRequest(args [0]string, argsEsc
 
 // handlePublishPlatformBrandingRequest handles publishPlatformBranding operation.
 //
-// The platform's own `publishBranding`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Publishes a new immutable branding revision for the project, and records a `branding.created` event.
 // Branding revisions cannot be updated or deleted. Every edit publishes a new revision. Flow responses
 // carry the branding revision the request's release pins.
@@ -34520,6 +34517,9 @@ func (s *Server) handlePublishPlatformApplicationRequest(args [0]string, argsEsc
 // The `liquid_template` is validated lexically on save (size, encoding, banned patterns such as
 // `<script>` tags, inline event handlers, and the `| raw` filter). Authoritative LiquidJS validation
 // runs at authoring time, in `zitadel deploy` and `zitadel deploy --dry-run`.
+//
+// The platform's own `publishBranding`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/branding
 func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -34660,7 +34660,7 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishPlatformBrandingOperation,
-			OperationSummary: "Platform: Publish a branding revision",
+			OperationSummary: "Publish a branding revision on the platform",
 			OperationID:      "publishPlatformBranding",
 			Body:             request,
 			RawBody:          rawBody,
@@ -34706,9 +34706,6 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 
 // handlePublishPlatformFlowDefinitionRequest handles publishPlatformFlowDefinition operation.
 //
-// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
 // records a `flowdef.created` event.
 //
@@ -34722,6 +34719,9 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 // Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
 // new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
 // newest by creation time first.
+//
+// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
@@ -34864,7 +34864,7 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishPlatformFlowDefinitionOperation,
-			OperationSummary: "Platform: Publish a flow definition",
+			OperationSummary: "Publish a flow definition on the platform",
 			OperationID:      "publishPlatformFlowDefinition",
 			Body:             request,
 			RawBody:          rawBody,
@@ -34910,9 +34910,6 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 
 // handlePublishPlatformIdpRequest handles publishPlatformIdp operation.
 //
-// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Creates or revises an identity provider, an external sign-in such as Google, from its connection
 // document. If the slug does not already exist, a new identity provider is created. If one with that
 // slug already exists, a revision is created.
@@ -34952,6 +34949,9 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 // the missing endpoints.
 //
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
+//
+// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/idps
 func (s *Server) handlePublishPlatformIdpRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35092,7 +35092,7 @@ func (s *Server) handlePublishPlatformIdpRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishPlatformIdpOperation,
-			OperationSummary: "Platform: Publish an identity provider",
+			OperationSummary: "Publish an identity provider on the platform",
 			OperationID:      "publishPlatformIdp",
 			Body:             request,
 			RawBody:          rawBody,
@@ -35138,9 +35138,6 @@ func (s *Server) handlePublishPlatformIdpRequest(args [0]string, argsEscaped boo
 
 // handlePublishPlatformPolicyRequest handles publishPlatformPolicy operation.
 //
-// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Publishes one policy of the project as a new immutable revision, creating the policy on its first
 // publish. A revision applies once a deployed release pins it. Nothing already stored is re-evaluated,
 // so a stricter password policy applies the next time a password is set.
@@ -35160,6 +35157,9 @@ func (s *Server) handlePublishPlatformIdpRequest(args [0]string, argsEscaped boo
 // config without publishing it, call `evaluatePolicy` (`POST /policies/evaluate`).
 //
 // A setting left out is off, and `{}` switches every rule off; there are no defaults.
+//
+// The platform's own `publishPolicy`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/policies
 func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35300,7 +35300,7 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishPlatformPolicyOperation,
-			OperationSummary: "Platform: Publish a policy",
+			OperationSummary: "Publish a policy on the platform",
 			OperationID:      "publishPlatformPolicy",
 			Body:             request,
 			RawBody:          rawBody,
@@ -35346,9 +35346,6 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 
 // handlePublishPlatformSchemaRequest handles publishPlatformSchema operation.
 //
-// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Publishes a user schema, the JSON Schema that says which attributes a user has and which attribute
 // identifies the user.
 //
@@ -35361,6 +35358,9 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 // generates a `sch_*` URL. When provided, `$id` must be unique within the project and should ideally
 // be a valid URI pointing at where the schema can be accessed. A `$id` that already exists in the
 // project is refused; pick another or omit it.
+//
+// The platform's own `publishSchema`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/schemas
 func (s *Server) handlePublishPlatformSchemaRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35511,7 +35511,7 @@ func (s *Server) handlePublishPlatformSchemaRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishPlatformSchemaOperation,
-			OperationSummary: "Platform: Publish a schema",
+			OperationSummary: "Publish a schema on the platform",
 			OperationID:      "publishPlatformSchema",
 			Body:             request,
 			RawBody:          rawBody,
@@ -36660,9 +36660,6 @@ func (s *Server) handleQueryIdpsRequest(args [1]string, argsEscaped bool, w http
 
 // handleQueryPlatformApplicationsRequest handles queryPlatformApplications operation.
 //
-// The platform's own `queryApplications`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns the applications of a project, paginated with a cursor. Each application appears once, at
 // its newest revision, with each client's `client_id` in `definition`.
 //
@@ -36674,6 +36671,9 @@ func (s *Server) handleQueryIdpsRequest(args [1]string, argsEscaped bool, w http
 // It never returns a client secret. A registered client's secret is only in the response of the
 // `publishApplication` call that creates the client. A declared client's `secret` is the `${{ NAME }}`
 // reference from its file, which names the variable holding the secret.
+//
+// The platform's own `queryApplications`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/applications/query
 func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36832,7 +36832,7 @@ func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    QueryPlatformApplicationsOperation,
-			OperationSummary: "Platform: Query applications",
+			OperationSummary: "Query applications on the platform",
 			OperationID:      "queryPlatformApplications",
 			Body:             request,
 			RawBody:          rawBody,
@@ -36878,9 +36878,6 @@ func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEsca
 
 // handleQueryPlatformDelegationsRequest handles queryPlatformDelegations operation.
 //
-// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Returns a page of a project's delegations: which client acts for which user, on an identity
 // assertion of an issuer the project trusts.
 //
@@ -36890,6 +36887,9 @@ func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEsca
 // `created_at` or `expires_at` with a comparison.
 //
 // Requires the `delegation.read` scope and the admin role on the project.
+//
+// The platform's own `queryDelegations`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/delegations/query
 func (s *Server) handleQueryPlatformDelegationsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -37030,7 +37030,7 @@ func (s *Server) handleQueryPlatformDelegationsRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    QueryPlatformDelegationsOperation,
-			OperationSummary: "Platform: Query delegations",
+			OperationSummary: "Query delegations on the platform",
 			OperationID:      "queryPlatformDelegations",
 			Body:             request,
 			RawBody:          rawBody,
@@ -37076,11 +37076,11 @@ func (s *Server) handleQueryPlatformDelegationsRequest(args [0]string, argsEscap
 
 // handleQueryPlatformIdpsRequest handles queryPlatformIdps operation.
 //
-// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Returns the identity providers of a project, external sign-ins such as Google, paginated with a
 // cursor. Each identity provider appears once, with its newest revision.
+//
+// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/idps/query
 func (s *Server) handleQueryPlatformIdpsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -37239,7 +37239,7 @@ func (s *Server) handleQueryPlatformIdpsRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    QueryPlatformIdpsOperation,
-			OperationSummary: "Platform: Query identity providers",
+			OperationSummary: "Query identity providers on the platform",
 			OperationID:      "queryPlatformIdps",
 			Body:             request,
 			RawBody:          rawBody,
@@ -37285,14 +37285,14 @@ func (s *Server) handleQueryPlatformIdpsRequest(args [0]string, argsEscaped bool
 
 // handleQueryPlatformSessionsRequest handles queryPlatformSessions operation.
 //
-// The platform's own `querySessions`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a page of a project's sessions.
 //
 // Sessions of every lifecycle state are returned; each carries its `state`. Requires the
 // `session.read` scope and the admin role on the project: each session records the IP and user agent
 // its user signed in from, so a viewer or an editor is refused.
+//
+// The platform's own `querySessions`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/sessions/query
 func (s *Server) handleQueryPlatformSessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -37433,7 +37433,7 @@ func (s *Server) handleQueryPlatformSessionsRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    QueryPlatformSessionsOperation,
-			OperationSummary: "Platform: Query sessions",
+			OperationSummary: "Query sessions on the platform",
 			OperationID:      "queryPlatformSessions",
 			Body:             request,
 			RawBody:          rawBody,
@@ -37479,13 +37479,13 @@ func (s *Server) handleQueryPlatformSessionsRequest(args [0]string, argsEscaped 
 
 // handleQueryPlatformTeamsRequest handles queryPlatformTeams operation.
 //
-// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns a page of a project's teams.
 //
 // Pass the response's `next_page_token` as `page_token` to fetch the next page. `project_id` names the
 // project to list; without it, the credential's own project is listed.
+//
+// The platform's own `queryTeams`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/teams/query
 func (s *Server) handleQueryPlatformTeamsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -37644,7 +37644,7 @@ func (s *Server) handleQueryPlatformTeamsRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    QueryPlatformTeamsOperation,
-			OperationSummary: "Platform: Query teams",
+			OperationSummary: "Query teams on the platform",
 			OperationID:      "queryPlatformTeams",
 			Body:             request,
 			RawBody:          rawBody,
@@ -37690,9 +37690,6 @@ func (s *Server) handleQueryPlatformTeamsRequest(args [0]string, argsEscaped boo
 
 // handleQueryPlatformUsersRequest handles queryPlatformUsers operation.
 //
-// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Returns the users of a project, paginated with a cursor.
 //
 // `project_id` names the project to list; without it, the credential's own project is listed.
@@ -37704,6 +37701,9 @@ func (s *Server) handleQueryPlatformTeamsRequest(args [0]string, argsEscaped boo
 // `team_membership.read`. Embedding `lifecycle_owner_team` needs `team.read`. A console session
 // carries no scopes: it may do both when it may read the whole project, and gets
 // `403 user.permission_denied` otherwise.
+//
+// The platform's own `queryUsers`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // POST /platform/users/query
 func (s *Server) handleQueryPlatformUsersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -37862,7 +37862,7 @@ func (s *Server) handleQueryPlatformUsersRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    QueryPlatformUsersOperation,
-			OperationSummary: "Platform: Query users",
+			OperationSummary: "Query users on the platform",
 			OperationID:      "queryPlatformUsers",
 			Body:             request,
 			RawBody:          rawBody,
@@ -39205,9 +39205,6 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 
 // handleRemovePlatformOriginRequest handles removePlatformOrigin operation.
 //
-// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Removes one origin pattern from the project's origins.
 //
 // Requests from URLs only that pattern admitted are refused from then on. Live previews and deployment
@@ -39215,6 +39212,9 @@ func (s *Server) handleRejectInvitationRequest(args [0]string, argsEscaped bool,
 // a loopback origin. Removing a pattern that is already absent is idempotent and answers `204`.
 //
 // The body's `pattern` is a pattern `addProjectOrigin` (`POST /projects/{project_id}/origins`) stored.
+//
+// The platform's own `removeProjectOrigin`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/origins/remove
 func (s *Server) handleRemovePlatformOriginRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39373,7 +39373,7 @@ func (s *Server) handleRemovePlatformOriginRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RemovePlatformOriginOperation,
-			OperationSummary: "Platform: Remove an origin pattern",
+			OperationSummary: "Remove an origin pattern on the platform",
 			OperationID:      "removePlatformOrigin",
 			Body:             request,
 			RawBody:          rawBody,
@@ -39419,9 +39419,6 @@ func (s *Server) handleRemovePlatformOriginRequest(args [0]string, argsEscaped b
 
 // handleRemovePlatformPreviewRequest handles removePlatformPreview operation.
 //
-// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
 // Ends a preview before it expires: the URL stops being served at once.
 //
 // The deployments to it stay in the history. The call is idempotent. A URL with no live preview
@@ -39430,6 +39427,9 @@ func (s *Server) handleRemovePlatformOriginRequest(args [0]string, argsEscaped b
 //
 // The URL travels in the body rather than the path because an origin contains `/`. Take it from
 // `listProjectPreviews` (`GET /projects/{project_id}/previews`).
+//
+// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/previews/remove
 func (s *Server) handleRemovePlatformPreviewRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39570,7 +39570,7 @@ func (s *Server) handleRemovePlatformPreviewRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RemovePlatformPreviewOperation,
-			OperationSummary: "Platform: Remove a preview",
+			OperationSummary: "Remove a preview on the platform",
 			OperationID:      "removePlatformPreview",
 			Body:             request,
 			RawBody:          rawBody,
@@ -40860,9 +40860,6 @@ func (s *Server) handleRevokeMyPersonalAccessTokenRequest(args [1]string, argsEs
 
 // handleRevokeMyPlatformConsentRequest handles revokeMyPlatformConsent operation.
 //
-// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Revokes one of the signed-in user's consents, by the `id` that `listMyConsents`
 // (`GET /users/me/consents`) lists, and ends every refresh token its client holds for the user.
 //
@@ -40875,6 +40872,9 @@ func (s *Server) handleRevokeMyPersonalAccessTokenRequest(args [1]string, argsEs
 // With `project_id`, the consent is revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 // consent: a token issued to a client does not, as it does not end a session either.
+//
+// The platform's own `revokeMyConsent`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/me/consents/{consent_id}
 func (s *Server) handleRevokeMyPlatformConsentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -41010,7 +41010,7 @@ func (s *Server) handleRevokeMyPlatformConsentRequest(args [1]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RevokeMyPlatformConsentOperation,
-			OperationSummary: "Platform: Revoke my consent",
+			OperationSummary: "Revoke my consent on the platform",
 			OperationID:      "revokeMyPlatformConsent",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -41061,9 +41061,6 @@ func (s *Server) handleRevokeMyPlatformConsentRequest(args [1]string, argsEscape
 
 // handleRevokeMyPlatformConsentsRequest handles revokeMyPlatformConsents operation.
 //
-// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Disconnects every app at once: revokes all of the signed-in user's consents and ends every refresh
 // token any client holds for the user, including the project's own clients that never asked for
 // consent, and every authorization code not redeemed yet.
@@ -41077,6 +41074,9 @@ func (s *Server) handleRevokeMyPlatformConsentRequest(args [1]string, argsEscape
 // With `project_id`, the consents are revoked only when the session belongs to that project. Cookie
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 // a token issued to a client does not.
+//
+// The platform's own `revokeMyConsents`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/me/consents
 func (s *Server) handleRevokeMyPlatformConsentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -41202,7 +41202,7 @@ func (s *Server) handleRevokeMyPlatformConsentsRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RevokeMyPlatformConsentsOperation,
-			OperationSummary: "Platform: Revoke all my consents",
+			OperationSummary: "Revoke all my consents on the platform",
 			OperationID:      "revokeMyPlatformConsents",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -41248,9 +41248,6 @@ func (s *Server) handleRevokeMyPlatformConsentsRequest(args [0]string, argsEscap
 
 // handleRevokeMyPlatformSessionRequest handles revokeMyPlatformSession operation.
 //
-// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Revokes the caller's own session by deleting it, which signs the user out.
 //
 // The request needs the session cookie issued at creation (or superseded by a handoff exchange). It
@@ -41260,6 +41257,9 @@ func (s *Server) handleRevokeMyPlatformConsentsRequest(args [0]string, argsEscap
 //
 // With `project_id`, only a session of that project is revoked. A session of another project is left
 // alone, and so is its cookie.
+//
+// The platform's own `revokeMySession`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // DELETE /platform/sessions/me
 func (s *Server) handleRevokeMyPlatformSessionRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -41385,7 +41385,7 @@ func (s *Server) handleRevokeMyPlatformSessionRequest(args [0]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RevokeMyPlatformSessionOperation,
-			OperationSummary: "Platform: Revoke my session",
+			OperationSummary: "Revoke my session on the platform",
 			OperationID:      "revokeMyPlatformSession",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -41626,9 +41626,6 @@ func (s *Server) handleRevokeMySessionRequest(args [1]string, argsEscaped bool, 
 
 // handleRevokePlatformDelegationRequest handles revokePlatformDelegation operation.
 //
-// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Revokes a delegation. Once this server answers the JWT bearer grant that creates delegations, the
 // token issued under one is refused from its next call after the revoke. It writes
 // `authz.delegation.revoked` with `reason` `admin_revoked`.
@@ -41636,6 +41633,9 @@ func (s *Server) handleRevokeMySessionRequest(args [1]string, argsEscaped bool, 
 // It answers the delegation as it is afterwards. Revoking one that is already revoked changes nothing
 // and answers it as it is. Send `project_id` as well as the delegation ID. Requires the
 // `delegation.delete` scope and the admin role on the project.
+//
+// The platform's own `revokeDelegation`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/delegations/{delegation_id}/revoke
 func (s *Server) handleRevokePlatformDelegationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -41771,7 +41771,7 @@ func (s *Server) handleRevokePlatformDelegationRequest(args [1]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RevokePlatformDelegationOperation,
-			OperationSummary: "Platform: Revoke a delegation",
+			OperationSummary: "Revoke a delegation on the platform",
 			OperationID:      "revokePlatformDelegation",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -41822,9 +41822,6 @@ func (s *Server) handleRevokePlatformDelegationRequest(args [1]string, argsEscap
 
 // handleRevokePlatformReleaseRequest handles revokePlatformRelease operation.
 //
-// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
 // (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
 // returns. It records a `release.revoked` event.
@@ -41845,6 +41842,9 @@ func (s *Server) handleRevokePlatformDelegationRequest(args [1]string, argsEscap
 //
 // The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
 // another project answers not found exactly as an unknown ID does.
+//
+// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/releases/{release_id}/revoke
 func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -41998,7 +41998,7 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RevokePlatformReleaseOperation,
-			OperationSummary: "Platform: Revoke a release",
+			OperationSummary: "Revoke a release on the platform",
 			OperationID:      "revokePlatformRelease",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -42049,9 +42049,6 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 
 // handleRevokePlatformSessionRequest handles revokePlatformSession operation.
 //
-// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
@@ -42061,6 +42058,9 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 //
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
 // After revocation, any tokens derived from the session are invalidated.
+//
+// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // DELETE /platform/sessions/{session_id}
 func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -42196,7 +42196,7 @@ func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RevokePlatformSessionOperation,
-			OperationSummary: "Platform: Revoke a session",
+			OperationSummary: "Revoke a session on the platform",
 			OperationID:      "revokePlatformSession",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -42247,9 +42247,6 @@ func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped 
 
 // handleRevokePlatformUserConsentsRequest handles revokePlatformUserConsents operation.
 //
-// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
-// are the people who sign in to the console and manage projects.
-//
 // Disconnects every app of a user at once, as `revokeMyConsents` (`DELETE /users/me/consents`) does
 // for the signed-in user: revokes all of the user's consents and ends every refresh token any client
 // holds for them, including the project's own clients that never asked for consent, and every
@@ -42271,6 +42268,9 @@ func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped 
 // user is one, or answers `403 user.permission_denied` with `details.details.reason`
 // `target_holds_more`. On the reserved platform project only an operator may call it for another user
 // (reason `operators_only`).
+//
+// The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
+// are the people who sign in to the console and manage projects.
 //
 // DELETE /platform/users/{user_id}/consents
 //
@@ -42408,7 +42408,7 @@ func (s *Server) handleRevokePlatformUserConsentsRequest(args [1]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RevokePlatformUserConsentsOperation,
-			OperationSummary: "Platform: Revoke all of a user's consents",
+			OperationSummary: "Revoke all of a user's consents on the platform",
 			OperationID:      "revokePlatformUserConsents",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -43355,9 +43355,6 @@ func (s *Server) handleRollbackDeploymentRequest(args [2]string, argsEscaped boo
 
 // handleRollbackPlatformDeploymentRequest handles rollbackPlatformDeployment operation.
 //
-// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
 // Rolls back to an earlier deployment by deploying its release again to the same origins, with the
 // same variable values. A listed primary origin that deployment left out serves nothing until the next
 // deployment to `primary`, and one it named serves its release again, even when the live deployment
@@ -43391,6 +43388,9 @@ func (s *Server) handleRollbackDeploymentRequest(args [2]string, argsEscaped boo
 //     `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
 //   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
 //     a deployment of a release that is not revoked.
+//
+// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/deployments/{deployment_id}/rollback
 func (s *Server) handleRollbackPlatformDeploymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -43559,7 +43559,7 @@ func (s *Server) handleRollbackPlatformDeploymentRequest(args [1]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RollbackPlatformDeploymentOperation,
-			OperationSummary: "Platform: Roll back to a deployment",
+			OperationSummary: "Roll back to a deployment on the platform",
 			OperationID:      "rollbackPlatformDeployment",
 			Body:             request,
 			RawBody:          rawBody,
@@ -43840,9 +43840,6 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [2]string, args
 
 // handleRotatePlatformApplicationClientSecretRequest handles rotatePlatformApplicationClientSecret operation.
 //
-// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
-// which signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Replaces the secret of one confidential client of an application and returns the new secret once.
 // Name the client by its slug in `client`; the application's `definition.clients` lists them, as
 // `getApplication` (`GET /applications/{application_id}`) returns it.
@@ -43868,6 +43865,9 @@ func (s *Server) handleRotateApplicationClientSecretRequest(args [2]string, args
 // with `app.declared`: set a new value with `setVariables` (`PATCH /variables`) and deploy. A public
 // client holds no secret and is refused with `app.invalid`. The application is looked up in the
 // project in `project_id`.
+//
+// The platform's own `rotateApplicationClientSecret`: the same operation for the platform project,
+// which signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/applications/{application_id}/client_secret/rotate
 func (s *Server) handleRotatePlatformApplicationClientSecretRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -44018,7 +44018,7 @@ func (s *Server) handleRotatePlatformApplicationClientSecretRequest(args [1]stri
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RotatePlatformApplicationClientSecretOperation,
-			OperationSummary: "Platform: Rotate a client secret",
+			OperationSummary: "Rotate a client secret on the platform",
 			OperationID:      "rotatePlatformApplicationClientSecret",
 			Body:             request,
 			RawBody:          rawBody,
@@ -44331,9 +44331,6 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 
 // handleSetPlatformUserPasswordRequest handles setPlatformUserPassword operation.
 //
-// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
-// the people who sign in to the console and manage projects.
-//
 // Sets a user's password, hashed with the project's current password hashing policy.
 //
 // The new password replaces the current one, and setting it emits `auth.factor.password.set`. A
@@ -44373,6 +44370,9 @@ func (s *Server) handleSearchRequest(args [0]string, argsEscaped bool, w http.Re
 //
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
+//
+// The platform's own `setUserPassword`: the same operation for the platform project, whose users are
+// the people who sign in to the console and manage projects.
 //
 // PUT /platform/users/{user_id}/password
 //
@@ -44525,7 +44525,7 @@ func (s *Server) handleSetPlatformUserPasswordRequest(args [1]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SetPlatformUserPasswordOperation,
-			OperationSummary: "Platform: Set a user's password",
+			OperationSummary: "Set a user's password on the platform",
 			OperationID:      "setPlatformUserPassword",
 			Body:             request,
 			RawBody:          rawBody,
@@ -44580,9 +44580,6 @@ func (s *Server) handleSetPlatformUserPasswordRequest(args [1]string, argsEscape
 
 // handleSetPlatformVariablesRequest handles setPlatformVariables operation.
 //
-// The platform's own `setVariables`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Sets, replaces and removes the project's variables for the requested kind, in one request. Names not
 // in the body are untouched. Existing deployments keep the values they froze.
 //
@@ -44601,6 +44598,9 @@ func (s *Server) handleSetPlatformUserPasswordRequest(args [1]string, argsEscape
 //
 // Each kind written records a `variable.set` event, and each kind removed a `variable.removed` event.
 // The value never appears in either.
+//
+// The platform's own `setVariables`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // PATCH /platform/variables
 func (s *Server) handleSetPlatformVariablesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -44751,7 +44751,7 @@ func (s *Server) handleSetPlatformVariablesRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SetPlatformVariablesOperation,
-			OperationSummary: "Platform: Set a project's variables",
+			OperationSummary: "Set a project's variables on the platform",
 			OperationID:      "setPlatformVariables",
 			Body:             request,
 			RawBody:          rawBody,
@@ -45498,9 +45498,6 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 
 // handleSubmitPlatformFlowStepRequest handles submitPlatformFlowStep operation.
 //
-// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Submits the user's input for the current step of a flow. The server validates it, processes it (for
 // example, verifies a credential), advances the flow through any invisible steps, and returns the next
 // visible step. The flow endpoints are the runtime calls the login component (`<zitadel-login>`)
@@ -45559,6 +45556,9 @@ func (s *Server) handleSubmitFlowStepRequest(args [2]string, argsEscaped bool, w
 // Reuses the deployment sealed into the flow's cookie at `createFlow`; it does not re-resolve from
 // `Origin`. If that release was revoked since the attempt started, the response is `409` with
 // `rel.revoked`.
+//
+// The platform's own `submitFlowStep`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/flows/{flow_id}/submit
 func (s *Server) handleSubmitPlatformFlowStepRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -45665,7 +45665,7 @@ func (s *Server) handleSubmitPlatformFlowStepRequest(args [1]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SubmitPlatformFlowStepOperation,
-			OperationSummary: "Platform: Submit a flow step",
+			OperationSummary: "Submit a flow step on the platform",
 			OperationID:      "submitPlatformFlowStep",
 			Body:             request,
 			RawBody:          rawBody,
@@ -45720,9 +45720,6 @@ func (s *Server) handleSubmitPlatformFlowStepRequest(args [1]string, argsEscaped
 
 // handleUpdateMyPlatformUserRequest handles updateMyPlatformUser operation.
 //
-// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Partially updates the caller's own schema-defined attributes. The merged result is validated against
 // the user's schema before commit. Concurrent writes are last-write-wins.
 //
@@ -45730,6 +45727,9 @@ func (s *Server) handleSubmitPlatformFlowStepRequest(args [1]string, argsEscaped
 //
 // A token issued for the person, or one of their personal access tokens, updates them as their session
 // does, with the `user.write` scope.
+//
+// The platform's own `updateMyUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/users/me
 func (s *Server) handleUpdateMyPlatformUserRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -45888,7 +45888,7 @@ func (s *Server) handleUpdateMyPlatformUserRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    UpdateMyPlatformUserOperation,
-			OperationSummary: "Platform: Update my user information",
+			OperationSummary: "Update my user information on the platform",
 			OperationID:      "updateMyPlatformUser",
 			Body:             request,
 			RawBody:          rawBody,
@@ -46160,9 +46160,6 @@ func (s *Server) handleUpdateMyUserRequest(args [1]string, argsEscaped bool, w h
 
 // handleUpdatePlatformRequest handles updatePlatform operation.
 //
-// The platform's own `updateProject`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
 // Updates a project's name or password hashing method.
 //
 // Fields you leave out keep their value. Sending `password_hash: null` drops the project's own method
@@ -46171,6 +46168,9 @@ func (s *Server) handleUpdateMyUserRequest(args [1]string, argsEscaped bool, w h
 //
 // Authenticate with the project secret, or with the session of a signed-in person who can act on the
 // project.
+//
+// The platform's own `updateProject`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
 //
 // PATCH /platform
 func (s *Server) handleUpdatePlatformRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -46329,7 +46329,7 @@ func (s *Server) handleUpdatePlatformRequest(args [0]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    UpdatePlatformOperation,
-			OperationSummary: "Platform: Update a project",
+			OperationSummary: "Update the platform",
 			OperationID:      "updatePlatform",
 			Body:             request,
 			RawBody:          rawBody,
@@ -46375,13 +46375,13 @@ func (s *Server) handleUpdatePlatformRequest(args [0]string, argsEscaped bool, w
 
 // handleUpdatePlatformTeamRequest handles updatePlatformTeam operation.
 //
-// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Renames an active team.
 //
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
 // within the project, and a taken name answers `409`: choose another name.
+//
+// The platform's own `updateTeam`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/teams/{team_id}
 func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -46550,7 +46550,7 @@ func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    UpdatePlatformTeamOperation,
-			OperationSummary: "Platform: Update a team",
+			OperationSummary: "Update a team on the platform",
 			OperationID:      "updatePlatformTeam",
 			Body:             request,
 			RawBody:          rawBody,
@@ -46601,9 +46601,6 @@ func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped boo
 
 // handleUpdatePlatformUserRequest handles updatePlatformUser operation.
 //
-// The platform's own `updateUser`: the same operation for the platform project, whose users are the
-// people who sign in to the console and manage projects.
-//
 // Partially updates a user's schema-defined attributes, and optionally moves the user to another
 // registered schema. The merged result is validated against the schema before commit. Concurrent
 // writes are last-write-wins.
@@ -46629,6 +46626,9 @@ func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped boo
 // more. On the reserved platform project only an operator changes another user's identifier (reason
 // `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
 // dry run answers the same.
+//
+// The platform's own `updateUser`: the same operation for the platform project, whose users are the
+// people who sign in to the console and manage projects.
 //
 // PATCH /platform/users/{user_id}
 //
@@ -46799,7 +46799,7 @@ func (s *Server) handleUpdatePlatformUserRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    UpdatePlatformUserOperation,
-			OperationSummary: "Platform: Update a user by ID",
+			OperationSummary: "Update a user by ID on the platform",
 			OperationID:      "updatePlatformUser",
 			Body:             request,
 			RawBody:          rawBody,
@@ -47782,9 +47782,6 @@ func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [3]string, argsEsc
 
 // handleVerifyPlatformAuthAttemptChallengeRequest handles verifyPlatformAuthAttemptChallenge operation.
 //
-// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
 // Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.
 //
 // The proof format depends on the challenge method. For example:
@@ -47800,6 +47797,9 @@ func (s *Server) handleVerifyAuthAttemptChallengeRequest(args [3]string, argsEsc
 //
 // A `409` with `att.proof_rejected` means the proof was wrong. Check it and try again. There is no
 // retry limit: you can retry until the attempt expires.
+//
+// The platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/auth_attempts/{attempt_id}/challenges/{challenge_id}/verify
 func (s *Server) handleVerifyPlatformAuthAttemptChallengeRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -47950,7 +47950,7 @@ func (s *Server) handleVerifyPlatformAuthAttemptChallengeRequest(args [2]string,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    VerifyPlatformAuthAttemptChallengeOperation,
-			OperationSummary: "Platform: Verify a challenge proof",
+			OperationSummary: "Verify a challenge proof on the platform",
 			OperationID:      "verifyPlatformAuthAttemptChallenge",
 			Body:             request,
 			RawBody:          rawBody,

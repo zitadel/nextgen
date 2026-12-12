@@ -2,13 +2,10 @@
 get:
   operationId: getPlatformEvent
   x-zitadel-availability: platform
-  summary: 'Platform: Get an event by ID'
+  summary: Get an event by ID on the platform
   # Events are not registered in resource_scope_index, so the query must carry
   # the project scope (ADR 049).
   description: |
-    The platform's own `getEvent`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one event of a project by its ID. Requires `events.read`.
 
     Pass the `id` of an event that `listEvents` (`GET /events`) returns, with its
@@ -19,6 +16,9 @@ get:
     stored but stay invisible until the
     [claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's
     platform operators read them from the start.
+
+    The platform's own `getEvent`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

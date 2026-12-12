@@ -2,11 +2,8 @@
 post:
   operationId: createPlatformRelease
   x-zitadel-availability: platform
-  summary: 'Platform: Create a release'
+  summary: Create a release on the platform
   description: |
-    The platform's own `createRelease`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Creates a release from existing revisions, given as `(kind, revision_id)`
     pairs. To build one from files on disk, use `buildRelease` (`POST /releases/build`)
     (`POST /releases/build`).
@@ -47,6 +44,9 @@ post:
 
     Creating a release does not deploy it. Pass the returned `id` to
     `createDeployment` (`POST /deployments`) to make the release live.
+
+    The platform's own `createRelease`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:
@@ -190,11 +190,8 @@ post:
 get:
   operationId: listPlatformReleases
   x-zitadel-availability: platform
-  summary: 'Platform: List releases'
+  summary: List releases on the platform
   description: |
-    The platform's own `listReleases`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Lists the project's releases, newest first. A release is a snapshot of the
     project's configuration.
 
@@ -209,6 +206,9 @@ get:
     one release per digest, so the filtered list has one entry or none. An
     unknown digest is an empty list rather than an error. Paths take the
     `rel_` ID only, so use the matched entry's `id` there.
+
+    The platform's own `listReleases`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

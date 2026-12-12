@@ -2,16 +2,16 @@
 get:
   operationId: listPlatformDeploymentVariables
   x-zitadel-availability: platform
-  summary: 'Platform: List a deployment''s variables'
+  summary: List a deployment's variables on the platform
   description: |
-    The platform's own `listDeploymentVariables`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns the variable values the deployment froze when it was made. Later
     changes to the project's variables do not affect them. A secret reads
     back as `{"secret": true}`.
 
     Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments` (`GET /deployments`) returns.
+
+    The platform's own `listDeploymentVariables`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

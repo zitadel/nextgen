@@ -2,17 +2,17 @@
 get:
   operationId: listPlatformVariables
   x-zitadel-availability: platform
-  summary: 'Platform: List a project''s variables'
+  summary: List a project's variables on the platform
   description: |
-    The platform's own `listVariables`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns the project's variables, keyed by name, each with its value for
     each kind: `primary` for primary origins and `preview` for preview URLs.
     With `kind`, only that kind's values are returned.
 
     Secret values are not returned. A secret appears as `{"secret": true}`,
     which says a value is held without disclosing it.
+
+    The platform's own `listVariables`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:
@@ -53,11 +53,8 @@ patch:
   operationId: setPlatformVariables
   x-zitadel-availability: platform
   x-zitadel-takes-secret: true
-  summary: 'Platform: Set a project''s variables'
+  summary: Set a project's variables on the platform
   description: |
-    The platform's own `setVariables`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Sets, replaces and removes the project's variables for the requested
     kind, in one request. Names not in the body are untouched. Existing
     deployments keep the values they froze.
@@ -80,6 +77,9 @@ patch:
 
     Each kind written records a `variable.set` event, and each kind removed a
     `variable.removed` event. The value never appears in either.
+
+    The platform's own `setVariables`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   parameters:

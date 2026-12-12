@@ -2,11 +2,8 @@
 get:
   operationId: getPlatformPolicyRevision
   x-zitadel-availability: platform
-  summary: 'Platform: Get a policy revision by ID'
+  summary: Get a policy revision by ID on the platform
   description: |
-    The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one revision of a policy, the newest or an older one.
 
     Pass the `revision_id` that `publishPolicy` (`POST /policies`) or `listPolicyRevisions` (`GET /policies/{policy_id}/revisions`)
@@ -14,6 +11,9 @@ get:
 
     The lookup is scoped to the project in `project_id`: a revision of another
     project answers not found exactly as an unknown ID does.
+
+    The platform's own `getPolicyRevision`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

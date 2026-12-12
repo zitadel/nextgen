@@ -2,11 +2,8 @@
 get:
   operationId: getPlatformDeployment
   x-zitadel-availability: platform
-  summary: 'Platform: Get a deployment by ID'
+  summary: Get a deployment by ID on the platform
   description: |
-    The platform's own `getDeployment`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one deployment: the release it made live, the origins it made it
     live on, and whether they still serve it.
 
@@ -17,6 +14,9 @@ get:
     belonging to another project answers not found exactly as an unknown ID
     does, so the endpoint cannot be used to probe for deployments in projects
     the caller cannot read.
+
+    The platform's own `getDeployment`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

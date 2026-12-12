@@ -2,11 +2,8 @@
 get:
   operationId: getPlatformRelease
   x-zitadel-availability: platform
-  summary: 'Platform: Get a release by ID'
+  summary: Get a release by ID on the platform
   description: |
-    The platform's own `getRelease`: the same operation for the platform project, which signs in
-    the people who use the console, the CLI and other clients of the platform.
-
     Returns one release: its digest, its metadata, whether it was revoked, and
     the `(kind, handle, revision_id)` tuples it pins. A release is a snapshot
     of the project's configuration.
@@ -23,6 +20,9 @@ get:
     belonging to another project answers not found exactly as an unknown ID
     does, so the endpoint cannot be used to probe for releases in projects the
     caller cannot read.
+
+    The platform's own `getRelease`: the same operation for the platform project, which signs in
+    the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
   security:

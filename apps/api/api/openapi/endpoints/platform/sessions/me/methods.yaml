@@ -3,11 +3,8 @@ get:
   operationId: getMyPlatformSession
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Get my session'
+  summary: Get my session on the platform
   description: |
-    The platform's own `getMySession`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Returns the current state of the caller's session, including its factors and all currently satisfied assurance levels.
 
     With `project_id`, the session is returned only when it belongs to that project.
@@ -17,6 +14,9 @@ get:
     as factor freshness windows expire, without the session itself expiring.
     To restore a dropped level, use step-up authentication: create an
     authentication attempt with the same `session_id`.
+
+    The platform's own `getMySession`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:
@@ -77,11 +77,8 @@ delete:
   operationId: revokeMyPlatformSession
   x-zitadel-availability: platform
   x-zitadel-self: true
-  summary: 'Platform: Revoke my session'
+  summary: Revoke my session on the platform
   description: |
-    The platform's own `revokeMySession`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Revokes the caller's own session by deleting it, which signs the user out.
 
     The request needs the session cookie issued at creation (or superseded by a
@@ -92,6 +89,9 @@ delete:
 
     With `project_id`, only a session of that project is revoked. A session of
     another project is left alone, and so is its cookie.
+
+    The platform's own `revokeMySession`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:

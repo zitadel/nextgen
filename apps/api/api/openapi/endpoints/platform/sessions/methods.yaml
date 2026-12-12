@@ -4,11 +4,8 @@ post:
   x-zitadel-availability: platform
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
-  summary: 'Platform: Create an anonymous session'
+  summary: Create an anonymous session on the platform
   description: |
-    The platform's own `createSession`: the same operation for the platform project, whose users
-    are the people who sign in to the console and manage projects.
-
     Creates an anonymous session with no user and no factors (`state: building`).
 
     A session is the durable record of a signed-in user. This call is optional: an
@@ -38,6 +35,9 @@ post:
     Anonymous sessions expire after 10 minutes. The lifetime resets to the
     configured full session lifetime when a completing authentication attempt
     writes the first authentication factor.
+
+    The platform's own `createSession`: the same operation for the platform project, whose users
+    are the people who sign in to the console and manage projects.
   tags:
     - Platform accounts
   security:
