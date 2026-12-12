@@ -132,58 +132,51 @@ DELETE FROM authz_relations
 WHERE catalog_id = 'cat_sys_1' AND object_type = 'platform' AND relation = 'operator';
 -- +goose StatementEnd
 
--- Members of a team that holds a project keep what membership gave them, as
--- the team's admins.
+-- Active members of a team that holds a project keep what membership gave
+-- them, as the team's admins. team_memberships, not the membership edges,
+-- so a member deactivated now is an admin again once reactivated.
 -- +goose StatementBegin
 INSERT OR IGNORE INTO authz_assignments (
     id, project_id, catalog_id, principal_type, principal_id,
     object_type, relation, scope_kind, scope_team_id, created_at, updated_at
 )
 SELECT 'asgn_' || lower(hex(randomblob(16))),
-       m.project_id, 'cat_sys_1', 'user', m.member_id,
-       'team', 'admin', 'team', m.set_id, m.created_at, m.created_at
-FROM (
-    SELECT e.project_id, e.member_id, e.set_id, MIN(e.created_at) AS created_at
-    FROM authz_membership_edges e
-    WHERE e.set_type = 'team' AND e.member_type = 'user'
-      AND EXISTS (
-          SELECT 1 FROM authz_assignments ts
-          WHERE ts.catalog_id = 'cat_sys_1'
-            AND ts.object_type = 'project' AND ts.relation = 'team'
-            AND ts.principal_type = 'team' AND ts.principal_id = e.set_id
-            AND ts.revoked_at IS NULL
-      )
-    GROUP BY e.project_id, e.member_id, e.set_id
-) m;
+       m.project_id, 'cat_sys_1', 'user', m.user_id,
+       'team', 'admin', 'team', m.team_id, m.created_at, m.created_at
+FROM team_memberships m
+WHERE m.status = 'active'
+  AND EXISTS (
+      SELECT 1 FROM authz_assignments ts
+      WHERE ts.catalog_id = 'cat_sys_1'
+        AND ts.object_type = 'project' AND ts.relation = 'team'
+        AND ts.principal_type = 'team' AND ts.principal_id = m.team_id
+        AND ts.revoked_at IS NULL
+  );
 -- +goose StatementEnd
 
--- A personal team's owner row becomes team admin.
+-- The team-scoped rows that stood in for team.admin become it: a personal
+-- team's owner row (editor, whatever the team is now called) and a platform
+-- team creator's row (admin). Only those two writers made team-scoped user
+-- rows without a grantor.
 -- +goose StatementBegin
 INSERT OR IGNORE INTO authz_assignments (
     id, project_id, catalog_id, principal_type, principal_id,
-    object_type, relation, scope_kind, scope_team_id, created_at, updated_at
+    object_type, relation, scope_kind, scope_team_id, expires_at, created_at, updated_at
 )
 SELECT 'asgn_' || lower(hex(randomblob(16))),
        a.project_id, 'cat_sys_1', 'user', a.principal_id,
-       'team', 'admin', 'team', a.scope_team_id, a.created_at, a.created_at
+       'team', 'admin', 'team', a.scope_team_id, a.expires_at, a.created_at, a.created_at
 FROM authz_assignments a
-JOIN teams t ON t.project_id = a.project_id AND t.id = a.scope_team_id
 WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
-  AND a.object_type = 'project' AND a.relation = 'editor' AND a.scope_kind = 'team'
-  AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL
-  AND t.name LIKE 'Personal %' AND length(t.name) = 73;
+  AND a.object_type = 'project' AND a.relation IN ('editor', 'admin') AND a.scope_kind = 'team'
+  AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
 DELETE FROM authz_assignments
 WHERE catalog_id = 'cat_sys_1' AND principal_type = 'user'
-  AND object_type = 'project' AND relation = 'editor' AND scope_kind = 'team'
-  AND revoked_at IS NULL AND delegation_id IS NULL AND grantor_type IS NULL
-  AND EXISTS (
-      SELECT 1 FROM teams t
-      WHERE t.project_id = authz_assignments.project_id AND t.id = authz_assignments.scope_team_id
-        AND t.name LIKE 'Personal %' AND length(t.name) = 73
-  );
+  AND object_type = 'project' AND relation IN ('editor', 'admin') AND scope_kind = 'team'
+  AND revoked_at IS NULL AND delegation_id IS NULL AND grantor_type IS NULL;
 -- +goose StatementEnd
 
 -- +goose Down

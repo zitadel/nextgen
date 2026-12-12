@@ -1,0 +1,86 @@
+//go:build postgres_integration
+
+package migration
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// 000077 gives teams roles (ADR 099). Whoever membership or a stand-in row
+// made a team's manager before must hold team.admin after it, or a team that
+// holds a project is left without an admin.
+func TestTeamRolesMigration(t *testing.T) {
+	ctx := t.Context()
+	db := roundTripDB(t)
+
+	require.NoError(t, createSchema(ctx, db, migrationSessionLocker{}))
+	p, err := newProvider(db)
+	require.NoError(t, err)
+	_, err = p.UpTo(ctx, 76)
+	require.NoError(t, err)
+
+	exec := func(query string, args ...any) {
+		t.Helper()
+		_, err := db.ExecContext(ctx, query, args...)
+		require.NoError(t, err)
+	}
+	exec(`INSERT INTO zitadel_nextgen.projects (id, name) VALUES ('plat', 'plat'), ('cust', 'cust')`)
+	exec(`INSERT INTO zitadel_nextgen.json_schemas (project_id, url, kind, payload) VALUES ('plat', 'https://example.com/schema.json', 'user-schema', '{}'::json)`)
+	for _, u := range []string{"owner", "colleague", "gone", "solo", "creator", "op"} {
+		exec(`INSERT INTO zitadel_nextgen.users (project_id, id, schema_url) VALUES ('plat', $1, 'https://example.com/schema.json')`, u)
+	}
+	// holding: holds cust; renamed: a personal team its owner renamed;
+	// created: a platform team its creator made.
+	exec(`INSERT INTO zitadel_nextgen.teams (project_id, id, name) VALUES
+		('plat', 'holding', 'Acme'), ('plat', 'renamed', 'My team'), ('plat', 'created', 'Ops')`)
+	exec(`INSERT INTO zitadel_nextgen.team_memberships (project_id, team_id, user_id, status) VALUES
+		('plat', 'holding', 'owner', 'active'), ('plat', 'holding', 'colleague', 'active'),
+		('plat', 'holding', 'gone', 'removed'),
+		('plat', 'renamed', 'solo', 'active'), ('plat', 'created', 'creator', 'active')`)
+	exec(`INSERT INTO zitadel_nextgen.authz_assignments
+		(id, project_id, catalog_id, principal_type, principal_id, object_type, relation, scope_kind, scope_team_id) VALUES
+		('a_hold', 'cust', 'cat_sys_1', 'team', 'holding', 'project', 'team', 'project', NULL),
+		('a_owner', 'plat', 'cat_sys_1', 'user', 'owner', 'project', 'editor', 'team', 'holding'),
+		('a_solo', 'plat', 'cat_sys_1', 'user', 'solo', 'project', 'editor', 'team', 'renamed'),
+		('a_creator', 'plat', 'cat_sys_1', 'user', 'creator', 'project', 'admin', 'team', 'created'),
+		('a_op', 'plat', 'cat_sys_1', 'user', 'op', 'platform', 'operator', 'project', NULL)`)
+
+	_, err = p.UpTo(ctx, 77)
+	require.NoError(t, err)
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT principal_id, object_type, relation, coalesce(scope_team_id, '')
+		FROM zitadel_nextgen.authz_assignments
+		WHERE principal_type = 'user' AND revoked_at IS NULL
+		ORDER BY principal_id, object_type, relation, scope_team_id`)
+	require.NoError(t, err)
+	var got []string
+	for rows.Next() {
+		var principal, objectType, relation, team string
+		require.NoError(t, rows.Scan(&principal, &objectType, &relation, &team))
+		got = append(got, principal+" "+objectType+"."+relation+" "+team)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []string{
+		"colleague team.admin holding",
+		"creator team.admin created",
+		"op platform.admin ",
+		"owner team.admin holding", // once, though membership and the owner row both give it
+		"solo team.admin renamed",
+	}, got, "the removed member gets nothing; the stand-in rows are replaced")
+
+	_, err = p.DownTo(ctx, 76)
+	require.NoError(t, err)
+	var operators int
+	require.NoError(t, db.QueryRowContext(ctx, `
+		SELECT count(*) FROM zitadel_nextgen.authz_assignments
+		WHERE object_type = 'platform' AND relation = 'operator' AND principal_id = 'op'`).Scan(&operators))
+	assert.Equal(t, 1, operators, "down turns platform.admin back into platform.operator")
+	var teamRows int
+	require.NoError(t, db.QueryRowContext(ctx, `
+		SELECT count(*) FROM zitadel_nextgen.authz_assignments WHERE object_type = 'team'`).Scan(&teamRows))
+	assert.Zero(t, teamRows)
+}

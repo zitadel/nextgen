@@ -111,52 +111,48 @@ WHERE catalog_id = 'cat_sys_1' AND object_type = 'platform' AND relation = 'oper
 DELETE FROM zitadel_nextgen.authz_relations
 WHERE catalog_id = 'cat_sys_1' AND object_type = 'platform' AND relation = 'operator';
 
--- Members of a team that holds a project keep what membership gave them, as
--- the team's admins.
+-- Active members of a team that holds a project keep what membership gave
+-- them, as the team's admins. team_memberships, not the membership edges,
+-- so a member deactivated now is an admin again once reactivated.
 INSERT INTO zitadel_nextgen.authz_assignments (
     id, project_id, catalog_id, principal_type, principal_id,
-    object_type, relation, scope_kind, scope_team_id
+    object_type, relation, scope_kind, scope_team_id, created_at, updated_at
 )
 SELECT 'asgn_' || replace(gen_random_uuid()::text, '-', ''),
-       m.project_id, 'cat_sys_1', 'user', m.member_id,
-       'team', 'admin', 'team', m.set_id
-FROM (
-    SELECT DISTINCT e.project_id, e.member_id, e.set_id
-    FROM zitadel_nextgen.authz_membership_edges e
-    WHERE e.set_type = 'team' AND e.member_type = 'user'
-      AND EXISTS (
-          SELECT 1 FROM zitadel_nextgen.authz_assignments ts
-          WHERE ts.catalog_id = 'cat_sys_1'
-            AND ts.object_type = 'project' AND ts.relation = 'team'
-            AND ts.principal_type = 'team' AND ts.principal_id = e.set_id
-            AND ts.revoked_at IS NULL
-      )
-) m
+       m.project_id, 'cat_sys_1', 'user', m.user_id,
+       'team', 'admin', 'team', m.team_id, m.created_at, m.created_at
+FROM zitadel_nextgen.team_memberships m
+WHERE m.status = 'active'
+  AND EXISTS (
+      SELECT 1 FROM zitadel_nextgen.authz_assignments ts
+      WHERE ts.catalog_id = 'cat_sys_1'
+        AND ts.object_type = 'project' AND ts.relation = 'team'
+        AND ts.principal_type = 'team' AND ts.principal_id = m.team_id
+        AND ts.revoked_at IS NULL
+  )
 ON CONFLICT DO NOTHING;
 
--- A personal team's owner row becomes team admin.
+-- The team-scoped rows that stood in for team.admin become it: a personal
+-- team's owner row (editor, whatever the team is now called) and a platform
+-- team creator's row (admin). Only those two writers made team-scoped user
+-- rows without a grantor.
 INSERT INTO zitadel_nextgen.authz_assignments (
     id, project_id, catalog_id, principal_type, principal_id,
-    object_type, relation, scope_kind, scope_team_id
+    object_type, relation, scope_kind, scope_team_id, expires_at, created_at, updated_at
 )
 SELECT 'asgn_' || replace(gen_random_uuid()::text, '-', ''),
        a.project_id, 'cat_sys_1', 'user', a.principal_id,
-       'team', 'admin', 'team', a.scope_team_id
+       'team', 'admin', 'team', a.scope_team_id, a.expires_at, a.created_at, a.created_at
 FROM zitadel_nextgen.authz_assignments a
-JOIN zitadel_nextgen.teams t ON t.project_id = a.project_id AND t.id = a.scope_team_id
 WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
-  AND a.object_type = 'project' AND a.relation = 'editor' AND a.scope_kind = 'team'
+  AND a.object_type = 'project' AND a.relation IN ('editor', 'admin') AND a.scope_kind = 'team'
   AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL
-  AND t.name LIKE 'Personal %' AND length(t.name) = 73
 ON CONFLICT DO NOTHING;
 
 DELETE FROM zitadel_nextgen.authz_assignments a
-USING zitadel_nextgen.teams t
-WHERE t.project_id = a.project_id AND t.id = a.scope_team_id
-  AND a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
-  AND a.object_type = 'project' AND a.relation = 'editor' AND a.scope_kind = 'team'
-  AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL
-  AND t.name LIKE 'Personal %' AND length(t.name) = 73;
+WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
+  AND a.object_type = 'project' AND a.relation IN ('editor', 'admin') AND a.scope_kind = 'team'
+  AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL;
 
 -- +goose Down
 -- Team role rows go (membership gives admin again through the old edge), and

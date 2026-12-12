@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -95,6 +96,7 @@ type claimStatements interface {
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
 	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
 	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
 	CreateAuthzAssignment(ctx context.Context, assignment *domain.AuthzAssignment) error
 	InsertEvent(ctx context.Context, event *domain.Event) error
 }
@@ -141,6 +143,28 @@ func personalTeamRefusal(ctx context.Context, stmts interface {
 		return domain.ErrClaimNoPersonalTeam()
 	}
 	return domain.ErrPersonalTeamNotActive(membership.Status.String())
+}
+
+// requirePersonalTeamAdmin refuses attaching a project to the team
+// GetPersonalTeamForUser resolved unless userID is its admin (ADR 099 §2).
+// The earliest team is the one sign-up made them admin of, but a user added
+// to a team before their first sign-in has that team as their earliest and
+// may hold no role on it: the project would then be its admins', not theirs.
+func requirePersonalTeamAdmin(ctx context.Context, stmts interface {
+	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
+}, platformProjectID, teamID, userID string) error {
+	held, err := stmts.ListAuthzAssignments(ctx, platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	if slices.ContainsFunc(held, func(a *domain.AuthzAssignment) bool {
+		return a.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
+	}) {
+		return nil
+	}
+	return domain.ErrClaimNoPersonalTeam().WithMessage(
+		"The user is not the admin of their first team in the platform project, which would hold the project. Ask one of its admins to make them an admin of it.")
 }
 
 // NewClaimService builds the claim service. platformProjectID is the project
@@ -317,6 +341,9 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 				return s.noPersonalTeamErr(ctx, stmts, userID)
 			}
+			return err
+		}
+		if err := requirePersonalTeamAdmin(ctx, stmts, s.platformProjectID, team.ID, userID); err != nil {
 			return err
 		}
 		// Single-use guard: the pending→completed UPDATE serializes concurrent

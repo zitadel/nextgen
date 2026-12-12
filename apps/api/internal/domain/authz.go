@@ -450,6 +450,14 @@ func NewClaimTeamAssignment(projectID, teamID string) *AuthzAssignment {
 	return a
 }
 
+// HoldsTeamRole reports whether a is an unrevoked, unexpired system-catalog
+// role on the team teamID (ADR 099 §1), at now.
+func (a *AuthzAssignment) HoldsTeamRole(teamID, role string, now time.Time) bool {
+	return a.CatalogID == SystemCatalogID && a.ObjectType == AuthzObjectTypeTeam && a.Relation == role &&
+		a.ScopeKind == AuthzScopeKindTeam && a.ScopeTeamID != nil && *a.ScopeTeamID == teamID &&
+		a.RevokedAt == nil && (a.ExpiresAt == nil || a.ExpiresAt.After(now))
+}
+
 // NewTeamRoleAssignment gives userID role (one of ProjectRoles) on the team
 // teamID of projectID (ADR 099 §1): admin manages the team and holds admin on
 // every project the team holds, editor and viewer the same one step down.

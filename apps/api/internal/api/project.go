@@ -7,6 +7,7 @@ import (
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/authz/resolver"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -155,7 +156,7 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 		return nil, err
 	}
 	scope, _ := GetScopeContext(ctx)
-	operator, err := h.platformOperator(ctx, scope)
+	operator, err := h.platformReader(ctx, resolver.New(), scope)
 	if err != nil {
 		return nil, err
 	}

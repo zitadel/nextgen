@@ -747,9 +747,10 @@ func markPlatformOperator(ctx context.Context, scope ScopeContext) {
 	})
 }
 
-// platformOperator reports whether the credential is a platform operator, who
-// can read every project (ADR 075 §3): the question listMyProjects asks without
-// a target project.
+// platformOperator reports whether the credential is a platform admin (ADR
+// 099 §1; the operator of ADR 075 §3), who administers every project. The
+// writes ADR 099 §1 keeps admin-only ask this, so a platform editor or viewer
+// is no operator.
 func (h *Handler) platformOperator(ctx context.Context, scope ScopeContext) (bool, error) {
 	return h.platformOperatorWith(ctx, resolver.New(), scope)
 }
@@ -757,13 +758,26 @@ func (h *Handler) platformOperator(ctx context.Context, scope ScopeContext) (boo
 // platformOperatorWith is platformOperator asking through r, so a caller that
 // checks projects next reads the active catalog once.
 func (h *Handler) platformOperatorWith(ctx context.Context, r *resolver.Resolver, scope ScopeContext) (bool, error) {
+	return h.platformRole(ctx, r, scope, domain.ProjectRoleAdmin)
+}
+
+// platformReader reports whether the credential reads every project through
+// a platform role (platform viewer or more, ADR 099 §1): the question
+// listMyProjects, search and the events read ask without a target project.
+func (h *Handler) platformReader(ctx context.Context, r *resolver.Resolver, scope ScopeContext) (bool, error) {
+	return h.platformRole(ctx, r, scope, domain.ProjectRoleViewer)
+}
+
+// platformRole reports whether the credential holds relation on every project
+// through the platform.
+func (h *Handler) platformRole(ctx context.Context, r *resolver.Resolver, scope ScopeContext, relation string) (bool, error) {
 	req := resolver.Request{
 		PrincipalType:     scope.PrincipalType,
 		PrincipalID:       scope.PrincipalID,
 		HomeProjectID:     scope.ProjectID,
 		PlatformProjectID: scope.PlatformProjectID,
 		ObjectType:        "project",
-		Relation:          projectRelation(opRead),
+		Relation:          relation,
 	}
 	// Before the statements are needed: most sessions cannot be operators.
 	if !req.PlatformOperatorEligible() {

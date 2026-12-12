@@ -152,6 +152,8 @@ func TestClaimHappyPath(t *testing.T) {
 		InitialMembershipTeamID: &team.ID,
 		Attributes:              domain.CreateAttributes{*emailAttr},
 	}))
+	// Sign-up makes them their personal team's admin (ADR 099 §2).
+	harness.SeedTeamRole(t, platform.ID, team.ID, userID, domain.ProjectRoleAdmin)
 	encodedHash, err := harness.EnsureHasher(t).Hash(t.Context(), userPass)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{

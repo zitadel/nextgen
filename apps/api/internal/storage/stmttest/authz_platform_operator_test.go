@@ -158,6 +158,19 @@ func TestAuthzPlatformOperator(t *testing.T) {
 			assert.False(t, ask(operator, "team", "member"), "only project relations borrow from the platform")
 		})
 
+		// ADR 099 §1: a platform viewer views every project and administers
+		// none, so the admin question, which the operator-only gates ask, is
+		// not theirs.
+		t.Run("a platform viewer views every project and is no admin", func(t *testing.T) {
+			viewer := newUser("platform-viewer")
+			row := domain.NewPlatformOperatorAssignment(platform, viewer)
+			row.Relation = domain.ProjectRoleViewer
+			require.NoError(t, d.stmts.CreateAuthzAssignment(ctx, row))
+			assert.True(t, ask(viewer, "project", "viewer"))
+			assert.False(t, ask(viewer, "project", "editor"))
+			assert.False(t, ask(viewer, "project", "admin"))
+		})
+
 		t.Run("nobody else, and no lapsed grant", func(t *testing.T) {
 			assert.False(t, ask(bystander, "project", "viewer"))
 			assert.False(t, ask(expired, "project", "viewer"))

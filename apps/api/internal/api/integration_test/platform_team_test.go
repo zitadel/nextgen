@@ -87,6 +87,31 @@ func TestPlatformTeamsOfTheirAdmins(t *testing.T) {
 		require.Equal(t, http.StatusOK, status, body)
 	})
 
+	t.Run("the creator finds it in the team list, and only theirs", func(t *testing.T) {
+		status, body := consoleCall(t, creator, http.MethodPost, "/platform/teams/query", `{}`)
+		require.Equal(t, http.StatusOK, status, body)
+		assert.Contains(t, body, teamID, "a team's own roles open it in the list as by id (ADR 099 §1)")
+		outsiderTeam, err := harness.EnsureServiceDB(t).Statements().GetEarliestTeamMembership(t.Context(), platform.ID, outsiderID)
+		require.NoError(t, err)
+		assert.NotContains(t, body, outsiderTeam.TeamID)
+	})
+
+	t.Run("a team editor changes no member", func(t *testing.T) {
+		editorID := platformMember(t, platform.ID)
+		status, body := consoleCall(t, creator, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+editorID+`"}`)
+		require.Equal(t, http.StatusCreated, status, body)
+		harness.SeedTeamRole(t, platform.ID, teamID, editorID, domain.ProjectRoleEditor)
+		editor := platformSessionCookie(t, editorID)
+
+		status, body = consoleCall(t, editor, http.MethodPost, teamPath+"/memberships", `{"user_id":"`+platformMember(t, platform.ID)+`"}`)
+		assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
+		status, body = consoleCall(t, editor, http.MethodDelete, teamPath+"/memberships/"+creatorID, "")
+		assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
+
+		status, body = consoleCall(t, creator, http.MethodDelete, teamPath+"/memberships/"+editorID, "")
+		require.Equal(t, http.StatusNoContent, status, body)
+	})
+
 	t.Run("a personal team's name is the server's", func(t *testing.T) {
 		reserved := domain.PersonalTeamNamePrefix + strings.Repeat("ab", 32)
 		status, body := consoleCall(t, creator, http.MethodPatch, teamPath, `{"name":"`+reserved+`"}`)

@@ -3,6 +3,8 @@
 package stmttest
 
 import (
+	"time"
+
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -166,6 +168,16 @@ func TestAuthzMembershipEdgeStatements_HasActiveTeamAdmin(t *testing.T) {
 		viewer := domain.NewTeamRoleAssignment(projectID, teamID, member.ID, domain.ProjectRoleViewer)
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), viewer))
 		assert.False(t, has(teamID), "a team viewer is no admin")
+
+		// The other team's admin row is that user's; an expired role on this
+		// team counts for nothing.
+		lapsedUser := newTestUser(t, projectID, schemaURL, "usr-lapsed-"+uniqueSuffix(t), "lapsed-"+uniqueSuffix(t)+"@example.com", "Lapsed")
+		require.NoError(t, d.stmts.CreateUser(t.Context(), lapsedUser))
+		lapsed := domain.NewTeamAdminAssignment(projectID, teamID, lapsedUser.ID)
+		past := time.Now().Add(-time.Hour)
+		lapsed.ExpiresAt = &past
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), lapsed))
+		assert.False(t, has(teamID), "an expired team admin role")
 
 		admin := domain.NewTeamAdminAssignment(projectID, teamID, member.ID)
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), admin))

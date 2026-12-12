@@ -127,7 +127,9 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 		HomeProjectID:     targetProjectID,
 		PlatformProjectID: h.platformProjectID,
 		ObjectType:        "project",
-		Relation:          domain.ProjectRoleViewer,
+		// Any platform role is more than a caller who is no platform admin
+		// holds: they would have to cover every project.
+		Relation: domain.ProjectRoleViewer,
 	}
 	targetOperator, err := r.PlatformOperator(ctx, stmts, target)
 	if err != nil {
@@ -505,15 +507,9 @@ func teamAdmin(ctx context.Context, stmts service.AllStatements, scope ScopeCont
 		return false, domain.ErrInternal(err).WithMessage("failed to read the caller's team roles")
 	}
 	now := time.Now()
-	for _, a := range assignments {
-		if a.CatalogID == domain.SystemCatalogID && a.ObjectType == domain.AuthzObjectTypeTeam &&
-			a.Relation == domain.ProjectRoleAdmin && a.ScopeKind == domain.AuthzScopeKindTeam &&
-			a.ScopeTeamID != nil && *a.ScopeTeamID == teamID &&
-			(a.ExpiresAt == nil || a.ExpiresAt.After(now)) {
-			return true, nil
-		}
-	}
-	return false, nil
+	return slices.ContainsFunc(assignments, func(a *domain.AuthzAssignment) bool {
+		return a.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
+	}), nil
 }
 
 // operatorNamed reports whether the deployment's configuration names a

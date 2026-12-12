@@ -280,7 +280,7 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 	// One resolver for the operator question and the projects' check, which
 	// share the active catalog it reads.
 	r := resolver.New()
-	operator, err := h.platformOperatorWith(ctx, r, scope)
+	operator, err := h.platformReader(ctx, r, scope)
 	if err != nil {
 		return nil, false, err
 	}

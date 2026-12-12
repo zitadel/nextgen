@@ -126,6 +126,31 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		assert.Equal(t, "claim.no_personal_team", errorCode([]byte(answer)))
 	})
 
+	// ADR 099 §2: a person whose first team is one they were only added to
+	// holds no role on it, so a project attached there would not be theirs.
+	t.Run("a person who is no admin of their first team is refused", func(t *testing.T) {
+		t.Parallel()
+		platform := harness.EnsurePlatformProject(t)
+		team := createLastOwnerTeam(t, platform.ID, platformMember(t, platform.ID))
+		cleanupPlatformTeam(t, platform.ID, team.ID)
+		userID := "user_" + helpers.RandString(8)
+		email, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:               platform.ID,
+			SchemaURL:               apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+			ID:                      userID,
+			InitialMembershipTeamID: &team.ID,
+			Attributes:              domain.CreateAttributes{*email},
+		}))
+		cleanupPlatformUserAndTeam(t, userID)
+		token := harness.AccessToken(t, harness.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "project.write")
+
+		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
+		require.Equal(t, http.StatusForbidden, status, answer)
+		assert.Equal(t, "claim.no_personal_team", errorCode([]byte(answer)))
+	})
+
 	t.Run("no credential: unowned until claimed", func(t *testing.T) {
 		t.Parallel()
 		status, answer := anonymousCreateProject(t, "", body())

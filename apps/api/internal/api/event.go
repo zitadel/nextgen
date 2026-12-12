@@ -224,7 +224,7 @@ func dropKeys(metadata map[string]json.RawMessage, name string, keys ...string) 
 // events, as the operator path's Check marks it (ADR 075 §5).
 func (h *Handler) eventsPlatformOperator(ctx context.Context) (bool, error) {
 	scope, _ := GetScopeContext(ctx)
-	operator, err := h.platformOperator(ctx, scope)
+	operator, err := h.platformReader(ctx, resolver.New(), scope)
 	if operator {
 		markPlatformOperator(ctx, scope)
 	}

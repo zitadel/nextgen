@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"slices"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/authz/compiler"
@@ -90,7 +91,10 @@ func (g *Graph) OracleList(projectID, principalHomeProjectID string, principalTy
 		}
 		if !projectWide &&
 			!(r.TeamID != nil && g.closureAllowsScoped(projectID, home, principalType, principalID, objectType, relation, domain.AuthzScopeKindTeam, *r.TeamID, now)) &&
-			!g.closureAllowsScoped(projectID, home, principalType, principalID, objectType, relation, domain.AuthzScopeKindResource, r.ResourceID, now) {
+			!g.closureAllowsScoped(projectID, home, principalType, principalID, objectType, relation, domain.AuthzScopeKindResource, r.ResourceID, now) &&
+			!(r.ResourceKind == domain.ResourceKindTeam && principalType == domain.AuthzPrincipalTypeUser && objectType == "project" &&
+				slices.Contains(domain.ProjectRoles, relation) &&
+				g.teamRoleAllows(home, r.ResourceID, principalID, domain.AuthzObjectTypeTeam, relation, now)) {
 			continue
 		}
 		if _, ok := seen[r.ResourceID]; ok {

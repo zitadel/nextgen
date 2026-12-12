@@ -1,6 +1,8 @@
 package authz
 
 import (
+	"slices"
+
 	"github.com/zitadel/nextgen/internal/domain"
 )
 
@@ -273,6 +275,18 @@ func writeCorrelatedVisibilityArms(w ArgWriter, env Env, params domain.AuthzChec
     )
     OR `)
 	writeScopedClosureExists(w, env, params, "resource", "r.resource_id")
+	// A team's own roles open the team (ADR 099 §1), as the by-id team gate's
+	// second Check does. Team relations carry the project roles' names.
+	if params.PrincipalType == domain.AuthzPrincipalTypeUser && params.ObjectType == "project" &&
+		slices.Contains(domain.ProjectRoles, params.Relation) {
+		w.WriteString(`
+    OR (
+        r.resource_kind = 'team'
+        AND `)
+		writeTeamRoleExists(w, env, params.CatalogID, params.HomeProjectID(), "r.resource_id", params.PrincipalID, "'team'", "'"+params.Relation+"'")
+		w.WriteString(`
+    )`)
+	}
 }
 
 // writeCheckedObjectInConstraintTeam is the per-object sk_team_ compensating
