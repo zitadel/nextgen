@@ -153,13 +153,20 @@ export abstract class ZitadelMyBase extends ZitadelSurface {
    * The text of a locale key in the language of the element.
    *
    * @param key - The key, such as `account.title`.
+   * @param values - The values of the `{name}` placeholders of the text.
    * @returns The text, or the key itself when no dictionary has it.
    */
-  protected text(key: string): string {
+  protected text(key: string, values?: Readonly<Record<string, string>>): string {
     const texts =
       this.dictionary.value?.texts ??
       Translations.english(this.resolveLanguage(), this.locales).texts;
-    return texts[key] ?? key;
+    const template = texts[key] ?? key;
+    if (values === undefined) {
+      return template;
+    }
+    return template.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
+      return values[name] ?? placeholder;
+    });
   }
 
   /**

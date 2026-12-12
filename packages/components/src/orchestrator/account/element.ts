@@ -229,7 +229,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       `;
     }
     if (section.isEmpty?.(current.data)) {
-      return html`<p part="state" class="state">${section.emptyMessage ?? this.text("account.section.empty")}</p>`;
+      return html`<p part="state" class="state">${this.text(section.emptyMessage ?? "account.section.empty")}</p>`;
     }
     return section.render(current.data, this.contextFor(section));
   }
@@ -257,6 +257,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       busy: this.stateOf(section).busy,
       confirming: this.stateOf(section).confirming,
       confirm: (key) => this.patchState(section, { confirming: key }),
+      text: (key, values) => this.text(key, values),
       read: (request) => this.read(request),
       write: (request, options) => this.write(section, request, options),
       reload: () => this.load(section),

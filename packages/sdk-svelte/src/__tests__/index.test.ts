@@ -23,6 +23,7 @@ import { describe, expect, expectTypeOf } from "vitest";
 import { businessLocales, configureZitadel } from "../lib/index";
 import type {
   ZitadelMyProfileProps,
+  ZitadelMyDetailsProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
@@ -31,6 +32,7 @@ import ZitadelLogin from "../lib/ZitadelLogin.svelte";
 import ZitadelLogout from "../lib/ZitadelLogout.svelte";
 import ZitadelSession from "../lib/ZitadelSession.svelte";
 import ZitadelMyProfile from "../lib/ZitadelMyProfile.svelte";
+import ZitadelMyDetails from "../lib/ZitadelMyDetails.svelte";
 
 import {
   type Attributes,
@@ -100,6 +102,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyDetailsProps is accepted by ZitadelMyDetails", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyDetails>;
+
+    expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -554,6 +563,7 @@ type WidgetProps = {
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
   myProfile: ZitadelMyProfileProps;
+  myDetails: ZitadelMyDetailsProps;
 };
 
 const staleOnRemoval: readonly string[] = ["title"];
@@ -575,6 +585,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     logout: () => render(ZitadelLogout, { props }),
     session: () => render(ZitadelSession, { props }),
     myProfile: () => render(ZitadelMyProfile, { props }),
+    myDetails: () => render(ZitadelMyDetails, { props }),
   }[widget]();
   return {
     container,

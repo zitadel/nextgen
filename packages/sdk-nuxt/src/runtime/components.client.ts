@@ -7,7 +7,7 @@ import { businessLocales } from "@zitadel/components";
  * The client-only Nuxt plugin that loads the widget elements and provides the copy overlay.
  *
  * Importing `@zitadel/components` registers `<zitadel-login>`, `<zitadel-logout>`,
- * `<zitadel-session>` and `<zitadel-my-profile>` as custom elements, so an app does not depend on that package itself. It runs
+ * `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-details>` as custom elements, so an app does not depend on that package itself. It runs
  * in the browser only, because registering custom elements during server rendering would fail: the
  * server renders the unupgraded tags and the browser upgrades them after hydration. The plugin
  * provides the overlay as `$zitadelBusinessLocales`.

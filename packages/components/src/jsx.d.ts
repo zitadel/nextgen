@@ -18,6 +18,7 @@ import type React from "react";
 import type {
   ZitadelLogin,
   ZitadelLogout,
+  ZitadelMyDetails,
   ZitadelMyProfile,
   ZitadelSession,
 } from "@zitadel/components";
@@ -75,6 +76,21 @@ declare module "react" {
           "suppress-header"?: boolean;
           lang?: ZitadelMyProfile["lang"];
           locales?: ZitadelMyProfile["locales"];
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-details": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyDetails> & {
+          embedded?: ZitadelMyDetails["embedded"];
+          project?: ZitadelMyDetails["project"];
+          variant?: ZitadelMyDetails["variant"];
+          theme?: ZitadelMyDetails["theme"];
+          suppressHeader?: ZitadelMyDetails["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyDetails["lang"];
+          locales?: ZitadelMyDetails["locales"];
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;

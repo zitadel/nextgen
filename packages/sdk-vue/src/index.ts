@@ -4,6 +4,7 @@
  */
 import "@zitadel/components";
 
+export { default as ZitadelMyDetails } from "./components/ZitadelMyDetails.js";
 export { default as ZitadelMyProfile } from "./components/ZitadelMyProfile.js";
 export { default as ZitadelLogin } from "./components/ZitadelLogin.js";
 export { default as ZitadelLogout } from "./components/ZitadelLogout.js";
@@ -50,6 +51,7 @@ export type {
   ZitadelFlowInputDetail,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
+  ZitadelMyDetailsProps,
   ZitadelMyProfileProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,

@@ -1,6 +1,7 @@
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
+  ZitadelMyDetails as ZitadelMyDetailsElement,
   ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
@@ -267,7 +268,7 @@ type MyWidgetEntry = {
   /**
    * The custom element the wrapper renders.
    */
-  readonly tag: typeof widgetTags.myProfile;
+  readonly tag: typeof widgetTags.myProfile | typeof widgetTags.myDetails;
   /**
    * The string props that are both server-rendered attributes and element properties.
    */
@@ -283,13 +284,21 @@ const MY_PROFILE: MyWidgetEntry = {
 };
 
 /**
+ * The entry of the details element.
+ */
+const MY_DETAILS: MyWidgetEntry = {
+  tag: widgetTags.myDetails,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
  * Builds the server-renderable attributes of a `<zitadel-my-*>` widget.
  *
  * @param entry - The entry of the element.
  * @param props - The widget props.
  * @returns The attributes, with unset values omitted.
  */
-function myAttrs(entry: MyWidgetEntry, props: ZitadelMyProfileProps): Attrs {
+function myAttrs(entry: MyWidgetEntry, props: ZitadelMyConfig): Attrs {
   return {
     ...projectAttrs(props),
     ...Object.fromEntries(entry.attributes.map((name) => [name, props[name]])),
@@ -379,9 +388,9 @@ function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps
  * @param props - The props to apply.
  */
 function bindMyConfig(
-  el: ZitadelMyProfileElement,
+  el: ZitadelMyProfileElement | ZitadelMyDetailsElement,
   entry: MyWidgetEntry,
-  props: ZitadelMyProfileProps,
+  props: ZitadelMyConfig,
 ): void {
   setProp(el, "project", props.project);
   setProp(el, "projectId", props.project?.projectId ?? props.projectId);
@@ -733,6 +742,33 @@ export type ZitadelMyProfileProps = ZitadelMyConfig &
   };
 
 /**
+ * The props of {@link ZitadelMyDetails}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyDetailsProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMyDetailsProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-details>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMyDetailsElement | undefined>;
+  };
+
+/**
  * Sets up the state every `<zitadel-my-*>` wrapper shares. Call it only from a component body.
  *
  * The element itself and its listeners stay in each component's JSX, because Qwik compiles the
@@ -743,13 +779,16 @@ export type ZitadelMyProfileProps = ZitadelMyConfig &
  * @returns The standard attributes, the server-rendered attributes and the `ref` callback.
  * @example
  * ```ts
- * const { attributes, config, ref } = useMyWidget(MY_PROFILE, props);
+ * const { attributes, config, ref } = useMyWidget<ZitadelMyProfileElement, ZitadelMyProfileProps>(MY_PROFILE, props);
  * ```
  */
-function useMyWidget(entry: MyWidgetEntry, props: ZitadelMyProfileProps) {
+function useMyWidget<
+  E extends ZitadelMyProfileElement | ZitadelMyDetailsElement,
+  P extends ZitadelMyConfig & ZitadelWidgetAttributes & { readonly ref?: Signal<E | undefined> },
+>(entry: MyWidgetEntry, props: P) {
   // The standard HTML attributes are the only extra props the element takes.
   const attributes = standardAttributes(props);
-  const host = useSignal<ZitadelMyProfileElement>();
+  const host = useSignal<E>();
   // biome-ignore lint/correctness/noQwikUseVisibleTask: wrapping a web component needs an imperative mount task to set DOM properties and wire native listeners Qwik's declarative APIs cannot express.
   useVisibleTask$(
     ({ track }) => {
@@ -765,7 +804,7 @@ function useMyWidget(entry: MyWidgetEntry, props: ZitadelMyProfileProps) {
   return {
     attributes,
     config: myAttrs(entry, props),
-    ref: (el: ZitadelMyProfileElement) => {
+    ref: (el: E) => {
       host.value = el;
       if (props.ref) {
         props.ref.value = el;
@@ -795,9 +834,48 @@ function useMyWidget(entry: MyWidgetEntry, props: ZitadelMyProfileProps) {
  * @see {@link ZitadelMyProfileProps}
  */
 export const ZitadelMyProfile = component$<ZitadelMyProfileProps>((props) => {
-  const { attributes, config, ref } = useMyWidget(MY_PROFILE, props);
+  const { attributes, config, ref } = useMyWidget<ZitadelMyProfileElement, ZitadelMyProfileProps>(
+    MY_PROFILE,
+    props,
+  );
   return (
     <zitadel-my-profile
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    />
+  );
+});
+
+/**
+ * Renders the signed-in user's own details as the `<zitadel-my-details>` element.
+ *
+ * The element shows a form with the user's attributes, as far as the user schema lets them be edited.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyDetails } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMyDetails project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMyDetailsProps}
+ */
+export const ZitadelMyDetails = component$<ZitadelMyDetailsProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMyDetailsElement, ZitadelMyDetailsProps>(
+    MY_DETAILS,
+    props,
+  );
+  return (
+    <zitadel-my-details
       {...attributes}
       onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
       onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}

@@ -362,6 +362,17 @@ export const en: Record<string, string> = {
   "account.section.retry": "Try again",
   "account.section.empty": "Nothing here yet.",
   "account.write.error": "Could not save your changes. Please try again.",
+  "account.details.title": "Profile",
+  "account.details.empty": "Your profile has no fields.",
+  "account.details.save": "Save changes",
+  "account.details.saved": "Your profile was saved.",
+  "account.details.conflict": "Your profile changed while it was being saved. Please try again.",
+  "account.details.taken": "Already in use: {fields}.",
+  "account.details.invalid": "Check these fields: {fields}.",
+  "account.details.field_taken": "This value is already in use.",
+  "account.details.field_invalid": "This value is not valid.",
+  "account.details.yes": "Yes",
+  "account.details.no": "No",
 };
 
 export type Locale = Record<string, string>;

@@ -9,7 +9,7 @@ import { brandingPresets } from "./branding-presets.js";
 const STORY_IDENTIFIER = "qwertz@acme.com";
 
 /**
- * `<zitadel-my-profile>` is the signed-in user's "my profile" page. It fetches the
+ * `<zitadel-my-profile>` is the signed-in user's "my profile" page, and `<zitadel-my-details>` is its details tab. It fetches the
  * identity from `GET /sessions/me`; here the api-mock seeds that session. The
  * story reads from the mock, so it is excluded from the Storybook test run
  * (`no-test`).
@@ -91,3 +91,9 @@ type Story = StoryObj;
 
 /** The page with a signed-in user. */
 export const SignedIn: Story = {};
+
+/** The details element on its own, with the user's own attributes. */
+export const Details: Story = {
+  render: ({ variant, theme, lang }) =>
+    html`<zitadel-my-details variant=${variant} theme=${theme} lang=${lang}></zitadel-my-details>`,
+};

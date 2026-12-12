@@ -15,6 +15,7 @@ type Widgets<Login, Other = Accepts> = {
   logout: Other;
   session: Other;
   myProfile: Other;
+  myDetails: Other;
 };
 
 /** Props that accept both attributes and take nothing unforwarded. */

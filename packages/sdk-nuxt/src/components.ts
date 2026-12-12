@@ -1,8 +1,8 @@
 /**
  * The Vue widget components of `@zitadel/sdk-nuxt`, for pages, layouts and components.
  *
- * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession} and {@link ZitadelMyProfile} wrap the
- * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>` and `<zitadel-my-profile>`
+ * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and {@link ZitadelMyDetails} wrap the
+ * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-details>`
  * custom elements. They come from
  * `@zitadel/sdk-vue`, which this entry re-exports by name. The re-export exists so that an app
  * imports everything Zitadel adds to Nuxt from one package: the server middleware from
@@ -33,6 +33,7 @@
 export {
   businessLocales,
   configureZitadel,
+  ZitadelMyDetails,
   ZitadelMyProfile,
   ZitadelLogin,
   ZitadelLogout,
@@ -47,6 +48,7 @@ export type {
   ZitadelFlowInputDetail,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
+  ZitadelMyDetailsProps,
   ZitadelMyProfileProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,

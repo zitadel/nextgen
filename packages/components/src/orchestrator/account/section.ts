@@ -25,7 +25,8 @@ export interface AccountSection<Data = unknown> {
    */
   readonly title: string;
   /**
-   * The text shown when {@link AccountSection.isEmpty} answers `true`.
+   * The locale key of the text shown when {@link AccountSection.isEmpty} answers `true`, such as
+   * `account.details.empty`. Leave it out to show the generic empty text.
    */
   readonly emptyMessage?: string;
   /**
@@ -130,6 +131,15 @@ export interface AccountSectionContext {
    * @param key - Names the action within the section; an empty string withdraws the question.
    */
   confirm(key: string): void;
+  /**
+   * The text of a locale key in the language of the element, with its `{name}` placeholders
+   * filled from `values`. A key with no text shows the key.
+   *
+   * @param key - The key, such as `account.details.saved`.
+   * @param values - The values of the placeholders.
+   * @returns The text.
+   */
+  text(key: string, values?: Readonly<Record<string, string>>): string;
   /**
    * Sends a read with the session cookie. An answer that nobody is signed in any more switches the
    * element to its signed-out state.

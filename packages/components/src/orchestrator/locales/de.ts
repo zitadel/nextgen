@@ -337,4 +337,16 @@ export const de: Locale = {
   "account.section.empty": "Hier gibt es noch nichts.",
   "account.write.error":
     "Deine Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut.",
+  "account.details.title": "Profil",
+  "account.details.empty": "Dein Profil hat keine Felder.",
+  "account.details.save": "Änderungen speichern",
+  "account.details.saved": "Dein Profil wurde gespeichert.",
+  "account.details.conflict":
+    "Dein Profil wurde während des Speicherns geändert. Bitte versuche es erneut.",
+  "account.details.taken": "Bereits verwendet: {fields}.",
+  "account.details.invalid": "Prüfe diese Felder: {fields}.",
+  "account.details.field_taken": "Dieser Wert wird bereits verwendet.",
+  "account.details.field_invalid": "Dieser Wert ist ungültig.",
+  "account.details.yes": "Ja",
+  "account.details.no": "Nein",
 };

@@ -1,9 +1,12 @@
 import type { TemplateResult } from "lit";
+import { html } from "lit";
 
 import type { ZitadelProject } from "@zitadel/api/config";
 
 import type { ThemeMode } from "../theme-controller.js";
 import type { AppLocales } from "../locales/translations.js";
+
+import "../zitadel-my-details.js";
 
 /**
  * The properties `<zitadel-my-profile>` hands to the element of its active tab. They are the same
@@ -71,4 +74,20 @@ export interface MyTab {
  * tab here, in the order the page should show it. With none, the page shows who is signed in and
  * nothing else.
  */
-export const MY_TABS: readonly MyTab[] = [];
+export const MY_TABS: readonly MyTab[] = [
+  {
+    id: "details",
+    titleKey: "account.details.title",
+    render: (props) => html`<zitadel-my-details
+      embedded
+      .project=${props.project}
+      project-id=${props.projectId}
+      proxy-path=${props.proxyPath}
+      url=${props.url}
+      publishable-key=${props.publishableKey}
+      theme=${props.theme}
+      lang=${props.lang}
+      .locales=${props.locales}
+    ></zitadel-my-details>`,
+  },
+];

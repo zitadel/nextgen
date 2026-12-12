@@ -4,8 +4,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { expect, test, vi } from "vitest";
 
-import "../zitadel-account.js";
-import type { ZitadelAccount } from "../zitadel-account.js";
+import "../zitadel-my-details.js";
 
 const API_BASE = "https://account.test.invalid";
 
@@ -26,12 +25,12 @@ function signedInApi() {
 }
 
 /**
- * What a test of one `<zitadel-account>` section is given: the mock API, to add the section's own
- * endpoints to, and a way to mount the element on that section.
+ * What a test of one `<zitadel-my-*>` element is given: the mock API, to add the element's own
+ * endpoints to, and a way to mount the element.
  */
 export const accountTest = test.extend<{
   api: ReturnType<typeof signedInApi>;
-  mount: (section: string) => ZitadelAccount;
+  mount: (tag: keyof HTMLElementTagNameMap) => HTMLElement;
 }>({
   // biome-ignore lint/correctness/noEmptyPattern: Vitest reads a fixture's dependencies from this.
   api: async ({}, use) => {
@@ -55,9 +54,9 @@ export const accountTest = test.extend<{
   mount: async ({}, use) => {
     const host = document.createElement("div");
     document.body.appendChild(host);
-    await use((section) => {
-      host.innerHTML = `<zitadel-account section="${section}"></zitadel-account>`;
-      return host.firstElementChild as ZitadelAccount;
+    await use((tag) => {
+      host.innerHTML = `<${tag}></${tag}>`;
+      return host.firstElementChild as HTMLElement;
     });
     host.remove();
   },

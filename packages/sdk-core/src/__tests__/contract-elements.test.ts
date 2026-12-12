@@ -1,4 +1,10 @@
-import { ZitadelLogin, ZitadelLogout, ZitadelMyProfile, ZitadelSession } from "@zitadel/components";
+import {
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelMyDetails,
+  ZitadelMyProfile,
+  ZitadelSession,
+} from "@zitadel/components";
 import { DISPATCHED_EVENTS } from "@zitadel/components/events";
 import { describe, expect, it } from "vitest";
 
@@ -70,6 +76,7 @@ describe("widget tags ↔ @zitadel/components", () => {
     ["logout", ZitadelLogout],
     ["session", ZitadelSession],
     ["myProfile", ZitadelMyProfile],
+    ["myDetails", ZitadelMyDetails],
   ] as const)("registers the %s element under its tag", (widget, element) => {
     expect(customElements.get(widgetTags[widget])).toBe(element);
   });
@@ -164,6 +171,7 @@ const MY_ELEMENT_ONLY: Record<string, string> = { url: URL_REASON, ...HANDLE_REA
 type Declaration = { state?: boolean };
 type ElementCtor = (
   | typeof ZitadelMyProfile
+  | typeof ZitadelMyDetails
   | typeof ZitadelLogin
   | typeof ZitadelSession
   | typeof ZitadelLogout
@@ -189,6 +197,7 @@ describe("config types ↔ element properties", () => {
     [widgetTags.session, ZitadelSession, SESSION_CONFIG_KEYS, SESSION_ELEMENT_ONLY],
     [widgetTags.logout, ZitadelLogout, LOGOUT_CONFIG_KEYS, LOGOUT_ELEMENT_ONLY],
     [widgetTags.myProfile, ZitadelMyProfile, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
+    [widgetTags.myDetails, ZitadelMyDetails, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
   ] as const)("<%s>", (tag, ctor, configKeys, elementOnly) => {
     const properties = publicProperties(ctor as ElementCtor, tag);
 
@@ -234,6 +243,7 @@ describe("standard attributes ↔ widget props", () => {
     ["ZitadelLogout", LOGOUT_CONFIG_KEYS, ZITADEL_LOGOUT_EVENT_HANDLERS],
     ["ZitadelSession", SESSION_CONFIG_KEYS, ZITADEL_SESSION_EVENT_HANDLERS],
     ["ZitadelMyProfile", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
+    ["ZitadelMyDetails", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
   ] as const)("%s has no prop that is a standard attribute", (_widget, configKeys, handlers) => {
     const props = {
       ...configKeys,

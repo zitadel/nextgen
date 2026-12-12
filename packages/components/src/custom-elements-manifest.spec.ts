@@ -51,6 +51,7 @@ const committed = parse(join(root, "custom-elements.json"));
 const EXPECTED_TAGS = [
   "zitadel-login",
   "zitadel-logout",
+  "zitadel-my-details",
   "zitadel-my-profile",
   "zitadel-session",
   "zl-account",

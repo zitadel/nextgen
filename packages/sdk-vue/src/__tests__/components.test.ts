@@ -24,6 +24,7 @@ import ZitadelLogin from "../components/ZitadelLogin";
 import ZitadelLogout from "../components/ZitadelLogout";
 import ZitadelSession from "../components/ZitadelSession";
 import ZitadelMyProfile from "../components/ZitadelMyProfile";
+import ZitadelMyDetails from "../components/ZitadelMyDetails";
 import { widgetHandlers } from "../components/events";
 import { businessLocales, configureZitadel } from "../index";
 
@@ -34,6 +35,7 @@ import {
 } from "@zitadel/client-sdk-contract/standard-attributes";
 import type {
   ZitadelMyProfileProps,
+  ZitadelMyDetailsProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
@@ -53,6 +55,7 @@ import {
 function mountWithInstanceRef(
   child:
     | typeof ZitadelMyProfile
+    | typeof ZitadelMyDetails
     | typeof ZitadelLogin
     | typeof ZitadelLogout
     | typeof ZitadelSession,
@@ -123,6 +126,13 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyDetailsProps is accepted by ZitadelMyDetails", () => {
+    type Accepted = InstanceType<typeof ZitadelMyDetails>["$props"];
+
+    expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -643,6 +653,7 @@ type WidgetProps = {
   logout: InstanceType<typeof ZitadelLogout>["$props"];
   session: InstanceType<typeof ZitadelSession>["$props"];
   myProfile: InstanceType<typeof ZitadelMyProfile>["$props"];
+  myDetails: InstanceType<typeof ZitadelMyDetails>["$props"];
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -653,6 +664,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     logout: ZitadelLogout,
     session: ZitadelSession,
     myProfile: ZitadelMyProfile,
+    myDetails: ZitadelMyDetails,
   }[widget];
   const current = shallowRef(attributes);
   const captured = shallowRef<{ element: HTMLElement | null } | null>(null);

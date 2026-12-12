@@ -2,6 +2,7 @@ import { renderToString } from "solid-js/web";
 import { describe, expect, it } from "vitest";
 
 import { ZitadelMyProfile, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import { ZitadelMyDetails } from "../index";
 import {
   type ZitadelWidgetName,
   widgetNames,
@@ -43,6 +44,7 @@ async function renderAttributes(
     logout: ZitadelLogout,
     session: ZitadelSession,
     myProfile: ZitadelMyProfile,
+    myDetails: ZitadelMyDetails,
   }[widget];
   return serverAttributes(
     widgetTags[widget],
@@ -56,6 +58,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
+    myDetails: ZITADEL_MY_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(
@@ -65,10 +68,12 @@ describe("properties and callbacks stay out of the server markup", () => {
       const properties = [
         "project",
         ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
       ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
         ...(widget === "login" || widget === "myProfile" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myDetails" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
       });
 

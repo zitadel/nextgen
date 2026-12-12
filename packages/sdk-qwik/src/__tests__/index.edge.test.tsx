@@ -6,6 +6,7 @@ import { jsx } from "@qwik.dev/core";
 import { renderToString } from "@qwik.dev/core/server";
 import {
   ZitadelMyProfile,
+  ZitadelMyDetails,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -22,6 +23,7 @@ const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
   myProfile: ZitadelMyProfile,
+  myDetails: ZitadelMyDetails,
   logout: ZitadelLogout,
 };
 

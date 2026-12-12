@@ -2,7 +2,13 @@ import type * as React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ZitadelMyProfile, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import {
+  ZitadelMyDetails,
+  ZitadelMyProfile,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+} from "../index";
 import {
   widgetNames,
   widgetTags,
@@ -29,6 +35,7 @@ async function renderAttributes(
     login: ZitadelLogin,
     session: ZitadelSession,
     myProfile: ZitadelMyProfile,
+    myDetails: ZitadelMyDetails,
     logout: ZitadelLogout,
   }[widget] as React.ElementType;
   // This suite runs with no DOM, which is how the wrapper knows to write the markup out.
@@ -54,6 +61,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
+    myDetails: ZITADEL_MY_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(
@@ -62,11 +70,15 @@ describe("properties and callbacks stay out of the server markup", () => {
       const callbacks = Object.values(handlers[widget]);
       const properties = [
         "project",
-        ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myProfile" || widget === "myDetails"
+          ? ["locales"]
+          : []),
       ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
-        ...(widget === "login" || widget === "myProfile" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myProfile" || widget === "myDetails"
+          ? { locales: { en: {} } }
+          : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
       });
 

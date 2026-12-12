@@ -1034,6 +1034,14 @@ export type ZitadelSessionProps = ZitadelSessionConfig & ZitadelSessionHandlers;
  */
 export type ZitadelMyProfileProps = ZitadelMyConfig & ZitadelMyHandlers;
 
+/**
+ * The full prop set of a `ZitadelMyDetails` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the details
+ * element fires as the profile page does.
+ */
+export type ZitadelMyDetailsProps = ZitadelMyConfig & ZitadelMyHandlers;
+
 /* ───────────────────────  Standard element attributes  ───────────────────────
  * The one definition of which props a wrapper hands to the widget element besides its own,
  * shared by every single-page-application SDK except Angular, whose component tag already
@@ -1203,7 +1211,7 @@ export function standardAttributes(props: object, prefix = ""): Record<string, u
  *
  * @internal
  */
-export const widgetNames = ["login", "logout", "session", "myProfile"] as const;
+export const widgetNames = ["login", "logout", "session", "myProfile", "myDetails"] as const;
 
 /**
  * The name of a widget.
@@ -1225,6 +1233,7 @@ export const widgetTags = {
   logout: "zitadel-logout",
   session: "zitadel-session",
   myProfile: "zitadel-my-profile",
+  myDetails: "zitadel-my-details",
 } as const satisfies Record<ZitadelWidgetName, `zitadel-${string}`>;
 
 /**

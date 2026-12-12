@@ -441,6 +441,27 @@ const SERVER_RENDER_CASES: readonly ServerRenderCase[] = [
     present: {},
     absent: ["lang"],
   },
+  {
+    title: "puts the discrete project props into the myDetails markup",
+    widget: "myDetails",
+    props: { projectId: "p1", proxyPath: "/px" },
+    present: { "project-id": "p1", "proxy-path": "/px" },
+    absent: ["url"],
+  },
+  {
+    title: "puts the language into the myDetails markup",
+    widget: "myDetails",
+    props: { projectId: "p1", lang: "de" },
+    present: { lang: "de" },
+    absent: [],
+  },
+  {
+    title: "leaves an unset language out of the myDetails markup",
+    widget: "myDetails",
+    props: { projectId: "p1" },
+    present: {},
+    absent: ["lang"],
+  },
 ];
 
 /**

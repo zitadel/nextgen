@@ -5,6 +5,7 @@ import ZitadelLogin from "../lib/ZitadelLogin.svelte";
 import ZitadelLogout from "../lib/ZitadelLogout.svelte";
 import ZitadelSession from "../lib/ZitadelSession.svelte";
 import ZitadelMyProfile from "../lib/ZitadelMyProfile.svelte";
+import ZitadelMyDetails from "../lib/ZitadelMyDetails.svelte";
 import {
   type ZitadelWidgetName,
   widgetNames,
@@ -25,6 +26,7 @@ function serverAttributes(
   tag: string,
   component:
     | typeof ZitadelMyProfile
+    | typeof ZitadelMyDetails
     | typeof ZitadelLogin
     | typeof ZitadelLogout
     | typeof ZitadelSession,
@@ -53,6 +55,7 @@ async function renderAttributes(
       logout: ZitadelLogout,
       session: ZitadelSession,
       myProfile: ZitadelMyProfile,
+      myDetails: ZitadelMyDetails,
     }[widget],
     { ...props },
   );
@@ -66,6 +69,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
+    myDetails: ZITADEL_MY_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(
@@ -75,10 +79,12 @@ describe("properties and callbacks stay out of the server markup", () => {
       const properties = [
         "project",
         ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
       ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
         ...(widget === "login" || widget === "myProfile" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myDetails" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
       });
 

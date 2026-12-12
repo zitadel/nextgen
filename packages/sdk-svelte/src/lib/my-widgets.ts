@@ -38,3 +38,17 @@ export const MY_PROFILE: MyWidgetEntry = {
   attributes: ["variant", "theme", "lang"],
   events: ZITADEL_MY_EVENTS,
 };
+
+/**
+ * The entry of the details element, the signed-in user's own attributes.
+ *
+ * @example
+ * ```ts
+ * MY_DETAILS.tag;
+ * ```
+ */
+export const MY_DETAILS: MyWidgetEntry = {
+  tag: widgetTags.myDetails,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};

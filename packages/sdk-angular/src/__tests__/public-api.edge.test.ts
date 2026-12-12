@@ -9,6 +9,7 @@ import { provideServerRendering, renderApplication } from "@angular/platform-ser
 import {
   businessLocales,
   ZitadelMyProfile,
+  ZitadelMyDetails,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -40,6 +41,7 @@ const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
   myProfile: ZitadelMyProfile,
+  myDetails: ZitadelMyDetails,
   logout: ZitadelLogout,
 };
 

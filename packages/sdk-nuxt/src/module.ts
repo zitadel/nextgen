@@ -133,7 +133,7 @@ type ModuleOptions = Omit<ZitadelMiddlewareOptions, "projectSecret">;
  *   `protectedRoutes` to `loginPath`.
  * - Registers a plugin that seeds `useAuth()` from the server-rendered state and configures the
  *   API client, and a client-only plugin that loads the `<zitadel-login>`, `<zitadel-logout>`,
- *   `<zitadel-session>` and `<zitadel-my-profile>` elements, so the app does not depend on
+ *   `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-details>` elements, so the app does not depend on
  *   `@zitadel/components` itself.
  *   Custom elements are registered in the browser only, never during server rendering, where
  *   registering them would fail.
