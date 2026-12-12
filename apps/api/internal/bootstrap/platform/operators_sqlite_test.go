@@ -14,10 +14,10 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/dbtest"
 )
 
-// TestReconcileOperatorsSQLite walks the configuration through the changes an
+// TestReconcilePlatformAdminsSQLite walks the configuration through the changes an
 // operator of a deployment makes: naming operators, naming one who has not
 // signed up yet, dropping one, and restarting with nothing changed.
-func TestReconcileOperatorsSQLite(t *testing.T) {
+func TestReconcilePlatformAdminsSQLite(t *testing.T) {
 	ctx := t.Context()
 
 	dbPool, stop, err := dbtest.SQLite(ctx)
@@ -41,7 +41,7 @@ func TestReconcileOperatorsSQLite(t *testing.T) {
 
 	operators := func() []string {
 		t.Helper()
-		active, err := stmts.ListActiveAuthzAssignmentsByRelation(ctx, platform, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator)
+		active, err := stmts.ListActiveAuthzAssignmentsByRelation(ctx, platform, domain.AuthzObjectTypePlatform, domain.AuthzRelationPlatformAdmin)
 		require.NoError(t, err)
 		ids := make([]string, 0, len(active))
 		for _, a := range active {
@@ -66,35 +66,35 @@ func TestReconcileOperatorsSQLite(t *testing.T) {
 	}
 
 	t.Run("grants the listed users that exist", func(t *testing.T) {
-		require.NoError(t, ReconcileOperators(ctx, pool, platform, []string{"user_alice", "user_bob", "user_nobody"}))
+		require.NoError(t, ReconcilePlatformAdmins(ctx, pool, platform, []string{"user_alice", "user_bob", "user_nobody"}))
 		assert.ElementsMatch(t, []string{"user_alice", "user_bob"}, operators())
 		assert.Equal(t, 2, events(domain.EventTypeRoleAssignmentCreated))
 	})
 
 	t.Run("a restart with the same list changes nothing", func(t *testing.T) {
-		require.NoError(t, ReconcileOperators(ctx, pool, platform, []string{"user_alice", "user_bob", "user_nobody"}))
+		require.NoError(t, ReconcilePlatformAdmins(ctx, pool, platform, []string{"user_alice", "user_bob", "user_nobody"}))
 		assert.ElementsMatch(t, []string{"user_alice", "user_bob"}, operators())
 		assert.Equal(t, 2, events(domain.EventTypeRoleAssignmentCreated))
 	})
 
 	t.Run("dropping a user revokes what configuration granted", func(t *testing.T) {
-		require.NoError(t, ReconcileOperators(ctx, pool, platform, []string{"user_alice"}))
+		require.NoError(t, ReconcilePlatformAdmins(ctx, pool, platform, []string{"user_alice"}))
 		assert.ElementsMatch(t, []string{"user_alice"}, operators())
 		assert.Equal(t, 1, events(domain.EventTypeRoleAssignmentDeleted))
 	})
 
 	t.Run("an operator granted any other way is left alone", func(t *testing.T) {
-		other := domain.NewPlatformOperatorAssignment(platform, "user_carol")
+		other := domain.NewPlatformAdminAssignment(platform, "user_carol")
 		other.GrantorType = nil
 		require.NoError(t, stmts.CreateAuthzAssignment(ctx, other))
 
-		require.NoError(t, ReconcileOperators(ctx, pool, platform, nil))
+		require.NoError(t, ReconcilePlatformAdmins(ctx, pool, platform, nil))
 		assert.ElementsMatch(t, []string{"user_carol"}, operators())
 		assert.Equal(t, 2, events(domain.EventTypeRoleAssignmentDeleted))
 	})
 
 	t.Run("a deployment without a platform project has nothing to reconcile", func(t *testing.T) {
-		require.NoError(t, ReconcileOperators(ctx, pool, "", []string{"user_alice"}))
+		require.NoError(t, ReconcilePlatformAdmins(ctx, pool, "", []string{"user_alice"}))
 		assert.ElementsMatch(t, []string{"user_carol"}, operators())
 	})
 }

@@ -42,9 +42,9 @@ const (
 	PathNone Path = iota
 	// PathGrant: an assignment on the protected project allowed it.
 	PathGrant
-	// PathPlatformOperator: the deployment-wide operator relation allowed it
+	// PathPlatformAdmin: the deployment-wide operator relation allowed it
 	// (ADR 075 §3).
-	PathPlatformOperator
+	PathPlatformAdmin
 	// PathSessionUser: the caller is the session's own user (ADR 094 §2).
 	PathSessionUser
 )
@@ -55,8 +55,8 @@ func (p Path) String() string {
 		return "none"
 	case PathGrant:
 		return "grant"
-	case PathPlatformOperator:
-		return domain.EventAuthorizationPathPlatformOperator
+	case PathPlatformAdmin:
+		return domain.EventAuthorizationPathPlatformAdmin
 	case PathSessionUser:
 		return "session_user"
 	default:

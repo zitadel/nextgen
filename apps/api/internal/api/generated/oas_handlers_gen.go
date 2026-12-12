@@ -1387,12 +1387,11 @@ func (s *Server) handleCancelInvitationRequest(args [2]string, argsEscaped bool,
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
 // whose users are the people who sign in to the console and manage projects.
@@ -1828,12 +1827,11 @@ func (s *Server) handleCompleteProjectClaimRequest(args [1]string, argsEscaped b
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // POST /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}
 //
@@ -5633,9 +5631,9 @@ func (s *Server) handleCreatePlatformTeamMembershipRequest(args [1]string, argsE
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
-// the rule above applies. In the deployment's platform project only an operator creates a user a team
-// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
-// `operators_only`.
+// the rule above applies. In the deployment's platform project only a platform admin creates a user a
+// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// `platform_admins_only`.
 //
 // The platform's own `createUser`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -5873,12 +5871,11 @@ func (s *Server) handleCreatePlatformUserRequest(args [0]string, argsEscaped boo
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // The platform's own `createUserPasskeyRegistration`: the same operation for the platform project,
 // whose users are the people who sign in to the console and manage projects.
@@ -7681,9 +7678,9 @@ func (s *Server) handleCreateTeamMembershipRequest(args [2]string, argsEscaped b
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
-// the rule above applies. In the deployment's platform project only an operator creates a user a team
-// owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
-// `operators_only`.
+// the rule above applies. In the deployment's platform project only a platform admin creates a user a
+// team owns, the other callers answering `403 user.permission_denied` with `details.details.reason`
+// `platform_admins_only`.
 //
 // POST /projects/{project_id}/users
 func (s *Server) handleCreateUserRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -7922,12 +7919,11 @@ func (s *Server) handleCreateUserRequest(args [1]string, argsEscaped bool, w htt
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // POST /projects/{project_id}/users/{user_id}/passkeys/registrations
 //
@@ -8149,9 +8145,9 @@ func (s *Server) handleCreateUserPasskeyRegistrationRequest(args [2]string, args
 // whose deactivation would deactivate the last active admin of a team that holds a project is refused
 // with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 // On the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team is
-// also deactivated by its own admins, and the roles held on it end with it. Nobody but an operator
-// deactivates the personal team sign-up gave a user (reason `personal_team`).
+// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
+// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -8362,9 +8358,9 @@ func (s *Server) handleDeactivatePlatformTeamRequest(args [1]string, argsEscaped
 // whose deactivation would deactivate the last active admin of a team that holds a project is refused
 // with `409 proj.last_owner`, which names those projects: make another member that team's admin first.
 // On the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team is
-// also deactivated by its own admins, and the roles held on it end with it. Nobody but an operator
-// deactivates the personal team sign-up gave a user (reason `personal_team`).
+// deactivated only by a platform admin (`403 team.permission_denied`, reason `platform_admins_only`).
+// A team is also deactivated by its own admins, and the roles held on it end with it. Nobody but a
+// platform admin deactivates the personal team sign-up gave a user (reason `personal_team`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -8565,7 +8561,7 @@ func (s *Server) handleDeactivateTeamRequest(args [2]string, argsEscaped bool, w
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project or on the team itself. On the platform
-// project nobody but an operator takes a user out of the personal team sign-up gave them
+// project nobody but a platform admin takes a user out of the personal team sign-up gave them
 // (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
@@ -9024,12 +9020,11 @@ func (s *Server) handleDeletePlatformTeamRoleRequest(args [2]string, argsEscaped
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // The platform's own `deleteUser`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -9658,7 +9653,7 @@ func (s *Server) handleDeleteRoleAssignmentRequest(args [2]string, argsEscaped b
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project or on the team itself. On the platform
-// project nobody but an operator takes a user out of the personal team sign-up gave them
+// project nobody but a platform admin takes a user out of the personal team sign-up gave them
 // (`403 team.permission_denied`, reason `personal_team`). The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
@@ -10119,12 +10114,11 @@ func (s *Server) handleDeleteTeamRoleRequest(args [3]string, argsEscaped bool, w
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // DELETE /projects/{project_id}/users/{user_id}
 //
@@ -12722,7 +12716,7 @@ func (s *Server) handleGetDeploymentRequest(args [2]string, argsEscaped bool, w 
 // unknown ID and the ID of another project's event both answer `404`.
 //
 // A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
-// the [claim] succeeds. The deployment's platform operators read them from the start.
+// the [claim] succeeds. The deployment's platform admins read them from the start.
 //
 // [claim]: /docs/concepts/project-team-user#claim
 //
@@ -17712,7 +17706,7 @@ func (s *Server) handleGetPlatformDeploymentRequest(args [1]string, argsEscaped 
 // unknown ID and the ID of another project's event both answer `404`.
 //
 // A project that is not claimed yet also answers `404`: its events are stored but stay invisible until
-// the [claim] succeeds. The deployment's platform operators read them from the start.
+// the [claim] succeeds. The deployment's platform admins read them from the start.
 //
 // The platform's own `getEvent`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -19805,8 +19799,8 @@ func (s *Server) handleGetPlatformSchemaRequest(args [1]string, argsEscaped bool
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
 //
-// A session is read by its own user, by an admin of its project and by the deployment's operators. A
-// viewer or an editor of the project is refused.
+// A session is read by its own user, by an admin of its project and by the deployment's platform
+// admins. A viewer or an editor of the project is refused.
 //
 // The platform's own `getSession`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -22875,8 +22869,8 @@ func (s *Server) handleGetSchemaRequest(args [2]string, argsEscaped bool, w http
 // session itself expiring. To restore a dropped level, use step-up authentication: create an
 // authentication attempt with the same `session_id`.
 //
-// A session is read by its own user, by an admin of its project and by the deployment's operators. A
-// viewer or an editor of the project is refused.
+// A session is read by its own user, by an admin of its project and by the deployment's platform
+// admins. A viewer or an editor of the project is refused.
 //
 // GET /projects/{project_id}/sessions/{session_id}
 func (s *Server) handleGetSessionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -24809,7 +24803,7 @@ func (s *Server) handleListDeploymentsRequest(args [1]string, argsEscaped bool, 
 // `events.read`.
 //
 // A project that is not claimed yet returns an empty list: its events are stored but stay invisible
-// until the [claim] succeeds. The deployment's platform operators read them from the start.
+// until the [claim] succeeds. The deployment's platform admins read them from the start.
 //
 // Team-scoped credentials see only the events whose `team_id` matches the credential's team.
 // Team-scoped credentials are not issued today.
@@ -27760,9 +27754,9 @@ func (s *Server) handleListMyPlatformTeamsRequest(args [0]string, argsEscaped bo
 // handleListMyProjectsRequest handles listMyProjects operation.
 //
 // Lists the projects the signed-in user can act on: those they hold an active role on, either directly
-// or through a team they are a member of. For a platform operator, someone who runs the deployment,
-// that is every project of the deployment. Ordered by project ID unless `order` asks for creation
-// time, and paged with an opaque cursor.
+// or through a team they are a member of. For a platform admin, someone who runs the deployment, that
+// is every project of the deployment. Ordered by project ID unless `order` asks for creation time, and
+// paged with an opaque cursor.
 //
 // This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
 // one project the calling credential is bound to. Here the person signed in is the caller and their
@@ -29109,7 +29103,7 @@ func (s *Server) handleListPlatformDeploymentsRequest(args [0]string, argsEscape
 // `events.read`.
 //
 // A project that is not claimed yet returns an empty list: its events are stored but stay invisible
-// until the [claim] succeeds. The deployment's platform operators read them from the start.
+// until the [claim] succeeds. The deployment's platform admins read them from the start.
 //
 // Team-scoped credentials see only the events whose `team_id` matches the credential's team.
 // Team-scoped credentials are not issued today.
@@ -32290,8 +32284,8 @@ func (s *Server) handleListPolicyRevisionsRequest(args [2]string, argsEscaped bo
 // the check, a direct user role assignment requires an active user, so a suspended person's direct
 // role assignment is not listed.
 //
-// The people who run the deployment, its platform operators, can act on every project and are not
-// listed: they hold no role on the project itself.
+// The people who run the deployment, its platform admins, can act on every project and are not listed:
+// they hold no role on the project itself.
 //
 // Every caller who passes the project read check sees every listed person and every team name on
 // `sources`. Co-membership no longer filters the roster.
@@ -42931,7 +42925,7 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
 // It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-// project and to the deployment's operators. End-user sign-out with the session cookie is
+// project and to the deployment's platform admins. End-user sign-out with the session cookie is
 // `DELETE /sessions/me` (`sessionCookie` scheme).
 //
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
@@ -43142,10 +43136,10 @@ func (s *Server) handleRevokePlatformSessionRequest(args [1]string, argsEscaped 
 //
 // Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 // of the user's project; for a user of the deployment's platform project the caller must also hold, on
-// every other project, at least each role the user holds there, and be a platform operator when the
-// user is one, or answers `403 user.permission_denied` with `details.details.reason`
-// `target_holds_more`. On the reserved platform project only an operator may call it for another user
-// (reason `operators_only`).
+// every other project, at least each role the user holds there, and be a platform admin when the user
+// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+// On the reserved platform project only a platform admin may call it for another user (reason
+// `platform_admins_only`).
 //
 // The platform's own `revokeUserConsents`: the same operation for the platform project, whose users
 // are the people who sign in to the console and manage projects.
@@ -43569,7 +43563,7 @@ func (s *Server) handleRevokeReleaseRequest(args [2]string, argsEscaped bool, w 
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
 // It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-// project and to the deployment's operators. End-user sign-out with the session cookie is
+// project and to the deployment's platform admins. End-user sign-out with the session cookie is
 // `DELETE /sessions/me` (`sessionCookie` scheme).
 //
 // Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
@@ -43781,10 +43775,10 @@ func (s *Server) handleRevokeSessionRequest(args [2]string, argsEscaped bool, w 
 //
 // Who may call it ([ADR 094] §4): whoever may set the user's password (`setUserPassword`). An admin
 // of the user's project; for a user of the deployment's platform project the caller must also hold, on
-// every other project, at least each role the user holds there, and be a platform operator when the
-// user is one, or answers `403 user.permission_denied` with `details.details.reason`
-// `target_holds_more`. On the reserved platform project only an operator may call it for another user
-// (reason `operators_only`).
+// every other project, at least each role the user holds there, and be a platform admin when the user
+// is one, or answers `403 user.permission_denied` with `details.details.reason` `target_holds_more`.
+// On the reserved platform project only a platform admin may call it for another user (reason
+// `platform_admins_only`).
 //
 // DELETE /projects/{project_id}/users/{user_id}/consents
 //
@@ -45482,12 +45476,11 @@ func (s *Server) handleSetPlatformTeamRoleRequest(args [2]string, argsEscaped bo
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
@@ -46197,12 +46190,11 @@ func (s *Server) handleSetTeamRoleRequest(args [3]string, argsEscaped bool, w ht
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
-// holds there, and be a platform operator when the user is one; a caller who does not answers
+// holds there, and be a platform admin when the user is one; a caller who does not answers
 // `403 user.permission_denied` with `details.details.reason` `target_holds_more`, without saying what
-// the user holds. On the reserved platform project another user is a customer account, so only an
-// operator may call it there (reason `operators_only`); on a deployment that names no operator, its
-// admins may, under the same check. A user of any other project is that project's to manage, whatever
-// it holds elsewhere, and a user's own account is theirs.
+// the user holds. On the reserved platform project another user is a customer account, so only a
+// platform admin may call it there (reason `platform_admins_only`). A user of any other project is
+// that project's to manage, whatever it holds elsewhere, and a user's own account is theirs.
 //
 // A person's token, or one of their personal access tokens, calls it with the `user.set_password`
 // scope, which no other operation takes.
@@ -47988,11 +47980,10 @@ func (s *Server) handleUpdatePlatformTeamRequest(args [1]string, argsEscaped boo
 // `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
 // editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 // project, the caller must also hold, on every other project, at least each role the user holds there,
-// and be a platform operator when the user is one. A caller who does not answers
+// and be a platform admin when the user is one. A caller who does not answers
 // `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
-// more. On the reserved platform project only an operator changes another user's identifier (reason
-// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
-// dry run answers the same.
+// more. On the reserved platform project only a platform admin changes another user's identifier
+// (reason `platform_admins_only`). A dry run answers the same.
 //
 // The platform's own `updateUser`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -48693,11 +48684,10 @@ func (s *Server) handleUpdateTeamRequest(args [2]string, argsEscaped bool, w htt
 // `x-identifier`, such as `email`), or a move to a schema that designates another, asks more than the
 // editor role ([ADR 094] §4): an admin of the user's project. For a user of the deployment's platform
 // project, the caller must also hold, on every other project, at least each role the user holds there,
-// and be a platform operator when the user is one. A caller who does not answers
+// and be a platform admin when the user is one. A caller who does not answers
 // `403 user.permission_denied`, with `details.details.reason` `target_holds_more` when the user holds
-// more. On the reserved platform project only an operator changes another user's identifier (reason
-// `operators_only`), or, on a deployment that names no operator, its admins under the same check. A
-// dry run answers the same.
+// more. On the reserved platform project only a platform admin changes another user's identifier
+// (reason `platform_admins_only`). A dry run answers the same.
 //
 // PATCH /projects/{project_id}/users/{user_id}
 //

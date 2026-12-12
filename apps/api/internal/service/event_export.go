@@ -17,7 +17,7 @@ type EventExportAdapter struct {
 }
 
 // ListProjectIDs returns every project, the ones the shipper's deployment
-// sinks export: they are the platform operators', who see every project's
+// sinks export: they are the platform admins', who see every project's
 // events, claimed or not (ADR 049 §4).
 func (a EventExportAdapter) ListProjectIDs(ctx context.Context) (_ []string, err error) {
 	ctx, end := startSpan(ctx, "EventExportAdapter.ListProjectIDs")

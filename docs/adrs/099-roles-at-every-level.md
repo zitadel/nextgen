@@ -207,7 +207,12 @@ Nothing enforces it in a customer's model.
    made its admin when the file creates the user; an import that finds the
    user already there leaves their roles alone.
 3. With ADR 098's platform admin API: the operator names in code, paths
-   (`platform_admin`), sources and refusal codes.
+   (`platform_admin`), sources and refusal codes. Built in two parts.
+   **3a:** the names: identifiers, the refusal reason `platform_admins_only`,
+   the event authorization path `platform_admin` (stored events migrated
+   once) and the API's wording; `platform.operators` keeps its key until
+   ADR 098's step 3 removes it. **3b:** ADR 098 §3's platform admin
+   operations.
 4. Role assignments on main: `/grants` → `/role_assignments`, `relation` →
    `role`, `grant.*` scopes, events `role_assignment.*`, CLI and MCP tool
    names, effective-access source `owning_team` → `team_admin`. Steps 3 and 4

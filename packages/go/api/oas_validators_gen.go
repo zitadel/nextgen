@@ -9169,7 +9169,7 @@ func (s *EventMetadataAuthorization) Validate() error {
 
 func (s EventMetadataAuthorizationPath) Validate() error {
 	switch s {
-	case "platform_operator":
+	case "platform_admin":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

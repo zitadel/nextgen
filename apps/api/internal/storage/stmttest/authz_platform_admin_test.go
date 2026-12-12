@@ -93,7 +93,7 @@ func withoutEdgePositions(edges []compiler.ExpressionEdge) []compiler.Expression
 	return out
 }
 
-func TestAuthzPlatformOperator(t *testing.T) {
+func TestAuthzPlatformAdmin(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		ctx := t.Context()
 		// A project of the test's own stands in for the platform project: the
@@ -111,9 +111,9 @@ func TestAuthzPlatformOperator(t *testing.T) {
 		expired := newUser("expired")
 		bystander := newUser("bystander")
 
-		grant := domain.NewPlatformOperatorAssignment(platform, operator)
+		grant := domain.NewPlatformAdminAssignment(platform, operator)
 		require.NoError(t, d.stmts.CreateAuthzAssignment(ctx, grant))
-		lapsed := domain.NewPlatformOperatorAssignment(platform, expired)
+		lapsed := domain.NewPlatformAdminAssignment(platform, expired)
 		past := time.Now().Add(-time.Hour)
 		lapsed.ExpiresAt = &past
 		require.NoError(t, d.stmts.CreateAuthzAssignment(ctx, lapsed))
@@ -125,7 +125,7 @@ func TestAuthzPlatformOperator(t *testing.T) {
 
 		ask := func(userID, objectType, relation string) bool {
 			t.Helper()
-			ok, err := d.stmts.CheckPlatformOperator(ctx, domain.AuthzPlatformCheckParams{
+			ok, err := d.stmts.CheckPlatformAdmin(ctx, domain.AuthzPlatformCheckParams{
 				CatalogID:         domain.SystemCatalogID,
 				PlatformProjectID: platform,
 				UserID:            userID,
@@ -163,7 +163,7 @@ func TestAuthzPlatformOperator(t *testing.T) {
 		// not theirs.
 		t.Run("a platform viewer views every project and is no admin", func(t *testing.T) {
 			viewer := newUser("platform-viewer")
-			row := domain.NewPlatformOperatorAssignment(platform, viewer)
+			row := domain.NewPlatformAdminAssignment(platform, viewer)
 			row.Relation = domain.ProjectRoleViewer
 			require.NoError(t, d.stmts.CreateAuthzAssignment(ctx, row))
 			assert.True(t, ask(viewer, "project", "viewer"))
@@ -215,25 +215,25 @@ func TestAuthzPlatformOperator(t *testing.T) {
 						CatalogID: domain.SystemCatalogID, PlatformProjectID: platform, UserID: u,
 						ObjectType: rel[0], Relation: rel[1],
 					}
-					assert.Equal(t, g.OraclePlatformOperator(params), ask(u, rel[0], rel[1]), "%s %s.%s", u, rel[0], rel[1])
+					assert.Equal(t, g.OraclePlatformAdmin(params), ask(u, rel[0], rel[1]), "%s %s.%s", u, rel[0], rel[1])
 				}
 			}
 		})
 
 		t.Run("an operator grant outside the platform project does not count", func(t *testing.T) {
-			outside := domain.NewPlatformOperatorAssignment(customer, bystander)
+			outside := domain.NewPlatformAdminAssignment(customer, bystander)
 			require.NoError(t, d.stmts.CreateAuthzAssignment(ctx, outside))
 			assert.False(t, ask(bystander, "project", "viewer"))
 		})
 
 		t.Run("storage refuses an operator grant to a team", func(t *testing.T) {
-			team := domain.NewPlatformOperatorAssignment(platform, "team_ops_"+uniqueSuffix(t))
+			team := domain.NewPlatformAdminAssignment(platform, "team_ops_"+uniqueSuffix(t))
 			team.PrincipalType = domain.AuthzPrincipalTypeTeam
 			assert.ErrorIs(t, d.stmts.CreateAuthzAssignment(ctx, team), authz.ErrPlatformAssignmentShape)
 		})
 
 		t.Run("the reconcile lists active operators", func(t *testing.T) {
-			got, err := d.stmts.ListActiveAuthzAssignmentsByRelation(ctx, platform, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator)
+			got, err := d.stmts.ListActiveAuthzAssignmentsByRelation(ctx, platform, domain.AuthzObjectTypePlatform, domain.AuthzRelationPlatformAdmin)
 			require.NoError(t, err)
 			ids := make([]string, 0, len(got))
 			for _, a := range got {
@@ -252,7 +252,7 @@ func TestAuthzPlatformOperator(t *testing.T) {
 
 		t.Run("revoking the grant ends the access", func(t *testing.T) {
 			require.NoError(t, d.stmts.RevokeAuthzAssignment(ctx, platform, grant.ID))
-			got, err := d.stmts.ListActiveAuthzAssignmentsByRelation(ctx, platform, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator)
+			got, err := d.stmts.ListActiveAuthzAssignmentsByRelation(ctx, platform, domain.AuthzObjectTypePlatform, domain.AuthzRelationPlatformAdmin)
 			require.NoError(t, err)
 			for _, a := range got {
 				assert.NotEqual(t, grant.ID, a.ID)

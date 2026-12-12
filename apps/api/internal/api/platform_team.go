@@ -76,7 +76,7 @@ func (h *Handler) personalTeamGuarded(ctx context.Context, projectID string) (bo
 	if !ok {
 		return true, nil
 	}
-	operator, err := h.platformOperatorWith(ctx, resolver.New(), scope)
+	operator, err := h.platformAdminWith(ctx, resolver.New(), scope)
 	if err != nil {
 		return false, err
 	}
@@ -119,7 +119,7 @@ func (h *Handler) refusePersonalTeamOf(ctx context.Context, projectID, teamID, u
 	}
 	if personal {
 		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
-			"the team is the personal team of one of its members, which owns what they create and claim: only an operator takes them out of it or deactivates it")
+			"the team is the personal team of one of its members, which owns what they create and claim: only a platform admin takes them out of it or deactivates it")
 	}
 	return nil
 }

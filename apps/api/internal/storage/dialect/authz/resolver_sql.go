@@ -106,7 +106,7 @@ func writePrincipalActiveAnd(w ArgWriter, env Env, homeProjectID string, princip
 }
 
 // writeUserActiveExists emits EXISTS (…) for "userID is active in projectID":
-// one primary-key read on users (project_id, id). The platform operator path
+// one primary-key read on users (project_id, id). The platform admin path
 // asks it of the platform project (ADR 075 §3), every other path of the
 // principal's home project (writePrincipalActiveAnd).
 func writeUserActiveExists(w ArgWriter, env Env, projectID, userID string) {
@@ -249,7 +249,7 @@ func writeListAuthzRSIBase(w ArgWriter, env Env, params domain.AuthzListObjectsP
 }
 
 // writeConstantVisibilityArms writes the arms that cannot reference r: their
-// truth value is fixed once the bind arguments are bound. The platform operator
+// truth value is fixed once the bind arguments are bound. The platform admin
 // arm joins them for a user homed in the platform project, so a materialized
 // list agrees with the resolver's Check, which asks it second (ADR 075 §3).
 func writeConstantVisibilityArms(w ArgWriter, env Env, params domain.AuthzCheckParams) {
@@ -257,10 +257,10 @@ func writeConstantVisibilityArms(w ArgWriter, env Env, params domain.AuthzCheckP
 	w.WriteString(`
     OR `)
 	writeFullTTUExists(w, env, params)
-	if params.PlatformOperatorEligible() {
+	if params.PlatformAdminEligible() {
 		w.WriteString(`
     OR `)
-		writePlatformOperatorExists(w, env, params.PlatformCheckParams())
+		writePlatformAdminExists(w, env, params.PlatformCheckParams())
 	}
 }
 

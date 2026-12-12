@@ -23,7 +23,7 @@ type SecurityHandler struct {
 	tokenService service.TokenService
 	// platformProjectID is the deployment's platform project (ADR 075). A
 	// session of a user homed there carries it in ScopeContext, which is what
-	// opens the platform operator path; empty opens it for nobody.
+	// opens the platform admin path; empty opens it for nobody.
 	platformProjectID string
 	// accessTokens verifies an access token a client presents for a person
 	// (ADR 036, amendment of 2026-11-25). Nil refuses every such token, as
@@ -854,7 +854,7 @@ type ScopeContext struct {
 	// TeamID is the token team for sk_team_ principals (resolver ConstraintTeamID).
 	TeamID string
 	// PlatformProjectID is the deployment's platform project when this is a
-	// session of a user homed there (ADR 075), which adds the platform operator
+	// session of a user homed there (ADR 075), which adds the platform admin
 	// path to every Check. Empty for every other credential.
 	PlatformProjectID string
 	// SecretHash is domain.HashSecret of the presented bearer string: the

@@ -261,7 +261,7 @@ func TestRequirePlatformConfigurationAdmin(t *testing.T) {
 		defer f.stmts.mu.Unlock()
 		return asked, len(f.stmts.operators) > 0, err
 	}
-	// gate is gateAs for someone who is no platform operator.
+	// gate is gateAs for someone who is no platform admin.
 	gate := func(t *testing.T, platform, project string, res resourceAccess, op accessOp, answers ...bool) ([]string, error) {
 		t.Helper()
 		asked, _, err := gateAs(t, false, platform, project, res, op, answers...)

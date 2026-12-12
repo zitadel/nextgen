@@ -4,11 +4,11 @@ get:
   x-zitadel-availability: platform
   x-zitadel-self: true
   summary: List the projects I can act on
-  # Platform operators are decided in ADR 075.
+  # Platform admins: ADR 075, ADR 098 and ADR 099.
   description: |
     Lists the projects the signed-in user can act on: those they hold an active
     role on, either directly or through a team they are a member of. For a
-    platform operator, someone who runs the deployment, that is every project of
+    platform admin, someone who runs the deployment, that is every project of
     the deployment. Ordered by project ID unless `order` asks for creation
     time, and paged with an opaque cursor.
 

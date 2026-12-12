@@ -32,9 +32,9 @@ type stubAuthzStmts struct {
 	kinds map[string]domain.ResourceKind
 	// elsewhere forces ExistsResourceScopeElsewhere for a resource_id (shared URL across foreign projects).
 	elsewhere map[string]bool
-	// operator answers CheckPlatformOperator (ADR 075); false by default.
+	// operator answers CheckPlatformAdmin (ADR 075); false by default.
 	operator bool
-	// operatorAsked, when set, records each CheckPlatformOperator question.
+	// operatorAsked, when set, records each CheckPlatformAdmin question.
 	operatorAsked *[]domain.AuthzPlatformCheckParams
 	// sessionUsers maps session_id → its user, for CheckSessionUser.
 	sessionUsers map[string]string
@@ -78,7 +78,7 @@ func (s stubAuthzStmts) CheckAuthz(ctx context.Context, params domain.AuthzCheck
 	return slices.Contains(s.granted, params.ProjectID), foothold, nil
 }
 
-func (s stubAuthzStmts) CheckPlatformOperator(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
+func (s stubAuthzStmts) CheckPlatformAdmin(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	if s.operatorAsked != nil {
 		*s.operatorAsked = append(*s.operatorAsked, params)
 	}

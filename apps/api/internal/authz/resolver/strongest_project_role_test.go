@@ -33,7 +33,7 @@ func TestStrongestProjectRole(t *testing.T) {
 		{name: "viewer", granted: []string{viewer}, asked: []string{viewer, editor}, want: viewer},
 		{name: "editor", granted: []string{viewer, editor}, asked: []string{viewer, editor, admin}, want: editor},
 		{name: "admin", granted: []string{viewer, editor, admin}, asked: []string{viewer, editor, admin}, want: admin},
-		{name: "platform operator holds admin", operator: true, asked: []string{viewer, editor, admin}, want: admin},
+		{name: "platform admin holds admin", operator: true, asked: []string{viewer, editor, admin}, want: admin},
 		{name: "check error", err: boom, asked: []string{viewer}},
 	}
 	for _, tt := range tests {
@@ -52,7 +52,7 @@ func TestStrongestProjectRole(t *testing.T) {
 					granted := slices.Contains(tt.granted, params.Relation)
 					return granted, granted, nil
 				}).AnyTimes()
-			stmts.EXPECT().CheckPlatformOperator(gomock.Any(), gomock.Any()).Return(tt.operator, nil).AnyTimes()
+			stmts.EXPECT().CheckPlatformAdmin(gomock.Any(), gomock.Any()).Return(tt.operator, nil).AnyTimes()
 
 			got, err := resolver.New().StrongestProjectRole(t.Context(), stmts, resolver.Request{
 				PrincipalType:     domain.AuthzPrincipalTypeUser,

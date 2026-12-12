@@ -17,7 +17,7 @@ import (
 // (setting their password, registering a passkey for them, changing what a
 // sign-in identifies them by, deleting them) needs the caller to cover the
 // target: for every role the target holds on any project, the caller holds at
-// least that role there, and when the target is a platform operator the
+// least that role there, and when the target is a platform admin the
 // caller is one too. Adding a member to a team is held to the same rule for
 // the roles the membership would confer (§7).
 //
@@ -105,18 +105,18 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 	}
 	stmts := h.pool.Statements()
 	r := resolver.New()
-	operator, err := h.platformOperatorWith(ctx, r, scope)
+	operator, err := h.platformAdminWith(ctx, r, scope)
 	if err != nil {
 		return err
 	}
 	if operator {
-		markPlatformOperator(ctx, scope)
+		markPlatformAdmin(ctx, scope)
 		return nil
 	}
 	if reserved := domain.ReservedPlatformProjectID(h.platformProjectID); reserved != "" && targetProjectID == reserved {
 		// The platform project has no admins of its own (ADR 099 §3), so
 		// nobody stands in for a platform admin here.
-		return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
+		return coverRefused(res, domain.AuthzRefusalPlatformAdminsOnly,
 			"another user of the platform project is a customer account: only a platform admin sets their credentials, changes their identifiers or deletes them"+platformAdminsHint)
 	}
 	target := resolver.Request{
@@ -129,7 +129,7 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 		// holds: they would have to cover every project.
 		Relation: domain.ProjectRoleViewer,
 	}
-	targetOperator, err := r.PlatformOperator(ctx, stmts, target)
+	targetOperator, err := r.PlatformAdmin(ctx, stmts, target)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}
@@ -154,7 +154,7 @@ const coverMessage = "the target holds a role the caller does not: the caller mu
 // every target without the walk, so only one acts on such a target, and the
 // refusal says how a deployment names one.
 func (h *Handler) coverRefusedBeyondLimit(res resourceAccess) error {
-	return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
+	return coverRefused(res, domain.AuthzRefusalPlatformAdminsOnly,
 		"the target holds roles on more than "+strconv.Itoa(coverLimit)+" projects: only a platform admin makes this change"+platformAdminsHint)
 }
 
@@ -358,33 +358,33 @@ func (h *Handler) requireTeamCover(ctx context.Context, res resourceAccess, team
 }
 
 // requireLifecycleOwner holds creating a user a team owns the lifecycle
-// of (ADR 024). On the platform project such a team is one only an operator
+// of (ADR 024). On the platform project such a team is one only a platform admin
 // deactivates, since that deactivates a customer's account
-// (requireTeamDeactivation), so only an operator makes a team into one. A
+// (requireTeamDeactivation), so only a platform admin makes a team into one. A
 // team of any other project is that project's to manage.
 func (h *Handler) requireLifecycleOwner(ctx context.Context, teamProjectID string) error {
 	if !h.platformHomed(teamProjectID) {
 		return nil
 	}
-	return h.requireOperator(ctx, userAccess,
-		"a team that owns the lifecycle of an account of the platform project deactivates it when the team is deactivated: only an operator creates such an account")
+	return h.requirePlatformAdmin(ctx, userAccess,
+		"a team that owns the lifecycle of an account of the platform project deactivates it when the team is deactivated: only a platform admin creates such an account")
 }
 
-// requireOperator refuses every caller who is not a platform operator, with
+// requirePlatformAdmin refuses every caller who is not a platform admin, with
 // message, which goes on to say where a deployment names its platform admins.
-func (h *Handler) requireOperator(ctx context.Context, res resourceAccess, message string) error {
+func (h *Handler) requirePlatformAdmin(ctx context.Context, res resourceAccess, message string) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
 		return res.denied()
 	}
-	operator, err := h.platformOperator(ctx, scope)
+	operator, err := h.platformAdmin(ctx, scope)
 	if err != nil {
 		return err
 	}
 	if !operator {
-		return coverRefused(res, domain.AuthzRefusalOperatorsOnly, message+platformAdminsHint)
+		return coverRefused(res, domain.AuthzRefusalPlatformAdminsOnly, message+platformAdminsHint)
 	}
-	markPlatformOperator(ctx, scope)
+	markPlatformAdmin(ctx, scope)
 	return nil
 }
 
@@ -393,7 +393,7 @@ func (h *Handler) requireOperator(ctx context.Context, res resourceAccess, messa
 // project is never deactivated (team.owns_project, #1231), so the service
 // answers that one, whoever asks. A team that owns the lifecycle of an active
 // account deactivates that account with it (ADR 024): on the platform project
-// that is a customer account's lockout, so only an operator deactivates such
+// that is a customer account's lockout, so only a platform admin deactivates such
 // a team, and the service still refuses one whose cascade would leave a
 // project without an active owner.
 func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, teamID string) error {
@@ -413,8 +413,8 @@ func (h *Handler) requireTeamDeactivation(ctx context.Context, teamProjectID, te
 		return err
 	}
 	if ownsAccounts {
-		return h.requireOperator(ctx, teamAccess,
-			"the team owns the lifecycle of accounts of the platform project, which deactivating it deactivates: only an operator does")
+		return h.requirePlatformAdmin(ctx, teamAccess,
+			"the team owns the lifecycle of accounts of the platform project, which deactivating it deactivates: only a platform admin does")
 	}
 	return h.requireTeamHeld(ctx, teamAccess, teamProjectID, teamID, held, nil)
 }
@@ -459,9 +459,9 @@ func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamP
 	stmts := h.pool.Statements()
 	r := resolver.New()
 	operator := func() (bool, error) {
-		operator, err := h.platformOperatorWith(ctx, r, scope)
+		operator, err := h.platformAdminWith(ctx, r, scope)
 		if operator {
-			markPlatformOperator(ctx, scope)
+			markPlatformAdmin(ctx, scope)
 		}
 		return operator, err
 	}

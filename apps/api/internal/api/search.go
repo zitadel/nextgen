@@ -13,7 +13,7 @@ import (
 
 // searchProjectLimit is how many projects a session's search without
 // project_id reads (ADR 087 §6): the newest of the projects listMyProjects
-// lists. A platform operator can act on every project of the deployment, so
+// lists. A platform admin can act on every project of the deployment, so
 // the search is bounded by this, not by the person's grants.
 const searchProjectLimit = 10
 
@@ -306,7 +306,7 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 	}
 
 	// One access check for all of them: a statement for the grants, and at
-	// most one for the platform operator path.
+	// most one for the platform admin path.
 	ids := make([]string, 0, len(listed.Projects))
 	for _, project := range listed.Projects {
 		if credentialCeiling(scope, project.ID) == nil {
@@ -325,8 +325,8 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 	for i, projectID := range ids {
 		switch decisions[i] {
 		case resolver.DecisionAllow:
-			if paths[i] == resolver.PathPlatformOperator && !marked {
-				markPlatformOperator(ctx, scope)
+			if paths[i] == resolver.PathPlatformAdmin && !marked {
+				markPlatformAdmin(ctx, scope)
 				marked = true
 			}
 			gates = append(gates, projectListGate{projectID: projectID, allow: true})

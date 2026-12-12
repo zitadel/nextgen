@@ -78,7 +78,7 @@ type resourceAccess struct {
 	// signsIn marks configuration that decides who signs in and how: a
 	// schema, a flow, a branding, a policy, a variable, a release, an
 	// identity provider and an application. On the reserved platform project
-	// a person writes it only as a platform operator, since an admin there
+	// a person writes it only as a platform admin, since an admin there
 	// who is not one could otherwise publish an identity provider and sign in
 	// as an operator (ADR 094 §5, decided on 2026-12-02). Origins and
 	// deployments, which the Console's session writes there, keep admin.
@@ -526,7 +526,7 @@ func (h *Handler) requireProjectAccess(ctx context.Context, projectID string, re
 // The project holds who may use the platform, never an application's end
 // users: each of its users can be granted any project and can claim, so what
 // signs someone in to it (an origin, a deployment, a schema, an application) is
-// for the people who own the platform to change. A platform operator is one
+// for the people who own the platform to change. A platform admin is one
 // of them (root ADR 075); an editor of the platform project is not.
 //
 // It asks the admin relation only after the operation's own check allowed
@@ -550,21 +550,21 @@ func (h *Handler) requirePlatformConfigurationAdmin(ctx context.Context, project
 	if err != nil || !res.signsIn {
 		return err
 	}
-	return h.requirePlatformOperatorForSignIn(ctx, res)
+	return h.requirePlatformAdminForSignIn(ctx, res)
 }
 
-// requirePlatformOperatorForSignIn holds a person's write to the platform
+// requirePlatformAdminForSignIn holds a person's write to the platform
 // project's sign-in configuration (resourceAccess.signsIn) to platform
 // admins. The platform project's admins are exactly the platform admins
 // (ADR 099 §3), so this only says so in the refusal. A credential that is no
 // person keeps the admin check above; the platform project mints no secret
 // (ADR 053 §9).
-func (h *Handler) requirePlatformOperatorForSignIn(ctx context.Context, res resourceAccess) error {
+func (h *Handler) requirePlatformAdminForSignIn(ctx context.Context, res resourceAccess) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType != domain.AuthzPrincipalTypeUser {
 		return nil
 	}
-	operator, err := h.platformOperator(ctx, scope)
+	operator, err := h.platformAdmin(ctx, scope)
 	if err != nil {
 		return err
 	}
@@ -630,7 +630,7 @@ func mapCeilingError(err error, res resourceAccess, op accessOp, rsi *domain.Res
 // ProjectRoleCheck is the invitation service's check of a user's strongest
 // role on a project (ADR 086): the inviter must still hold admin, and a
 // redeemer who holds any role is already a member. It asks the resolver, so
-// every path to the project counts, platform operators included. It reads
+// every path to the project counts, platform admins included. It reads
 // through the caller's transaction, so it resolves the user's home itself.
 func ProjectRoleCheck(platformProjectID string) service.ProjectRoleCheck {
 	return func(ctx context.Context, stmts service.AllStatements, projectID, userID string) (string, error) {
@@ -725,32 +725,32 @@ func checkAccess(ctx context.Context, r *resolver.Resolver, stmts service.AuthzR
 			dec, path = objectDec, objectPath
 		}
 	}
-	if path == resolver.PathPlatformOperator {
-		markPlatformOperator(ctx, scope)
+	if path == resolver.PathPlatformAdmin {
+		markPlatformAdmin(ctx, scope)
 	}
 	return dec, nil
 }
 
-// markPlatformOperator records on the request's events that the platform
+// markPlatformAdmin records on the request's events that the platform
 // operator relation, not a grant on the project, authorized it (ADR 075 §5).
-func markPlatformOperator(ctx context.Context, scope ScopeContext) {
+func markPlatformAdmin(ctx context.Context, scope ScopeContext) {
 	audit.MarkAuthorization(ctx, domain.EventAuthorizationMetadata{
-		Path:               resolver.PathPlatformOperator.String(),
+		Path:               resolver.PathPlatformAdmin.String(),
 		ActorHomeProjectID: scope.ProjectID,
 	})
 }
 
-// platformOperator reports whether the credential is a platform admin (ADR
+// platformAdmin reports whether the credential is a platform admin (ADR
 // 099 §1; the operator of ADR 075 §3), who administers every project. The
 // writes ADR 099 §1 keeps admin-only ask this, so a platform editor or viewer
 // is no operator.
-func (h *Handler) platformOperator(ctx context.Context, scope ScopeContext) (bool, error) {
-	return h.platformOperatorWith(ctx, resolver.New(), scope)
+func (h *Handler) platformAdmin(ctx context.Context, scope ScopeContext) (bool, error) {
+	return h.platformAdminWith(ctx, resolver.New(), scope)
 }
 
-// platformOperatorWith is platformOperator asking through r, so a caller that
+// platformAdminWith is platformAdmin asking through r, so a caller that
 // checks projects next reads the active catalog once.
-func (h *Handler) platformOperatorWith(ctx context.Context, r *resolver.Resolver, scope ScopeContext) (bool, error) {
+func (h *Handler) platformAdminWith(ctx context.Context, r *resolver.Resolver, scope ScopeContext) (bool, error) {
 	return h.platformRole(ctx, r, scope, domain.ProjectRoleAdmin)
 }
 
@@ -773,13 +773,13 @@ func (h *Handler) platformRole(ctx context.Context, r *resolver.Resolver, scope 
 		Relation:          relation,
 	}
 	// Before the statements are needed: most sessions cannot be operators.
-	if !req.PlatformOperatorEligible() {
+	if !req.PlatformAdminEligible() {
 		return false, nil
 	}
 	if h == nil || h.pool == nil {
 		return false, domain.ErrInternal(errors.New("authz statements not configured"))
 	}
-	ok, err := r.PlatformOperator(ctx, h.pool.Statements(), req)
+	ok, err := r.PlatformAdmin(ctx, h.pool.Statements(), req)
 	if err != nil {
 		return false, domain.ErrInternal(err).WithMessage("authz permission check failed")
 	}

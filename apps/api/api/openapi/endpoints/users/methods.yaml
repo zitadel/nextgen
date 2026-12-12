@@ -19,9 +19,9 @@ post:
     With `lifecycle_owner_team_id`, that team also owns the user's lifecycle:
     deactivating the team with `deactivateTeam` (`DELETE /teams/{team_id}`)
     deactivates the user. The user joins the team too, so the rule above
-    applies. In the deployment's platform project only an operator creates a
+    applies. In the deployment's platform project only a platform admin creates a
     user a team owns, the other callers answering `403 user.permission_denied`
-    with `details.details.reason` `operators_only`.
+    with `details.details.reason` `platform_admins_only`.
   tags:
     - Users
   security:

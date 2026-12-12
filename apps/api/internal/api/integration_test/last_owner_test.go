@@ -231,7 +231,7 @@ type lastOwnerFixture struct {
 	customer       *domain.Project
 	platformClient *helpers.ApiClient
 	customerClient *helpers.ApiClient
-	// operatorClient is a platform operator's Console session: the one who
+	// operatorClient is a platform admin's Console session: the one who
 	// deletes a customer's account or adds to a customer's owning team, since
 	// the platform project's own admins do not cover what those accounts hold
 	// (ADR 094 §4, §7).
@@ -260,11 +260,11 @@ func newLastOwnerFixture(t *testing.T) lastOwnerFixture {
 }
 
 // operatorSessionClient is a client with the Console session of a new
-// platform operator, whose grant ends with the test.
+// platform admin, whose grant ends with the test.
 func operatorSessionClient(t *testing.T) *helpers.ApiClient {
 	t.Helper()
 	operatorID := platformUser(t)
-	grantPlatformOperator(t, operatorID)
+	grantPlatformAdmin(t, operatorID)
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	client.SetSessionToken(platformSessionCookie(t, operatorID).Value)

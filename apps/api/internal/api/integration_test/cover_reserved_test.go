@@ -166,7 +166,7 @@ func TestPlatformProjectHasNoAdminsOfItsOwn(t *testing.T) {
 	t.Run("a platform admin writes users, the sign-in configuration and a team without an admin", func(t *testing.T) {
 		t.Parallel()
 		adminID := reservedUser(t, h)
-		named := domain.NewPlatformOperatorAssignment(platform.ID, adminID)
+		named := domain.NewPlatformAdminAssignment(platform.ID, adminID)
 		require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), named))
 		t.Cleanup(func() {
 			_ = stmts.RevokeAuthzAssignment(context.Background(), platform.ID, named.ID)

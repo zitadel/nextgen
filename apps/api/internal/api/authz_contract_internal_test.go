@@ -412,7 +412,7 @@ type recordingAuthzStmts struct {
 
 	// sessionUser answers CheckSessionUser.
 	sessionUser bool
-	// operator answers CheckPlatformOperator.
+	// operator answers CheckPlatformAdmin.
 	operator bool
 
 	mu           sync.Mutex
@@ -440,7 +440,7 @@ func (s *recordingAuthzStmts) CheckAuthz(_ context.Context, params domain.AuthzC
 	return allowed, s.foothold, nil
 }
 
-func (s *recordingAuthzStmts) CheckPlatformOperator(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
+func (s *recordingAuthzStmts) CheckPlatformAdmin(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.operators = append(s.operators, params)

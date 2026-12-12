@@ -12,7 +12,7 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// ReconcileOperators makes the deployment's platform operators match its
+// ReconcilePlatformAdmins makes the deployment's platform admins match its
 // configuration (ADR 075 §4). It grants platform.operator to every listed user
 // that exists in the platform project and warns about listed ids that do not.
 // It revokes the operator assignments configuration granted earlier to users
@@ -26,7 +26,7 @@ import (
 //
 // An empty platformProjectID is a deployment without a platform project, which
 // configuration validation only allows with no operators listed.
-func ReconcileOperators(ctx context.Context, pool service.StatementPool, platformProjectID string, userIDs []string) error {
+func ReconcilePlatformAdmins(ctx context.Context, pool service.StatementPool, platformProjectID string, userIDs []string) error {
 	if platformProjectID == "" {
 		return nil
 	}
@@ -35,9 +35,9 @@ func ReconcileOperators(ctx context.Context, pool service.StatementPool, platfor
 		listed[id] = true
 	}
 
-	current, err := pool.Statements().ListActiveAuthzAssignmentsByRelation(ctx, platformProjectID, domain.AuthzObjectTypePlatform, domain.AuthzRelationOperator)
+	current, err := pool.Statements().ListActiveAuthzAssignmentsByRelation(ctx, platformProjectID, domain.AuthzObjectTypePlatform, domain.AuthzRelationPlatformAdmin)
 	if err != nil {
-		return fmt.Errorf("list platform operators: %w", err)
+		return fmt.Errorf("list platform admins: %w", err)
 	}
 	held := make(map[string]bool, len(current))
 	for _, a := range current {
@@ -46,9 +46,9 @@ func ReconcileOperators(ctx context.Context, pool service.StatementPool, platfor
 			continue
 		}
 		if err := revokeOperator(ctx, pool, a); err != nil {
-			return fmt.Errorf("revoke platform operator %q: %w", a.PrincipalID, err)
+			return fmt.Errorf("revoke platform admin %q: %w", a.PrincipalID, err)
 		}
-		slog.Info("platform operators: revoked, no longer configured", slog.String("user_id", a.PrincipalID))
+		slog.Info("platform admins: revoked, no longer configured", slog.String("user_id", a.PrincipalID))
 	}
 
 	for _, id := range userIDs {
@@ -58,17 +58,17 @@ func ReconcileOperators(ctx context.Context, pool service.StatementPool, platfor
 		held[id] = true
 		exists, err := userExists(ctx, pool.Statements(), platformProjectID, id)
 		if err != nil {
-			return fmt.Errorf("look up platform operator %q: %w", id, err)
+			return fmt.Errorf("look up platform admin %q: %w", id, err)
 		}
 		if !exists {
-			slog.Warn("platform operators: no such user in the platform project, not granted",
+			slog.Warn("platform admins: no such user in the platform project, not granted",
 				slog.String("user_id", id), slog.String("project_id", platformProjectID))
 			continue
 		}
 		if err := grantOperator(ctx, pool, platformProjectID, id); err != nil {
-			return fmt.Errorf("grant platform operator %q: %w", id, err)
+			return fmt.Errorf("grant platform admin %q: %w", id, err)
 		}
-		slog.Info("platform operators: granted", slog.String("user_id", id))
+		slog.Info("platform admins: granted", slog.String("user_id", id))
 	}
 	return nil
 }
@@ -92,7 +92,7 @@ func userExists(ctx context.Context, stmts service.AllStatements, projectID, use
 
 func grantOperator(ctx context.Context, pool service.StatementPool, platformProjectID, userID string) error {
 	err := pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
-		a := domain.NewPlatformOperatorAssignment(platformProjectID, userID)
+		a := domain.NewPlatformAdminAssignment(platformProjectID, userID)
 		if err := tx.Statements().CreateAuthzAssignment(ctx, a); err != nil {
 			return err
 		}

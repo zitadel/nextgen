@@ -481,41 +481,41 @@ func (c *MockAllStatementsCheckAuthzProjectsCall) DoAndReturn(f func(context.Con
 	return c
 }
 
-// CheckPlatformOperator mocks base method.
-func (m *MockAllStatements) CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
+// CheckPlatformAdmin mocks base method.
+func (m *MockAllStatements) CheckPlatformAdmin(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckPlatformOperator", ctx, params)
+	ret := m.ctrl.Call(m, "CheckPlatformAdmin", ctx, params)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// CheckPlatformOperator indicates an expected call of CheckPlatformOperator.
-func (mr *MockAllStatementsMockRecorder) CheckPlatformOperator(ctx, params any) *MockAllStatementsCheckPlatformOperatorCall {
+// CheckPlatformAdmin indicates an expected call of CheckPlatformAdmin.
+func (mr *MockAllStatementsMockRecorder) CheckPlatformAdmin(ctx, params any) *MockAllStatementsCheckPlatformAdminCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckPlatformOperator", reflect.TypeOf((*MockAllStatements)(nil).CheckPlatformOperator), ctx, params)
-	return &MockAllStatementsCheckPlatformOperatorCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckPlatformAdmin", reflect.TypeOf((*MockAllStatements)(nil).CheckPlatformAdmin), ctx, params)
+	return &MockAllStatementsCheckPlatformAdminCall{Call: call}
 }
 
-// MockAllStatementsCheckPlatformOperatorCall wrap *gomock.Call
-type MockAllStatementsCheckPlatformOperatorCall struct {
+// MockAllStatementsCheckPlatformAdminCall wrap *gomock.Call
+type MockAllStatementsCheckPlatformAdminCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAllStatementsCheckPlatformOperatorCall) Return(arg0 bool, arg1 error) *MockAllStatementsCheckPlatformOperatorCall {
+func (c *MockAllStatementsCheckPlatformAdminCall) Return(arg0 bool, arg1 error) *MockAllStatementsCheckPlatformAdminCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAllStatementsCheckPlatformOperatorCall) Do(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAllStatementsCheckPlatformOperatorCall {
+func (c *MockAllStatementsCheckPlatformAdminCall) Do(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAllStatementsCheckPlatformAdminCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAllStatementsCheckPlatformOperatorCall) DoAndReturn(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAllStatementsCheckPlatformOperatorCall {
+func (c *MockAllStatementsCheckPlatformAdminCall) DoAndReturn(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAllStatementsCheckPlatformAdminCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -17527,41 +17527,41 @@ func (c *MockAuthzResolverStatementsCheckAuthzProjectsCall) DoAndReturn(f func(c
 	return c
 }
 
-// CheckPlatformOperator mocks base method.
-func (m *MockAuthzResolverStatements) CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
+// CheckPlatformAdmin mocks base method.
+func (m *MockAuthzResolverStatements) CheckPlatformAdmin(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "CheckPlatformOperator", ctx, params)
+	ret := m.ctrl.Call(m, "CheckPlatformAdmin", ctx, params)
 	ret0, _ := ret[0].(bool)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// CheckPlatformOperator indicates an expected call of CheckPlatformOperator.
-func (mr *MockAuthzResolverStatementsMockRecorder) CheckPlatformOperator(ctx, params any) *MockAuthzResolverStatementsCheckPlatformOperatorCall {
+// CheckPlatformAdmin indicates an expected call of CheckPlatformAdmin.
+func (mr *MockAuthzResolverStatementsMockRecorder) CheckPlatformAdmin(ctx, params any) *MockAuthzResolverStatementsCheckPlatformAdminCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckPlatformOperator", reflect.TypeOf((*MockAuthzResolverStatements)(nil).CheckPlatformOperator), ctx, params)
-	return &MockAuthzResolverStatementsCheckPlatformOperatorCall{Call: call}
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckPlatformAdmin", reflect.TypeOf((*MockAuthzResolverStatements)(nil).CheckPlatformAdmin), ctx, params)
+	return &MockAuthzResolverStatementsCheckPlatformAdminCall{Call: call}
 }
 
-// MockAuthzResolverStatementsCheckPlatformOperatorCall wrap *gomock.Call
-type MockAuthzResolverStatementsCheckPlatformOperatorCall struct {
+// MockAuthzResolverStatementsCheckPlatformAdminCall wrap *gomock.Call
+type MockAuthzResolverStatementsCheckPlatformAdminCall struct {
 	*gomock.Call
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAuthzResolverStatementsCheckPlatformOperatorCall) Return(arg0 bool, arg1 error) *MockAuthzResolverStatementsCheckPlatformOperatorCall {
+func (c *MockAuthzResolverStatementsCheckPlatformAdminCall) Return(arg0 bool, arg1 error) *MockAuthzResolverStatementsCheckPlatformAdminCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAuthzResolverStatementsCheckPlatformOperatorCall) Do(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAuthzResolverStatementsCheckPlatformOperatorCall {
+func (c *MockAuthzResolverStatementsCheckPlatformAdminCall) Do(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAuthzResolverStatementsCheckPlatformAdminCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAuthzResolverStatementsCheckPlatformOperatorCall) DoAndReturn(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAuthzResolverStatementsCheckPlatformOperatorCall {
+func (c *MockAuthzResolverStatementsCheckPlatformAdminCall) DoAndReturn(f func(context.Context, domain.AuthzPlatformCheckParams) (bool, error)) *MockAuthzResolverStatementsCheckPlatformAdminCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

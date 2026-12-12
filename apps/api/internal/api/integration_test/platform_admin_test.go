@@ -40,12 +40,12 @@ func platformUser(t *testing.T) string {
 	return userID
 }
 
-// grantPlatformOperator writes the assignment platform.operators would
+// grantPlatformAdmin writes the assignment platform.operators would
 // reconcile for userID (ADR 075 §4) and revokes it when the test ends.
-func grantPlatformOperator(t *testing.T, userID string) {
+func grantPlatformAdmin(t *testing.T, userID string) {
 	t.Helper()
 	platform := harness.EnsurePlatformProject(t)
-	grant := domain.NewPlatformOperatorAssignment(platform.ID, userID)
+	grant := domain.NewPlatformAdminAssignment(platform.ID, userID)
 	stmts := harness.EnsureServiceDB(t).Statements()
 	require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), grant))
 	t.Cleanup(func() { _ = stmts.RevokeAuthzAssignment(context.Background(), platform.ID, grant.ID) })
@@ -82,12 +82,12 @@ func listsProject(t *testing.T, cookie *http.Cookie, projectID string) bool {
 	return false
 }
 
-// TestPlatformOperatorConsoleSession pins ADR 075 end to end. A platform
+// TestPlatformAdminConsoleSession pins ADR 075 end to end. A platform
 // operator's Console session manages a project nobody granted it, finds it
 // among the projects it can act on, and its writes are marked in the
 // customer's own events. Nobody else in the platform project gets any of that,
 // an administrator of the platform project included (ADR 053 §9).
-func TestPlatformOperatorConsoleSession(t *testing.T) {
+func TestPlatformAdminConsoleSession(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
@@ -96,7 +96,7 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 	customerUserID, _ := harness.CreateUserOwnedByTeam(t, customer.ID)
 
 	operatorID := platformUser(t)
-	grantPlatformOperator(t, operatorID)
+	grantPlatformAdmin(t, operatorID)
 	operator := platformSessionCookie(t, operatorID)
 
 	peer := platformSessionCookie(t, platformUser(t))
@@ -130,7 +130,7 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 			var meta domain.EventMetadata
 			require.NoError(t, json.Unmarshal(ev.Metadata, &meta))
 			require.NotNil(t, meta.Authorization, "%s", ev.EventType)
-			assert.Equal(t, domain.EventAuthorizationPathPlatformOperator, meta.Authorization.Path)
+			assert.Equal(t, domain.EventAuthorizationPathPlatformAdmin, meta.Authorization.Path)
 			assert.Equal(t, platform.ID, meta.Authorization.ActorHomeProjectID)
 		}
 	})
@@ -152,7 +152,7 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 
 	t.Run("a deactivated operator loses access though the session lives on", func(t *testing.T) {
 		goneID := platformUser(t)
-		grantPlatformOperator(t, goneID)
+		grantPlatformAdmin(t, goneID)
 		gone := platformSessionCookie(t, goneID)
 		status, body := consoleCall(t, gone, http.MethodGet, "/projects/"+customer.ID, "")
 		require.Equal(t, http.StatusOK, status, body)
@@ -163,11 +163,11 @@ func TestPlatformOperatorConsoleSession(t *testing.T) {
 	})
 }
 
-// TestPlatformOperatorReadsUnclaimedEvents pins ADR 049 §4 as amended on
-// 2026-11-10: a platform operator reads the events of a project nobody has
+// TestPlatformAdminReadsUnclaimedEvents pins ADR 049 §4 as amended on
+// 2026-11-10: a platform admin reads the events of a project nobody has
 // claimed, while the project's own secret and a platform user with a grant on
 // it, who is no operator, still read none until the claim.
-func TestPlatformOperatorReadsUnclaimedEvents(t *testing.T) {
+func TestPlatformAdminReadsUnclaimedEvents(t *testing.T) {
 	t.Parallel()
 
 	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
@@ -197,7 +197,7 @@ func TestPlatformOperatorReadsUnclaimedEvents(t *testing.T) {
 
 	t.Run("an operator reads them", func(t *testing.T) {
 		operatorID := platformUser(t)
-		grantPlatformOperator(t, operatorID)
+		grantPlatformAdmin(t, operatorID)
 		operator := platformSessionCookie(t, operatorID)
 
 		status, raw := consoleCall(t, operator, http.MethodGet, list, "")
@@ -244,7 +244,7 @@ func TestPlatformProjectReadGatesTheRoot(t *testing.T) {
 	path := "/platform"
 
 	operatorID := platformUser(t)
-	grantPlatformOperator(t, operatorID)
+	grantPlatformAdmin(t, operatorID)
 
 	adminID := platformUser(t)
 	admin := harness.SeedProjectAdmin(t, platform.ID, adminID)

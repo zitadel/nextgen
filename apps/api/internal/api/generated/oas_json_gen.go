@@ -65750,8 +65750,8 @@ func (s *EventMetadataAuthorizationPath) Decode(d *jx.Decoder) error {
 	}
 	// Try to use constant string.
 	switch EventMetadataAuthorizationPath(v) {
-	case EventMetadataAuthorizationPathPlatformOperator:
-		*s = EventMetadataAuthorizationPathPlatformOperator
+	case EventMetadataAuthorizationPathPlatformAdmin:
+		*s = EventMetadataAuthorizationPathPlatformAdmin
 	default:
 		*s = EventMetadataAuthorizationPath(v)
 	}

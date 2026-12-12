@@ -35,7 +35,7 @@ type Request struct {
 	// AuthzCheckParams.HomeProjectID() when unset.
 	HomeProjectID string
 	// PlatformProjectID is the deployment's platform project (ADR 075). It
-	// adds the platform operator path, which applies only to a user homed
+	// adds the platform admin path, which applies only to a user homed
 	// there; empty leaves it out.
 	PlatformProjectID string
 }
@@ -146,13 +146,13 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 	o := outcome{decision: DecisionNotFound}
 	if allowed {
 		o = outcome{decision: DecisionAllow, path: PathGrant}
-	} else if params.PlatformOperatorEligible() {
-		operator, err := stmts.CheckPlatformOperator(ctx, params.PlatformCheckParams())
+	} else if params.PlatformAdminEligible() {
+		operator, err := stmts.CheckPlatformAdmin(ctx, params.PlatformCheckParams())
 		if err != nil {
 			return DecisionUnspecified, PathNone, err
 		}
 		if operator {
-			o = outcome{decision: DecisionAllow, path: PathPlatformOperator}
+			o = outcome{decision: DecisionAllow, path: PathPlatformAdmin}
 		}
 	}
 	if o.decision == DecisionNotFound && foothold {
@@ -163,7 +163,7 @@ func (r *Resolver) CheckPath(ctx context.Context, stmts service.AuthzResolverSta
 }
 
 // CheckProjects is CheckPath for each of projectIDs, req.ProjectID ignored,
-// in one statement for the grants and at most one for the platform operator
+// in one statement for the grants and at most one for the platform admin
 // path, which does not depend on the project. Decisions and paths follow
 // projectIDs' order. It answers the questions CheckPath answers without a
 // target resource; a check naming one (ResourceID) goes through CheckPath.
@@ -208,16 +208,16 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 		case result.Allowed:
 			decisions[i], paths[i] = DecisionAllow, PathGrant
 			continue
-		case params.PlatformOperatorEligible():
+		case params.PlatformAdminEligible():
 			if !operatorAsked {
 				operatorAsked = true
-				operator, err = stmts.CheckPlatformOperator(ctx, params.PlatformCheckParams())
+				operator, err = stmts.CheckPlatformAdmin(ctx, params.PlatformCheckParams())
 				if err != nil {
 					return nil, nil, err
 				}
 			}
 			if operator {
-				decisions[i], paths[i] = DecisionAllow, PathPlatformOperator
+				decisions[i], paths[i] = DecisionAllow, PathPlatformAdmin
 				continue
 			}
 		}
@@ -228,23 +228,23 @@ func (r *Resolver) CheckProjects(ctx context.Context, stmts service.AuthzResolve
 	return decisions, paths, nil
 }
 
-// PlatformOperator reports whether req's principal holds ObjectType.Relation on
-// every object through the platform operator relation (ADR 075 §3), without a
+// PlatformAdmin reports whether req's principal holds ObjectType.Relation on
+// every object through the platform admin role (ADR 075 §3), without a
 // target project: listMyProjects asks it for project.viewer to decide whether
 // the session user's projects are every project. ProjectID is not consulted;
 // a principal that cannot hold the relation is answered without a query.
-func (r *Resolver) PlatformOperator(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (bool, error) {
+func (r *Resolver) PlatformAdmin(ctx context.Context, stmts service.AuthzResolverStatements, req Request) (bool, error) {
 	if err := validateQuestion(req); err != nil {
 		return false, err
 	}
-	if !req.PlatformOperatorEligible() {
+	if !req.PlatformAdminEligible() {
 		return false, nil
 	}
 	catalogID, err := r.ActiveCatalogID(ctx, stmts)
 	if err != nil {
 		return false, err
 	}
-	return stmts.CheckPlatformOperator(ctx, checkParams(catalogID, req).PlatformCheckParams())
+	return stmts.CheckPlatformAdmin(ctx, checkParams(catalogID, req).PlatformCheckParams())
 }
 
 // StrongestProjectRole returns the strongest of domain.ProjectRoles req's
@@ -268,11 +268,11 @@ func (r *Resolver) StrongestProjectRole(ctx context.Context, stmts service.Authz
 	return held, nil
 }
 
-// PlatformOperatorEligible reports whether req's principal can hold the platform
-// operator relation at all (domain.AuthzCheckParams.PlatformOperatorEligible),
+// PlatformAdminEligible reports whether req's principal can hold the platform
+// operator relation at all (domain.AuthzCheckParams.PlatformAdminEligible),
 // so a caller can skip the question before it has statements to ask with.
-func (req Request) PlatformOperatorEligible() bool {
-	return checkParams("", req).PlatformOperatorEligible()
+func (req Request) PlatformAdminEligible() bool {
+	return checkParams("", req).PlatformAdminEligible()
 }
 
 // ListObjects returns resource_scope_index ids of ResourceKind the principal may see.
