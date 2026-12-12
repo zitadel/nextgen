@@ -123,5 +123,16 @@ move in the same release.
 
 - The end-user paths (`flows`, `auth_attempts`, `sessions`) get no alias
   either: an old path answers `404` like every other (§4).
-- A customer may create teams in the platform project. The rules for who
-  creates one and who manages its members are a follow-up change.
+- A customer may create teams in the platform project. A person signed in
+  to the platform creates one without a role there and becomes its first
+  member and its team admin. Team admins and platform admins rename the
+  team, add and remove its members and deactivate it; a member who is no
+  team admin reads it. This is ADR 099 §2's team admin ahead of its catalog:
+  until ADR 099 §6 step 2 seeds `team.admin`, the creator holds `admin`
+  scoped to that one team, the shape the personal team's owner row already
+  has. As ADR 099 §2 says, a project admin who gives a role to a team's
+  members trusts its team admins to choose them.
+- On the platform project nobody but an operator takes a user out of the
+  personal team sign-up gave them or deactivates one, and no team takes a
+  name of the form personal teams get. A person creates teams without a role
+  until they are a member of 50.

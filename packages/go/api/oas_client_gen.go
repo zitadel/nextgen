@@ -522,7 +522,11 @@ type Invoker interface {
 	// Creates a team in the project, with a name no other team in the project has.
 	//
 	// A team groups users inside a project and can represent a customer. A taken name is refused with
-	// `409 team.already_exists`: choose another name. The new team has no members yet.
+	// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
+	// on the platform project, a person signed in to it creates a team without a role there and becomes
+	// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
+	// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
+	// server gives a personal team is refused with `400 team.name_invalid`.
 	//
 	// POST /projects/{project_id}/teams
 	CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error)
@@ -531,7 +535,8 @@ type Invoker interface {
 	// Adds an existing user of the team's project to the team as an active member.
 	//
 	// The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-	// that holds a role assignment, gets that team's role.
+	// that holds a role assignment, gets that team's role. On the platform project, the team's admins add
+	// members too.
 	//
 	// The request is idempotent. Adding a user who is already an active member answers `201` with the
 	// membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -616,7 +621,9 @@ type Invoker interface {
 	// whose deactivation would deactivate the last active member of a team that owns a project is refused
 	// with `409 proj.last_owner`, which names those projects: add another member to that team first. On
 	// the deployment's platform project, a team that owns the lifecycle of an active account is
-	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
+	// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team of
+	// the platform project is also deactivated by its admins. Nobody but an operator deactivates the
+	// personal team sign-up gave a user (reason `personal_team`).
 	//
 	// Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 	// deployment's platform project, the caller must hold, on every project the team holds a role
@@ -644,8 +651,10 @@ type Invoker interface {
 	//
 	// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 	//
-	// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
-	// but they no longer carry the team's roles.
+	// The caller needs the `admin` role on the team's project, or, on the platform project, the team's
+	// admin role. On the platform project nobody but an operator takes a user out of the personal team
+	// sign-up gave them (`403 team.permission_denied`, reason `personal_team`). The user keeps their
+	// sessions and tokens, but they no longer carry the team's roles.
 	//
 	// The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 	// `204` and changes nothing. A change sends a `team.membership.updated` event, and a
@@ -1138,7 +1147,8 @@ type Invoker interface {
 	//
 	// Returns a team, a group of users inside a project, by ID.
 	//
-	// A deactivated team is still returned, with status `deactivated`.
+	// A deactivated team is still returned, with status `deactivated`. On the platform project, an active
+	// member of the team reads it without a role.
 	//
 	// GET /projects/{project_id}/teams/{team_id}
 	GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error)
@@ -2248,7 +2258,9 @@ type Invoker interface {
 	// Renames an active team.
 	//
 	// Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
-	// within the project, and a taken name answers `409`: choose another name.
+	// within the project, and a taken name answers `409`: choose another name. On the platform project,
+	// the team's admins rename it too, and no team takes a name of the form the server gives a personal
+	// team (`400 team.name_invalid`).
 	//
 	// PATCH /projects/{project_id}/teams/{team_id}
 	UpdateTeam(ctx context.Context, request *UpdateTeamRequest, params UpdateTeamParams) (UpdateTeamRes, error)
@@ -5449,7 +5461,11 @@ func (c *Client) sendCreateSession(ctx context.Context, request *CreateSessionRe
 // Creates a team in the project, with a name no other team in the project has.
 //
 // A team groups users inside a project and can represent a customer. A taken name is refused with
-// `409 team.already_exists`: choose another name. The new team has no members yet.
+// `409 team.already_exists`: choose another name. The new team has no members yet, with one exception:
+// on the platform project, a person signed in to it creates a team without a role there and becomes
+// its first member and its admin. Such a person is refused with `403 team.permission_denied`, reason
+// `team_limit`, once they are a member of 50 teams of the platform project, and a name of the form the
+// server gives a personal team is refused with `400 team.name_invalid`.
 //
 // POST /projects/{project_id}/teams
 func (c *Client) CreateTeam(ctx context.Context, request *CreateTeamRequest, params CreateTeamParams) (CreateTeamRes, error) {
@@ -5611,7 +5627,8 @@ func (c *Client) sendCreateTeam(ctx context.Context, request *CreateTeamRequest,
 // Adds an existing user of the team's project to the team as an active member.
 //
 // The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-// that holds a role assignment, gets that team's role.
+// that holds a role assignment, gets that team's role. On the platform project, the team's admins add
+// members too.
 //
 // The request is idempotent. Adding a user who is already an active member answers `201` with the
 // membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -6231,7 +6248,9 @@ func (c *Client) sendCreateUserPasskeyRegistration(ctx context.Context, request 
 // whose deactivation would deactivate the last active member of a team that owns a project is refused
 // with `409 proj.last_owner`, which names those projects: add another member to that team first. On
 // the deployment's platform project, a team that owns the lifecycle of an active account is
-// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
+// deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`). A team of
+// the platform project is also deactivated by its admins. Nobody but an operator deactivates the
+// personal team sign-up gave a user (reason `personal_team`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
 // deployment's platform project, the caller must hold, on every project the team holds a role
@@ -6568,8 +6587,10 @@ func (c *Client) sendDeleteRoleAssignment(ctx context.Context, params DeleteRole
 //
 // Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
-// The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
-// but they no longer carry the team's roles.
+// The caller needs the `admin` role on the team's project, or, on the platform project, the team's
+// admin role. On the platform project nobody but an operator takes a user out of the personal team
+// sign-up gave them (`403 team.permission_denied`, reason `personal_team`). The user keeps their
+// sessions and tokens, but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
 // `204` and changes nothing. A change sends a `team.membership.updated` event, and a
@@ -12138,7 +12159,8 @@ func (c *Client) sendGetSession(ctx context.Context, params GetSessionParams) (r
 //
 // Returns a team, a group of users inside a project, by ID.
 //
-// A deactivated team is still returned, with status `deactivated`.
+// A deactivated team is still returned, with status `deactivated`. On the platform project, an active
+// member of the team reads it without a role.
 //
 // GET /projects/{project_id}/teams/{team_id}
 func (c *Client) GetTeam(ctx context.Context, params GetTeamParams) (GetTeamRes, error) {
@@ -24159,7 +24181,9 @@ func (c *Client) sendUpdateProject(ctx context.Context, request *PatchProjectReq
 // Renames an active team.
 //
 // Only active teams can be updated. A deactivated team answers `404`. The new name must be unique
-// within the project, and a taken name answers `409`: choose another name.
+// within the project, and a taken name answers `409`: choose another name. On the platform project,
+// the team's admins rename it too, and no team takes a name of the form the server gives a personal
+// team (`400 team.name_invalid`).
 //
 // PATCH /projects/{project_id}/teams/{team_id}
 func (c *Client) UpdateTeam(ctx context.Context, request *UpdateTeamRequest, params UpdateTeamParams) (UpdateTeamRes, error) {
