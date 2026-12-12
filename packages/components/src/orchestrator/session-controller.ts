@@ -59,7 +59,7 @@ function sessionErrorDetail(
 
 /**
  * The signed-in identity and the sign-out call shared by `<zitadel-session>`,
- * `<zitadel-logout>` and `<zitadel-account>`: one `GET /sessions/me` once a project is resolvable,
+ * `<zitadel-logout>` and `<zitadel-my-profile>`: one `GET /sessions/me` once a project is resolvable,
  * and `DELETE /sessions/me` that fires `zitadel-signout` on success.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The session was revoked; carries the display and identifier.

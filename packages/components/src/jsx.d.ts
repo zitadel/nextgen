@@ -16,9 +16,9 @@
  */
 import type React from "react";
 import type {
-  ZitadelAccount,
   ZitadelLogin,
   ZitadelLogout,
+  ZitadelMyProfile,
   ZitadelSession,
 } from "@zitadel/components";
 
@@ -66,18 +66,19 @@ declare module "react" {
           heading?: string;
           "logout-label"?: string;
         };
-      "zitadel-account": React.HTMLAttributes<HTMLElement> &
-        React.RefAttributes<ZitadelAccount> & {
-          project?: ZitadelAccount["project"];
-          variant?: ZitadelAccount["variant"];
-          theme?: ZitadelAccount["theme"];
-          suppressHeader?: ZitadelAccount["suppressHeader"];
+      "zitadel-my-profile": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyProfile> & {
+          project?: ZitadelMyProfile["project"];
+          variant?: ZitadelMyProfile["variant"];
+          theme?: ZitadelMyProfile["theme"];
+          suppressHeader?: ZitadelMyProfile["suppressHeader"];
           "suppress-header"?: boolean;
+          lang?: ZitadelMyProfile["lang"];
+          locales?: ZitadelMyProfile["locales"];
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
           url?: string;
-          section?: string;
         };
       "zitadel-logout": React.HTMLAttributes<HTMLElement> &
         React.RefAttributes<ZitadelLogout> & {

@@ -1,12 +1,12 @@
 import { renderToString } from "solid-js/web";
 import { describe, expect, it } from "vitest";
 
-import { ZitadelAccount, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import { ZitadelMyProfile, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
 import {
   type ZitadelWidgetName,
   widgetNames,
   widgetTags,
-  ZITADEL_ACCOUNT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -42,7 +42,7 @@ async function renderAttributes(
     login: ZitadelLogin,
     logout: ZitadelLogout,
     session: ZitadelSession,
-    account: ZitadelAccount,
+    myProfile: ZitadelMyProfile,
   }[widget];
   return serverAttributes(
     widgetTags[widget],
@@ -55,17 +55,20 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
-    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
+    myProfile: ZITADEL_MY_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(
     "writes no property and no callback of the %s widget as an attribute",
     async (widget) => {
       const callbacks = Object.values(handlers[widget]);
-      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const properties = [
+        "project",
+        ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
+      ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
-        ...(widget === "login" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myProfile" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
       });
 

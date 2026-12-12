@@ -3,7 +3,7 @@ import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
   ZitadelSession as ZitadelSessionElement,
-  ZitadelAccount as ZitadelAccountElement,
+  ZitadelMyProfile as ZitadelMyProfileElement,
 } from "@zitadel/components";
 
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
@@ -43,8 +43,8 @@ import {
   type ZitadelLogoutProps,
   ZitadelSession,
   type ZitadelSessionProps,
-  ZitadelAccount,
-  type ZitadelAccountProps,
+  ZitadelMyProfile,
+  type ZitadelMyProfileProps,
 } from "../index";
 
 import {
@@ -135,11 +135,11 @@ describe("the exported props types describe what the components accept", () => {
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
   });
 
-  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
-    type Accepted = PropsOf<typeof ZitadelAccount>;
+  it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
+    type Accepted = PropsOf<typeof ZitadelMyProfile>;
 
-    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
-    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
+    expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -672,7 +672,7 @@ type WidgetProps = {
   login: ZitadelLoginProps;
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
-  account: ZitadelAccountProps;
+  myProfile: ZitadelMyProfileProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -682,7 +682,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: createSignal<ZitadelLoginElement | undefined>(undefined),
     logout: createSignal<ZitadelLogoutElement | undefined>(undefined),
     session: createSignal<ZitadelSessionElement | undefined>(undefined),
-    account: createSignal<ZitadelAccountElement | undefined>(undefined),
+    myProfile: createSignal<ZitadelMyProfileElement | undefined>(undefined),
   };
   const elementFor = ({ style, hidden, tabindex, ...rest }: Attributes) => {
     const given = {
@@ -698,8 +698,8 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
         return <ZitadelLogout {...given} ref={refs.logout} />;
       case "session":
         return <ZitadelSession {...given} ref={refs.session} />;
-      case "account":
-        return <ZitadelAccount {...given} ref={refs.account} />;
+      case "myProfile":
+        return <ZitadelMyProfile {...given} ref={refs.myProfile} />;
     }
   };
   const container = await renderWidget(elementFor(attributes));
