@@ -17,11 +17,11 @@ const PrefixAuthzAssignment ResourcePrefix = "asgn"
 // The platform object (ADR 075): one per deployment, above every team and
 // project. Its roles (ADR 099 §1) close to the same role on every team and
 // project through the implied team.platform and project.platform tuplesets,
-// which hold no rows. AuthzRelationPlatformAdmin is its admin role; ADR 099 §6
-// step 3 renames the Go names.
+// which hold no rows. AuthzRelationPlatformAdmin is its admin role,
+// the platform admin (ADR 099 §4).
 const (
-	AuthzObjectTypePlatform = "platform"
-	AuthzRelationPlatformAdmin   = "admin"
+	AuthzObjectTypePlatform    = "platform"
+	AuthzRelationPlatformAdmin = "admin"
 	// AuthzTuplesetPlatform names the relation that hangs an object off the
 	// deployment's platform object. The resolver reads it as implied.
 	AuthzTuplesetPlatform = "platform"

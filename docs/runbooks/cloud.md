@@ -439,7 +439,7 @@ project's Vercel Firewall, each counting per address in a fixed window of
   (`launcher seed`, after `migrate`) runs the server's `seed` command with the
   function's own configuration, through the pooled URL: it creates the
   platform project, deploys the server's defaults to it, imports the root
-  admin and reconciles the platform operators. A seeding that fails fails
+  admin and reconciles the platform admins. A seeding that fails fails
   the build, and the previous deployment keeps serving.
   - Two builds of one database seed one after the other: the step holds a
     session advisory lock through the direct URL while it seeds.

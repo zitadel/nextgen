@@ -1289,7 +1289,7 @@ type AuthzCatalogStatements interface {
 //     project-wide, to ResourceTeamID or to ResourceID, a membership in the target
 //     team or the target's team, or the user's own record; #2112); without one it
 //     is HasAuthzProjectFoothold.
-//   - CheckPlatformAdmin: the deployment-wide operator path (ADR 075 §3), which the
+//   - CheckPlatformAdmin: the platform admin path (ADR 075 §3, ADR 099), which the
 //     resolver asks when CheckAuthz did not allow.
 //   - ListAuthzObjectIDs: L4/oracle helper materializing authorized RSI ids for one kind.
 //     List *endpoints* compose an injectable SQL predicate (ADR 033); that lands with HTTP wiring.

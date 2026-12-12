@@ -33,7 +33,7 @@ import { NewProjectSheet } from "./new-project-sheet";
  *
  * The list is the Projects page's own read: the newest page first, the search
  * matched on the server across every project, and `Load more` for the rest,
- * since a platform operator can choose from every project of a deployment.
+ * since a platform admin can choose from every project of a deployment.
  * `New project` ends it, for the person whose project is not made yet.
  */
 export function ProjectPicker({

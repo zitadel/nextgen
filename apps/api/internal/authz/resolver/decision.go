@@ -42,7 +42,7 @@ const (
 	PathNone Path = iota
 	// PathGrant: an assignment on the protected project allowed it.
 	PathGrant
-	// PathPlatformAdmin: the deployment-wide operator relation allowed it
+	// PathPlatformAdmin: the platform admin role allowed it
 	// (ADR 075 §3).
 	PathPlatformAdmin
 	// PathSessionUser: the caller is the session's own user (ADR 094 §2).

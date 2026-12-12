@@ -4,7 +4,7 @@ import { claimProject } from "../support/api";
 import { expectNoErrorBoundary } from "../support/screens";
 
 /**
- * A platform operator in the embedded console (#1300): signed up through the
+ * A platform admin in the embedded console (#1300): signed up through the
  * console's own login, so homed in the platform project as a real operator
  * is, and admin of the instance's customer project by claiming it. Every
  * request the browser makes runs on the session cookie alone.
@@ -16,7 +16,7 @@ import { expectNoErrorBoundary } from "../support/screens";
  * error state, and that the project is writable from its settings page.
  */
 
-test("a platform operator reaches every management screen without an error", async ({
+test("a platform admin reaches every management screen without an error", async ({
   page,
   zitadel,
   seed,
@@ -121,13 +121,13 @@ test("a platform operator reaches every management screen without an error", asy
 });
 
 /**
- * A platform operator names themselves (#1801, #1802): the platform project's
+ * A platform admin names themselves (#1801, #1802): the platform project's
  * user schema designates an optional `name` for display, the profile is generated
  * from the operator's own schema — read through the self-access
  * `GET /users/me/schema`, since they hold no grant in the platform project —
  * and once saved the account menu shows the name over the email.
  */
-test("a platform operator adds their name from the account menu", async ({ page, seed }) => {
+test("a platform admin adds their name from the account menu", async ({ page, seed }) => {
   const operator = seed.identity();
 
   await page.goto("/ui/console/");

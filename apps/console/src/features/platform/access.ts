@@ -17,7 +17,7 @@ const lastAnswer = sessionKept((): { value: string | null | undefined } => ({ va
  * console's root (D42, Console ADR 0004 §5 amendment).
  *
  * Its screens are a project's screens, and rows of the root sidebar only for
- * someone who can, which a platform operator always can (root ADR 075) and a
+ * someone who can, which a platform admin always can (root ADR 075) and a
  * cloud customer, holding no grant there, never can. Only they may have it
  * selected (`routes/_authed.tsx`). Signing in to the project, or being homed
  * in it, is not that: the server answers it, from the person's grants, by

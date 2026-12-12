@@ -20,9 +20,9 @@ func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (
 	}
 
 	req := service.ListEventsRequest{
-		ProjectID:        string(params.ProjectID),
-		Limit:            int(params.Limit.Value),
-		PageToken:        string(params.PageToken.Value),
+		ProjectID:     string(params.ProjectID),
+		Limit:         int(params.Limit.Value),
+		PageToken:     string(params.PageToken.Value),
 		PlatformAdmin: h.eventsPlatformAdmin,
 	}
 	if len(params.Category) > 0 {
