@@ -316,7 +316,6 @@ var gateRows = []gateRow{
 		setup: teamConfers(&domain.AuthzAssignment{ProjectID: "proj_owned", ObjectType: "project", Relation: "team"}),
 	},
 
-
 	// A member's role on a team is read as the team is, and changed under
 	// the rule adding a member is held to (ADR 099 §2).
 	{op: "GetTeamRole", cookie: true, relation: viewer, target: onResource, idField: "TeamID", kind: domain.ResourceKindTeam, denied: teamCodes.denied, miss: teamCodes.readMiss},
