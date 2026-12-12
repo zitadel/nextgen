@@ -1,5 +1,6 @@
 post:
   operationId: rotateApplicationClientSecret
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   x-zitadel-returns-secret: true
   x-zitadel-agent-note: Ask the user which `previous_secrets` to send. `revoke` is for a secret that leaked, and stops sign-in until every app has the new secret; `keep_one_day` replaces a secret without signing anyone out.

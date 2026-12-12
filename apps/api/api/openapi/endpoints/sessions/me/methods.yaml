@@ -1,5 +1,6 @@
 get:
   operationId: getMySession
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Get my session
   description: |
@@ -72,6 +73,7 @@ get:
 
 delete:
   operationId: revokeMySession
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Revoke my session
   description: |

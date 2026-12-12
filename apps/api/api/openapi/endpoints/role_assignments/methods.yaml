@@ -1,5 +1,6 @@
 post:
   operationId: createRoleAssignment
+  x-zitadel-availability: project
   x-zitadel-cli: role-assignment create
   summary: Create a role assignment
   description: |

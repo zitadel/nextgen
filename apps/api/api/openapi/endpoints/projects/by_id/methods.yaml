@@ -1,5 +1,6 @@
 get:
   operationId: getProject
+  x-zitadel-availability: both
   x-zitadel-cli: project get
   summary: Get a project by ID
   description: |
@@ -55,6 +56,7 @@ get:
 
 patch:
   operationId: updateProject
+  x-zitadel-availability: both
   x-zitadel-cli: project update
   summary: Update a project
   description: |

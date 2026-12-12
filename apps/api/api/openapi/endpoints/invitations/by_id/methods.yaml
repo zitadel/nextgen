@@ -1,5 +1,6 @@
 get:
   operationId: getInvitation
+  x-zitadel-availability: project
   x-zitadel-cli: invitation get
   summary: Get an invitation
   description: |
@@ -51,6 +52,7 @@ get:
 
 delete:
   operationId: cancelInvitation
+  x-zitadel-availability: project
   x-zitadel-cli: invitation cancel
   x-zitadel-unasked: true
   summary: Cancel an invitation

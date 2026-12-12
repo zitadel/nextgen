@@ -180,23 +180,6 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 	return r, ht.ErrNotImplemented
 }
 
-// CancelPlatformInvitation implements cancelPlatformInvitation operation.
-//
-// The platform's own `cancelInvitation`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
-// can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Cancelling needs the same project `admin` check as `createRoleAssignment`
-// (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
-//
-// DELETE /platform/invitations/{invitation_id}
-func (UnimplementedHandler) CancelPlatformInvitation(ctx context.Context, params CancelPlatformInvitationParams) (r CancelPlatformInvitationRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CompletePlatformUserPasskeyRegistration implements completePlatformUserPasskeyRegistration operation.
 //
 // The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
@@ -509,7 +492,7 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
 // hash of its secret. Records an `auth.token.issued` event.
 //
-// POST /platform/me/personal_access_tokens
+// POST /platform/users/me/personal_access_tokens
 func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (r CreateMyPersonalAccessTokenRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -711,37 +694,6 @@ func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateF
 	return r, ht.ErrNotImplemented
 }
 
-// CreatePlatformInvitation implements createPlatformInvitation operation.
-//
-// The platform's own `createInvitation`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
-// one-shot link.
-//
-// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
-// `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
-// invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
-// `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
-// and the original is deleted in the same transaction. An accepted original cannot be replaced: the
-// request answers `404`.
-//
-// The `link` appears only in this response. Send it to the recipient yourself; whoever opens it and is
-// signed in can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server
-// without a platform project, and when the project already has 100 pending unexpired invitations.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createRoleAssignment` (`POST /role_assignments`),
-// and of a token its scope, `role_assignment.create`: an invitation ends in a role assignment. A
-// replace also needs `role_assignment.delete` of an access token issued for a person, since it deletes
-// the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
-// the original's. Cookie requests follow that scheme's CSRF rules.
-//
-// POST /platform/invitations
-func (UnimplementedHandler) CreatePlatformInvitation(ctx context.Context, req CreateInvitationRequest) (r CreatePlatformInvitationRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CreatePlatformRelease implements createPlatformRelease operation.
 //
 // The platform's own `createRelease`: the same operation for the platform project, which signs in the
@@ -784,42 +736,6 @@ func (UnimplementedHandler) CreatePlatformInvitation(ctx context.Context, req Cr
 //
 // POST /platform/releases
 func (UnimplementedHandler) CreatePlatformRelease(ctx context.Context, req *CreateReleaseRequest) (r CreatePlatformReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreatePlatformRoleAssignment implements createPlatformRoleAssignment operation.
-//
-// The platform's own `createRoleAssignment`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or
-// `project.admin` role on a project.
-//
-// The project is the one named by the `project_id` query parameter. Name the principal with `user`
-// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-// (`asgn_<opaque>`) is the role assignment ID that `getRoleAssignment`
-// (`GET /role_assignments/{role_assignment_id}`) and `deleteRoleAssignment`
-// (`DELETE /role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role
-// assignments are not created here: a claim, which attaches a project to a team, creates them.
-//
-// An unrevoked role assignment with the same principal and role holds that binding even after
-// `expires_at`. Revoke it with `deleteRoleAssignment` before you create it again.
-//
-// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
-// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
-// missing or the role assignment already exists. Creating by `user.identifier` answers `202` with no
-// body on every outcome. Assigning a role to the session caller's own user is
-// `role_assignment.invalid` on either user locator. A `201` role assignment names its user or team by
-// ID only: read it back with `getRoleAssignment` for the identifier and display name. A `202` returns
-// no role assignment ID: find the role assignment with `queryRoleAssignments`
-// (`POST /role_assignments/query`), filtered by `user_id`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-// session caller is authorized as the signed-in person against the target project, even when the
-// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
-//
-// POST /platform/role_assignments
-func (UnimplementedHandler) CreatePlatformRoleAssignment(ctx context.Context, req *CreateRoleAssignmentRequest) (r CreatePlatformRoleAssignmentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1278,25 +1194,6 @@ func (UnimplementedHandler) DeactivatePlatformTeam(ctx context.Context, params D
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (r DeactivateTeamRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// DeletePlatformRoleAssignment implements deletePlatformRoleAssignment operation.
-//
-// The platform's own `deleteRoleAssignment`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// Revokes a role assignment this API manages and emits `role_assignment.deleted`.
-//
-// A revoked role assignment cannot be restored: create a new one. Already-revoked, missing,
-// project-secret setup and owning-team role assignments return `404`. Expired role assignments can
-// still be revoked, so the binding can be reused.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// DELETE /platform/role_assignments/{role_assignment_id}
-func (UnimplementedHandler) DeletePlatformRoleAssignment(ctx context.Context, params DeletePlatformRoleAssignmentParams) (r DeletePlatformRoleAssignmentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1818,7 +1715,7 @@ func (UnimplementedHandler) GetMyPasswordState(ctx context.Context, params GetMy
 // A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/password
+// GET /platform/users/me/password
 func (UnimplementedHandler) GetMyPlatformPasswordState(ctx context.Context) (r GetMyPlatformPasswordStateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1876,7 +1773,7 @@ func (UnimplementedHandler) GetMyPlatformSessionCsrfToken(ctx context.Context) (
 // A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me
+// GET /platform/users/me
 func (UnimplementedHandler) GetMyPlatformUser(ctx context.Context) (r GetMyPlatformUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -1893,7 +1790,7 @@ func (UnimplementedHandler) GetMyPlatformUser(ctx context.Context) (r GetMyPlatf
 // A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/schema
+// GET /platform/users/me/schema
 func (UnimplementedHandler) GetMyPlatformUserSchema(ctx context.Context) (r GetMyPlatformUserSchemaRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2181,22 +2078,6 @@ func (UnimplementedHandler) GetPlatformIdpRevision(ctx context.Context, params G
 	return r, ht.ErrNotImplemented
 }
 
-// GetPlatformInvitation implements getPlatformInvitation operation.
-//
-// The platform's own `getInvitation`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// Returns one invitation by ID for the project named by `project_id`.
-//
-// The response never includes the redeem token or the create-time `link`. Authenticate with a project
-// secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-// `admin` check as `createRoleAssignment` (`POST /role_assignments`).
-//
-// GET /platform/invitations/{invitation_id}
-func (UnimplementedHandler) GetPlatformInvitation(ctx context.Context, params GetPlatformInvitationParams) (r GetPlatformInvitationRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetPlatformOAuthSettings implements getPlatformOAuthSettings operation.
 //
 // The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
@@ -2272,32 +2153,6 @@ func (UnimplementedHandler) GetPlatformPolicyRevision(ctx context.Context, param
 //
 // GET /platform/releases/{release_id}
 func (UnimplementedHandler) GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (r GetPlatformReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetPlatformRoleAssignment implements getPlatformRoleAssignment operation.
-//
-// The platform's own `getRoleAssignment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Returns a role assignment by ID, when this API manages it and it has not been revoked.
-//
-// This API manages role assignments that bind a user or team to the viewer, editor or admin role. An
-// expired role assignment is still returned, so you can revoke it with `deleteRoleAssignment`
-// (`DELETE /role_assignments/{role_assignment_id}`) before you assign the same binding again.
-// Authorization still ignores expired role assignments. Send `project_id` as well as the role
-// assignment ID. Misses, revoked role assignments, project-secret setup rows (`sk_proj`), owning-team
-// (`project.team`) rows and role assignments of another project all return `404`.
-//
-// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
-// principal's home project (the platform project when the server has one), for project secrets and for
-// console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// GET /platform/role_assignments/{role_assignment_id}
-func (UnimplementedHandler) GetPlatformRoleAssignment(ctx context.Context, params GetPlatformRoleAssignmentParams) (r GetPlatformRoleAssignmentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2821,7 +2676,7 @@ func (UnimplementedHandler) ListMyPasskeys(ctx context.Context, params ListMyPas
 // Authenticate with a console session cookie, an access token issued for the person, or one of their
 // personal access tokens; a token needs the scope `personal_access_token.read`.
 //
-// GET /platform/me/personal_access_tokens
+// GET /platform/users/me/personal_access_tokens
 func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (r ListMyPersonalAccessTokensRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2844,7 +2699,7 @@ func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, para
 // A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/consents
+// GET /platform/users/me/consents
 func (UnimplementedHandler) ListMyPlatformConsents(ctx context.Context, params ListMyPlatformConsentsParams) (r ListMyPlatformConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2862,7 +2717,7 @@ func (UnimplementedHandler) ListMyPlatformConsents(ctx context.Context, params L
 // A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/identity_links
+// GET /platform/users/me/identity_links
 func (UnimplementedHandler) ListMyPlatformIdentityLinks(ctx context.Context, params ListMyPlatformIdentityLinksParams) (r ListMyPlatformIdentityLinksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2881,7 +2736,7 @@ func (UnimplementedHandler) ListMyPlatformIdentityLinks(ctx context.Context, par
 // A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/passkeys
+// GET /platform/users/me/passkeys
 func (UnimplementedHandler) ListMyPlatformPasskeys(ctx context.Context, params ListMyPlatformPasskeysParams) (r ListMyPlatformPasskeysRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2904,7 +2759,7 @@ func (UnimplementedHandler) ListMyPlatformPasskeys(ctx context.Context, params L
 // A token issued for the person reads the sessions too, when it carries `session.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/sessions
+// GET /platform/users/me/sessions
 func (UnimplementedHandler) ListMyPlatformSessions(ctx context.Context, params ListMyPlatformSessionsParams) (r ListMyPlatformSessionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2921,7 +2776,7 @@ func (UnimplementedHandler) ListMyPlatformSessions(ctx context.Context, params L
 // A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/teams
+// GET /platform/users/me/teams
 func (UnimplementedHandler) ListMyPlatformTeams(ctx context.Context, params ListMyPlatformTeamsParams) (r ListMyPlatformTeamsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -2951,7 +2806,7 @@ func (UnimplementedHandler) ListMyPlatformTeams(ctx context.Context, params List
 // A token issued for the person reads the projects too, when it carries `project.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/projects
+// GET /platform/users/me/projects
 func (UnimplementedHandler) ListMyProjects(ctx context.Context, params ListMyProjectsParams) (r ListMyProjectsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -3124,69 +2979,6 @@ func (UnimplementedHandler) ListPlatformFlowDefinitions(ctx context.Context, par
 //
 // GET /platform/idps/{idp_id}/revisions
 func (UnimplementedHandler) ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (r ListPlatformIdpRevisionsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListPlatformInvitations implements listPlatformInvitations operation.
-//
-// The platform's own `listInvitations`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
-//
-// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
-// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
-// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
-// (`POST /role_assignments`).
-//
-// GET /platform/invitations
-func (UnimplementedHandler) ListPlatformInvitations(ctx context.Context, params ListPlatformInvitationsParams) (r ListPlatformInvitationsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListPlatformMembers implements listPlatformMembers operation.
-//
-// The platform's own `listProjectMembers`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Lists the people who have a role on a project, with each person's strongest role and how they hold
-// it.
-//
-// A person appears once, with their strongest `role` (`viewer`, `editor` or `admin`; a stronger role
-// includes the weaker ones) and one entry in `sources` per way they hold that role:
-//
-//   - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-//     project to. It holds `admin`. Removing a role assignment does not remove this access. It ends
-//     only when the person leaves the team or the project changes owner.
-//   - `role_assignment`: an unexpired role assignment on the project, which is a role given to the
-//     person (`role_assignment_id` only) or to a team they are an active member of
-//     (`role_assignment_id` and `team`). Revoking that role assignment removes this source.
-//
-// Role assignments of a weaker role than the person's strongest are not in `sources`; they still show
-// in the project's role assignments (`queryRoleAssignments`, `POST /role_assignments/query`).
-//
-// Pass `role` to list only the people whose strongest role is at least that strong: `role=admin` lists
-// the people who can administer the project.
-//
-// For those two sources the list follows the authorization check. A person who left a team, or whose
-// team or user was deactivated, is not listed through it. Expired role assignments are left out. Like
-// the check, a direct user role assignment requires an active user, so a suspended person's direct
-// role assignment is not listed.
-//
-// The people who run the deployment, its platform operators, can act on every project and are not
-// listed: they hold no role on the project itself.
-//
-// Every caller who passes the project read check sees every listed person and every team name on
-// `sources`. Co-membership no longer filters the roster.
-//
-// The list is ordered by `user_id` and paginated with `page_token`. Authenticate with a project secret
-// (`oauth2`), or with the session cookie (`sessionCookie`) of a signed-in person who can read the
-// project.
-//
-// GET /platform/members
-func (UnimplementedHandler) ListPlatformMembers(ctx context.Context, params ListPlatformMembersParams) (r ListPlatformMembersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3984,32 +3776,6 @@ func (UnimplementedHandler) QueryPlatformIdps(ctx context.Context, req *QueryIdp
 	return r, ht.ErrNotImplemented
 }
 
-// QueryPlatformRoleAssignments implements queryPlatformRoleAssignments operation.
-//
-// The platform's own `queryRoleAssignments`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// Returns a page of a project's role assignments.
-//
-// Only unrevoked role assignments this API manages are listed, which bind a user or team to the
-// viewer, editor or admin role. Expired role assignments are included, so a client can revoke them
-// with `deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) before it assigns the
-// same binding again. Project-secret setup (`sk_proj`) and owning-team (`project.team`) rows are not
-// returned. It answers a project secret, and a console session whose person holds `viewer` on the
-// project. The scope it declares is `role_assignment.read`, which the server does not check yet.
-//
-// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
-// the principal's home project (the platform project when the server has one), for project secrets and
-// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// POST /platform/role_assignments/query
-func (UnimplementedHandler) QueryPlatformRoleAssignments(ctx context.Context, req *QueryRoleAssignmentsRequest) (r QueryPlatformRoleAssignmentsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // QueryPlatformSessions implements queryPlatformSessions operation.
 //
 // The platform's own `querySessions`: the same operation for the platform project, whose users are the
@@ -4294,7 +4060,7 @@ func (UnimplementedHandler) RevokeMyConsents(ctx context.Context, params RevokeM
 // `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
 // exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /platform/me/personal_access_tokens/{personal_access_token_id}
+// DELETE /platform/users/me/personal_access_tokens/{personal_access_token_id}
 func (UnimplementedHandler) RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (r RevokeMyPersonalAccessTokenRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -4317,7 +4083,7 @@ func (UnimplementedHandler) RevokeMyPersonalAccessToken(ctx context.Context, par
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 // consent: a token issued to a client does not, as it does not end a session either.
 //
-// DELETE /platform/me/consents/{consent_id}
+// DELETE /platform/users/me/consents/{consent_id}
 func (UnimplementedHandler) RevokeMyPlatformConsent(ctx context.Context, params RevokeMyPlatformConsentParams) (r RevokeMyPlatformConsentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -4341,7 +4107,7 @@ func (UnimplementedHandler) RevokeMyPlatformConsent(ctx context.Context, params 
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 // a token issued to a client does not.
 //
-// DELETE /platform/me/consents
+// DELETE /platform/users/me/consents
 func (UnimplementedHandler) RevokeMyPlatformConsents(ctx context.Context) (r RevokeMyPlatformConsentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
@@ -5071,7 +4837,7 @@ func (UnimplementedHandler) SubmitPlatformFlowStep(ctx context.Context, req *Flo
 // A token issued for the person, or one of their personal access tokens, updates them as their session
 // does, with the `user.write` scope.
 //
-// PATCH /platform/me
+// PATCH /platform/users/me
 func (UnimplementedHandler) UpdateMyPlatformUser(ctx context.Context, req *PatchMyUserRequest) (r UpdateMyPlatformUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

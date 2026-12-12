@@ -1,5 +1,6 @@
 get:
   operationId: listPolicies
+  x-zitadel-availability: both
   x-zitadel-cli: policy list
   summary: List policies
   description: |
@@ -70,6 +71,7 @@ get:
             $ref: ../../components/error-details.yaml
 post:
   operationId: publishPolicy
+  x-zitadel-availability: both
   summary: Publish a policy
   description: |
     Publishes one policy of the project as a new immutable

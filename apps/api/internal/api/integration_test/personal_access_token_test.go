@@ -21,7 +21,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-const personalAccessTokens = "/platform/me/personal_access_tokens"
+const personalAccessTokens = "/platform/users/me/personal_access_tokens"
 
 // createdPAT is what createMyPersonalAccessToken answers.
 type createdPAT struct {

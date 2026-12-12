@@ -1,5 +1,6 @@
 get:
   operationId: getApplication
+  x-zitadel-availability: both
   x-zitadel-cli: application get
   summary: Get an application by ID
   description: |

@@ -178,20 +178,6 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
-	// CancelPlatformInvitation invokes cancelPlatformInvitation operation.
-	//
-	// The platform's own `cancelInvitation`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
-	// can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
-	//
-	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-	// Cancelling needs the same project `admin` check as `createRoleAssignment`
-	// (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
-	//
-	// DELETE /platform/invitations/{invitation_id}
-	CancelPlatformInvitation(ctx context.Context, params CancelPlatformInvitationParams) (CancelPlatformInvitationRes, error)
 	// CompletePlatformUserPasskeyRegistration invokes completePlatformUserPasskeyRegistration operation.
 	//
 	// The platform's own `completeUserPasskeyRegistration`: the same operation for the platform project,
@@ -477,7 +463,7 @@ type Invoker interface {
 	// requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
 	// hash of its secret. Records an `auth.token.issued` event.
 	//
-	// POST /platform/me/personal_access_tokens
+	// POST /platform/users/me/personal_access_tokens
 	CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error)
 	// CreatePlatformAuthAttempt invokes createPlatformAuthAttempt operation.
 	//
@@ -661,34 +647,6 @@ type Invoker interface {
 	//
 	// POST /platform/flows
 	CreatePlatformFlow(ctx context.Context, request *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
-	// CreatePlatformInvitation invokes createPlatformInvitation operation.
-	//
-	// The platform's own `createInvitation`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
-	// one-shot link.
-	//
-	// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
-	// `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
-	// invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
-	// `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
-	// and the original is deleted in the same transaction. An accepted original cannot be replaced: the
-	// request answers `404`.
-	//
-	// The `link` appears only in this response. Send it to the recipient yourself; whoever opens it and is
-	// signed in can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server
-	// without a platform project, and when the project already has 100 pending unexpired invitations.
-	//
-	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-	// Creation needs the same project `admin` check as `createRoleAssignment` (`POST /role_assignments`),
-	// and of a token its scope, `role_assignment.create`: an invitation ends in a role assignment. A
-	// replace also needs `role_assignment.delete` of an access token issued for a person, since it deletes
-	// the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
-	// the original's. Cookie requests follow that scheme's CSRF rules.
-	//
-	// POST /platform/invitations
-	CreatePlatformInvitation(ctx context.Context, request CreateInvitationRequest) (CreatePlatformInvitationRes, error)
 	// CreatePlatformRelease invokes createPlatformRelease operation.
 	//
 	// The platform's own `createRelease`: the same operation for the platform project, which signs in the
@@ -731,39 +689,6 @@ type Invoker interface {
 	//
 	// POST /platform/releases
 	CreatePlatformRelease(ctx context.Context, request *CreateReleaseRequest) (CreatePlatformReleaseRes, error)
-	// CreatePlatformRoleAssignment invokes createPlatformRoleAssignment operation.
-	//
-	// The platform's own `createRoleAssignment`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
-	// Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or
-	// `project.admin` role on a project.
-	//
-	// The project is the one named by the `project_id` query parameter. Name the principal with `user`
-	// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-	// (`asgn_<opaque>`) is the role assignment ID that `getRoleAssignment`
-	// (`GET /role_assignments/{role_assignment_id}`) and `deleteRoleAssignment`
-	// (`DELETE /role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role
-	// assignments are not created here: a claim, which attaches a project to a team, creates them.
-	//
-	// An unrevoked role assignment with the same principal and role holds that binding even after
-	// `expires_at`. Revoke it with `deleteRoleAssignment` before you create it again.
-	//
-	// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
-	// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
-	// missing or the role assignment already exists. Creating by `user.identifier` answers `202` with no
-	// body on every outcome. Assigning a role to the session caller's own user is
-	// `role_assignment.invalid` on either user locator. A `201` role assignment names its user or team by
-	// ID only: read it back with `getRoleAssignment` for the identifier and display name. A `202` returns
-	// no role assignment ID: find the role assignment with `queryRoleAssignments`
-	// (`POST /role_assignments/query`), filtered by `user_id`.
-	//
-	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-	// session caller is authorized as the signed-in person against the target project, even when the
-	// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
-	//
-	// POST /platform/role_assignments
-	CreatePlatformRoleAssignment(ctx context.Context, request *CreateRoleAssignmentRequest) (CreatePlatformRoleAssignmentRes, error)
 	// CreatePlatformSession invokes createPlatformSession operation.
 	//
 	// The platform's own `createSession`: the same operation for the platform project, whose users are the
@@ -1174,22 +1099,6 @@ type Invoker interface {
 	//
 	// DELETE /projects/{project_id}/teams/{team_id}
 	DeactivateTeam(ctx context.Context, params DeactivateTeamParams) (DeactivateTeamRes, error)
-	// DeletePlatformRoleAssignment invokes deletePlatformRoleAssignment operation.
-	//
-	// The platform's own `deleteRoleAssignment`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
-	// Revokes a role assignment this API manages and emits `role_assignment.deleted`.
-	//
-	// A revoked role assignment cannot be restored: create a new one. Already-revoked, missing,
-	// project-secret setup and owning-team role assignments return `404`. Expired role assignments can
-	// still be revoked, so the binding can be reused.
-	//
-	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-	// requests follow that scheme's CSRF rules.
-	//
-	// DELETE /platform/role_assignments/{role_assignment_id}
-	DeletePlatformRoleAssignment(ctx context.Context, params DeletePlatformRoleAssignmentParams) (DeletePlatformRoleAssignmentRes, error)
 	// DeletePlatformTeamMembership invokes deletePlatformTeamMembership operation.
 	//
 	// The platform's own `deleteTeamMembership`: the same operation for the platform project, whose users
@@ -1633,7 +1542,7 @@ type Invoker interface {
 	// A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me/password
+	// GET /platform/users/me/password
 	GetMyPlatformPasswordState(ctx context.Context) (GetMyPlatformPasswordStateRes, error)
 	// GetMyPlatformSession invokes getMyPlatformSession operation.
 	//
@@ -1682,7 +1591,7 @@ type Invoker interface {
 	// A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me
+	// GET /platform/users/me
 	GetMyPlatformUser(ctx context.Context) (GetMyPlatformUserRes, error)
 	// GetMyPlatformUserSchema invokes getMyPlatformUserSchema operation.
 	//
@@ -1696,7 +1605,7 @@ type Invoker interface {
 	// A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me/schema
+	// GET /platform/users/me/schema
 	GetMyPlatformUserSchema(ctx context.Context) (GetMyPlatformUserSchemaRes, error)
 	// GetMySession invokes getMySession operation.
 	//
@@ -1930,19 +1839,6 @@ type Invoker interface {
 	//
 	// GET /platform/idps/revisions/{revision_id}
 	GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error)
-	// GetPlatformInvitation invokes getPlatformInvitation operation.
-	//
-	// The platform's own `getInvitation`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// Returns one invitation by ID for the project named by `project_id`.
-	//
-	// The response never includes the redeem token or the create-time `link`. Authenticate with a project
-	// secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-	// `admin` check as `createRoleAssignment` (`POST /role_assignments`).
-	//
-	// GET /platform/invitations/{invitation_id}
-	GetPlatformInvitation(ctx context.Context, params GetPlatformInvitationParams) (GetPlatformInvitationRes, error)
 	// GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 	//
 	// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
@@ -2009,29 +1905,6 @@ type Invoker interface {
 	//
 	// GET /platform/releases/{release_id}
 	GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (GetPlatformReleaseRes, error)
-	// GetPlatformRoleAssignment invokes getPlatformRoleAssignment operation.
-	//
-	// The platform's own `getRoleAssignment`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// Returns a role assignment by ID, when this API manages it and it has not been revoked.
-	//
-	// This API manages role assignments that bind a user or team to the viewer, editor or admin role. An
-	// expired role assignment is still returned, so you can revoke it with `deleteRoleAssignment`
-	// (`DELETE /role_assignments/{role_assignment_id}`) before you assign the same binding again.
-	// Authorization still ignores expired role assignments. Send `project_id` as well as the role
-	// assignment ID. Misses, revoked role assignments, project-secret setup rows (`sk_proj`), owning-team
-	// (`project.team`) rows and role assignments of another project all return `404`.
-	//
-	// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
-	// principal's home project (the platform project when the server has one), for project secrets and for
-	// console sessions alike. A caller without it gets `403` `user.permission_denied`.
-	//
-	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-	// requests follow that scheme's CSRF rules.
-	//
-	// GET /platform/role_assignments/{role_assignment_id}
-	GetPlatformRoleAssignment(ctx context.Context, params GetPlatformRoleAssignmentParams) (GetPlatformRoleAssignmentRes, error)
 	// GetPlatformSchema invokes getPlatformSchema operation.
 	//
 	// The platform's own `getSchema`: the same operation for the platform project, which signs in the
@@ -2462,7 +2335,7 @@ type Invoker interface {
 	// Authenticate with a console session cookie, an access token issued for the person, or one of their
 	// personal access tokens; a token needs the scope `personal_access_token.read`.
 	//
-	// GET /platform/me/personal_access_tokens
+	// GET /platform/users/me/personal_access_tokens
 	ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error)
 	// ListMyPlatformConsents invokes listMyPlatformConsents operation.
 	//
@@ -2482,7 +2355,7 @@ type Invoker interface {
 	// A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me/consents
+	// GET /platform/users/me/consents
 	ListMyPlatformConsents(ctx context.Context, params ListMyPlatformConsentsParams) (ListMyPlatformConsentsRes, error)
 	// ListMyPlatformIdentityLinks invokes listMyPlatformIdentityLinks operation.
 	//
@@ -2497,7 +2370,7 @@ type Invoker interface {
 	// A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me/identity_links
+	// GET /platform/users/me/identity_links
 	ListMyPlatformIdentityLinks(ctx context.Context, params ListMyPlatformIdentityLinksParams) (ListMyPlatformIdentityLinksRes, error)
 	// ListMyPlatformPasskeys invokes listMyPlatformPasskeys operation.
 	//
@@ -2513,7 +2386,7 @@ type Invoker interface {
 	// A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 	// is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me/passkeys
+	// GET /platform/users/me/passkeys
 	ListMyPlatformPasskeys(ctx context.Context, params ListMyPlatformPasskeysParams) (ListMyPlatformPasskeysRes, error)
 	// ListMyPlatformSessions invokes listMyPlatformSessions operation.
 	//
@@ -2533,7 +2406,7 @@ type Invoker interface {
 	// A token issued for the person reads the sessions too, when it carries `session.read`. A project
 	// secret is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me/sessions
+	// GET /platform/users/me/sessions
 	ListMyPlatformSessions(ctx context.Context, params ListMyPlatformSessionsParams) (ListMyPlatformSessionsRes, error)
 	// ListMyPlatformTeams invokes listMyPlatformTeams operation.
 	//
@@ -2547,7 +2420,7 @@ type Invoker interface {
 	// A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 	// no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me/teams
+	// GET /platform/users/me/teams
 	ListMyPlatformTeams(ctx context.Context, params ListMyPlatformTeamsParams) (ListMyPlatformTeamsRes, error)
 	// ListMyProjects invokes listMyProjects operation.
 	//
@@ -2574,7 +2447,7 @@ type Invoker interface {
 	// A token issued for the person reads the projects too, when it carries `project.read`. A project
 	// secret is no person: it is answered `401`, as a request without a credential.
 	//
-	// GET /platform/me/projects
+	// GET /platform/users/me/projects
 	ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error)
 	// ListMySessions invokes listMySessions operation.
 	//
@@ -2723,63 +2596,6 @@ type Invoker interface {
 	//
 	// GET /platform/idps/{idp_id}/revisions
 	ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error)
-	// ListPlatformInvitations invokes listPlatformInvitations operation.
-	//
-	// The platform's own `listInvitations`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
-	//
-	// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
-	// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-	// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
-	// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-	// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
-	// (`POST /role_assignments`).
-	//
-	// GET /platform/invitations
-	ListPlatformInvitations(ctx context.Context, params ListPlatformInvitationsParams) (ListPlatformInvitationsRes, error)
-	// ListPlatformMembers invokes listPlatformMembers operation.
-	//
-	// The platform's own `listProjectMembers`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// Lists the people who have a role on a project, with each person's strongest role and how they hold
-	// it.
-	//
-	// A person appears once, with their strongest `role` (`viewer`, `editor` or `admin`; a stronger role
-	// includes the weaker ones) and one entry in `sources` per way they hold that role:
-	//
-	//  - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-	//    project to. It holds `admin`. Removing a role assignment does not remove this access. It ends
-	//    only when the person leaves the team or the project changes owner.
-	//  - `role_assignment`: an unexpired role assignment on the project, which is a role given to the
-	//    person (`role_assignment_id` only) or to a team they are an active member of
-	//    (`role_assignment_id` and `team`). Revoking that role assignment removes this source.
-	//
-	// Role assignments of a weaker role than the person's strongest are not in `sources`; they still show
-	// in the project's role assignments (`queryRoleAssignments`, `POST /role_assignments/query`).
-	//
-	// Pass `role` to list only the people whose strongest role is at least that strong: `role=admin` lists
-	// the people who can administer the project.
-	//
-	// For those two sources the list follows the authorization check. A person who left a team, or whose
-	// team or user was deactivated, is not listed through it. Expired role assignments are left out. Like
-	// the check, a direct user role assignment requires an active user, so a suspended person's direct
-	// role assignment is not listed.
-	//
-	// The people who run the deployment, its platform operators, can act on every project and are not
-	// listed: they hold no role on the project itself.
-	//
-	// Every caller who passes the project read check sees every listed person and every team name on
-	// `sources`. Co-membership no longer filters the roster.
-	//
-	// The list is ordered by `user_id` and paginated with `page_token`. Authenticate with a project secret
-	// (`oauth2`), or with the session cookie (`sessionCookie`) of a signed-in person who can read the
-	// project.
-	//
-	// GET /platform/members
-	ListPlatformMembers(ctx context.Context, params ListPlatformMembersParams) (ListPlatformMembersRes, error)
 	// ListPlatformPolicies invokes listPlatformPolicies operation.
 	//
 	// The platform's own `listPolicies`: the same operation for the platform project, which signs in the
@@ -3460,29 +3276,6 @@ type Invoker interface {
 	//
 	// POST /platform/idps/query
 	QueryPlatformIdps(ctx context.Context, request *QueryIdpsRequest) (QueryPlatformIdpsRes, error)
-	// QueryPlatformRoleAssignments invokes queryPlatformRoleAssignments operation.
-	//
-	// The platform's own `queryRoleAssignments`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
-	// Returns a page of a project's role assignments.
-	//
-	// Only unrevoked role assignments this API manages are listed, which bind a user or team to the
-	// viewer, editor or admin role. Expired role assignments are included, so a client can revoke them
-	// with `deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) before it assigns the
-	// same binding again. Project-secret setup (`sk_proj`) and owning-team (`project.team`) rows are not
-	// returned. It answers a project secret, and a console session whose person holds `viewer` on the
-	// project. The scope it declares is `role_assignment.read`, which the server does not check yet.
-	//
-	// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
-	// the principal's home project (the platform project when the server has one), for project secrets and
-	// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
-	//
-	// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-	// requests follow that scheme's CSRF rules.
-	//
-	// POST /platform/role_assignments/query
-	QueryPlatformRoleAssignments(ctx context.Context, request *QueryRoleAssignmentsRequest) (QueryPlatformRoleAssignmentsRes, error)
 	// QueryPlatformSessions invokes queryPlatformSessions operation.
 	//
 	// The platform's own `querySessions`: the same operation for the platform project, whose users are the
@@ -3719,7 +3512,7 @@ type Invoker interface {
 	// `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
 	// exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
 	//
-	// DELETE /platform/me/personal_access_tokens/{personal_access_token_id}
+	// DELETE /platform/users/me/personal_access_tokens/{personal_access_token_id}
 	RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error)
 	// RevokeMyPlatformConsent invokes revokeMyPlatformConsent operation.
 	//
@@ -3739,7 +3532,7 @@ type Invoker interface {
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 	// consent: a token issued to a client does not, as it does not end a session either.
 	//
-	// DELETE /platform/me/consents/{consent_id}
+	// DELETE /platform/users/me/consents/{consent_id}
 	RevokeMyPlatformConsent(ctx context.Context, params RevokeMyPlatformConsentParams) (RevokeMyPlatformConsentRes, error)
 	// RevokeMyPlatformConsents invokes revokeMyPlatformConsents operation.
 	//
@@ -3760,7 +3553,7 @@ type Invoker interface {
 	// requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 	// a token issued to a client does not.
 	//
-	// DELETE /platform/me/consents
+	// DELETE /platform/users/me/consents
 	RevokeMyPlatformConsents(ctx context.Context) (RevokeMyPlatformConsentsRes, error)
 	// RevokeMyPlatformSession invokes revokeMyPlatformSession operation.
 	//
@@ -4427,7 +4220,7 @@ type Invoker interface {
 	// A token issued for the person, or one of their personal access tokens, updates them as their session
 	// does, with the `user.write` scope.
 	//
-	// PATCH /platform/me
+	// PATCH /platform/users/me
 	UpdateMyPlatformUser(ctx context.Context, request *PatchMyUserRequest) (UpdateMyPlatformUserRes, error)
 	// UpdateMyUser invokes updateMyUser operation.
 	//
@@ -5623,160 +5416,6 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 
 	stage = "DecodeResponse"
 	result, err := decodeCancelInvitationResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// CancelPlatformInvitation invokes cancelPlatformInvitation operation.
-//
-// The platform's own `cancelInvitation`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
-// can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Cancelling needs the same project `admin` check as `createRoleAssignment`
-// (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
-//
-// DELETE /platform/invitations/{invitation_id}
-func (c *Client) CancelPlatformInvitation(ctx context.Context, params CancelPlatformInvitationParams) (CancelPlatformInvitationRes, error) {
-	res, err := c.sendCancelPlatformInvitation(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendCancelPlatformInvitation(ctx context.Context, params CancelPlatformInvitationParams) (res CancelPlatformInvitationRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("cancelPlatformInvitation"),
-		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/platform/invitations/{invitation_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CancelPlatformInvitationOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/platform/invitations/"
-	{
-		// Encode "invitation_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "invitation_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.InvitationID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "DELETE", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CancelPlatformInvitationOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, CancelPlatformInvitationOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCancelPlatformInvitationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -7435,7 +7074,7 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 // requests follow that scheme's CSRF rules. The `token` is in this response only; the server keeps a
 // hash of its secret. Records an `auth.token.issued` event.
 //
-// POST /platform/me/personal_access_tokens
+// POST /platform/users/me/personal_access_tokens
 func (c *Client) CreateMyPersonalAccessToken(ctx context.Context, request *CreatePersonalAccessTokenRequest) (CreateMyPersonalAccessTokenRes, error) {
 	res, err := c.sendCreateMyPersonalAccessToken(ctx, request)
 	return res, err
@@ -7454,7 +7093,7 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("createMyPersonalAccessToken"),
 		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/me/personal_access_tokens"),
+		semconv.URLTemplateKey.String("/platform/users/me/personal_access_tokens"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -7488,7 +7127,7 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/personal_access_tokens"
+	pathParts[0] = "/platform/users/me/personal_access_tokens"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -8390,165 +8029,6 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 	return result, nil
 }
 
-// CreatePlatformInvitation invokes createPlatformInvitation operation.
-//
-// The platform's own `createInvitation`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
-// one-shot link.
-//
-// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
-// `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
-// invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
-// `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
-// and the original is deleted in the same transaction. An accepted original cannot be replaced: the
-// request answers `404`.
-//
-// The `link` appears only in this response. Send it to the recipient yourself; whoever opens it and is
-// signed in can redeem the role. It expires in 72 hours. Refused for an unclaimed project, on a server
-// without a platform project, and when the project already has 100 pending unexpired invitations.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createRoleAssignment` (`POST /role_assignments`),
-// and of a token its scope, `role_assignment.create`: an invitation ends in a role assignment. A
-// replace also needs `role_assignment.delete` of an access token issued for a person, since it deletes
-// the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
-// the original's. Cookie requests follow that scheme's CSRF rules.
-//
-// POST /platform/invitations
-func (c *Client) CreatePlatformInvitation(ctx context.Context, request CreateInvitationRequest) (CreatePlatformInvitationRes, error) {
-	res, err := c.sendCreatePlatformInvitation(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendCreatePlatformInvitation(ctx context.Context, request CreateInvitationRequest) (res CreatePlatformInvitationRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createPlatformInvitation"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/invitations"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CreatePlatformInvitationOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/invitations"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeCreatePlatformInvitationRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CreatePlatformInvitationOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, CreatePlatformInvitationOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCreatePlatformInvitationResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // CreatePlatformRelease invokes createPlatformRelease operation.
 //
 // The platform's own `createRelease`: the same operation for the platform project, which signs in the
@@ -8703,170 +8183,6 @@ func (c *Client) sendCreatePlatformRelease(ctx context.Context, request *CreateR
 
 	stage = "DecodeResponse"
 	result, err := decodeCreatePlatformReleaseResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// CreatePlatformRoleAssignment invokes createPlatformRoleAssignment operation.
-//
-// The platform's own `createRoleAssignment`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or
-// `project.admin` role on a project.
-//
-// The project is the one named by the `project_id` query parameter. Name the principal with `user`
-// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-// (`asgn_<opaque>`) is the role assignment ID that `getRoleAssignment`
-// (`GET /role_assignments/{role_assignment_id}`) and `deleteRoleAssignment`
-// (`DELETE /role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role
-// assignments are not created here: a claim, which attaches a project to a team, creates them.
-//
-// An unrevoked role assignment with the same principal and role holds that binding even after
-// `expires_at`. Revoke it with `deleteRoleAssignment` before you create it again.
-//
-// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
-// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
-// missing or the role assignment already exists. Creating by `user.identifier` answers `202` with no
-// body on every outcome. Assigning a role to the session caller's own user is
-// `role_assignment.invalid` on either user locator. A `201` role assignment names its user or team by
-// ID only: read it back with `getRoleAssignment` for the identifier and display name. A `202` returns
-// no role assignment ID: find the role assignment with `queryRoleAssignments`
-// (`POST /role_assignments/query`), filtered by `user_id`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-// session caller is authorized as the signed-in person against the target project, even when the
-// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
-//
-// POST /platform/role_assignments
-func (c *Client) CreatePlatformRoleAssignment(ctx context.Context, request *CreateRoleAssignmentRequest) (CreatePlatformRoleAssignmentRes, error) {
-	res, err := c.sendCreatePlatformRoleAssignment(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendCreatePlatformRoleAssignment(ctx context.Context, request *CreateRoleAssignmentRequest) (res CreatePlatformRoleAssignmentRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("createPlatformRoleAssignment"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/role_assignments"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, CreatePlatformRoleAssignmentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/role_assignments"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeCreatePlatformRoleAssignmentRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, CreatePlatformRoleAssignmentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, CreatePlatformRoleAssignmentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeCreatePlatformRoleAssignmentResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -11628,159 +10944,6 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 
 	stage = "DecodeResponse"
 	result, err := decodeDeactivateTeamResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// DeletePlatformRoleAssignment invokes deletePlatformRoleAssignment operation.
-//
-// The platform's own `deleteRoleAssignment`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// Revokes a role assignment this API manages and emits `role_assignment.deleted`.
-//
-// A revoked role assignment cannot be restored: create a new one. Already-revoked, missing,
-// project-secret setup and owning-team role assignments return `404`. Expired role assignments can
-// still be revoked, so the binding can be reused.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// DELETE /platform/role_assignments/{role_assignment_id}
-func (c *Client) DeletePlatformRoleAssignment(ctx context.Context, params DeletePlatformRoleAssignmentParams) (DeletePlatformRoleAssignmentRes, error) {
-	res, err := c.sendDeletePlatformRoleAssignment(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendDeletePlatformRoleAssignment(ctx context.Context, params DeletePlatformRoleAssignmentParams) (res DeletePlatformRoleAssignmentRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("deletePlatformRoleAssignment"),
-		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/platform/role_assignments/{role_assignment_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, DeletePlatformRoleAssignmentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/platform/role_assignments/"
-	{
-		// Encode "role_assignment_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "role_assignment_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.RoleAssignmentID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "DELETE", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, DeletePlatformRoleAssignmentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, DeletePlatformRoleAssignmentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeDeletePlatformRoleAssignmentResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -15987,7 +15150,7 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 // A token issued for the person reads the state too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/password
+// GET /platform/users/me/password
 func (c *Client) GetMyPlatformPasswordState(ctx context.Context) (GetMyPlatformPasswordStateRes, error) {
 	res, err := c.sendGetMyPlatformPasswordState(ctx)
 	return res, err
@@ -15997,7 +15160,7 @@ func (c *Client) sendGetMyPlatformPasswordState(ctx context.Context) (res GetMyP
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyPlatformPasswordState"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/password"),
+		semconv.URLTemplateKey.String("/platform/users/me/password"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -16031,7 +15194,7 @@ func (c *Client) sendGetMyPlatformPasswordState(ctx context.Context) (res GetMyP
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/password"
+	pathParts[0] = "/platform/users/me/password"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -16369,7 +15532,7 @@ func (c *Client) sendGetMyPlatformSessionCsrfToken(ctx context.Context) (res Get
 // A token issued for the person reads the user too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me
+// GET /platform/users/me
 func (c *Client) GetMyPlatformUser(ctx context.Context) (GetMyPlatformUserRes, error) {
 	res, err := c.sendGetMyPlatformUser(ctx)
 	return res, err
@@ -16379,7 +15542,7 @@ func (c *Client) sendGetMyPlatformUser(ctx context.Context) (res GetMyPlatformUs
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyPlatformUser"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me"),
+		semconv.URLTemplateKey.String("/platform/users/me"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -16413,7 +15576,7 @@ func (c *Client) sendGetMyPlatformUser(ctx context.Context) (res GetMyPlatformUs
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me"
+	pathParts[0] = "/platform/users/me"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -16502,7 +15665,7 @@ func (c *Client) sendGetMyPlatformUser(ctx context.Context) (res GetMyPlatformUs
 // A token issued for the person reads the schema too, when it carries `schema.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/schema
+// GET /platform/users/me/schema
 func (c *Client) GetMyPlatformUserSchema(ctx context.Context) (GetMyPlatformUserSchemaRes, error) {
 	res, err := c.sendGetMyPlatformUserSchema(ctx)
 	return res, err
@@ -16512,7 +15675,7 @@ func (c *Client) sendGetMyPlatformUserSchema(ctx context.Context) (res GetMyPlat
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getMyPlatformUserSchema"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/schema"),
+		semconv.URLTemplateKey.String("/platform/users/me/schema"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -16546,7 +15709,7 @@ func (c *Client) sendGetMyPlatformUserSchema(ctx context.Context) (res GetMyPlat
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/schema"
+	pathParts[0] = "/platform/users/me/schema"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -19123,159 +18286,6 @@ func (c *Client) sendGetPlatformIdpRevision(ctx context.Context, params GetPlatf
 	return result, nil
 }
 
-// GetPlatformInvitation invokes getPlatformInvitation operation.
-//
-// The platform's own `getInvitation`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// Returns one invitation by ID for the project named by `project_id`.
-//
-// The response never includes the redeem token or the create-time `link`. Authenticate with a project
-// secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-// `admin` check as `createRoleAssignment` (`POST /role_assignments`).
-//
-// GET /platform/invitations/{invitation_id}
-func (c *Client) GetPlatformInvitation(ctx context.Context, params GetPlatformInvitationParams) (GetPlatformInvitationRes, error) {
-	res, err := c.sendGetPlatformInvitation(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetPlatformInvitation(ctx context.Context, params GetPlatformInvitationParams) (res GetPlatformInvitationRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformInvitation"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/invitations/{invitation_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformInvitationOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/platform/invitations/"
-	{
-		// Encode "invitation_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "invitation_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.InvitationID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetPlatformInvitationOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetPlatformInvitationOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPlatformInvitationResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 //
 // The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
@@ -19892,196 +18902,6 @@ func (c *Client) sendGetPlatformRelease(ctx context.Context, params GetPlatformR
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPlatformReleaseResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetPlatformRoleAssignment invokes getPlatformRoleAssignment operation.
-//
-// The platform's own `getRoleAssignment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Returns a role assignment by ID, when this API manages it and it has not been revoked.
-//
-// This API manages role assignments that bind a user or team to the viewer, editor or admin role. An
-// expired role assignment is still returned, so you can revoke it with `deleteRoleAssignment`
-// (`DELETE /role_assignments/{role_assignment_id}`) before you assign the same binding again.
-// Authorization still ignores expired role assignments. Send `project_id` as well as the role
-// assignment ID. Misses, revoked role assignments, project-secret setup rows (`sk_proj`), owning-team
-// (`project.team`) rows and role assignments of another project all return `404`.
-//
-// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
-// principal's home project (the platform project when the server has one), for project secrets and for
-// console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// GET /platform/role_assignments/{role_assignment_id}
-func (c *Client) GetPlatformRoleAssignment(ctx context.Context, params GetPlatformRoleAssignmentParams) (GetPlatformRoleAssignmentRes, error) {
-	res, err := c.sendGetPlatformRoleAssignment(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetPlatformRoleAssignment(ctx context.Context, params GetPlatformRoleAssignmentParams) (res GetPlatformRoleAssignmentRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformRoleAssignment"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/role_assignments/{role_assignment_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformRoleAssignmentOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/platform/role_assignments/"
-	{
-		// Encode "role_assignment_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "role_assignment_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.RoleAssignmentID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "expand" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "expand",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Expand != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Expand {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetPlatformRoleAssignmentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetPlatformRoleAssignmentOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPlatformRoleAssignmentResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -25991,7 +24811,7 @@ func (c *Client) sendListMyPasskeys(ctx context.Context, params ListMyPasskeysPa
 // Authenticate with a console session cookie, an access token issued for the person, or one of their
 // personal access tokens; a token needs the scope `personal_access_token.read`.
 //
-// GET /platform/me/personal_access_tokens
+// GET /platform/users/me/personal_access_tokens
 func (c *Client) ListMyPersonalAccessTokens(ctx context.Context, params ListMyPersonalAccessTokensParams) (ListMyPersonalAccessTokensRes, error) {
 	res, err := c.sendListMyPersonalAccessTokens(ctx, params)
 	return res, err
@@ -26001,7 +24821,7 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPersonalAccessTokens"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/personal_access_tokens"),
+		semconv.URLTemplateKey.String("/platform/users/me/personal_access_tokens"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -26035,7 +24855,7 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/personal_access_tokens"
+	pathParts[0] = "/platform/users/me/personal_access_tokens"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -26174,7 +24994,7 @@ func (c *Client) sendListMyPersonalAccessTokens(ctx context.Context, params List
 // A token issued for the person reads the consents too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/consents
+// GET /platform/users/me/consents
 func (c *Client) ListMyPlatformConsents(ctx context.Context, params ListMyPlatformConsentsParams) (ListMyPlatformConsentsRes, error) {
 	res, err := c.sendListMyPlatformConsents(ctx, params)
 	return res, err
@@ -26184,7 +25004,7 @@ func (c *Client) sendListMyPlatformConsents(ctx context.Context, params ListMyPl
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPlatformConsents"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/consents"),
+		semconv.URLTemplateKey.String("/platform/users/me/consents"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -26218,7 +25038,7 @@ func (c *Client) sendListMyPlatformConsents(ctx context.Context, params ListMyPl
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/consents"
+	pathParts[0] = "/platform/users/me/consents"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -26352,7 +25172,7 @@ func (c *Client) sendListMyPlatformConsents(ctx context.Context, params ListMyPl
 // A token issued for the person reads the links too, when it carries `user.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/identity_links
+// GET /platform/users/me/identity_links
 func (c *Client) ListMyPlatformIdentityLinks(ctx context.Context, params ListMyPlatformIdentityLinksParams) (ListMyPlatformIdentityLinksRes, error) {
 	res, err := c.sendListMyPlatformIdentityLinks(ctx, params)
 	return res, err
@@ -26362,7 +25182,7 @@ func (c *Client) sendListMyPlatformIdentityLinks(ctx context.Context, params Lis
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPlatformIdentityLinks"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/identity_links"),
+		semconv.URLTemplateKey.String("/platform/users/me/identity_links"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -26396,7 +25216,7 @@ func (c *Client) sendListMyPlatformIdentityLinks(ctx context.Context, params Lis
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/identity_links"
+	pathParts[0] = "/platform/users/me/identity_links"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -26531,7 +25351,7 @@ func (c *Client) sendListMyPlatformIdentityLinks(ctx context.Context, params Lis
 // A token issued for the person reads the passkeys too, when it carries `user.read`. A project secret
 // is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/passkeys
+// GET /platform/users/me/passkeys
 func (c *Client) ListMyPlatformPasskeys(ctx context.Context, params ListMyPlatformPasskeysParams) (ListMyPlatformPasskeysRes, error) {
 	res, err := c.sendListMyPlatformPasskeys(ctx, params)
 	return res, err
@@ -26541,7 +25361,7 @@ func (c *Client) sendListMyPlatformPasskeys(ctx context.Context, params ListMyPl
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPlatformPasskeys"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/passkeys"),
+		semconv.URLTemplateKey.String("/platform/users/me/passkeys"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -26575,7 +25395,7 @@ func (c *Client) sendListMyPlatformPasskeys(ctx context.Context, params ListMyPl
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/passkeys"
+	pathParts[0] = "/platform/users/me/passkeys"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -26714,7 +25534,7 @@ func (c *Client) sendListMyPlatformPasskeys(ctx context.Context, params ListMyPl
 // A token issued for the person reads the sessions too, when it carries `session.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/sessions
+// GET /platform/users/me/sessions
 func (c *Client) ListMyPlatformSessions(ctx context.Context, params ListMyPlatformSessionsParams) (ListMyPlatformSessionsRes, error) {
 	res, err := c.sendListMyPlatformSessions(ctx, params)
 	return res, err
@@ -26724,7 +25544,7 @@ func (c *Client) sendListMyPlatformSessions(ctx context.Context, params ListMyPl
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPlatformSessions"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/sessions"),
+		semconv.URLTemplateKey.String("/platform/users/me/sessions"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -26758,7 +25578,7 @@ func (c *Client) sendListMyPlatformSessions(ctx context.Context, params ListMyPl
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/sessions"
+	pathParts[0] = "/platform/users/me/sessions"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -26891,7 +25711,7 @@ func (c *Client) sendListMyPlatformSessions(ctx context.Context, params ListMyPl
 // A token issued for the person reads the teams too, when it carries `team.read`. A project secret is
 // no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/teams
+// GET /platform/users/me/teams
 func (c *Client) ListMyPlatformTeams(ctx context.Context, params ListMyPlatformTeamsParams) (ListMyPlatformTeamsRes, error) {
 	res, err := c.sendListMyPlatformTeams(ctx, params)
 	return res, err
@@ -26901,7 +25721,7 @@ func (c *Client) sendListMyPlatformTeams(ctx context.Context, params ListMyPlatf
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyPlatformTeams"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/teams"),
+		semconv.URLTemplateKey.String("/platform/users/me/teams"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -26935,7 +25755,7 @@ func (c *Client) sendListMyPlatformTeams(ctx context.Context, params ListMyPlatf
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/teams"
+	pathParts[0] = "/platform/users/me/teams"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -27081,7 +25901,7 @@ func (c *Client) sendListMyPlatformTeams(ctx context.Context, params ListMyPlatf
 // A token issued for the person reads the projects too, when it carries `project.read`. A project
 // secret is no person: it is answered `401`, as a request without a credential.
 //
-// GET /platform/me/projects
+// GET /platform/users/me/projects
 func (c *Client) ListMyProjects(ctx context.Context, params ListMyProjectsParams) (ListMyProjectsRes, error) {
 	res, err := c.sendListMyProjects(ctx, params)
 	return res, err
@@ -27091,7 +25911,7 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMyProjects"),
 		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/me/projects"),
+		semconv.URLTemplateKey.String("/platform/users/me/projects"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -27125,7 +25945,7 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/projects"
+	pathParts[0] = "/platform/users/me/projects"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeQueryParams"
@@ -29260,475 +28080,6 @@ func (c *Client) sendListPlatformIdpRevisions(ctx context.Context, params ListPl
 
 	stage = "DecodeResponse"
 	result, err := decodeListPlatformIdpRevisionsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListPlatformInvitations invokes listPlatformInvitations operation.
-//
-// The platform's own `listInvitations`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
-//
-// Optional `status` and `type` filters narrow the page. Repeat `status` to match any of several
-// statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
-// from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
-// person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
-// (`POST /role_assignments`).
-//
-// GET /platform/invitations
-func (c *Client) ListPlatformInvitations(ctx context.Context, params ListPlatformInvitationsParams) (ListPlatformInvitationsRes, error) {
-	res, err := c.sendListPlatformInvitations(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListPlatformInvitations(ctx context.Context, params ListPlatformInvitationsParams) (res ListPlatformInvitationsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPlatformInvitations"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/invitations"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformInvitationsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/invitations"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "status" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "status",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Status != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Status {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "type" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "type",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Type.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "expand" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "expand",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Expand != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Expand {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListPlatformInvitationsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, ListPlatformInvitationsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListPlatformInvitationsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListPlatformMembers invokes listPlatformMembers operation.
-//
-// The platform's own `listProjectMembers`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// Lists the people who have a role on a project, with each person's strongest role and how they hold
-// it.
-//
-// A person appears once, with their strongest `role` (`viewer`, `editor` or `admin`; a stronger role
-// includes the weaker ones) and one entry in `sources` per way they hold that role:
-//
-//   - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-//     project to. It holds `admin`. Removing a role assignment does not remove this access. It ends
-//     only when the person leaves the team or the project changes owner.
-//   - `role_assignment`: an unexpired role assignment on the project, which is a role given to the
-//     person (`role_assignment_id` only) or to a team they are an active member of
-//     (`role_assignment_id` and `team`). Revoking that role assignment removes this source.
-//
-// Role assignments of a weaker role than the person's strongest are not in `sources`; they still show
-// in the project's role assignments (`queryRoleAssignments`, `POST /role_assignments/query`).
-//
-// Pass `role` to list only the people whose strongest role is at least that strong: `role=admin` lists
-// the people who can administer the project.
-//
-// For those two sources the list follows the authorization check. A person who left a team, or whose
-// team or user was deactivated, is not listed through it. Expired role assignments are left out. Like
-// the check, a direct user role assignment requires an active user, so a suspended person's direct
-// role assignment is not listed.
-//
-// The people who run the deployment, its platform operators, can act on every project and are not
-// listed: they hold no role on the project itself.
-//
-// Every caller who passes the project read check sees every listed person and every team name on
-// `sources`. Co-membership no longer filters the roster.
-//
-// The list is ordered by `user_id` and paginated with `page_token`. Authenticate with a project secret
-// (`oauth2`), or with the session cookie (`sessionCookie`) of a signed-in person who can read the
-// project.
-//
-// GET /platform/members
-func (c *Client) ListPlatformMembers(ctx context.Context, params ListPlatformMembersParams) (ListPlatformMembersRes, error) {
-	res, err := c.sendListPlatformMembers(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListPlatformMembers(ctx context.Context, params ListPlatformMembersParams) (res ListPlatformMembersRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPlatformMembers"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/members"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformMembersOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/members"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "role" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "role",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Role.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListPlatformMembersOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, ListPlatformMembersOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListPlatformMembersResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -36685,160 +35036,6 @@ func (c *Client) sendQueryPlatformIdps(ctx context.Context, request *QueryIdpsRe
 	return result, nil
 }
 
-// QueryPlatformRoleAssignments invokes queryPlatformRoleAssignments operation.
-//
-// The platform's own `queryRoleAssignments`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// Returns a page of a project's role assignments.
-//
-// Only unrevoked role assignments this API manages are listed, which bind a user or team to the
-// viewer, editor or admin role. Expired role assignments are included, so a client can revoke them
-// with `deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) before it assigns the
-// same binding again. Project-secret setup (`sk_proj`) and owning-team (`project.team`) rows are not
-// returned. It answers a project secret, and a console session whose person holds `viewer` on the
-// project. The scope it declares is `role_assignment.read`, which the server does not check yet.
-//
-// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
-// the principal's home project (the platform project when the server has one), for project secrets and
-// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// POST /platform/role_assignments/query
-func (c *Client) QueryPlatformRoleAssignments(ctx context.Context, request *QueryRoleAssignmentsRequest) (QueryPlatformRoleAssignmentsRes, error) {
-	res, err := c.sendQueryPlatformRoleAssignments(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendQueryPlatformRoleAssignments(ctx context.Context, request *QueryRoleAssignmentsRequest) (res QueryPlatformRoleAssignmentsRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("queryPlatformRoleAssignments"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/role_assignments/query"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, QueryPlatformRoleAssignmentsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/role_assignments/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeQueryPlatformRoleAssignmentsRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, QueryPlatformRoleAssignmentsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, QueryPlatformRoleAssignmentsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeQueryPlatformRoleAssignmentsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // QueryPlatformSessions invokes queryPlatformSessions operation.
 //
 // The platform's own `querySessions`: the same operation for the platform project, whose users are the
@@ -39262,7 +37459,7 @@ func (c *Client) sendRevokeMyConsents(ctx context.Context, params RevokeMyConsen
 // `personal_access_token.delete`. A token that is not the caller's answers `404`, as one that does not
 // exist. Records an `auth.token.revoked` event. Cookie requests follow that scheme's CSRF rules.
 //
-// DELETE /platform/me/personal_access_tokens/{personal_access_token_id}
+// DELETE /platform/users/me/personal_access_tokens/{personal_access_token_id}
 func (c *Client) RevokeMyPersonalAccessToken(ctx context.Context, params RevokeMyPersonalAccessTokenParams) (RevokeMyPersonalAccessTokenRes, error) {
 	res, err := c.sendRevokeMyPersonalAccessToken(ctx, params)
 	return res, err
@@ -39272,7 +37469,7 @@ func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params Rev
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyPersonalAccessToken"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/platform/me/personal_access_tokens/{personal_access_token_id}"),
+		semconv.URLTemplateKey.String("/platform/users/me/personal_access_tokens/{personal_access_token_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -39306,7 +37503,7 @@ func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params Rev
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [2]string
-	pathParts[0] = "/platform/me/personal_access_tokens/"
+	pathParts[0] = "/platform/users/me/personal_access_tokens/"
 	{
 		// Encode "personal_access_token_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -39422,7 +37619,7 @@ func (c *Client) sendRevokeMyPersonalAccessToken(ctx context.Context, params Rev
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes a
 // consent: a token issued to a client does not, as it does not end a session either.
 //
-// DELETE /platform/me/consents/{consent_id}
+// DELETE /platform/users/me/consents/{consent_id}
 func (c *Client) RevokeMyPlatformConsent(ctx context.Context, params RevokeMyPlatformConsentParams) (RevokeMyPlatformConsentRes, error) {
 	res, err := c.sendRevokeMyPlatformConsent(ctx, params)
 	return res, err
@@ -39432,7 +37629,7 @@ func (c *Client) sendRevokeMyPlatformConsent(ctx context.Context, params RevokeM
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyPlatformConsent"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/platform/me/consents/{consent_id}"),
+		semconv.URLTemplateKey.String("/platform/users/me/consents/{consent_id}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -39466,7 +37663,7 @@ func (c *Client) sendRevokeMyPlatformConsent(ctx context.Context, params RevokeM
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [2]string
-	pathParts[0] = "/platform/me/consents/"
+	pathParts[0] = "/platform/users/me/consents/"
 	{
 		// Encode "consent_id" parameter.
 		e := uri.NewPathEncoder(uri.PathEncoderConfig{
@@ -39571,7 +37768,7 @@ func (c *Client) sendRevokeMyPlatformConsent(ctx context.Context, params RevokeM
 // requests follow the `sessionCookie` scheme's CSRF rules. Only the person's session revokes consents:
 // a token issued to a client does not.
 //
-// DELETE /platform/me/consents
+// DELETE /platform/users/me/consents
 func (c *Client) RevokeMyPlatformConsents(ctx context.Context) (RevokeMyPlatformConsentsRes, error) {
 	res, err := c.sendRevokeMyPlatformConsents(ctx)
 	return res, err
@@ -39581,7 +37778,7 @@ func (c *Client) sendRevokeMyPlatformConsents(ctx context.Context) (res RevokeMy
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("revokeMyPlatformConsents"),
 		semconv.HTTPRequestMethodKey.String("DELETE"),
-		semconv.URLTemplateKey.String("/platform/me/consents"),
+		semconv.URLTemplateKey.String("/platform/users/me/consents"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -39615,7 +37812,7 @@ func (c *Client) sendRevokeMyPlatformConsents(ctx context.Context) (res RevokeMy
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me/consents"
+	pathParts[0] = "/platform/users/me/consents"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"
@@ -43255,7 +41452,7 @@ func (c *Client) sendSubmitPlatformFlowStep(ctx context.Context, request *FlowSu
 // A token issued for the person, or one of their personal access tokens, updates them as their session
 // does, with the `user.write` scope.
 //
-// PATCH /platform/me
+// PATCH /platform/users/me
 func (c *Client) UpdateMyPlatformUser(ctx context.Context, request *PatchMyUserRequest) (UpdateMyPlatformUserRes, error) {
 	res, err := c.sendUpdateMyPlatformUser(ctx, request)
 	return res, err
@@ -43274,7 +41471,7 @@ func (c *Client) sendUpdateMyPlatformUser(ctx context.Context, request *PatchMyU
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("updateMyPlatformUser"),
 		semconv.HTTPRequestMethodKey.String("PATCH"),
-		semconv.URLTemplateKey.String("/platform/me"),
+		semconv.URLTemplateKey.String("/platform/users/me"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -43308,7 +41505,7 @@ func (c *Client) sendUpdateMyPlatformUser(ctx context.Context, request *PatchMyU
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
-	pathParts[0] = "/platform/me"
+	pathParts[0] = "/platform/users/me"
 	uri.AddPathParts(u, pathParts[:]...)
 
 	stage = "EncodeRequest"

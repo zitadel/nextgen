@@ -1,5 +1,6 @@
 get:
   operationId: listIdpRevisions
+  x-zitadel-availability: both
   summary: List the revisions of an identity provider
   description: |
     Lists every revision of one identity provider, an external sign-in such as

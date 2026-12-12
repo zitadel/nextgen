@@ -1,5 +1,6 @@
 get:
   operationId: getMyPasswordState
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Get my password state
   description: |

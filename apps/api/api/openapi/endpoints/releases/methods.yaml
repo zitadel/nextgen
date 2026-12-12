@@ -1,5 +1,6 @@
 post:
   operationId: createRelease
+  x-zitadel-availability: both
   summary: Create a release
   description: |
     Creates a release from existing revisions, given as `(kind, revision_id)`
@@ -186,6 +187,7 @@ post:
 
 get:
   operationId: listReleases
+  x-zitadel-availability: both
   x-zitadel-cli: release list
   summary: List releases
   description: |

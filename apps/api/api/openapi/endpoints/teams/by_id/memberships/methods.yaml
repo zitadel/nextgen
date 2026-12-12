@@ -1,5 +1,6 @@
 post:
   operationId: createTeamMembership
+  x-zitadel-availability: both
   x-zitadel-cli: team member add
   summary: Create a team membership
   description: |

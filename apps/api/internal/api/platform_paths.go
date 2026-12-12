@@ -12,9 +12,9 @@ import (
 )
 
 // The platform has its own paths (api/cmd/gen_platform_paths): /platform for
-// its record, /platform/me for the signed-in person, and /platform/<resource>
-// for each of its users, teams, sessions, flows, identity providers and the
-// rest. The platform is none of the projects, so no client names its project.
+// its record and /platform/<resource> for each of its users (the signed-in
+// person at /platform/users/me), teams, sessions, flows, identity providers
+// and the rest that is available on the platform (x-zitadel-availability). The platform is none of the projects, so no client names its project.
 // It is still a project inside the server, so each path is served by the
 // platform project's operation: the router puts the request on that path
 // before it routes, and the operation runs as it would for the project.
@@ -47,11 +47,7 @@ func platformProjectPath(path, prefix, platformProjectID string) (string, bool) 
 		if !httputil.TemplateMatches(r.Platform, segs) {
 			continue
 		}
-		from, to := "/platform", ""
-		if r.Platform == "/platform/me" || strings.HasPrefix(r.Platform, "/platform/me/") {
-			from, to = "/platform/me", "/users/me"
-		}
-		return prefix + "/projects/" + platformProjectID + to + strings.TrimPrefix(rest, from), true
+		return prefix + "/projects/" + platformProjectID + strings.TrimPrefix(rest, "/platform"), true
 	}
 	return "", false
 }
@@ -88,11 +84,7 @@ func platformPath(path, prefix, platformProjectID string) (string, bool) {
 		if !httputil.TemplateMatches(r.Project, segs) {
 			continue
 		}
-		from, to := "", "/platform"
-		if rest == "/users/me" || strings.HasPrefix(rest, "/users/me/") {
-			from, to = "/users/me", "/platform/me"
-		}
-		return prefix + to + strings.TrimPrefix(rest, from), true
+		return prefix + "/platform" + rest, true
 	}
 	return "", false
 }
@@ -101,8 +93,8 @@ func platformPath(path, prefix, platformProjectID string) (string, bool) {
 // normalized, names the platform project by its project path with
 // req.not_found: the platform is none of the projects, so every path below
 // /projects/{platform} is refused, naming the /platform path to use where
-// there is one. The platform has no claim and is never deleted, so those
-// have none.
+// there is one. Operations available on projects only (a claim, role
+// assignments, members, invitations) have none.
 func refusePlatformProjectPath(w http.ResponseWriter, r *http.Request, path, prefix, platformProjectID string) bool {
 	if _, ok := platformProjectRest(path, prefix, platformProjectID); !ok {
 		return false

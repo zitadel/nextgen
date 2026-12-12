@@ -1,5 +1,6 @@
 get:
   operationId: listUserTeams
+  x-zitadel-availability: both
   summary: List the teams a user belongs to
   description: |
     Lists the teams a user belongs to, ordered by team name. Each entry carries

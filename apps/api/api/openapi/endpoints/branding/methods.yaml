@@ -1,5 +1,6 @@
 post:
   operationId: publishBranding
+  x-zitadel-availability: both
   summary: Publish a branding revision
   description: |
     Publishes a new immutable branding revision for the project, and records a
@@ -58,6 +59,7 @@ post:
 
 get:
   operationId: listBranding
+  x-zitadel-availability: both
   x-zitadel-cli: branding list
   summary: List branding revisions
   description: |

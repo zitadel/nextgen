@@ -178,7 +178,7 @@ func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
 
 	for _, read := range []struct{ path, scope string }{
 		{"/users/me", "user.read"},
-		{"/platform/me/projects", "project.read"},
+		{"/platform/users/me/projects", "project.read"},
 		{"/users/me/teams", "team.read"},
 		{"/users/me/schema", "schema.read"},
 		{"/users/me/passkeys", "user.read"},
@@ -230,7 +230,7 @@ func TestAccessTokenReadsWhatIsThePersonsOwn(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(body), &me))
 		assert.Equal(t, *session.UserID, me.ID)
 
-		status, body = bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "project.read"), http.MethodGet, "/platform/me/projects", "")
+		status, body = bearerCall(t, harness.AccessToken(t, session, helpers.APIAudience, "project.read"), http.MethodGet, "/platform/users/me/projects", "")
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Contains(t, body, project.ID, "the project the person administers, not only their home project")
 	})

@@ -22,34 +22,37 @@ import (
 // hand are the platform's own, even where a twin's template matches them.
 func TestPlatformPathsServeThePlatformProject(t *testing.T) {
 	for path, want := range map[string]string{
-		"/api/v1/platform":                              "/api/v1/projects/proj_platform",
-		"/api/v1/platform/users":                        "/api/v1/projects/proj_platform/users",
-		"/api/v1/platform/users/query":                  "/api/v1/projects/proj_platform/users/query",
-		"/api/v1/platform/users/usr_1/passkeys":         "/api/v1/projects/proj_platform/users/usr_1/passkeys",
-		"/api/v1/platform/me":                           "/api/v1/projects/proj_platform/users/me",
-		"/api/v1/platform/me/passkeys":                  "/api/v1/projects/proj_platform/users/me/passkeys",
-		"/api/v1/platform/sessions/me/csrf":             "/api/v1/projects/proj_platform/sessions/me/csrf",
-		"/api/v1/platform/teams/team_1/memberships/u_1": "/api/v1/projects/proj_platform/teams/team_1/memberships/u_1",
-		"/api/v1/platform/flows":                        "/api/v1/projects/proj_platform/flows",
-		"/api/v1/platform/flows/flow_1/submit":          "/api/v1/projects/proj_platform/flows/flow_1/submit",
-		"/api/v1/platform/auth_attempts/att_1/handoff":  "/api/v1/projects/proj_platform/auth_attempts/att_1/handoff",
-		"/api/v1/platform/branding/brand_1":             "/api/v1/projects/proj_platform/branding/brand_1",
-		"/api/v1/platform/idps/query":                   "/api/v1/projects/proj_platform/idps/query",
-		"/api/v1/platform/members":                      "/api/v1/projects/proj_platform/members",
-		"/api/v1/platform/origins/remove":               "/api/v1/projects/proj_platform/origins/remove",
-		"/api/v1/platform/invitations":                  "/api/v1/projects/proj_platform/invitations",
-		"/api/v1/platform/invitations/inv_1":            "/api/v1/projects/proj_platform/invitations/inv_1",
-		"/api/v1/platform/invitations/lookup":           "",
-		"/api/v1/platform/invitations/accept":           "",
-		"/api/v1/platform/me/projects":                  "",
-		"/api/v1/platform/me/personal_access_tokens":    "",
-		"/api/v1/platform/me/personal_access_tokens/x":  "",
-		"/api/v1/platform/residencies":                  "",
-		"/api/v1/platform/search":                       "",
-		"/api/v1/platform/claim/init":                   "",
-		"/api/v1/platform/users//passkeys":              "",
-		"/api/v1/platformx":                             "",
-		"/api/v1/projects/proj_1/users":                 "",
+		"/api/v1/platform":                                   "/api/v1/projects/proj_platform",
+		"/api/v1/platform/users":                             "/api/v1/projects/proj_platform/users",
+		"/api/v1/platform/users/query":                       "/api/v1/projects/proj_platform/users/query",
+		"/api/v1/platform/users/usr_1/passkeys":              "/api/v1/projects/proj_platform/users/usr_1/passkeys",
+		"/api/v1/platform/users/me":                          "/api/v1/projects/proj_platform/users/me",
+		"/api/v1/platform/users/me/passkeys":                 "/api/v1/projects/proj_platform/users/me/passkeys",
+		"/api/v1/platform/me":                                "",
+		"/api/v1/platform/sessions/me/csrf":                  "/api/v1/projects/proj_platform/sessions/me/csrf",
+		"/api/v1/platform/teams/team_1/memberships/u_1":      "/api/v1/projects/proj_platform/teams/team_1/memberships/u_1",
+		"/api/v1/platform/flows":                             "/api/v1/projects/proj_platform/flows",
+		"/api/v1/platform/flows/flow_1/submit":               "/api/v1/projects/proj_platform/flows/flow_1/submit",
+		"/api/v1/platform/auth_attempts/att_1/handoff":       "/api/v1/projects/proj_platform/auth_attempts/att_1/handoff",
+		"/api/v1/platform/branding/brand_1":                  "/api/v1/projects/proj_platform/branding/brand_1",
+		"/api/v1/platform/idps/query":                        "/api/v1/projects/proj_platform/idps/query",
+		"/api/v1/platform/members":                           "",
+		"/api/v1/platform/role_assignments":                  "",
+		"/api/v1/platform/deployments/dep_1/rollback":        "/api/v1/projects/proj_platform/deployments/dep_1/rollback",
+		"/api/v1/platform/origins/remove":                    "/api/v1/projects/proj_platform/origins/remove",
+		"/api/v1/platform/invitations":                       "",
+		"/api/v1/platform/invitations/inv_1":                 "",
+		"/api/v1/platform/invitations/lookup":                "",
+		"/api/v1/platform/invitations/accept":                "",
+		"/api/v1/platform/users/me/projects":                 "",
+		"/api/v1/platform/users/me/personal_access_tokens":   "",
+		"/api/v1/platform/users/me/personal_access_tokens/x": "",
+		"/api/v1/platform/residencies":                       "",
+		"/api/v1/platform/search":                            "",
+		"/api/v1/platform/claim/init":                        "",
+		"/api/v1/platform/users//passkeys":                   "",
+		"/api/v1/platformx":                                  "",
+		"/api/v1/projects/proj_1/users":                      "",
 	} {
 		got, ok := platformProjectPath(path, client.PathPrefix, "proj_platform")
 		assert.Equal(t, want != "", ok, path)
@@ -57,13 +60,14 @@ func TestPlatformPathsServeThePlatformProject(t *testing.T) {
 	}
 	_, ok := platformProjectPath("/api/v1/platform/users", client.PathPrefix, "")
 	assert.False(t, ok, "no platform project, no platform paths")
-	got, ok := platformProjectPath("/platform/me", "", "proj_platform")
+	got, ok := platformProjectPath("/platform/users/me", "", "proj_platform")
 	assert.True(t, ok, "the root path alias has the platform's paths too")
 	assert.Equal(t, "/projects/proj_platform/users/me", got)
 }
 
 // TestThePlatformPathOfAPlatformProjectPath: every path of the platform
-// project that the platform has a path for maps to it; its claim and other
+// project that the platform has a path for maps to it; operations available
+// on projects only (claim, role assignments, members, invitations) and other
 // projects' paths do not.
 func TestThePlatformPathOfAPlatformProjectPath(t *testing.T) {
 	for path, want := range map[string]string{
@@ -71,8 +75,11 @@ func TestThePlatformPathOfAPlatformProjectPath(t *testing.T) {
 		"/api/v1/projects/proj_platform/users":                      "/api/v1/platform/users",
 		"/api/v1/projects/proj_platform/users/query":                "/api/v1/platform/users/query",
 		"/api/v1/projects/proj_platform/users/usr_1/passkeys":       "/api/v1/platform/users/usr_1/passkeys",
-		"/api/v1/projects/proj_platform/users/me":                   "/api/v1/platform/me",
-		"/api/v1/projects/proj_platform/users/me/passkeys":          "/api/v1/platform/me/passkeys",
+		"/api/v1/projects/proj_platform/users/me":                   "/api/v1/platform/users/me",
+		"/api/v1/projects/proj_platform/users/me/passkeys":          "/api/v1/platform/users/me/passkeys",
+		"/api/v1/projects/proj_platform/role_assignments":           "",
+		"/api/v1/projects/proj_platform/members":                    "",
+		"/api/v1/projects/proj_platform/invitations":                "",
 		"/api/v1/projects/proj_platform/sessions/me/csrf":           "/api/v1/platform/sessions/me/csrf",
 		"/api/v1/projects/proj_platform/sessions/exchange":          "/api/v1/platform/sessions/exchange",
 		"/api/v1/projects/proj_platform/teams/team_1/memberships/u": "/api/v1/platform/teams/team_1/memberships/u",
@@ -102,7 +109,8 @@ func TestThePlatformProjectPathIsRefused(t *testing.T) {
 		"/api/v1/projects/proj_platform":                 "/api/v1/platform.",
 		"/api/v1/projects/proj_platform/":                "/api/v1/platform.",
 		"/api/v1/projects/proj_platform/branding":        "/api/v1/platform/branding.",
-		"/api/v1/projects/proj_platform/users/me":        "/api/v1/platform/me.",
+		"/api/v1/projects/proj_platform/users/me":        "/api/v1/platform/users/me.",
+		"/api/v1/projects/proj_platform/members":         "its operations are under /api/v1/platform.",
 		"/api/v1/projects/proj_platform/claim/init":      "its operations are under /api/v1/platform.",
 		"/api/v1/projects/proj_platform/no/such/path/at": "its operations are under /api/v1/platform.",
 	} {

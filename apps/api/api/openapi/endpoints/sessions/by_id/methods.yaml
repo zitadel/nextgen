@@ -1,5 +1,6 @@
 get:
   operationId: getSession
+  x-zitadel-availability: both
   x-zitadel-cli: session get
   summary: Get a session by ID
   description: |
@@ -54,6 +55,7 @@ get:
 
 delete:
   operationId: revokeSession
+  x-zitadel-availability: both
   x-zitadel-cli: session revoke
   summary: Revoke a session
   description: |

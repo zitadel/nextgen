@@ -1,5 +1,6 @@
 get:
   operationId: listUserPasskeys
+  x-zitadel-availability: both
   summary: List a user's passkeys
   description: |
     Lists the passkeys registered for a user, newest first, paginated with a

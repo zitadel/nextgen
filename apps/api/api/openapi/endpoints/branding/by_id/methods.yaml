@@ -1,5 +1,6 @@
 get:
   operationId: getBranding
+  x-zitadel-availability: both
   x-zitadel-cli: branding get
   summary: Get a branding revision by ID
   description: |

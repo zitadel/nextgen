@@ -1,5 +1,6 @@
 delete:
   operationId: revokeUserConsents
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   x-zitadel-secret-only: true
   summary: Revoke all of a user's consents

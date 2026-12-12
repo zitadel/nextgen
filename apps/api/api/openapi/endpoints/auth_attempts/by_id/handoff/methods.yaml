@@ -1,5 +1,6 @@
 post:
   operationId: createAuthAttemptHandoff
+  x-zitadel-availability: both
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Complete an authentication attempt and create a handoff token

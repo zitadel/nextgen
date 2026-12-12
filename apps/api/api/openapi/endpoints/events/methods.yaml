@@ -1,5 +1,6 @@
 get:
   operationId: listEvents
+  x-zitadel-availability: both
   x-zitadel-cli: event list
   x-zitadel-agent-note: >-
     To read one sign-in, filter by the `correlation_id` of any of its events:

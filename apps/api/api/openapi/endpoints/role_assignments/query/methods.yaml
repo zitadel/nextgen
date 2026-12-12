@@ -1,5 +1,6 @@
 post:
   operationId: queryRoleAssignments
+  x-zitadel-availability: project
   x-zitadel-cli: role-assignment list
   x-zitadel-read-only: true
   summary: Query role assignments

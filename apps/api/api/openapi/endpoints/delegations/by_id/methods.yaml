@@ -1,5 +1,6 @@
 get:
   operationId: getDelegation
+  x-zitadel-availability: both
   x-zitadel-cli: delegation get
   summary: Get a delegation by ID
   description: |

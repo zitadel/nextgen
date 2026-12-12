@@ -1,5 +1,6 @@
 get:
   operationId: getMyUser
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Get my user information
   description: |
@@ -63,6 +64,7 @@ get:
 
 patch:
   operationId: updateMyUser
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Update my user information
   description: |

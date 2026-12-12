@@ -1,5 +1,6 @@
 get:
   operationId: getFlowDefinition
+  x-zitadel-availability: both
   x-zitadel-cli: flow-definition get
   summary: Get a flow definition by ID
   description: |

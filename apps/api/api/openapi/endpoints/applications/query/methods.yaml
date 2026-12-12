@@ -1,5 +1,6 @@
 post:
   operationId: queryApplications
+  x-zitadel-availability: both
   x-zitadel-cli: application list
   x-zitadel-read-only: true
   summary: Query applications

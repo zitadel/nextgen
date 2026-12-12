@@ -1,5 +1,6 @@
 get:
   operationId: getTeam
+  x-zitadel-availability: both
   x-zitadel-cli: team get
   summary: Get a team by ID
   description: |
@@ -47,6 +48,7 @@ get:
 
 delete:
   operationId: deactivateTeam
+  x-zitadel-availability: both
   x-zitadel-cli: team deactivate
   summary: Deactivate a team
   description: |
@@ -118,6 +120,7 @@ delete:
 
 patch:
   operationId: updateTeam
+  x-zitadel-availability: both
   x-zitadel-cli: team update
   summary: Update a team
   description: |

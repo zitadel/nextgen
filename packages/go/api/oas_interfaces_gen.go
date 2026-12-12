@@ -109,10 +109,6 @@ type CancelInvitationRes interface {
 	cancelInvitationRes()
 }
 
-type CancelPlatformInvitationRes interface {
-	cancelPlatformInvitationRes()
-}
-
 type ClaimChallengeCreatedRes interface {
 	claimChallengeCreatedRes()
 }
@@ -181,16 +177,8 @@ type CreatePlatformFlowRes interface {
 	createPlatformFlowRes()
 }
 
-type CreatePlatformInvitationRes interface {
-	createPlatformInvitationRes()
-}
-
 type CreatePlatformReleaseRes interface {
 	createPlatformReleaseRes()
-}
-
-type CreatePlatformRoleAssignmentRes interface {
-	createPlatformRoleAssignmentRes()
 }
 
 type CreatePlatformSessionRes interface {
@@ -255,10 +243,6 @@ type DeactivatePlatformTeamRes interface {
 
 type DeactivateTeamRes interface {
 	deactivateTeamRes()
-}
-
-type DeletePlatformRoleAssignmentRes interface {
-	deletePlatformRoleAssignmentRes()
 }
 
 type DeletePlatformTeamMembershipRes interface {
@@ -469,10 +453,6 @@ type GetPlatformIdpRevisionRes interface {
 	getPlatformIdpRevisionRes()
 }
 
-type GetPlatformInvitationRes interface {
-	getPlatformInvitationRes()
-}
-
 type GetPlatformOAuthSettingsRes interface {
 	getPlatformOAuthSettingsRes()
 }
@@ -491,10 +471,6 @@ type GetPlatformReleaseRes interface {
 
 type GetPlatformRes interface {
 	getPlatformRes()
-}
-
-type GetPlatformRoleAssignmentRes interface {
-	getPlatformRoleAssignmentRes()
 }
 
 type GetPlatformSchemaRes interface {
@@ -705,14 +681,6 @@ type ListPlatformIdpRevisionsRes interface {
 	listPlatformIdpRevisionsRes()
 }
 
-type ListPlatformInvitationsRes interface {
-	listPlatformInvitationsRes()
-}
-
-type ListPlatformMembersRes interface {
-	listPlatformMembersRes()
-}
-
 type ListPlatformPoliciesRes interface {
 	listPlatformPoliciesRes()
 }
@@ -907,10 +875,6 @@ type QueryPlatformDelegationsRes interface {
 
 type QueryPlatformIdpsRes interface {
 	queryPlatformIdpsRes()
-}
-
-type QueryPlatformRoleAssignmentsRes interface {
-	queryPlatformRoleAssignmentsRes()
 }
 
 type QueryPlatformSessionsRes interface {

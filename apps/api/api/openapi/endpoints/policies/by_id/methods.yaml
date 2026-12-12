@@ -1,5 +1,6 @@
 get:
   operationId: getPolicy
+  x-zitadel-availability: both
   x-zitadel-cli: policy get
   summary: Get a policy by ID
   description: |

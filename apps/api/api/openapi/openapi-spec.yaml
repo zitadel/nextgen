@@ -211,11 +211,11 @@ paths:
     $ref: endpoints/users/me/passkeys/methods.yaml
   /projects/{project_id}/users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
-  /platform/me/personal_access_tokens:
+  /platform/users/me/personal_access_tokens:
     $ref: endpoints/users/me/personal_access_tokens/methods.yaml
-  /platform/me/personal_access_tokens/{personal_access_token_id}:
+  /platform/users/me/personal_access_tokens/{personal_access_token_id}:
     $ref: endpoints/users/me/personal_access_tokens/by_id/methods.yaml
-  /platform/me/projects:
+  /platform/users/me/projects:
     $ref: endpoints/users/me/projects/methods.yaml
   /projects/{project_id}/users/me/schema:
     $ref: endpoints/users/me/schema/methods.yaml
@@ -398,23 +398,23 @@ paths:
     $ref: endpoints/platform/users/by_id/password/methods.yaml
   /platform/users/{user_id}/teams:
     $ref: endpoints/platform/users/by_id/teams/methods.yaml
-  /platform/me:
+  /platform/users/me:
     $ref: endpoints/platform/users/me/methods.yaml
-  /platform/me/consents:
+  /platform/users/me/consents:
     $ref: endpoints/platform/users/me/consents/methods.yaml
-  /platform/me/consents/{consent_id}:
+  /platform/users/me/consents/{consent_id}:
     $ref: endpoints/platform/users/me/consents/by_id/methods.yaml
-  /platform/me/identity_links:
+  /platform/users/me/identity_links:
     $ref: endpoints/platform/users/me/identity_links/methods.yaml
-  /platform/me/passkeys:
+  /platform/users/me/passkeys:
     $ref: endpoints/platform/users/me/passkeys/methods.yaml
-  /platform/me/password:
+  /platform/users/me/password:
     $ref: endpoints/platform/users/me/password/methods.yaml
-  /platform/me/schema:
+  /platform/users/me/schema:
     $ref: endpoints/platform/users/me/schema/methods.yaml
-  /platform/me/sessions:
+  /platform/users/me/sessions:
     $ref: endpoints/platform/users/me/sessions/methods.yaml
-  /platform/me/teams:
+  /platform/users/me/teams:
     $ref: endpoints/platform/users/me/teams/methods.yaml
   /platform/flows:
     $ref: endpoints/platform/flows/methods.yaml
@@ -434,8 +434,6 @@ paths:
     $ref: endpoints/platform/auth_attempts/by_id/handoff/methods.yaml
   /platform:
     $ref: endpoints/platform/projects/by_id/methods.yaml
-  /platform/members:
-    $ref: endpoints/platform/projects/by_id/members/methods.yaml
   /platform/origins:
     $ref: endpoints/platform/projects/by_id/origins/methods.yaml
   /platform/origins/remove:
@@ -518,22 +516,12 @@ paths:
     $ref: endpoints/platform/releases/by_id/methods.yaml
   /platform/releases/{release_id}/revoke:
     $ref: endpoints/platform/releases/by_id/revoke/methods.yaml
-  /platform/role_assignments:
-    $ref: endpoints/platform/role_assignments/methods.yaml
-  /platform/role_assignments/query:
-    $ref: endpoints/platform/role_assignments/query/methods.yaml
-  /platform/role_assignments/{role_assignment_id}:
-    $ref: endpoints/platform/role_assignments/by_id/methods.yaml
   /platform/delegations/query:
     $ref: endpoints/platform/delegations/query/methods.yaml
   /platform/delegations/{delegation_id}:
     $ref: endpoints/platform/delegations/by_id/methods.yaml
   /platform/delegations/{delegation_id}/revoke:
     $ref: endpoints/platform/delegations/by_id/revoke/methods.yaml
-  /platform/invitations:
-    $ref: endpoints/platform/invitations/methods.yaml
-  /platform/invitations/{invitation_id}:
-    $ref: endpoints/platform/invitations/by_id/methods.yaml
   /platform/events:
     $ref: endpoints/platform/events/methods.yaml
   /platform/events/{event_id}:

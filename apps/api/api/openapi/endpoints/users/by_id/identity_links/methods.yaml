@@ -1,5 +1,6 @@
 get:
   operationId: listUserIdentityLinks
+  x-zitadel-availability: both
   summary: List the provider accounts linked to a user
   description: |
     Lists the identity provider accounts a sign-in linked to the user, oldest

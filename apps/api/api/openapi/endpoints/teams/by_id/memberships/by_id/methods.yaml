@@ -1,5 +1,6 @@
 delete:
   operationId: deleteTeamMembership
+  x-zitadel-availability: both
   x-zitadel-cli: team member rm
   summary: Delete a team membership
   description: |

@@ -7,11 +7,14 @@
 // commands. The platform is still a project inside the server, which serves
 // both from one handler (internal/api/platform_paths.go).
 //
-// Every project operation has a twin but the claim's and deleteProject: the
-// platform is never claimed and never deleted. Its role assignments are
-// twins too: they grant the platform project's roles (ADR 098 §1), which
-// platform admin is not (/platform/admins). The project's own record is
-// /platform itself, and /users/me is /platform/me.
+// Each operation a project path serves says where it is available
+// (x-zitadel-availability): `both` gets a twin here, `project` (a claim, role
+// assignments, members, invitations: ADR 099 gives nobody a role on the
+// platform project) has none. Operations only the platform has are written
+// by hand under /platform and say `platform`. An operation without the
+// marker fails generation, so a new one is placed on purpose.
+// The signed-in person is /platform/users/me, as it is
+// /projects/{project_id}/users/me, so both families read alike.
 //
 // It writes, from openapi/openapi-spec.yaml:
 //   - openapi/endpoints/platform/<dir>/methods.yaml for each source path,
@@ -58,15 +61,8 @@ var sourcePath = regexp.MustCompile(`(?m)^  (/projects/\{project_id\}(?:/[^:\n]*
 // ownPath matches the /platform paths written by hand.
 var ownPath = regexp.MustCompile(`(?m)^  (/platform(?:/[^:\n]*)?):\n`)
 
-// noTwin are the project operations the platform has none of: it is never
-// claimed and never deleted.
-var noTwin = map[string]bool{
-	"deleteProject":         true,
-	"createProjectClaim":    true,
-	"getProjectClaimStatus": true,
-	"completeProjectClaim":  true,
-	"getProjectClaimWindow": true,
-}
+// availability is the marker every operation carries.
+const availability = "x-zitadel-availability"
 
 // account reports whether project, a project path below /projects/{project_id},
 // is one of the platform's own accounts: its users, teams and sessions.
@@ -101,9 +97,6 @@ func main() {
 	for _, m := range sourcePath.FindAllStringSubmatch(written, -1) {
 		project := strings.TrimPrefix(m[1], "/projects/{project_id}")
 		platform := "/platform" + project
-		if rest, ok := strings.CutPrefix(project, "/users/me"); ok {
-			platform = "/platform/me" + rest
-		}
 		src := filepath.FromSlash(path.Join("openapi", m[2]))
 		rel, err := filepath.Rel(endpoints, src)
 		if err != nil {
@@ -138,7 +131,7 @@ func main() {
 }
 
 // twin writes the platform operations of the project operations in src, and
-// reports whether there was any: a path whose every operation is in noTwin
+// reports whether there was any: a path whose every operation is `project`
 // has no platform path. account says they are the platform's own accounts.
 func twin(src, dst string, account bool) (bool, error) {
 	raw, err := os.ReadFile(src)
@@ -158,8 +151,17 @@ func twin(src, dst string, account bool) (bool, error) {
 			kept = append(kept, k, op)
 			continue
 		}
-		if id := mapValue(op, "operationId"); id != nil && noTwin[id.Value] {
+		id := mapValue(op, "operationId")
+		if id == nil {
+			return false, fmt.Errorf("%s: an operation without operationId", k.Value)
+		}
+		switch a := mapValue(op, availability); {
+		case a == nil:
+			return false, fmt.Errorf("%s: %s has no %s (both or project)", k.Value, id.Value, availability)
+		case a.Value == "project":
 			continue
+		case a.Value != "both":
+			return false, fmt.Errorf("%s: %s: %s is %q on a project path, not both or project", k.Value, id.Value, availability, a.Value)
 		}
 		if err := platformOperation(op, account); err != nil {
 			return false, fmt.Errorf("%s: %w", k.Value, err)
@@ -212,6 +214,9 @@ func platformOperation(op *yaml.Node, account bool) error {
 			// The platform's account commands are the project's, under
 			// `platform`: `zitadel platform user list`.
 			v.Value = "platform " + v.Value
+		case availability:
+			// A twin is the platform's: it says so.
+			v.Value = "platform"
 		case "x-zitadel-agent-note", "x-zitadel-unasked", "x-zitadel-asks":
 			// Only the MCP endpoint reads these, and it offers the project
 			// operation for the platform, never its twin (internal/mcp).

@@ -1,5 +1,6 @@
 post:
   operationId: removeProjectPreview
+  x-zitadel-availability: both
   x-zitadel-cli: preview rm
   x-zitadel-destructive: true
   summary: Remove a preview

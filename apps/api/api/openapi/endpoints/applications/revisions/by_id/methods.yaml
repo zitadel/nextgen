@@ -1,5 +1,6 @@
 get:
   operationId: getApplicationRevision
+  x-zitadel-availability: both
   summary: Get a revision of an application
   description: |
     Returns one revision of an application that authenticates its users via

@@ -1,5 +1,6 @@
 get:
   operationId: getRoleAssignment
+  x-zitadel-availability: project
   x-zitadel-cli: role-assignment get
   summary: Get a role assignment by ID
   # Role assignments are not registered in `resource_scope_index`, which is why the
@@ -77,6 +78,7 @@ get:
 
 delete:
   operationId: deleteRoleAssignment
+  x-zitadel-availability: project
   x-zitadel-cli: role-assignment delete
   summary: Delete a role assignment
   description: |

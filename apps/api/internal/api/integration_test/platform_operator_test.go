@@ -57,7 +57,7 @@ func grantPlatformOperator(t *testing.T, userID string) {
 // first page.
 func listsProject(t *testing.T, cookie *http.Cookie, projectID string) bool {
 	t.Helper()
-	path := "/platform/me/projects?limit=100"
+	path := "/platform/users/me/projects?limit=100"
 	for range 500 {
 		status, raw := consoleCall(t, cookie, http.MethodGet, path, "")
 		require.Equal(t, http.StatusOK, status, raw)
@@ -76,7 +76,7 @@ func listsProject(t *testing.T, cookie *http.Cookie, projectID string) bool {
 		if page.NextPageToken == "" {
 			return false
 		}
-		path = "/platform/me/projects?limit=100&page_token=" + url.QueryEscape(page.NextPageToken)
+		path = "/platform/users/me/projects?limit=100&page_token=" + url.QueryEscape(page.NextPageToken)
 	}
 	t.Fatal("listMyProjects did not end")
 	return false

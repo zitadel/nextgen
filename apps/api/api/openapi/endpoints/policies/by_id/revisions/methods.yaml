@@ -1,5 +1,6 @@
 get:
   operationId: listPolicyRevisions
+  x-zitadel-availability: both
   summary: List the revisions of a policy
   description: |
     Lists every revision of one policy, newest first, one page at a time. The

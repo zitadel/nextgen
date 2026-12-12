@@ -1,5 +1,6 @@
 post:
   operationId: queryDelegations
+  x-zitadel-availability: both
   x-zitadel-cli: delegation list
   x-zitadel-read-only: true
   summary: Query delegations

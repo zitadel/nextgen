@@ -189,7 +189,7 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 				// No expectation on a refused request: a lookup would fail the test.
 				users := &myUserService{}
 				projects := servicemocks.NewMockProjectService(ctrl)
-				if !tc.refused && op.path == "/platform/me/projects" {
+				if !tc.refused && op.path == "/platform/users/me/projects" {
 					projects.EXPECT().
 						ListAuthorized(gomock.Any(), service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_other", UserID: "user_1", Limit: 20}).
 						Return(&service.ListProjectsResponse{}, nil)
@@ -208,7 +208,7 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 
 				if !tc.refused {
 					require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-					if op.path != "/platform/me/projects" {
+					if op.path != "/platform/users/me/projects" {
 						require.Equal(t, []string{token.ProjectID + "/" + token.UserID}, users.served, "the user is the session's")
 					}
 					return

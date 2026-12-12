@@ -1,5 +1,6 @@
 post:
   operationId: completeProjectClaim
+  x-zitadel-availability: project
   summary: Complete a project claim
   description: |
     Completes a claim by attaching the project to the signed-in developer's

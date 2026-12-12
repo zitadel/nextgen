@@ -1,5 +1,6 @@
 post:
   operationId: createProjectClaim
+  x-zitadel-availability: project
   x-zitadel-returns-secret: true
   x-zitadel-secret-only: true
   summary: Create a project claim

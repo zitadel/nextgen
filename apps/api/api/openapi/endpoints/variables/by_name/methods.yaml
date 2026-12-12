@@ -1,5 +1,6 @@
 get:
   operationId: getVariable
+  x-zitadel-availability: both
   x-zitadel-cli: variable get
   summary: Get a variable by name
   description: |
@@ -50,6 +51,7 @@ get:
 
 delete:
   operationId: deleteVariable
+  x-zitadel-availability: both
   x-zitadel-cli: variable rm
   summary: Delete a variable by name
   description: |

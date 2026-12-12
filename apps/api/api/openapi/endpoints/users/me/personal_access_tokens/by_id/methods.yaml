@@ -1,5 +1,6 @@
 delete:
   operationId: revokeMyPersonalAccessToken
+  x-zitadel-availability: platform
   x-zitadel-cli: personal-access-token revoke
   x-zitadel-self: true
   x-zitadel-destructive: true

@@ -161,7 +161,7 @@ func TestBuildHTTPMuxRoutesThePrefixTheProbesAndTheRootAlias(t *testing.T) {
 	}{
 		{method: http.MethodGet, path: "/api/v1/projects/proj_1/users/me", mount: "api"},
 		{method: http.MethodPost, path: "/api/v1/projects/proj_1/flows", mount: "api"},
-		{method: http.MethodGet, path: "/api/v1/platform/me/projects", mount: "api"},
+		{method: http.MethodGet, path: "/api/v1/platform/users/me/projects", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/projects/proj_1/flow_definitions", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1/livez", mount: "api"},
 		{method: http.MethodGet, path: "/api/v1", mount: "api"},

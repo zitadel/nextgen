@@ -26,13 +26,6 @@ type CancelInvitationParams struct {
 	ProjectID ProjectID
 }
 
-// CancelPlatformInvitationParams is parameters of cancelPlatformInvitation operation.
-type CancelPlatformInvitationParams struct {
-	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
-	// or `listInvitations` (`GET /invitations`) lists.
-	InvitationID InvitationID
-}
-
 // CompletePlatformUserPasskeyRegistrationParams is parameters of completePlatformUserPasskeyRegistration operation.
 type CompletePlatformUserPasskeyRegistrationParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -284,13 +277,6 @@ type DeactivateTeamParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID TeamID
-}
-
-// DeletePlatformRoleAssignmentParams is parameters of deletePlatformRoleAssignment operation.
-type DeletePlatformRoleAssignmentParams struct {
-	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`
-	// (`POST /role_assignments`) returns or `queryRoleAssignments` (`POST /role_assignments/query`) lists.
-	RoleAssignmentID string
 }
 
 // DeletePlatformTeamMembershipParams is parameters of deletePlatformTeamMembership operation.
@@ -626,13 +612,6 @@ type GetPlatformIdpRevisionParams struct {
 	RevisionID string
 }
 
-// GetPlatformInvitationParams is parameters of getPlatformInvitation operation.
-type GetPlatformInvitationParams struct {
-	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
-	// or `listInvitations` (`GET /invitations`) lists.
-	InvitationID InvitationID
-}
-
 // GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
 type GetPlatformOAuthSettingsParams struct {
 	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
@@ -657,16 +636,6 @@ type GetPlatformReleaseParams struct {
 	// The release ID: the `id` that `createRelease` (`POST /releases`) returns or `listReleases`
 	// (`GET /releases`) lists.
 	ReleaseID ReleaseID
-}
-
-// GetPlatformRoleAssignmentParams is parameters of getPlatformRoleAssignment operation.
-type GetPlatformRoleAssignmentParams struct {
-	// The role assignment ID (`asgn_<opaque>`): the `id` that `createRoleAssignment`
-	// (`POST /role_assignments`) returns or `queryRoleAssignments` (`POST /role_assignments/query`) lists.
-	RoleAssignmentID string
-	// Extra principal fields to add onto `user` or `team`. It takes the same values and needs the same
-	// `user.read` and `team.read` scopes as `POST /role_assignments/query`.
-	Expand []RoleAssignmentExpand `json:",omitempty"`
 }
 
 // GetPlatformSchemaParams is parameters of getPlatformSchema operation.
@@ -1327,34 +1296,6 @@ type ListPlatformIdpRevisionsParams struct {
 	// previous response. Omit to start from the beginning. Its format is opaque and may change between
 	// releases.
 	PageToken OptPageToken `json:",omitempty,omitzero"`
-}
-
-// ListPlatformInvitationsParams is parameters of listPlatformInvitations operation.
-type ListPlatformInvitationsParams struct {
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only invitations with this status. Repeat the parameter to match any of several statuses.
-	Status []InvitationStatus `json:",omitempty"`
-	// Only invitations of this type.
-	Type OptListPlatformInvitationsType `json:",omitempty,omitzero"`
-	// Related objects to embed on each returned invitation.
-	Expand []InvitationExpand `json:",omitempty"`
-}
-
-// ListPlatformMembersParams is parameters of listPlatformMembers operation.
-type ListPlatformMembersParams struct {
-	// Maximum number of items to return.
-	Limit OptLimit `json:",omitempty,omitzero"`
-	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
-	// previous response. Omit to start from the beginning. Its format is opaque and may change between
-	// releases.
-	PageToken OptPageToken `json:",omitempty,omitzero"`
-	// Only the people whose strongest role is at least this strong. Absent lists everyone with a role.
-	Role OptListPlatformMembersRole `json:",omitempty,omitzero"`
 }
 
 // ListPlatformPoliciesParams is parameters of listPlatformPolicies operation.

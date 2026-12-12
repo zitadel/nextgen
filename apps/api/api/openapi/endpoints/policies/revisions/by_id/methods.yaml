@@ -1,5 +1,6 @@
 get:
   operationId: getPolicyRevision
+  x-zitadel-availability: both
   summary: Get a policy revision by ID
   description: |
     Returns one revision of a policy, the newest or an older one.

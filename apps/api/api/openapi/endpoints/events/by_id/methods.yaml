@@ -1,5 +1,6 @@
 get:
   operationId: getEvent
+  x-zitadel-availability: both
   x-zitadel-cli: event get
   summary: Get an event by ID
   # Events are not registered in resource_scope_index, so the query must carry

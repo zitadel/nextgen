@@ -1,5 +1,6 @@
 get:
   operationId: getDeployment
+  x-zitadel-availability: both
   x-zitadel-cli: deployment get
   summary: Get a deployment by ID
   description: |
