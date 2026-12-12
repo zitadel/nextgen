@@ -59,17 +59,13 @@ function LoginScreen() {
     return (
       <SignInScreen
         purpose="login"
-        title="Sign in to Zitadel"
-        description="An app is asking to act for you in Zitadel. After you sign in, you see what it asks for and choose whether to allow it."
+        message={{
+          title: "Sign in to Zitadel",
+          description:
+            "An app is asking to act for you in Zitadel. After you sign in, you see what it asks for and choose whether to allow it.",
+        }}
       />
     );
   }
-  return (
-    <SignInScreen
-      purpose="login"
-      title="Sign in to the Zitadel console"
-      description="Where you manage your Zitadel projects. Your app's users sign in through your app, not here."
-      next={next}
-    />
-  );
+  return <SignInScreen purpose="login" next={next} />;
 }

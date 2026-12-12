@@ -114,7 +114,7 @@ not a line limit.
 | Files the code imports (fonts) | `src/assets/` | Vite hashes them, so they can be cached forever |
 | Files that need a fixed URL | `public/` | Vite prefixes the deployment's base when it builds `index.html` |
 | Icons | `lucide-react` | The design system's set |
-| The animated logo | `app-shell/logo.tsx` | Inline SVG, so it takes `currentColor` and its CSS motion |
+| The animated logo | `components/zitadel-logo.tsx` | Inline SVG, so it takes `currentColor` and its CSS motion |
 
 ### 6. Biome enforces the layers
 

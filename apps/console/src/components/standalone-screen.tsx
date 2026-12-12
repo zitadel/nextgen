@@ -7,19 +7,27 @@ export const STANDALONE_BODY = "text-muted-foreground text-sm";
 
 /**
  * The shell-less screen: a centred column with nothing above it. Sign-in, the
- * claim page and the boot-time error all render outside the app shell; the
- * sign-in widget carries its own "Secured with" mark, so the screen draws none.
+ * claim page and the boot-time error all render outside the app shell. It
+ * draws no mark of its own: the sign-in widget carries "Secured with", and
+ * the sign-in screen puts the logo over it instead.
  */
 export function StandaloneScreen({
   heading,
+  className,
   children,
 }: {
   /** A screen-reader-only `h1`, for screens whose visible title is not one. */
   heading?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <main className="flex min-h-svh flex-col items-center justify-center gap-8 bg-background px-4 py-10">
+    <main
+      className={cn(
+        "flex min-h-svh flex-col items-center justify-center gap-8 bg-background px-4 py-10",
+        className,
+      )}
+    >
       {heading && <h1 className="sr-only">{heading}</h1>}
       {children}
     </main>

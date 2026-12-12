@@ -100,6 +100,23 @@ test("shows a seeded user in the list and detail views", async ({ page, zitadel,
   await expectNoErrorBoundary(page);
 });
 
+test("draws the sign-in card under the logo, with no line or mark of the widget's", async ({
+  page,
+}) => {
+  await page.goto("/login");
+
+  await expect(page.getByRole("img", { name: "Zitadel" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  // Both are the widget's own, hidden from outside it: only a browser shows
+  // whether the texts and the `::part` rule reach it.
+  await expect(page.getByText("Enter your email to continue")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Secured with Zitadel" })).toBeHidden();
+
+  // The card's heading follows the visitor to sign-up.
+  await page.getByRole("link", { name: "Sign up" }).click();
+  await expect(page.getByRole("heading", { name: "Create account", exact: true })).toBeVisible();
+});
+
 test("keeps the project credential out of browser requests and resources", async ({
   page,
   zitadel,

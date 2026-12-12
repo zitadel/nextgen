@@ -33,9 +33,7 @@ test("a deep link lands on the sign-in screen, whose widget asks for an email", 
 
   try {
     await page.goto("/console/users");
-    await expect(
-      page.getByRole("heading", { name: "Sign in to the Zitadel console" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     await expect(page.getByLabel("Email")).toBeVisible();
 
     const url = new URL(page.url());
