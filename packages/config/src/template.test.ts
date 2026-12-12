@@ -39,6 +39,22 @@ describe("validateLoginTemplate", () => {
     expect(rules(`{% atom tag: "zl-buton" %}{% mandatory_gates %}`)).toEqual(["parse"]);
   });
 
+  it("rejects an attribute the atom does not take", () => {
+    const issues = validateLoginTemplate(
+      `{% atom tag: "zl-button", lable: "Go" %}{% mandatory_gates %}`,
+    );
+    expect(issues.map((issue) => issue.rule)).toEqual(["parse"]);
+    expect(issues[0]?.message).toContain(`"zl-button" does not take "lable"`);
+  });
+
+  it("accepts the attributes an atom takes and the ones any element may take", () => {
+    expect(
+      rules(
+        `{% atom tag: "zl-button", label: "Go", data-testid: "go", aria-label: "Go", class: "x" %}{% mandatory_gates %}`,
+      ),
+    ).toEqual([]);
+  });
+
   it("rejects malformed atom tag arguments", () => {
     expect(rules(`{% atom tag: "zl-button", label = "Go" %}{% mandatory_gates %}`)).toEqual([
       "parse",

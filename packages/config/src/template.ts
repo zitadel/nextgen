@@ -15,7 +15,9 @@
  */
 import { Liquid } from "liquidjs";
 
-import { ATOM_NAMES, ATOM_TAG, MANDATORY_GATES_TAG, TEMPLATE_TAGS } from "./template-tags.js";
+import { ATOMS, type AtomName } from "./generated/atoms.js";
+import { COMMON_ATTRS } from "./template-attributes.js";
+import { ATOM_TAG, MANDATORY_GATES_TAG, TEMPLATE_TAGS } from "./template-tags.js";
 
 export { MANDATORY_GATES_TAG, TEMPLATE_TAGS };
 
@@ -103,7 +105,26 @@ const MANDATORY_GATES_PATTERN = new RegExp(`\\{%-?\\s*${MANDATORY_GATES_TAG}\\s*
 const VALUE = `(?:"[^"]*"|'[^']*'|[\\w.-]+(?:\\[[^\\]]*\\][\\w.-]*)*)`;
 const PAIR = `[\\w-]+\\s*:\\s*${VALUE}`;
 const ATOM_ARGUMENTS = new RegExp(`^\\s*(?:${PAIR}(?:\\s*,\\s*${PAIR})*\\s*,?)?\\s*$`);
-const ATOM_NAME = /(?:^|,)\s*tag\s*:\s*(?:"([^"]*)"|'([^']*)')/;
+// Each "name: value" pair of an argument list that ATOM_ARGUMENTS has accepted.
+const ATOM_PAIR = new RegExp(`(?:^|,)\\s*([\\w-]+)\\s*:\\s*(${VALUE})`, "g");
+// The keys that name the atom and its data, not an attribute of the atom.
+const ATOM_RESERVED_KEYS: readonly string[] = ["tag", "from"];
+
+function isAtomName(name: string): name is AtomName {
+  return Object.hasOwn(ATOMS, name);
+}
+
+// An attribute the atom takes, or one the sanitiser keeps on any element. The
+// runtime drops anything else, so the validator rejects it here too.
+function takesAttribute(atom: AtomName, name: string): boolean {
+  const own: readonly string[] = ATOMS[atom].attributes;
+  return (
+    own.includes(name) ||
+    COMMON_ATTRS.includes(name) ||
+    name.startsWith("data-") ||
+    name.startsWith("aria-")
+  );
+}
 
 function checkAtomArguments(args: string): void {
   if (!ATOM_ARGUMENTS.test(args)) {
@@ -111,10 +132,21 @@ function checkAtomArguments(args: string): void {
       `{% ${ATOM_TAG} %} takes only "name: value" pairs separated by commas, without filters`,
     );
   }
-  const match = ATOM_NAME.exec(args);
-  const name = match?.[1] ?? match?.[2];
-  if (name !== undefined && !ATOM_NAMES.includes(name)) {
+  const pairs = [...args.matchAll(ATOM_PAIR)];
+  const tagPair = pairs.find((pair) => pair[1] === "tag");
+  const quoted = /^(?:"([^"]*)"|'([^']*)')$/.exec(tagPair?.[2] ?? "");
+  const name = quoted?.[1] ?? quoted?.[2];
+  if (name === undefined) {
+    return;
+  }
+  if (!isAtomName(name)) {
     throw new Error(`{% ${ATOM_TAG} %} does not know the atom "${name}"`);
+  }
+  for (const pair of pairs) {
+    const key = pair[1] ?? "";
+    if (!ATOM_RESERVED_KEYS.includes(key) && !takesAttribute(name, key)) {
+      throw new Error(`{% ${ATOM_TAG} %} "${name}" does not take "${key}"`);
+    }
   }
 }
 
