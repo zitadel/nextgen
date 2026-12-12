@@ -41,7 +41,8 @@ concurrency:
 
 jobs:
   changesets:
-    runs-on: ubuntu-24.04
+    # Not interruptible: it pushes the version commit and edits the version PR.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=false/id=${{ github.run_id }}-${{ github.run_attempt }}-release-publish-changesets
     timeout-minutes: 20
     outputs:
       publish_should_run: ${{ steps.release-publish.outputs.should_run }}
@@ -112,9 +113,10 @@ jobs:
   publish:
     needs: changesets
     if: ${{ github.event_name == 'workflow_dispatch' || needs.changesets.outputs.publish_should_run == 'true' }}
-    # A GitHub-hosted runner, which npm requires to sign provenance; the
-    # same 32-core arm64 group as CI. The server binaries cross-compile with
-    # cgo off, so the host's architecture does not reach the release.
+    # A GitHub-hosted runner, which npm requires to sign provenance, so it
+    # stays off Ravion; a 32-core arm64 group. The server binaries
+    # cross-compile with cgo off, so the host's architecture does not reach
+    # the release.
     runs-on:
       group: 32-arm-linux
     timeout-minutes: 90

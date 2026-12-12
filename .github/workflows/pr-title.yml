@@ -29,9 +29,9 @@ concurrency:
 jobs:
   pr-title:
     if: ${{ github.event_name == 'pull_request' }}
-    # Fork PRs run their own copy of the script here. The job needs nothing a
-    # Depot runner adds, so it stays on a GitHub-hosted one for every PR.
-    runs-on: ubuntu-24.04
+    # Fork PRs run their own copy of the script here, on a Ravion sandbox
+    # like every PR. Interruptible: it only reads the title and the diff.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=true/id=${{ github.run_id }}-${{ github.run_attempt }}-pr-title-pr-title
     timeout-minutes: 10
     permissions:
       contents: read
@@ -41,6 +41,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          clean: false
 
       - uses: actions/setup-node@v7
         with:

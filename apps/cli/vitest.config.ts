@@ -58,6 +58,11 @@ const perFile = {
     CF_PAGES: "",
     TF_BUILD: "",
     CODEBUILD_BUILD_ID: "",
+    // Clack draws its prompts in ASCII (`*` for `◆`) when TERM is `linux`,
+    // as some CI sandboxes set it, and the prompt tests read the screen for
+    // the Unicode marks a laptop's terminal shows. Unset, as on GitHub's
+    // runners, clack draws them.
+    TERM: "",
   },
   // `offline.ts` first: it fails any test that connects past loopback, so a
   // unit test or spec cannot reach a real server, Zitadel's or anyone's.

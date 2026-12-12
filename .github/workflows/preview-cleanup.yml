@@ -42,7 +42,8 @@ jobs:
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.actor != 'dependabot[bot]'
       )
-    runs-on: ubuntu-24.04
+    # Not interruptible: it drops databases on PlanetScale.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=false/id=${{ github.run_id }}-${{ github.run_attempt }}-preview-cleanup-drop-databases
     timeout-minutes: 30
     permissions:
       contents: read

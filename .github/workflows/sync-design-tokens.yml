@@ -60,7 +60,8 @@ concurrency:
 
 jobs:
   sync:
-    runs-on: ubuntu-24.04
+    # Not interruptible: it pushes to the sync branch and opens a PR.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=false/id=${{ github.run_id }}-${{ github.run_attempt }}-sync-design-tokens-sync
     # Quiet git init / advice noise from actions/checkout (otherwise logs a
     # long "hint: Using 'master' as the name for the initial branch" block).
     env:

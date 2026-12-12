@@ -31,7 +31,9 @@ permissions: {}
 jobs:
   export:
     if: ${{ github.event.workflow_run.conclusion != 'skipped' }}
-    runs-on: ubuntu-24.04
+    # Not interruptible: a rerun from the start would send the run's spans
+    # to Axiom twice.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=false/id=${{ github.run_id }}-${{ github.run_attempt }}-ci-traces-export
     timeout-minutes: 5
     permissions:
       # The run, its jobs and steps.

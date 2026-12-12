@@ -55,12 +55,13 @@ env:
 
 jobs:
   full-pr:
-    # GitHub's 32-core arm64 runner (the 32-arm-linux runner group), for
-    # every run: the graph is CPU-bound. Its JavaScript results share the
-    # remote cache with x64 runs; a Go task's key holds the toolchain and
-    # target, so its entries stay apart (docs/design/build/turborepo.md).
-    runs-on:
-      group: 32-arm-linux
+    # A Ravion sandbox (x64) that sizes itself: the graph is CPU-bound, and
+    # Ravion learns the size from each run. Interruptible: a rerun only reads
+    # and writes caches, artifacts, coverage and metrics again. Its
+    # JavaScript results share the remote cache with arm64 runs; a Go task's
+    # key holds the toolchain and target, so its entries stay apart
+    # (docs/design/build/turborepo.md).
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=true/id=${{ github.run_id }}-${{ github.run_attempt }}-ci-full-pr
     # A run of every task, with no cache at all, takes about 7.5 minutes, and
     # the coverage upload has 2 more, so 15 stops a runaway task without
     # cutting a slow run short.
@@ -74,6 +75,19 @@ jobs:
         with:
           # The base `--affected` compares with.
           fetch-depth: 0
+          # Keep what the sandbox's disk cache restored (node_modules, turbo's
+          # local cache); the step below clears the last run's reports.
+          clean: false
+
+      # The sandbox may start from an earlier run's disk. Its summaries,
+      # coverage reports and test results would be read as this run's by the
+      # summary, Codecov and diagnostics steps, so they go first.
+      - name: Clear the last run's reports
+        run: |
+          rm -rf .turbo/runs
+          find . -name node_modules -prune -o -name .git -prune -o \
+            -type d \( -name test-output -o -name test-results -o -name playwright-report \) \
+            -prune -exec rm -rf {} +
 
       # A version PR has to land on its own: release-publish finds the version
       # commit from the diff of the push, which would also hold every PR the
@@ -173,7 +187,11 @@ jobs:
       # with the base branch by its local name, which only a checkout of main
       # has.
       - name: Give the checkout a local main
-        run: git rev-parse --verify --quiet refs/heads/main >/dev/null || git branch main origin/main
+        # A kept disk may hold an older local main: move it to this run's.
+        run: |
+          if [ "$(git branch --show-current)" != main ]; then
+            git branch --force main origin/main
+          fi
 
       # Chromium aborts every in-flight request when the host gains or loses
       # an IP address (ERR_NETWORK_CHANGED), and each container the postgres
@@ -185,6 +203,12 @@ jobs:
           if [ -d /proc/sys/net/ipv6/conf/docker0 ]; then
             sudo sysctl -w net.ipv6.conf.docker0.disable_ipv6=1
           fi
+
+      # The CLI names a port's holders with lsof (apps/cli, `E_PORT_IN_USE`),
+      # and its tests expect it. GitHub's image has it; a Ravion sandbox's
+      # does not, unless a saved disk already holds it.
+      - name: Install lsof
+        run: command -v lsof >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq lsof; }
 
       # In GitHub Actions turbo groups each task's log and annotates every
       # failed task itself (`::error::`). A task per core: the graph is

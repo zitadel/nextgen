@@ -11,7 +11,8 @@ concurrency:
 
 jobs:
   pr-status:
-    runs-on: ubuntu-24.04
+    # Interruptible: it only reads the pull request's changesets.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=true/id=${{ github.run_id }}-${{ github.run_attempt }}-changesets-pr-status-pr-status
     timeout-minutes: 10
     permissions:
       contents: read
@@ -19,6 +20,8 @@ jobs:
       comment-body: ${{ steps.pr-status.outputs.comment-body }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          clean: false
 
       - name: Generate Changesets status
         id: pr-status
@@ -26,7 +29,8 @@ jobs:
 
   pr-comment:
     needs: pr-status
-    runs-on: ubuntu-24.04
+    # Interruptible: the action updates its one comment.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=true/id=${{ github.run_id }}-${{ github.run_attempt }}-changesets-pr-status-pr-comment
     timeout-minutes: 10
     permissions:
       pull-requests: write

@@ -65,6 +65,9 @@ concurrency:
   group: artifacts-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Every Linux job runs on a Ravion sandbox (x64). They only build and test,
+# so they are interruptible, except in a run for a published release: no job
+# of a release-triggered workflow runs on Spot.
 env:
   # Local cache only: these runs get no remote-cache token.
   TURBO_CACHE: local:rw
@@ -72,13 +75,15 @@ env:
 
 jobs:
   target:
-    runs-on: ubuntu-24.04
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=${{ github.event_name != 'release' }}/id=${{ github.run_id }}-${{ github.run_attempt }}-artifacts-target
     timeout-minutes: 5
     outputs:
       mode: ${{ steps.target.outputs.mode }}
       version: ${{ steps.target.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          clean: false
 
       - uses: actions/setup-node@v7
         with:
@@ -92,10 +97,14 @@ jobs:
   binaries:
     needs: target
     if: ${{ needs.target.outputs.mode == 'build' }}
-    runs-on: ubuntu-24.04-arm
+    # The release's own cross-compile (cgo off), so the host's architecture
+    # does not reach the binaries.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=${{ github.event_name != 'release' }}/id=${{ github.run_id }}-${{ github.run_attempt }}-artifacts-binaries
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          clean: false
 
       - uses: actions/setup-go@v7
         with:
@@ -115,8 +124,9 @@ jobs:
       - name: Install dependencies
         run: corepack pnpm install --frozen-lockfile
 
+      # A kept disk may hold an earlier run's binaries; upload only this run's.
       - name: Build the release binaries
-        run: corepack pnpm exec turbo run build-binary --filter='@zitadel/server-*' --output-logs=errors-only
+        run: rm -rf apps/server-*/bin && corepack pnpm exec turbo run build-binary --filter='@zitadel/server-*' --output-logs=errors-only
 
       # Stored relative to apps/: server-<platform>/bin/.
       - uses: actions/upload-artifact@v7
@@ -134,11 +144,15 @@ jobs:
       fail-fast: false
       matrix:
         runner: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner }}
+    # ubuntu-24.04 runs on a Ravion sandbox; the macOS and arm64 entries need
+    # their own hardware and stay on GitHub's runners.
+    runs-on: ${{ matrix.runner == 'ubuntu-24.04' && format('ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible={0}/id={1}-{2}-artifacts-start-{3}', github.event_name != 'release', github.run_id, github.run_attempt, strategy.job-index) || matrix.runner }}
     # A published release's install may wait up to 15 minutes for npm.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          clean: false
 
       - uses: actions/setup-node@v7
         with:
@@ -160,10 +174,12 @@ jobs:
   linux:
     needs: target
     if: ${{ needs.target.outputs.mode == 'build' }}
-    runs-on: ubuntu-24.04
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=${{ github.event_name != 'release' }}/id=${{ github.run_id }}-${{ github.run_attempt }}-artifacts-linux
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          clean: false
 
       - uses: actions/setup-go@v7
         with:
@@ -189,12 +205,14 @@ jobs:
   published:
     needs: target
     if: ${{ needs.target.outputs.mode == 'published' }}
-    runs-on: ubuntu-24.04
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=${{ github.event_name != 'release' }}/id=${{ github.run_id }}-${{ github.run_attempt }}-artifacts-published
     timeout-minutes: 30
     env:
       VERSION: ${{ needs.target.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          clean: false
 
       - uses: actions/setup-node@v7
         with:
@@ -212,13 +230,15 @@ jobs:
     needs: [target, binaries, start, linux, published]
     # A job that timed out ends `cancelled`.
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'release') && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
-    runs-on: ubuntu-24.04
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=${{ github.event_name != 'release' }}/id=${{ github.run_id }}-${{ github.run_attempt }}-artifacts-report
     timeout-minutes: 5
     permissions:
       contents: read
       issues: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          clean: false
 
       - uses: actions/setup-node@v7
         with:
