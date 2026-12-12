@@ -31,7 +31,7 @@ test("opens a user's URI schema revision from the user detail screen", async ({
   expect(schema.id).toBe(uri);
   const email = seed.identity().email;
   const user = await withErrorBody(
-    zitadel.api.createUser({ schema: schema.id, attributes: { email } }, { project_id: projectId }),
+    zitadel.api.createUser(projectId, { schema: schema.id, attributes: { email } }),
   );
 
   const actor = await seed.user();

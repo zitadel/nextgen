@@ -119,14 +119,15 @@ test("shows each user's team on the Users screen with the session cookie", async
   // while every Go test stays green.
   const { projectId, schemaId } = zitadel.handle;
   const team = await withErrorBody(
-    zitadel.api.createTeam({ name: uniqueName("Support") }, { project_id: projectId }),
+    zitadel.api.createTeam(projectId, { name: uniqueName("Support") }),
   );
   // Created straight into the team: the membership the Member of column shows.
   const member = seed.identity().email;
   await withErrorBody(
     zitadel.api.createUser(
+      projectId,
       { schema: schemaId, attributes: { email: member } },
-      { project_id: projectId, team_id: team.id },
+      { team_id: team.id },
     ),
   );
   await signIn(page, zitadel, await seed.user(), EMBEDDED_LOGIN_URL);

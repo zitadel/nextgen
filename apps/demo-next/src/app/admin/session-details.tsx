@@ -22,7 +22,7 @@ export function SessionDetails() {
           projectId: process.env.NEXT_PUBLIC_ZITADEL_PROJECT_ID ?? "proj_demo",
           proxyPath: "/__nextgen",
         });
-        const data = await getApi(project).getMySession();
+        const data = await getApi(project).getMySession(project.projectId);
         setSession(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to fetch session");

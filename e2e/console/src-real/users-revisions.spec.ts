@@ -28,9 +28,7 @@ test("narrows the users to one revision of a schema", async ({ page, zitadel, se
     [older.id, onOlder],
     [newer.id, onNewer],
   ] as const) {
-    await withErrorBody(
-      zitadel.api.createUser({ schema, attributes: { email } }, { project_id: projectId }),
-    );
+    await withErrorBody(zitadel.api.createUser(projectId, { schema, attributes: { email } }));
   }
 
   await signIn(page, zitadel, await seed.user());

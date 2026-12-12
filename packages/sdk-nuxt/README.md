@@ -135,7 +135,8 @@ To call the Zitadel API from your own code, use the auto-imported `useZitadelApi
 
 ```ts
 onMounted(async () => {
-  const session = await useZitadelApi().getMySession();
+  const { zitadelProjectId } = useRuntimeConfig().public;
+  const session = await useZitadelApi().getMySession(zitadelProjectId);
 });
 ```
 

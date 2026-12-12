@@ -110,6 +110,26 @@ async function api(baseUrl, method, path, { body, token } = {}) {
   }
 }
 
+/**
+ * Calls a project operation at the project's path (`/api/v1/projects/{id}/…`),
+ * or, on a release older than that path, where `/api/v1/…?project_id=` named
+ * the project. Either end of an upgrade can be such a release.
+ */
+async function projectApi(baseUrl, method, projectId, path, options) {
+  try {
+    return await api(baseUrl, method, `/api/v1/projects/${projectId}${path}`, options);
+  } catch (error) {
+    if (
+      !String(error?.message).includes("answered 404") ||
+      !String(error.message).includes("req.not_found")
+    ) {
+      throw error;
+    }
+    const separator = path.includes("?") ? "&" : "?";
+    return api(baseUrl, method, `/api/v1${path}${separator}project_id=${projectId}`, options);
+  }
+}
+
 export async function smokeUpgrade({
   from,
   to,
@@ -136,12 +156,12 @@ export async function smokeUpgrade({
     try {
       project = await api(old.url, "POST", "/api/v1/projects", { body: { name: "upgrade-smoke" } });
       const token = project.project_secret;
-      const { schemas } = await api(old.url, "GET", `/api/v1/schemas?project_id=${project.id}`, {
+      const { schemas } = await projectApi(old.url, "GET", project.id, "/schemas", {
         token,
       });
       const schema = schemas.find((candidate) => candidate.schema?.objectType === "human-user");
       if (!schema) throw new Error(`release ${version} seeded no human user schema`);
-      user = await api(old.url, "POST", `/api/v1/users?project_id=${project.id}`, {
+      user = await projectApi(old.url, "POST", project.id, "/users", {
         token,
         body: { schema: schema.id, attributes: { email } },
       });
@@ -165,7 +185,7 @@ export async function smokeUpgrade({
     // ...and serves what the release wrote, to the secret the release issued.
     const current = await startServer({ binary, dataDir });
     try {
-      const read = await api(current.url, "GET", `/api/v1/users/${user.id}`, {
+      const read = await projectApi(current.url, "GET", project.id, `/users/${user.id}`, {
         token: project.project_secret,
       });
       if (read.id !== user.id || read.attributes?.email !== email) {

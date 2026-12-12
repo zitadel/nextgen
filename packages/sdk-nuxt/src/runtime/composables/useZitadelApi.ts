@@ -18,7 +18,8 @@ import { getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
  * ```html
  * <script setup lang="ts">
  * onMounted(async () => {
- *   const session = await useZitadelApi().getMySession();
+ *   const { zitadelProjectId } = useRuntimeConfig().public;
+ *   const session = await useZitadelApi().getMySession(zitadelProjectId);
  * });
  * </script>
  * ```
