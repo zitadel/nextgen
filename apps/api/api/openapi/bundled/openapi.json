@@ -5800,7 +5800,6 @@
                 "defaultLoginFlow": {
                   "summary": "The default login flow provided by the server.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "default-login",
@@ -5937,7 +5936,6 @@
                 "passwordLogin": {
                   "summary": "Minimal login — identifier then password.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "password-login",
@@ -5993,7 +5991,6 @@
                 "passwordRegister": {
                   "summary": "Single-step password signup with on_success create_user.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "password-register",
@@ -6033,7 +6030,6 @@
                 "passkeyLogin": {
                   "summary": "Discoverable passkey login — no identifier collected up front.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "passkey-login",
@@ -6071,7 +6067,6 @@
                 "passkeyRegister": {
                   "summary": "Identifier-first passkey signup; provisional user finalized in the verify leg.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "passkey-register",
@@ -6109,7 +6104,6 @@
                 "combinedPasswordLoginRegister": {
                   "summary": "Combined login + register with user_not_found and user_already_exists wired between sub-flows.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "combined-password",
@@ -6225,7 +6219,6 @@
                 "combinedPasswordPasskey": {
                   "summary": "Combined login + register with password, passkey, and post-signup passkey upsell; terminal redirect.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "combined-password-passkey",
@@ -18338,7 +18331,6 @@
                 "defaultLoginFlow": {
                   "summary": "The default login flow provided by the server.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "default-login",
@@ -18475,7 +18467,6 @@
                 "passwordLogin": {
                   "summary": "Minimal login — identifier then password.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "password-login",
@@ -18531,7 +18522,6 @@
                 "passwordRegister": {
                   "summary": "Single-step password signup with on_success create_user.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "password-register",
@@ -18571,7 +18561,6 @@
                 "passkeyLogin": {
                   "summary": "Discoverable passkey login — no identifier collected up front.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "passkey-login",
@@ -18609,7 +18598,6 @@
                 "passkeyRegister": {
                   "summary": "Identifier-first passkey signup; provisional user finalized in the verify leg.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "passkey-register",
@@ -18647,7 +18635,6 @@
                 "combinedPasswordLoginRegister": {
                   "summary": "Combined login + register with user_not_found and user_already_exists wired between sub-flows.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "combined-password",
@@ -18763,7 +18750,6 @@
                 "combinedPasswordPasskey": {
                   "summary": "Combined login + register with password, passkey, and post-signup passkey upsell; terminal redirect.",
                   "value": {
-                    "project_id": "${PROJECT_ID}",
                     "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
                     "flow_definition": {
                       "name": "combined-password-passkey",
