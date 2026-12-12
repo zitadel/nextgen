@@ -3,7 +3,7 @@
  *
  * Configures the engine per the security pipeline in
  * `docs/design/flowengine/template-security.md` and registers the
- * `| t` filter and `{% mandatory_gates %}` tag from
+ * `| t` filter and the `{% mandatory_gates %}` and `{% atom %}` tags from
  * `docs/design/branding/templates.md`.
  *
  * Hard rules:
@@ -29,6 +29,7 @@ import {
   type Translations,
 } from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
+import { registerZitadelAtomTag } from "./atom-tag.js";
 import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import defaultTemplate from "./templates/default.liquid";
@@ -265,6 +266,10 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
       return mandatoryGatesMarkerComment;
     },
   });
+
+  // `{% atom %}` — draws one `<zl-*>` atom from a step's data. Its name is
+  // owned by @zitadel/config next to `mandatory_gates`, for the same reason.
+  registerZitadelAtomTag(engine);
 
   return engine;
 }

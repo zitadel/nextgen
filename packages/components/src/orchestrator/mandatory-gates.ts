@@ -99,7 +99,7 @@ function collectMissingAtoms(
 
 /**
  * The consent step's summary, when the step has one to show and the template
- * rendered none. Built from the step as the bundled templates build it.
+ * rendered none.
  */
 function missingConsent(
   fragment: DocumentFragment,

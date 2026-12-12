@@ -15,7 +15,7 @@ const AUTH_METHOD_PREFIX = "x-auth-methods#";
  * (`zitadel-field-password`, `zitadel-input-password` — see
  * packages/components/README.md and
  * apps/cli/skills/zitadel-cli/references/driving-login-ui.md). This helper
- * feeds both hook construction sites: the bundled template's `testid`
+ * feeds both hook construction sites: the `testid`
  * Liquid filter and `<zl-field>`'s native-input testid.
  *
  * Only the reserved credential prefix is stripped — user-schema

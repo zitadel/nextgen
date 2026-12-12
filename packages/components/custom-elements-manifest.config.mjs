@@ -65,7 +65,8 @@ function sortModulesPlugin() {
 
 export default {
   globs: ["src/**/*.ts"],
-  exclude: ["src/**/*.spec.ts", "src/**/*.d.ts"],
+  // src/lib holds code that is not an element (the {% atom %} Liquid tag).
+  exclude: ["src/**/*.spec.ts", "src/**/*.d.ts", "src/lib/**"],
   outdir: ".",
   // The `"customElements"` field is committed to package.json by hand; keep the
   // analyzer from rewriting it (it would point the field at a test's temp dir).

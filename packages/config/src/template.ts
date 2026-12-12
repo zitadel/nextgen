@@ -15,7 +15,7 @@
  */
 import { Liquid } from "liquidjs";
 
-import { MANDATORY_GATES_TAG, TEMPLATE_TAGS } from "./template-tags.js";
+import { ATOM_NAMES, ATOM_TAG, MANDATORY_GATES_TAG, TEMPLATE_TAGS } from "./template-tags.js";
 
 export { MANDATORY_GATES_TAG, TEMPLATE_TAGS };
 
@@ -99,12 +99,32 @@ export const BANNED_TEMPLATE_PATTERNS: readonly BannedPattern[] = [
 // the validator from the renderer contract.
 const MANDATORY_GATES_PATTERN = new RegExp(`\\{%-?\\s*${MANDATORY_GATES_TAG}\\s*-?%\\}`);
 
+// The arguments `{% atom %}` reads, as the renderer checks them.
+const VALUE = `(?:"[^"]*"|'[^']*'|[\\w.-]+(?:\\[[^\\]]*\\][\\w.-]*)*)`;
+const PAIR = `[\\w-]+\\s*:\\s*${VALUE}`;
+const ATOM_ARGUMENTS = new RegExp(`^\\s*(?:${PAIR}(?:\\s*,\\s*${PAIR})*\\s*,?)?\\s*$`);
+const ATOM_NAME = /(?:^|,)\s*tag\s*:\s*(?:"([^"]*)"|'([^']*)')/;
+
+function checkAtomArguments(args: string): void {
+  if (!ATOM_ARGUMENTS.test(args)) {
+    throw new Error(
+      `{% ${ATOM_TAG} %} takes only "name: value" pairs separated by commas, without filters`,
+    );
+  }
+  const match = ATOM_NAME.exec(args);
+  const name = match?.[1] ?? match?.[2];
+  if (name !== undefined && !ATOM_NAMES.includes(name)) {
+    throw new Error(`{% ${ATOM_TAG} %} does not know the atom "${name}"`);
+  }
+}
+
 let parseEngine: Liquid | undefined;
 
 /**
  * A parse-only engine mirroring the orchestrator's dialect options
  * (`packages/components/src/orchestrator/liquid.ts`); custom tags are
- * registered as no-ops because only parseability matters here.
+ * registered as no-ops because only parseability matters here. `atom` also
+ * checks its arguments and atom name.
  */
 function getParseEngine(): Liquid {
   if (!parseEngine) {
@@ -117,8 +137,10 @@ function getParseEngine(): Liquid {
     });
     for (const tag of TEMPLATE_TAGS) {
       engine.registerTag(tag, {
-        parse() {
-          // no-op: the tag takes no arguments and no body
+        parse(token) {
+          if (tag === ATOM_TAG) {
+            checkAtomArguments(token.args);
+          }
         },
         render() {
           return "";
