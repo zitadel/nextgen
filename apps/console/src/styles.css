@@ -87,6 +87,8 @@ body {
   font-family: var(--zl-font-family-sans, system-ui, sans-serif);
   background: var(--zl-background);
   color: var(--zl-foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Tailwind v4 Preflight sets `border-color: currentColor`, so any shadcn
