@@ -362,7 +362,7 @@ export const en: Record<string, string> = {
   "account.section.retry": "Try again",
   "account.section.empty": "Nothing here yet.",
   "account.write.error": "Could not save your changes. Please try again.",
-  "account.details.title": "Profile",
+  "account.details.title": "Details",
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",
   "account.details.saved": "Your profile was saved.",

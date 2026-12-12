@@ -325,7 +325,7 @@ export const it: Locale = {
   "account.section.retry": "Riprova",
   "account.section.empty": "Non c'è ancora nulla qui.",
   "account.write.error": "Impossibile salvare le modifiche. Riprova.",
-  "account.details.title": "Profilo",
+  "account.details.title": "Dati",
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",
   "account.details.saved": "Il tuo profilo è stato salvato.",

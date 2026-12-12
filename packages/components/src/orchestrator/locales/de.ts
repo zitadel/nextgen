@@ -337,7 +337,7 @@ export const de: Locale = {
   "account.section.empty": "Hier gibt es noch nichts.",
   "account.write.error":
     "Deine Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut.",
-  "account.details.title": "Profil",
+  "account.details.title": "Angaben",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",
   "account.details.saved": "Dein Profil wurde gespeichert.",
