@@ -75,6 +75,10 @@ export default defineConfig({
             provider: playwright(),
             headless: true,
             instances: [{ browser: "chromium" }],
+            // Storybook 11's addon-vitest turns off browser write and exec
+            // operations unless set here. The passkey orchestrator story holds a
+            // WebAuthn virtual authenticator through `cdp()`, which needs both.
+            api: { allowWrite: true, allowExec: true },
           },
         },
       },
