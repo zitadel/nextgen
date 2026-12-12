@@ -46,13 +46,12 @@ func (c platformClient) Do(r *http.Request) (*http.Response, error) {
 // the operation's own: the base URL comes before it.
 func platformPath(path string) (string, bool) {
 	project := PathPrefix + "/projects/" + PlatformProjectID
-	i := strings.Index(path, project)
-	if i < 0 {
+	before, rest, ok := strings.Cut(path, project)
+	if !ok {
 		return "", false
 	}
-	rest := path[i+len(project):]
 	if rest != "" && !strings.HasPrefix(rest, "/") {
 		return "", false
 	}
-	return path[:i] + PathPrefix + "/platform" + rest, true
+	return before + PathPrefix + "/platform" + rest, true
 }

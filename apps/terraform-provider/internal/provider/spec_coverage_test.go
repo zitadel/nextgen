@@ -50,33 +50,31 @@ var apiCoverage = map[string]operationCoverage{
 			"password_hash.params.cost", "password_hash.params.rounds", "password_hash.params.hash",
 		},
 	},
-	"getProject": {},
-	"getMyUser": {
-		skips: map[string]string{"?project_id": "the provider asks whose its token is, not about a session"},
-	},
+	"getProject":          {},
+	"getMyUser":           {},
 	"addProjectOrigin":    {sends: []string{"pattern", "kind"}},
 	"removeProjectOrigin": {sends: []string{"pattern"}},
-	"setVariables":        {sends: []string{"?project_id", "?kind"}},
-	"getVariable":         {sends: []string{"?project_id", "?kind"}},
-	"deleteVariable":      {sends: []string{"?project_id", "?kind"}},
+	"setVariables":        {sends: []string{"?kind"}},
+	"getVariable":         {sends: []string{"?kind"}},
+	"deleteVariable":      {sends: []string{"?kind"}},
 	"buildRelease": {
-		sends: []string{"?project_id", "bundle", "message", "git_sha", "git_dirty"},
+		sends: []string{"bundle", "message", "git_sha", "git_dirty"},
 		opaque: []string{
 			"bundle.schemas", "bundle.flow_definitions", "bundle.idps", "bundle.applications",
 			"bundle.policies", "bundle.branding", "bundle.oauth",
 		},
 	},
-	"getRelease": {sends: []string{"?project_id"}},
+	"getRelease": {},
 	"createDeployment": {
-		sends: []string{"?project_id", "release_id", "targets", "ttl", "reason", "message"},
+		sends: []string{"release_id", "targets", "ttl", "reason", "message"},
 		skips: map[string]string{
 			"content_hash":           "release_id names the release",
 			"expected_deployment_id": "a deployment made outside Terraform is the one Terraform replaces",
 		},
 	},
-	"getDeployment": {sends: []string{"?project_id"}},
+	"getDeployment": {},
 	"listDeployments": {
-		sends: []string{"?project_id", "?origin", "?live"},
+		sends: []string{"?origin", "?live"},
 		skips: map[string]string{
 			"?release_id": "the provider asks which deployment one origin serves, whatever its release",
 			"?expand":     "the deployment's release_id is enough",
@@ -86,7 +84,7 @@ var apiCoverage = map[string]operationCoverage{
 	},
 	"removeProjectPreview": {sends: []string{"origin"}},
 	"createUser": {
-		sends:  []string{"?project_id", "?lifecycle_owner_team_id", "schema"},
+		sends:  []string{"?lifecycle_owner_team_id", "schema"},
 		opaque: []string{"attributes"},
 		skips:  map[string]string{"?team_id": "zitadel_team_membership adds a user to a team"},
 	},
@@ -98,17 +96,17 @@ var apiCoverage = map[string]operationCoverage{
 	"getUser":    {sends: []string{"?team_id"}},
 	"deleteUser": {},
 	"queryUsers": {
-		sends: []string{"?project_id", "limit", "page_token", "filter", "filter.field", "filter.operation", "filter.value"},
+		sends: []string{"limit", "page_token", "filter", "filter.field", "filter.operation", "filter.value"},
 		skips: map[string]string{
 			"expand":  "the data source reads no embedded collection",
 			"sorting": "the data source looks for one user",
 		},
 	},
-	"createTeam": {sends: []string{"?project_id", "name"}},
+	"createTeam": {sends: []string{"name"}},
 	"updateTeam": {sends: []string{"name"}},
 	"getTeam":    {},
 	"queryTeams": {
-		sends: []string{"?project_id", "filter", "filter.field", "filter.operation", "filter.value"},
+		sends: []string{"filter", "filter.field", "filter.operation", "filter.value"},
 		skips: map[string]string{
 			"limit":      "a team name is unique in a project, so the first page holds the match",
 			"page_token": "a team name is unique in a project, so the first page holds the match",
@@ -119,17 +117,16 @@ var apiCoverage = map[string]operationCoverage{
 	"createTeamMembership": {sends: []string{"user_id"}},
 	"deleteTeamMembership": {},
 	"createRoleAssignment": {
-		sends: []string{"?project_id", "role", "expires_at", "user", "user.user_id", "team", "team.team_id"},
+		sends: []string{"role", "expires_at", "user", "user.user_id", "team", "team.team_id"},
 		skips: map[string]string{
 			"user.identifier": "user_id names the user",
 			"team.name":       "team_id names the team",
 		},
 	},
 	"getRoleAssignment": {
-		sends: []string{"?project_id"},
 		skips: map[string]string{"?expand": "the resource reads the principal's ID only"},
 	},
-	"deleteRoleAssignment": {sends: []string{"?project_id"}},
+	"deleteRoleAssignment": {},
 }
 
 // TestAPICoverage checks the provider against the API's spec: that every

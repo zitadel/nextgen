@@ -78,10 +78,10 @@ func NewApiClient(
 	origin string,
 ) (*ApiClient, error) {
 	securitySource := &FakeSecuritySource{}
+	// The platform project's operations go to /platform, as api.New's own
+	// client sends them.
 	c, err := api.New(origin, securitySource,
 		//egress:allow integration-test client talking to the server under test
-		// The platform project's operations go to /platform, as api.New's own
-		// client sends them.
 		api.WithClient(api.PlatformClient(&http.Client{Transport: browserTransport{source: securitySource}})))
 	if err != nil {
 		return nil, err
@@ -90,6 +90,13 @@ func NewApiClient(
 		Client:         c,
 		securitySource: securitySource,
 	}, nil
+}
+
+// SetProjectToken sends token, the secret of project, and names project in
+// the paths of the operations a helper calls on its client's own project.
+func (c *ApiClient) SetProjectToken(project api.ProjectID, token string) {
+	c.project = project
+	c.SetToken(token)
 }
 
 func (c *ApiClient) SetToken(token string) {

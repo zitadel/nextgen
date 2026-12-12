@@ -54,7 +54,7 @@ func newFixture(tb testing.TB) fixture {
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(tb).URL)
 	require.NoError(tb, err)
-	client.SetToken(secret)
+	client.SetProjectToken(api.ProjectID(project.ID), secret)
 	return fixture{client: client, secret: secret, userID: user.ID}
 }
 
