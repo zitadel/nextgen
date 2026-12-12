@@ -1,5 +1,16 @@
 # @zitadel/sdk-qwik
 
+## 0.12.0
+
+### Patch Changes
+
+- [#4000](https://github.com/zitadel/nextgen/pull/4000) [`8ee794c`](https://github.com/zitadel/nextgen/commit/8ee794c99de92b816d92d7c62f6cd596557d8d23) - The READMEs of the SPA SDKs, `@zitadel/sdk-sveltekit`, `@zitadel/sdk-solid-start` and `@zitadel/sdk-qwik-router` now say how to serve an app under a base path: put the base in front of `postSignInUrl` and `postSignOutUrl`, and for the three server SDKs also set `proxyPath` to the base plus `/__nextgen` in the server settings and in `configureZitadel`, and prefix `protectedRoutes` and `loginPath`.
+
+- [#3961](https://github.com/zitadel/nextgen/pull/3961) [`5d495eb`](https://github.com/zitadel/nextgen/commit/5d495eb78feb464cf8f88844bf40b64ac9d86cd7) - The skills' `vite.config` snippet no longer fails with `Invalid URL` when `ZITADEL_URL` is unset, as in CI, a fresh clone or a hosted build: the dev proxy falls back to the local server's address. The `zitadel-project` skill served on the MCP endpoint points at `zitadel-add-login` instead of `zitadel setup`.
+- Updated dependencies [[`8338315`](https://github.com/zitadel/nextgen/commit/8338315944fd44ed6ec43e5f88179186485565a4), [`2b4cc3a`](https://github.com/zitadel/nextgen/commit/2b4cc3a03b99e6f7a424a0b964d215e53df8bacd)]:
+  - @zitadel/components@0.12.0
+  - @zitadel/sdk-core@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

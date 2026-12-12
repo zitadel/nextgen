@@ -1,5 +1,17 @@
 # @zitadel/sdk-nuxt
 
+## 0.12.0
+
+### Patch Changes
+
+- [#3652](https://github.com/zitadel/nextgen/pull/3652) [`f9c753f`](https://github.com/zitadel/nextgen/commit/f9c753f14e30048d0f1236c5c623ecefe83b75e9) - `@zitadel/sdk-nuxt` now ships its Nuxt runtime as one file per source file with its declarations, plus a `module.json`, the layout Nuxt's own module builder produces. What it exports is unchanged.
+
+- [#3974](https://github.com/zitadel/nextgen/pull/3974) [`7ab6a51`](https://github.com/zitadel/nextgen/commit/7ab6a516e965a41b53e8c9bda45c82bc9330f3c9) - The Next.js, Nuxt and TanStack Start skills now cover what `setup` used to do. Next.js: `proxy.ts` (or `middleware.ts`) sits beside the `app` directory, and the root layout reads the session inside `<Suspense>` as the README does. Nuxt: `app.vue` renders `<NuxtPage />`, `vue.compilerOptions.isCustomElement` accepts the `zitadel-` tags, and a built server runs with `node --env-file=.env.local`. All three pin the dev port, and TanStack Start says how to merge into an existing `src/start.ts`.
+- Updated dependencies [[`8338315`](https://github.com/zitadel/nextgen/commit/8338315944fd44ed6ec43e5f88179186485565a4), [`8ee794c`](https://github.com/zitadel/nextgen/commit/8ee794c99de92b816d92d7c62f6cd596557d8d23), [`5d495eb`](https://github.com/zitadel/nextgen/commit/5d495eb78feb464cf8f88844bf40b64ac9d86cd7), [`2b4cc3a`](https://github.com/zitadel/nextgen/commit/2b4cc3a03b99e6f7a424a0b964d215e53df8bacd)]:
+  - @zitadel/components@0.12.0
+  - @zitadel/sdk-vue@0.12.0
+  - @zitadel/sdk-core@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes
