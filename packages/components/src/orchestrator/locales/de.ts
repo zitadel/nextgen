@@ -344,7 +344,7 @@ export const de: Locale = {
   "account.sessions.expired": "Abgelaufen",
   "account.sessions.this_device": "Dieses Gerät",
   "account.sessions.sign_out": "Abmelden",
-  "account.details.title": "Profil",
+  "account.details.title": "Angaben",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",
   "account.details.saved": "Dein Profil wurde gespeichert.",

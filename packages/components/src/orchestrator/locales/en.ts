@@ -369,7 +369,7 @@ export const en: Record<string, string> = {
   "account.sessions.expired": "Expired",
   "account.sessions.this_device": "This device",
   "account.sessions.sign_out": "Sign out",
-  "account.details.title": "Profile",
+  "account.details.title": "Details",
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",
   "account.details.saved": "Your profile was saved.",

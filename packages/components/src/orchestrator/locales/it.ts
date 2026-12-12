@@ -332,7 +332,7 @@ export const it: Locale = {
   "account.sessions.expired": "Scaduta",
   "account.sessions.this_device": "Questo dispositivo",
   "account.sessions.sign_out": "Esci",
-  "account.details.title": "Profilo",
+  "account.details.title": "Dati",
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",
   "account.details.saved": "Il tuo profilo è stato salvato.",
