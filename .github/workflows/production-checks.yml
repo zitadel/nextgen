@@ -46,7 +46,8 @@ jobs:
     if: >-
       github.event.client_payload.environment == 'production' &&
       github.event.client_payload.project.name == 'cloud'
-    runs-on: ubuntu-24.04
+    # Interruptible: setting a commit status again only overwrites it.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=true/id=${{ github.run_id }}-${{ github.run_attempt }}-production-checks-start
     timeout-minutes: 5
     permissions:
       statuses: write
@@ -83,7 +84,8 @@ jobs:
     # After a failure, a timeout or a cancellation too: Vercel has to see
     # anything but a pass as a failure.
     if: always() && needs.start.result != 'skipped'
-    runs-on: ubuntu-24.04
+    # Interruptible: setting a commit status again only overwrites it.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=true/id=${{ github.run_id }}-${{ github.run_attempt }}-production-checks-report
     timeout-minutes: 5
     permissions:
       statuses: write

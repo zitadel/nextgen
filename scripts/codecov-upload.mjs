@@ -15,9 +15,24 @@ import { fileURLToPath } from "node:url";
 import { isDirectRun, runCapture } from "./dev-process.mjs";
 
 const CLI_VERSION = "v11.3.2";
-// The GitHub release asset: cli.codecov.io has no versioned arm64 path.
-const CLI_URL = `https://github.com/codecov/codecov-cli/releases/download/${CLI_VERSION}/codecovcli_linux_arm64`;
-const CLI_SHA256 = "a4b71cac685742e272e7cfd4a390cafc3736f57ebc3cf7ba2e24010f19c7f23f";
+// The GitHub release asset for this runner's architecture (cli.codecov.io
+// has no versioned arm64 path): CI runs on x64, a run on an arm64 runner
+// still finds its own.
+const CLI_ASSETS = {
+  arm64: {
+    name: "codecovcli_linux_arm64",
+    sha256: "a4b71cac685742e272e7cfd4a390cafc3736f57ebc3cf7ba2e24010f19c7f23f",
+  },
+  x64: {
+    name: "codecovcli_linux",
+    sha256: "8e1bfb71661378530f6ea21e82b414095899e565cbb4cf555c613064be17b973",
+  },
+};
+const CLI_ASSET = CLI_ASSETS[process.arch];
+const CLI_URL = CLI_ASSET
+  ? `https://github.com/codecov/codecov-cli/releases/download/${CLI_VERSION}/${CLI_ASSET.name}`
+  : undefined;
+const CLI_SHA256 = CLI_ASSET?.sha256;
 
 const LCOV = join("test-output", "vitest", "coverage", "lcov.info");
 const GO_PROFILES = join("apps", "server", "test-output", "go");
@@ -139,6 +154,7 @@ export async function oidcToken(env, fetchImpl = fetch) {
 
 /** Downloads the pinned Codecov CLI into dir and checks its SHA-256. */
 async function downloadCli(dir) {
+  if (!CLI_URL) throw new Error(`no Codecov CLI for linux/${process.arch}`);
   const response = await fetch(CLI_URL);
   if (!response.ok) throw new Error(`${CLI_URL} answered HTTP ${response.status}`);
   const bytes = Buffer.from(await response.arrayBuffer());

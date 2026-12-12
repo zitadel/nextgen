@@ -32,7 +32,10 @@ permissions:
 jobs:
   suite:
     name: ${{ inputs.suite }} (${{ inputs.environment }})
-    runs-on: ubuntu-24.04
+    # Interruptible: the suite only reads the deployment. deployment-checks
+    # calls this workflow once per suite in the same run, so the suite is part
+    # of the runner label.
+    runs-on: ravion/ee=zitadel-sponsored-us-west-2/type=sandbox/cpu=auto/memory=auto/disk=auto/disk_cache=auto/interruptible=true/id=${{ github.run_id }}-${{ github.run_attempt }}-deployment-suite-suite-${{ inputs.suite }}
     timeout-minutes: ${{ inputs.timeout }}
     permissions:
       contents: read
@@ -68,6 +71,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.sha }}
+          clean: false
 
       # A production dispatch runs main's workflow against the deployed commit.
       # Retain the old console location and the pre-schemas-service case.
