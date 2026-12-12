@@ -49,9 +49,10 @@ function regenerate(): Manifest {
 const committed = parse(join(root, "custom-elements.json"));
 
 const EXPECTED_TAGS = [
-  "zitadel-account",
   "zitadel-login",
   "zitadel-logout",
+  "zitadel-my-details",
+  "zitadel-my-profile",
   "zitadel-session",
   "zl-account",
   "zl-alert",

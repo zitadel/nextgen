@@ -17,3 +17,8 @@ body.sb-show-main {
   font-family: var(--zl-font-family-sans);
   padding: 2rem;
 }
+
+/* A fullscreen story paints its own page edge to edge, so the canvas gutter would only inset it. */
+.sb-canvas--bleed {
+  padding: 0;
+}

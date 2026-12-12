@@ -2,11 +2,18 @@ import type * as React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ZitadelAccount, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import {
+  ZitadelMyDetails,
+  ZitadelMyProfile,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+} from "../index";
 import {
   widgetNames,
+  widgetTags,
   type ZitadelWidgetName,
-  ZITADEL_ACCOUNT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -27,7 +34,8 @@ async function renderAttributes(
   const Widget = {
     login: ZitadelLogin,
     session: ZitadelSession,
-    account: ZitadelAccount,
+    myProfile: ZitadelMyProfile,
+    myDetails: ZitadelMyDetails,
     logout: ZitadelLogout,
   }[widget] as React.ElementType;
   // This suite runs with no DOM, which is how the wrapper knows to write the markup out.
@@ -35,8 +43,8 @@ async function renderAttributes(
   const html = renderToString(
     <Widget {...rest} {...(typeof tabindex === "string" ? { tabIndex: Number(tabindex) } : {})} />,
   );
-  const tag = new RegExp(`<zitadel-${widget}\\b([^>]*)>`).exec(html);
-  expect(tag, `<zitadel-${widget}> missing from server HTML`).not.toBeNull();
+  const tag = new RegExp(`<${widgetTags[widget]}\\b([^>]*)>`).exec(html);
+  expect(tag, `<${widgetTags[widget]}> missing from server HTML`).not.toBeNull();
   const attributes: Record<string, string> = {};
   for (const match of (tag?.[1] ?? "").matchAll(/([^\s=]+)(?:="([^"]*)")?/g)) {
     // HTML attribute names are case-insensitive: React writes `tabIndex` as is.
@@ -52,17 +60,25 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
-    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
+    myProfile: ZITADEL_MY_EVENT_HANDLERS,
+    myDetails: ZITADEL_MY_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(
     "writes no property and no callback of the %s widget as an attribute",
     async (widget) => {
       const callbacks = Object.values(handlers[widget]);
-      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const properties = [
+        "project",
+        ...(widget === "login" || widget === "myProfile" || widget === "myDetails"
+          ? ["locales"]
+          : []),
+      ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
-        ...(widget === "login" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myProfile" || widget === "myDetails"
+          ? { locales: { en: {} } }
+          : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, () => undefined])),
       });
 

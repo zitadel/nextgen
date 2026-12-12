@@ -11,7 +11,7 @@ import { render, waitFor } from "@testing-library/angular";
 import { applyTerminalResume } from "@zitadel/api-mock";
 import { businessLocales as componentsBusinessLocales } from "@zitadel/components";
 import {
-  ZITADEL_ACCOUNT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -546,7 +546,10 @@ async function renderAttributes(
   const bound = Object.keys(props)
     .map((name) => `[${name}]="${name}"`)
     .join(" ");
-  const html = await commands.renderServer(`<zitadel-auth-${widget} ${bound} />`, props);
+  const html = await commands.renderServer(
+    `<${widgetTags[widget].replace("zitadel-", "zitadel-auth-")} ${bound} />`,
+    props,
+  );
   return attributesOf(html, widgetTags[widget]);
 }
 
@@ -559,20 +562,26 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
-    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
+    myProfile: ZITADEL_MY_EVENT_HANDLERS,
+    myDetails: ZITADEL_MY_EVENT_HANDLERS,
   };
   const selectors = {
     login: "zitadel-auth-login",
     logout: "zitadel-auth-logout",
     session: "zitadel-auth-session",
-    account: "zitadel-auth-account",
+    myProfile: "zitadel-auth-my-profile",
+    myDetails: "zitadel-auth-my-profile",
   };
 
   it.each(widgetNames)(
     "writes no property and no callback of the %s widget as an attribute",
     async (widget) => {
       const callbacks = Object.values(handlers[widget]);
-      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const properties = [
+        "project",
+        ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
+      ];
       const bound = [...properties, ...callbacks];
       const html = await commands.renderServer(
         `<${selectors[widget]} ${bound.map((name) => `[${name}]="${name}"`).join(" ")} />`,

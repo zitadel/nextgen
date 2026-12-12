@@ -4,9 +4,10 @@
  */
 import "@zitadel/components";
 
-export { ZitadelAccount } from "./lib/zitadel-account.component.js";
 export { ZitadelLogin } from "./lib/zitadel-login.component.js";
 export { ZitadelLogout } from "./lib/zitadel-logout.component.js";
+export { ZitadelMyDetails } from "./lib/zitadel-my-details.component.js";
+export { ZitadelMyProfile } from "./lib/zitadel-my-profile.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
@@ -40,9 +41,10 @@ export type {
   ZitadelUserStore,
 } from "@zitadel/sdk-core/session";
 export type {
-  ZitadelAccountProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
+  ZitadelMyDetailsProps,
+  ZitadelMyProfileProps,
   ZitadelSessionProps,
 } from "./lib/types.js";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
@@ -61,6 +63,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-core/types";
 
 /*

@@ -3,9 +3,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { ZitadelAccount } from "./orchestrator/zitadel-account.js";
 import { ZitadelLogin } from "./orchestrator/zitadel-login.js";
 import { ZitadelLogout } from "./orchestrator/zitadel-logout.js";
+import { ZitadelMyDetails } from "./orchestrator/zitadel-my-details.js";
+import { ZitadelMyProfile } from "./orchestrator/zitadel-my-profile.js";
 import { ZitadelSession } from "./orchestrator/zitadel-session.js";
 
 /**
@@ -26,7 +27,8 @@ const declarationText = readFileSync(join(process.cwd(), "src/jsx.d.ts"), "utf-8
 
 type Declaration = { attribute?: string | boolean; state?: boolean };
 type ElementCtor = (
-  | typeof ZitadelAccount
+  | typeof ZitadelMyProfile
+  | typeof ZitadelMyDetails
   | typeof ZitadelLogin
   | typeof ZitadelSession
   | typeof ZitadelLogout
@@ -65,7 +67,8 @@ describe.each([
   ["zitadel-login", ZitadelLogin],
   ["zitadel-session", ZitadelSession],
   ["zitadel-logout", ZitadelLogout],
-  ["zitadel-account", ZitadelAccount],
+  ["zitadel-my-profile", ZitadelMyProfile],
+  ["zitadel-my-details", ZitadelMyDetails],
 ] as const)("jsx.d.ts declarations for <%s>", (tag, ctor) => {
   it("covers every public reactive property", () => {
     const names = jsxSurface(ctor as ElementCtor, tag);

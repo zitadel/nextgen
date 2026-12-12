@@ -1,8 +1,8 @@
 import type { InputSignalWithTransform, Type } from "@angular/core";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
-  ZitadelAccountConfig,
-  ZitadelAccountHandlers,
+  ZitadelMyConfig,
+  ZitadelMyHandlers,
   ZitadelLoginConfig,
   ZitadelLoginHandlers,
   ZitadelLogoutConfig,
@@ -14,7 +14,8 @@ import type {
 import { describe, expect, expectTypeOf } from "vitest";
 
 import type {
-  ZitadelAccountProps,
+  ZitadelMyProfileProps,
+  ZitadelMyDetailsProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
@@ -23,7 +24,8 @@ import type {
 import { ZitadelLogin } from "../../lib/zitadel-login.component";
 import { ZitadelLogout } from "../../lib/zitadel-logout.component";
 import { ZitadelSession } from "../../lib/zitadel-session.component";
-import { ZitadelAccount } from "../../lib/zitadel-account.component";
+import { ZitadelMyProfile } from "../../lib/zitadel-my-profile.component";
+import { ZitadelMyDetails } from "../../lib/zitadel-my-details.component";
 
 /**
  * The write type of every signal input of a component instance, keyed by input name.
@@ -115,23 +117,47 @@ const sessionKeys: KeysOf<ZitadelSessionProps> = {
   onSessionError: true,
 };
 
-const accountKeys: KeysOf<ZitadelAccountProps> = {
+const myProfileKeys: KeysOf<ZitadelMyProfileProps> = {
   project: true,
   projectId: true,
   proxyPath: true,
-  section: true,
+  lang: true,
+  locales: true,
   variant: true,
   theme: true,
   suppressHeader: true,
+  onSignout: true,
   onSessionError: true,
+  onProfileUpdate: true,
+};
+
+const myDetailsKeys: KeysOf<ZitadelMyDetailsProps> = {
+  project: true,
+  projectId: true,
+  proxyPath: true,
+  lang: true,
+  locales: true,
+  variant: true,
+  theme: true,
+  suppressHeader: true,
+  onSignout: true,
+  onSessionError: true,
+  onProfileUpdate: true,
 };
 
 describe("the exported props types describe what the components accept", () => {
-  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
-    type Accepted = InputsOf<ZitadelAccount>;
+  it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
+    type Accepted = InputsOf<ZitadelMyProfile>;
 
-    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
-    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
+    expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyDetailsProps is accepted by ZitadelMyDetails", () => {
+    type Accepted = InputsOf<ZitadelMyDetails>;
+
+    expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
   });
 
   it("ZitadelLoginProps is accepted by ZitadelLogin", () => {
@@ -161,7 +187,8 @@ describe("the Props types equal the component inputs", () => {
     ["ZitadelLogin", ZitadelLogin, loginKeys],
     ["ZitadelLogout", ZitadelLogout, logoutKeys],
     ["ZitadelSession", ZitadelSession, sessionKeys],
-    ["ZitadelAccount", ZitadelAccount, accountKeys],
+    ["ZitadelMyProfile", ZitadelMyProfile, myProfileKeys],
+    ["ZitadelMyDetails", ZitadelMyDetails, myDetailsKeys],
   ])("%s declares exactly the keys of its Props type", (_name, component, keys) => {
     const names = inputNames(component);
 
@@ -178,9 +205,9 @@ describe("the Props types equal the component inputs", () => {
     expectTypeOf<InputsOf<ZitadelLogin>>().toEqualTypeOf<Flattened<ZitadelLoginProps>>();
     expectTypeOf<InputsOf<ZitadelLogout>>().toEqualTypeOf<Flattened<ZitadelLogoutProps>>();
     expectTypeOf<InputsOf<ZitadelSession>>().toEqualTypeOf<Flattened<ZitadelSessionProps>>();
-    expectTypeOf<ZitadelAccountProps>().toEqualTypeOf<
-      ZitadelAccountConfig & ZitadelAccountHandlers
-    >();
-    expectTypeOf<InputsOf<ZitadelAccount>>().toEqualTypeOf<Flattened<ZitadelAccountProps>>();
+    expectTypeOf<ZitadelMyProfileProps>().toEqualTypeOf<ZitadelMyConfig & ZitadelMyHandlers>();
+    expectTypeOf<ZitadelMyDetailsProps>().toEqualTypeOf<ZitadelMyConfig & ZitadelMyHandlers>();
+    expectTypeOf<InputsOf<ZitadelMyProfile>>().toEqualTypeOf<Flattened<ZitadelMyProfileProps>>();
+    expectTypeOf<InputsOf<ZitadelMyDetails>>().toEqualTypeOf<Flattened<ZitadelMyDetailsProps>>();
   });
 });

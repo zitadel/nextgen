@@ -349,6 +349,30 @@ export const en: Record<string, string> = {
   "error.sso_failed.title": "Sign-in failed",
   "error.sso_failed.body": "The sign-in could not be completed. Please try again.",
   "error.more_info": "More information",
+
+  // --- Account area (`<zitadel-my-profile>`) ---
+  "account.title": "Account",
+  "account.nav.label": "Account sections",
+  "account.identity.loading": "Loading your account…",
+  "account.signed_out": "You are not signed in.",
+  "account.session.error": "Could not load the session. Please try again.",
+  "account.session.signout_error": "Sign-out failed. Please try again.",
+  "account.section.loading": "Loading…",
+  "account.section.error": "Could not load this section.",
+  "account.section.retry": "Try again",
+  "account.section.empty": "Nothing here yet.",
+  "account.write.error": "Could not save your changes. Please try again.",
+  "account.details.title": "Profile",
+  "account.details.empty": "Your profile has no fields.",
+  "account.details.save": "Save changes",
+  "account.details.saved": "Your profile was saved.",
+  "account.details.conflict": "Your profile changed while it was being saved. Please try again.",
+  "account.details.taken": "Already in use: {fields}.",
+  "account.details.invalid": "Check these fields: {fields}.",
+  "account.details.field_taken": "This value is already in use.",
+  "account.details.field_invalid": "This value is not valid.",
+  "account.details.yes": "Yes",
+  "account.details.no": "No",
 };
 
 export type Locale = Record<string, string>;

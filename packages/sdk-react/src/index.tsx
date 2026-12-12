@@ -7,9 +7,10 @@ import {
   type ZitadelProject,
 } from "@zitadel/sdk-core/config";
 import type {
-  ZitadelAccount as ZitadelAccountElement,
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
+  ZitadelMyDetails as ZitadelMyDetailsElement,
+  ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 import {
@@ -17,18 +18,20 @@ import {
   standardAttributes,
   widgetTags,
   withDetail,
-  ZITADEL_ACCOUNT_EVENTS,
   ZITADEL_LOGIN_EVENTS,
   ZITADEL_LOGOUT_EVENTS,
+  ZITADEL_MY_EVENT_HANDLERS,
+  ZITADEL_MY_EVENTS,
   ZITADEL_SESSION_EVENTS,
   type ZitadelWidgetTag,
-  type ZitadelAccountProps as ZitadelAccountWidgetProps,
+  type ZitadelMyHandlers,
+  type ZitadelMyProfileProps as ZitadelMyProfileWidgetProps,
   type ZitadelLoginProps as ZitadelLoginWidgetProps,
   type ZitadelLogoutProps as ZitadelLogoutWidgetProps,
   type ZitadelSessionProps as ZitadelSessionWidgetProps,
-  type ZitadelAccountEventMap,
   type ZitadelLoginEventMap,
   type ZitadelLogoutEventMap,
+  type ZitadelMyEventMap,
   type ZitadelSessionEventMap,
 } from "@zitadel/sdk-core/types";
 import * as React from "react";
@@ -53,6 +56,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-core/types";
 
 export { sessionStore } from "@zitadel/sdk-core/session";
@@ -123,7 +127,7 @@ function isElementClass<Tag extends ZitadelWidgetTag>(value: object): value is E
 type EventDetails = ZitadelLoginEventMap &
   ZitadelLogoutEventMap &
   ZitadelSessionEventMap &
-  ZitadelAccountEventMap;
+  ZitadelMyEventMap;
 
 /**
  * Checks that a name is one of the widget events and narrows it to the branded event name.
@@ -134,7 +138,7 @@ type EventDetails = ZitadelLoginEventMap &
  *
  * @typeParam Name - The widget event name.
  * @param name - The event name to check.
- * @returns Whether the name is one of the login, logout, session or account widget events.
+ * @returns Whether the name is one of the login, logout, session or account page events.
  */
 function isEventName<Name extends keyof EventDetails>(
   name: Name,
@@ -143,7 +147,7 @@ function isEventName<Name extends keyof EventDetails>(
     ...ZITADEL_LOGIN_EVENTS,
     ...ZITADEL_LOGOUT_EVENTS,
     ...ZITADEL_SESSION_EVENTS,
-    ...ZITADEL_ACCOUNT_EVENTS,
+    ...ZITADEL_MY_EVENTS,
   ].some((event) => event === name);
 }
 
@@ -308,15 +312,6 @@ const ZitadelSessionElementReact = createComponent({
   elementClass: asAttributes(widgetTags.session, "url", "heading", "variant", "theme"),
   events: {
     onZitadelSignout: eventName("zitadel-signout"),
-    onZitadelSessionError: eventName("zitadel-session-error"),
-  },
-});
-
-const ZitadelAccountElementReact = createComponent({
-  react: React,
-  tagName: widgetTags.account,
-  elementClass: asAttributes(widgetTags.account, "url", "section", "variant", "theme"),
-  events: {
     onZitadelSessionError: eventName("zitadel-session-error"),
   },
 });
@@ -598,58 +593,225 @@ export const ZitadelSession = React.forwardRef<ZitadelSessionElement, ZitadelSes
 ZitadelSession.displayName = "ZitadelSession";
 
 /**
- * The props of {@link ZitadelAccount}.
+ * What one `<zitadel-my-*>` wrapper is made of.
  *
- * It is the widget's own props and its error callback, inherited from `@zitadel/sdk-core` and
- * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
- * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ * @typeParam Tag - The widget tag the wrapper renders.
+ * @example
+ * ```ts
+ * const entry: MyWidgetEntry<"zitadel-my-profile"> = MY_PROFILE;
+ * ```
  */
-export type ZitadelAccountProps = ZitadelAccountWidgetProps & ZitadelWidgetAttributes;
+interface MyWidgetEntry<Tag extends ZitadelWidgetTag> {
+  /**
+   * The custom element the wrapper renders.
+   */
+  readonly tag: Tag;
+  /**
+   * The props written as attributes besides the project coordinates, so server markup has them.
+   */
+  readonly attributes: readonly string[];
+  /**
+   * The element events the wrapper forwards to its callback props.
+   */
+  readonly events: readonly (keyof ZitadelMyEventMap)[];
+}
 
 /**
- * Renders the signed-in user's account area as a React component that wraps the
- * `<zitadel-account>` widget.
+ * The props every `<zitadel-my-*>` wrapper takes.
  *
- * The widget shows who is signed in and the account sections, and says so when nobody is signed
- * in. Use it on an account page. Pass `section` to show one section inside your own navigation.
+ * @example
+ * ```ts
+ * const props: MyWidgetProps = { variant: "page" };
+ * ```
+ */
+type MyWidgetProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
+ * Builds the `createComponent` binding of one `<zitadel-my-*>` element.
  *
- * The component binds the project handle as a DOM property, or the discrete `projectId` and
- * `proxyPath` props as attributes, and forwards the widget's `zitadel-session-error` event as the
- * optional `onSessionError` callback. The project attributes, including `publishable-key`,
- * `section`, `variant`, `theme` and `suppress-header`, are written into server markup. A
- * forwarded `ref` resolves to the underlying `<zitadel-account>` element.
+ * @typeParam Tag - The widget tag of the element.
+ * @param entry - The tag, attributes and events of the element.
+ * @returns The bound element, whose callback props are named by `ZITADEL_MY_EVENT_HANDLERS`.
+ * @example
+ * ```ts
+ * const element = createMyElement(MY_PROFILE);
+ * ```
+ */
+function createMyElement<Tag extends ZitadelWidgetTag>(
+  entry: MyWidgetEntry<Tag>,
+): React.ElementType {
+  return createComponent({
+    react: React,
+    tagName: entry.tag,
+    elementClass: asAttributes(entry.tag, "url", ...entry.attributes),
+    events: Object.fromEntries(
+      entry.events.map((name) => [ZITADEL_MY_EVENT_HANDLERS[name], eventName(name)]),
+    ),
+  });
+}
+
+/**
+ * Renders one `<zitadel-my-*>` element from the props of its wrapper.
+ *
+ * @typeParam Tag - The widget tag of the element.
+ * @param Element - The binding that {@link createMyElement} built for the entry.
+ * @param entry - The tag, attributes and events of the element.
+ * @param props - The wrapper props.
+ * @param ref - The ref forwarded to the element.
+ * @returns The element.
+ * @example
+ * ```ts
+ * renderMyWidget(MyProfileElementReact, MY_PROFILE, props, ref);
+ * ```
+ */
+function renderMyWidget<Tag extends ZitadelWidgetTag>(
+  Element: React.ElementType,
+  entry: MyWidgetEntry<Tag>,
+  props: MyWidgetProps,
+  ref: React.ForwardedRef<HTMLElementTagNameMap[Tag]>,
+) {
+  // The standard HTML attributes are the only extra props the element takes.
+  const attributes = standardAttributes(props);
+  const handlers: ZitadelMyHandlers = props;
+  const listeners = entry.events.map((name) => {
+    const key = ZITADEL_MY_EVENT_HANDLERS[name];
+    const handler = handlers[key];
+    return [key, handler && ((event: Event) => withDetail<never>(event, handler))];
+  });
+  return (
+    <Element
+      {...attributes}
+      ref={ref}
+      project={props.project}
+      projectId={props.project?.projectId ?? props.projectId}
+      proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
+      locales={props.locales}
+      lang={props.lang}
+      variant={props.variant}
+      theme={props.theme}
+      suppress-header={flag(props.suppressHeader)}
+      {...projectAttributes(props)}
+      {...Object.fromEntries(listeners)}
+    />
+  );
+}
+
+/**
+ * The entry of the account page.
+ */
+const MY_PROFILE: MyWidgetEntry<typeof widgetTags.myProfile> = {
+  tag: widgetTags.myProfile,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * The entry of the details element, the signed-in user's own attributes.
+ */
+const MY_DETAILS: MyWidgetEntry<typeof widgetTags.myDetails> = {
+  tag: widgetTags.myDetails,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * The `createComponent` binding of the account page.
+ */
+const MyProfileElementReact = createMyElement(MY_PROFILE);
+
+/**
+ * The `createComponent` binding of the details element.
+ */
+const MyDetailsElementReact = createMyElement(MY_DETAILS);
+
+/**
+ * The props of {@link ZitadelMyProfile}.
+ *
+ * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
+ * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ *
+ * @example
+ * ```ts
+ * const props: ZitadelMyProfileProps = { variant: "page", lang: "de" };
+ * ```
+ */
+export type ZitadelMyProfileProps = MyWidgetProps;
+
+/**
+ * Renders the signed-in user's account page as a React component that wraps the
+ * `<zitadel-my-profile>` widget.
+ *
+ * The widget shows who is signed in and the account tabs, and says so when nobody is signed in.
+ * Use it on an account page.
+ *
+ * The component binds the project handle and `locales` as DOM properties, or the discrete
+ * `projectId` and `proxyPath` props as attributes. It forwards `zitadel-signout` as `onSignout`,
+ * `zitadel-session-error` as `onSessionError` and `zitadel-profile-update` as `onProfileUpdate`.
+ * A callback may return a promise: the component registers it on the `waitUntil` of the event
+ * detail, when the detail has one. The project attributes, including `publishable-key`, `variant`,
+ * `theme`, `lang` and `suppress-header`, are written into server markup. A forwarded `ref`
+ * resolves to the underlying `<zitadel-my-profile>` element.
  *
  * @example
  * ```tsx
- * import { ZitadelAccount } from "@zitadel/sdk-react";
+ * import { ZitadelMyProfile } from "@zitadel/sdk-react";
  *
  * export function AccountPage() {
- *   return <ZitadelAccount projectId="296547382910273" variant="page" />;
+ *   return <ZitadelMyProfile projectId="296547382910273" variant="page" />;
  * }
  * ```
  *
- * @see {@link ZitadelAccountProps}
+ * @see {@link ZitadelMyProfileProps}
  */
-export const ZitadelAccount = React.forwardRef<ZitadelAccountElement, ZitadelAccountProps>(
-  function ZitadelAccount({ onSessionError, ...props }, ref) {
-    // The standard HTML attributes are the only extra props the element takes.
-    const attributes = standardAttributes(props);
-    return (
-      <ZitadelAccountElementReact
-        {...attributes}
-        project={props.project}
-        projectId={props.project?.projectId ?? props.projectId}
-        proxyPath={proxyPathAttr(props.project?.proxyPath ?? props.proxyPath)}
-        section={props.section}
-        variant={props.variant}
-        theme={props.theme}
-        suppress-header={flag(props.suppressHeader)}
-        {...projectAttributes(props)}
-        ref={ref}
-        onZitadelSessionError={onSessionError && ((event) => withDetail(event, onSessionError))}
-      />
-    );
+export const ZitadelMyProfile = React.forwardRef<ZitadelMyProfileElement, ZitadelMyProfileProps>(
+  function ZitadelMyProfile(props, ref) {
+    return renderMyWidget(MyProfileElementReact, MY_PROFILE, props, ref);
   },
 );
 
-ZitadelAccount.displayName = "ZitadelAccount";
+ZitadelMyProfile.displayName = "ZitadelMyProfile";
+
+/**
+ * The props of {@link ZitadelMyDetails}.
+ *
+ * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
+ * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ *
+ * @example
+ * ```ts
+ * const props: ZitadelMyDetailsProps = { variant: "page", lang: "de" };
+ * ```
+ */
+export type ZitadelMyDetailsProps = MyWidgetProps;
+
+/**
+ * Renders the signed-in user's own details as a React component that wraps the
+ * `<zitadel-my-details>` element.
+ *
+ * The element shows a form with the user's attributes, as far as the user schema lets them be
+ * edited. Use it on its own, or as the details tab of a page. The component binds the project
+ * handle and `locales` as DOM properties, or the discrete `projectId` and `proxyPath` props as
+ * attributes. It forwards `zitadel-signout` as `onSignout`, `zitadel-session-error` as
+ * `onSessionError` and `zitadel-profile-update` as `onProfileUpdate`. A forwarded `ref` resolves
+ * to the underlying `<zitadel-my-details>` element.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyDetails } from "@zitadel/sdk-react";
+ *
+ * export function DetailsPage() {
+ *   return <ZitadelMyDetails projectId="296547382910273" variant="page" />;
+ * }
+ * ```
+ *
+ * @see {@link ZitadelMyDetailsProps}
+ */
+export const ZitadelMyDetails = React.forwardRef<ZitadelMyDetailsElement, ZitadelMyDetailsProps>(
+  function ZitadelMyDetails(props, ref) {
+    return renderMyWidget(MyDetailsElementReact, MY_DETAILS, props, ref);
+  },
+);
+
+ZitadelMyDetails.displayName = "ZitadelMyDetails";
