@@ -90,6 +90,10 @@
       "description": "Previews are the preview URLs that are live. A deployment to a URL\nmatching one of the project's preview patterns creates or renews its\npreview. These operations list previews and remove one before it expires.\n"
     },
     {
+      "name": "Platform",
+      "description": "The deployment's platform: its platform admins, the users of the\nplatform project who hold `admin` on the platform and so on every team\nand project. These operations list them, and make or end one with a\nfresh console sign-in.\n"
+    },
+    {
       "name": "Role assignments",
       "description": "Role assignments give a user or a team the project.viewer, project.editor or\nproject.admin role on a project. These operations create, get, query and\ndelete role assignments. There is no operation to change an assignment's\nrole yet.\n"
     },

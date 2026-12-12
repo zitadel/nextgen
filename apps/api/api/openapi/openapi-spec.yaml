@@ -134,6 +134,12 @@ tags:
       Previews are the preview URLs that are live. A deployment to a URL
       matching one of the project's preview patterns creates or renews its
       preview. These operations list previews and remove one before it expires.
+  - name: Platform
+    description: |
+      The deployment's platform: its platform admins, the users of the
+      platform project who hold `admin` on the platform and so on every team
+      and project. These operations list them, and make or end one with a
+      fresh console sign-in.
   - name: Role assignments
     description: |
       Role assignments give a user or a team the project.viewer, project.editor or
