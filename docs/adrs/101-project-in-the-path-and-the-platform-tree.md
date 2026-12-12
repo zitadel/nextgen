@@ -119,9 +119,9 @@ move in the same release.
 - The generator and the marker are one more thing a new operation must get
   right; `check-generate` fails when a twin is missing or stale.
 
-## Open questions
+## Decided after review
 
-- Whether the end-user paths (`flows`, `auth_attempts`, `sessions`) keep an
-  alias through 0.x after all, since deployed apps update on their own
-  schedule (§4 says no).
-- Whether a customer may create teams in the platform project.
+- The end-user paths (`flows`, `auth_attempts`, `sessions`) get no alias
+  either: an old path answers `404` like every other (§4).
+- A customer may create teams in the platform project. The rules for who
+  creates one and who manages its members are a follow-up change.
