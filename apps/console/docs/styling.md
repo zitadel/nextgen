@@ -363,7 +363,8 @@ frame.
   not an affordance.
 - **Error copy belongs to the API.** ADR 030 makes the payload's `message` the
   human-facing string; render it verbatim. Read it from the response **body** —
-  `ApiError.message` is a transport string (`POST /users returned 409`).
+  `ApiError.message` is a transport string (`POST /users returned 409`). Where
+  a frame words a refusal itself, map it by the payload's `code`.
 
 ## Theming (dark / light)
 

@@ -210,6 +210,84 @@ describe("project origins", () => {
     expect(form.submit).toBeEnabled();
   });
 
+  it("words a malformed URL for the chosen kind", async () => {
+    stubProject([]);
+    server.use(
+      http.post(ORIGINS_URL, () =>
+        HttpResponse.json(
+          { code: "origin.invalid", message: "origin: must be scheme://host[:port]" },
+          { status: 400 },
+        ),
+      ),
+    );
+    await renderProject();
+
+    const form = await openAddOrigin();
+    await userEvent.type(form.pattern, "app.example.com");
+    await userEvent.click(form.submit);
+    expect(
+      await form.dialog.findByText("Enter a valid origin URL, e.g. https://app.example.com."),
+    ).toBeInTheDocument();
+    expect(form.pattern).toHaveAttribute("aria-invalid", "true");
+
+    await userEvent.click(form.preview);
+    await userEvent.type(form.pattern, "x");
+    await userEvent.click(form.submit);
+    expect(
+      await form.dialog.findByText("Enter a valid URL pattern, e.g. https://pr-*.example.com."),
+    ).toBeInTheDocument();
+  });
+
+  it("names the kind that holds a URL the server refuses under the other", async () => {
+    stubProject([]);
+    server.use(
+      http.post(ORIGINS_URL, () =>
+        HttpResponse.json(
+          { code: "origin.kind_conflict", message: "origin: the pattern is already stored" },
+          { status: 409 },
+        ),
+      ),
+    );
+    await renderProject();
+
+    const form = await openAddOrigin();
+    await userEvent.click(form.preview);
+    await userEvent.type(form.pattern, PRIMARY.pattern);
+    await userEvent.click(form.submit);
+
+    expect(
+      await form.dialog.findByText(
+        "This URL is already added as a Primary origin. Choose a different URL or remove the existing origin first.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("answers a URL the project already holds without asking the server", async () => {
+    stubProject([PRIMARY, PREVIEW]);
+    let added = 0;
+    server.use(
+      http.post(ORIGINS_URL, () => {
+        added += 1;
+        return HttpResponse.json(PRIMARY, { status: 201 });
+      }),
+    );
+    await renderProject();
+
+    // The server trims a pattern before storing it, so that is what is compared.
+    const form = await openAddOrigin();
+    await userEvent.type(form.pattern, ` ${PRIMARY.pattern} `);
+    await userEvent.click(form.submit);
+
+    expect(
+      await form.dialog.findByText(
+        "This URL is already added as a Primary origin. Choose a different URL or remove the existing origin first.",
+      ),
+    ).toBeInTheDocument();
+    expect(form.pattern).toHaveAttribute("aria-invalid", "true");
+    expect(form.submit).toBeDisabled();
+    expect(added).toBe(0);
+  });
+
   it("removes an origin after confirmation", async () => {
     stubProject([PRIMARY, PREVIEW]);
     const removed: { pattern: string }[] = [];
@@ -354,6 +432,25 @@ describe("project origins", () => {
       expect(writes).toEqual([]);
     });
 
+    it("refuses a rename to a URL the project already holds, before any write", async () => {
+      stubProject([PRIMARY, PREVIEW]);
+      const writes = recordWrites();
+      await renderProject();
+
+      // The add would be answered as done, and the origin renamed from would be gone.
+      const form = await openEdit(PRIMARY.pattern);
+      await userEvent.clear(form.url);
+      await userEvent.type(form.url, PREVIEW.pattern);
+      await userEvent.click(form.save);
+
+      expect(
+        await form.dialog.findByText(
+          "This URL is already added as a Preview origin. Choose a different URL or remove the existing origin first.",
+        ),
+      ).toBeInTheDocument();
+      expect(writes).toEqual([]);
+    });
+
     it("puts the origin back and shows the refusal when the new one is refused", async () => {
       stubProject([PRIMARY]);
       const writes = recordWrites({ refuse: ["https://app2.acme.com"] });
@@ -364,8 +461,10 @@ describe("project origins", () => {
       await userEvent.type(form.url, "https://app2.acme.com");
       await userEvent.click(form.save);
 
-      // The project ends as it began, and the refusal is the server's own.
-      expect(await form.dialog.findByText("Refused")).toBeInTheDocument();
+      // The project ends as it began, and the refusal is worded for its kind.
+      expect(
+        await form.dialog.findByText("Enter a valid origin URL, e.g. https://app.example.com."),
+      ).toBeInTheDocument();
       expect(writes).toEqual([
         `remove ${PRIMARY.pattern}`,
         "add primary https://app2.acme.com",

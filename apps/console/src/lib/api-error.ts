@@ -7,6 +7,8 @@ import { ApiError } from "@zitadel/api/runtime/fetch";
  * the human-facing string, so it is rendered verbatim rather than mapped to
  * console-authored text — the console has no design source for error strings and
  * no i18n layer, so re-writing them would only fork the wording per client.
+ * Where a design does word a refusal, the form maps it by `code`
+ * ({@link errorCode}), never by matching this message.
  *
  * The message lives in the response *body* (`error-details.yaml`).
  * `ApiError.message` is a transport-level string (`POST /users returned 409`,

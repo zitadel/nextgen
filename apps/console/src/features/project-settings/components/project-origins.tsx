@@ -13,7 +13,7 @@ import {
 } from "@/components/detail-page";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FORM_DIALOG_BODY, FormDialog, FormDialogFooter } from "@/components/form-dialog";
-import { OriginLink } from "@/components/origin-link";
+import { CopyableLink } from "@/components/copyable-link";
 import { RadioBox } from "@/components/radio-box";
 import { ROW_COPY, RowMenu } from "@/components/resource-list";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { useSubmit } from "@/hooks/use-submit";
-import { describeError } from "@/lib/api-error";
+import { describeError, errorCode } from "@/lib/api-error";
 import { KIND_LABEL } from "@/features/deployments/deployment";
 import { IssuerLossAlert } from "@/features/deployments/components/issuer-loss-alert";
 import { OAUTH_SERVER, OAuthStatusBadge } from "@/features/deployments/components/oauth-status";
@@ -39,14 +39,29 @@ const KINDS: OriginKind[] = ["primary", "preview"];
 
 /** What each kind is for, on its box. */
 const KIND_SUMMARY: Record<OriginKind, string> = {
-  primary: "Your app's live URL",
-  preview: "A pattern for preview deployments",
+  primary: "An exact URL where your app runs",
+  preview: "A URL pattern for preview deployments",
 };
 
 const KIND_PLACEHOLDER: Record<OriginKind, string> = {
-  primary: "eg. https://app.acme.com",
-  preview: "eg. https://*.preview.acme.com",
+  primary: "https://app.example.com",
+  preview: "https://pr-*.example.com",
 };
+
+/** What a URL the server finds malformed is answered with, per kind. */
+const KIND_INVALID: Record<OriginKind, string> = {
+  primary: "Enter a valid origin URL, e.g. https://app.example.com.",
+  preview: "Enter a valid URL pattern, e.g. https://pr-*.example.com.",
+};
+
+/** The server's refusals this form words itself (ADR 030 `code`). */
+const ORIGIN_INVALID = "origin.invalid";
+const ORIGIN_KIND_CONFLICT = "origin.kind_conflict";
+
+/** What a URL the project already holds under `kind` is answered with. */
+function alreadyAdded(kind: OriginKind): string {
+  return `This URL is already added as a ${KIND_LABEL[kind]} origin. Choose a different URL or remove the existing origin first.`;
+}
 
 /** What each kind admits, under the URL field. */
 const KIND_HINT: Record<OriginKind, string> = {
@@ -65,8 +80,10 @@ const KIND_HINT: Record<OriginKind, string> = {
  *
  * **The server owns the rules.** A primary pattern must be an exact URL and a
  * preview pattern may hold one wildcard label, but neither is checked here:
- * the form sends what was typed and shows the refusal's own message inline
- * (ADR 030), so the console never forks the validation.
+ * the form sends what was typed and shows the refusal inline. Two refusals
+ * are worded here, as the design words them: a malformed URL and one the
+ * project holds under the other kind. Any other shows the server's own
+ * message (ADR 030).
  *
  * **OAuth is the live release's setting**, one for every primary origin, so
  * it is a row of its own over them, and nothing here changes it. A primary
@@ -106,7 +123,7 @@ export function ProjectOrigins({
               ? undefined
               : originIssuer(issuers, origin.pattern)
           }
-          last={rows.length === 1}
+          others={rows.filter((other) => other !== origin)}
           onChanged={onChanged}
         />
       ))}
@@ -141,6 +158,7 @@ export function ProjectOrigins({
       <div className="flex justify-end">
         <OriginDialog
           projectId={projectId}
+          others={rows}
           open={addOpen}
           onOpenChange={setAddOpen}
           onChanged={onChanged}
@@ -191,15 +209,15 @@ function OriginRow({
   projectId,
   origin,
   issuer,
-  last,
+  others,
   onChanged,
 }: {
   projectId: string;
   origin: Origin;
   /** What a primary origin shows as an issuer (`originIssuer`); never for a preview. */
   issuer: OriginIssuer | undefined;
-  /** Whether this is the project's only origin. */
-  last: boolean;
+  /** The project's other origins; none when this is its only one. */
+  others: Origin[];
   onChanged: () => void;
 }) {
   const [editOpen, setEditOpen] = useState(false);
@@ -211,23 +229,7 @@ function OriginRow({
     <DetailRow align={issuer ? "control" : "center"} label={KIND_LABEL[origin.kind]}>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {isPattern ? (
-              // The link's icon and gap as a spacer, so the text keeps the
-              // linked rows' column.
-              <span className="flex min-w-0 items-center gap-1 text-sm leading-5 text-foreground">
-                <span aria-hidden className="size-3 shrink-0" />
-                <span className="truncate">{origin.pattern}</span>
-              </span>
-            ) : (
-              <OriginLink
-                origin={origin.pattern}
-                className="text-sm font-normal text-foreground"
-                iconClassName="text-muted-foreground"
-              />
-            )}
-            <CopyButton value={origin.pattern} label={`Copy ${origin.pattern}`} size="inline" />
-          </div>
+          <CopyableLink url={origin.pattern} href={isPattern ? null : undefined} />
           <RowMenu name={origin.pattern} size="icon-xs" contentClassName="w-50">
             <DropdownMenuItem onSelect={() => setEditOpen(true)}>Edit</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -242,6 +244,7 @@ function OriginRow({
         projectId={projectId}
         current={origin}
         issuer={issuer}
+        others={others}
         open={editOpen}
         onOpenChange={setEditOpen}
         onChanged={onChanged}
@@ -250,7 +253,7 @@ function OriginRow({
         projectId={projectId}
         origin={origin}
         issuer={issuer}
-        last={last}
+        last={others.length === 0}
         open={removeOpen}
         onOpenChange={setRemoveOpen}
         onRemoved={onChanged}
@@ -268,6 +271,7 @@ function OriginDialog({
   projectId,
   current,
   issuer,
+  others,
   trigger,
   open,
   onOpenChange,
@@ -276,6 +280,8 @@ function OriginDialog({
   projectId: string;
   current?: Origin;
   issuer?: OriginIssuer;
+  /** The project's origins beside `current`. */
+  others: Origin[];
   trigger?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -292,6 +298,7 @@ function OriginDialog({
         projectId={projectId}
         current={current}
         issuer={issuer}
+        others={others}
         onChanged={onChanged}
         onClose={() => onOpenChange(false)}
       />
@@ -308,6 +315,7 @@ function OriginForm({
   projectId,
   current,
   issuer,
+  others,
   onChanged,
   onClose,
 }: {
@@ -315,6 +323,8 @@ function OriginForm({
   current?: Origin;
   /** What the origin being edited answers as an issuer now. */
   issuer?: OriginIssuer;
+  /** The project's origins beside `current`, to answer a URL it already holds. */
+  others: Origin[];
   /** Called once the project's origins changed, to reload them. */
   onChanged: () => void;
   onClose: () => void;
@@ -326,13 +336,16 @@ function OriginForm({
   const [pattern, setPattern] = useState(current?.pattern ?? "");
   const next: Origin = { pattern: pattern.trim(), kind };
   const dirty = !current || next.pattern !== current.pattern || next.kind !== current.kind;
-  // ADR 030: the refusal's own message is the human-facing string.
   const save = useSubmit(
     async () => {
-      if (current) {
-        await replaceOrigin(projectId, current, next, onChanged);
-      } else {
-        await api.addProjectOrigin(projectId, next);
+      try {
+        if (current) {
+          await replaceOrigin(projectId, current, next, onChanged);
+        } else {
+          await api.addProjectOrigin(projectId, next);
+        }
+      } catch (cause) {
+        throw worded(cause, next.kind);
       }
       toast.success(current ? "Origin edited" : "Origin added");
       onClose();
@@ -344,6 +357,14 @@ function OriginForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Adding what the project holds is no refusal: the server answers the
+    // same kind with the stored origin, and an edit would remove the origin
+    // it was renamed from. The form says so instead.
+    const held = others.find((other) => other.pattern === next.pattern);
+    if (held) {
+      save.setError(alreadyAdded(held.kind));
+      return;
+    }
     void save.run();
   }
 
@@ -415,8 +436,8 @@ function OriginForm({
         <Button type="button" variant="outline" onClick={onClose} disabled={save.pending}>
           Cancel
         </Button>
-        {/* Held while nothing would change, and while the server's refusal
-            stands: the same request would be refused again. */}
+        {/* Held while nothing would change, and while a refusal stands: the
+            same request would be refused again. */}
         <Button
           type="submit"
           disabled={!dirty || next.pattern === "" || error !== undefined}
@@ -427,6 +448,20 @@ function OriginForm({
       </FormDialogFooter>
     </form>
   );
+}
+
+/**
+ * The refusals the form words itself, by the server's code; any other failure
+ * as it came. A kind conflict means the other kind holds the URL: there are
+ * two kinds.
+ */
+function worded(cause: unknown, kind: OriginKind): unknown {
+  const code = errorCode(cause);
+  if (code === ORIGIN_INVALID) return new Error(KIND_INVALID[kind], { cause });
+  if (code === ORIGIN_KIND_CONFLICT) {
+    return new Error(alreadyAdded(kind === "primary" ? "preview" : "primary"), { cause });
+  }
+  return cause;
 }
 
 /**

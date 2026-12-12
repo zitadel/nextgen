@@ -41,8 +41,13 @@ import { formatDate } from "@/lib/date";
 import { titleCase } from "@/lib/text";
 
 const MEMBER_CELL = `${RESOURCE_CELL} text-sm`;
-/** The member cell's avatar and name block, 8px apart. */
+/** The member cell's disclosure column, avatar and name block, 8px apart. */
 const MEMBER_BLOCK = "flex min-w-0 items-center gap-2";
+/**
+ * The disclosure column every row keeps, so the avatars of people
+ * and teams line up: 16px wide, whatever it holds.
+ */
+const DISCLOSURE = "flex size-4 shrink-0 items-center justify-center";
 const NAME = "text-foreground truncate text-sm font-medium";
 const SECONDARY = "text-muted-foreground block truncate text-xs";
 /** The design's outline badge is filled with the page colour, so it reads on the card. */
@@ -162,7 +167,7 @@ export function ProjectMembers({
                       <ResourceRow key={`${row.key}:${person.userId}`}>
                         <TableCell className={MEMBER_CELL}>
                           {/* Under its team: the avatar starts 24px past the team's. */}
-                          <span className="flex min-w-0 items-center pl-14">
+                          <span className="flex min-w-0 items-center pl-6">
                             <PersonBlock person={person} self={person.userId === viewerUserId} />
                           </span>
                         </TableCell>
@@ -196,6 +201,7 @@ function NoActionNote({ row }: { row: MemberRow }) {
 function PersonBlock({ person, self = false }: { person: Person; self?: boolean }) {
   return (
     <span className={MEMBER_BLOCK}>
+      <span aria-hidden className={DISCLOSURE} />
       <Avatar size="sm" aria-hidden>
         {/* The design's muted initials on the muted disc are 4.34:1 in light, under
             AA for 10px text, so they take the foreground. */}
@@ -232,20 +238,20 @@ function TeamBlock({
   const Chevron = expanded ? ChevronDown : ChevronRight;
   return (
     <span className={MEMBER_BLOCK}>
-      {count > 0 ? (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-expanded={expanded}
-          aria-label={`${expanded ? "Hide" : "Show"} the members of ${name}`}
-          onClick={onToggle}
-        >
-          <Chevron aria-hidden className="stroke-[1.5]" />
-        </Button>
-      ) : (
-        // Keeps the team's avatar in line with the others.
-        <span aria-hidden className="size-6 shrink-0" />
-      )}
+      <span className={DISCLOSURE}>
+        {count > 0 && (
+          // A 24px target in the 16px column.
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Hide" : "Show"} the members of ${name}`}
+            onClick={onToggle}
+          >
+            <Chevron aria-hidden className="size-4 stroke-[1.5]" />
+          </Button>
+        )}
+      </span>
       <Avatar size="sm" aria-hidden>
         <AvatarFallback>
           <Users className="size-3 stroke-[1.5]" />
@@ -253,7 +259,9 @@ function TeamBlock({
       </Avatar>
       <span className="min-w-0">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className={NAME}>{name}</span>
+          <span className={`${NAME} max-w-40`} title={name}>
+            {name}
+          </span>
           {owning && <Badge variant="secondary">Owner</Badge>}
           <Badge variant="outline" className={TEAM_BADGE}>
             Team

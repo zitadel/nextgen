@@ -40,6 +40,11 @@ test("refuses a wildcard as primary, then adds, edits and removes an origin", as
     await expect(dialog.getByRole("alert")).toHaveText(/exact URL/);
     await expect(dialog).toBeVisible();
 
+    // A URL with no scheme is refused under the code the console words itself.
+    await dialog.getByRole("textbox", { name: "URL" }).fill("app.example.com");
+    await dialog.getByRole("button", { name: "Add origin" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(/Enter a valid origin URL/);
+
     await dialog.getByRole("textbox", { name: "URL" }).fill(pattern);
     await dialog.getByRole("button", { name: "Add origin" }).click();
     await expect(dialog).toBeHidden();

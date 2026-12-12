@@ -271,9 +271,10 @@ const RESOURCE_MENU_CELL_NARROW =
 export const RESOURCE_CELL_MUTED =
   "text-muted-foreground h-[var(--resource-row,3.5rem)] truncate px-6 py-[var(--resource-row-pad,0.5rem)] text-sm";
 
-// The row's copy button rests hidden and shows on the row's hover or its own
-// focus, so a keyboard reaches it; where there is no hover it always shows.
-// The row needs the `group` class for the hover.
+// A copy button beside a value rests hidden and shows on the hover of the row
+// or the value it belongs to, or on its own focus, so a keyboard reaches it;
+// where there is no hover it always shows. That row or value needs the
+// `group` class for the hover.
 export const ROW_COPY =
   "shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
 
