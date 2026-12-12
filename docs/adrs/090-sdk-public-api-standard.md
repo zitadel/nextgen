@@ -34,7 +34,7 @@ There are two families.
 
 | Kind | Required exports |
 | --- | --- |
-| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelAccount`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelAccountProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
+| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelMyProfile`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelMyProfileProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
 | `widgets` | the components, the four props types, the six detail types and the three flow types of `ui` |
 | `client` | `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelProject`, `ZitadelConfig`, plus `businessLocales` when the SDK renders widgets |
 | `server` | the auth reader the entry declares, `ZitadelMiddlewareOptions`, `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelAuthState`, `ZitadelUnauthState`, `ZitadelClientAuthResult`, plus the handler when the entry declares one |
@@ -96,7 +96,7 @@ from a `./components` entry:
 `sdk-tanstack-start` is the one SDK whose `./components` entry does not re-export
 the components as they are: TanStack Start renders on the server and then
 hydrates, so it wraps `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` and
-`ZitadelAccount` in a client-only wrapper, and re-exports only the types and `businessLocales` by name.
+`ZitadelMyProfile` in a client-only wrapper, and re-exports only the types and `businessLocales` by name.
 Its `configureZitadel` is in `./client`.
 
 The reasons, so that nobody removes the re-export as redundant:

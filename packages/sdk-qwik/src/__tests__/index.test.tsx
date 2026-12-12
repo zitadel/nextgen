@@ -3,7 +3,9 @@ import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
   ZitadelSession as ZitadelSessionElement,
-  ZitadelAccount as ZitadelAccountElement,
+  ZitadelMyProfile as ZitadelMyProfileElement,
+  ZitadelMyDetails as ZitadelMyDetailsElement,
+  ZitadelMySessions as ZitadelMySessionsElement,
 } from "@zitadel/components";
 
 import { $, createSignal, render, type Signal } from "@qwik.dev/core";
@@ -43,8 +45,12 @@ import {
   type ZitadelLogoutProps,
   ZitadelSession,
   type ZitadelSessionProps,
-  ZitadelAccount,
-  type ZitadelAccountProps,
+  ZitadelMyProfile,
+  ZitadelMyDetails,
+  type ZitadelMyProfileProps,
+  type ZitadelMyDetailsProps,
+  ZitadelMySessions,
+  type ZitadelMySessionsProps,
 } from "../index";
 
 import {
@@ -135,11 +141,25 @@ describe("the exported props types describe what the components accept", () => {
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
   });
 
-  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
-    type Accepted = PropsOf<typeof ZitadelAccount>;
+  it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
+    type Accepted = PropsOf<typeof ZitadelMyProfile>;
 
-    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
-    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
+    expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyDetailsProps is accepted by ZitadelMyDetails", () => {
+    type Accepted = PropsOf<typeof ZitadelMyDetails>;
+
+    expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMySessionsProps is accepted by ZitadelMySessions", () => {
+    type Accepted = PropsOf<typeof ZitadelMySessions>;
+
+    expectTypeOf<keyof ZitadelMySessionsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMySessionsProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -672,7 +692,9 @@ type WidgetProps = {
   login: ZitadelLoginProps;
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
-  account: ZitadelAccountProps;
+  myProfile: ZitadelMyProfileProps;
+  myDetails: ZitadelMyDetailsProps;
+  mySessions: ZitadelMySessionsProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -682,7 +704,9 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: createSignal<ZitadelLoginElement | undefined>(undefined),
     logout: createSignal<ZitadelLogoutElement | undefined>(undefined),
     session: createSignal<ZitadelSessionElement | undefined>(undefined),
-    account: createSignal<ZitadelAccountElement | undefined>(undefined),
+    myProfile: createSignal<ZitadelMyProfileElement | undefined>(undefined),
+    myDetails: createSignal<ZitadelMyDetailsElement | undefined>(undefined),
+    mySessions: createSignal<ZitadelMySessionsElement | undefined>(undefined),
   };
   const elementFor = ({ style, hidden, tabindex, ...rest }: Attributes) => {
     const given = {
@@ -698,8 +722,12 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
         return <ZitadelLogout {...given} ref={refs.logout} />;
       case "session":
         return <ZitadelSession {...given} ref={refs.session} />;
-      case "account":
-        return <ZitadelAccount {...given} ref={refs.account} />;
+      case "myProfile":
+        return <ZitadelMyProfile {...given} ref={refs.myProfile} />;
+      case "myDetails":
+        return <ZitadelMyDetails {...given} ref={refs.myDetails} />;
+      case "mySessions":
+        return <ZitadelMySessions {...given} ref={refs.mySessions} />;
     }
   };
   const container = await renderWidget(elementFor(attributes));

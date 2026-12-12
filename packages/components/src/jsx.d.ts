@@ -16,9 +16,11 @@
  */
 import type React from "react";
 import type {
-  ZitadelAccount,
   ZitadelLogin,
   ZitadelLogout,
+  ZitadelMyDetails,
+  ZitadelMySessions,
+  ZitadelMyProfile,
   ZitadelSession,
 } from "@zitadel/components";
 
@@ -66,18 +68,49 @@ declare module "react" {
           heading?: string;
           "logout-label"?: string;
         };
-      "zitadel-account": React.HTMLAttributes<HTMLElement> &
-        React.RefAttributes<ZitadelAccount> & {
-          project?: ZitadelAccount["project"];
-          variant?: ZitadelAccount["variant"];
-          theme?: ZitadelAccount["theme"];
-          suppressHeader?: ZitadelAccount["suppressHeader"];
+      "zitadel-my-profile": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyProfile> & {
+          project?: ZitadelMyProfile["project"];
+          variant?: ZitadelMyProfile["variant"];
+          theme?: ZitadelMyProfile["theme"];
+          suppressHeader?: ZitadelMyProfile["suppressHeader"];
           "suppress-header"?: boolean;
+          lang?: ZitadelMyProfile["lang"];
+          locales?: ZitadelMyProfile["locales"];
           "project-id"?: string;
           "proxy-path"?: string;
           "publishable-key"?: string;
           url?: string;
-          section?: string;
+        };
+      "zitadel-my-details": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyDetails> & {
+          embedded?: ZitadelMyDetails["embedded"];
+          project?: ZitadelMyDetails["project"];
+          variant?: ZitadelMyDetails["variant"];
+          theme?: ZitadelMyDetails["theme"];
+          suppressHeader?: ZitadelMyDetails["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyDetails["lang"];
+          locales?: ZitadelMyDetails["locales"];
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-sessions": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMySessions> & {
+          embedded?: ZitadelMySessions["embedded"];
+          project?: ZitadelMySessions["project"];
+          variant?: ZitadelMySessions["variant"];
+          theme?: ZitadelMySessions["theme"];
+          suppressHeader?: ZitadelMySessions["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMySessions["lang"];
+          locales?: ZitadelMySessions["locales"];
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
         };
       "zitadel-logout": React.HTMLAttributes<HTMLElement> &
         React.RefAttributes<ZitadelLogout> & {

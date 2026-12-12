@@ -3,7 +3,9 @@ import type { Component } from "vue";
 import { describeEdgeEntry, describeEdgeRender } from "@zitadel/client-sdk-contract/client-edge";
 
 import {
-  ZitadelAccount,
+  ZitadelMyProfile,
+  ZitadelMyDetails,
+  ZitadelMySessions,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -18,7 +20,9 @@ const render = async (component: Component, props: Record<string, string>): Prom
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
-  account: ZitadelAccount,
+  myProfile: ZitadelMyProfile,
+  myDetails: ZitadelMyDetails,
+  mySessions: ZitadelMySessions,
   logout: ZitadelLogout,
 };
 

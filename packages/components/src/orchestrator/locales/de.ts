@@ -323,4 +323,37 @@ export const de: Locale = {
   "error.sso_failed.body":
     "Die Anmeldung konnte nicht abgeschlossen werden. Bitte versuche es erneut.",
   "error.more_info": "Weitere Informationen",
+
+  // --- Account area (`<zitadel-my-profile>`) ---
+  "account.title": "Konto",
+  "account.nav.label": "Kontobereiche",
+  "account.identity.loading": "Dein Konto wird geladen…",
+  "account.signed_out": "Du bist nicht angemeldet.",
+  "account.session.error": "Die Sitzung konnte nicht geladen werden. Bitte versuche es erneut.",
+  "account.session.signout_error": "Abmelden fehlgeschlagen. Bitte versuche es erneut.",
+  "account.section.loading": "Wird geladen…",
+  "account.section.error": "Dieser Bereich konnte nicht geladen werden.",
+  "account.section.retry": "Erneut versuchen",
+  "account.section.empty": "Hier gibt es noch nichts.",
+  "account.write.error":
+    "Deine Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut.",
+  "account.sessions.title": "Sitzungen",
+  "account.sessions.empty": "Du hast keine Sitzungen.",
+  "account.sessions.unknown_device": "Unbekanntes Gerät",
+  "account.sessions.signed_in": "Angemeldet {time}",
+  "account.sessions.expired": "Abgelaufen",
+  "account.sessions.this_device": "Dieses Gerät",
+  "account.sessions.sign_out": "Abmelden",
+  "account.details.title": "Angaben",
+  "account.details.empty": "Dein Profil hat keine Felder.",
+  "account.details.save": "Änderungen speichern",
+  "account.details.saved": "Dein Profil wurde gespeichert.",
+  "account.details.conflict":
+    "Dein Profil wurde während des Speicherns geändert. Bitte versuche es erneut.",
+  "account.details.taken": "Bereits verwendet: {fields}.",
+  "account.details.invalid": "Prüfe diese Felder: {fields}.",
+  "account.details.field_taken": "Dieser Wert wird bereits verwendet.",
+  "account.details.field_invalid": "Dieser Wert ist ungültig.",
+  "account.details.yes": "Ja",
+  "account.details.no": "Nein",
 };

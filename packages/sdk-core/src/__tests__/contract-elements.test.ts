@@ -1,17 +1,24 @@
-import { ZitadelAccount, ZitadelLogin, ZitadelLogout, ZitadelSession } from "@zitadel/components";
+import {
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelMyDetails,
+  ZitadelMySessions,
+  ZitadelMyProfile,
+  ZitadelSession,
+} from "@zitadel/components";
 import { DISPATCHED_EVENTS } from "@zitadel/components/events";
 import { describe, expect, it } from "vitest";
 
 import {
-  ZITADEL_ACCOUNT_EVENT_HANDLERS,
-  ZITADEL_ACCOUNT_EVENTS,
+  ZITADEL_MY_EVENT_HANDLERS,
+  ZITADEL_MY_EVENTS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENTS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENTS,
   ZITADEL_SESSION_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENTS,
-  type ZitadelAccountConfig,
+  type ZitadelMyConfig,
   type ZitadelLoginConfig,
   type ZitadelLogoutConfig,
   type ZitadelSessionConfig,
@@ -26,7 +33,7 @@ import {
  * ({@link DISPATCHED_EVENTS}, checked against its own source by its
  * `events.spec.ts`). This asserts that set is EXACTLY the SPA contract
  * ({@link ZITADEL_LOGIN_EVENTS} + {@link ZITADEL_LOGOUT_EVENTS} +
- * {@link ZITADEL_SESSION_EVENTS} + {@link ZITADEL_ACCOUNT_EVENTS}, deduped —
+ * {@link ZITADEL_SESSION_EVENTS} + {@link ZITADEL_MY_EVENTS}, deduped —
  * `zitadel-signout` is shared by the logout menu and the session card). Adding or removing a widget event in the
  * elements therefore fails here until the contract is updated — and updating
  * the contract forces every SDK (via their contract-driven forwarding tests) to
@@ -39,7 +46,7 @@ describe("SPA widget contract ↔ @zitadel/components", () => {
         ...ZITADEL_LOGIN_EVENTS,
         ...ZITADEL_LOGOUT_EVENTS,
         ...ZITADEL_SESSION_EVENTS,
-        ...ZITADEL_ACCOUNT_EVENTS,
+        ...ZITADEL_MY_EVENTS,
       ]),
     ].sort();
     expect([...DISPATCHED_EVENTS].sort()).toEqual(declared);
@@ -50,7 +57,7 @@ describe("SPA widget contract ↔ @zitadel/components", () => {
       ZITADEL_LOGIN_EVENT_HANDLERS,
       ZITADEL_LOGOUT_EVENT_HANDLERS,
       ZITADEL_SESSION_EVENT_HANDLERS,
-      ZITADEL_ACCOUNT_EVENT_HANDLERS,
+      ZITADEL_MY_EVENT_HANDLERS,
     ]) {
       const names = Object.values(handlers);
       expect(new Set(names).size).toBe(names.length);
@@ -69,7 +76,9 @@ describe("widget tags ↔ @zitadel/components", () => {
     ["login", ZitadelLogin],
     ["logout", ZitadelLogout],
     ["session", ZitadelSession],
-    ["account", ZitadelAccount],
+    ["myProfile", ZitadelMyProfile],
+    ["myDetails", ZitadelMyDetails],
+    ["mySessions", ZitadelMySessions],
   ] as const)("registers the %s element under its tag", (widget, element) => {
     expect(customElements.get(widgetTags[widget])).toBe(element);
   });
@@ -129,15 +138,16 @@ const LOGOUT_CONFIG_KEYS = {
   theme: true,
 } satisfies Record<keyof ZitadelLogoutConfig, true>;
 
-const ACCOUNT_CONFIG_KEYS = {
+const MY_CONFIG_KEYS = {
   project: true,
   projectId: true,
   proxyPath: true,
-  section: true,
+  lang: true,
+  locales: true,
   variant: true,
   theme: true,
   suppressHeader: true,
-} satisfies Record<keyof ZitadelAccountConfig, true>;
+} satisfies Record<keyof ZitadelMyConfig, true>;
 
 const URL_REASON =
   "declarative full backend URL for plain HTML pages; SPA wrappers configure the backend through project or proxyPath";
@@ -158,11 +168,13 @@ const SESSION_ELEMENT_ONLY: Record<string, string> = { url: URL_REASON, ...HANDL
 
 const LOGOUT_ELEMENT_ONLY: Record<string, string> = { url: URL_REASON, ...HANDLE_REASONS };
 
-const ACCOUNT_ELEMENT_ONLY: Record<string, string> = { url: URL_REASON, ...HANDLE_REASONS };
+const MY_ELEMENT_ONLY: Record<string, string> = { url: URL_REASON, ...HANDLE_REASONS };
 
 type Declaration = { state?: boolean };
 type ElementCtor = (
-  | typeof ZitadelAccount
+  | typeof ZitadelMyProfile
+  | typeof ZitadelMyDetails
+  | typeof ZitadelMySessions
   | typeof ZitadelLogin
   | typeof ZitadelSession
   | typeof ZitadelLogout
@@ -187,7 +199,9 @@ describe("config types ↔ element properties", () => {
     [widgetTags.login, ZitadelLogin, LOGIN_CONFIG_KEYS, LOGIN_ELEMENT_ONLY],
     [widgetTags.session, ZitadelSession, SESSION_CONFIG_KEYS, SESSION_ELEMENT_ONLY],
     [widgetTags.logout, ZitadelLogout, LOGOUT_CONFIG_KEYS, LOGOUT_ELEMENT_ONLY],
-    [widgetTags.account, ZitadelAccount, ACCOUNT_CONFIG_KEYS, ACCOUNT_ELEMENT_ONLY],
+    [widgetTags.myProfile, ZitadelMyProfile, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
+    [widgetTags.myDetails, ZitadelMyDetails, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
+    [widgetTags.mySessions, ZitadelMySessions, MY_CONFIG_KEYS, MY_ELEMENT_ONLY],
   ] as const)("<%s>", (tag, ctor, configKeys, elementOnly) => {
     const properties = publicProperties(ctor as ElementCtor, tag);
 
@@ -232,7 +246,9 @@ describe("standard attributes ↔ widget props", () => {
     ["ZitadelLogin", LOGIN_CONFIG_KEYS, ZITADEL_LOGIN_EVENT_HANDLERS],
     ["ZitadelLogout", LOGOUT_CONFIG_KEYS, ZITADEL_LOGOUT_EVENT_HANDLERS],
     ["ZitadelSession", SESSION_CONFIG_KEYS, ZITADEL_SESSION_EVENT_HANDLERS],
-    ["ZitadelAccount", ACCOUNT_CONFIG_KEYS, ZITADEL_ACCOUNT_EVENT_HANDLERS],
+    ["ZitadelMyProfile", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
+    ["ZitadelMyDetails", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
+    ["ZitadelMySessions", MY_CONFIG_KEYS, ZITADEL_MY_EVENT_HANDLERS],
   ] as const)("%s has no prop that is a standard attribute", (_widget, configKeys, handlers) => {
     const props = {
       ...configKeys,

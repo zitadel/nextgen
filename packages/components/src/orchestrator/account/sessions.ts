@@ -3,7 +3,7 @@ import { html, nothing } from "lit";
 
 import { getSession, listSessions, revokeOtherSession } from "../api-client.js";
 
-import { formatTimestamp, listStyles } from "./list.js";
+import { breakableText, formatTimestamp, listStyles } from "./list.js";
 import type { AccountSection, AccountSectionContext } from "./section.js";
 
 /**
@@ -34,32 +34,38 @@ function renderSession(
   context: AccountSectionContext,
 ) {
   const userAgent = session.user_agent?.user_agent;
-  const device = typeof userAgent === "string" && userAgent ? userAgent : "Unknown device";
+  const device =
+    typeof userAgent === "string" && userAgent
+      ? userAgent
+      : context.text("account.sessions.unknown_device");
   const details = [
     session.user_agent?.ip,
-    `Signed in ${formatTimestamp(session.created_at)}`,
-    session.state === "expired" ? "Expired" : undefined,
+    context.text("account.sessions.signed_in", { time: formatTimestamp(session.created_at) }),
+    session.state === "expired" ? context.text("account.sessions.expired") : undefined,
   ].filter(Boolean);
   return html`
     <li class="account-item" data-session=${session.session_id}>
       <div class="account-item-body">
-        <span>${device}</span>
+        <span>${breakableText(device)}</span>
         <span class="account-item-detail">${details.join(" · ")}</span>
-        ${current ? html`<zl-pill>This device</zl-pill>` : nothing}
+        ${current ? html`<zl-pill>${context.text("account.sessions.this_device")}</zl-pill>` : nothing}
       </div>
       <zl-button
         hierarchy="outline"
         size="small"
-        label="Sign out"
+        label=${context.text("account.sessions.sign_out")}
         .disabled=${context.busy}
         @click=${() => {
           if (current) {
             void context.signOut();
             return;
           }
-          void context.write((client, init) => {
-            return revokeOtherSession(client, session.session_id, init);
-          });
+          void context.write(
+            (client, init) => {
+              return revokeOtherSession(client, session.session_id, init);
+            },
+            { action: "revoke" },
+          );
         }}
       ></zl-button>
     </li>
@@ -71,8 +77,8 @@ function renderSession(
  */
 export const sessionsSection: AccountSection<SessionsData> = {
   id: "sessions",
-  title: "Sessions",
-  emptyMessage: "You have no sessions.",
+  title: "account.sessions.title",
+  emptyMessage: "account.sessions.empty",
   styles: listStyles,
   async load(context) {
     const [sessions, current] = await Promise.all([

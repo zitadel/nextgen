@@ -47,7 +47,7 @@ describe("the sessions section", () => {
       }),
     );
 
-    const element = mount("sessions");
+    const element = mount("zitadel-my-sessions");
 
     await shows(element, '[data-session="sess_here"] zl-pill', "This device");
     const other = await found(element, '[data-session="sess_there"]');
@@ -66,7 +66,7 @@ describe("the sessions section", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const element = mount("sessions");
+    const element = mount("zitadel-my-sessions");
 
     await signOut(element, "sess_there");
 
@@ -89,7 +89,7 @@ describe("the sessions section", () => {
           return HttpResponse.json({ code: "sess.not_found", message: "gone" }, { status: 404 });
         }),
       );
-      const element = mount("sessions");
+      const element = mount("zitadel-my-sessions");
 
       await signOut(element, "sess_there");
 
@@ -109,7 +109,7 @@ describe("the sessions section", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    const element = mount("sessions");
+    const element = mount("zitadel-my-sessions");
     const announced = new Promise((resolve) => {
       element.addEventListener("zitadel-signout", resolve, { once: true });
     });
@@ -129,7 +129,7 @@ describe("the sessions section", () => {
         return new HttpResponse(null, { status: 500 });
       }),
     );
-    const element = mount("sessions");
+    const element = mount("zitadel-my-sessions");
 
     await signOut(element, "sess_here");
 
