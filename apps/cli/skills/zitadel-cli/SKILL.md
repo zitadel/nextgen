@@ -173,25 +173,35 @@ connected to it always reads the ones that match the server.
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
-- **Acting as the person signed in.** Every resource command and `api` take
-  `--project <id>`; no other command does. They send the folder's
-  `ZITADEL_PROJECT_SECRET` only to the folder's own project. Anywhere else they
-  act as the person who signed in with `zitadel login` at that server, with
-  their access token and the scopes they granted: on the project `--project`
-  names when it is not the folder's; and, for a read only, on the folder's
-  project when the folder holds no secret, else on their home project, the
-  platform project (`proj_platform`) their account lives in. A change (create,
-  update, delete, or an `api` operation that is not a read) acts as the person
-  only on a project `--project` names: without it, a folder that names its
-  project asks for its secret as before, and one that names none fails with
-  `E_VALIDATION`, so pass `--project proj_platform` to change the home project
-  on purpose. Where nothing names a server, that is the cloud. A project only
-  `--project` names, with nobody signed in, fails with `E_CREDENTIAL_MISSING`
-  and is never asked for its secret. Some operations take only a project
-  secret (claim, `queryProjects`): as the person they fail with `E_AUTH`, and
-  signing in again does not help. `zitadel login` needs a browser: a person
-  runs it in a terminal, and you never do. Telemetry's `credential` dimension
-  says `person` for such a run.
+- **Acting as the person signed in.** Every resource command, `api` and the
+  `team` commands take `--project <id>`. They send the folder's
+  `ZITADEL_PROJECT_SECRET` only to the folder's own project, and only when the
+  secret is for that project: a `zsk_<project>.…` secret for another project
+  is never sent, and without a sign-in the run fails with
+  `E_CREDENTIAL_MISSING` naming both projects. Anywhere else they act as the
+  person: with `ZITADEL_TOKEN` (a personal access token) when it is set, else
+  with the sign-in `zitadel login` kept for that server. `ZITADEL_TOKEN` goes
+  only to a server `--server`, the process environment or `zitadel project
+  use` names, never to one only a file in the folder names
+  (`E_CREDENTIAL_MISSING`). The project is the one `--project` names, else the
+  folder's, else the one `zitadel project use` chose; where none is named the
+  run fails with `E_VALIDATION`, and it never falls back to the platform
+  project: pass `--project proj_platform` to act on it on purpose. A change
+  (create, update, delete, or an `api` operation that is not a read) acts as
+  the person only on a project `--project` or `zitadel project use` names: a
+  folder that names its project asks for its secret as before. Where nothing
+  names a server, that is the server `zitadel project use` chose, else the
+  cloud. Some operations take only a project secret (claim, `queryProjects`):
+  as the person they fail with `E_AUTH`, and signing in again does not help.
+  `zitadel login` needs a browser: a person runs it in a terminal, and you
+  never do. Telemetry's `credential` dimension says `person` for such a run.
+- **The project chosen with `zitadel project use`.** `zitadel project use
+  <project-id>` keeps a project, and its server, for the commands a person
+  runs outside a linked folder; without an id it lets them pick one of theirs,
+  and `--unset` forgets it. `--project`, `ZITADEL_PROJECT_ID` and a linked
+  folder always win over it. You never rely on it: a run from a coding agent
+  on a project only `project use` named fails with `E_VALIDATION`, so pass
+  `--project <id>` on every command that acts on a project.
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
   **not** an OAuth or OIDC client id and secret, and a project `project create`
@@ -293,6 +303,22 @@ connected to it always reads the ones that match the server.
     `E_CONFLICT`: add another member with `team member add` (in
     `next_commands`), then retry.
   - A team's members are read with `user list --filter team_id=equals:<team_id>`.
+- **Team roles.** Membership alone gives nothing on a team's projects: a member
+  holds `admin`, `editor` or `viewer` on the team, and that role holds on every
+  project the team holds. `zitadel team role get <team> <user>` shows it
+  (`data.role` is `null` when they hold none), `team role set <team> <user>
+  <role>` gives one in place of the old, and `team role rm <team> <user>` takes
+  it away (`--force` when non-interactive; they stay a member). The user must
+  be an active member: add them with `team member add` first, else `set` fails
+  with `E_NOT_FOUND`. Both changes are idempotent. Taking `admin` from the last
+  admin of a team that holds a project fails with `E_CONFLICT`: make another
+  member `admin` first. Platform teams live in the platform project: pass
+  `--project proj_platform`.
+- **Platform admins.** `zitadel platform admin list` lists the deployment's
+  platform admins, the root account first, as the person signed in; only a
+  platform admin may (`E_AUTH` otherwise). Making or ending one takes a
+  fresh sign-in in the console and refuses any token, so the CLI has no
+  command for it: send the person to the console.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need

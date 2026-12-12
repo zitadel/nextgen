@@ -569,7 +569,7 @@ export default class Api extends Telemetered(
     const server = await LocalRuntime.addressFor(this.cwd, named ?? ZitadelRuntime.DEFAULT);
     const token =
       operation.auth === "person"
-        ? await this.personToken(named ?? ZitadelRuntime.DEFAULT)
+        ? await this.personToken(named ?? ZitadelRuntime.DEFAULT, values.ZITADEL_URL?.source)
         : undefined;
     if (operation.auth === "person" && token === undefined) {
       throw refusalError(NOT_SIGNED_IN_REFUSAL, {

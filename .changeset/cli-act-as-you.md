@@ -1,0 +1,9 @@
+---
+"@zitadel/cli": minor
+---
+
+The CLI acts as you on any project you can reach. `ZITADEL_TOKEN` takes a personal access token in place of `zitadel login`, for scripts and CI; it is sent only to a server `--server`, the process environment or `zitadel project use` names, never to one only a file in the folder names. `zitadel project use <project-id>` keeps a project, and its server, for the commands you run outside a linked folder; `--unset` forgets it. `--project`, `ZITADEL_PROJECT_ID` and a linked folder still win, and a coding agent always names its project with `--project`.
+
+`zitadel team role get|set|rm <team> <user>` reads, gives and takes away a member's `admin`, `editor` or `viewer` role on a team. `zitadel platform admin list` lists the platform admins; making or ending one stays in the console. The `team` commands take `--project`, so `--project proj_platform` reaches the platform's teams.
+
+**Breaking:** a run as you on no named project now fails with `E_VALIDATION` instead of acting on your home project; pass `--project proj_platform` to act on the platform project. A folder's `zsk_<project>.…` secret is never sent to another project than the one it is for.

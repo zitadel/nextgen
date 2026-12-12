@@ -4,6 +4,7 @@ import { type Admitted, type CommandResult, nonBlankArg } from "@/cli/core";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { ChangeCommand } from "@/cli/commands/bases";
+import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /**
@@ -14,7 +15,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
  * Adding a member again changes nothing, and adding a removed one makes them
  * active again.
  */
-export default class TeamMemberAdd extends Telemetered(ChangeCommand) {
+export default class TeamMemberAdd extends Telemetered(OnAProject(ChangeCommand)) {
   static override description = "Add an existing user to a team.";
   static override group = CommandGroups.usersAndAccess;
   static override groupOrder = 2;

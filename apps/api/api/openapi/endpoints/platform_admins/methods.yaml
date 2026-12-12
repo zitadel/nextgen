@@ -1,5 +1,6 @@
 get:
   operationId: listPlatformAdmins
+  x-zitadel-cli: platform admin list
   x-zitadel-availability: platform
   summary: List the platform admins
   description: |

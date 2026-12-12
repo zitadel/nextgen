@@ -6,6 +6,7 @@ import { deletedData } from "@/cli/core/envelope";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import { RemoveCommand } from "@/cli/commands/bases";
+import { OnAProject } from "@/cli/commands/on-a-project";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /**
@@ -33,8 +34,10 @@ const LAST_OWNER_REFUSAL = {
  * another member first. Removing a user who is not a member changes nothing.
  */
 export default class TeamMemberRm extends Telemetered(
-  RemoveCommand(
-    "Remove the member without the confirmation prompt. Required when non-interactive.",
+  OnAProject(
+    RemoveCommand(
+      "Remove the member without the confirmation prompt. Required when non-interactive.",
+    ),
   ),
 ) {
   static override description = "Remove a member from a team.";

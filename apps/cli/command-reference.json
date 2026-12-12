@@ -1112,6 +1112,11 @@
           "name": "dry-run",
           "description": "Preview without mutating files or the platform.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1167,6 +1172,11 @@
           "char": "f",
           "description": "Remove the member without the confirmation prompt. Required when non-interactive.",
           "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
         }
       ],
       "examples": [
@@ -1557,6 +1567,184 @@
         },
         {
           "command": "role-assignment list --filter created_at=equals:<value> --sort created_at:desc"
+        }
+      ]
+    },
+    {
+      "id": "team role get",
+      "group": "Users and access",
+      "description": "Show the role a member holds on a team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "team role get Support alice@acme.com"
+        },
+        {
+          "command": "team role get Platform alice@acme.com --project proj_platform --json"
+        }
+      ]
+    },
+    {
+      "id": "team role rm",
+      "group": "Users and access",
+      "description": "Take a member's role on a team away; they stay a member.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "force",
+          "char": "f",
+          "description": "Remove the role without the confirmation prompt. Required when non-interactive.",
+          "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "team role rm Support alice@acme.com"
+        },
+        {
+          "command": "team role rm Support alice@acme.com --force"
+        }
+      ]
+    },
+    {
+      "id": "team role set",
+      "group": "Users and access",
+      "description": "Give a team member admin, editor or viewer on the team.",
+      "args": [
+        {
+          "name": "team",
+          "description": "The team, by its name or its id.",
+          "required": true
+        },
+        {
+          "name": "user",
+          "description": "The member, by their identifier or their id.",
+          "required": true
+        },
+        {
+          "name": "role",
+          "description": "admin manages the team and administers its projects, editor changes them, viewer reads them.",
+          "required": true,
+          "options": [
+            "admin",
+            "editor",
+            "viewer"
+          ]
+        }
+      ],
+      "flags": [
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "env",
+          "char": "e",
+          "description": "Environment to run against, e.g. production. Defaults to ZITADEL_ENV, then the hosting platform's build (VERCEL_ENV, or Netlify's CONTEXT), then development.",
+          "type": "option"
+        },
+        {
+          "name": "env-file",
+          "description": "Read ZITADEL_* values from this file ahead of the process environment. A relative path is read from the current directory, not from --cwd. Cannot be combined with --env.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        },
+        {
+          "name": "project",
+          "description": "Act on this project instead of the one the folder is linked to. The folder's project secret is sent only to its own project; any other is acted on as you, with the sign-in from login.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "team role set Support alice@acme.com editor"
+        },
+        {
+          "command": "team role set Platform alice@acme.com admin --project proj_platform"
         }
       ]
     },
@@ -4056,6 +4244,46 @@
       ]
     },
     {
+      "id": "project use",
+      "group": "Project settings",
+      "description": "Choose the project commands act on outside a linked folder. --project and a folder linked to a project still win; an agent always names its project with --project.",
+      "args": [
+        {
+          "name": "project_id",
+          "description": "The project to use, proj_…. Omit it to pick one of yours."
+        }
+      ],
+      "flags": [
+        {
+          "name": "unset",
+          "description": "Forget the project chosen, so only a folder or --project names one.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        },
+        {
+          "name": "dry-run",
+          "description": "Preview without mutating files or the platform.",
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        {
+          "command": "project use"
+        },
+        {
+          "command": "project use proj_01JD3B7K2M9P4R6T8V0X2Z4C6E"
+        },
+        {
+          "command": "project use --unset"
+        }
+      ]
+    },
+    {
       "id": "env",
       "group": "Project settings",
       "description": "Show which server and project resolve, and where each value came from.",
@@ -6320,6 +6548,38 @@
       "examples": [
         {
           "command": "platform session revoke <id> --force --json"
+        }
+      ]
+    },
+    {
+      "id": "platform admin list",
+      "group": "Platform accounts",
+      "description": "List the platform admins. Add or remove one in the console, which asks you to sign in again.",
+      "args": [],
+      "flags": [
+        {
+          "name": "fields",
+          "description": "Fields to show and to return under --json, comma-separated dot-paths (e.g. id,attributes.email). Defaults to the command's own columns.",
+          "type": "option"
+        },
+        {
+          "name": "plain",
+          "description": "Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.",
+          "type": "boolean"
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "platform admin list"
+        },
+        {
+          "command": "platform admin list --json"
         }
       ]
     },

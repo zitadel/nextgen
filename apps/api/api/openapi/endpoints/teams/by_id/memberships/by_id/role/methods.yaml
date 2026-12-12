@@ -1,5 +1,6 @@
 get:
   operationId: getTeamRole
+  x-zitadel-cli: team role get
   x-zitadel-availability: both
   summary: Get a team member's role
   description: |
@@ -50,6 +51,7 @@ get:
             $ref: ../../../../../../components/error-details.yaml
 put:
   operationId: setTeamRole
+  x-zitadel-cli: team role set
   x-zitadel-availability: both
   summary: Set a team member's role
   description: |
@@ -125,6 +127,7 @@ put:
             $ref: ../../../../../../components/error-details.yaml
 delete:
   operationId: deleteTeamRole
+  x-zitadel-cli: team role rm
   x-zitadel-availability: both
   summary: Delete a team member's role
   description: |

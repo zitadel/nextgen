@@ -2381,6 +2381,7 @@
     "/platform/admins": {
       "get": {
         "operationId": "listPlatformAdmins",
+        "x-zitadel-cli": "platform admin list",
         "x-zitadel-availability": "platform",
         "summary": "List the platform admins",
         "description": "Lists the deployment's platform admins: the users of the platform project\nwho hold `admin` on the platform, and so on every team and project\n([ADR 098](https://github.com/zitadel/nextgen/blob/main/docs/adrs/098-root-account-and-platform-admins.md) §3,\n[ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\nThe root account comes first, with `root: true`; `grantor` says whether\nconfiguration or the API made each one.\n\nOnly a platform admin lists them (`403 platform.permission_denied`,\nreason `platform_admins_only`). A token issued on an identity assertion\nnever holds `platform.read`.\n",
@@ -7445,6 +7446,7 @@
     "/projects/{project_id}/teams/{team_id}/memberships/{user_id}/role": {
       "get": {
         "operationId": "getTeamRole",
+        "x-zitadel-cli": "team role get",
         "x-zitadel-availability": "both",
         "summary": "Get a team member's role",
         "description": "Returns the role a member holds on a team, or `404 team.role_not_found`\nwhen they hold none: membership alone gives nothing\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs to read the team.\n",
@@ -7521,6 +7523,7 @@
       },
       "put": {
         "operationId": "setTeamRole",
+        "x-zitadel-cli": "team role set",
         "x-zitadel-availability": "both",
         "summary": "Set a team member's role",
         "description": "Gives an active member of a team `admin`, `editor` or `viewer` on the\nteam, in place of the role they held there\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §1).\nA role on a team holds on every project the team holds.\n\nThe caller needs the `admin` role on the team or on the team's project. A\nplatform admin holds both. On the deployment's platform project, a team\nthat holds a project is changed by its admins and platform admins only\n(`403 team.permission_denied`, reason `team_admins_only`).\n\nThe request is idempotent: setting the role a member holds answers `200`\nwith it and changes nothing. A change revokes the old role assignment and\nmakes a new one, with a `role_assignment.deleted` and a\n`role_assignment.created` event.\n\nA user who is not an active member of the team answers\n`404 team.member_not_found`: add them with `createTeamMembership` first.\nTaking `admin` from the last active admin of a team that holds a project\nanswers `409 proj.last_owner`, which names those projects: make another\nmember the team's admin first.\n",
@@ -7612,6 +7615,7 @@
       },
       "delete": {
         "operationId": "deleteTeamRole",
+        "x-zitadel-cli": "team role rm",
         "x-zitadel-availability": "both",
         "summary": "Delete a team member's role",
         "description": "Takes a member's role on a team away; they stay a member, which gives\nnothing on the team's projects\n([ADR 099](https://github.com/zitadel/nextgen/blob/main/docs/adrs/099-roles-at-every-level.md) §2).\n\nThe caller needs what `setTeamRole` needs. The request is idempotent: a\nmember who holds no role answers `204` and changes nothing. A change\nsends a `role_assignment.deleted` event. Taking `admin` from the last\nactive admin of a team that holds a project answers `409 proj.last_owner`.\n",
