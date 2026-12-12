@@ -57,7 +57,7 @@
     "svelte": "^5.0.0"
   },
   "devDependencies": {
-    "@sveltejs/kit": "^3.1.1",
+    "@sveltejs/kit": "^3.5.0",
     "@types/node": "catalog:",
     "@vitest/browser": "catalog:",
     "@vitest/browser-playwright": "catalog:",
@@ -66,7 +66,7 @@
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "playwright": "catalog:",
-    "svelte": "^5.57.3",
+    "svelte": "^5.60.2",
     "typescript": "catalog:",
     "unplugin-dts": "catalog:",
     "vite": "catalog:",
