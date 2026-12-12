@@ -298,7 +298,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 			assert.Equal(t, tt.wantScopes, issued.Scopes)
 			assert.Equal(t, domain.AccessTokenTTL, issued.ExpiresIn)
 
-			next, err := domain.OpenRefreshToken(issued.RefreshToken, testTokenCrypter)
+			next, err := domain.OpenRefreshToken(issued.RefreshToken.Reveal(), testTokenCrypter)
 			require.NoError(t, err)
 			want := fixture.current
 			want.Use = next.Use
@@ -313,7 +313,7 @@ func TestRefreshService_Refresh(t *testing.T) {
 			}
 			assert.Equal(t, &want, next, "the next token keeps what the grant is for")
 
-			claims := accessTokenClaims(t, issued.AccessToken, verifyKey)
+			claims := accessTokenClaims(t, issued.AccessToken.Reveal(), verifyKey)
 			assert.Equal(t, tt.wantAccessScope, claims["scope"], "offline_access is no scope of the API")
 			assert.Equal(t, "https://zitadel.example.com/oauth", claims["iss"])
 			assert.Equal(t, []any{"https://zitadel.example.com/api/v1/mcp"}, claims["aud"])
@@ -463,7 +463,7 @@ func TestRefreshService_RefreshLosesTheRotation(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	next, err := domain.OpenRefreshToken(issued.RefreshToken, testTokenCrypter)
+	next, err := domain.OpenRefreshToken(issued.RefreshToken.Reveal(), testTokenCrypter)
 	require.NoError(t, err)
 	assert.Equal(t, "tkn_winner", next.TokenID, "both requests hold the grant's one current token")
 }
@@ -675,7 +675,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				SessionID: "sess_1",
 			}, stored)
 
-			token, err := domain.OpenRefreshToken(issued.RefreshToken, testTokenCrypter)
+			token, err := domain.OpenRefreshToken(issued.RefreshToken.Reveal(), testTokenCrypter)
 			require.NoError(t, err)
 			token.Use = ""
 			assert.Equal(t, &domain.RefreshToken{
@@ -690,7 +690,7 @@ func TestAuthRequestService_RedeemCodeStartsARefreshGrant(t *testing.T) {
 				Scopes:    []string{"user.read", oidc.ScopeOfflineAccess},
 			}, token)
 
-			claims := accessTokenClaims(t, issued.AccessToken, verifyKey)
+			claims := accessTokenClaims(t, issued.AccessToken.Reveal(), verifyKey)
 			assert.Equal(t, "user.read", claims["scope"], "offline_access is no scope of the API")
 			assert.Equal(t, "refresh_1", claims[service.AccessTokenGrantClaim], "the first access token belongs to the grant too")
 			// One event for the grant, one for the access token.

@@ -141,5 +141,5 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	require.NoError(t, err)
 	verifier, err := record.Pending.DecryptPKCEVerifier(crypter)
 	require.NoError(t, err)
-	require.Equal(t, oidc.NewSHACodeChallenge(verifier), query.Get("code_challenge"), "the challenge is derived from the stored verifier")
+	require.Equal(t, oidc.NewSHACodeChallenge(verifier.Reveal()), query.Get("code_challenge"), "the challenge is derived from the stored verifier")
 }

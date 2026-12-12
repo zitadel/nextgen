@@ -35,7 +35,7 @@ func (h *Handler) PublishApplication(ctx context.Context, req *api.CreateApplica
 		Definition: app.Definition,
 	}
 	for _, secret := range result.Secrets {
-		resp.ClientSecrets = append(resp.ClientSecrets, api.ApplicationClientSecret{Client: secret.Slug, ClientID: secret.ClientID, Secret: secret.Secret})
+		resp.ClientSecrets = append(resp.ClientSecrets, api.ApplicationClientSecret{Client: secret.Slug, ClientID: secret.ClientID, Secret: secret.Secret.Reveal()})
 	}
 	if result.Created {
 		return new(api.PublishApplicationCreated(resp)), nil
@@ -78,7 +78,7 @@ func (h *Handler) RotateApplicationClientSecret(ctx context.Context, req *api.Ro
 		return nil, err
 	}
 	return &api.RotateClientSecretResponse{
-		ClientSecret:         api.ApplicationClientSecret{Client: result.Secret.Slug, ClientID: result.Secret.ClientID, Secret: result.Secret.Secret},
+		ClientSecret:         api.ApplicationClientSecret{Client: result.Secret.Slug, ClientID: result.Secret.ClientID, Secret: result.Secret.Secret.Reveal()},
 		PreviousSecretsEndAt: result.PreviousSecretsEndAt,
 	}, nil
 }

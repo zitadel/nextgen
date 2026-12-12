@@ -71,7 +71,7 @@ func TestAuthAttemptStatements_SSOState(t *testing.T) {
 			assert.NotEqual(t, sso.PKCEVerifier, stored.Pending.EncryptedPKCEVerifier)
 			verifier, err := stored.Pending.DecryptPKCEVerifier(ssoTestCrypter{})
 			require.NoError(t, err)
-			assert.Equal(t, sso.PKCEVerifier, verifier)
+			assert.Equal(t, sso.PKCEVerifier, verifier.Reveal())
 
 			// The binding nonce survives as a hash the callback verifies
 			// against the browser's cookie. The OIDC nonce survives as
@@ -103,7 +103,7 @@ func TestAuthAttemptStatements_SSOState(t *testing.T) {
 			// OIDC nonce it needs for the id_token verifier.
 			verifier, err := consumed.Pending.DecryptPKCEVerifier(ssoTestCrypter{})
 			require.NoError(t, err)
-			assert.Equal(t, sso.PKCEVerifier, verifier)
+			assert.Equal(t, sso.PKCEVerifier, verifier.Reveal())
 			assert.Equal(t, sso.OIDCNonce, consumed.Pending.OIDCNonce)
 
 			_, err = d.stmts.ConsumeSSOState(t.Context(), projectID, stateHash, sso.BindingNonce)

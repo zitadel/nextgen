@@ -372,12 +372,12 @@ func (s opServer) RefreshToken(ctx context.Context, r *op.ClientRequest[oidc.Ref
 // §5.1).
 func tokenResponse(tokens service.IssuedTokens) *op.Response {
 	response := op.NewResponse(&oidc.AccessTokenResponse{
-		AccessToken: tokens.AccessToken,
+		AccessToken: tokens.AccessToken.Reveal(),
 		TokenType:   oidc.BearerToken,
 		// Whole seconds, rounded down, so a client never holds the token
 		// longer than its session.
 		ExpiresIn:    uint64(tokens.ExpiresIn / time.Second),
-		RefreshToken: tokens.RefreshToken,
+		RefreshToken: tokens.RefreshToken.Reveal(),
 		Scope:        tokens.Scopes,
 	})
 	// Cache-Control: no-store is set for every OAuth route

@@ -527,7 +527,7 @@ func TestAuthRequestService_RedeemCode(t *testing.T) {
 
 			before := time.Now()
 			issued, err := service.NewAuthRequestService(service.NewPool(pool), keys).RedeemCode(t.Context(), input)
-			token, expiresIn := issued.AccessToken, issued.ExpiresIn
+			token, expiresIn := issued.AccessToken.Reveal(), issued.ExpiresIn
 			assert.Empty(t, issued.RefreshToken, "no request here was granted offline_access")
 			if tt.wantErr != nil {
 				assert.ErrorIs(t, err, tt.wantErr)

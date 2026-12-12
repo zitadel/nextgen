@@ -72,9 +72,9 @@ var (
 		"native": {Type: "public", GrantTypes: []string{"authorization_code", "refresh_token"}, RedirectURIs: []string{"http://127.0.0.1/callback"}},
 	}
 	refreshed = service.IssuedTokens{
-		AccessToken:  "the-next-access-token",
+		AccessToken:  domain.NewSecret("the-next-access-token"),
 		ExpiresIn:    domain.AccessTokenTTL,
-		RefreshToken: "the-next-refresh-token",
+		RefreshToken: domain.NewSecret("the-next-refresh-token"),
 		Scopes:       []string{"user.read", "offline_access"},
 	}
 )

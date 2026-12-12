@@ -136,9 +136,9 @@ func TestOAuthCodeRedemption(t *testing.T) {
 
 		issued, err := requests.RedeemCode(t.Context(), input(code))
 		require.NoError(t, err)
-		token, expiresIn := issued.AccessToken, issued.ExpiresIn
+		token, expiresIn := issued.AccessToken.Reveal(), issued.ExpiresIn
 		assert.Equal(t, domain.AccessTokenTTL, expiresIn, "the session outlives the token")
-		assert.Empty(t, issued.RefreshToken, "the request was not granted offline_access")
+		assert.Empty(t, issued.RefreshToken.Reveal(), "the request was not granted offline_access")
 
 		key, err := harness.EnsureKeyService(t).GetProjectSigningKey(t.Context(), project.ID, domain.SigningKeyPurposeToken)
 		require.NoError(t, err)
