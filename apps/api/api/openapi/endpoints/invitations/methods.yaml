@@ -8,7 +8,7 @@ post:
     returns the invitation and its one-shot link.
 
     Send `type` and the object named after it. `project_member` takes
-    `relation` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`
+    `role` (`viewer`, `editor` or `admin`). `team_member` takes `team_id`
     and `role`, and answers `501` `not_implemented` until team invitations
     ship. Optional `metadata.name` (1–200 characters) labels who the link is
     for. Optional `replaces_invitation_id` replaces that invitation: the new
@@ -24,16 +24,16 @@ post:
 
     Authenticate with a project secret (`oauth2`) or a console session cookie
     (`sessionCookie`). Creation needs the same project `admin` check as
-    `createGrant` (`POST /grants`), and of a token its scope, `grant.create`:
-    an invitation ends in a grant. A replace also needs `grant.delete` of an
+    `createRoleAssignment` (`POST /role_assignments`), and of a token its scope, `role_assignment.create`:
+    an invitation ends in a role assignment. A replace also needs `role_assignment.delete` of an
     access token issued for a person, since it deletes the original, and
-    `grant.read` when it sends no `metadata`, since the answer then holds the
+    `role_assignment.read` when it sends no `metadata`, since the answer then holds the
     original's. Cookie requests follow that scheme's CSRF rules.
   tags:
     - Invitations
   security:
     - oauth2:
-        - grant.create
+        - role_assignment.create
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml
@@ -49,7 +49,7 @@ post:
             value:
               type: project_member
               project_member:
-                relation: viewer
+                role: viewer
               metadata:
                 name: John Doe
           replace_project_member:
@@ -57,7 +57,7 @@ post:
             value:
               type: project_member
               project_member:
-                relation: editor
+                role: editor
               metadata:
                 name: John Doe
               replaces_invitation_id: inv_01JCQK5R7T9V1X3Z5B7D9F1H3J
@@ -127,12 +127,12 @@ get:
     invitation; an access token issued for a person needs `user.read` for it.
     Authenticate with a project secret (`oauth2`) or
     a console session cookie (`sessionCookie`). Listing needs the same project
-    `admin` check as `createGrant` (`POST /grants`).
+    `admin` check as `createRoleAssignment` (`POST /role_assignments`).
   tags:
     - Invitations
   security:
     - oauth2:
-        - grant.read
+        - role_assignment.read
     - sessionCookie: []
   parameters:
     - $ref: ../../components/parameters/project-id.yaml

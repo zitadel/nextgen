@@ -38,13 +38,13 @@ func TestValidateAssignment_SKTeamProjectScope(t *testing.T) {
 	projViewer.ApplyScope(domain.NewProjectAssignmentScope())
 	require.NoError(t, authz.ValidateAssignment(projViewer), "project.viewer is not team-bound")
 
-	userGrant := &domain.AuthzAssignment{
+	userRoleAssignment := &domain.AuthzAssignment{
 		PrincipalType: domain.AuthzPrincipalTypeUser,
 		ObjectType:    "user",
 		Relation:      "read",
 	}
-	userGrant.ApplyScope(domain.NewProjectAssignmentScope())
-	require.NoError(t, authz.ValidateAssignment(userGrant))
+	userRoleAssignment.ApplyScope(domain.NewProjectAssignmentScope())
+	require.NoError(t, authz.ValidateAssignment(userRoleAssignment))
 }
 
 func TestValidateAssignment_PlatformShape(t *testing.T) {

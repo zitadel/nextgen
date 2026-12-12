@@ -35,7 +35,7 @@ var variableTypeEmitters = map[string][]string{
 	"emitAuthCheck":          {"auth.check.failed", "auth.check.succeeded"},
 	"emitDelegationEvent":    {"authz.delegation.revoked"},
 	"emitApplicationEvent":   {"application.created", "application.updated", "application.client_secret.rotated"},
-	"emitOperatorEvent":      {"authz.granted", "authz.revoked"},
+	"emitOperatorEvent":      {"role_assignment.created", "role_assignment.deleted"},
 	"emitIDPConnectionEvent": {"idp.created", "idp.updated"},
 	"emitPolicyEvent":        {"policy.created", "policy.updated"},
 	"recordDecision":         {"policy.evaluate.denied", "policy.evaluate.allowed"},
@@ -45,7 +45,7 @@ var variableTypeEmitters = map[string][]string{
 // EmitSpec, and the types it writes.
 const manualEmitter = "emitManagedGrant"
 
-var manualEmitterTypes = []string{"authz.granted", "authz.revoked"}
+var manualEmitterTypes = []string{"role_assignment.created", "role_assignment.deleted"}
 
 // An event names the user it concerns in user_id, whoever acted, so that
 // GET /events?user_id= finds everything that happened to one account. The

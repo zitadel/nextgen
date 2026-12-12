@@ -19,7 +19,7 @@ properties:
   scopes:
     type: array
     description: |
-      The scopes it may be used with. They cap what its owner's grants allow
+      The scopes it may be used with. They cap what its owner's roles allow
       and never grant anything themselves.
     items:
       type: string

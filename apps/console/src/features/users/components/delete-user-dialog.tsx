@@ -148,7 +148,7 @@ function DeleteUserForm({
         <div className={COLUMN}>
           <AlertDialogTitle className={CONFIRM_TITLE}>Delete {name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This permanently deletes the user and all associated sessions, grants, and profile data.
+            This permanently deletes the user and all associated sessions, roles, and profile data.
             This action cannot be undone.
           </AlertDialogDescription>
           {/* The column's own 6px gap separates this from the description; the

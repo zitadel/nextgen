@@ -33,7 +33,7 @@ type Handler struct {
 	tokenService          service.TokenService
 	keyService            service.KeyService
 	claimService          service.ClaimService
-	grantService          *service.GrantService
+	roleAssignmentService *service.RoleAssignmentService
 	invitationService     *service.InvitationService
 	consentService        service.ConsentService
 	delegationService     service.DelegationService
@@ -89,7 +89,7 @@ func NewHandler(
 	tokenService service.TokenService,
 	keyService service.KeyService,
 	claimService service.ClaimService,
-	grantService *service.GrantService,
+	roleAssignmentService *service.RoleAssignmentService,
 	variableService service.VariableService,
 	pool *service.DB,
 	platformProjectID string,
@@ -114,7 +114,7 @@ func NewHandler(
 		tokenService:          tokenService,
 		keyService:            keyService,
 		claimService:          claimService,
-		grantService:          grantService,
+		roleAssignmentService: roleAssignmentService,
 		variableService:       variableService,
 		pool:                  pool,
 		platformProjectID:     platformProjectID,

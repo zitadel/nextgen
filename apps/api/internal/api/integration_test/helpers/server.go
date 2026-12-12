@@ -216,7 +216,7 @@ func (h *Harness) EnsureHandler(t testing.TB) *api.Handler {
 			h.EnsureTokenService(t),
 			h.EnsureKeyService(t),
 			service.NewClaimService(db, ConsoleOrigin+"/ui/console", platformID),
-			h.EnsureGrantService(t),
+			h.EnsureRoleAssignmentService(t),
 			service.NewVariableService(db, h.EnsureKeyService(t)),
 			db,
 			platformID,

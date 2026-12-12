@@ -38,7 +38,7 @@ func memberRecord(userID, relation string, sources ...domain.ProjectMemberSource
 	return &domain.ProjectMemberRecord{UserID: userID, HomeProjectID: grantPlatformProjID, Relation: relation, Sources: sources}
 }
 
-func listMembers(t *testing.T, svc *service.GrantService) *service.ProjectMembers {
+func listMembers(t *testing.T, svc *service.RoleAssignmentService) *service.ProjectMembers {
 	t.Helper()
 	got, err := svc.ListProjectMembers(t.Context(), service.ListProjectMembersInput{ProjectID: "proj_customer"})
 	require.NoError(t, err)
@@ -48,24 +48,24 @@ func listMembers(t *testing.T, svc *service.GrantService) *service.ProjectMember
 func TestGrantService_ListProjectMembers(t *testing.T) {
 	t.Parallel()
 
-	refs := func() *grantRefStub {
-		return &grantRefStub{byID: map[string]domain.UserRef{
+	refs := func() *roleAssignmentRefStub {
+		return &roleAssignmentRefStub{byID: map[string]domain.UserRef{
 			"user_owner":  {UserID: "user_owner", Identifier: "owner@example.com", IdentifierProperty: "email"},
 			"user_direct": {UserID: "user_direct", Identifier: "direct@example.com", IdentifierProperty: "email"},
 			"user_ops":    {UserID: "user_ops", Identifier: "ops@example.com", IdentifierProperty: "email"},
 		}}
 	}
-	opsGrant := domain.ProjectMemberSourceRecord{GrantID: "asgn_b", TeamID: "team_ops", TeamName: "Ops"}
+	opsGrant := domain.ProjectMemberSourceRecord{RoleAssignmentID: "asgn_b", TeamID: "team_ops", TeamName: "Ops"}
 	owningTeam := domain.ProjectMemberSourceRecord{OwningTeam: true, TeamID: "team_owner", TeamName: "Acme"}
 	records := memberRecords(
-		memberRecord("user_direct", "editor", opsGrant, domain.ProjectMemberSourceRecord{GrantID: "asgn_c"}),
-		memberRecord("user_owner", "admin", owningTeam, domain.ProjectMemberSourceRecord{GrantID: "asgn_a"}),
+		memberRecord("user_direct", "editor", opsGrant, domain.ProjectMemberSourceRecord{RoleAssignmentID: "asgn_c"}),
+		memberRecord("user_owner", "admin", owningTeam, domain.ProjectMemberSourceRecord{RoleAssignmentID: "asgn_a"}),
 	)
 
 	t.Run("one entry per person with their role and its sources", func(t *testing.T) {
 		t.Parallel()
 		ref := refs()
-		svc := newMockedGrantServiceWithRefs(t, grantPlatformProjID, ref, records)
+		svc := newMockedRoleAssignmentServiceWithRefs(t, grantPlatformProjID, ref, records)
 
 		got := listMembers(t, svc)
 
@@ -80,16 +80,16 @@ func TestGrantService_ListProjectMembers(t *testing.T) {
 
 		assert.Equal(t, "owner@example.com", byUser["user_owner"].User.Identifier)
 		assert.Equal(t, "admin", byUser["user_owner"].Relation)
-		assert.Equal(t, []domain.ProjectMemberSourceRecord{owningTeam, {GrantID: "asgn_a"}}, byUser["user_owner"].Sources, "one entry, both sources")
+		assert.Equal(t, []domain.ProjectMemberSourceRecord{owningTeam, {RoleAssignmentID: "asgn_a"}}, byUser["user_owner"].Sources, "one entry, both sources")
 		assert.Equal(t, "editor", byUser["user_direct"].Relation)
-		assert.Equal(t, []domain.ProjectMemberSourceRecord{opsGrant, {GrantID: "asgn_c"}}, byUser["user_direct"].Sources)
+		assert.Equal(t, []domain.ProjectMemberSourceRecord{opsGrant, {RoleAssignmentID: "asgn_c"}}, byUser["user_direct"].Sources)
 		assert.Equal(t, "direct@example.com", byUser["user_direct"].User.Identifier)
 		assert.ElementsMatch(t, []string{"user_direct", "user_owner"}, ref.gotUserIDs, "every person listed is looked up")
 	})
 
 	t.Run("no members", func(t *testing.T) {
 		t.Parallel()
-		svc := newMockedGrantService(t, grantPlatformProjID, memberRecords())
+		svc := newMockedRoleAssignmentService(t, grantPlatformProjID, memberRecords())
 
 		got := listMembers(t, svc)
 		assert.Empty(t, got.Members)
@@ -98,7 +98,7 @@ func TestGrantService_ListProjectMembers(t *testing.T) {
 
 	t.Run("the relation filter passes through", func(t *testing.T) {
 		t.Parallel()
-		svc := newMockedGrantService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
+		svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 			s.EXPECT().ListProjectMembers(gomock.Any(), "proj_customer", "admin", firstPage).
 				Return(&database.ListResult[*domain.ProjectMemberRecord]{}, nil)
 		})
@@ -109,7 +109,7 @@ func TestGrantService_ListProjectMembers(t *testing.T) {
 
 	t.Run("a relation that is not a project role is a bad request", func(t *testing.T) {
 		t.Parallel()
-		svc := newMockedGrantService(t, grantPlatformProjID, func(*servicemocks.MockAllStatements) {})
+		svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(*servicemocks.MockAllStatements) {})
 
 		_, err := svc.ListProjectMembers(t.Context(), service.ListProjectMembersInput{ProjectID: "proj_customer", MinRelation: "team"})
 		assert.ErrorIs(t, err, domain.ErrRequestInvalid())
@@ -119,14 +119,14 @@ func TestGrantService_ListProjectMembers(t *testing.T) {
 		t.Parallel()
 		next := firstPage
 		next.Cursor = []byte("token-1")
-		svc := newMockedGrantService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
+		svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 			gomock.InOrder(
 				s.EXPECT().ListProjectMembers(gomock.Any(), "proj_customer", "", firstPage).Return(&database.ListResult[*domain.ProjectMemberRecord]{
-					Items:      []*domain.ProjectMemberRecord{memberRecord("user_a", "viewer", domain.ProjectMemberSourceRecord{GrantID: "asgn_a"})},
+					Items:      []*domain.ProjectMemberRecord{memberRecord("user_a", "viewer", domain.ProjectMemberSourceRecord{RoleAssignmentID: "asgn_a"})},
 					NextCursor: []byte("token-1"),
 				}, nil),
 				s.EXPECT().ListProjectMembers(gomock.Any(), "proj_customer", "", next).Return(&database.ListResult[*domain.ProjectMemberRecord]{
-					Items: []*domain.ProjectMemberRecord{memberRecord("user_b", "viewer", domain.ProjectMemberSourceRecord{GrantID: "asgn_b"})},
+					Items: []*domain.ProjectMemberRecord{memberRecord("user_b", "viewer", domain.ProjectMemberSourceRecord{RoleAssignmentID: "asgn_b"})},
 				}, nil),
 			)
 		})
@@ -142,7 +142,7 @@ func TestGrantService_ListProjectMembers(t *testing.T) {
 
 	t.Run("an invalid page token is a bad request", func(t *testing.T) {
 		t.Parallel()
-		svc := newMockedGrantService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
+		svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 			s.EXPECT().ListProjectMembers(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, database.ErrInvalidCursor())
 		})
 
@@ -152,7 +152,7 @@ func TestGrantService_ListProjectMembers(t *testing.T) {
 
 	t.Run("a failed read is internal", func(t *testing.T) {
 		t.Parallel()
-		svc := newMockedGrantService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
+		svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 			s.EXPECT().ListProjectMembers(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, errors.New("boom"))
 		})
 

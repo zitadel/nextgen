@@ -35,7 +35,7 @@ Which model fits depends on what a team owns. On the API today:
 | --- | --- | --- |
 | Overview (name) | `GET/PATCH/DELETE /teams/{team_id}` | yes |
 | Members | `POST /users/query` filtered on `team_id` | yes, via membership |
-| Access | `/grants` filtered on the team; team-scoped grants | yes |
+| Access | `/role_assignments` filtered on the team; team-scoped role assignments | yes |
 | Login flows | `/flow_definitions` with `audience.team_ids` (app > team > project) | override, implemented |
 | Branding | `/branding`, latest revision per project | no; the team audience is future work in root ADR 040 |
 | IdPs | `/idps`, no audience | no |

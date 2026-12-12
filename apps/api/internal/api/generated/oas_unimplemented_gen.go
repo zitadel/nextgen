@@ -17,15 +17,15 @@ var _ Handler = UnimplementedHandler{}
 //
 // Accepts a pending invitation for the signed-in user and returns the updated invitation.
 //
-// Send the plaintext token from the invitation link fragment. Acceptance grants the invitation's role
-// (a project grant for `project_member`) when the invitation is pending and unexpired, the project is
-// claimed, and the creator still holds `admin` unless `created_by` is null. The inviter cannot accept
-// their own invitation. Every unknown or finished token answers the same opaque `404`.
+// Send the plaintext token from the invitation link fragment. Acceptance gives the invitation's role
+// (a project role assignment for `project_member`) when the invitation is pending and unexpired, the
+// project is claimed, and the creator still holds `admin` unless `created_by` is null. The inviter
+// cannot accept their own invitation. Every unknown or finished token answers the same opaque `404`.
 //
 // Authenticate as a platform-project user: with their session cookie (`sessionCookie`), whose requests
 // follow that scheme's CSRF rules, or with a token issued for them or one of their personal access
-// tokens, with the `grant.create` scope, since acceptance ends in a grant. A project secret names no
-// person and is never taken.
+// tokens, with the `role_assignment.create` scope, since acceptance ends in a role assignment. A
+// project secret names no person and is never taken.
 //
 // POST /invitations/accept
 func (UnimplementedHandler) AcceptInvitation(ctx context.Context, req *InvitationTokenRequest) (r AcceptInvitationRes, _ error) {
@@ -102,8 +102,8 @@ func (UnimplementedHandler) BuildRelease(ctx context.Context, req *BuildReleaseR
 // can no longer be redeemed. An accepted invitation answers the same opaque `404` as a miss.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Cancelling needs the same project `admin` check as `createGrant` (`POST /grants`). Cookie requests
-// follow that scheme's CSRF rules.
+// Cancelling needs the same project `admin` check as `createRoleAssignment`
+// (`POST /role_assignments`). Cookie requests follow that scheme's CSRF rules.
 //
 // DELETE /invitations/{invitation_id}
 func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelInvitationParams) (r CancelInvitationRes, _ error) {
@@ -340,43 +340,12 @@ func (UnimplementedHandler) CreateFlow(ctx context.Context, req *CreateFlowReque
 	return r, ht.ErrNotImplemented
 }
 
-// CreateGrant implements createGrant operation.
-//
-// Creates a grant that gives a user or a team the `project.viewer`, `project.editor` or
-// `project.admin` role on a project.
-//
-// The project is the one named by the `project_id` query parameter. Name the principal with `user`
-// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
-// (`asgn_<opaque>`) is the grant ID that `getGrant` (`GET /grants/{grant_id}`) and `deleteGrant`
-// (`DELETE /grants/{grant_id}`) take. Owning-team (`project.team`) grants are not created here: a
-// claim, which attaches a project to a team, creates them.
-//
-// An unrevoked grant with the same principal and relation holds that binding even after `expires_at`.
-// Revoke it with `deleteGrant` before you create it again.
-//
-// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
-// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
-// missing or the grant already exists. Creating by `user.identifier` answers `202` with no body on
-// every outcome. Granting the session caller's own user is `grant.invalid` on either user locator. A
-// `201` grant names its user or team by ID only: read it back with `getGrant` for the identifier and
-// display name. A `202` returns no grant ID: find the grant with `queryGrants` (`POST /grants/query`),
-// filtered by `user_id`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
-// session caller is authorized as the signed-in person against the target project, even when the
-// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
-//
-// POST /grants
-func (UnimplementedHandler) CreateGrant(ctx context.Context, req *CreateGrantRequest, params CreateGrantParams) (r CreateGrantRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CreateInvitation implements createInvitation operation.
 //
 // Creates an invitation for a project, or replaces an existing one, and returns the invitation and its
 // one-shot link.
 //
-// Send `type` and the object named after it. `project_member` takes `relation` (`viewer`, `editor` or
+// Send `type` and the object named after it. `project_member` takes `role` (`viewer`, `editor` or
 // `admin`). `team_member` takes `team_id` and `role`, and answers `501` `not_implemented` until team
 // invitations ship. Optional `metadata.name` (1–200 characters) labels who the link is for. Optional
 // `replaces_invitation_id` replaces that invitation: the new row keeps the original's `journey_id`,
@@ -388,11 +357,11 @@ func (UnimplementedHandler) CreateGrant(ctx context.Context, req *CreateGrantReq
 // without a platform project, and when the project already has 100 pending unexpired invitations.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`).
-// Creation needs the same project `admin` check as `createGrant` (`POST /grants`), and of a token its
-// scope, `grant.create`: an invitation ends in a grant. A replace also needs `grant.delete` of an
-// access token issued for a person, since it deletes the original, and `grant.read` when it sends no
-// `metadata`, since the answer then holds the original's. Cookie requests follow that scheme's CSRF
-// rules.
+// Creation needs the same project `admin` check as `createRoleAssignment` (`POST /role_assignments`),
+// and of a token its scope, `role_assignment.create`: an invitation ends in a role assignment. A
+// replace also needs `role_assignment.delete` of an access token issued for a person, since it deletes
+// the original, and `role_assignment.read` when it sends no `metadata`, since the answer then holds
+// the original's. Cookie requests follow that scheme's CSRF rules.
 //
 // POST /invitations
 func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (r CreateInvitationRes, _ error) {
@@ -406,7 +375,7 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // A personal access token (PAT) acts as the person who created it, capped by its `scopes`: send it as
 // `Authorization: Bearer <token>` to the API or the MCP endpoint, from a CI job or an agent with no
 // person at the keyboard. It reaches the operations an access token issued for a person reaches. On
-// each call the person's grants at that moment decide, and an operation that names a scope the token
+// each call the person's roles at that moment decide, and an operation that names a scope the token
 // was not created with is refused with `auth.scope_insufficient`, naming the scope.
 //
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
@@ -521,6 +490,39 @@ func (UnimplementedHandler) CreateRelease(ctx context.Context, req *CreateReleas
 	return r, ht.ErrNotImplemented
 }
 
+// CreateRoleAssignment implements createRoleAssignment operation.
+//
+// Creates a role assignment that gives a user or a team the `project.viewer`, `project.editor` or
+// `project.admin` role on a project.
+//
+// The project is the one named by the `project_id` query parameter. Name the principal with `user`
+// (`user_id` or `identifier`) or `team` (`team_id` or `name`). The `id` in the response
+// (`asgn_<opaque>`) is the role assignment ID that `getRoleAssignment`
+// (`GET /role_assignments/{role_assignment_id}`) and `deleteRoleAssignment`
+// (`DELETE /role_assignments/{role_assignment_id}`) take. Owning-team (`project.team`) role
+// assignments are not created here: a claim, which attaches a project to a team, creates them.
+//
+// An unrevoked role assignment with the same principal and role holds that binding even after
+// `expires_at`. Revoke it with `deleteRoleAssignment` before you create it again.
+//
+// Create does not accept `expand`. The `user_id` and team locators return `201`, whose `user` and
+// `team` carry only `user_id` and `team_id`. They still answer `404` or `409` when the principal is
+// missing or the role assignment already exists. Creating by `user.identifier` answers `202` with no
+// body on every outcome. Assigning a role to the session caller's own user is
+// `role_assignment.invalid` on either user locator. A `201` role assignment names its user or team by
+// ID only: read it back with `getRoleAssignment` for the identifier and display name. A `202` returns
+// no role assignment ID: find the role assignment with `queryRoleAssignments`
+// (`POST /role_assignments/query`), filtered by `user_id`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
+// session caller is authorized as the signed-in person against the target project, even when the
+// session belongs to another project. Cookie requests follow that scheme's CSRF rules.
+//
+// POST /role_assignments
+func (UnimplementedHandler) CreateRoleAssignment(ctx context.Context, req *CreateRoleAssignmentRequest, params CreateRoleAssignmentParams) (r CreateRoleAssignmentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateSession implements createSession operation.
 //
 // Creates an anonymous session with no user and no factors (`state: building`).
@@ -570,7 +572,7 @@ func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamReque
 // Adds an existing user of the team's project to the team as an active member.
 //
 // The caller needs the `admin` role on the team's project: a member of a team that owns a project, or
-// that holds a grant, gets that team's role.
+// that holds a role assignment, gets that team's role.
 //
 // The request is idempotent. Adding a user who is already an active member answers `201` with the
 // membership and changes nothing. Adding a user who was removed makes the membership active again and
@@ -580,14 +582,14 @@ func (UnimplementedHandler) CreateTeam(ctx context.Context, req *CreateTeamReque
 // active is refused with `409 team.user_not_active`: reactivate the user first.
 //
 // A membership confers the team's roles ([ADR 094] §7). For a team of the deployment's platform
-// project, the caller must hold, on every project the team owns or holds a grant on, at least the role
-// it gives (owning a project gives admin), or the call answers `403` with `details.details.reason`
-// `target_holds_more`; to a team that owns a project, only one of its active members or an operator
-// adds a member, not an admin of the team's own project (reason `owning_team_members_only`). The one
-// exception: on a deployment that names no operator, an admin of the platform project adds a member to
-// such a team that has no active member ([ADR 054] §8), and the request's events carry
-// `metadata.authorization.path` `owning_team_recovery`. A team of any other project is that project's
-// to manage.
+// project, the caller must hold, on every project the team owns or holds a role assignment on, at
+// least the role it gives (owning a project gives admin), or the call answers `403` with
+// `details.details.reason` `target_holds_more`; to a team that owns a project, only one of its active
+// members or an operator adds a member, not an admin of the team's own project (reason
+// `owning_team_members_only`). The one exception: on a deployment that names no operator, an admin of
+// the platform project adds a member to such a team that has no active member ([ADR 054] §8), and the
+// request's events carry `metadata.authorization.path` `owning_team_recovery`. A team of any other
+// project is that project's to manage.
 //
 // POST /teams/{team_id}/memberships
 //
@@ -667,8 +669,8 @@ func (UnimplementedHandler) CreateUserPasskeyRegistration(ctx context.Context, r
 // deactivated only by an operator (`403 team.permission_denied`, reason `operators_only`).
 //
 // Deactivating a team ends the roles its members hold through it ([ADR 094] §7): for a team of the
-// deployment's platform project, the caller must hold, on every project the team holds a grant on, at
-// least the role it gives, or the call answers `403 team.permission_denied` with
+// deployment's platform project, the caller must hold, on every project the team holds a role
+// assignment on, at least the role it gives, or the call answers `403 team.permission_denied` with
 // `details.details.reason` `target_holds_more`.
 //
 // DELETE /teams/{team_id}
@@ -678,32 +680,32 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 	return r, ht.ErrNotImplemented
 }
 
-// DeleteGrant implements deleteGrant operation.
+// DeleteRoleAssignment implements deleteRoleAssignment operation.
 //
-// Revokes a grant this API manages and emits `authz.revoked`.
+// Revokes a role assignment this API manages and emits `role_assignment.deleted`.
 //
-// A revoked grant cannot be restored: create a new one. Already-revoked, missing, project-secret setup
-// and owning-team grants return `404`. Expired grants can still be revoked, so the binding can be
-// reused.
+// A revoked role assignment cannot be restored: create a new one. Already-revoked, missing,
+// project-secret setup and owning-team role assignments return `404`. Expired role assignments can
+// still be revoked, so the binding can be reused.
 //
 // Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
 // requests follow that scheme's CSRF rules.
 //
-// DELETE /grants/{grant_id}
-func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantParams) (r DeleteGrantRes, _ error) {
+// DELETE /role_assignments/{role_assignment_id}
+func (UnimplementedHandler) DeleteRoleAssignment(ctx context.Context, params DeleteRoleAssignmentParams) (r DeleteRoleAssignmentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // DeleteTeamMembership implements deleteTeamMembership operation.
 //
-// Removes a user from a team, and revokes the user's grants that are limited to that team.
+// Removes a user from a team, and revokes the user's role assignments that are limited to that team.
 //
 // The caller needs the `admin` role on the team's project. The user keeps their sessions and tokens,
 // but they no longer carry the team's roles.
 //
 // The request is idempotent. Removing a user who is not a member, or who was already removed, answers
-// `204` and changes nothing. A change sends a `team.membership.updated` event, and an `authz.revoked`
-// event for each revoked grant.
+// `204` and changes nothing. A change sends a `team.membership.updated` event, and a
+// `role_assignment.deleted` event for each revoked role assignment.
 //
 // Removing the last active member of a team that owns a project is refused with `409 proj.last_owner`,
 // which names those projects: add another member to the team with `createTeamMembership`
@@ -711,9 +713,9 @@ func (UnimplementedHandler) DeleteGrant(ctx context.Context, params DeleteGrantP
 //
 // Removing a member ends the roles the team gave them, so it is held to the rule of
 // `createTeamMembership` ([ADR 094] §7): for a team of the deployment's platform project, the caller
-// must hold, on every project the team owns or holds a grant on, at least the role it gives (reason
-// `target_holds_more`), and from a team that owns a project only one of its active members or an
-// operator removes a member (reason `owning_team_members_only`), both answering
+// must hold, on every project the team owns or holds a role assignment on, at least the role it gives
+// (reason `target_holds_more`), and from a team that owns a project only one of its active members or
+// an operator removes a member (reason `owning_team_members_only`), both answering
 // `403 team.permission_denied`.
 //
 // DELETE /teams/{team_id}/memberships/{user_id}
@@ -725,13 +727,14 @@ func (UnimplementedHandler) DeleteTeamMembership(ctx context.Context, params Del
 
 // DeleteUser implements deleteUser operation.
 //
-// Deletes a user, removes them from every team they belong to, and revokes every grant they hold, on
-// any project.
+// Deletes a user, removes them from every team they belong to, and revokes every role assignment they
+// hold, on any project.
 //
-// The user is removed, not deactivated, and the deletion emits `user.deleted`, plus `authz.revoked`
-// for each grant on that grant's project. With a project secret the request is idempotent: deleting a
-// user that exists in no project succeeds without changing anything. Deleting the last active member
-// of a project's owning team returns 409 `proj.last_owner` and changes nothing.
+// The user is removed, not deactivated, and the deletion emits `user.deleted`, plus
+// `role_assignment.deleted` for each role assignment, on its project. With a project secret the
+// request is idempotent: deleting a user that exists in no project succeeds without changing anything.
+// Deleting the last active member of a project's owning team returns 409 `proj.last_owner` and changes
+// nothing.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
@@ -964,28 +967,6 @@ func (UnimplementedHandler) GetFlowStep(ctx context.Context, params GetFlowStepP
 	return r, ht.ErrNotImplemented
 }
 
-// GetGrant implements getGrant operation.
-//
-// Returns a grant by ID, when this API manages it and it has not been revoked.
-//
-// This API manages grants that bind a user or team to the viewer, editor or admin role. An expired
-// grant is still returned, so you can revoke it with `deleteGrant` (`DELETE /grants/{grant_id}`)
-// before you grant the same binding again. Authorization still ignores expired grants. Send
-// `project_id` as well as the grant ID. Misses, revoked grants, project-secret setup rows (`sk_proj`),
-// owning-team (`relation=team`) rows and grants of another project all return `404`.
-//
-// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
-// principal's home project (the platform project when the server has one), for project secrets and for
-// console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// GET /grants/{grant_id}
-func (UnimplementedHandler) GetGrant(ctx context.Context, params GetGrantParams) (r GetGrantRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetIdp implements getIdp operation.
 //
 // Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
@@ -1016,7 +997,7 @@ func (UnimplementedHandler) GetIdpRevision(ctx context.Context, params GetIdpRev
 //
 // The response never includes the redeem token or the create-time `link`. Authenticate with a project
 // secret (`oauth2`) or a console session cookie (`sessionCookie`). Reading needs the same project
-// `admin` check as `createGrant` (`POST /grants`).
+// `admin` check as `createRoleAssignment` (`POST /role_assignments`).
 //
 // GET /invitations/{invitation_id}
 func (UnimplementedHandler) GetInvitation(ctx context.Context, params GetInvitationParams) (r GetInvitationRes, _ error) {
@@ -1163,7 +1144,7 @@ func (UnimplementedHandler) GetPolicyRevision(ctx context.Context, params GetPol
 //
 // Returns a project's current state: its name, origins, password hashing method and owning team.
 //
-// Authenticate with the project secret, or with the session of a signed-in person who holds a grant on
+// Authenticate with the project secret, or with the session of a signed-in person who holds a role on
 // the project.
 //
 // GET /projects/{project_id}
@@ -1251,6 +1232,29 @@ func (UnimplementedHandler) GetReady(ctx context.Context) (r GetReadyRes, _ erro
 //
 // GET /releases/{release_id}
 func (UnimplementedHandler) GetRelease(ctx context.Context, params GetReleaseParams) (r GetReleaseRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetRoleAssignment implements getRoleAssignment operation.
+//
+// Returns a role assignment by ID, when this API manages it and it has not been revoked.
+//
+// This API manages role assignments that bind a user or team to the viewer, editor or admin role. An
+// expired role assignment is still returned, so you can revoke it with `deleteRoleAssignment`
+// (`DELETE /role_assignments/{role_assignment_id}`) before you assign the same binding again.
+// Authorization still ignores expired role assignments. Send `project_id` as well as the role
+// assignment ID. Misses, revoked role assignments, project-secret setup rows (`sk_proj`), owning-team
+// (`project.team`) rows and role assignments of another project all return `404`.
+//
+// `expand=principal` adds envelope fields on `user` or `team`. Expanding requires read access to the
+// principal's home project (the platform project when the server has one), for project secrets and for
+// console sessions alike. A caller without it gets `403` `user.permission_denied`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
+// requests follow that scheme's CSRF rules.
+//
+// GET /role_assignments/{role_assignment_id}
+func (UnimplementedHandler) GetRoleAssignment(ctx context.Context, params GetRoleAssignmentParams) (r GetRoleAssignmentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1461,8 +1465,8 @@ func (UnimplementedHandler) ListIdpRevisions(ctx context.Context, params ListIdp
 // statuses, for example `status=pending&status=expired&status=rejected`. `expired` is derived on read
 // from `expires_at`. `expand=inviter` adds `inviter` to each invitation; an access token issued for a
 // person needs `user.read` for it. Authenticate with a project secret (`oauth2`) or a console session
-// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createGrant`
-// (`POST /grants`).
+// cookie (`sessionCookie`). Listing needs the same project `admin` check as `createRoleAssignment`
+// (`POST /role_assignments`).
 //
 // GET /invitations
 func (UnimplementedHandler) ListInvitations(ctx context.Context, params ListInvitationsParams) (r ListInvitationsRes, _ error) {
@@ -1535,17 +1539,17 @@ func (UnimplementedHandler) ListMyPersonalAccessTokens(ctx context.Context, para
 
 // ListMyProjects implements listMyProjects operation.
 //
-// Lists the projects the signed-in user can act on: those they hold an active grant on, either
-// directly or through a team they are a member of. For a platform operator, someone who runs the
-// deployment, that is every project of the deployment. Ordered by project ID unless `order` asks for
-// creation time, and paged with an opaque cursor.
+// Lists the projects the signed-in user can act on: those they hold an active role on, either directly
+// or through a team they are a member of. For a platform operator, someone who runs the deployment,
+// that is every project of the deployment. Ordered by project ID unless `order` asks for creation
+// time, and paged with an opaque cursor.
 //
 // This is not the same question as `queryProjects` (`POST /projects/query`), which answers with the
-// one project the calling credential is bound to. Here the person signed in is the caller and the
-// grants are the answer, so the list spans projects.
+// one project the calling credential is bound to. Here the person signed in is the caller and their
+// roles are the answer, so the list spans projects.
 //
 // With `name_contains`, only the projects whose name contains that text are listed. The search runs on
-// the server together with the grants, so it reaches every project the user can act on, however many
+// the server together with the roles, so it reaches every project the user can act on, however many
 // there are, and pages like the full list.
 //
 // With `project_id`, the projects are listed only when the session belongs to that project. It names
@@ -1633,25 +1637,26 @@ func (UnimplementedHandler) ListPolicyRevisions(ctx context.Context, params List
 // Lists the people who have a role on a project, with each person's strongest role and how they hold
 // it.
 //
-// A person appears once, with their strongest `relation` (`viewer`, `editor` or `admin`; a stronger
-// role includes the weaker ones) and one entry in `sources` per way they hold that role:
+// A person appears once, with their strongest `role` (`viewer`, `editor` or `admin`; a stronger role
+// includes the weaker ones) and one entry in `sources` per way they hold that role:
 //
 //   - `owning_team`: an active member of the team that owns the project, the team a claim attaches the
-//     project to. It holds `admin`. Removing a grant does not remove this access. It ends only when the
-//     person leaves the team or the project changes owner.
-//   - `grant`: an unexpired grant on the project, which is a role given to the person (`grant_id` only)
-//     or to a team they are an active member of (`grant_id` and `team`). Revoking that grant removes
-//     this source.
+//     project to. It holds `admin`. Removing a role assignment does not remove this access. It ends
+//     only when the person leaves the team or the project changes owner.
+//   - `role_assignment`: an unexpired role assignment on the project, which is a role given to the
+//     person (`role_assignment_id` only) or to a team they are an active member of
+//     (`role_assignment_id` and `team`). Revoking that role assignment removes this source.
 //
-// Grants of a weaker role than the person's strongest are not in `sources`; they still show in the
-// project's grants (`queryGrants`, `POST /grants/query`).
+// Role assignments of a weaker role than the person's strongest are not in `sources`; they still show
+// in the project's role assignments (`queryRoleAssignments`, `POST /role_assignments/query`).
 //
-// Pass `relation` to list only the people whose strongest role is at least that strong:
-// `relation=admin` lists the people who can administer the project.
+// Pass `role` to list only the people whose strongest role is at least that strong: `role=admin` lists
+// the people who can administer the project.
 //
 // For those two sources the list follows the authorization check. A person who left a team, or whose
-// team or user was deactivated, is not listed through it. Expired grants are left out. Like the check,
-// a direct user grant requires an active user, so a suspended person's direct grant is not listed.
+// team or user was deactivated, is not listed through it. Expired role assignments are left out. Like
+// the check, a direct user role assignment requires an active user, so a suspended person's direct
+// role assignment is not listed.
 //
 // The people who run the deployment, its platform operators, can act on every project and are not
 // listed: they hold no role on the project itself.
@@ -1772,7 +1777,7 @@ func (UnimplementedHandler) ListVariables(ctx context.Context, params ListVariab
 // Send the plaintext token from the invitation link fragment. Every unknown or finished token answers
 // the same opaque `404`. Authenticate as a platform-project user: with their session cookie
 // (`sessionCookie`), or with a token issued for them or one of their personal access tokens, with the
-// `grant.read` scope. A project secret names no person and is never taken. Lookup is a read:
+// `role_assignment.read` scope. A project secret names no person and is never taken. Lookup is a read:
 // same-origin cookie requests need no `X-Zitadel-CSRF` token (accept and reject still do).
 //
 // POST /invitations/lookup
@@ -1986,29 +1991,6 @@ func (UnimplementedHandler) QueryDelegations(ctx context.Context, req *QueryDele
 	return r, ht.ErrNotImplemented
 }
 
-// QueryGrants implements queryGrants operation.
-//
-// Returns a page of a project's grants.
-//
-// Only unrevoked grants this API manages are listed, which bind a user or team to the viewer, editor
-// or admin role. Expired grants are included, so a client can revoke them with `deleteGrant`
-// (`DELETE /grants/{grant_id}`) before it grants the same binding again. Project-secret setup
-// (`sk_proj`) and owning-team (`relation=team`) rows are not returned. It answers a project secret,
-// and a console session whose person holds `viewer` on the project. The scope it declares is
-// `grant.read`, which the server does not check yet.
-//
-// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
-// the principal's home project (the platform project when the server has one), for project secrets and
-// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
-//
-// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
-// requests follow that scheme's CSRF rules.
-//
-// POST /grants/query
-func (UnimplementedHandler) QueryGrants(ctx context.Context, req *QueryGrantsRequest, params QueryGrantsParams) (r QueryGrantsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // QueryIdps implements queryIdps operation.
 //
 // Returns the identity providers of a project, external sign-ins such as Google, paginated with a
@@ -2028,6 +2010,29 @@ func (UnimplementedHandler) QueryIdps(ctx context.Context, req *QueryIdpsRequest
 //
 // POST /projects/query
 func (UnimplementedHandler) QueryProjects(ctx context.Context, req *QueryProjectsRequest) (r QueryProjectsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// QueryRoleAssignments implements queryRoleAssignments operation.
+//
+// Returns a page of a project's role assignments.
+//
+// Only unrevoked role assignments this API manages are listed, which bind a user or team to the
+// viewer, editor or admin role. Expired role assignments are included, so a client can revoke them
+// with `deleteRoleAssignment` (`DELETE /role_assignments/{role_assignment_id}`) before it assigns the
+// same binding again. Project-secret setup (`sk_proj`) and owning-team (`project.team`) rows are not
+// returned. It answers a project secret, and a console session whose person holds `viewer` on the
+// project. The scope it declares is `role_assignment.read`, which the server does not check yet.
+//
+// `expand: ["principal"]` adds envelope fields on `user` and `team`. Expanding requires read access to
+// the principal's home project (the platform project when the server has one), for project secrets and
+// for console sessions alike. A caller without it gets `403` `user.permission_denied`.
+//
+// Authenticate with a project secret (`oauth2`) or a console session cookie (`sessionCookie`). Cookie
+// requests follow that scheme's CSRF rules.
+//
+// POST /role_assignments/query
+func (UnimplementedHandler) QueryRoleAssignments(ctx context.Context, req *QueryRoleAssignmentsRequest, params QueryRoleAssignmentsParams) (r QueryRoleAssignmentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2085,8 +2090,8 @@ func (UnimplementedHandler) QueryUsers(ctx context.Context, req *QueryUsersReque
 // invitation; an administrator cancels it instead. Every unknown or finished token answers the same
 // opaque `404`. Authenticate as a platform-project user: with their session cookie (`sessionCookie`),
 // whose requests follow that scheme's CSRF rules, or with a token issued for them or one of their
-// personal access tokens, with the `grant.create` scope, the scope of answering an invitation either
-// way. A project secret names no person and is never taken.
+// personal access tokens, with the `role_assignment.create` scope, the scope of answering an
+// invitation either way. A project secret names no person and is never taken.
 //
 // POST /invitations/reject
 func (UnimplementedHandler) RejectInvitation(ctx context.Context, req *InvitationTokenRequest) (r RejectInvitationRes, _ error) {

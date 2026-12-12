@@ -375,7 +375,7 @@ func (s authzAssignmentStatements) ListProjectMembers(ctx context.Context, proje
 				source   authz.ProjectMemberSourceRow
 				teamName sql.NullString
 			)
-			err := rows.Scan(&source.UserID, &source.HomeProjectID, &source.SourceRank, &source.GrantID, &source.TeamID, &source.Relation, &teamName)
+			err := rows.Scan(&source.UserID, &source.HomeProjectID, &source.SourceRank, &source.RoleAssignmentID, &source.TeamID, &source.Relation, &teamName)
 			source.TeamName = teamName.String
 			return source, err
 		})

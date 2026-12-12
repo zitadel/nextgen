@@ -1,0 +1,19 @@
+title: ProjectMemberRoleAssignmentSource
+description: |
+  A role through a role assignment on the project, to the person or to a team they are
+  an active member of.
+type: object
+required:
+  - type
+  - role_assignment_id
+properties:
+  type:
+    type: string
+    enum:
+      - role_assignment
+  role_assignment_id:
+    type: string
+    description: The role assignment (`asgn_<opaque>`), as served by `GET /role_assignments/{id}`.
+  team:
+    description: The team the role assignment is to, absent for a role assignment to the person directly.
+    $ref: ../../../../components/schemas/team-ref.yaml

@@ -55,10 +55,10 @@ func TestCoverCheckLeavesAProjectItsOwnUsers(t *testing.T) {
 	homeClient, outsiderClient := clientOf(home), clientOf(outsider)
 
 	userID := h.CreateUserWithTeam(t, home.ID)
-	granted, err := outsiderClient.CreateGrant(t.Context(), userIDGrant(userID, api.CreateGrantRequestRelationAdmin),
-		api.CreateGrantParams{ProjectID: api.ProjectID(outsider.ID)})
+	granted, err := outsiderClient.CreateRoleAssignment(t.Context(), userIDRoleAssignment(userID, api.CreateRoleAssignmentRequestRoleAdmin),
+		api.CreateRoleAssignmentParams{ProjectID: api.ProjectID(outsider.ID)})
 	require.NoError(t, err)
-	_, ok := granted.(*api.Grant)
+	_, ok := granted.(*api.RoleAssignment)
 	require.True(t, ok, "the outsider grants its own project's admin to the home project's user: %s", helpers.MustMarshal(t, granted))
 
 	patch := &api.PatchUserRequest{}

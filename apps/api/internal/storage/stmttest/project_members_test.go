@@ -91,8 +91,10 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 		}
 		delegated.ApplyScope(domain.NewProjectAssignmentScope())
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), delegated))
-		directSources := []domain.ProjectMemberSourceRecord{{GrantID: directGrant}, {GrantID: delegated.ID}}
-		slices.SortFunc(directSources, func(a, b domain.ProjectMemberSourceRecord) int { return strings.Compare(a.GrantID, b.GrantID) })
+		directSources := []domain.ProjectMemberSourceRecord{{RoleAssignmentID: directGrant}, {RoleAssignmentID: delegated.ID}}
+		slices.SortFunc(directSources, func(a, b domain.ProjectMemberSourceRecord) int {
+			return strings.Compare(a.RoleAssignmentID, b.RoleAssignmentID)
+		})
 		expiringGrant := grant(projectID, domain.AuthzPrincipalTypeUser, expiring, "admin", &future)
 		grant(projectID, domain.AuthzPrincipalTypeUser, deleted, "admin", nil)
 		grant(projectID, domain.AuthzPrincipalTypeUser, viewer, "viewer", nil)
@@ -117,14 +119,14 @@ func TestAuthzAssignmentStatements_ListProjectMembers(t *testing.T) {
 		all := []person{
 			{owner, "admin", []domain.ProjectMemberSourceRecord{
 				{OwningTeam: true, TeamID: owningTeam, TeamName: "owners"},
-				{GrantID: opsGrant, TeamID: opsTeam, TeamName: "ops"},
-				{GrantID: ownerGrant},
+				{RoleAssignmentID: opsGrant, TeamID: opsTeam, TeamName: "ops"},
+				{RoleAssignmentID: ownerGrant},
 			}},
-			{teamMember, "admin", []domain.ProjectMemberSourceRecord{{GrantID: opsGrant, TeamID: opsTeam, TeamName: "ops"}}},
+			{teamMember, "admin", []domain.ProjectMemberSourceRecord{{RoleAssignmentID: opsGrant, TeamID: opsTeam, TeamName: "ops"}}},
 			{direct, "admin", directSources},
-			{expiring, "admin", []domain.ProjectMemberSourceRecord{{GrantID: expiringGrant}}},
-			{viewer, "editor", []domain.ProjectMemberSourceRecord{{GrantID: viewerEditorGrant}}},
-			{reader, "viewer", []domain.ProjectMemberSourceRecord{{GrantID: readerGrant}}},
+			{expiring, "admin", []domain.ProjectMemberSourceRecord{{RoleAssignmentID: expiringGrant}}},
+			{viewer, "editor", []domain.ProjectMemberSourceRecord{{RoleAssignmentID: viewerEditorGrant}}},
+			{reader, "viewer", []domain.ProjectMemberSourceRecord{{RoleAssignmentID: readerGrant}}},
 		}
 		// atLeast is the people with at least minRelation, with every source of
 		// their role.

@@ -24,8 +24,6 @@ oneOf:
   - $ref: types/auth-token-revoked-event.yaml
   - $ref: types/authz-delegation-created-event.yaml
   - $ref: types/authz-delegation-revoked-event.yaml
-  - $ref: types/authz-granted-event.yaml
-  - $ref: types/authz-revoked-event.yaml
   - $ref: types/branding-created-event.yaml
   - $ref: types/claim-challenge_created-event.yaml
   - $ref: types/claim-completed-event.yaml
@@ -56,6 +54,8 @@ oneOf:
   - $ref: types/release-created-event.yaml
   - $ref: types/release-revoked-event.yaml
   - $ref: types/request-api-event.yaml
+  - $ref: types/role_assignment-created-event.yaml
+  - $ref: types/role_assignment-deleted-event.yaml
   - $ref: types/schema-created-event.yaml
   - $ref: types/session-deleted-event.yaml
   - $ref: types/session-established-event.yaml
@@ -94,8 +94,6 @@ discriminator:
     auth.token.revoked: types/auth-token-revoked-event.yaml
     authz.delegation.created: types/authz-delegation-created-event.yaml
     authz.delegation.revoked: types/authz-delegation-revoked-event.yaml
-    authz.granted: types/authz-granted-event.yaml
-    authz.revoked: types/authz-revoked-event.yaml
     branding.created: types/branding-created-event.yaml
     claim.challenge_created: types/claim-challenge_created-event.yaml
     claim.completed: types/claim-completed-event.yaml
@@ -126,6 +124,8 @@ discriminator:
     release.created: types/release-created-event.yaml
     release.revoked: types/release-revoked-event.yaml
     request.api: types/request-api-event.yaml
+    role_assignment.created: types/role_assignment-created-event.yaml
+    role_assignment.deleted: types/role_assignment-deleted-event.yaml
     schema.created: types/schema-created-event.yaml
     session.deleted: types/session-deleted-event.yaml
     session.established: types/session-established-event.yaml

@@ -14,7 +14,7 @@ post:
     its `scopes`: send it as `Authorization: Bearer <token>` to the API or the
     MCP endpoint, from a CI job or an agent with no person at the keyboard. It
     reaches the operations an access token issued for a person reaches. On
-    each call the person's grants at that moment decide, and an operation that
+    each call the person's roles at that moment decide, and an operation that
     names a scope the token was not created with is refused with
     `auth.scope_insufficient`, naming the scope.
 

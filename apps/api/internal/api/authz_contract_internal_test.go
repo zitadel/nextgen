@@ -117,7 +117,7 @@ var (
 	deploymentCodes  = gateCodes{domain.ErrDeploymentPermissionDenied().Code, domain.ErrDeploymentNotFound().Code, domain.ErrEnvironmentProjectNotFound().Code}
 	eventCodes       = gateCodes{domain.ErrEventPermissionDenied().Code, domain.ErrEventNotFound().Code, domain.ErrEventNotFound().Code}
 	flowDefCodes     = gateCodes{domain.ErrFlowDefinitionPermissionDenied().Code, domain.ErrFlowDefinitionNotFound().Code, domain.ErrFlowDefinitionInvalid("", nil).Code}
-	grantCodes       = gateCodes{domain.ErrGrantPermissionDenied().Code, domain.ErrGrantNotFound().Code, domain.ErrGrantNotFound().Code}
+	grantCodes       = gateCodes{domain.ErrRoleAssignmentPermissionDenied().Code, domain.ErrRoleAssignmentNotFound().Code, domain.ErrRoleAssignmentNotFound().Code}
 	delegationCodes  = gateCodes{domain.ErrDelegationPermissionDenied().Code, domain.ErrDelegationNotFound().Code, domain.ErrDelegationNotFound().Code}
 	applicationCodes = gateCodes{domain.ErrApplicationPermissionDenied().Code, domain.ErrApplicationNotFound().Code, domain.ErrApplicationNotFound().Code}
 	idpCodes         = gateCodes{domain.ErrIDPConnectionPermissionDenied().Code, domain.ErrIDPConnectionNotFound().Code, domain.ErrIDPConnectionNotFound().Code}
@@ -138,15 +138,15 @@ var (
 // contradicts. Each stays as the handler asks it until someone decides.
 const (
 	openWriteIsNotDelete = "the catalog says write never implies delete (system-permission-catalog.md:53), but this removal asks editor"
-	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog gives project invitations the grant scopes, and grant.read is in the viewer bundle: reading grants asks only viewer"
+	openInvitationRead   = "ADR 086 asks admin for every invitation operation, reads included; the catalog gives project invitations the grant scopes, and role_assignment.read is in the viewer bundle: reading grants asks only viewer"
 )
 
 // Why a relation is not the one its operation implies.
 const (
 	whyQuery                = "a query sent as POST: it reads"
-	whyGrantEscalation      = "a grant can carry any role up to admin, so an editor minting one could escalate itself (grant.go)"
-	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a grant asks (ADR 086)"
-	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin grant, carries admin, so an editor adding one could raise its own role"
+	whyGrantEscalation      = "a role assignment can carry any role up to admin, so an editor minting one could escalate itself (role_assignment.go)"
+	whyInvitationGrant      = "an invitation offers a project role, so it asks what creating a role assignment asks (ADR 086)"
+	whyMembershipEscalation = "a membership in the team that owns the project, or in a team with an admin role assignment, carries admin, so an editor adding one could raise its own role"
 	whyInvitationRead       = "ADR 086 asks admin for every invitation operation, reads included"
 	whyEvaluate             = "evaluates a policy against the request's input and changes nothing"
 	whyPreviewRemoval       = "ends a preview early and keeps its deployments in the history; the spec scopes it to deployment.write"
@@ -185,10 +185,10 @@ var gateRows = []gateRow{
 	{op: "GetFlowDefinition", cookie: true, relation: viewer, target: onResource, idField: "FlowDefinitionID", kind: domain.ResourceKindFlowDefinition, denied: flowDefCodes.denied, miss: flowDefCodes.readMiss},
 
 	// Grants.
-	{op: "CreateGrant", cookie: true, relation: admin, why: whyGrantEscalation, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
-	{op: "QueryGrants", cookie: true, relation: viewer, why: whyQuery, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
-	{op: "GetGrant", cookie: true, relation: viewer, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
-	{op: "DeleteGrant", cookie: true, relation: admin, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+	{op: "CreateRoleAssignment", cookie: true, relation: admin, why: whyGrantEscalation, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+	{op: "QueryRoleAssignments", cookie: true, relation: viewer, why: whyQuery, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+	{op: "GetRoleAssignment", cookie: true, relation: viewer, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
+	{op: "DeleteRoleAssignment", cookie: true, relation: admin, target: onProject, denied: grantCodes.denied, miss: grantCodes.readMiss},
 
 	// Delegations: read and revoked by the project's admins.
 	{op: "QueryDelegations", relation: admin, why: whyDelegationRead, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
@@ -497,25 +497,25 @@ func newGateFixture(t *testing.T, foothold bool, answers ...bool) *gateFixture {
 	}
 	variables := servicemocks.NewMockVariableService(ctrl)
 	f.handler = &Handler{
-		pool:                 db,
-		projectService:       servicemocks.NewMockProjectService(ctrl),
-		sessionService:       f.sessions,
-		userService:          f.users,
-		authAttemptService:   f.attempts,
-		releaseService:       servicemocks.NewMockReleaseService(ctrl),
-		variableService:      variables,
-		idpConnectionService: f.idps,
-		applicationService:   f.applications,
-		claimService:         servicemocks.NewMockClaimService(ctrl),
-		tokenService:         servicemocks.NewMockTokenService(ctrl),
-		keyService:           servicemocks.NewMockKeyService(ctrl),
-		schemaService:        service.NewSchemaService(db, nil, nil, domain.BuiltinSchemaBases{}),
-		teamService:          service.NewTeamService(db),
-		brandingService:      service.NewBrandingService(db),
-		eventService:         service.NewEventService(db, ""),
-		grantService:         service.NewGrantService(db, nil, ""),
-		policyService:        service.NewPolicyService(db, nil),
-		deploymentService:    service.NewDeploymentService(db, variables),
+		pool:                  db,
+		projectService:        servicemocks.NewMockProjectService(ctrl),
+		sessionService:        f.sessions,
+		userService:           f.users,
+		authAttemptService:    f.attempts,
+		releaseService:        servicemocks.NewMockReleaseService(ctrl),
+		variableService:       variables,
+		idpConnectionService:  f.idps,
+		applicationService:    f.applications,
+		claimService:          servicemocks.NewMockClaimService(ctrl),
+		tokenService:          servicemocks.NewMockTokenService(ctrl),
+		keyService:            servicemocks.NewMockKeyService(ctrl),
+		schemaService:         service.NewSchemaService(db, nil, nil, domain.BuiltinSchemaBases{}),
+		teamService:           service.NewTeamService(db),
+		brandingService:       service.NewBrandingService(db),
+		eventService:          service.NewEventService(db, ""),
+		roleAssignmentService: service.NewRoleAssignmentService(db, nil, ""),
+		policyService:         service.NewPolicyService(db, nil),
+		deploymentService:     service.NewDeploymentService(db, variables),
 	}
 	return f
 }

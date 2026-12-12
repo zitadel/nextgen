@@ -112,8 +112,8 @@ var payloadByEventType = map[string]string{
 
 	"preview.removed": "empty-event-payload.yaml",
 
-	"authz.granted": "authz-granted-payload.yaml",
-	"authz.revoked": "authz-granted-payload.yaml",
+	"role_assignment.created": "role-assignment-payload.yaml",
+	"role_assignment.deleted": "role-assignment-payload.yaml",
 
 	"invitation.created":   "invitation-created-payload.yaml",
 	"invitation.accepted":  "invitation-accepted-payload.yaml",
@@ -290,12 +290,12 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"preview.removed": {description: "A preview was removed before its expiry."},
 
-	"authz.granted": {description: "A role on a project was granted."},
-	"authz.revoked": {description: "A role on a project was revoked."},
+	"role_assignment.created": {description: "A role on a project was assigned to a user or a team."},
+	"role_assignment.deleted": {description: "A role assignment on a project was revoked."},
 
 	"invitation.created": {description: "An invitation was created, new or as the replacement of another."},
-	"invitation.accepted": {description: "An invitation was accepted. Grant events the acceptance writes " +
-		"carry this event's `request_id`; there are none when the user already holds an identical active grant."},
+	"invitation.accepted": {description: "An invitation was accepted. Role assignment events the acceptance writes " +
+		"carry this event's `request_id`; there are none when the user already holds an identical active role assignment."},
 	"invitation.rejected": {description: "An invitation was declined."},
 	"invitation.cancelled": {description: "A pending invitation was cancelled by an administrator, " +
 		"or an unaccepted one was deleted by its replacement."},
@@ -307,8 +307,8 @@ var webhookByEventType = map[string]webhookDoc{
 		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +
 		"payload says when it expires."},
 	"claim.completed": {description: "A claim of the project finished: the challenge completed and the owning " +
-		"team grant was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
-		"The grant itself is recorded as `authz.granted`."},
+		"team's role assignment was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
+		"The role assignment itself is recorded as `role_assignment.created`."},
 }
 
 func main() {

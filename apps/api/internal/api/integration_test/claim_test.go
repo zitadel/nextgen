@@ -252,7 +252,7 @@ func TestClaimHappyPath(t *testing.T) {
 	require.NoError(t, err)
 	var granted bool
 	for _, ev := range inChain.Items {
-		granted = granted || ev.EventType == domain.EventTypeAuthzGranted
+		granted = granted || ev.EventType == domain.EventTypeRoleAssignmentCreated
 	}
 	assert.True(t, granted, "the claim's grant is not in the claim's chain: %d events", len(inChain.Items))
 }

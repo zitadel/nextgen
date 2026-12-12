@@ -30,7 +30,7 @@ export type InvitationsRead =
  * The server's refusals of the list for anyone who is not an admin of the
  * project: `inv.permission_denied` for a role that is too weak, and
  * `inv.not_found` where the caller's access does not reach the project's
- * invitations at all (a narrower grant). A list names no invitation, so its
+ * invitations at all (a narrower permission). A list names no invitation, so its
  * `not_found` can mean nothing else.
  */
 const LIST_DENIED = new Set(["inv.permission_denied", "inv.not_found"]);
@@ -83,18 +83,18 @@ export async function readInvitations(
 export async function createProjectInvitation(
   projectId: string,
   invitation: {
-    relation: ProjectRelation;
+    role: ProjectRelation;
     /** Who the link is for, as a note to the administrators. */
     name?: string;
     /** The invitation this one replaces. */
     replaces?: string;
   },
 ): Promise<CreatedInvitation> {
-  const { relation, name, replaces } = invitation;
+  const { role, name, replaces } = invitation;
   const created = await api.createInvitation(
     {
       type: "project_member",
-      project_member: { relation },
+      project_member: { role },
       ...(name ? { metadata: { name } } : {}),
       ...(replaces ? { replaces_invitation_id: replaces } : {}),
     },
@@ -104,7 +104,7 @@ export async function createProjectInvitation(
     role: analyticsRole(created),
     invitation_journey_id: created.journey_id,
   });
-  return { relation, link: created.link };
+  return { role, link: created.link };
 }
 
 /**

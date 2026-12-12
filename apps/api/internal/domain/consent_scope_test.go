@@ -15,7 +15,7 @@ func TestScopeAccessOf(t *testing.T) {
 		"user.read":              domain.ScopeAccessRead,
 		"team_membership.read":   domain.ScopeAccessRead,
 		"user.write":             domain.ScopeAccessChange,
-		"grant.create":           domain.ScopeAccessChange,
+		"role_assignment.create": domain.ScopeAccessChange,
 		"user.set_password":      domain.ScopeAccessChange,
 		"user.delete":            domain.ScopeAccessDelete,
 		"offline_access":         domain.ScopeAccessOffline,

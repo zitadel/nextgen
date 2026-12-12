@@ -106,7 +106,7 @@ func TestCheckProjectAccess_PlatformOperator(t *testing.T) {
 			Relation:          "editor",
 		}}, asked)
 
-		ev := audit.FromContext(ctx, domain.EventTypeAuthzGranted, domain.EventCategoryAdmin)
+		ev := audit.FromContext(ctx, domain.EventTypeRoleAssignmentCreated, domain.EventCategoryAdmin)
 		assert.JSONEq(t, `{"authorization":{"path":"platform_operator","actor_home_project_id":"proj_platform"}}`, string(ev.Metadata))
 	})
 

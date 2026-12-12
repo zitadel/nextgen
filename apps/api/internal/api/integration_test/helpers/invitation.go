@@ -20,7 +20,7 @@ func (h *Harness) EnsureInvitationService(t testing.TB) *service.InvitationServi
 		h.invitationService.value = service.NewInvitationService(
 			db,
 			h.EnsureKeyService(t),
-			h.EnsureGrantService(t),
+			h.EnsureRoleAssignmentService(t),
 			service.StatementsUserRefResolver{Pool: db},
 			api.ProjectRoleCheck(platformID),
 			ConsoleOrigin+"/ui/console",

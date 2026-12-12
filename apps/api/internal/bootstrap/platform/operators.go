@@ -17,7 +17,7 @@ import (
 // that exists in the platform project and warns about listed ids that do not.
 // It revokes the operator assignments configuration granted earlier to users
 // no longer listed, and leaves assignments granted any other way alone. Each
-// change writes its authz.granted or authz.revoked event in the same
+// change writes its role_assignment.created or role_assignment.deleted event in the same
 // transaction.
 //
 // It runs at every seeding, possibly on several replicas at once: a grant
@@ -96,10 +96,10 @@ func grantOperator(ctx context.Context, pool service.StatementPool, platformProj
 		if err := tx.Statements().CreateAuthzAssignment(ctx, a); err != nil {
 			return err
 		}
-		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeAuthzGranted, a, domain.AuthzGrantedPayload{
+		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentCreated, a, domain.RoleAssignmentCreatedPayload{
 			PrincipalType: a.PrincipalType.String(),
 			PrincipalID:   a.PrincipalID,
-			Relation:      a.Relation,
+			Role:          a.Relation,
 		})
 	})
 	if _, ok := errors.AsType[*database.UniqueError](err); ok {
@@ -117,10 +117,10 @@ func revokeOperator(ctx context.Context, pool service.StatementPool, a *domain.A
 		if err != nil {
 			return err
 		}
-		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeAuthzRevoked, a, domain.AuthzRevokedPayload{
+		return emitOperatorEvent(ctx, tx.Statements(), domain.EventTypeRoleAssignmentDeleted, a, domain.RoleAssignmentDeletedPayload{
 			PrincipalType: a.PrincipalType.String(),
 			PrincipalID:   a.PrincipalID,
-			Relation:      a.Relation,
+			Role:          a.Relation,
 		})
 	})
 }

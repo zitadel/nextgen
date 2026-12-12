@@ -2,6 +2,7 @@ package events
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -15,10 +16,37 @@ var policyOfOperation = map[string]string{
 	domain.OperationClientAdmit: domain.PolicyClientAdmission,
 }
 
+// The role assignment events' names before grants were called role
+// assignments (ADR 099).
+var roleAssignmentOfGrantEvent = map[domain.EventType]domain.EventType{
+	"authz.granted": domain.EventTypeRoleAssignmentCreated,
+	"authz.revoked": domain.EventTypeRoleAssignmentDeleted,
+}
+
 // MarshalWire encodes a domain event as the documented OpenAPI Event JSON
 // shape (snake_case). OccurredAtWait is an insert-only hint and is omitted.
 func MarshalWire(e *domain.Event) ([]byte, error) {
 	payload := NormalizeJSON(e.Payload)
+	eventType := e.EventType
+	// A grant event the migration to role assignments did not reach (one a
+	// deployment still running the old code wrote after it) reads as the
+	// role assignment event it is, its relation as the role.
+	if renamed, ok := roleAssignmentOfGrantEvent[eventType]; ok {
+		eventType = renamed
+	}
+	switch {
+	case eventType == domain.EventTypeRoleAssignmentCreated || eventType == domain.EventTypeRoleAssignmentDeleted:
+		payload = renameKey(payload, "relation", "role")
+	case strings.HasPrefix(string(eventType), "invitation."):
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(payload, &fields) == nil && fields["project_member"] != nil {
+			member := renameKey(fields["project_member"], "relation", "role")
+			if string(member) != string(fields["project_member"]) {
+				fields["project_member"] = member
+				payload, _ = json.Marshal(fields)
+			}
+		}
+	}
 	// A policy event stored before the payload key became `policy` has
 	// `operation`, and events are never rewritten (ADR 048).
 	if e.EventType == domain.EventTypePolicyCreated || e.EventType == domain.EventTypePolicyUpdated {
@@ -37,7 +65,7 @@ func MarshalWire(e *domain.Event) ([]byte, error) {
 	m := map[string]any{
 		"id":          e.ID,
 		"project_id":  e.ProjectID,
-		"event_type":  string(e.EventType),
+		"event_type":  string(eventType),
 		"category":    string(e.Category),
 		"occurred_at": e.OccurredAt.UTC().Format(time.RFC3339Nano),
 		"created_at":  e.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -94,4 +122,20 @@ func MarshalWire(e *domain.Event) ([]byte, error) {
 		m["metadata"] = json.RawMessage(meta)
 	}
 	return json.Marshal(m)
+}
+
+// renameKey is object with its key from renamed to to, unless it already has
+// to or is not an object holding from.
+func renameKey(object json.RawMessage, from, to string) json.RawMessage {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(object, &fields) != nil || fields[from] == nil || fields[to] != nil {
+		return object
+	}
+	fields[to] = fields[from]
+	delete(fields, from)
+	renamed, err := json.Marshal(fields)
+	if err != nil {
+		return object
+	}
+	return renamed
 }

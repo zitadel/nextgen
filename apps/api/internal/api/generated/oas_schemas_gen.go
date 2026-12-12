@@ -13826,1026 +13826,6 @@ func (s *AuthzDelegationRevokedPayloadReason) UnmarshalText(data []byte) error {
 	}
 }
 
-// Merged schema.
-// Ref: #
-type AuthzGrantedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category AuthzGrantedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilAuthzGrantedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptAuthzGrantedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                          `json:"delegation_id"`
-	Grantor        OptString                          `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString        `json:"correlation_id"`
-	Metadata      OptEventMetadata    `json:"metadata"`
-	Payload       AuthzGrantedPayload `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *AuthzGrantedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *AuthzGrantedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *AuthzGrantedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *AuthzGrantedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *AuthzGrantedEvent) GetCategory() AuthzGrantedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *AuthzGrantedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *AuthzGrantedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *AuthzGrantedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *AuthzGrantedEvent) GetActorType() OptNilAuthzGrantedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *AuthzGrantedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *AuthzGrantedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *AuthzGrantedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *AuthzGrantedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *AuthzGrantedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *AuthzGrantedEvent) GetDelegationType() OptAuthzGrantedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *AuthzGrantedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *AuthzGrantedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *AuthzGrantedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *AuthzGrantedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *AuthzGrantedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthzGrantedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *AuthzGrantedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *AuthzGrantedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *AuthzGrantedEvent) GetPayload() AuthzGrantedPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *AuthzGrantedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *AuthzGrantedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *AuthzGrantedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *AuthzGrantedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *AuthzGrantedEvent) SetCategory(val AuthzGrantedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *AuthzGrantedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *AuthzGrantedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *AuthzGrantedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *AuthzGrantedEvent) SetActorType(val OptNilAuthzGrantedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *AuthzGrantedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *AuthzGrantedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *AuthzGrantedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *AuthzGrantedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *AuthzGrantedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *AuthzGrantedEvent) SetDelegationType(val OptAuthzGrantedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *AuthzGrantedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *AuthzGrantedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *AuthzGrantedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *AuthzGrantedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *AuthzGrantedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthzGrantedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *AuthzGrantedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *AuthzGrantedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *AuthzGrantedEvent) SetPayload(val AuthzGrantedPayload) {
-	s.Payload = val
-}
-
-type AuthzGrantedEventActorType string
-
-const (
-	AuthzGrantedEventActorTypeHuman   AuthzGrantedEventActorType = "human"
-	AuthzGrantedEventActorTypeService AuthzGrantedEventActorType = "service"
-	AuthzGrantedEventActorTypeSystem  AuthzGrantedEventActorType = "system"
-	AuthzGrantedEventActorTypeAgent   AuthzGrantedEventActorType = "agent"
-)
-
-// AllValues returns all AuthzGrantedEventActorType values.
-func (AuthzGrantedEventActorType) AllValues() []AuthzGrantedEventActorType {
-	return []AuthzGrantedEventActorType{
-		AuthzGrantedEventActorTypeHuman,
-		AuthzGrantedEventActorTypeService,
-		AuthzGrantedEventActorTypeSystem,
-		AuthzGrantedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventActorTypeHuman:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeService:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeSystem:
-		return []byte(s), nil
-	case AuthzGrantedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventActorType) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventActorType(data) {
-	case AuthzGrantedEventActorTypeHuman:
-		*s = AuthzGrantedEventActorTypeHuman
-		return nil
-	case AuthzGrantedEventActorTypeService:
-		*s = AuthzGrantedEventActorTypeService
-		return nil
-	case AuthzGrantedEventActorTypeSystem:
-		*s = AuthzGrantedEventActorTypeSystem
-		return nil
-	case AuthzGrantedEventActorTypeAgent:
-		*s = AuthzGrantedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type AuthzGrantedEventCategory string
-
-const (
-	AuthzGrantedEventCategoryRequest AuthzGrantedEventCategory = "request"
-	AuthzGrantedEventCategoryAuth    AuthzGrantedEventCategory = "auth"
-	AuthzGrantedEventCategorySession AuthzGrantedEventCategory = "session"
-	AuthzGrantedEventCategoryAdmin   AuthzGrantedEventCategory = "admin"
-	AuthzGrantedEventCategoryEntity  AuthzGrantedEventCategory = "entity"
-	AuthzGrantedEventCategorySignal  AuthzGrantedEventCategory = "signal"
-	AuthzGrantedEventCategoryPolicy  AuthzGrantedEventCategory = "policy"
-	AuthzGrantedEventCategoryAuthz   AuthzGrantedEventCategory = "authz"
-)
-
-// AllValues returns all AuthzGrantedEventCategory values.
-func (AuthzGrantedEventCategory) AllValues() []AuthzGrantedEventCategory {
-	return []AuthzGrantedEventCategory{
-		AuthzGrantedEventCategoryRequest,
-		AuthzGrantedEventCategoryAuth,
-		AuthzGrantedEventCategorySession,
-		AuthzGrantedEventCategoryAdmin,
-		AuthzGrantedEventCategoryEntity,
-		AuthzGrantedEventCategorySignal,
-		AuthzGrantedEventCategoryPolicy,
-		AuthzGrantedEventCategoryAuthz,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventCategoryRequest:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryAuth:
-		return []byte(s), nil
-	case AuthzGrantedEventCategorySession:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryAdmin:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryEntity:
-		return []byte(s), nil
-	case AuthzGrantedEventCategorySignal:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryPolicy:
-		return []byte(s), nil
-	case AuthzGrantedEventCategoryAuthz:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventCategory) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventCategory(data) {
-	case AuthzGrantedEventCategoryRequest:
-		*s = AuthzGrantedEventCategoryRequest
-		return nil
-	case AuthzGrantedEventCategoryAuth:
-		*s = AuthzGrantedEventCategoryAuth
-		return nil
-	case AuthzGrantedEventCategorySession:
-		*s = AuthzGrantedEventCategorySession
-		return nil
-	case AuthzGrantedEventCategoryAdmin:
-		*s = AuthzGrantedEventCategoryAdmin
-		return nil
-	case AuthzGrantedEventCategoryEntity:
-		*s = AuthzGrantedEventCategoryEntity
-		return nil
-	case AuthzGrantedEventCategorySignal:
-		*s = AuthzGrantedEventCategorySignal
-		return nil
-	case AuthzGrantedEventCategoryPolicy:
-		*s = AuthzGrantedEventCategoryPolicy
-		return nil
-	case AuthzGrantedEventCategoryAuthz:
-		*s = AuthzGrantedEventCategoryAuthz
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type AuthzGrantedEventDelegationType string
-
-const (
-	AuthzGrantedEventDelegationTypeDirect    AuthzGrantedEventDelegationType = "direct"
-	AuthzGrantedEventDelegationTypeDelegated AuthzGrantedEventDelegationType = "delegated"
-	AuthzGrantedEventDelegationTypePatShared AuthzGrantedEventDelegationType = "pat_shared"
-	AuthzGrantedEventDelegationTypeExchanged AuthzGrantedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all AuthzGrantedEventDelegationType values.
-func (AuthzGrantedEventDelegationType) AllValues() []AuthzGrantedEventDelegationType {
-	return []AuthzGrantedEventDelegationType{
-		AuthzGrantedEventDelegationTypeDirect,
-		AuthzGrantedEventDelegationTypeDelegated,
-		AuthzGrantedEventDelegationTypePatShared,
-		AuthzGrantedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzGrantedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzGrantedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case AuthzGrantedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzGrantedEventDelegationType) UnmarshalText(data []byte) error {
-	switch AuthzGrantedEventDelegationType(data) {
-	case AuthzGrantedEventDelegationTypeDirect:
-		*s = AuthzGrantedEventDelegationTypeDirect
-		return nil
-	case AuthzGrantedEventDelegationTypeDelegated:
-		*s = AuthzGrantedEventDelegationTypeDelegated
-		return nil
-	case AuthzGrantedEventDelegationTypePatShared:
-		*s = AuthzGrantedEventDelegationTypePatShared
-		return nil
-	case AuthzGrantedEventDelegationTypeExchanged:
-		*s = AuthzGrantedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Payload for `authz.granted` events.
-// Ref: #
-type AuthzGrantedPayload struct {
-	PrincipalType OptString `json:"principal_type"`
-	PrincipalID   OptString `json:"principal_id"`
-	Relation      OptString `json:"relation"`
-}
-
-// GetPrincipalType returns the value of PrincipalType.
-func (s *AuthzGrantedPayload) GetPrincipalType() OptString {
-	return s.PrincipalType
-}
-
-// GetPrincipalID returns the value of PrincipalID.
-func (s *AuthzGrantedPayload) GetPrincipalID() OptString {
-	return s.PrincipalID
-}
-
-// GetRelation returns the value of Relation.
-func (s *AuthzGrantedPayload) GetRelation() OptString {
-	return s.Relation
-}
-
-// SetPrincipalType sets the value of PrincipalType.
-func (s *AuthzGrantedPayload) SetPrincipalType(val OptString) {
-	s.PrincipalType = val
-}
-
-// SetPrincipalID sets the value of PrincipalID.
-func (s *AuthzGrantedPayload) SetPrincipalID(val OptString) {
-	s.PrincipalID = val
-}
-
-// SetRelation sets the value of Relation.
-func (s *AuthzGrantedPayload) SetRelation(val OptString) {
-	s.Relation = val
-}
-
-// Merged schema.
-// Ref: #
-type AuthzRevokedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category AuthzRevokedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilAuthzRevokedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptAuthzRevokedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                          `json:"delegation_id"`
-	Grantor        OptString                          `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString        `json:"correlation_id"`
-	Metadata      OptEventMetadata    `json:"metadata"`
-	Payload       AuthzGrantedPayload `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *AuthzRevokedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *AuthzRevokedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *AuthzRevokedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *AuthzRevokedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *AuthzRevokedEvent) GetCategory() AuthzRevokedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *AuthzRevokedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *AuthzRevokedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *AuthzRevokedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *AuthzRevokedEvent) GetActorType() OptNilAuthzRevokedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *AuthzRevokedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *AuthzRevokedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *AuthzRevokedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *AuthzRevokedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *AuthzRevokedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *AuthzRevokedEvent) GetDelegationType() OptAuthzRevokedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *AuthzRevokedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *AuthzRevokedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *AuthzRevokedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *AuthzRevokedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *AuthzRevokedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *AuthzRevokedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *AuthzRevokedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *AuthzRevokedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *AuthzRevokedEvent) GetPayload() AuthzGrantedPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *AuthzRevokedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *AuthzRevokedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *AuthzRevokedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *AuthzRevokedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *AuthzRevokedEvent) SetCategory(val AuthzRevokedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *AuthzRevokedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *AuthzRevokedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *AuthzRevokedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *AuthzRevokedEvent) SetActorType(val OptNilAuthzRevokedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *AuthzRevokedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *AuthzRevokedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *AuthzRevokedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *AuthzRevokedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *AuthzRevokedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *AuthzRevokedEvent) SetDelegationType(val OptAuthzRevokedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *AuthzRevokedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *AuthzRevokedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *AuthzRevokedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *AuthzRevokedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *AuthzRevokedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *AuthzRevokedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *AuthzRevokedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *AuthzRevokedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *AuthzRevokedEvent) SetPayload(val AuthzGrantedPayload) {
-	s.Payload = val
-}
-
-type AuthzRevokedEventActorType string
-
-const (
-	AuthzRevokedEventActorTypeHuman   AuthzRevokedEventActorType = "human"
-	AuthzRevokedEventActorTypeService AuthzRevokedEventActorType = "service"
-	AuthzRevokedEventActorTypeSystem  AuthzRevokedEventActorType = "system"
-	AuthzRevokedEventActorTypeAgent   AuthzRevokedEventActorType = "agent"
-)
-
-// AllValues returns all AuthzRevokedEventActorType values.
-func (AuthzRevokedEventActorType) AllValues() []AuthzRevokedEventActorType {
-	return []AuthzRevokedEventActorType{
-		AuthzRevokedEventActorTypeHuman,
-		AuthzRevokedEventActorTypeService,
-		AuthzRevokedEventActorTypeSystem,
-		AuthzRevokedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventActorTypeHuman:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeService:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeSystem:
-		return []byte(s), nil
-	case AuthzRevokedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventActorType) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventActorType(data) {
-	case AuthzRevokedEventActorTypeHuman:
-		*s = AuthzRevokedEventActorTypeHuman
-		return nil
-	case AuthzRevokedEventActorTypeService:
-		*s = AuthzRevokedEventActorTypeService
-		return nil
-	case AuthzRevokedEventActorTypeSystem:
-		*s = AuthzRevokedEventActorTypeSystem
-		return nil
-	case AuthzRevokedEventActorTypeAgent:
-		*s = AuthzRevokedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type AuthzRevokedEventCategory string
-
-const (
-	AuthzRevokedEventCategoryRequest AuthzRevokedEventCategory = "request"
-	AuthzRevokedEventCategoryAuth    AuthzRevokedEventCategory = "auth"
-	AuthzRevokedEventCategorySession AuthzRevokedEventCategory = "session"
-	AuthzRevokedEventCategoryAdmin   AuthzRevokedEventCategory = "admin"
-	AuthzRevokedEventCategoryEntity  AuthzRevokedEventCategory = "entity"
-	AuthzRevokedEventCategorySignal  AuthzRevokedEventCategory = "signal"
-	AuthzRevokedEventCategoryPolicy  AuthzRevokedEventCategory = "policy"
-	AuthzRevokedEventCategoryAuthz   AuthzRevokedEventCategory = "authz"
-)
-
-// AllValues returns all AuthzRevokedEventCategory values.
-func (AuthzRevokedEventCategory) AllValues() []AuthzRevokedEventCategory {
-	return []AuthzRevokedEventCategory{
-		AuthzRevokedEventCategoryRequest,
-		AuthzRevokedEventCategoryAuth,
-		AuthzRevokedEventCategorySession,
-		AuthzRevokedEventCategoryAdmin,
-		AuthzRevokedEventCategoryEntity,
-		AuthzRevokedEventCategorySignal,
-		AuthzRevokedEventCategoryPolicy,
-		AuthzRevokedEventCategoryAuthz,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventCategoryRequest:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryAuth:
-		return []byte(s), nil
-	case AuthzRevokedEventCategorySession:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryAdmin:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryEntity:
-		return []byte(s), nil
-	case AuthzRevokedEventCategorySignal:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryPolicy:
-		return []byte(s), nil
-	case AuthzRevokedEventCategoryAuthz:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventCategory) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventCategory(data) {
-	case AuthzRevokedEventCategoryRequest:
-		*s = AuthzRevokedEventCategoryRequest
-		return nil
-	case AuthzRevokedEventCategoryAuth:
-		*s = AuthzRevokedEventCategoryAuth
-		return nil
-	case AuthzRevokedEventCategorySession:
-		*s = AuthzRevokedEventCategorySession
-		return nil
-	case AuthzRevokedEventCategoryAdmin:
-		*s = AuthzRevokedEventCategoryAdmin
-		return nil
-	case AuthzRevokedEventCategoryEntity:
-		*s = AuthzRevokedEventCategoryEntity
-		return nil
-	case AuthzRevokedEventCategorySignal:
-		*s = AuthzRevokedEventCategorySignal
-		return nil
-	case AuthzRevokedEventCategoryPolicy:
-		*s = AuthzRevokedEventCategoryPolicy
-		return nil
-	case AuthzRevokedEventCategoryAuthz:
-		*s = AuthzRevokedEventCategoryAuthz
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type AuthzRevokedEventDelegationType string
-
-const (
-	AuthzRevokedEventDelegationTypeDirect    AuthzRevokedEventDelegationType = "direct"
-	AuthzRevokedEventDelegationTypeDelegated AuthzRevokedEventDelegationType = "delegated"
-	AuthzRevokedEventDelegationTypePatShared AuthzRevokedEventDelegationType = "pat_shared"
-	AuthzRevokedEventDelegationTypeExchanged AuthzRevokedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all AuthzRevokedEventDelegationType values.
-func (AuthzRevokedEventDelegationType) AllValues() []AuthzRevokedEventDelegationType {
-	return []AuthzRevokedEventDelegationType{
-		AuthzRevokedEventDelegationTypeDirect,
-		AuthzRevokedEventDelegationTypeDelegated,
-		AuthzRevokedEventDelegationTypePatShared,
-		AuthzRevokedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AuthzRevokedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case AuthzRevokedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case AuthzRevokedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AuthzRevokedEventDelegationType) UnmarshalText(data []byte) error {
-	switch AuthzRevokedEventDelegationType(data) {
-	case AuthzRevokedEventDelegationTypeDirect:
-		*s = AuthzRevokedEventDelegationTypeDirect
-		return nil
-	case AuthzRevokedEventDelegationTypeDelegated:
-		*s = AuthzRevokedEventDelegationTypeDelegated
-		return nil
-	case AuthzRevokedEventDelegationTypePatShared:
-		*s = AuthzRevokedEventDelegationTypePatShared
-		return nil
-	case AuthzRevokedEventDelegationTypeExchanged:
-		*s = AuthzRevokedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // BadRequestResponse represents sum type.
 type BadRequestResponse struct {
 	// Type selects the active sum variant, switch on this field.
@@ -14891,7 +13871,6 @@ func (*BadRequestResponse) getAuthAttemptRes()             {}
 func (*BadRequestResponse) getBrandingRes()                {}
 func (*BadRequestResponse) getDelegationRes()              {}
 func (*BadRequestResponse) getDeploymentRes()              {}
-func (*BadRequestResponse) getGrantRes()                   {}
 func (*BadRequestResponse) getIdpRes()                     {}
 func (*BadRequestResponse) getIdpRevisionRes()             {}
 func (*BadRequestResponse) getInvitationRes()              {}
@@ -14909,6 +13888,7 @@ func (*BadRequestResponse) getProjectClaimWindowRes()      {}
 func (*BadRequestResponse) getProjectRes()                 {}
 func (*BadRequestResponse) getReadyRes()                   {}
 func (*BadRequestResponse) getReleaseRes()                 {}
+func (*BadRequestResponse) getRoleAssignmentRes()          {}
 func (*BadRequestResponse) getSchemaRes()                  {}
 func (*BadRequestResponse) getSessionRes()                 {}
 func (*BadRequestResponse) getTeamRes()                    {}
@@ -23819,453 +22799,6 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 	}
 }
 
-// CreateGrantAccepted is response for CreateGrant operation.
-type CreateGrantAccepted struct{}
-
-func (*CreateGrantAccepted) createGrantRes() {}
-
-// CreateGrantBadRequest represents sum type.
-type CreateGrantBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type         CreateGrantBadRequestType
-	EvtInvalid   EvtInvalid
-	GrantInvalid GrantInvalid
-	ReqInvalid   ReqInvalid
-}
-
-// CreateGrantBadRequestType is oneOf type of CreateGrantBadRequest.
-type CreateGrantBadRequestType string
-
-// Possible values for CreateGrantBadRequestType.
-const (
-	EvtInvalidCreateGrantBadRequest   CreateGrantBadRequestType = "evt.invalid"
-	GrantInvalidCreateGrantBadRequest CreateGrantBadRequestType = "grant.invalid"
-	ReqInvalidCreateGrantBadRequest   CreateGrantBadRequestType = "req.invalid"
-)
-
-// IsEvtInvalid reports whether CreateGrantBadRequest is EvtInvalid.
-func (s CreateGrantBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidCreateGrantBadRequest }
-
-// IsGrantInvalid reports whether CreateGrantBadRequest is GrantInvalid.
-func (s CreateGrantBadRequest) IsGrantInvalid() bool {
-	return s.Type == GrantInvalidCreateGrantBadRequest
-}
-
-// IsReqInvalid reports whether CreateGrantBadRequest is ReqInvalid.
-func (s CreateGrantBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidCreateGrantBadRequest }
-
-// SetEvtInvalid sets CreateGrantBadRequest to EvtInvalid.
-func (s *CreateGrantBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidCreateGrantBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if CreateGrantBadRequest is EvtInvalid.
-func (s CreateGrantBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidCreateGrantBadRequest returns new CreateGrantBadRequest from EvtInvalid.
-func NewEvtInvalidCreateGrantBadRequest(v EvtInvalid) CreateGrantBadRequest {
-	var s CreateGrantBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetGrantInvalid sets CreateGrantBadRequest to GrantInvalid.
-func (s *CreateGrantBadRequest) SetGrantInvalid(v GrantInvalid) {
-	s.Type = GrantInvalidCreateGrantBadRequest
-	s.GrantInvalid = v
-}
-
-// GetGrantInvalid returns GrantInvalid and true boolean if CreateGrantBadRequest is GrantInvalid.
-func (s CreateGrantBadRequest) GetGrantInvalid() (v GrantInvalid, ok bool) {
-	if !s.IsGrantInvalid() {
-		return v, false
-	}
-	return s.GrantInvalid, true
-}
-
-// NewGrantInvalidCreateGrantBadRequest returns new CreateGrantBadRequest from GrantInvalid.
-func NewGrantInvalidCreateGrantBadRequest(v GrantInvalid) CreateGrantBadRequest {
-	var s CreateGrantBadRequest
-	s.SetGrantInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets CreateGrantBadRequest to ReqInvalid.
-func (s *CreateGrantBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidCreateGrantBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if CreateGrantBadRequest is ReqInvalid.
-func (s CreateGrantBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidCreateGrantBadRequest returns new CreateGrantBadRequest from ReqInvalid.
-func NewReqInvalidCreateGrantBadRequest(v ReqInvalid) CreateGrantBadRequest {
-	var s CreateGrantBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*CreateGrantBadRequest) createGrantRes() {}
-
-// CreateGrantConflict represents sum type.
-type CreateGrantConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               CreateGrantConflictType
-	GrantAlreadyExists GrantAlreadyExists
-}
-
-// CreateGrantConflictType is oneOf type of CreateGrantConflict.
-type CreateGrantConflictType string
-
-// Possible values for CreateGrantConflictType.
-const (
-	GrantAlreadyExistsCreateGrantConflict CreateGrantConflictType = "grant.already_exists"
-)
-
-// IsGrantAlreadyExists reports whether CreateGrantConflict is GrantAlreadyExists.
-func (s CreateGrantConflict) IsGrantAlreadyExists() bool {
-	return s.Type == GrantAlreadyExistsCreateGrantConflict
-}
-
-// SetGrantAlreadyExists sets CreateGrantConflict to GrantAlreadyExists.
-func (s *CreateGrantConflict) SetGrantAlreadyExists(v GrantAlreadyExists) {
-	s.Type = GrantAlreadyExistsCreateGrantConflict
-	s.GrantAlreadyExists = v
-}
-
-// GetGrantAlreadyExists returns GrantAlreadyExists and true boolean if CreateGrantConflict is GrantAlreadyExists.
-func (s CreateGrantConflict) GetGrantAlreadyExists() (v GrantAlreadyExists, ok bool) {
-	if !s.IsGrantAlreadyExists() {
-		return v, false
-	}
-	return s.GrantAlreadyExists, true
-}
-
-// NewGrantAlreadyExistsCreateGrantConflict returns new CreateGrantConflict from GrantAlreadyExists.
-func NewGrantAlreadyExistsCreateGrantConflict(v GrantAlreadyExists) CreateGrantConflict {
-	var s CreateGrantConflict
-	s.SetGrantAlreadyExists(v)
-	return s
-}
-
-func (*CreateGrantConflict) createGrantRes() {}
-
-// CreateGrantForbidden represents sum type.
-type CreateGrantForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  CreateGrantForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	GrantPermissionDenied GrantPermissionDenied
-	GrantProjectUnclaimed GrantProjectUnclaimed
-}
-
-// CreateGrantForbiddenType is oneOf type of CreateGrantForbidden.
-type CreateGrantForbiddenType string
-
-// Possible values for CreateGrantForbiddenType.
-const (
-	AuthCsrfInvalidCreateGrantForbidden       CreateGrantForbiddenType = "auth.csrf_invalid"
-	AuthScopeInsufficientCreateGrantForbidden CreateGrantForbiddenType = "auth.scope_insufficient"
-	GrantPermissionDeniedCreateGrantForbidden CreateGrantForbiddenType = "grant.permission_denied"
-	GrantProjectUnclaimedCreateGrantForbidden CreateGrantForbiddenType = "grant.project_unclaimed"
-)
-
-// IsAuthCsrfInvalid reports whether CreateGrantForbidden is AuthCsrfInvalid.
-func (s CreateGrantForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidCreateGrantForbidden
-}
-
-// IsAuthScopeInsufficient reports whether CreateGrantForbidden is AuthScopeInsufficient.
-func (s CreateGrantForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateGrantForbidden
-}
-
-// IsGrantPermissionDenied reports whether CreateGrantForbidden is GrantPermissionDenied.
-func (s CreateGrantForbidden) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedCreateGrantForbidden
-}
-
-// IsGrantProjectUnclaimed reports whether CreateGrantForbidden is GrantProjectUnclaimed.
-func (s CreateGrantForbidden) IsGrantProjectUnclaimed() bool {
-	return s.Type == GrantProjectUnclaimedCreateGrantForbidden
-}
-
-// SetAuthCsrfInvalid sets CreateGrantForbidden to AuthCsrfInvalid.
-func (s *CreateGrantForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidCreateGrantForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateGrantForbidden is AuthCsrfInvalid.
-func (s CreateGrantForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidCreateGrantForbidden returns new CreateGrantForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidCreateGrantForbidden(v AuthCsrfInvalid) CreateGrantForbidden {
-	var s CreateGrantForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateGrantForbidden to AuthScopeInsufficient.
-func (s *CreateGrantForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateGrantForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateGrantForbidden is AuthScopeInsufficient.
-func (s CreateGrantForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateGrantForbidden returns new CreateGrantForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateGrantForbidden(v AuthScopeInsufficient) CreateGrantForbidden {
-	var s CreateGrantForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets CreateGrantForbidden to GrantPermissionDenied.
-func (s *CreateGrantForbidden) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedCreateGrantForbidden
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if CreateGrantForbidden is GrantPermissionDenied.
-func (s CreateGrantForbidden) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedCreateGrantForbidden returns new CreateGrantForbidden from GrantPermissionDenied.
-func NewGrantPermissionDeniedCreateGrantForbidden(v GrantPermissionDenied) CreateGrantForbidden {
-	var s CreateGrantForbidden
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetGrantProjectUnclaimed sets CreateGrantForbidden to GrantProjectUnclaimed.
-func (s *CreateGrantForbidden) SetGrantProjectUnclaimed(v GrantProjectUnclaimed) {
-	s.Type = GrantProjectUnclaimedCreateGrantForbidden
-	s.GrantProjectUnclaimed = v
-}
-
-// GetGrantProjectUnclaimed returns GrantProjectUnclaimed and true boolean if CreateGrantForbidden is GrantProjectUnclaimed.
-func (s CreateGrantForbidden) GetGrantProjectUnclaimed() (v GrantProjectUnclaimed, ok bool) {
-	if !s.IsGrantProjectUnclaimed() {
-		return v, false
-	}
-	return s.GrantProjectUnclaimed, true
-}
-
-// NewGrantProjectUnclaimedCreateGrantForbidden returns new CreateGrantForbidden from GrantProjectUnclaimed.
-func NewGrantProjectUnclaimedCreateGrantForbidden(v GrantProjectUnclaimed) CreateGrantForbidden {
-	var s CreateGrantForbidden
-	s.SetGrantProjectUnclaimed(v)
-	return s
-}
-
-func (*CreateGrantForbidden) createGrantRes() {}
-
-// CreateGrantNotFound represents sum type.
-type CreateGrantNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                   CreateGrantNotFoundType
-	GrantNotFound          GrantNotFound
-	GrantPrincipalNotFound GrantPrincipalNotFound
-}
-
-// CreateGrantNotFoundType is oneOf type of CreateGrantNotFound.
-type CreateGrantNotFoundType string
-
-// Possible values for CreateGrantNotFoundType.
-const (
-	GrantNotFoundCreateGrantNotFound          CreateGrantNotFoundType = "grant.not_found"
-	GrantPrincipalNotFoundCreateGrantNotFound CreateGrantNotFoundType = "grant.principal_not_found"
-)
-
-// IsGrantNotFound reports whether CreateGrantNotFound is GrantNotFound.
-func (s CreateGrantNotFound) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundCreateGrantNotFound
-}
-
-// IsGrantPrincipalNotFound reports whether CreateGrantNotFound is GrantPrincipalNotFound.
-func (s CreateGrantNotFound) IsGrantPrincipalNotFound() bool {
-	return s.Type == GrantPrincipalNotFoundCreateGrantNotFound
-}
-
-// SetGrantNotFound sets CreateGrantNotFound to GrantNotFound.
-func (s *CreateGrantNotFound) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundCreateGrantNotFound
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if CreateGrantNotFound is GrantNotFound.
-func (s CreateGrantNotFound) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundCreateGrantNotFound returns new CreateGrantNotFound from GrantNotFound.
-func NewGrantNotFoundCreateGrantNotFound(v GrantNotFound) CreateGrantNotFound {
-	var s CreateGrantNotFound
-	s.SetGrantNotFound(v)
-	return s
-}
-
-// SetGrantPrincipalNotFound sets CreateGrantNotFound to GrantPrincipalNotFound.
-func (s *CreateGrantNotFound) SetGrantPrincipalNotFound(v GrantPrincipalNotFound) {
-	s.Type = GrantPrincipalNotFoundCreateGrantNotFound
-	s.GrantPrincipalNotFound = v
-}
-
-// GetGrantPrincipalNotFound returns GrantPrincipalNotFound and true boolean if CreateGrantNotFound is GrantPrincipalNotFound.
-func (s CreateGrantNotFound) GetGrantPrincipalNotFound() (v GrantPrincipalNotFound, ok bool) {
-	if !s.IsGrantPrincipalNotFound() {
-		return v, false
-	}
-	return s.GrantPrincipalNotFound, true
-}
-
-// NewGrantPrincipalNotFoundCreateGrantNotFound returns new CreateGrantNotFound from GrantPrincipalNotFound.
-func NewGrantPrincipalNotFoundCreateGrantNotFound(v GrantPrincipalNotFound) CreateGrantNotFound {
-	var s CreateGrantNotFound
-	s.SetGrantPrincipalNotFound(v)
-	return s
-}
-
-func (*CreateGrantNotFound) createGrantRes() {}
-
-// Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
-// are `relation` and optional `expires_at`. Sending both locators or neither is `grant.invalid`.
-// Ref: #
-type CreateGrantRequest struct {
-	// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
-	Relation CreateGrantRequestRelation `json:"relation"`
-	// Optional expiry. Must be in the future when set. Expiry stops authorization but does not free the
-	// binding: delete the grant before creating the same principal and relation again.
-	ExpiresAt OptDateTime `json:"expires_at"`
-	// The user to give the role. Send exactly one of `user_id` or `identifier`. The user must exist in the
-	// platform project when a platform project is configured. Mutually exclusive with `team`.
-	User OptUserLocator `json:"user"`
-	// The team to give the role. Send exactly one of `team_id` or `name`. The team must exist in the
-	// platform project when a platform project is configured. Mutually exclusive with `user`.
-	Team OptTeamLocator `json:"team"`
-}
-
-// GetRelation returns the value of Relation.
-func (s *CreateGrantRequest) GetRelation() CreateGrantRequestRelation {
-	return s.Relation
-}
-
-// GetExpiresAt returns the value of ExpiresAt.
-func (s *CreateGrantRequest) GetExpiresAt() OptDateTime {
-	return s.ExpiresAt
-}
-
-// GetUser returns the value of User.
-func (s *CreateGrantRequest) GetUser() OptUserLocator {
-	return s.User
-}
-
-// GetTeam returns the value of Team.
-func (s *CreateGrantRequest) GetTeam() OptTeamLocator {
-	return s.Team
-}
-
-// SetRelation sets the value of Relation.
-func (s *CreateGrantRequest) SetRelation(val CreateGrantRequestRelation) {
-	s.Relation = val
-}
-
-// SetExpiresAt sets the value of ExpiresAt.
-func (s *CreateGrantRequest) SetExpiresAt(val OptDateTime) {
-	s.ExpiresAt = val
-}
-
-// SetUser sets the value of User.
-func (s *CreateGrantRequest) SetUser(val OptUserLocator) {
-	s.User = val
-}
-
-// SetTeam sets the value of Team.
-func (s *CreateGrantRequest) SetTeam(val OptTeamLocator) {
-	s.Team = val
-}
-
-// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
-type CreateGrantRequestRelation string
-
-const (
-	CreateGrantRequestRelationViewer CreateGrantRequestRelation = "viewer"
-	CreateGrantRequestRelationEditor CreateGrantRequestRelation = "editor"
-	CreateGrantRequestRelationAdmin  CreateGrantRequestRelation = "admin"
-)
-
-// AllValues returns all CreateGrantRequestRelation values.
-func (CreateGrantRequestRelation) AllValues() []CreateGrantRequestRelation {
-	return []CreateGrantRequestRelation{
-		CreateGrantRequestRelationViewer,
-		CreateGrantRequestRelationEditor,
-		CreateGrantRequestRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s CreateGrantRequestRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case CreateGrantRequestRelationViewer:
-		return []byte(s), nil
-	case CreateGrantRequestRelationEditor:
-		return []byte(s), nil
-	case CreateGrantRequestRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *CreateGrantRequestRelation) UnmarshalText(data []byte) error {
-	switch CreateGrantRequestRelation(data) {
-	case CreateGrantRequestRelationViewer:
-		*s = CreateGrantRequestRelationViewer
-		return nil
-	case CreateGrantRequestRelationEditor:
-		*s = CreateGrantRequestRelationEditor
-		return nil
-	case CreateGrantRequestRelationAdmin:
-		*s = CreateGrantRequestRelationAdmin
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // The request body for creating or revising an identity provider.
 // Ref: #
 type CreateIdpRequest struct {
@@ -26055,7 +24588,7 @@ type CreatePersonalAccessTokenResponse struct {
 	ID PersonalAccessTokenID `json:"id"`
 	// The name its owner gave it, to tell it from their others.
 	Name string `json:"name"`
-	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
+	// The scopes it may be used with. They cap what its owner's roles allow and never grant anything
 	// themselves.
 	Scopes []string `json:"scopes"`
 	// When it was created.
@@ -27426,6 +25959,457 @@ func (s *CreateReleaseRequest) SetGitSha(val OptString) {
 // SetGitDirty sets the value of GitDirty.
 func (s *CreateReleaseRequest) SetGitDirty(val OptBool) {
 	s.GitDirty = val
+}
+
+// CreateRoleAssignmentAccepted is response for CreateRoleAssignment operation.
+type CreateRoleAssignmentAccepted struct{}
+
+func (*CreateRoleAssignmentAccepted) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentBadRequest represents sum type.
+type CreateRoleAssignmentBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  CreateRoleAssignmentBadRequestType
+	EvtInvalid            EvtInvalid
+	ReqInvalid            ReqInvalid
+	RoleAssignmentInvalid RoleAssignmentInvalid
+}
+
+// CreateRoleAssignmentBadRequestType is oneOf type of CreateRoleAssignmentBadRequest.
+type CreateRoleAssignmentBadRequestType string
+
+// Possible values for CreateRoleAssignmentBadRequestType.
+const (
+	EvtInvalidCreateRoleAssignmentBadRequest            CreateRoleAssignmentBadRequestType = "evt.invalid"
+	ReqInvalidCreateRoleAssignmentBadRequest            CreateRoleAssignmentBadRequestType = "req.invalid"
+	RoleAssignmentInvalidCreateRoleAssignmentBadRequest CreateRoleAssignmentBadRequestType = "role_assignment.invalid"
+)
+
+// IsEvtInvalid reports whether CreateRoleAssignmentBadRequest is EvtInvalid.
+func (s CreateRoleAssignmentBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidCreateRoleAssignmentBadRequest
+}
+
+// IsReqInvalid reports whether CreateRoleAssignmentBadRequest is ReqInvalid.
+func (s CreateRoleAssignmentBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidCreateRoleAssignmentBadRequest
+}
+
+// IsRoleAssignmentInvalid reports whether CreateRoleAssignmentBadRequest is RoleAssignmentInvalid.
+func (s CreateRoleAssignmentBadRequest) IsRoleAssignmentInvalid() bool {
+	return s.Type == RoleAssignmentInvalidCreateRoleAssignmentBadRequest
+}
+
+// SetEvtInvalid sets CreateRoleAssignmentBadRequest to EvtInvalid.
+func (s *CreateRoleAssignmentBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateRoleAssignmentBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateRoleAssignmentBadRequest is EvtInvalid.
+func (s CreateRoleAssignmentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateRoleAssignmentBadRequest returns new CreateRoleAssignmentBadRequest from EvtInvalid.
+func NewEvtInvalidCreateRoleAssignmentBadRequest(v EvtInvalid) CreateRoleAssignmentBadRequest {
+	var s CreateRoleAssignmentBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets CreateRoleAssignmentBadRequest to ReqInvalid.
+func (s *CreateRoleAssignmentBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateRoleAssignmentBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateRoleAssignmentBadRequest is ReqInvalid.
+func (s CreateRoleAssignmentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateRoleAssignmentBadRequest returns new CreateRoleAssignmentBadRequest from ReqInvalid.
+func NewReqInvalidCreateRoleAssignmentBadRequest(v ReqInvalid) CreateRoleAssignmentBadRequest {
+	var s CreateRoleAssignmentBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentInvalid sets CreateRoleAssignmentBadRequest to RoleAssignmentInvalid.
+func (s *CreateRoleAssignmentBadRequest) SetRoleAssignmentInvalid(v RoleAssignmentInvalid) {
+	s.Type = RoleAssignmentInvalidCreateRoleAssignmentBadRequest
+	s.RoleAssignmentInvalid = v
+}
+
+// GetRoleAssignmentInvalid returns RoleAssignmentInvalid and true boolean if CreateRoleAssignmentBadRequest is RoleAssignmentInvalid.
+func (s CreateRoleAssignmentBadRequest) GetRoleAssignmentInvalid() (v RoleAssignmentInvalid, ok bool) {
+	if !s.IsRoleAssignmentInvalid() {
+		return v, false
+	}
+	return s.RoleAssignmentInvalid, true
+}
+
+// NewRoleAssignmentInvalidCreateRoleAssignmentBadRequest returns new CreateRoleAssignmentBadRequest from RoleAssignmentInvalid.
+func NewRoleAssignmentInvalidCreateRoleAssignmentBadRequest(v RoleAssignmentInvalid) CreateRoleAssignmentBadRequest {
+	var s CreateRoleAssignmentBadRequest
+	s.SetRoleAssignmentInvalid(v)
+	return s
+}
+
+func (*CreateRoleAssignmentBadRequest) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentConflict represents sum type.
+type CreateRoleAssignmentConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                        CreateRoleAssignmentConflictType
+	RoleAssignmentAlreadyExists RoleAssignmentAlreadyExists
+}
+
+// CreateRoleAssignmentConflictType is oneOf type of CreateRoleAssignmentConflict.
+type CreateRoleAssignmentConflictType string
+
+// Possible values for CreateRoleAssignmentConflictType.
+const (
+	RoleAssignmentAlreadyExistsCreateRoleAssignmentConflict CreateRoleAssignmentConflictType = "role_assignment.already_exists"
+)
+
+// IsRoleAssignmentAlreadyExists reports whether CreateRoleAssignmentConflict is RoleAssignmentAlreadyExists.
+func (s CreateRoleAssignmentConflict) IsRoleAssignmentAlreadyExists() bool {
+	return s.Type == RoleAssignmentAlreadyExistsCreateRoleAssignmentConflict
+}
+
+// SetRoleAssignmentAlreadyExists sets CreateRoleAssignmentConflict to RoleAssignmentAlreadyExists.
+func (s *CreateRoleAssignmentConflict) SetRoleAssignmentAlreadyExists(v RoleAssignmentAlreadyExists) {
+	s.Type = RoleAssignmentAlreadyExistsCreateRoleAssignmentConflict
+	s.RoleAssignmentAlreadyExists = v
+}
+
+// GetRoleAssignmentAlreadyExists returns RoleAssignmentAlreadyExists and true boolean if CreateRoleAssignmentConflict is RoleAssignmentAlreadyExists.
+func (s CreateRoleAssignmentConflict) GetRoleAssignmentAlreadyExists() (v RoleAssignmentAlreadyExists, ok bool) {
+	if !s.IsRoleAssignmentAlreadyExists() {
+		return v, false
+	}
+	return s.RoleAssignmentAlreadyExists, true
+}
+
+// NewRoleAssignmentAlreadyExistsCreateRoleAssignmentConflict returns new CreateRoleAssignmentConflict from RoleAssignmentAlreadyExists.
+func NewRoleAssignmentAlreadyExistsCreateRoleAssignmentConflict(v RoleAssignmentAlreadyExists) CreateRoleAssignmentConflict {
+	var s CreateRoleAssignmentConflict
+	s.SetRoleAssignmentAlreadyExists(v)
+	return s
+}
+
+func (*CreateRoleAssignmentConflict) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentForbidden represents sum type.
+type CreateRoleAssignmentForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           CreateRoleAssignmentForbiddenType
+	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthScopeInsufficient          AuthScopeInsufficient
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	RoleAssignmentProjectUnclaimed RoleAssignmentProjectUnclaimed
+}
+
+// CreateRoleAssignmentForbiddenType is oneOf type of CreateRoleAssignmentForbidden.
+type CreateRoleAssignmentForbiddenType string
+
+// Possible values for CreateRoleAssignmentForbiddenType.
+const (
+	AuthCsrfInvalidCreateRoleAssignmentForbidden                CreateRoleAssignmentForbiddenType = "auth.csrf_invalid"
+	AuthScopeInsufficientCreateRoleAssignmentForbidden          CreateRoleAssignmentForbiddenType = "auth.scope_insufficient"
+	RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden CreateRoleAssignmentForbiddenType = "role_assignment.permission_denied"
+	RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden CreateRoleAssignmentForbiddenType = "role_assignment.project_unclaimed"
+)
+
+// IsAuthCsrfInvalid reports whether CreateRoleAssignmentForbidden is AuthCsrfInvalid.
+func (s CreateRoleAssignmentForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateRoleAssignmentForbidden
+}
+
+// IsAuthScopeInsufficient reports whether CreateRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s CreateRoleAssignmentForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientCreateRoleAssignmentForbidden
+}
+
+// IsRoleAssignmentPermissionDenied reports whether CreateRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s CreateRoleAssignmentForbidden) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden
+}
+
+// IsRoleAssignmentProjectUnclaimed reports whether CreateRoleAssignmentForbidden is RoleAssignmentProjectUnclaimed.
+func (s CreateRoleAssignmentForbidden) IsRoleAssignmentProjectUnclaimed() bool {
+	return s.Type == RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden
+}
+
+// SetAuthCsrfInvalid sets CreateRoleAssignmentForbidden to AuthCsrfInvalid.
+func (s *CreateRoleAssignmentForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateRoleAssignmentForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateRoleAssignmentForbidden is AuthCsrfInvalid.
+func (s CreateRoleAssignmentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateRoleAssignmentForbidden(v AuthCsrfInvalid) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets CreateRoleAssignmentForbidden to AuthScopeInsufficient.
+func (s *CreateRoleAssignmentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientCreateRoleAssignmentForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s CreateRoleAssignmentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientCreateRoleAssignmentForbidden(v AuthScopeInsufficient) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets CreateRoleAssignmentForbidden to RoleAssignmentPermissionDenied.
+func (s *CreateRoleAssignmentForbidden) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if CreateRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s CreateRoleAssignmentForbidden) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedCreateRoleAssignmentForbidden(v RoleAssignmentPermissionDenied) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetRoleAssignmentProjectUnclaimed sets CreateRoleAssignmentForbidden to RoleAssignmentProjectUnclaimed.
+func (s *CreateRoleAssignmentForbidden) SetRoleAssignmentProjectUnclaimed(v RoleAssignmentProjectUnclaimed) {
+	s.Type = RoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden
+	s.RoleAssignmentProjectUnclaimed = v
+}
+
+// GetRoleAssignmentProjectUnclaimed returns RoleAssignmentProjectUnclaimed and true boolean if CreateRoleAssignmentForbidden is RoleAssignmentProjectUnclaimed.
+func (s CreateRoleAssignmentForbidden) GetRoleAssignmentProjectUnclaimed() (v RoleAssignmentProjectUnclaimed, ok bool) {
+	if !s.IsRoleAssignmentProjectUnclaimed() {
+		return v, false
+	}
+	return s.RoleAssignmentProjectUnclaimed, true
+}
+
+// NewRoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden returns new CreateRoleAssignmentForbidden from RoleAssignmentProjectUnclaimed.
+func NewRoleAssignmentProjectUnclaimedCreateRoleAssignmentForbidden(v RoleAssignmentProjectUnclaimed) CreateRoleAssignmentForbidden {
+	var s CreateRoleAssignmentForbidden
+	s.SetRoleAssignmentProjectUnclaimed(v)
+	return s
+}
+
+func (*CreateRoleAssignmentForbidden) createRoleAssignmentRes() {}
+
+// CreateRoleAssignmentNotFound represents sum type.
+type CreateRoleAssignmentNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                            CreateRoleAssignmentNotFoundType
+	RoleAssignmentNotFound          RoleAssignmentNotFound
+	RoleAssignmentPrincipalNotFound RoleAssignmentPrincipalNotFound
+}
+
+// CreateRoleAssignmentNotFoundType is oneOf type of CreateRoleAssignmentNotFound.
+type CreateRoleAssignmentNotFoundType string
+
+// Possible values for CreateRoleAssignmentNotFoundType.
+const (
+	RoleAssignmentNotFoundCreateRoleAssignmentNotFound          CreateRoleAssignmentNotFoundType = "role_assignment.not_found"
+	RoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound CreateRoleAssignmentNotFoundType = "role_assignment.principal_not_found"
+)
+
+// IsRoleAssignmentNotFound reports whether CreateRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s CreateRoleAssignmentNotFound) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundCreateRoleAssignmentNotFound
+}
+
+// IsRoleAssignmentPrincipalNotFound reports whether CreateRoleAssignmentNotFound is RoleAssignmentPrincipalNotFound.
+func (s CreateRoleAssignmentNotFound) IsRoleAssignmentPrincipalNotFound() bool {
+	return s.Type == RoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound
+}
+
+// SetRoleAssignmentNotFound sets CreateRoleAssignmentNotFound to RoleAssignmentNotFound.
+func (s *CreateRoleAssignmentNotFound) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundCreateRoleAssignmentNotFound
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if CreateRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s CreateRoleAssignmentNotFound) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundCreateRoleAssignmentNotFound returns new CreateRoleAssignmentNotFound from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundCreateRoleAssignmentNotFound(v RoleAssignmentNotFound) CreateRoleAssignmentNotFound {
+	var s CreateRoleAssignmentNotFound
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+// SetRoleAssignmentPrincipalNotFound sets CreateRoleAssignmentNotFound to RoleAssignmentPrincipalNotFound.
+func (s *CreateRoleAssignmentNotFound) SetRoleAssignmentPrincipalNotFound(v RoleAssignmentPrincipalNotFound) {
+	s.Type = RoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound
+	s.RoleAssignmentPrincipalNotFound = v
+}
+
+// GetRoleAssignmentPrincipalNotFound returns RoleAssignmentPrincipalNotFound and true boolean if CreateRoleAssignmentNotFound is RoleAssignmentPrincipalNotFound.
+func (s CreateRoleAssignmentNotFound) GetRoleAssignmentPrincipalNotFound() (v RoleAssignmentPrincipalNotFound, ok bool) {
+	if !s.IsRoleAssignmentPrincipalNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentPrincipalNotFound, true
+}
+
+// NewRoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound returns new CreateRoleAssignmentNotFound from RoleAssignmentPrincipalNotFound.
+func NewRoleAssignmentPrincipalNotFoundCreateRoleAssignmentNotFound(v RoleAssignmentPrincipalNotFound) CreateRoleAssignmentNotFound {
+	var s CreateRoleAssignmentNotFound
+	s.SetRoleAssignmentPrincipalNotFound(v)
+	return s
+}
+
+func (*CreateRoleAssignmentNotFound) createRoleAssignmentRes() {}
+
+// Gives a user or a team a role on the project. Send exactly one of `user` or `team`. Shared fields
+// are `role` and optional `expires_at`. Sending both locators or neither is `role_assignment.invalid`.
+// Ref: #
+type CreateRoleAssignmentRequest struct {
+	// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+	Role CreateRoleAssignmentRequestRole `json:"role"`
+	// Optional expiry. Must be in the future when set. Expiry stops authorization but does not free the
+	// binding: delete the role assignment before creating the same principal and role again.
+	ExpiresAt OptDateTime `json:"expires_at"`
+	// The user to give the role. Send exactly one of `user_id` or `identifier`. The user must exist in the
+	// platform project when a platform project is configured. Mutually exclusive with `team`.
+	User OptUserLocator `json:"user"`
+	// The team to give the role. Send exactly one of `team_id` or `name`. The team must exist in the
+	// platform project when a platform project is configured. Mutually exclusive with `user`.
+	Team OptTeamLocator `json:"team"`
+}
+
+// GetRole returns the value of Role.
+func (s *CreateRoleAssignmentRequest) GetRole() CreateRoleAssignmentRequestRole {
+	return s.Role
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CreateRoleAssignmentRequest) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// GetUser returns the value of User.
+func (s *CreateRoleAssignmentRequest) GetUser() OptUserLocator {
+	return s.User
+}
+
+// GetTeam returns the value of Team.
+func (s *CreateRoleAssignmentRequest) GetTeam() OptTeamLocator {
+	return s.Team
+}
+
+// SetRole sets the value of Role.
+func (s *CreateRoleAssignmentRequest) SetRole(val CreateRoleAssignmentRequestRole) {
+	s.Role = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CreateRoleAssignmentRequest) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetUser sets the value of User.
+func (s *CreateRoleAssignmentRequest) SetUser(val OptUserLocator) {
+	s.User = val
+}
+
+// SetTeam sets the value of Team.
+func (s *CreateRoleAssignmentRequest) SetTeam(val OptTeamLocator) {
+	s.Team = val
+}
+
+// The role on the project (`object_type` `project`). `team` (owning-team) is not allowed.
+type CreateRoleAssignmentRequestRole string
+
+const (
+	CreateRoleAssignmentRequestRoleViewer CreateRoleAssignmentRequestRole = "viewer"
+	CreateRoleAssignmentRequestRoleEditor CreateRoleAssignmentRequestRole = "editor"
+	CreateRoleAssignmentRequestRoleAdmin  CreateRoleAssignmentRequestRole = "admin"
+)
+
+// AllValues returns all CreateRoleAssignmentRequestRole values.
+func (CreateRoleAssignmentRequestRole) AllValues() []CreateRoleAssignmentRequestRole {
+	return []CreateRoleAssignmentRequestRole{
+		CreateRoleAssignmentRequestRoleViewer,
+		CreateRoleAssignmentRequestRoleEditor,
+		CreateRoleAssignmentRequestRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreateRoleAssignmentRequestRole) MarshalText() ([]byte, error) {
+	switch s {
+	case CreateRoleAssignmentRequestRoleViewer:
+		return []byte(s), nil
+	case CreateRoleAssignmentRequestRoleEditor:
+		return []byte(s), nil
+	case CreateRoleAssignmentRequestRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreateRoleAssignmentRequestRole) UnmarshalText(data []byte) error {
+	switch CreateRoleAssignmentRequestRole(data) {
+	case CreateRoleAssignmentRequestRoleViewer:
+		*s = CreateRoleAssignmentRequestRoleViewer
+		return nil
+	case CreateRoleAssignmentRequestRoleEditor:
+		*s = CreateRoleAssignmentRequestRoleEditor
+		return nil
+	case CreateRoleAssignmentRequestRoleAdmin:
+		*s = CreateRoleAssignmentRequestRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // CreateSessionBadRequest represents sum type.
@@ -29821,219 +28805,223 @@ func (s *DelegationType) UnmarshalText(data []byte) error {
 	}
 }
 
-// DeleteGrantBadRequest represents sum type.
-type DeleteGrantBadRequest struct {
+// DeleteRoleAssignmentBadRequest represents sum type.
+type DeleteRoleAssignmentBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type       DeleteGrantBadRequestType
+	Type       DeleteRoleAssignmentBadRequestType
 	EvtInvalid EvtInvalid
 	ReqInvalid ReqInvalid
 }
 
-// DeleteGrantBadRequestType is oneOf type of DeleteGrantBadRequest.
-type DeleteGrantBadRequestType string
+// DeleteRoleAssignmentBadRequestType is oneOf type of DeleteRoleAssignmentBadRequest.
+type DeleteRoleAssignmentBadRequestType string
 
-// Possible values for DeleteGrantBadRequestType.
+// Possible values for DeleteRoleAssignmentBadRequestType.
 const (
-	EvtInvalidDeleteGrantBadRequest DeleteGrantBadRequestType = "evt.invalid"
-	ReqInvalidDeleteGrantBadRequest DeleteGrantBadRequestType = "req.invalid"
+	EvtInvalidDeleteRoleAssignmentBadRequest DeleteRoleAssignmentBadRequestType = "evt.invalid"
+	ReqInvalidDeleteRoleAssignmentBadRequest DeleteRoleAssignmentBadRequestType = "req.invalid"
 )
 
-// IsEvtInvalid reports whether DeleteGrantBadRequest is EvtInvalid.
-func (s DeleteGrantBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidDeleteGrantBadRequest }
+// IsEvtInvalid reports whether DeleteRoleAssignmentBadRequest is EvtInvalid.
+func (s DeleteRoleAssignmentBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidDeleteRoleAssignmentBadRequest
+}
 
-// IsReqInvalid reports whether DeleteGrantBadRequest is ReqInvalid.
-func (s DeleteGrantBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidDeleteGrantBadRequest }
+// IsReqInvalid reports whether DeleteRoleAssignmentBadRequest is ReqInvalid.
+func (s DeleteRoleAssignmentBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidDeleteRoleAssignmentBadRequest
+}
 
-// SetEvtInvalid sets DeleteGrantBadRequest to EvtInvalid.
-func (s *DeleteGrantBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidDeleteGrantBadRequest
+// SetEvtInvalid sets DeleteRoleAssignmentBadRequest to EvtInvalid.
+func (s *DeleteRoleAssignmentBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidDeleteRoleAssignmentBadRequest
 	s.EvtInvalid = v
 }
 
-// GetEvtInvalid returns EvtInvalid and true boolean if DeleteGrantBadRequest is EvtInvalid.
-func (s DeleteGrantBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+// GetEvtInvalid returns EvtInvalid and true boolean if DeleteRoleAssignmentBadRequest is EvtInvalid.
+func (s DeleteRoleAssignmentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 	if !s.IsEvtInvalid() {
 		return v, false
 	}
 	return s.EvtInvalid, true
 }
 
-// NewEvtInvalidDeleteGrantBadRequest returns new DeleteGrantBadRequest from EvtInvalid.
-func NewEvtInvalidDeleteGrantBadRequest(v EvtInvalid) DeleteGrantBadRequest {
-	var s DeleteGrantBadRequest
+// NewEvtInvalidDeleteRoleAssignmentBadRequest returns new DeleteRoleAssignmentBadRequest from EvtInvalid.
+func NewEvtInvalidDeleteRoleAssignmentBadRequest(v EvtInvalid) DeleteRoleAssignmentBadRequest {
+	var s DeleteRoleAssignmentBadRequest
 	s.SetEvtInvalid(v)
 	return s
 }
 
-// SetReqInvalid sets DeleteGrantBadRequest to ReqInvalid.
-func (s *DeleteGrantBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidDeleteGrantBadRequest
+// SetReqInvalid sets DeleteRoleAssignmentBadRequest to ReqInvalid.
+func (s *DeleteRoleAssignmentBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidDeleteRoleAssignmentBadRequest
 	s.ReqInvalid = v
 }
 
-// GetReqInvalid returns ReqInvalid and true boolean if DeleteGrantBadRequest is ReqInvalid.
-func (s DeleteGrantBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+// GetReqInvalid returns ReqInvalid and true boolean if DeleteRoleAssignmentBadRequest is ReqInvalid.
+func (s DeleteRoleAssignmentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
 	if !s.IsReqInvalid() {
 		return v, false
 	}
 	return s.ReqInvalid, true
 }
 
-// NewReqInvalidDeleteGrantBadRequest returns new DeleteGrantBadRequest from ReqInvalid.
-func NewReqInvalidDeleteGrantBadRequest(v ReqInvalid) DeleteGrantBadRequest {
-	var s DeleteGrantBadRequest
+// NewReqInvalidDeleteRoleAssignmentBadRequest returns new DeleteRoleAssignmentBadRequest from ReqInvalid.
+func NewReqInvalidDeleteRoleAssignmentBadRequest(v ReqInvalid) DeleteRoleAssignmentBadRequest {
+	var s DeleteRoleAssignmentBadRequest
 	s.SetReqInvalid(v)
 	return s
 }
 
-func (*DeleteGrantBadRequest) deleteGrantRes() {}
+func (*DeleteRoleAssignmentBadRequest) deleteRoleAssignmentRes() {}
 
-// DeleteGrantForbidden represents sum type.
-type DeleteGrantForbidden struct {
+// DeleteRoleAssignmentForbidden represents sum type.
+type DeleteRoleAssignmentForbidden struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                  DeleteGrantForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	GrantPermissionDenied GrantPermissionDenied
+	Type                           DeleteRoleAssignmentForbiddenType
+	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthScopeInsufficient          AuthScopeInsufficient
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
 }
 
-// DeleteGrantForbiddenType is oneOf type of DeleteGrantForbidden.
-type DeleteGrantForbiddenType string
+// DeleteRoleAssignmentForbiddenType is oneOf type of DeleteRoleAssignmentForbidden.
+type DeleteRoleAssignmentForbiddenType string
 
-// Possible values for DeleteGrantForbiddenType.
+// Possible values for DeleteRoleAssignmentForbiddenType.
 const (
-	AuthCsrfInvalidDeleteGrantForbidden       DeleteGrantForbiddenType = "auth.csrf_invalid"
-	AuthScopeInsufficientDeleteGrantForbidden DeleteGrantForbiddenType = "auth.scope_insufficient"
-	GrantPermissionDeniedDeleteGrantForbidden DeleteGrantForbiddenType = "grant.permission_denied"
+	AuthCsrfInvalidDeleteRoleAssignmentForbidden                DeleteRoleAssignmentForbiddenType = "auth.csrf_invalid"
+	AuthScopeInsufficientDeleteRoleAssignmentForbidden          DeleteRoleAssignmentForbiddenType = "auth.scope_insufficient"
+	RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden DeleteRoleAssignmentForbiddenType = "role_assignment.permission_denied"
 )
 
-// IsAuthCsrfInvalid reports whether DeleteGrantForbidden is AuthCsrfInvalid.
-func (s DeleteGrantForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidDeleteGrantForbidden
+// IsAuthCsrfInvalid reports whether DeleteRoleAssignmentForbidden is AuthCsrfInvalid.
+func (s DeleteRoleAssignmentForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidDeleteRoleAssignmentForbidden
 }
 
-// IsAuthScopeInsufficient reports whether DeleteGrantForbidden is AuthScopeInsufficient.
-func (s DeleteGrantForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientDeleteGrantForbidden
+// IsAuthScopeInsufficient reports whether DeleteRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s DeleteRoleAssignmentForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientDeleteRoleAssignmentForbidden
 }
 
-// IsGrantPermissionDenied reports whether DeleteGrantForbidden is GrantPermissionDenied.
-func (s DeleteGrantForbidden) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedDeleteGrantForbidden
+// IsRoleAssignmentPermissionDenied reports whether DeleteRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s DeleteRoleAssignmentForbidden) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden
 }
 
-// SetAuthCsrfInvalid sets DeleteGrantForbidden to AuthCsrfInvalid.
-func (s *DeleteGrantForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidDeleteGrantForbidden
+// SetAuthCsrfInvalid sets DeleteRoleAssignmentForbidden to AuthCsrfInvalid.
+func (s *DeleteRoleAssignmentForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidDeleteRoleAssignmentForbidden
 	s.AuthCsrfInvalid = v
 }
 
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteGrantForbidden is AuthCsrfInvalid.
-func (s DeleteGrantForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if DeleteRoleAssignmentForbidden is AuthCsrfInvalid.
+func (s DeleteRoleAssignmentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
 	if !s.IsAuthCsrfInvalid() {
 		return v, false
 	}
 	return s.AuthCsrfInvalid, true
 }
 
-// NewAuthCsrfInvalidDeleteGrantForbidden returns new DeleteGrantForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidDeleteGrantForbidden(v AuthCsrfInvalid) DeleteGrantForbidden {
-	var s DeleteGrantForbidden
+// NewAuthCsrfInvalidDeleteRoleAssignmentForbidden returns new DeleteRoleAssignmentForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidDeleteRoleAssignmentForbidden(v AuthCsrfInvalid) DeleteRoleAssignmentForbidden {
+	var s DeleteRoleAssignmentForbidden
 	s.SetAuthCsrfInvalid(v)
 	return s
 }
 
-// SetAuthScopeInsufficient sets DeleteGrantForbidden to AuthScopeInsufficient.
-func (s *DeleteGrantForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientDeleteGrantForbidden
+// SetAuthScopeInsufficient sets DeleteRoleAssignmentForbidden to AuthScopeInsufficient.
+func (s *DeleteRoleAssignmentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientDeleteRoleAssignmentForbidden
 	s.AuthScopeInsufficient = v
 }
 
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteGrantForbidden is AuthScopeInsufficient.
-func (s DeleteGrantForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if DeleteRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s DeleteRoleAssignmentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
 	if !s.IsAuthScopeInsufficient() {
 		return v, false
 	}
 	return s.AuthScopeInsufficient, true
 }
 
-// NewAuthScopeInsufficientDeleteGrantForbidden returns new DeleteGrantForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientDeleteGrantForbidden(v AuthScopeInsufficient) DeleteGrantForbidden {
-	var s DeleteGrantForbidden
+// NewAuthScopeInsufficientDeleteRoleAssignmentForbidden returns new DeleteRoleAssignmentForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientDeleteRoleAssignmentForbidden(v AuthScopeInsufficient) DeleteRoleAssignmentForbidden {
+	var s DeleteRoleAssignmentForbidden
 	s.SetAuthScopeInsufficient(v)
 	return s
 }
 
-// SetGrantPermissionDenied sets DeleteGrantForbidden to GrantPermissionDenied.
-func (s *DeleteGrantForbidden) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedDeleteGrantForbidden
-	s.GrantPermissionDenied = v
+// SetRoleAssignmentPermissionDenied sets DeleteRoleAssignmentForbidden to RoleAssignmentPermissionDenied.
+func (s *DeleteRoleAssignmentForbidden) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden
+	s.RoleAssignmentPermissionDenied = v
 }
 
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if DeleteGrantForbidden is GrantPermissionDenied.
-func (s DeleteGrantForbidden) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if DeleteRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s DeleteRoleAssignmentForbidden) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
 		return v, false
 	}
-	return s.GrantPermissionDenied, true
+	return s.RoleAssignmentPermissionDenied, true
 }
 
-// NewGrantPermissionDeniedDeleteGrantForbidden returns new DeleteGrantForbidden from GrantPermissionDenied.
-func NewGrantPermissionDeniedDeleteGrantForbidden(v GrantPermissionDenied) DeleteGrantForbidden {
-	var s DeleteGrantForbidden
-	s.SetGrantPermissionDenied(v)
+// NewRoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden returns new DeleteRoleAssignmentForbidden from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedDeleteRoleAssignmentForbidden(v RoleAssignmentPermissionDenied) DeleteRoleAssignmentForbidden {
+	var s DeleteRoleAssignmentForbidden
+	s.SetRoleAssignmentPermissionDenied(v)
 	return s
 }
 
-func (*DeleteGrantForbidden) deleteGrantRes() {}
+func (*DeleteRoleAssignmentForbidden) deleteRoleAssignmentRes() {}
 
-// DeleteGrantNoContent is response for DeleteGrant operation.
-type DeleteGrantNoContent struct{}
+// DeleteRoleAssignmentNoContent is response for DeleteRoleAssignment operation.
+type DeleteRoleAssignmentNoContent struct{}
 
-func (*DeleteGrantNoContent) deleteGrantRes() {}
+func (*DeleteRoleAssignmentNoContent) deleteRoleAssignmentRes() {}
 
-// DeleteGrantNotFound represents sum type.
-type DeleteGrantNotFound struct {
+// DeleteRoleAssignmentNotFound represents sum type.
+type DeleteRoleAssignmentNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type          DeleteGrantNotFoundType
-	GrantNotFound GrantNotFound
+	Type                   DeleteRoleAssignmentNotFoundType
+	RoleAssignmentNotFound RoleAssignmentNotFound
 }
 
-// DeleteGrantNotFoundType is oneOf type of DeleteGrantNotFound.
-type DeleteGrantNotFoundType string
+// DeleteRoleAssignmentNotFoundType is oneOf type of DeleteRoleAssignmentNotFound.
+type DeleteRoleAssignmentNotFoundType string
 
-// Possible values for DeleteGrantNotFoundType.
+// Possible values for DeleteRoleAssignmentNotFoundType.
 const (
-	GrantNotFoundDeleteGrantNotFound DeleteGrantNotFoundType = "grant.not_found"
+	RoleAssignmentNotFoundDeleteRoleAssignmentNotFound DeleteRoleAssignmentNotFoundType = "role_assignment.not_found"
 )
 
-// IsGrantNotFound reports whether DeleteGrantNotFound is GrantNotFound.
-func (s DeleteGrantNotFound) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundDeleteGrantNotFound
+// IsRoleAssignmentNotFound reports whether DeleteRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s DeleteRoleAssignmentNotFound) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundDeleteRoleAssignmentNotFound
 }
 
-// SetGrantNotFound sets DeleteGrantNotFound to GrantNotFound.
-func (s *DeleteGrantNotFound) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundDeleteGrantNotFound
-	s.GrantNotFound = v
+// SetRoleAssignmentNotFound sets DeleteRoleAssignmentNotFound to RoleAssignmentNotFound.
+func (s *DeleteRoleAssignmentNotFound) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundDeleteRoleAssignmentNotFound
+	s.RoleAssignmentNotFound = v
 }
 
-// GetGrantNotFound returns GrantNotFound and true boolean if DeleteGrantNotFound is GrantNotFound.
-func (s DeleteGrantNotFound) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if DeleteRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s DeleteRoleAssignmentNotFound) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
 		return v, false
 	}
-	return s.GrantNotFound, true
+	return s.RoleAssignmentNotFound, true
 }
 
-// NewGrantNotFoundDeleteGrantNotFound returns new DeleteGrantNotFound from GrantNotFound.
-func NewGrantNotFoundDeleteGrantNotFound(v GrantNotFound) DeleteGrantNotFound {
-	var s DeleteGrantNotFound
-	s.SetGrantNotFound(v)
+// NewRoleAssignmentNotFoundDeleteRoleAssignmentNotFound returns new DeleteRoleAssignmentNotFound from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundDeleteRoleAssignmentNotFound(v RoleAssignmentNotFound) DeleteRoleAssignmentNotFound {
+	var s DeleteRoleAssignmentNotFound
+	s.SetRoleAssignmentNotFound(v)
 	return s
 }
 
-func (*DeleteGrantNotFound) deleteGrantRes() {}
+func (*DeleteRoleAssignmentNotFound) deleteRoleAssignmentRes() {}
 
 // DeleteTeamMembershipBadRequest represents sum type.
 type DeleteTeamMembershipBadRequest struct {
@@ -32847,8 +31835,8 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 }
 
 func (*ErrorDetails) completeProjectClaimRes()  {}
-func (*ErrorDetails) createGrantRes()           {}
 func (*ErrorDetails) createProjectRes()         {}
+func (*ErrorDetails) createRoleAssignmentRes()  {}
 func (*ErrorDetails) createTeamRes()            {}
 func (*ErrorDetails) getProjectClaimStatusRes() {}
 func (*ErrorDetails) getProjectClaimWindowRes() {}
@@ -32905,19 +31893,19 @@ func (*ErrorDetailsStatusCode) createAuthAttemptHandoffRes()        {}
 func (*ErrorDetailsStatusCode) createAuthAttemptRes()               {}
 func (*ErrorDetailsStatusCode) createDeploymentRes()                {}
 func (*ErrorDetailsStatusCode) createFlowRes()                      {}
-func (*ErrorDetailsStatusCode) createGrantRes()                     {}
 func (*ErrorDetailsStatusCode) createInvitationRes()                {}
 func (*ErrorDetailsStatusCode) createMyPersonalAccessTokenRes()     {}
 func (*ErrorDetailsStatusCode) createProjectClaimRes()              {}
 func (*ErrorDetailsStatusCode) createProjectRes()                   {}
 func (*ErrorDetailsStatusCode) createReleaseRes()                   {}
+func (*ErrorDetailsStatusCode) createRoleAssignmentRes()            {}
 func (*ErrorDetailsStatusCode) createSessionRes()                   {}
 func (*ErrorDetailsStatusCode) createTeamMembershipRes()            {}
 func (*ErrorDetailsStatusCode) createTeamRes()                      {}
 func (*ErrorDetailsStatusCode) createUserPasskeyRegistrationRes()   {}
 func (*ErrorDetailsStatusCode) createUserRes()                      {}
 func (*ErrorDetailsStatusCode) deactivateTeamRes()                  {}
-func (*ErrorDetailsStatusCode) deleteGrantRes()                     {}
+func (*ErrorDetailsStatusCode) deleteRoleAssignmentRes()            {}
 func (*ErrorDetailsStatusCode) deleteTeamMembershipRes()            {}
 func (*ErrorDetailsStatusCode) deleteUserRes()                      {}
 func (*ErrorDetailsStatusCode) deleteVariableRes()                  {}
@@ -32932,7 +31920,6 @@ func (*ErrorDetailsStatusCode) getDeploymentRes()                   {}
 func (*ErrorDetailsStatusCode) getEventRes()                        {}
 func (*ErrorDetailsStatusCode) getFlowDefinitionRes()               {}
 func (*ErrorDetailsStatusCode) getFlowStepRes()                     {}
-func (*ErrorDetailsStatusCode) getGrantRes()                        {}
 func (*ErrorDetailsStatusCode) getIdpRes()                          {}
 func (*ErrorDetailsStatusCode) getIdpRevisionRes()                  {}
 func (*ErrorDetailsStatusCode) getInvitationRes()                   {}
@@ -32950,6 +31937,7 @@ func (*ErrorDetailsStatusCode) getProjectClaimWindowRes()           {}
 func (*ErrorDetailsStatusCode) getProjectRes()                      {}
 func (*ErrorDetailsStatusCode) getReadyRes()                        {}
 func (*ErrorDetailsStatusCode) getReleaseRes()                      {}
+func (*ErrorDetailsStatusCode) getRoleAssignmentRes()               {}
 func (*ErrorDetailsStatusCode) getSchemaRes()                       {}
 func (*ErrorDetailsStatusCode) getSessionRes()                      {}
 func (*ErrorDetailsStatusCode) getTeamRes()                         {}
@@ -32989,9 +31977,9 @@ func (*ErrorDetailsStatusCode) publishPolicyRes()                   {}
 func (*ErrorDetailsStatusCode) publishSchemaRes()                   {}
 func (*ErrorDetailsStatusCode) queryApplicationsRes()               {}
 func (*ErrorDetailsStatusCode) queryDelegationsRes()                {}
-func (*ErrorDetailsStatusCode) queryGrantsRes()                     {}
 func (*ErrorDetailsStatusCode) queryIdpsRes()                       {}
 func (*ErrorDetailsStatusCode) queryProjectsRes()                   {}
+func (*ErrorDetailsStatusCode) queryRoleAssignmentsRes()            {}
 func (*ErrorDetailsStatusCode) querySessionsRes()                   {}
 func (*ErrorDetailsStatusCode) queryTeamsRes()                      {}
 func (*ErrorDetailsStatusCode) queryUsersRes()                      {}
@@ -33455,8 +32443,6 @@ type Event struct {
 	AuthTokenRevokedEvent               AuthTokenRevokedEvent
 	AuthzDelegationCreatedEvent         AuthzDelegationCreatedEvent
 	AuthzDelegationRevokedEvent         AuthzDelegationRevokedEvent
-	AuthzGrantedEvent                   AuthzGrantedEvent
-	AuthzRevokedEvent                   AuthzRevokedEvent
 	BrandingCreatedEvent                BrandingCreatedEvent
 	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
 	ClaimCompletedEvent                 ClaimCompletedEvent
@@ -33487,6 +32473,8 @@ type Event struct {
 	ReleaseCreatedEvent                 ReleaseCreatedEvent
 	ReleaseRevokedEvent                 ReleaseRevokedEvent
 	RequestAPIEvent                     RequestAPIEvent
+	RoleAssignmentCreatedEvent          RoleAssignmentCreatedEvent
+	RoleAssignmentDeletedEvent          RoleAssignmentDeletedEvent
 	SchemaCreatedEvent                  SchemaCreatedEvent
 	SessionDeletedEvent                 SessionDeletedEvent
 	SessionEstablishedEvent             SessionEstablishedEvent
@@ -33529,8 +32517,6 @@ const (
 	AuthTokenRevokedEventEvent               EventType = "auth.token.revoked"
 	AuthzDelegationCreatedEventEvent         EventType = "authz.delegation.created"
 	AuthzDelegationRevokedEventEvent         EventType = "authz.delegation.revoked"
-	AuthzGrantedEventEvent                   EventType = "authz.granted"
-	AuthzRevokedEventEvent                   EventType = "authz.revoked"
 	BrandingCreatedEventEvent                EventType = "branding.created"
 	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
 	ClaimCompletedEventEvent                 EventType = "claim.completed"
@@ -33561,6 +32547,8 @@ const (
 	ReleaseCreatedEventEvent                 EventType = "release.created"
 	ReleaseRevokedEventEvent                 EventType = "release.revoked"
 	RequestAPIEventEvent                     EventType = "request.api"
+	RoleAssignmentCreatedEventEvent          EventType = "role_assignment.created"
+	RoleAssignmentDeletedEventEvent          EventType = "role_assignment.deleted"
 	SchemaCreatedEventEvent                  EventType = "schema.created"
 	SessionDeletedEventEvent                 EventType = "session.deleted"
 	SessionEstablishedEventEvent             EventType = "session.established"
@@ -33651,12 +32639,6 @@ func (s Event) IsAuthzDelegationCreatedEvent() bool {
 func (s Event) IsAuthzDelegationRevokedEvent() bool {
 	return s.Type == AuthzDelegationRevokedEventEvent
 }
-
-// IsAuthzGrantedEvent reports whether Event is AuthzGrantedEvent.
-func (s Event) IsAuthzGrantedEvent() bool { return s.Type == AuthzGrantedEventEvent }
-
-// IsAuthzRevokedEvent reports whether Event is AuthzRevokedEvent.
-func (s Event) IsAuthzRevokedEvent() bool { return s.Type == AuthzRevokedEventEvent }
 
 // IsBrandingCreatedEvent reports whether Event is BrandingCreatedEvent.
 func (s Event) IsBrandingCreatedEvent() bool { return s.Type == BrandingCreatedEventEvent }
@@ -33753,6 +32735,12 @@ func (s Event) IsReleaseRevokedEvent() bool { return s.Type == ReleaseRevokedEve
 
 // IsRequestAPIEvent reports whether Event is RequestAPIEvent.
 func (s Event) IsRequestAPIEvent() bool { return s.Type == RequestAPIEventEvent }
+
+// IsRoleAssignmentCreatedEvent reports whether Event is RoleAssignmentCreatedEvent.
+func (s Event) IsRoleAssignmentCreatedEvent() bool { return s.Type == RoleAssignmentCreatedEventEvent }
+
+// IsRoleAssignmentDeletedEvent reports whether Event is RoleAssignmentDeletedEvent.
+func (s Event) IsRoleAssignmentDeletedEvent() bool { return s.Type == RoleAssignmentDeletedEventEvent }
 
 // IsSchemaCreatedEvent reports whether Event is SchemaCreatedEvent.
 func (s Event) IsSchemaCreatedEvent() bool { return s.Type == SchemaCreatedEventEvent }
@@ -34216,48 +33204,6 @@ func (s Event) GetAuthzDelegationRevokedEvent() (v AuthzDelegationRevokedEvent, 
 func NewAuthzDelegationRevokedEventEvent(v AuthzDelegationRevokedEvent) Event {
 	var s Event
 	s.SetAuthzDelegationRevokedEvent(v)
-	return s
-}
-
-// SetAuthzGrantedEvent sets Event to AuthzGrantedEvent.
-func (s *Event) SetAuthzGrantedEvent(v AuthzGrantedEvent) {
-	s.Type = AuthzGrantedEventEvent
-	s.AuthzGrantedEvent = v
-}
-
-// GetAuthzGrantedEvent returns AuthzGrantedEvent and true boolean if Event is AuthzGrantedEvent.
-func (s Event) GetAuthzGrantedEvent() (v AuthzGrantedEvent, ok bool) {
-	if !s.IsAuthzGrantedEvent() {
-		return v, false
-	}
-	return s.AuthzGrantedEvent, true
-}
-
-// NewAuthzGrantedEventEvent returns new Event from AuthzGrantedEvent.
-func NewAuthzGrantedEventEvent(v AuthzGrantedEvent) Event {
-	var s Event
-	s.SetAuthzGrantedEvent(v)
-	return s
-}
-
-// SetAuthzRevokedEvent sets Event to AuthzRevokedEvent.
-func (s *Event) SetAuthzRevokedEvent(v AuthzRevokedEvent) {
-	s.Type = AuthzRevokedEventEvent
-	s.AuthzRevokedEvent = v
-}
-
-// GetAuthzRevokedEvent returns AuthzRevokedEvent and true boolean if Event is AuthzRevokedEvent.
-func (s Event) GetAuthzRevokedEvent() (v AuthzRevokedEvent, ok bool) {
-	if !s.IsAuthzRevokedEvent() {
-		return v, false
-	}
-	return s.AuthzRevokedEvent, true
-}
-
-// NewAuthzRevokedEventEvent returns new Event from AuthzRevokedEvent.
-func NewAuthzRevokedEventEvent(v AuthzRevokedEvent) Event {
-	var s Event
-	s.SetAuthzRevokedEvent(v)
 	return s
 }
 
@@ -34891,6 +33837,48 @@ func NewRequestAPIEventEvent(v RequestAPIEvent) Event {
 	return s
 }
 
+// SetRoleAssignmentCreatedEvent sets Event to RoleAssignmentCreatedEvent.
+func (s *Event) SetRoleAssignmentCreatedEvent(v RoleAssignmentCreatedEvent) {
+	s.Type = RoleAssignmentCreatedEventEvent
+	s.RoleAssignmentCreatedEvent = v
+}
+
+// GetRoleAssignmentCreatedEvent returns RoleAssignmentCreatedEvent and true boolean if Event is RoleAssignmentCreatedEvent.
+func (s Event) GetRoleAssignmentCreatedEvent() (v RoleAssignmentCreatedEvent, ok bool) {
+	if !s.IsRoleAssignmentCreatedEvent() {
+		return v, false
+	}
+	return s.RoleAssignmentCreatedEvent, true
+}
+
+// NewRoleAssignmentCreatedEventEvent returns new Event from RoleAssignmentCreatedEvent.
+func NewRoleAssignmentCreatedEventEvent(v RoleAssignmentCreatedEvent) Event {
+	var s Event
+	s.SetRoleAssignmentCreatedEvent(v)
+	return s
+}
+
+// SetRoleAssignmentDeletedEvent sets Event to RoleAssignmentDeletedEvent.
+func (s *Event) SetRoleAssignmentDeletedEvent(v RoleAssignmentDeletedEvent) {
+	s.Type = RoleAssignmentDeletedEventEvent
+	s.RoleAssignmentDeletedEvent = v
+}
+
+// GetRoleAssignmentDeletedEvent returns RoleAssignmentDeletedEvent and true boolean if Event is RoleAssignmentDeletedEvent.
+func (s Event) GetRoleAssignmentDeletedEvent() (v RoleAssignmentDeletedEvent, ok bool) {
+	if !s.IsRoleAssignmentDeletedEvent() {
+		return v, false
+	}
+	return s.RoleAssignmentDeletedEvent, true
+}
+
+// NewRoleAssignmentDeletedEventEvent returns new Event from RoleAssignmentDeletedEvent.
+func NewRoleAssignmentDeletedEventEvent(v RoleAssignmentDeletedEvent) Event {
+	var s Event
+	s.SetRoleAssignmentDeletedEvent(v)
+	return s
+}
+
 // SetSchemaCreatedEvent sets Event to SchemaCreatedEvent.
 func (s *Event) SetSchemaCreatedEvent(v SchemaCreatedEvent) {
 	s.Type = SchemaCreatedEventEvent
@@ -35213,7 +34201,7 @@ func (*Event) getEventRes() {}
 // on `request_id`. It is not a live risk-evaluator input.
 // Ref: #
 type EventMetadata struct {
-	// What authorized the request, when it was not a grant on the event's project. Every event of such a
+	// What authorized the request, when it was not a role on the event's project. Every event of such a
 	// request carries it.
 	Authorization OptEventMetadataAuthorization `json:"authorization"`
 	// The OpenTelemetry trace ID of the request, set only on events from an API request (`request.api`)
@@ -35307,7 +34295,7 @@ func (s *EventMetadataAdditional) init() EventMetadataAdditional {
 	return m
 }
 
-// What authorized the request, when it was not a grant on the event's project. Every event of such a
+// What authorized the request, when it was not a role on the event's project. Every event of such a
 // request carries it.
 type EventMetadataAuthorization struct {
 	// `platform_operator`: the deployment's platform operator relation, which administers every project.
@@ -44922,146 +43910,6 @@ func NewFlowCookieInvalidGetFlowStepUnauthorized(v FlowCookieInvalid) GetFlowSte
 
 func (*GetFlowStepUnauthorized) getFlowStepRes() {}
 
-// GetGrantForbidden represents sum type.
-type GetGrantForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetGrantForbiddenType
-	AuthScopeInsufficient AuthScopeInsufficient
-	GrantPermissionDenied GrantPermissionDenied
-	UserPermissionDenied  UserPermissionDenied
-}
-
-// GetGrantForbiddenType is oneOf type of GetGrantForbidden.
-type GetGrantForbiddenType string
-
-// Possible values for GetGrantForbiddenType.
-const (
-	AuthScopeInsufficientGetGrantForbidden GetGrantForbiddenType = "auth.scope_insufficient"
-	GrantPermissionDeniedGetGrantForbidden GetGrantForbiddenType = "grant.permission_denied"
-	UserPermissionDeniedGetGrantForbidden  GetGrantForbiddenType = "user.permission_denied"
-)
-
-// IsAuthScopeInsufficient reports whether GetGrantForbidden is AuthScopeInsufficient.
-func (s GetGrantForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetGrantForbidden
-}
-
-// IsGrantPermissionDenied reports whether GetGrantForbidden is GrantPermissionDenied.
-func (s GetGrantForbidden) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedGetGrantForbidden
-}
-
-// IsUserPermissionDenied reports whether GetGrantForbidden is UserPermissionDenied.
-func (s GetGrantForbidden) IsUserPermissionDenied() bool {
-	return s.Type == UserPermissionDeniedGetGrantForbidden
-}
-
-// SetAuthScopeInsufficient sets GetGrantForbidden to AuthScopeInsufficient.
-func (s *GetGrantForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetGrantForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetGrantForbidden is AuthScopeInsufficient.
-func (s GetGrantForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetGrantForbidden returns new GetGrantForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetGrantForbidden(v AuthScopeInsufficient) GetGrantForbidden {
-	var s GetGrantForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets GetGrantForbidden to GrantPermissionDenied.
-func (s *GetGrantForbidden) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedGetGrantForbidden
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if GetGrantForbidden is GrantPermissionDenied.
-func (s GetGrantForbidden) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedGetGrantForbidden returns new GetGrantForbidden from GrantPermissionDenied.
-func NewGrantPermissionDeniedGetGrantForbidden(v GrantPermissionDenied) GetGrantForbidden {
-	var s GetGrantForbidden
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetUserPermissionDenied sets GetGrantForbidden to UserPermissionDenied.
-func (s *GetGrantForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
-	s.Type = UserPermissionDeniedGetGrantForbidden
-	s.UserPermissionDenied = v
-}
-
-// GetUserPermissionDenied returns UserPermissionDenied and true boolean if GetGrantForbidden is UserPermissionDenied.
-func (s GetGrantForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
-	if !s.IsUserPermissionDenied() {
-		return v, false
-	}
-	return s.UserPermissionDenied, true
-}
-
-// NewUserPermissionDeniedGetGrantForbidden returns new GetGrantForbidden from UserPermissionDenied.
-func NewUserPermissionDeniedGetGrantForbidden(v UserPermissionDenied) GetGrantForbidden {
-	var s GetGrantForbidden
-	s.SetUserPermissionDenied(v)
-	return s
-}
-
-func (*GetGrantForbidden) getGrantRes() {}
-
-// GetGrantNotFound represents sum type.
-type GetGrantNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type          GetGrantNotFoundType
-	GrantNotFound GrantNotFound
-}
-
-// GetGrantNotFoundType is oneOf type of GetGrantNotFound.
-type GetGrantNotFoundType string
-
-// Possible values for GetGrantNotFoundType.
-const (
-	GrantNotFoundGetGrantNotFound GetGrantNotFoundType = "grant.not_found"
-)
-
-// IsGrantNotFound reports whether GetGrantNotFound is GrantNotFound.
-func (s GetGrantNotFound) IsGrantNotFound() bool { return s.Type == GrantNotFoundGetGrantNotFound }
-
-// SetGrantNotFound sets GetGrantNotFound to GrantNotFound.
-func (s *GetGrantNotFound) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundGetGrantNotFound
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if GetGrantNotFound is GrantNotFound.
-func (s GetGrantNotFound) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundGetGrantNotFound returns new GetGrantNotFound from GrantNotFound.
-func NewGrantNotFoundGetGrantNotFound(v GrantNotFound) GetGrantNotFound {
-	var s GetGrantNotFound
-	s.SetGrantNotFound(v)
-	return s
-}
-
-func (*GetGrantNotFound) getGrantRes() {}
-
 // GetIdpForbidden represents sum type.
 type GetIdpForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -46498,6 +45346,148 @@ func NewRelNotFoundGetReleaseNotFound(v RelNotFound) GetReleaseNotFound {
 
 func (*GetReleaseNotFound) getReleaseRes() {}
 
+// GetRoleAssignmentForbidden represents sum type.
+type GetRoleAssignmentForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           GetRoleAssignmentForbiddenType
+	AuthScopeInsufficient          AuthScopeInsufficient
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	UserPermissionDenied           UserPermissionDenied
+}
+
+// GetRoleAssignmentForbiddenType is oneOf type of GetRoleAssignmentForbidden.
+type GetRoleAssignmentForbiddenType string
+
+// Possible values for GetRoleAssignmentForbiddenType.
+const (
+	AuthScopeInsufficientGetRoleAssignmentForbidden          GetRoleAssignmentForbiddenType = "auth.scope_insufficient"
+	RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden GetRoleAssignmentForbiddenType = "role_assignment.permission_denied"
+	UserPermissionDeniedGetRoleAssignmentForbidden           GetRoleAssignmentForbiddenType = "user.permission_denied"
+)
+
+// IsAuthScopeInsufficient reports whether GetRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s GetRoleAssignmentForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetRoleAssignmentForbidden
+}
+
+// IsRoleAssignmentPermissionDenied reports whether GetRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s GetRoleAssignmentForbidden) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden
+}
+
+// IsUserPermissionDenied reports whether GetRoleAssignmentForbidden is UserPermissionDenied.
+func (s GetRoleAssignmentForbidden) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedGetRoleAssignmentForbidden
+}
+
+// SetAuthScopeInsufficient sets GetRoleAssignmentForbidden to AuthScopeInsufficient.
+func (s *GetRoleAssignmentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetRoleAssignmentForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetRoleAssignmentForbidden is AuthScopeInsufficient.
+func (s GetRoleAssignmentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetRoleAssignmentForbidden returns new GetRoleAssignmentForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetRoleAssignmentForbidden(v AuthScopeInsufficient) GetRoleAssignmentForbidden {
+	var s GetRoleAssignmentForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets GetRoleAssignmentForbidden to RoleAssignmentPermissionDenied.
+func (s *GetRoleAssignmentForbidden) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedGetRoleAssignmentForbidden
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if GetRoleAssignmentForbidden is RoleAssignmentPermissionDenied.
+func (s GetRoleAssignmentForbidden) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedGetRoleAssignmentForbidden returns new GetRoleAssignmentForbidden from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedGetRoleAssignmentForbidden(v RoleAssignmentPermissionDenied) GetRoleAssignmentForbidden {
+	var s GetRoleAssignmentForbidden
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetUserPermissionDenied sets GetRoleAssignmentForbidden to UserPermissionDenied.
+func (s *GetRoleAssignmentForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedGetRoleAssignmentForbidden
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if GetRoleAssignmentForbidden is UserPermissionDenied.
+func (s GetRoleAssignmentForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedGetRoleAssignmentForbidden returns new GetRoleAssignmentForbidden from UserPermissionDenied.
+func NewUserPermissionDeniedGetRoleAssignmentForbidden(v UserPermissionDenied) GetRoleAssignmentForbidden {
+	var s GetRoleAssignmentForbidden
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+func (*GetRoleAssignmentForbidden) getRoleAssignmentRes() {}
+
+// GetRoleAssignmentNotFound represents sum type.
+type GetRoleAssignmentNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   GetRoleAssignmentNotFoundType
+	RoleAssignmentNotFound RoleAssignmentNotFound
+}
+
+// GetRoleAssignmentNotFoundType is oneOf type of GetRoleAssignmentNotFound.
+type GetRoleAssignmentNotFoundType string
+
+// Possible values for GetRoleAssignmentNotFoundType.
+const (
+	RoleAssignmentNotFoundGetRoleAssignmentNotFound GetRoleAssignmentNotFoundType = "role_assignment.not_found"
+)
+
+// IsRoleAssignmentNotFound reports whether GetRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s GetRoleAssignmentNotFound) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundGetRoleAssignmentNotFound
+}
+
+// SetRoleAssignmentNotFound sets GetRoleAssignmentNotFound to RoleAssignmentNotFound.
+func (s *GetRoleAssignmentNotFound) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundGetRoleAssignmentNotFound
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if GetRoleAssignmentNotFound is RoleAssignmentNotFound.
+func (s GetRoleAssignmentNotFound) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundGetRoleAssignmentNotFound returns new GetRoleAssignmentNotFound from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundGetRoleAssignmentNotFound(v RoleAssignmentNotFound) GetRoleAssignmentNotFound {
+	var s GetRoleAssignmentNotFound
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+func (*GetRoleAssignmentNotFound) getRoleAssignmentRes() {}
+
 // GetSchemaForbidden represents sum type.
 type GetSchemaForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -47171,850 +46161,6 @@ func NewVarNotFoundGetVariableNotFound(v VarNotFound) GetVariableNotFound {
 }
 
 func (*GetVariableNotFound) getVariableRes() {}
-
-// A collaboration grant: it gives a user or a team a role on a project. Check which of `user` or
-// `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds extra fields
-// on the same object rather than a sibling.
-// Ref: #
-type Grant struct {
-	// Managed assignment id (`asgn_<opaque>`).
-	ID string `json:"id"`
-	// The project this grant is scoped to.
-	ProjectID string `json:"project_id"`
-	// The type of object the role applies to. Always `project` for this API.
-	ObjectType GrantObjectType `json:"object_type"`
-	// The role on the project.
-	Relation GrantRelation `json:"relation"`
-	// When the grant was created.
-	CreatedAt time.Time `json:"created_at"`
-	// When the grant expires. Null when it does not expire. GET still returns expired unrevoked grants;
-	// authorization ignores them.
-	ExpiresAt OptNilDateTime `json:"expires_at"`
-	// Present on a user grant. Omit on a team grant. Always a user-ref (`user_id`); expand adds envelope
-	// fields on this same object.
-	User OptGrantUser `json:"user"`
-	// Present on a team grant. Omit on a user grant. Always a team-ref (`team_id`); expand adds envelope
-	// fields on this same object.
-	Team OptGrantTeam `json:"team"`
-}
-
-// GetID returns the value of ID.
-func (s *Grant) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *Grant) GetProjectID() string {
-	return s.ProjectID
-}
-
-// GetObjectType returns the value of ObjectType.
-func (s *Grant) GetObjectType() GrantObjectType {
-	return s.ObjectType
-}
-
-// GetRelation returns the value of Relation.
-func (s *Grant) GetRelation() GrantRelation {
-	return s.Relation
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Grant) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetExpiresAt returns the value of ExpiresAt.
-func (s *Grant) GetExpiresAt() OptNilDateTime {
-	return s.ExpiresAt
-}
-
-// GetUser returns the value of User.
-func (s *Grant) GetUser() OptGrantUser {
-	return s.User
-}
-
-// GetTeam returns the value of Team.
-func (s *Grant) GetTeam() OptGrantTeam {
-	return s.Team
-}
-
-// SetID sets the value of ID.
-func (s *Grant) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *Grant) SetProjectID(val string) {
-	s.ProjectID = val
-}
-
-// SetObjectType sets the value of ObjectType.
-func (s *Grant) SetObjectType(val GrantObjectType) {
-	s.ObjectType = val
-}
-
-// SetRelation sets the value of Relation.
-func (s *Grant) SetRelation(val GrantRelation) {
-	s.Relation = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Grant) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetExpiresAt sets the value of ExpiresAt.
-func (s *Grant) SetExpiresAt(val OptNilDateTime) {
-	s.ExpiresAt = val
-}
-
-// SetUser sets the value of User.
-func (s *Grant) SetUser(val OptGrantUser) {
-	s.User = val
-}
-
-// SetTeam sets the value of Team.
-func (s *Grant) SetTeam(val OptGrantTeam) {
-	s.Team = val
-}
-
-func (*Grant) createGrantRes() {}
-func (*Grant) getGrantRes()    {}
-
-// Merged schema.
-// Ref: #
-type GrantAlreadyExists struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantAlreadyExistsDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantAlreadyExists) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantAlreadyExists) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantAlreadyExists) GetDetails() OptGrantAlreadyExistsDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantAlreadyExists) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantAlreadyExists) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantAlreadyExists) SetDetails(val OptGrantAlreadyExistsDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantAlreadyExistsDetails map[string]jx.Raw
-
-func (s *GrantAlreadyExistsDetails) init() GrantAlreadyExistsDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Ask for extra fields on the bound user or team. Those extras land on `user` or `team` themselves;
-// there is no sibling `principal` object.
-//
-// `principal` adds `schema`, `attributes`, and `metadata` on `user`, or `status`, `created_at`, and
-// `updated_at` on `team`. The id (`user_id` / `team_id`) is always present. If the user or team cannot
-// be loaded, the object stays id-only — the same shape as not expanding.
-//
-// Expanding requires read on the whole of the principal's home project (the platform project when the
-// server has one), checked once per home project. A project secret of another project never has it,
-// and a session has it only with a grant that covers the whole of that project. A caller without it
-// gets 403 `user.permission_denied`; extras are never omitted silently. An access token issued for a
-// person also needs the scope `user.read`, and gets 403 `auth.scope_insufficient` without it. Without
-// `expand`, every caller who may read the grants sees `user_id`, `identifier` and `display`, or the
-// team's `name`.
-// Ref: #
-type GrantExpand string
-
-const (
-	GrantExpandPrincipal GrantExpand = "principal"
-)
-
-// AllValues returns all GrantExpand values.
-func (GrantExpand) AllValues() []GrantExpand {
-	return []GrantExpand{
-		GrantExpandPrincipal,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantExpand) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantExpandPrincipal:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantExpand) UnmarshalText(data []byte) error {
-	switch GrantExpand(data) {
-	case GrantExpandPrincipal:
-		*s = GrantExpandPrincipal
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Field to filter grants by:
-//
-//   - `created_at`: RFC3339 timestamp
-//   - `user_id`: user principal id (`user_<opaque>`)
-//   - `team_id`: team principal id (`team_<opaque>`)
-//   - `relation`: `viewer`, `editor`, or `admin`
-//   - `expires_at`: RFC3339 timestamp (null when the grant does not expire)
-//
-// Ref: #
-type GrantFilterField string
-
-const (
-	GrantFilterFieldCreatedAt GrantFilterField = "created_at"
-	GrantFilterFieldUserID    GrantFilterField = "user_id"
-	GrantFilterFieldTeamID    GrantFilterField = "team_id"
-	GrantFilterFieldRelation  GrantFilterField = "relation"
-	GrantFilterFieldExpiresAt GrantFilterField = "expires_at"
-)
-
-// AllValues returns all GrantFilterField values.
-func (GrantFilterField) AllValues() []GrantFilterField {
-	return []GrantFilterField{
-		GrantFilterFieldCreatedAt,
-		GrantFilterFieldUserID,
-		GrantFilterFieldTeamID,
-		GrantFilterFieldRelation,
-		GrantFilterFieldExpiresAt,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantFilterField) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantFilterFieldCreatedAt:
-		return []byte(s), nil
-	case GrantFilterFieldUserID:
-		return []byte(s), nil
-	case GrantFilterFieldTeamID:
-		return []byte(s), nil
-	case GrantFilterFieldRelation:
-		return []byte(s), nil
-	case GrantFilterFieldExpiresAt:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantFilterField) UnmarshalText(data []byte) error {
-	switch GrantFilterField(data) {
-	case GrantFilterFieldCreatedAt:
-		*s = GrantFilterFieldCreatedAt
-		return nil
-	case GrantFilterFieldUserID:
-		*s = GrantFilterFieldUserID
-		return nil
-	case GrantFilterFieldTeamID:
-		*s = GrantFilterFieldTeamID
-		return nil
-	case GrantFilterFieldRelation:
-		*s = GrantFilterFieldRelation
-		return nil
-	case GrantFilterFieldExpiresAt:
-		*s = GrantFilterFieldExpiresAt
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantInvalid) GetDetails() OptGrantInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantInvalid) SetDetails(val OptGrantInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantInvalidDetails map[string]jx.Raw
-
-func (s *GrantInvalidDetails) init() GrantInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantNotFound) GetDetails() OptGrantNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantNotFound) SetDetails(val OptGrantNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantNotFoundDetails map[string]jx.Raw
-
-func (s *GrantNotFoundDetails) init() GrantNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The type of object the role applies to. Always `project` for this API.
-type GrantObjectType string
-
-const (
-	GrantObjectTypeProject GrantObjectType = "project"
-)
-
-// AllValues returns all GrantObjectType values.
-func (GrantObjectType) AllValues() []GrantObjectType {
-	return []GrantObjectType{
-		GrantObjectTypeProject,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantObjectType) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantObjectTypeProject:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantObjectType) UnmarshalText(data []byte) error {
-	switch GrantObjectType(data) {
-	case GrantObjectTypeProject:
-		*s = GrantObjectTypeProject
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantPermissionDenied struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantPermissionDeniedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantPermissionDenied) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantPermissionDenied) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantPermissionDenied) GetDetails() OptGrantPermissionDeniedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantPermissionDenied) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantPermissionDenied) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantPermissionDenied) SetDetails(val OptGrantPermissionDeniedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantPermissionDeniedDetails map[string]jx.Raw
-
-func (s *GrantPermissionDeniedDetails) init() GrantPermissionDeniedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantPrincipalNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantPrincipalNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantPrincipalNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantPrincipalNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantPrincipalNotFound) GetDetails() OptGrantPrincipalNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantPrincipalNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantPrincipalNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantPrincipalNotFound) SetDetails(val OptGrantPrincipalNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantPrincipalNotFoundDetails map[string]jx.Raw
-
-func (s *GrantPrincipalNotFoundDetails) init() GrantPrincipalNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type GrantProjectUnclaimed struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptGrantProjectUnclaimedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *GrantProjectUnclaimed) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *GrantProjectUnclaimed) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *GrantProjectUnclaimed) GetDetails() OptGrantProjectUnclaimedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *GrantProjectUnclaimed) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *GrantProjectUnclaimed) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *GrantProjectUnclaimed) SetDetails(val OptGrantProjectUnclaimedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type GrantProjectUnclaimedDetails map[string]jx.Raw
-
-func (s *GrantProjectUnclaimedDetails) init() GrantProjectUnclaimedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The role on the project.
-type GrantRelation string
-
-const (
-	GrantRelationViewer GrantRelation = "viewer"
-	GrantRelationEditor GrantRelation = "editor"
-	GrantRelationAdmin  GrantRelation = "admin"
-)
-
-// AllValues returns all GrantRelation values.
-func (GrantRelation) AllValues() []GrantRelation {
-	return []GrantRelation{
-		GrantRelationViewer,
-		GrantRelationEditor,
-		GrantRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantRelationViewer:
-		return []byte(s), nil
-	case GrantRelationEditor:
-		return []byte(s), nil
-	case GrantRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantRelation) UnmarshalText(data []byte) error {
-	switch GrantRelation(data) {
-	case GrantRelationViewer:
-		*s = GrantRelationViewer
-		return nil
-	case GrantRelationEditor:
-		*s = GrantRelationEditor
-		return nil
-	case GrantRelationAdmin:
-		*s = GrantRelationAdmin
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Field to sort grants by. Default is `created_at` ascending with `id` as the tiebreaker.
-// Ref: #
-type GrantSortingField string
-
-const (
-	GrantSortingFieldCreatedAt GrantSortingField = "created_at"
-	GrantSortingFieldExpiresAt GrantSortingField = "expires_at"
-	GrantSortingFieldID        GrantSortingField = "id"
-)
-
-// AllValues returns all GrantSortingField values.
-func (GrantSortingField) AllValues() []GrantSortingField {
-	return []GrantSortingField{
-		GrantSortingFieldCreatedAt,
-		GrantSortingFieldExpiresAt,
-		GrantSortingFieldID,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s GrantSortingField) MarshalText() ([]byte, error) {
-	switch s {
-	case GrantSortingFieldCreatedAt:
-		return []byte(s), nil
-	case GrantSortingFieldExpiresAt:
-		return []byte(s), nil
-	case GrantSortingFieldID:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *GrantSortingField) UnmarshalText(data []byte) error {
-	switch GrantSortingField(data) {
-	case GrantSortingFieldCreatedAt:
-		*s = GrantSortingFieldCreatedAt
-		return nil
-	case GrantSortingFieldExpiresAt:
-		*s = GrantSortingFieldExpiresAt
-		return nil
-	case GrantSortingFieldID:
-		*s = GrantSortingFieldID
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type GrantTeam struct {
-	// The referenced team's ID (`team_<opaque>`). Always present.
-	TeamID string `json:"team_id"`
-	// The team's name. Absent when the team can no longer be loaded, or where the referencing endpoint
-	// leaves it out for a team the caller may not see.
-	Name OptString `json:"name"`
-	// Team lifecycle. Present only when the request asked for `expand: ["principal"]` and the team could
-	// be loaded.
-	Status OptTeamStatus `json:"status"`
-	// When the team was created. Present only when expand loaded the team.
-	CreatedAt OptDateTime `json:"created_at"`
-	// When the team was last updated. Present only when expand loaded the team.
-	UpdatedAt OptDateTime `json:"updated_at"`
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *GrantTeam) GetTeamID() string {
-	return s.TeamID
-}
-
-// GetName returns the value of Name.
-func (s *GrantTeam) GetName() OptString {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *GrantTeam) GetStatus() OptTeamStatus {
-	return s.Status
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *GrantTeam) GetCreatedAt() OptDateTime {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *GrantTeam) GetUpdatedAt() OptDateTime {
-	return s.UpdatedAt
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *GrantTeam) SetTeamID(val string) {
-	s.TeamID = val
-}
-
-// SetName sets the value of Name.
-func (s *GrantTeam) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetStatus sets the value of Status.
-func (s *GrantTeam) SetStatus(val OptTeamStatus) {
-	s.Status = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *GrantTeam) SetCreatedAt(val OptDateTime) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *GrantTeam) SetUpdatedAt(val OptDateTime) {
-	s.UpdatedAt = val
-}
-
-// Merged schema.
-// Ref: #
-type GrantUser struct {
-	// The referenced user's ID. Always present.
-	UserID UserID `json:"user_id"`
-	// The current value of the schema's designated identifier (`x-identifier`). Absent when the schema
-	// designates no identifier or the user carries no value for it.
-	Identifier OptString `json:"identifier"`
-	// The schema property `identifier` came from, so clients can reach the property's schema for semantics
-	// (a mailto link, a field label) instead of guessing from the value. Present exactly when `identifier`
-	// is.
-	IdentifierProperty OptString `json:"identifier_property"`
-	// The `x-display` rendering: the designated properties' values joined in list order. It is for display
-	// only and names no source. Absent when the schema designates no display properties or the user
-	// carries no values for them.
-	Display OptString `json:"display"`
-	// The schema that defines `attributes`. Present only when the request asked for
-	// `expand: ["principal"]` and the user could be loaded.
-	Schema OptString `json:"schema"`
-	// Present only when the request asked for `expand: ["principal"]` and the user could be loaded.
-	Attributes OptUserAttributes `json:"attributes"`
-	// Server-owned user envelope. Present only when the request asked for `expand: ["principal"]` and the
-	// user could be loaded. Grant expand does not populate `lifecycle_owner_team`.
-	Metadata OptUserMetadata `json:"metadata"`
-}
-
-// GetUserID returns the value of UserID.
-func (s *GrantUser) GetUserID() UserID {
-	return s.UserID
-}
-
-// GetIdentifier returns the value of Identifier.
-func (s *GrantUser) GetIdentifier() OptString {
-	return s.Identifier
-}
-
-// GetIdentifierProperty returns the value of IdentifierProperty.
-func (s *GrantUser) GetIdentifierProperty() OptString {
-	return s.IdentifierProperty
-}
-
-// GetDisplay returns the value of Display.
-func (s *GrantUser) GetDisplay() OptString {
-	return s.Display
-}
-
-// GetSchema returns the value of Schema.
-func (s *GrantUser) GetSchema() OptString {
-	return s.Schema
-}
-
-// GetAttributes returns the value of Attributes.
-func (s *GrantUser) GetAttributes() OptUserAttributes {
-	return s.Attributes
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *GrantUser) GetMetadata() OptUserMetadata {
-	return s.Metadata
-}
-
-// SetUserID sets the value of UserID.
-func (s *GrantUser) SetUserID(val UserID) {
-	s.UserID = val
-}
-
-// SetIdentifier sets the value of Identifier.
-func (s *GrantUser) SetIdentifier(val OptString) {
-	s.Identifier = val
-}
-
-// SetIdentifierProperty sets the value of IdentifierProperty.
-func (s *GrantUser) SetIdentifierProperty(val OptString) {
-	s.IdentifierProperty = val
-}
-
-// SetDisplay sets the value of Display.
-func (s *GrantUser) SetDisplay(val OptString) {
-	s.Display = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *GrantUser) SetSchema(val OptString) {
-	s.Schema = val
-}
-
-// SetAttributes sets the value of Attributes.
-func (s *GrantUser) SetAttributes(val OptUserAttributes) {
-	s.Attributes = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *GrantUser) SetMetadata(val OptUserMetadata) {
-	s.Metadata = val
-}
 
 // The handoff token and its expiry.
 //
@@ -51064,15 +49210,15 @@ func (*InternalServerErrorResponse) completeProjectClaimRes()            {}
 func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes() {}
 func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()      {}
 func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()        {}
-func (*InternalServerErrorResponse) createGrantRes()                     {}
 func (*InternalServerErrorResponse) createProjectClaimRes()              {}
 func (*InternalServerErrorResponse) createReleaseRes()                   {}
+func (*InternalServerErrorResponse) createRoleAssignmentRes()            {}
 func (*InternalServerErrorResponse) createTeamMembershipRes()            {}
 func (*InternalServerErrorResponse) createTeamRes()                      {}
 func (*InternalServerErrorResponse) createUserPasskeyRegistrationRes()   {}
 func (*InternalServerErrorResponse) createUserRes()                      {}
 func (*InternalServerErrorResponse) deactivateTeamRes()                  {}
-func (*InternalServerErrorResponse) deleteGrantRes()                     {}
+func (*InternalServerErrorResponse) deleteRoleAssignmentRes()            {}
 func (*InternalServerErrorResponse) deleteTeamMembershipRes()            {}
 func (*InternalServerErrorResponse) deleteUserRes()                      {}
 func (*InternalServerErrorResponse) deleteVariableRes()                  {}
@@ -51085,7 +49231,6 @@ func (*InternalServerErrorResponse) getDelegationRes()                   {}
 func (*InternalServerErrorResponse) getDeploymentRes()                   {}
 func (*InternalServerErrorResponse) getEventRes()                        {}
 func (*InternalServerErrorResponse) getFlowDefinitionRes()               {}
-func (*InternalServerErrorResponse) getGrantRes()                        {}
 func (*InternalServerErrorResponse) getIdpRes()                          {}
 func (*InternalServerErrorResponse) getIdpRevisionRes()                  {}
 func (*InternalServerErrorResponse) getInvitationRes()                   {}
@@ -51103,6 +49248,7 @@ func (*InternalServerErrorResponse) getProjectClaimWindowRes()           {}
 func (*InternalServerErrorResponse) getProjectRes()                      {}
 func (*InternalServerErrorResponse) getReadyRes()                        {}
 func (*InternalServerErrorResponse) getReleaseRes()                      {}
+func (*InternalServerErrorResponse) getRoleAssignmentRes()               {}
 func (*InternalServerErrorResponse) getSchemaRes()                       {}
 func (*InternalServerErrorResponse) getSessionRes()                      {}
 func (*InternalServerErrorResponse) getTeamRes()                         {}
@@ -51140,9 +49286,9 @@ func (*InternalServerErrorResponse) publishPolicyRes()                   {}
 func (*InternalServerErrorResponse) publishSchemaRes()                   {}
 func (*InternalServerErrorResponse) queryApplicationsRes()               {}
 func (*InternalServerErrorResponse) queryDelegationsRes()                {}
-func (*InternalServerErrorResponse) queryGrantsRes()                     {}
 func (*InternalServerErrorResponse) queryIdpsRes()                       {}
 func (*InternalServerErrorResponse) queryProjectsRes()                   {}
+func (*InternalServerErrorResponse) queryRoleAssignmentsRes()            {}
 func (*InternalServerErrorResponse) querySessionsRes()                   {}
 func (*InternalServerErrorResponse) queryTeamsRes()                      {}
 func (*InternalServerErrorResponse) queryUsersRes()                      {}
@@ -51696,7 +49842,7 @@ func (s *InvSelfRejectDetails) init() InvSelfRejectDetails {
 	return m
 }
 
-// An invitation is a link, valid for 72 hours, that grants a role to whoever redeems it. Discriminate
+// An invitation is a link, valid for 72 hours, that gives a role to whoever redeems it. Discriminate
 // on `type`; the object named after the type holds everything specific to that type.
 // Ref: #
 // Invitation represents sum type.
@@ -52263,8 +50409,9 @@ func (s *InvitationAcceptedEventDelegationType) UnmarshalText(data []byte) error
 
 // Payload for `invitation.accepted`. The invitation ID is the event's `entity_id`, and `user_id` is
 // the user who redeemed the link. Discriminate on `type`; the object named after it says what the
-// invitation granted. Grant events the acceptance writes, such as `authz.granted`, carry this event's
-// `request_id`. There are none when the user already holds an identical active grant.
+// invitation granted. Role assignment events the acceptance writes, such as `role_assignment.created`,
+// carry this event's `request_id`. There are none when the user already holds an identical active role
+// assignment.
 // Ref: #
 // InvitationAcceptedPayload represents sum type.
 type InvitationAcceptedPayload struct {
@@ -53695,7 +51842,7 @@ func (s *InvitationCreatedEventDelegationType) UnmarshalText(data []byte) error 
 }
 
 // Payload for `invitation.created`. The invitation ID is the event's `entity_id`. Discriminate on
-// `type`; the object named after it says what the invitation's link grants. The metadata entered at
+// `type`; the object named after it says what the invitation's link gives. The metadata entered at
 // creation and the link's token never appear.
 // Ref: #
 // InvitationCreatedPayload represents sum type.
@@ -53963,8 +52110,8 @@ func (s *InvitationCreatedTeamMemberPayloadType) UnmarshalText(data []byte) erro
 //
 //   - `inviter`: the user who created the invitation, as `inviter`, a user reference. It is null when a
 //     project secret created the invitation. The property is omitted when not requested.
-//     It needs no permission beyond listing: like the user on a grant, the reference carries only
-//     `user_id`, `identifier` and `display`, never the user's record.
+//     It needs no permission beyond listing: like the user on a role assignment, the reference carries
+//     only `user_id`, `identifier` and `display`, never the user's record.
 //
 // Ref: #
 type InvitationExpand string
@@ -54006,48 +52153,48 @@ type InvitationID string
 // The access the signed-in user already has to the project.
 // Ref: #
 type InvitationLookupMembership struct {
-	// The user's strongest role on the project, by any path: a grant to them or to a team they're in, the
-	// owning team, or operating the deployment. A stronger role includes the weaker ones.
-	Relation InvitationLookupMembershipRelation `json:"relation"`
+	// The user's strongest role on the project, by any path: a role assignment to them or to a team
+	// they're in, the owning team, or operating the deployment. A stronger role includes the weaker ones.
+	Role InvitationLookupMembershipRole `json:"role"`
 }
 
-// GetRelation returns the value of Relation.
-func (s *InvitationLookupMembership) GetRelation() InvitationLookupMembershipRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *InvitationLookupMembership) GetRole() InvitationLookupMembershipRole {
+	return s.Role
 }
 
-// SetRelation sets the value of Relation.
-func (s *InvitationLookupMembership) SetRelation(val InvitationLookupMembershipRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *InvitationLookupMembership) SetRole(val InvitationLookupMembershipRole) {
+	s.Role = val
 }
 
-// The user's strongest role on the project, by any path: a grant to them or to a team they're in, the
-// owning team, or operating the deployment. A stronger role includes the weaker ones.
-type InvitationLookupMembershipRelation string
+// The user's strongest role on the project, by any path: a role assignment to them or to a team
+// they're in, the owning team, or operating the deployment. A stronger role includes the weaker ones.
+type InvitationLookupMembershipRole string
 
 const (
-	InvitationLookupMembershipRelationViewer InvitationLookupMembershipRelation = "viewer"
-	InvitationLookupMembershipRelationEditor InvitationLookupMembershipRelation = "editor"
-	InvitationLookupMembershipRelationAdmin  InvitationLookupMembershipRelation = "admin"
+	InvitationLookupMembershipRoleViewer InvitationLookupMembershipRole = "viewer"
+	InvitationLookupMembershipRoleEditor InvitationLookupMembershipRole = "editor"
+	InvitationLookupMembershipRoleAdmin  InvitationLookupMembershipRole = "admin"
 )
 
-// AllValues returns all InvitationLookupMembershipRelation values.
-func (InvitationLookupMembershipRelation) AllValues() []InvitationLookupMembershipRelation {
-	return []InvitationLookupMembershipRelation{
-		InvitationLookupMembershipRelationViewer,
-		InvitationLookupMembershipRelationEditor,
-		InvitationLookupMembershipRelationAdmin,
+// AllValues returns all InvitationLookupMembershipRole values.
+func (InvitationLookupMembershipRole) AllValues() []InvitationLookupMembershipRole {
+	return []InvitationLookupMembershipRole{
+		InvitationLookupMembershipRoleViewer,
+		InvitationLookupMembershipRoleEditor,
+		InvitationLookupMembershipRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s InvitationLookupMembershipRelation) MarshalText() ([]byte, error) {
+func (s InvitationLookupMembershipRole) MarshalText() ([]byte, error) {
 	switch s {
-	case InvitationLookupMembershipRelationViewer:
+	case InvitationLookupMembershipRoleViewer:
 		return []byte(s), nil
-	case InvitationLookupMembershipRelationEditor:
+	case InvitationLookupMembershipRoleEditor:
 		return []byte(s), nil
-	case InvitationLookupMembershipRelationAdmin:
+	case InvitationLookupMembershipRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54055,16 +52202,16 @@ func (s InvitationLookupMembershipRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *InvitationLookupMembershipRelation) UnmarshalText(data []byte) error {
-	switch InvitationLookupMembershipRelation(data) {
-	case InvitationLookupMembershipRelationViewer:
-		*s = InvitationLookupMembershipRelationViewer
+func (s *InvitationLookupMembershipRole) UnmarshalText(data []byte) error {
+	switch InvitationLookupMembershipRole(data) {
+	case InvitationLookupMembershipRoleViewer:
+		*s = InvitationLookupMembershipRoleViewer
 		return nil
-	case InvitationLookupMembershipRelationEditor:
-		*s = InvitationLookupMembershipRelationEditor
+	case InvitationLookupMembershipRoleEditor:
+		*s = InvitationLookupMembershipRoleEditor
 		return nil
-	case InvitationLookupMembershipRelationAdmin:
-		*s = InvitationLookupMembershipRelationAdmin
+	case InvitationLookupMembershipRoleAdmin:
+		*s = InvitationLookupMembershipRoleAdmin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -54806,46 +52953,46 @@ func (s *InvitationProjectMemberCreatedByType) UnmarshalText(data []byte) error 
 // Type-specific input for a `project_member` invitation.
 // Ref: #
 type InvitationProjectMemberPayload struct {
-	// The project role the accepter receives, as in `POST /grants`.
-	Relation InvitationProjectMemberPayloadRelation `json:"relation"`
+	// The project role the accepter receives, as in `POST /role_assignments`.
+	Role InvitationProjectMemberPayloadRole `json:"role"`
 }
 
-// GetRelation returns the value of Relation.
-func (s *InvitationProjectMemberPayload) GetRelation() InvitationProjectMemberPayloadRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *InvitationProjectMemberPayload) GetRole() InvitationProjectMemberPayloadRole {
+	return s.Role
 }
 
-// SetRelation sets the value of Relation.
-func (s *InvitationProjectMemberPayload) SetRelation(val InvitationProjectMemberPayloadRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *InvitationProjectMemberPayload) SetRole(val InvitationProjectMemberPayloadRole) {
+	s.Role = val
 }
 
-// The project role the accepter receives, as in `POST /grants`.
-type InvitationProjectMemberPayloadRelation string
+// The project role the accepter receives, as in `POST /role_assignments`.
+type InvitationProjectMemberPayloadRole string
 
 const (
-	InvitationProjectMemberPayloadRelationViewer InvitationProjectMemberPayloadRelation = "viewer"
-	InvitationProjectMemberPayloadRelationEditor InvitationProjectMemberPayloadRelation = "editor"
-	InvitationProjectMemberPayloadRelationAdmin  InvitationProjectMemberPayloadRelation = "admin"
+	InvitationProjectMemberPayloadRoleViewer InvitationProjectMemberPayloadRole = "viewer"
+	InvitationProjectMemberPayloadRoleEditor InvitationProjectMemberPayloadRole = "editor"
+	InvitationProjectMemberPayloadRoleAdmin  InvitationProjectMemberPayloadRole = "admin"
 )
 
-// AllValues returns all InvitationProjectMemberPayloadRelation values.
-func (InvitationProjectMemberPayloadRelation) AllValues() []InvitationProjectMemberPayloadRelation {
-	return []InvitationProjectMemberPayloadRelation{
-		InvitationProjectMemberPayloadRelationViewer,
-		InvitationProjectMemberPayloadRelationEditor,
-		InvitationProjectMemberPayloadRelationAdmin,
+// AllValues returns all InvitationProjectMemberPayloadRole values.
+func (InvitationProjectMemberPayloadRole) AllValues() []InvitationProjectMemberPayloadRole {
+	return []InvitationProjectMemberPayloadRole{
+		InvitationProjectMemberPayloadRoleViewer,
+		InvitationProjectMemberPayloadRoleEditor,
+		InvitationProjectMemberPayloadRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s InvitationProjectMemberPayloadRelation) MarshalText() ([]byte, error) {
+func (s InvitationProjectMemberPayloadRole) MarshalText() ([]byte, error) {
 	switch s {
-	case InvitationProjectMemberPayloadRelationViewer:
+	case InvitationProjectMemberPayloadRoleViewer:
 		return []byte(s), nil
-	case InvitationProjectMemberPayloadRelationEditor:
+	case InvitationProjectMemberPayloadRoleEditor:
 		return []byte(s), nil
-	case InvitationProjectMemberPayloadRelationAdmin:
+	case InvitationProjectMemberPayloadRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -54853,16 +53000,16 @@ func (s InvitationProjectMemberPayloadRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *InvitationProjectMemberPayloadRelation) UnmarshalText(data []byte) error {
-	switch InvitationProjectMemberPayloadRelation(data) {
-	case InvitationProjectMemberPayloadRelationViewer:
-		*s = InvitationProjectMemberPayloadRelationViewer
+func (s *InvitationProjectMemberPayloadRole) UnmarshalText(data []byte) error {
+	switch InvitationProjectMemberPayloadRole(data) {
+	case InvitationProjectMemberPayloadRoleViewer:
+		*s = InvitationProjectMemberPayloadRoleViewer
 		return nil
-	case InvitationProjectMemberPayloadRelationEditor:
-		*s = InvitationProjectMemberPayloadRelationEditor
+	case InvitationProjectMemberPayloadRoleEditor:
+		*s = InvitationProjectMemberPayloadRoleEditor
 		return nil
-	case InvitationProjectMemberPayloadRelationAdmin:
-		*s = InvitationProjectMemberPayloadRelationAdmin
+	case InvitationProjectMemberPayloadRoleAdmin:
+		*s = InvitationProjectMemberPayloadRoleAdmin
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -58928,54 +57075,6 @@ func NewProjNotFoundListProjectMembersNotFound(v ProjNotFound) ListProjectMember
 
 func (*ListProjectMembersNotFound) listProjectMembersRes() {}
 
-type ListProjectMembersRelation string
-
-const (
-	ListProjectMembersRelationViewer ListProjectMembersRelation = "viewer"
-	ListProjectMembersRelationEditor ListProjectMembersRelation = "editor"
-	ListProjectMembersRelationAdmin  ListProjectMembersRelation = "admin"
-)
-
-// AllValues returns all ListProjectMembersRelation values.
-func (ListProjectMembersRelation) AllValues() []ListProjectMembersRelation {
-	return []ListProjectMembersRelation{
-		ListProjectMembersRelationViewer,
-		ListProjectMembersRelationEditor,
-		ListProjectMembersRelationAdmin,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListProjectMembersRelation) MarshalText() ([]byte, error) {
-	switch s {
-	case ListProjectMembersRelationViewer:
-		return []byte(s), nil
-	case ListProjectMembersRelationEditor:
-		return []byte(s), nil
-	case ListProjectMembersRelationAdmin:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListProjectMembersRelation) UnmarshalText(data []byte) error {
-	switch ListProjectMembersRelation(data) {
-	case ListProjectMembersRelationViewer:
-		*s = ListProjectMembersRelationViewer
-		return nil
-	case ListProjectMembersRelationEditor:
-		*s = ListProjectMembersRelationEditor
-		return nil
-	case ListProjectMembersRelationAdmin:
-		*s = ListProjectMembersRelationAdmin
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // A page of the people who have a role on a project.
 // Ref: #
 type ListProjectMembersResponse struct {
@@ -59006,6 +57105,54 @@ func (s *ListProjectMembersResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*ListProjectMembersResponse) listProjectMembersRes() {}
+
+type ListProjectMembersRole string
+
+const (
+	ListProjectMembersRoleViewer ListProjectMembersRole = "viewer"
+	ListProjectMembersRoleEditor ListProjectMembersRole = "editor"
+	ListProjectMembersRoleAdmin  ListProjectMembersRole = "admin"
+)
+
+// AllValues returns all ListProjectMembersRole values.
+func (ListProjectMembersRole) AllValues() []ListProjectMembersRole {
+	return []ListProjectMembersRole{
+		ListProjectMembersRoleViewer,
+		ListProjectMembersRoleEditor,
+		ListProjectMembersRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListProjectMembersRole) MarshalText() ([]byte, error) {
+	switch s {
+	case ListProjectMembersRoleViewer:
+		return []byte(s), nil
+	case ListProjectMembersRoleEditor:
+		return []byte(s), nil
+	case ListProjectMembersRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListProjectMembersRole) UnmarshalText(data []byte) error {
+	switch ListProjectMembersRole(data) {
+	case ListProjectMembersRoleViewer:
+		*s = ListProjectMembersRoleViewer
+		return nil
+	case ListProjectMembersRoleEditor:
+		*s = ListProjectMembersRoleEditor
+		return nil
+	case ListProjectMembersRoleAdmin:
+		*s = ListProjectMembersRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // ListProjectPreviewsForbidden represents sum type.
 type ListProjectPreviewsForbidden struct {
@@ -60510,18 +58657,18 @@ func (*NotImplementedResponse) createAuthAttemptHandoffRes()        {}
 func (*NotImplementedResponse) createAuthAttemptRes()               {}
 func (*NotImplementedResponse) createDeploymentRes()                {}
 func (*NotImplementedResponse) createFlowRes()                      {}
-func (*NotImplementedResponse) createGrantRes()                     {}
 func (*NotImplementedResponse) createMyPersonalAccessTokenRes()     {}
 func (*NotImplementedResponse) createProjectClaimRes()              {}
 func (*NotImplementedResponse) createProjectRes()                   {}
 func (*NotImplementedResponse) createReleaseRes()                   {}
+func (*NotImplementedResponse) createRoleAssignmentRes()            {}
 func (*NotImplementedResponse) createSessionRes()                   {}
 func (*NotImplementedResponse) createTeamMembershipRes()            {}
 func (*NotImplementedResponse) createTeamRes()                      {}
 func (*NotImplementedResponse) createUserPasskeyRegistrationRes()   {}
 func (*NotImplementedResponse) createUserRes()                      {}
 func (*NotImplementedResponse) deactivateTeamRes()                  {}
-func (*NotImplementedResponse) deleteGrantRes()                     {}
+func (*NotImplementedResponse) deleteRoleAssignmentRes()            {}
 func (*NotImplementedResponse) deleteTeamMembershipRes()            {}
 func (*NotImplementedResponse) deleteUserRes()                      {}
 func (*NotImplementedResponse) deleteVariableRes()                  {}
@@ -60536,7 +58683,6 @@ func (*NotImplementedResponse) getDeploymentRes()                   {}
 func (*NotImplementedResponse) getEventRes()                        {}
 func (*NotImplementedResponse) getFlowDefinitionRes()               {}
 func (*NotImplementedResponse) getFlowStepRes()                     {}
-func (*NotImplementedResponse) getGrantRes()                        {}
 func (*NotImplementedResponse) getIdpRes()                          {}
 func (*NotImplementedResponse) getIdpRevisionRes()                  {}
 func (*NotImplementedResponse) getInvitationRes()                   {}
@@ -60551,6 +58697,7 @@ func (*NotImplementedResponse) getPolicyRevisionRes()               {}
 func (*NotImplementedResponse) getProjectClaimStatusRes()           {}
 func (*NotImplementedResponse) getProjectRes()                      {}
 func (*NotImplementedResponse) getReleaseRes()                      {}
+func (*NotImplementedResponse) getRoleAssignmentRes()               {}
 func (*NotImplementedResponse) getSchemaRes()                       {}
 func (*NotImplementedResponse) getSessionRes()                      {}
 func (*NotImplementedResponse) getTeamRes()                         {}
@@ -60590,9 +58737,9 @@ func (*NotImplementedResponse) publishPolicyRes()                   {}
 func (*NotImplementedResponse) publishSchemaRes()                   {}
 func (*NotImplementedResponse) queryApplicationsRes()               {}
 func (*NotImplementedResponse) queryDelegationsRes()                {}
-func (*NotImplementedResponse) queryGrantsRes()                     {}
 func (*NotImplementedResponse) queryIdpsRes()                       {}
 func (*NotImplementedResponse) queryProjectsRes()                   {}
+func (*NotImplementedResponse) queryRoleAssignmentsRes()            {}
 func (*NotImplementedResponse) querySessionsRes()                   {}
 func (*NotImplementedResponse) queryTeamsRes()                      {}
 func (*NotImplementedResponse) queryUsersRes()                      {}
@@ -63497,98 +61644,6 @@ func (o OptAuthzDelegationRevokedEventDelegationType) Get() (v AuthzDelegationRe
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAuthzDelegationRevokedEventDelegationType) Or(d AuthzDelegationRevokedEventDelegationType) AuthzDelegationRevokedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptAuthzGrantedEventDelegationType returns new OptAuthzGrantedEventDelegationType with value set to v.
-func NewOptAuthzGrantedEventDelegationType(v AuthzGrantedEventDelegationType) OptAuthzGrantedEventDelegationType {
-	return OptAuthzGrantedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptAuthzGrantedEventDelegationType is optional AuthzGrantedEventDelegationType.
-type OptAuthzGrantedEventDelegationType struct {
-	Value AuthzGrantedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptAuthzGrantedEventDelegationType was set.
-func (o OptAuthzGrantedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptAuthzGrantedEventDelegationType) Reset() {
-	var v AuthzGrantedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptAuthzGrantedEventDelegationType) SetTo(v AuthzGrantedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptAuthzGrantedEventDelegationType) Get() (v AuthzGrantedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptAuthzGrantedEventDelegationType) Or(d AuthzGrantedEventDelegationType) AuthzGrantedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptAuthzRevokedEventDelegationType returns new OptAuthzRevokedEventDelegationType with value set to v.
-func NewOptAuthzRevokedEventDelegationType(v AuthzRevokedEventDelegationType) OptAuthzRevokedEventDelegationType {
-	return OptAuthzRevokedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptAuthzRevokedEventDelegationType is optional AuthzRevokedEventDelegationType.
-type OptAuthzRevokedEventDelegationType struct {
-	Value AuthzRevokedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptAuthzRevokedEventDelegationType was set.
-func (o OptAuthzRevokedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptAuthzRevokedEventDelegationType) Reset() {
-	var v AuthzRevokedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptAuthzRevokedEventDelegationType) SetTo(v AuthzRevokedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptAuthzRevokedEventDelegationType) Get() (v AuthzRevokedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptAuthzRevokedEventDelegationType) Or(d AuthzRevokedEventDelegationType) AuthzRevokedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -68655,374 +66710,6 @@ func (o OptGateConfig) Or(d GateConfig) GateConfig {
 	return d
 }
 
-// NewOptGrantAlreadyExistsDetails returns new OptGrantAlreadyExistsDetails with value set to v.
-func NewOptGrantAlreadyExistsDetails(v GrantAlreadyExistsDetails) OptGrantAlreadyExistsDetails {
-	return OptGrantAlreadyExistsDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantAlreadyExistsDetails is optional GrantAlreadyExistsDetails.
-type OptGrantAlreadyExistsDetails struct {
-	Value GrantAlreadyExistsDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantAlreadyExistsDetails was set.
-func (o OptGrantAlreadyExistsDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantAlreadyExistsDetails) Reset() {
-	var v GrantAlreadyExistsDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantAlreadyExistsDetails) SetTo(v GrantAlreadyExistsDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantAlreadyExistsDetails) Get() (v GrantAlreadyExistsDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantAlreadyExistsDetails) Or(d GrantAlreadyExistsDetails) GrantAlreadyExistsDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantInvalidDetails returns new OptGrantInvalidDetails with value set to v.
-func NewOptGrantInvalidDetails(v GrantInvalidDetails) OptGrantInvalidDetails {
-	return OptGrantInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantInvalidDetails is optional GrantInvalidDetails.
-type OptGrantInvalidDetails struct {
-	Value GrantInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantInvalidDetails was set.
-func (o OptGrantInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantInvalidDetails) Reset() {
-	var v GrantInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantInvalidDetails) SetTo(v GrantInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantInvalidDetails) Get() (v GrantInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantInvalidDetails) Or(d GrantInvalidDetails) GrantInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantNotFoundDetails returns new OptGrantNotFoundDetails with value set to v.
-func NewOptGrantNotFoundDetails(v GrantNotFoundDetails) OptGrantNotFoundDetails {
-	return OptGrantNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantNotFoundDetails is optional GrantNotFoundDetails.
-type OptGrantNotFoundDetails struct {
-	Value GrantNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantNotFoundDetails was set.
-func (o OptGrantNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantNotFoundDetails) Reset() {
-	var v GrantNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantNotFoundDetails) SetTo(v GrantNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantNotFoundDetails) Get() (v GrantNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantNotFoundDetails) Or(d GrantNotFoundDetails) GrantNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantPermissionDeniedDetails returns new OptGrantPermissionDeniedDetails with value set to v.
-func NewOptGrantPermissionDeniedDetails(v GrantPermissionDeniedDetails) OptGrantPermissionDeniedDetails {
-	return OptGrantPermissionDeniedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantPermissionDeniedDetails is optional GrantPermissionDeniedDetails.
-type OptGrantPermissionDeniedDetails struct {
-	Value GrantPermissionDeniedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantPermissionDeniedDetails was set.
-func (o OptGrantPermissionDeniedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantPermissionDeniedDetails) Reset() {
-	var v GrantPermissionDeniedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantPermissionDeniedDetails) SetTo(v GrantPermissionDeniedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantPermissionDeniedDetails) Get() (v GrantPermissionDeniedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantPermissionDeniedDetails) Or(d GrantPermissionDeniedDetails) GrantPermissionDeniedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantPrincipalNotFoundDetails returns new OptGrantPrincipalNotFoundDetails with value set to v.
-func NewOptGrantPrincipalNotFoundDetails(v GrantPrincipalNotFoundDetails) OptGrantPrincipalNotFoundDetails {
-	return OptGrantPrincipalNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantPrincipalNotFoundDetails is optional GrantPrincipalNotFoundDetails.
-type OptGrantPrincipalNotFoundDetails struct {
-	Value GrantPrincipalNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantPrincipalNotFoundDetails was set.
-func (o OptGrantPrincipalNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantPrincipalNotFoundDetails) Reset() {
-	var v GrantPrincipalNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantPrincipalNotFoundDetails) SetTo(v GrantPrincipalNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantPrincipalNotFoundDetails) Get() (v GrantPrincipalNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantPrincipalNotFoundDetails) Or(d GrantPrincipalNotFoundDetails) GrantPrincipalNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantProjectUnclaimedDetails returns new OptGrantProjectUnclaimedDetails with value set to v.
-func NewOptGrantProjectUnclaimedDetails(v GrantProjectUnclaimedDetails) OptGrantProjectUnclaimedDetails {
-	return OptGrantProjectUnclaimedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantProjectUnclaimedDetails is optional GrantProjectUnclaimedDetails.
-type OptGrantProjectUnclaimedDetails struct {
-	Value GrantProjectUnclaimedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptGrantProjectUnclaimedDetails was set.
-func (o OptGrantProjectUnclaimedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantProjectUnclaimedDetails) Reset() {
-	var v GrantProjectUnclaimedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantProjectUnclaimedDetails) SetTo(v GrantProjectUnclaimedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantProjectUnclaimedDetails) Get() (v GrantProjectUnclaimedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantProjectUnclaimedDetails) Or(d GrantProjectUnclaimedDetails) GrantProjectUnclaimedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantTeam returns new OptGrantTeam with value set to v.
-func NewOptGrantTeam(v GrantTeam) OptGrantTeam {
-	return OptGrantTeam{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantTeam is optional GrantTeam.
-type OptGrantTeam struct {
-	Value GrantTeam
-	Set   bool
-}
-
-// IsSet returns true if OptGrantTeam was set.
-func (o OptGrantTeam) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantTeam) Reset() {
-	var v GrantTeam
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantTeam) SetTo(v GrantTeam) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantTeam) Get() (v GrantTeam, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantTeam) Or(d GrantTeam) GrantTeam {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptGrantUser returns new OptGrantUser with value set to v.
-func NewOptGrantUser(v GrantUser) OptGrantUser {
-	return OptGrantUser{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptGrantUser is optional GrantUser.
-type OptGrantUser struct {
-	Value GrantUser
-	Set   bool
-}
-
-// IsSet returns true if OptGrantUser was set.
-func (o OptGrantUser) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptGrantUser) Reset() {
-	var v GrantUser
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptGrantUser) SetTo(v GrantUser) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptGrantUser) Get() (v GrantUser, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptGrantUser) Or(d GrantUser) GrantUser {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptIdpConnectionClaimMapping returns new OptIdpConnectionClaimMapping with value set to v.
 func NewOptIdpConnectionClaimMapping(v IdpConnectionClaimMapping) OptIdpConnectionClaimMapping {
 	return OptIdpConnectionClaimMapping{
@@ -71139,38 +68826,38 @@ func (o OptListInvitationsType) Or(d ListInvitationsType) ListInvitationsType {
 	return d
 }
 
-// NewOptListProjectMembersRelation returns new OptListProjectMembersRelation with value set to v.
-func NewOptListProjectMembersRelation(v ListProjectMembersRelation) OptListProjectMembersRelation {
-	return OptListProjectMembersRelation{
+// NewOptListProjectMembersRole returns new OptListProjectMembersRole with value set to v.
+func NewOptListProjectMembersRole(v ListProjectMembersRole) OptListProjectMembersRole {
+	return OptListProjectMembersRole{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptListProjectMembersRelation is optional ListProjectMembersRelation.
-type OptListProjectMembersRelation struct {
-	Value ListProjectMembersRelation
+// OptListProjectMembersRole is optional ListProjectMembersRole.
+type OptListProjectMembersRole struct {
+	Value ListProjectMembersRole
 	Set   bool
 }
 
-// IsSet returns true if OptListProjectMembersRelation was set.
-func (o OptListProjectMembersRelation) IsSet() bool { return o.Set }
+// IsSet returns true if OptListProjectMembersRole was set.
+func (o OptListProjectMembersRole) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptListProjectMembersRelation) Reset() {
-	var v ListProjectMembersRelation
+func (o *OptListProjectMembersRole) Reset() {
+	var v ListProjectMembersRole
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptListProjectMembersRelation) SetTo(v ListProjectMembersRelation) {
+func (o *OptListProjectMembersRole) SetTo(v ListProjectMembersRole) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptListProjectMembersRelation) Get() (v ListProjectMembersRelation, ok bool) {
+func (o OptListProjectMembersRole) Get() (v ListProjectMembersRole, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -71178,7 +68865,7 @@ func (o OptListProjectMembersRelation) Get() (v ListProjectMembersRelation, ok b
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptListProjectMembersRelation) Or(d ListProjectMembersRelation) ListProjectMembersRelation {
+func (o OptListProjectMembersRole) Or(d ListProjectMembersRole) ListProjectMembersRole {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -72631,142 +70318,6 @@ func (o OptNilAuthzDelegationRevokedEventActorType) Get() (v AuthzDelegationRevo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilAuthzDelegationRevokedEventActorType) Or(d AuthzDelegationRevokedEventActorType) AuthzDelegationRevokedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilAuthzGrantedEventActorType returns new OptNilAuthzGrantedEventActorType with value set to v.
-func NewOptNilAuthzGrantedEventActorType(v AuthzGrantedEventActorType) OptNilAuthzGrantedEventActorType {
-	return OptNilAuthzGrantedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilAuthzGrantedEventActorType is optional nullable AuthzGrantedEventActorType.
-type OptNilAuthzGrantedEventActorType struct {
-	Value AuthzGrantedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilAuthzGrantedEventActorType was set.
-func (o OptNilAuthzGrantedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilAuthzGrantedEventActorType) Reset() {
-	var v AuthzGrantedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilAuthzGrantedEventActorType) SetTo(v AuthzGrantedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilAuthzGrantedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilAuthzGrantedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v AuthzGrantedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilAuthzGrantedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilAuthzGrantedEventActorType) Get() (v AuthzGrantedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilAuthzGrantedEventActorType) Or(d AuthzGrantedEventActorType) AuthzGrantedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilAuthzRevokedEventActorType returns new OptNilAuthzRevokedEventActorType with value set to v.
-func NewOptNilAuthzRevokedEventActorType(v AuthzRevokedEventActorType) OptNilAuthzRevokedEventActorType {
-	return OptNilAuthzRevokedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilAuthzRevokedEventActorType is optional nullable AuthzRevokedEventActorType.
-type OptNilAuthzRevokedEventActorType struct {
-	Value AuthzRevokedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilAuthzRevokedEventActorType was set.
-func (o OptNilAuthzRevokedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilAuthzRevokedEventActorType) Reset() {
-	var v AuthzRevokedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilAuthzRevokedEventActorType) SetTo(v AuthzRevokedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilAuthzRevokedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilAuthzRevokedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v AuthzRevokedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilAuthzRevokedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilAuthzRevokedEventActorType) Get() (v AuthzRevokedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilAuthzRevokedEventActorType) Or(d AuthzRevokedEventActorType) AuthzRevokedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -75895,6 +73446,142 @@ func (o OptNilRequestAPIEventActorType) Get() (v RequestAPIEventActorType, ok bo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilRequestAPIEventActorType) Or(d RequestAPIEventActorType) RequestAPIEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilRoleAssignmentCreatedEventActorType returns new OptNilRoleAssignmentCreatedEventActorType with value set to v.
+func NewOptNilRoleAssignmentCreatedEventActorType(v RoleAssignmentCreatedEventActorType) OptNilRoleAssignmentCreatedEventActorType {
+	return OptNilRoleAssignmentCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilRoleAssignmentCreatedEventActorType is optional nullable RoleAssignmentCreatedEventActorType.
+type OptNilRoleAssignmentCreatedEventActorType struct {
+	Value RoleAssignmentCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilRoleAssignmentCreatedEventActorType was set.
+func (o OptNilRoleAssignmentCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilRoleAssignmentCreatedEventActorType) Reset() {
+	var v RoleAssignmentCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilRoleAssignmentCreatedEventActorType) SetTo(v RoleAssignmentCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilRoleAssignmentCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilRoleAssignmentCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v RoleAssignmentCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilRoleAssignmentCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilRoleAssignmentCreatedEventActorType) Get() (v RoleAssignmentCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilRoleAssignmentCreatedEventActorType) Or(d RoleAssignmentCreatedEventActorType) RoleAssignmentCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilRoleAssignmentDeletedEventActorType returns new OptNilRoleAssignmentDeletedEventActorType with value set to v.
+func NewOptNilRoleAssignmentDeletedEventActorType(v RoleAssignmentDeletedEventActorType) OptNilRoleAssignmentDeletedEventActorType {
+	return OptNilRoleAssignmentDeletedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilRoleAssignmentDeletedEventActorType is optional nullable RoleAssignmentDeletedEventActorType.
+type OptNilRoleAssignmentDeletedEventActorType struct {
+	Value RoleAssignmentDeletedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilRoleAssignmentDeletedEventActorType was set.
+func (o OptNilRoleAssignmentDeletedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilRoleAssignmentDeletedEventActorType) Reset() {
+	var v RoleAssignmentDeletedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilRoleAssignmentDeletedEventActorType) SetTo(v RoleAssignmentDeletedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilRoleAssignmentDeletedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilRoleAssignmentDeletedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v RoleAssignmentDeletedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilRoleAssignmentDeletedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilRoleAssignmentDeletedEventActorType) Get() (v RoleAssignmentDeletedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilRoleAssignmentDeletedEventActorType) Or(d RoleAssignmentDeletedEventActorType) RoleAssignmentDeletedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -79787,52 +77474,6 @@ func (o OptQueryDelegationsRequestSorting) Or(d QueryDelegationsRequestSorting) 
 	return d
 }
 
-// NewOptQueryGrantsRequestSorting returns new OptQueryGrantsRequestSorting with value set to v.
-func NewOptQueryGrantsRequestSorting(v QueryGrantsRequestSorting) OptQueryGrantsRequestSorting {
-	return OptQueryGrantsRequestSorting{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptQueryGrantsRequestSorting is optional QueryGrantsRequestSorting.
-type OptQueryGrantsRequestSorting struct {
-	Value QueryGrantsRequestSorting
-	Set   bool
-}
-
-// IsSet returns true if OptQueryGrantsRequestSorting was set.
-func (o OptQueryGrantsRequestSorting) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptQueryGrantsRequestSorting) Reset() {
-	var v QueryGrantsRequestSorting
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptQueryGrantsRequestSorting) SetTo(v QueryGrantsRequestSorting) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptQueryGrantsRequestSorting) Get() (v QueryGrantsRequestSorting, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptQueryGrantsRequestSorting) Or(d QueryGrantsRequestSorting) QueryGrantsRequestSorting {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptQueryIdpsRequestSorting returns new OptQueryIdpsRequestSorting with value set to v.
 func NewOptQueryIdpsRequestSorting(v QueryIdpsRequestSorting) OptQueryIdpsRequestSorting {
 	return OptQueryIdpsRequestSorting{
@@ -79919,6 +77560,52 @@ func (o OptQueryProjectsRequestSorting) Get() (v QueryProjectsRequestSorting, ok
 
 // Or returns value if set, or given parameter if does not.
 func (o OptQueryProjectsRequestSorting) Or(d QueryProjectsRequestSorting) QueryProjectsRequestSorting {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptQueryRoleAssignmentsRequestSorting returns new OptQueryRoleAssignmentsRequestSorting with value set to v.
+func NewOptQueryRoleAssignmentsRequestSorting(v QueryRoleAssignmentsRequestSorting) OptQueryRoleAssignmentsRequestSorting {
+	return OptQueryRoleAssignmentsRequestSorting{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueryRoleAssignmentsRequestSorting is optional QueryRoleAssignmentsRequestSorting.
+type OptQueryRoleAssignmentsRequestSorting struct {
+	Value QueryRoleAssignmentsRequestSorting
+	Set   bool
+}
+
+// IsSet returns true if OptQueryRoleAssignmentsRequestSorting was set.
+func (o OptQueryRoleAssignmentsRequestSorting) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueryRoleAssignmentsRequestSorting) Reset() {
+	var v QueryRoleAssignmentsRequestSorting
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueryRoleAssignmentsRequestSorting) SetTo(v QueryRoleAssignmentsRequestSorting) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueryRoleAssignmentsRequestSorting) Get() (v QueryRoleAssignmentsRequestSorting, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueryRoleAssignmentsRequestSorting) Or(d QueryRoleAssignmentsRequestSorting) QueryRoleAssignmentsRequestSorting {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -80839,6 +78526,466 @@ func (o OptRequestAPIEventDelegationType) Get() (v RequestAPIEventDelegationType
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRequestAPIEventDelegationType) Or(d RequestAPIEventDelegationType) RequestAPIEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentAlreadyExistsDetails returns new OptRoleAssignmentAlreadyExistsDetails with value set to v.
+func NewOptRoleAssignmentAlreadyExistsDetails(v RoleAssignmentAlreadyExistsDetails) OptRoleAssignmentAlreadyExistsDetails {
+	return OptRoleAssignmentAlreadyExistsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentAlreadyExistsDetails is optional RoleAssignmentAlreadyExistsDetails.
+type OptRoleAssignmentAlreadyExistsDetails struct {
+	Value RoleAssignmentAlreadyExistsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentAlreadyExistsDetails was set.
+func (o OptRoleAssignmentAlreadyExistsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentAlreadyExistsDetails) Reset() {
+	var v RoleAssignmentAlreadyExistsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentAlreadyExistsDetails) SetTo(v RoleAssignmentAlreadyExistsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentAlreadyExistsDetails) Get() (v RoleAssignmentAlreadyExistsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentAlreadyExistsDetails) Or(d RoleAssignmentAlreadyExistsDetails) RoleAssignmentAlreadyExistsDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentCreatedEventDelegationType returns new OptRoleAssignmentCreatedEventDelegationType with value set to v.
+func NewOptRoleAssignmentCreatedEventDelegationType(v RoleAssignmentCreatedEventDelegationType) OptRoleAssignmentCreatedEventDelegationType {
+	return OptRoleAssignmentCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentCreatedEventDelegationType is optional RoleAssignmentCreatedEventDelegationType.
+type OptRoleAssignmentCreatedEventDelegationType struct {
+	Value RoleAssignmentCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentCreatedEventDelegationType was set.
+func (o OptRoleAssignmentCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentCreatedEventDelegationType) Reset() {
+	var v RoleAssignmentCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentCreatedEventDelegationType) SetTo(v RoleAssignmentCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentCreatedEventDelegationType) Get() (v RoleAssignmentCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentCreatedEventDelegationType) Or(d RoleAssignmentCreatedEventDelegationType) RoleAssignmentCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentDeletedEventDelegationType returns new OptRoleAssignmentDeletedEventDelegationType with value set to v.
+func NewOptRoleAssignmentDeletedEventDelegationType(v RoleAssignmentDeletedEventDelegationType) OptRoleAssignmentDeletedEventDelegationType {
+	return OptRoleAssignmentDeletedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentDeletedEventDelegationType is optional RoleAssignmentDeletedEventDelegationType.
+type OptRoleAssignmentDeletedEventDelegationType struct {
+	Value RoleAssignmentDeletedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentDeletedEventDelegationType was set.
+func (o OptRoleAssignmentDeletedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentDeletedEventDelegationType) Reset() {
+	var v RoleAssignmentDeletedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentDeletedEventDelegationType) SetTo(v RoleAssignmentDeletedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentDeletedEventDelegationType) Get() (v RoleAssignmentDeletedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentDeletedEventDelegationType) Or(d RoleAssignmentDeletedEventDelegationType) RoleAssignmentDeletedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentInvalidDetails returns new OptRoleAssignmentInvalidDetails with value set to v.
+func NewOptRoleAssignmentInvalidDetails(v RoleAssignmentInvalidDetails) OptRoleAssignmentInvalidDetails {
+	return OptRoleAssignmentInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentInvalidDetails is optional RoleAssignmentInvalidDetails.
+type OptRoleAssignmentInvalidDetails struct {
+	Value RoleAssignmentInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentInvalidDetails was set.
+func (o OptRoleAssignmentInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentInvalidDetails) Reset() {
+	var v RoleAssignmentInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentInvalidDetails) SetTo(v RoleAssignmentInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentInvalidDetails) Get() (v RoleAssignmentInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentInvalidDetails) Or(d RoleAssignmentInvalidDetails) RoleAssignmentInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentNotFoundDetails returns new OptRoleAssignmentNotFoundDetails with value set to v.
+func NewOptRoleAssignmentNotFoundDetails(v RoleAssignmentNotFoundDetails) OptRoleAssignmentNotFoundDetails {
+	return OptRoleAssignmentNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentNotFoundDetails is optional RoleAssignmentNotFoundDetails.
+type OptRoleAssignmentNotFoundDetails struct {
+	Value RoleAssignmentNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentNotFoundDetails was set.
+func (o OptRoleAssignmentNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentNotFoundDetails) Reset() {
+	var v RoleAssignmentNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentNotFoundDetails) SetTo(v RoleAssignmentNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentNotFoundDetails) Get() (v RoleAssignmentNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentNotFoundDetails) Or(d RoleAssignmentNotFoundDetails) RoleAssignmentNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentPermissionDeniedDetails returns new OptRoleAssignmentPermissionDeniedDetails with value set to v.
+func NewOptRoleAssignmentPermissionDeniedDetails(v RoleAssignmentPermissionDeniedDetails) OptRoleAssignmentPermissionDeniedDetails {
+	return OptRoleAssignmentPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentPermissionDeniedDetails is optional RoleAssignmentPermissionDeniedDetails.
+type OptRoleAssignmentPermissionDeniedDetails struct {
+	Value RoleAssignmentPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentPermissionDeniedDetails was set.
+func (o OptRoleAssignmentPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentPermissionDeniedDetails) Reset() {
+	var v RoleAssignmentPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentPermissionDeniedDetails) SetTo(v RoleAssignmentPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentPermissionDeniedDetails) Get() (v RoleAssignmentPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentPermissionDeniedDetails) Or(d RoleAssignmentPermissionDeniedDetails) RoleAssignmentPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentPrincipalNotFoundDetails returns new OptRoleAssignmentPrincipalNotFoundDetails with value set to v.
+func NewOptRoleAssignmentPrincipalNotFoundDetails(v RoleAssignmentPrincipalNotFoundDetails) OptRoleAssignmentPrincipalNotFoundDetails {
+	return OptRoleAssignmentPrincipalNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentPrincipalNotFoundDetails is optional RoleAssignmentPrincipalNotFoundDetails.
+type OptRoleAssignmentPrincipalNotFoundDetails struct {
+	Value RoleAssignmentPrincipalNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentPrincipalNotFoundDetails was set.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentPrincipalNotFoundDetails) Reset() {
+	var v RoleAssignmentPrincipalNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentPrincipalNotFoundDetails) SetTo(v RoleAssignmentPrincipalNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) Get() (v RoleAssignmentPrincipalNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentPrincipalNotFoundDetails) Or(d RoleAssignmentPrincipalNotFoundDetails) RoleAssignmentPrincipalNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentProjectUnclaimedDetails returns new OptRoleAssignmentProjectUnclaimedDetails with value set to v.
+func NewOptRoleAssignmentProjectUnclaimedDetails(v RoleAssignmentProjectUnclaimedDetails) OptRoleAssignmentProjectUnclaimedDetails {
+	return OptRoleAssignmentProjectUnclaimedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentProjectUnclaimedDetails is optional RoleAssignmentProjectUnclaimedDetails.
+type OptRoleAssignmentProjectUnclaimedDetails struct {
+	Value RoleAssignmentProjectUnclaimedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentProjectUnclaimedDetails was set.
+func (o OptRoleAssignmentProjectUnclaimedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentProjectUnclaimedDetails) Reset() {
+	var v RoleAssignmentProjectUnclaimedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentProjectUnclaimedDetails) SetTo(v RoleAssignmentProjectUnclaimedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentProjectUnclaimedDetails) Get() (v RoleAssignmentProjectUnclaimedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentProjectUnclaimedDetails) Or(d RoleAssignmentProjectUnclaimedDetails) RoleAssignmentProjectUnclaimedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentTeam returns new OptRoleAssignmentTeam with value set to v.
+func NewOptRoleAssignmentTeam(v RoleAssignmentTeam) OptRoleAssignmentTeam {
+	return OptRoleAssignmentTeam{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentTeam is optional RoleAssignmentTeam.
+type OptRoleAssignmentTeam struct {
+	Value RoleAssignmentTeam
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentTeam was set.
+func (o OptRoleAssignmentTeam) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentTeam) Reset() {
+	var v RoleAssignmentTeam
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentTeam) SetTo(v RoleAssignmentTeam) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentTeam) Get() (v RoleAssignmentTeam, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentTeam) Or(d RoleAssignmentTeam) RoleAssignmentTeam {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptRoleAssignmentUser returns new OptRoleAssignmentUser with value set to v.
+func NewOptRoleAssignmentUser(v RoleAssignmentUser) OptRoleAssignmentUser {
+	return OptRoleAssignmentUser{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRoleAssignmentUser is optional RoleAssignmentUser.
+type OptRoleAssignmentUser struct {
+	Value RoleAssignmentUser
+	Set   bool
+}
+
+// IsSet returns true if OptRoleAssignmentUser was set.
+func (o OptRoleAssignmentUser) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRoleAssignmentUser) Reset() {
+	var v RoleAssignmentUser
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRoleAssignmentUser) SetTo(v RoleAssignmentUser) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRoleAssignmentUser) Get() (v RoleAssignmentUser, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRoleAssignmentUser) Or(d RoleAssignmentUser) RoleAssignmentUser {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -87651,7 +85798,7 @@ type PersonalAccessToken struct {
 	ID PersonalAccessTokenID `json:"id"`
 	// The name its owner gave it, to tell it from their others.
 	Name string `json:"name"`
-	// The scopes it may be used with. They cap what its owner's grants allow and never grant anything
+	// The scopes it may be used with. They cap what its owner's roles allow and never grant anything
 	// themselves.
 	Scopes []string `json:"scopes"`
 	// When it was created.
@@ -92448,8 +90595,8 @@ type ProjectDetailResponse struct {
 	// project, for example before it is claimed.
 	//
 	// The team lives in the platform project, so treat this ID as opaque.
-	// `GET /projects/{project_id}/members?relation=admin` lists the people who administer the project,
-	// through it or through a grant.
+	// `GET /projects/{project_id}/members?role=admin` lists the people who administer the project, through
+	// it or through a role assignment.
 	OwningTeamID NilTeamID `json:"owning_team_id"`
 }
 
@@ -92534,9 +90681,10 @@ type ProjectMember struct {
 	// The person. A user-ref: render `display`, falling back to `identifier`, then `user_id`.
 	User UserRef `json:"user"`
 	// The person's strongest role on the project. A stronger role includes the weaker ones.
-	Relation ProjectMemberRelation `json:"relation"`
-	// How the person holds `relation`: owning-team access first, then grants to teams, then grants to the
-	// person. Grants of a weaker role are left out; they still show in the project's grants.
+	Role ProjectMemberRole `json:"role"`
+	// How the person holds `role`: owning-team access first, then role assignments to teams, then role
+	// assignments to the person. Role assignments of a weaker role are left out; they still show in the
+	// project's role assignments.
 	Sources []ProjectMemberSource `json:"sources"`
 }
 
@@ -92545,9 +90693,9 @@ func (s *ProjectMember) GetUser() UserRef {
 	return s.User
 }
 
-// GetRelation returns the value of Relation.
-func (s *ProjectMember) GetRelation() ProjectMemberRelation {
-	return s.Relation
+// GetRole returns the value of Role.
+func (s *ProjectMember) GetRole() ProjectMemberRole {
+	return s.Role
 }
 
 // GetSources returns the value of Sources.
@@ -92560,88 +90708,14 @@ func (s *ProjectMember) SetUser(val UserRef) {
 	s.User = val
 }
 
-// SetRelation sets the value of Relation.
-func (s *ProjectMember) SetRelation(val ProjectMemberRelation) {
-	s.Relation = val
+// SetRole sets the value of Role.
+func (s *ProjectMember) SetRole(val ProjectMemberRole) {
+	s.Role = val
 }
 
 // SetSources sets the value of Sources.
 func (s *ProjectMember) SetSources(val []ProjectMemberSource) {
 	s.Sources = val
-}
-
-// A role through a grant on the project, to the person or to a team they are an active member of.
-// Ref: #
-type ProjectMemberGrantSource struct {
-	Type ProjectMemberGrantSourceType `json:"type"`
-	// The grant (`asgn_<opaque>`), as served by `GET /grants/{id}`.
-	GrantID string `json:"grant_id"`
-	// The team the grant is to, absent for a grant to the person directly.
-	Team OptTeamRef `json:"team"`
-}
-
-// GetType returns the value of Type.
-func (s *ProjectMemberGrantSource) GetType() ProjectMemberGrantSourceType {
-	return s.Type
-}
-
-// GetGrantID returns the value of GrantID.
-func (s *ProjectMemberGrantSource) GetGrantID() string {
-	return s.GrantID
-}
-
-// GetTeam returns the value of Team.
-func (s *ProjectMemberGrantSource) GetTeam() OptTeamRef {
-	return s.Team
-}
-
-// SetType sets the value of Type.
-func (s *ProjectMemberGrantSource) SetType(val ProjectMemberGrantSourceType) {
-	s.Type = val
-}
-
-// SetGrantID sets the value of GrantID.
-func (s *ProjectMemberGrantSource) SetGrantID(val string) {
-	s.GrantID = val
-}
-
-// SetTeam sets the value of Team.
-func (s *ProjectMemberGrantSource) SetTeam(val OptTeamRef) {
-	s.Team = val
-}
-
-type ProjectMemberGrantSourceType string
-
-const (
-	ProjectMemberGrantSourceTypeGrant ProjectMemberGrantSourceType = "grant"
-)
-
-// AllValues returns all ProjectMemberGrantSourceType values.
-func (ProjectMemberGrantSourceType) AllValues() []ProjectMemberGrantSourceType {
-	return []ProjectMemberGrantSourceType{
-		ProjectMemberGrantSourceTypeGrant,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ProjectMemberGrantSourceType) MarshalText() ([]byte, error) {
-	switch s {
-	case ProjectMemberGrantSourceTypeGrant:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ProjectMemberGrantSourceType) UnmarshalText(data []byte) error {
-	switch ProjectMemberGrantSourceType(data) {
-	case ProjectMemberGrantSourceTypeGrant:
-		*s = ProjectMemberGrantSourceTypeGrant
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Admin access as an active member of the team that owns the project.
@@ -92707,31 +90781,31 @@ func (s *ProjectMemberOwningTeamSourceType) UnmarshalText(data []byte) error {
 }
 
 // The person's strongest role on the project. A stronger role includes the weaker ones.
-type ProjectMemberRelation string
+type ProjectMemberRole string
 
 const (
-	ProjectMemberRelationViewer ProjectMemberRelation = "viewer"
-	ProjectMemberRelationEditor ProjectMemberRelation = "editor"
-	ProjectMemberRelationAdmin  ProjectMemberRelation = "admin"
+	ProjectMemberRoleViewer ProjectMemberRole = "viewer"
+	ProjectMemberRoleEditor ProjectMemberRole = "editor"
+	ProjectMemberRoleAdmin  ProjectMemberRole = "admin"
 )
 
-// AllValues returns all ProjectMemberRelation values.
-func (ProjectMemberRelation) AllValues() []ProjectMemberRelation {
-	return []ProjectMemberRelation{
-		ProjectMemberRelationViewer,
-		ProjectMemberRelationEditor,
-		ProjectMemberRelationAdmin,
+// AllValues returns all ProjectMemberRole values.
+func (ProjectMemberRole) AllValues() []ProjectMemberRole {
+	return []ProjectMemberRole{
+		ProjectMemberRoleViewer,
+		ProjectMemberRoleEditor,
+		ProjectMemberRoleAdmin,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s ProjectMemberRelation) MarshalText() ([]byte, error) {
+func (s ProjectMemberRole) MarshalText() ([]byte, error) {
 	switch s {
-	case ProjectMemberRelationViewer:
+	case ProjectMemberRoleViewer:
 		return []byte(s), nil
-	case ProjectMemberRelationEditor:
+	case ProjectMemberRoleEditor:
 		return []byte(s), nil
-	case ProjectMemberRelationAdmin:
+	case ProjectMemberRoleAdmin:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -92739,16 +90813,91 @@ func (s ProjectMemberRelation) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ProjectMemberRelation) UnmarshalText(data []byte) error {
-	switch ProjectMemberRelation(data) {
-	case ProjectMemberRelationViewer:
-		*s = ProjectMemberRelationViewer
+func (s *ProjectMemberRole) UnmarshalText(data []byte) error {
+	switch ProjectMemberRole(data) {
+	case ProjectMemberRoleViewer:
+		*s = ProjectMemberRoleViewer
 		return nil
-	case ProjectMemberRelationEditor:
-		*s = ProjectMemberRelationEditor
+	case ProjectMemberRoleEditor:
+		*s = ProjectMemberRoleEditor
 		return nil
-	case ProjectMemberRelationAdmin:
-		*s = ProjectMemberRelationAdmin
+	case ProjectMemberRoleAdmin:
+		*s = ProjectMemberRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A role through a role assignment on the project, to the person or to a team they are an active
+// member of.
+// Ref: #
+type ProjectMemberRoleAssignmentSource struct {
+	Type ProjectMemberRoleAssignmentSourceType `json:"type"`
+	// The role assignment (`asgn_<opaque>`), as served by `GET /role_assignments/{id}`.
+	RoleAssignmentID string `json:"role_assignment_id"`
+	// The team the role assignment is to, absent for a role assignment to the person directly.
+	Team OptTeamRef `json:"team"`
+}
+
+// GetType returns the value of Type.
+func (s *ProjectMemberRoleAssignmentSource) GetType() ProjectMemberRoleAssignmentSourceType {
+	return s.Type
+}
+
+// GetRoleAssignmentID returns the value of RoleAssignmentID.
+func (s *ProjectMemberRoleAssignmentSource) GetRoleAssignmentID() string {
+	return s.RoleAssignmentID
+}
+
+// GetTeam returns the value of Team.
+func (s *ProjectMemberRoleAssignmentSource) GetTeam() OptTeamRef {
+	return s.Team
+}
+
+// SetType sets the value of Type.
+func (s *ProjectMemberRoleAssignmentSource) SetType(val ProjectMemberRoleAssignmentSourceType) {
+	s.Type = val
+}
+
+// SetRoleAssignmentID sets the value of RoleAssignmentID.
+func (s *ProjectMemberRoleAssignmentSource) SetRoleAssignmentID(val string) {
+	s.RoleAssignmentID = val
+}
+
+// SetTeam sets the value of Team.
+func (s *ProjectMemberRoleAssignmentSource) SetTeam(val OptTeamRef) {
+	s.Team = val
+}
+
+type ProjectMemberRoleAssignmentSourceType string
+
+const (
+	ProjectMemberRoleAssignmentSourceTypeRoleAssignment ProjectMemberRoleAssignmentSourceType = "role_assignment"
+)
+
+// AllValues returns all ProjectMemberRoleAssignmentSourceType values.
+func (ProjectMemberRoleAssignmentSourceType) AllValues() []ProjectMemberRoleAssignmentSourceType {
+	return []ProjectMemberRoleAssignmentSourceType{
+		ProjectMemberRoleAssignmentSourceTypeRoleAssignment,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ProjectMemberRoleAssignmentSourceType) MarshalText() ([]byte, error) {
+	switch s {
+	case ProjectMemberRoleAssignmentSourceTypeRoleAssignment:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ProjectMemberRoleAssignmentSourceType) UnmarshalText(data []byte) error {
+	switch ProjectMemberRoleAssignmentSourceType(data) {
+	case ProjectMemberRoleAssignmentSourceTypeRoleAssignment:
+		*s = ProjectMemberRoleAssignmentSourceTypeRoleAssignment
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -92758,17 +90907,19 @@ func (s *ProjectMemberRelation) UnmarshalText(data []byte) error {
 // One way a person holds their role on the project. Discriminate on `type`.
 //
 //   - `owning_team`: the person is an active member of the owning team named by `team`, which holds
-//     `admin`. There is no `grant_id`: this access is not a grant, so the grants API cannot revoke it.
-//   - `grant`: a grant on the project, named by `grant_id`. `team` is present when the grant is to a
-//     team the person is an active member of. It is absent when the grant is to the person directly.
+//     `admin`. There is no `role_assignment_id`: this access is not a role assignment, so the role
+//     assignments API cannot revoke it.
+//   - `role_assignment`: a role assignment on the project, named by `role_assignment_id`. `team` is
+//     present when the role assignment is to a team the person is an active member of. It is absent
+//     when the role assignment is to the person directly.
 //
 // Ref: #
 // ProjectMemberSource represents sum type.
 type ProjectMemberSource struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                          ProjectMemberSourceType
-	ProjectMemberOwningTeamSource ProjectMemberOwningTeamSource
-	ProjectMemberGrantSource      ProjectMemberGrantSource
+	Type                              ProjectMemberSourceType
+	ProjectMemberOwningTeamSource     ProjectMemberOwningTeamSource
+	ProjectMemberRoleAssignmentSource ProjectMemberRoleAssignmentSource
 }
 
 // ProjectMemberSourceType is oneOf type of ProjectMemberSource.
@@ -92776,8 +90927,8 @@ type ProjectMemberSourceType string
 
 // Possible values for ProjectMemberSourceType.
 const (
-	ProjectMemberOwningTeamSourceProjectMemberSource ProjectMemberSourceType = "owning_team"
-	ProjectMemberGrantSourceProjectMemberSource      ProjectMemberSourceType = "grant"
+	ProjectMemberOwningTeamSourceProjectMemberSource     ProjectMemberSourceType = "owning_team"
+	ProjectMemberRoleAssignmentSourceProjectMemberSource ProjectMemberSourceType = "role_assignment"
 )
 
 // IsProjectMemberOwningTeamSource reports whether ProjectMemberSource is ProjectMemberOwningTeamSource.
@@ -92785,9 +90936,9 @@ func (s ProjectMemberSource) IsProjectMemberOwningTeamSource() bool {
 	return s.Type == ProjectMemberOwningTeamSourceProjectMemberSource
 }
 
-// IsProjectMemberGrantSource reports whether ProjectMemberSource is ProjectMemberGrantSource.
-func (s ProjectMemberSource) IsProjectMemberGrantSource() bool {
-	return s.Type == ProjectMemberGrantSourceProjectMemberSource
+// IsProjectMemberRoleAssignmentSource reports whether ProjectMemberSource is ProjectMemberRoleAssignmentSource.
+func (s ProjectMemberSource) IsProjectMemberRoleAssignmentSource() bool {
+	return s.Type == ProjectMemberRoleAssignmentSourceProjectMemberSource
 }
 
 // SetProjectMemberOwningTeamSource sets ProjectMemberSource to ProjectMemberOwningTeamSource.
@@ -92811,24 +90962,24 @@ func NewProjectMemberOwningTeamSourceProjectMemberSource(v ProjectMemberOwningTe
 	return s
 }
 
-// SetProjectMemberGrantSource sets ProjectMemberSource to ProjectMemberGrantSource.
-func (s *ProjectMemberSource) SetProjectMemberGrantSource(v ProjectMemberGrantSource) {
-	s.Type = ProjectMemberGrantSourceProjectMemberSource
-	s.ProjectMemberGrantSource = v
+// SetProjectMemberRoleAssignmentSource sets ProjectMemberSource to ProjectMemberRoleAssignmentSource.
+func (s *ProjectMemberSource) SetProjectMemberRoleAssignmentSource(v ProjectMemberRoleAssignmentSource) {
+	s.Type = ProjectMemberRoleAssignmentSourceProjectMemberSource
+	s.ProjectMemberRoleAssignmentSource = v
 }
 
-// GetProjectMemberGrantSource returns ProjectMemberGrantSource and true boolean if ProjectMemberSource is ProjectMemberGrantSource.
-func (s ProjectMemberSource) GetProjectMemberGrantSource() (v ProjectMemberGrantSource, ok bool) {
-	if !s.IsProjectMemberGrantSource() {
+// GetProjectMemberRoleAssignmentSource returns ProjectMemberRoleAssignmentSource and true boolean if ProjectMemberSource is ProjectMemberRoleAssignmentSource.
+func (s ProjectMemberSource) GetProjectMemberRoleAssignmentSource() (v ProjectMemberRoleAssignmentSource, ok bool) {
+	if !s.IsProjectMemberRoleAssignmentSource() {
 		return v, false
 	}
-	return s.ProjectMemberGrantSource, true
+	return s.ProjectMemberRoleAssignmentSource, true
 }
 
-// NewProjectMemberGrantSourceProjectMemberSource returns new ProjectMemberSource from ProjectMemberGrantSource.
-func NewProjectMemberGrantSourceProjectMemberSource(v ProjectMemberGrantSource) ProjectMemberSource {
+// NewProjectMemberRoleAssignmentSourceProjectMemberSource returns new ProjectMemberSource from ProjectMemberRoleAssignmentSource.
+func NewProjectMemberRoleAssignmentSourceProjectMemberSource(v ProjectMemberRoleAssignmentSource) ProjectMemberSource {
 	var s ProjectMemberSource
-	s.SetProjectMemberGrantSource(v)
+	s.SetProjectMemberRoleAssignmentSource(v)
 	return s
 }
 
@@ -96227,407 +94378,6 @@ func (s *QueryDelegationsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*QueryDelegationsResponse) queryDelegationsRes() {}
 
-// QueryGrantsBadRequest represents sum type.
-type QueryGrantsBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type         QueryGrantsBadRequestType
-	GrantInvalid GrantInvalid
-	ReqInvalid   ReqInvalid
-}
-
-// QueryGrantsBadRequestType is oneOf type of QueryGrantsBadRequest.
-type QueryGrantsBadRequestType string
-
-// Possible values for QueryGrantsBadRequestType.
-const (
-	GrantInvalidQueryGrantsBadRequest QueryGrantsBadRequestType = "grant.invalid"
-	ReqInvalidQueryGrantsBadRequest   QueryGrantsBadRequestType = "req.invalid"
-)
-
-// IsGrantInvalid reports whether QueryGrantsBadRequest is GrantInvalid.
-func (s QueryGrantsBadRequest) IsGrantInvalid() bool {
-	return s.Type == GrantInvalidQueryGrantsBadRequest
-}
-
-// IsReqInvalid reports whether QueryGrantsBadRequest is ReqInvalid.
-func (s QueryGrantsBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidQueryGrantsBadRequest }
-
-// SetGrantInvalid sets QueryGrantsBadRequest to GrantInvalid.
-func (s *QueryGrantsBadRequest) SetGrantInvalid(v GrantInvalid) {
-	s.Type = GrantInvalidQueryGrantsBadRequest
-	s.GrantInvalid = v
-}
-
-// GetGrantInvalid returns GrantInvalid and true boolean if QueryGrantsBadRequest is GrantInvalid.
-func (s QueryGrantsBadRequest) GetGrantInvalid() (v GrantInvalid, ok bool) {
-	if !s.IsGrantInvalid() {
-		return v, false
-	}
-	return s.GrantInvalid, true
-}
-
-// NewGrantInvalidQueryGrantsBadRequest returns new QueryGrantsBadRequest from GrantInvalid.
-func NewGrantInvalidQueryGrantsBadRequest(v GrantInvalid) QueryGrantsBadRequest {
-	var s QueryGrantsBadRequest
-	s.SetGrantInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets QueryGrantsBadRequest to ReqInvalid.
-func (s *QueryGrantsBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidQueryGrantsBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if QueryGrantsBadRequest is ReqInvalid.
-func (s QueryGrantsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidQueryGrantsBadRequest returns new QueryGrantsBadRequest from ReqInvalid.
-func NewReqInvalidQueryGrantsBadRequest(v ReqInvalid) QueryGrantsBadRequest {
-	var s QueryGrantsBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*QueryGrantsBadRequest) queryGrantsRes() {}
-
-// QueryGrantsForbidden represents sum type.
-type QueryGrantsForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  QueryGrantsForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthScopeInsufficient AuthScopeInsufficient
-	GrantPermissionDenied GrantPermissionDenied
-	UserPermissionDenied  UserPermissionDenied
-}
-
-// QueryGrantsForbiddenType is oneOf type of QueryGrantsForbidden.
-type QueryGrantsForbiddenType string
-
-// Possible values for QueryGrantsForbiddenType.
-const (
-	AuthCsrfInvalidQueryGrantsForbidden       QueryGrantsForbiddenType = "auth.csrf_invalid"
-	AuthScopeInsufficientQueryGrantsForbidden QueryGrantsForbiddenType = "auth.scope_insufficient"
-	GrantPermissionDeniedQueryGrantsForbidden QueryGrantsForbiddenType = "grant.permission_denied"
-	UserPermissionDeniedQueryGrantsForbidden  QueryGrantsForbiddenType = "user.permission_denied"
-)
-
-// IsAuthCsrfInvalid reports whether QueryGrantsForbidden is AuthCsrfInvalid.
-func (s QueryGrantsForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidQueryGrantsForbidden
-}
-
-// IsAuthScopeInsufficient reports whether QueryGrantsForbidden is AuthScopeInsufficient.
-func (s QueryGrantsForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientQueryGrantsForbidden
-}
-
-// IsGrantPermissionDenied reports whether QueryGrantsForbidden is GrantPermissionDenied.
-func (s QueryGrantsForbidden) IsGrantPermissionDenied() bool {
-	return s.Type == GrantPermissionDeniedQueryGrantsForbidden
-}
-
-// IsUserPermissionDenied reports whether QueryGrantsForbidden is UserPermissionDenied.
-func (s QueryGrantsForbidden) IsUserPermissionDenied() bool {
-	return s.Type == UserPermissionDeniedQueryGrantsForbidden
-}
-
-// SetAuthCsrfInvalid sets QueryGrantsForbidden to AuthCsrfInvalid.
-func (s *QueryGrantsForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidQueryGrantsForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryGrantsForbidden is AuthCsrfInvalid.
-func (s QueryGrantsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidQueryGrantsForbidden returns new QueryGrantsForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidQueryGrantsForbidden(v AuthCsrfInvalid) QueryGrantsForbidden {
-	var s QueryGrantsForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets QueryGrantsForbidden to AuthScopeInsufficient.
-func (s *QueryGrantsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientQueryGrantsForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryGrantsForbidden is AuthScopeInsufficient.
-func (s QueryGrantsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientQueryGrantsForbidden returns new QueryGrantsForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientQueryGrantsForbidden(v AuthScopeInsufficient) QueryGrantsForbidden {
-	var s QueryGrantsForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetGrantPermissionDenied sets QueryGrantsForbidden to GrantPermissionDenied.
-func (s *QueryGrantsForbidden) SetGrantPermissionDenied(v GrantPermissionDenied) {
-	s.Type = GrantPermissionDeniedQueryGrantsForbidden
-	s.GrantPermissionDenied = v
-}
-
-// GetGrantPermissionDenied returns GrantPermissionDenied and true boolean if QueryGrantsForbidden is GrantPermissionDenied.
-func (s QueryGrantsForbidden) GetGrantPermissionDenied() (v GrantPermissionDenied, ok bool) {
-	if !s.IsGrantPermissionDenied() {
-		return v, false
-	}
-	return s.GrantPermissionDenied, true
-}
-
-// NewGrantPermissionDeniedQueryGrantsForbidden returns new QueryGrantsForbidden from GrantPermissionDenied.
-func NewGrantPermissionDeniedQueryGrantsForbidden(v GrantPermissionDenied) QueryGrantsForbidden {
-	var s QueryGrantsForbidden
-	s.SetGrantPermissionDenied(v)
-	return s
-}
-
-// SetUserPermissionDenied sets QueryGrantsForbidden to UserPermissionDenied.
-func (s *QueryGrantsForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
-	s.Type = UserPermissionDeniedQueryGrantsForbidden
-	s.UserPermissionDenied = v
-}
-
-// GetUserPermissionDenied returns UserPermissionDenied and true boolean if QueryGrantsForbidden is UserPermissionDenied.
-func (s QueryGrantsForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
-	if !s.IsUserPermissionDenied() {
-		return v, false
-	}
-	return s.UserPermissionDenied, true
-}
-
-// NewUserPermissionDeniedQueryGrantsForbidden returns new QueryGrantsForbidden from UserPermissionDenied.
-func NewUserPermissionDeniedQueryGrantsForbidden(v UserPermissionDenied) QueryGrantsForbidden {
-	var s QueryGrantsForbidden
-	s.SetUserPermissionDenied(v)
-	return s
-}
-
-func (*QueryGrantsForbidden) queryGrantsRes() {}
-
-// QueryGrantsNotFound represents sum type.
-type QueryGrantsNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type          QueryGrantsNotFoundType
-	GrantNotFound GrantNotFound
-}
-
-// QueryGrantsNotFoundType is oneOf type of QueryGrantsNotFound.
-type QueryGrantsNotFoundType string
-
-// Possible values for QueryGrantsNotFoundType.
-const (
-	GrantNotFoundQueryGrantsNotFound QueryGrantsNotFoundType = "grant.not_found"
-)
-
-// IsGrantNotFound reports whether QueryGrantsNotFound is GrantNotFound.
-func (s QueryGrantsNotFound) IsGrantNotFound() bool {
-	return s.Type == GrantNotFoundQueryGrantsNotFound
-}
-
-// SetGrantNotFound sets QueryGrantsNotFound to GrantNotFound.
-func (s *QueryGrantsNotFound) SetGrantNotFound(v GrantNotFound) {
-	s.Type = GrantNotFoundQueryGrantsNotFound
-	s.GrantNotFound = v
-}
-
-// GetGrantNotFound returns GrantNotFound and true boolean if QueryGrantsNotFound is GrantNotFound.
-func (s QueryGrantsNotFound) GetGrantNotFound() (v GrantNotFound, ok bool) {
-	if !s.IsGrantNotFound() {
-		return v, false
-	}
-	return s.GrantNotFound, true
-}
-
-// NewGrantNotFoundQueryGrantsNotFound returns new QueryGrantsNotFound from GrantNotFound.
-func NewGrantNotFoundQueryGrantsNotFound(v GrantNotFound) QueryGrantsNotFound {
-	var s QueryGrantsNotFound
-	s.SetGrantNotFound(v)
-	return s
-}
-
-func (*QueryGrantsNotFound) queryGrantsRes() {}
-
-// Request to query the grants of a project.
-// Ref: #
-type QueryGrantsRequest struct {
-	Limit OptLimit `json:"limit"`
-	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
-	// issued the token. Omitting `sorting` reuses the default sort and only succeeds when that default
-	// matches the token.
-	PageToken OptNilPageToken `json:"page_token"`
-	// Extra principal fields to add onto each grant's `user` or `team`. Omit it and those objects stay
-	// refs. An unrecognised value is rejected.
-	Expand  []GrantExpand                `json:"expand"`
-	Sorting OptQueryGrantsRequestSorting `json:"sorting"`
-	// Filter criteria for querying grants. Combined with AND.
-	Filter []QueryGrantsRequestFilterItem `json:"filter"`
-}
-
-// GetLimit returns the value of Limit.
-func (s *QueryGrantsRequest) GetLimit() OptLimit {
-	return s.Limit
-}
-
-// GetPageToken returns the value of PageToken.
-func (s *QueryGrantsRequest) GetPageToken() OptNilPageToken {
-	return s.PageToken
-}
-
-// GetExpand returns the value of Expand.
-func (s *QueryGrantsRequest) GetExpand() []GrantExpand {
-	return s.Expand
-}
-
-// GetSorting returns the value of Sorting.
-func (s *QueryGrantsRequest) GetSorting() OptQueryGrantsRequestSorting {
-	return s.Sorting
-}
-
-// GetFilter returns the value of Filter.
-func (s *QueryGrantsRequest) GetFilter() []QueryGrantsRequestFilterItem {
-	return s.Filter
-}
-
-// SetLimit sets the value of Limit.
-func (s *QueryGrantsRequest) SetLimit(val OptLimit) {
-	s.Limit = val
-}
-
-// SetPageToken sets the value of PageToken.
-func (s *QueryGrantsRequest) SetPageToken(val OptNilPageToken) {
-	s.PageToken = val
-}
-
-// SetExpand sets the value of Expand.
-func (s *QueryGrantsRequest) SetExpand(val []GrantExpand) {
-	s.Expand = val
-}
-
-// SetSorting sets the value of Sorting.
-func (s *QueryGrantsRequest) SetSorting(val OptQueryGrantsRequestSorting) {
-	s.Sorting = val
-}
-
-// SetFilter sets the value of Filter.
-func (s *QueryGrantsRequest) SetFilter(val []QueryGrantsRequestFilterItem) {
-	s.Filter = val
-}
-
-type QueryGrantsRequestFilterItem struct {
-	// The field to filter by.
-	Field     GrantFilterField `json:"field"`
-	Value     OptFilterValue   `json:"value"`
-	Operation FilterOperation  `json:"operation"`
-}
-
-// GetField returns the value of Field.
-func (s *QueryGrantsRequestFilterItem) GetField() GrantFilterField {
-	return s.Field
-}
-
-// GetValue returns the value of Value.
-func (s *QueryGrantsRequestFilterItem) GetValue() OptFilterValue {
-	return s.Value
-}
-
-// GetOperation returns the value of Operation.
-func (s *QueryGrantsRequestFilterItem) GetOperation() FilterOperation {
-	return s.Operation
-}
-
-// SetField sets the value of Field.
-func (s *QueryGrantsRequestFilterItem) SetField(val GrantFilterField) {
-	s.Field = val
-}
-
-// SetValue sets the value of Value.
-func (s *QueryGrantsRequestFilterItem) SetValue(val OptFilterValue) {
-	s.Value = val
-}
-
-// SetOperation sets the value of Operation.
-func (s *QueryGrantsRequestFilterItem) SetOperation(val FilterOperation) {
-	s.Operation = val
-}
-
-type QueryGrantsRequestSorting struct {
-	// The field to sort by.
-	Field GrantSortingField `json:"field"`
-	// The direction to sort by.
-	Direction SortDirection `json:"direction"`
-}
-
-// GetField returns the value of Field.
-func (s *QueryGrantsRequestSorting) GetField() GrantSortingField {
-	return s.Field
-}
-
-// GetDirection returns the value of Direction.
-func (s *QueryGrantsRequestSorting) GetDirection() SortDirection {
-	return s.Direction
-}
-
-// SetField sets the value of Field.
-func (s *QueryGrantsRequestSorting) SetField(val GrantSortingField) {
-	s.Field = val
-}
-
-// SetDirection sets the value of Direction.
-func (s *QueryGrantsRequestSorting) SetDirection(val SortDirection) {
-	s.Direction = val
-}
-
-// Paginated list of grants.
-// Ref: #
-type QueryGrantsResponse struct {
-	Grants []Grant `json:"grants"`
-	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
-	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
-	// only when both pages use the default).
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetGrants returns the value of Grants.
-func (s *QueryGrantsResponse) GetGrants() []Grant {
-	return s.Grants
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *QueryGrantsResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetGrants sets the value of Grants.
-func (s *QueryGrantsResponse) SetGrants(val []Grant) {
-	s.Grants = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *QueryGrantsResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*QueryGrantsResponse) queryGrantsRes() {}
-
 // QueryIdpsForbidden represents sum type.
 type QueryIdpsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -97224,6 +94974,409 @@ func (s *QueryProjectsResponse) SetNextPageToken(val OptNilPageToken) {
 }
 
 func (*QueryProjectsResponse) queryProjectsRes() {}
+
+// QueryRoleAssignmentsBadRequest represents sum type.
+type QueryRoleAssignmentsBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  QueryRoleAssignmentsBadRequestType
+	ReqInvalid            ReqInvalid
+	RoleAssignmentInvalid RoleAssignmentInvalid
+}
+
+// QueryRoleAssignmentsBadRequestType is oneOf type of QueryRoleAssignmentsBadRequest.
+type QueryRoleAssignmentsBadRequestType string
+
+// Possible values for QueryRoleAssignmentsBadRequestType.
+const (
+	ReqInvalidQueryRoleAssignmentsBadRequest            QueryRoleAssignmentsBadRequestType = "req.invalid"
+	RoleAssignmentInvalidQueryRoleAssignmentsBadRequest QueryRoleAssignmentsBadRequestType = "role_assignment.invalid"
+)
+
+// IsReqInvalid reports whether QueryRoleAssignmentsBadRequest is ReqInvalid.
+func (s QueryRoleAssignmentsBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidQueryRoleAssignmentsBadRequest
+}
+
+// IsRoleAssignmentInvalid reports whether QueryRoleAssignmentsBadRequest is RoleAssignmentInvalid.
+func (s QueryRoleAssignmentsBadRequest) IsRoleAssignmentInvalid() bool {
+	return s.Type == RoleAssignmentInvalidQueryRoleAssignmentsBadRequest
+}
+
+// SetReqInvalid sets QueryRoleAssignmentsBadRequest to ReqInvalid.
+func (s *QueryRoleAssignmentsBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidQueryRoleAssignmentsBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if QueryRoleAssignmentsBadRequest is ReqInvalid.
+func (s QueryRoleAssignmentsBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidQueryRoleAssignmentsBadRequest returns new QueryRoleAssignmentsBadRequest from ReqInvalid.
+func NewReqInvalidQueryRoleAssignmentsBadRequest(v ReqInvalid) QueryRoleAssignmentsBadRequest {
+	var s QueryRoleAssignmentsBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetRoleAssignmentInvalid sets QueryRoleAssignmentsBadRequest to RoleAssignmentInvalid.
+func (s *QueryRoleAssignmentsBadRequest) SetRoleAssignmentInvalid(v RoleAssignmentInvalid) {
+	s.Type = RoleAssignmentInvalidQueryRoleAssignmentsBadRequest
+	s.RoleAssignmentInvalid = v
+}
+
+// GetRoleAssignmentInvalid returns RoleAssignmentInvalid and true boolean if QueryRoleAssignmentsBadRequest is RoleAssignmentInvalid.
+func (s QueryRoleAssignmentsBadRequest) GetRoleAssignmentInvalid() (v RoleAssignmentInvalid, ok bool) {
+	if !s.IsRoleAssignmentInvalid() {
+		return v, false
+	}
+	return s.RoleAssignmentInvalid, true
+}
+
+// NewRoleAssignmentInvalidQueryRoleAssignmentsBadRequest returns new QueryRoleAssignmentsBadRequest from RoleAssignmentInvalid.
+func NewRoleAssignmentInvalidQueryRoleAssignmentsBadRequest(v RoleAssignmentInvalid) QueryRoleAssignmentsBadRequest {
+	var s QueryRoleAssignmentsBadRequest
+	s.SetRoleAssignmentInvalid(v)
+	return s
+}
+
+func (*QueryRoleAssignmentsBadRequest) queryRoleAssignmentsRes() {}
+
+// QueryRoleAssignmentsForbidden represents sum type.
+type QueryRoleAssignmentsForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                           QueryRoleAssignmentsForbiddenType
+	AuthCsrfInvalid                AuthCsrfInvalid
+	AuthScopeInsufficient          AuthScopeInsufficient
+	RoleAssignmentPermissionDenied RoleAssignmentPermissionDenied
+	UserPermissionDenied           UserPermissionDenied
+}
+
+// QueryRoleAssignmentsForbiddenType is oneOf type of QueryRoleAssignmentsForbidden.
+type QueryRoleAssignmentsForbiddenType string
+
+// Possible values for QueryRoleAssignmentsForbiddenType.
+const (
+	AuthCsrfInvalidQueryRoleAssignmentsForbidden                QueryRoleAssignmentsForbiddenType = "auth.csrf_invalid"
+	AuthScopeInsufficientQueryRoleAssignmentsForbidden          QueryRoleAssignmentsForbiddenType = "auth.scope_insufficient"
+	RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden QueryRoleAssignmentsForbiddenType = "role_assignment.permission_denied"
+	UserPermissionDeniedQueryRoleAssignmentsForbidden           QueryRoleAssignmentsForbiddenType = "user.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether QueryRoleAssignmentsForbidden is AuthCsrfInvalid.
+func (s QueryRoleAssignmentsForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidQueryRoleAssignmentsForbidden
+}
+
+// IsAuthScopeInsufficient reports whether QueryRoleAssignmentsForbidden is AuthScopeInsufficient.
+func (s QueryRoleAssignmentsForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientQueryRoleAssignmentsForbidden
+}
+
+// IsRoleAssignmentPermissionDenied reports whether QueryRoleAssignmentsForbidden is RoleAssignmentPermissionDenied.
+func (s QueryRoleAssignmentsForbidden) IsRoleAssignmentPermissionDenied() bool {
+	return s.Type == RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden
+}
+
+// IsUserPermissionDenied reports whether QueryRoleAssignmentsForbidden is UserPermissionDenied.
+func (s QueryRoleAssignmentsForbidden) IsUserPermissionDenied() bool {
+	return s.Type == UserPermissionDeniedQueryRoleAssignmentsForbidden
+}
+
+// SetAuthCsrfInvalid sets QueryRoleAssignmentsForbidden to AuthCsrfInvalid.
+func (s *QueryRoleAssignmentsForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidQueryRoleAssignmentsForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryRoleAssignmentsForbidden is AuthCsrfInvalid.
+func (s QueryRoleAssignmentsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidQueryRoleAssignmentsForbidden(v AuthCsrfInvalid) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets QueryRoleAssignmentsForbidden to AuthScopeInsufficient.
+func (s *QueryRoleAssignmentsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientQueryRoleAssignmentsForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryRoleAssignmentsForbidden is AuthScopeInsufficient.
+func (s QueryRoleAssignmentsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientQueryRoleAssignmentsForbidden(v AuthScopeInsufficient) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetRoleAssignmentPermissionDenied sets QueryRoleAssignmentsForbidden to RoleAssignmentPermissionDenied.
+func (s *QueryRoleAssignmentsForbidden) SetRoleAssignmentPermissionDenied(v RoleAssignmentPermissionDenied) {
+	s.Type = RoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden
+	s.RoleAssignmentPermissionDenied = v
+}
+
+// GetRoleAssignmentPermissionDenied returns RoleAssignmentPermissionDenied and true boolean if QueryRoleAssignmentsForbidden is RoleAssignmentPermissionDenied.
+func (s QueryRoleAssignmentsForbidden) GetRoleAssignmentPermissionDenied() (v RoleAssignmentPermissionDenied, ok bool) {
+	if !s.IsRoleAssignmentPermissionDenied() {
+		return v, false
+	}
+	return s.RoleAssignmentPermissionDenied, true
+}
+
+// NewRoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from RoleAssignmentPermissionDenied.
+func NewRoleAssignmentPermissionDeniedQueryRoleAssignmentsForbidden(v RoleAssignmentPermissionDenied) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetRoleAssignmentPermissionDenied(v)
+	return s
+}
+
+// SetUserPermissionDenied sets QueryRoleAssignmentsForbidden to UserPermissionDenied.
+func (s *QueryRoleAssignmentsForbidden) SetUserPermissionDenied(v UserPermissionDenied) {
+	s.Type = UserPermissionDeniedQueryRoleAssignmentsForbidden
+	s.UserPermissionDenied = v
+}
+
+// GetUserPermissionDenied returns UserPermissionDenied and true boolean if QueryRoleAssignmentsForbidden is UserPermissionDenied.
+func (s QueryRoleAssignmentsForbidden) GetUserPermissionDenied() (v UserPermissionDenied, ok bool) {
+	if !s.IsUserPermissionDenied() {
+		return v, false
+	}
+	return s.UserPermissionDenied, true
+}
+
+// NewUserPermissionDeniedQueryRoleAssignmentsForbidden returns new QueryRoleAssignmentsForbidden from UserPermissionDenied.
+func NewUserPermissionDeniedQueryRoleAssignmentsForbidden(v UserPermissionDenied) QueryRoleAssignmentsForbidden {
+	var s QueryRoleAssignmentsForbidden
+	s.SetUserPermissionDenied(v)
+	return s
+}
+
+func (*QueryRoleAssignmentsForbidden) queryRoleAssignmentsRes() {}
+
+// QueryRoleAssignmentsNotFound represents sum type.
+type QueryRoleAssignmentsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                   QueryRoleAssignmentsNotFoundType
+	RoleAssignmentNotFound RoleAssignmentNotFound
+}
+
+// QueryRoleAssignmentsNotFoundType is oneOf type of QueryRoleAssignmentsNotFound.
+type QueryRoleAssignmentsNotFoundType string
+
+// Possible values for QueryRoleAssignmentsNotFoundType.
+const (
+	RoleAssignmentNotFoundQueryRoleAssignmentsNotFound QueryRoleAssignmentsNotFoundType = "role_assignment.not_found"
+)
+
+// IsRoleAssignmentNotFound reports whether QueryRoleAssignmentsNotFound is RoleAssignmentNotFound.
+func (s QueryRoleAssignmentsNotFound) IsRoleAssignmentNotFound() bool {
+	return s.Type == RoleAssignmentNotFoundQueryRoleAssignmentsNotFound
+}
+
+// SetRoleAssignmentNotFound sets QueryRoleAssignmentsNotFound to RoleAssignmentNotFound.
+func (s *QueryRoleAssignmentsNotFound) SetRoleAssignmentNotFound(v RoleAssignmentNotFound) {
+	s.Type = RoleAssignmentNotFoundQueryRoleAssignmentsNotFound
+	s.RoleAssignmentNotFound = v
+}
+
+// GetRoleAssignmentNotFound returns RoleAssignmentNotFound and true boolean if QueryRoleAssignmentsNotFound is RoleAssignmentNotFound.
+func (s QueryRoleAssignmentsNotFound) GetRoleAssignmentNotFound() (v RoleAssignmentNotFound, ok bool) {
+	if !s.IsRoleAssignmentNotFound() {
+		return v, false
+	}
+	return s.RoleAssignmentNotFound, true
+}
+
+// NewRoleAssignmentNotFoundQueryRoleAssignmentsNotFound returns new QueryRoleAssignmentsNotFound from RoleAssignmentNotFound.
+func NewRoleAssignmentNotFoundQueryRoleAssignmentsNotFound(v RoleAssignmentNotFound) QueryRoleAssignmentsNotFound {
+	var s QueryRoleAssignmentsNotFound
+	s.SetRoleAssignmentNotFound(v)
+	return s
+}
+
+func (*QueryRoleAssignmentsNotFound) queryRoleAssignmentsRes() {}
+
+// Request to query the role assignments of a project.
+// Ref: #
+type QueryRoleAssignmentsRequest struct {
+	Limit OptLimit `json:"limit"`
+	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
+	// issued the token. Omitting `sorting` reuses the default sort and only succeeds when that default
+	// matches the token.
+	PageToken OptNilPageToken `json:"page_token"`
+	// Extra principal fields to add onto each role assignment's `user` or `team`. Omit it and those
+	// objects stay refs. An unrecognised value is rejected.
+	Expand  []RoleAssignmentExpand                `json:"expand"`
+	Sorting OptQueryRoleAssignmentsRequestSorting `json:"sorting"`
+	// Filter criteria for querying role assignments. Combined with AND.
+	Filter []QueryRoleAssignmentsRequestFilterItem `json:"filter"`
+}
+
+// GetLimit returns the value of Limit.
+func (s *QueryRoleAssignmentsRequest) GetLimit() OptLimit {
+	return s.Limit
+}
+
+// GetPageToken returns the value of PageToken.
+func (s *QueryRoleAssignmentsRequest) GetPageToken() OptNilPageToken {
+	return s.PageToken
+}
+
+// GetExpand returns the value of Expand.
+func (s *QueryRoleAssignmentsRequest) GetExpand() []RoleAssignmentExpand {
+	return s.Expand
+}
+
+// GetSorting returns the value of Sorting.
+func (s *QueryRoleAssignmentsRequest) GetSorting() OptQueryRoleAssignmentsRequestSorting {
+	return s.Sorting
+}
+
+// GetFilter returns the value of Filter.
+func (s *QueryRoleAssignmentsRequest) GetFilter() []QueryRoleAssignmentsRequestFilterItem {
+	return s.Filter
+}
+
+// SetLimit sets the value of Limit.
+func (s *QueryRoleAssignmentsRequest) SetLimit(val OptLimit) {
+	s.Limit = val
+}
+
+// SetPageToken sets the value of PageToken.
+func (s *QueryRoleAssignmentsRequest) SetPageToken(val OptNilPageToken) {
+	s.PageToken = val
+}
+
+// SetExpand sets the value of Expand.
+func (s *QueryRoleAssignmentsRequest) SetExpand(val []RoleAssignmentExpand) {
+	s.Expand = val
+}
+
+// SetSorting sets the value of Sorting.
+func (s *QueryRoleAssignmentsRequest) SetSorting(val OptQueryRoleAssignmentsRequestSorting) {
+	s.Sorting = val
+}
+
+// SetFilter sets the value of Filter.
+func (s *QueryRoleAssignmentsRequest) SetFilter(val []QueryRoleAssignmentsRequestFilterItem) {
+	s.Filter = val
+}
+
+type QueryRoleAssignmentsRequestFilterItem struct {
+	// The field to filter by.
+	Field     RoleAssignmentFilterField `json:"field"`
+	Value     OptFilterValue            `json:"value"`
+	Operation FilterOperation           `json:"operation"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetField() RoleAssignmentFilterField {
+	return s.Field
+}
+
+// GetValue returns the value of Value.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetValue() OptFilterValue {
+	return s.Value
+}
+
+// GetOperation returns the value of Operation.
+func (s *QueryRoleAssignmentsRequestFilterItem) GetOperation() FilterOperation {
+	return s.Operation
+}
+
+// SetField sets the value of Field.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetField(val RoleAssignmentFilterField) {
+	s.Field = val
+}
+
+// SetValue sets the value of Value.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetValue(val OptFilterValue) {
+	s.Value = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *QueryRoleAssignmentsRequestFilterItem) SetOperation(val FilterOperation) {
+	s.Operation = val
+}
+
+type QueryRoleAssignmentsRequestSorting struct {
+	// The field to sort by.
+	Field RoleAssignmentSortField `json:"field"`
+	// The direction to sort by.
+	Direction SortDirection `json:"direction"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryRoleAssignmentsRequestSorting) GetField() RoleAssignmentSortField {
+	return s.Field
+}
+
+// GetDirection returns the value of Direction.
+func (s *QueryRoleAssignmentsRequestSorting) GetDirection() SortDirection {
+	return s.Direction
+}
+
+// SetField sets the value of Field.
+func (s *QueryRoleAssignmentsRequestSorting) SetField(val RoleAssignmentSortField) {
+	s.Field = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *QueryRoleAssignmentsRequestSorting) SetDirection(val SortDirection) {
+	s.Direction = val
+}
+
+// Paginated list of role assignments.
+// Ref: #
+type QueryRoleAssignmentsResponse struct {
+	RoleAssignments []RoleAssignment `json:"role_assignments"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
+	// only when both pages use the default).
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetRoleAssignments returns the value of RoleAssignments.
+func (s *QueryRoleAssignmentsResponse) GetRoleAssignments() []RoleAssignment {
+	return s.RoleAssignments
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *QueryRoleAssignmentsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetRoleAssignments sets the value of RoleAssignments.
+func (s *QueryRoleAssignmentsResponse) SetRoleAssignments(val []RoleAssignment) {
+	s.RoleAssignments = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *QueryRoleAssignmentsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*QueryRoleAssignmentsResponse) queryRoleAssignmentsRes() {}
 
 // QuerySessionsBadRequest represents sum type.
 type QuerySessionsBadRequest struct {
@@ -103449,6 +101602,1870 @@ func NewUserNotFoundRevokeUserConsentsNotFound(v UserNotFound) RevokeUserConsent
 
 func (*RevokeUserConsentsNotFound) revokeUserConsentsRes() {}
 
+// A collaboration role assignment: it gives a user or a team a role on a project. Check which of
+// `user` or `team` is present. Those objects are always refs (`user_id` / `team_id`); expand adds
+// extra fields on the same object rather than a sibling.
+// Ref: #
+type RoleAssignment struct {
+	// Managed assignment id (`asgn_<opaque>`).
+	ID string `json:"id"`
+	// The project this role assignment is scoped to.
+	ProjectID string `json:"project_id"`
+	// The type of object the role applies to. Always `project` for this API.
+	ObjectType RoleAssignmentObjectType `json:"object_type"`
+	// The role on the project.
+	Role RoleAssignmentRole `json:"role"`
+	// When the role assignment was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When the role assignment expires. Null when it does not expire. GET still returns expired unrevoked
+	// role assignments; authorization ignores them.
+	ExpiresAt OptNilDateTime `json:"expires_at"`
+	// Present on a user role assignment. Omit on a team role assignment. Always a user-ref (`user_id`);
+	// expand adds envelope fields on this same object.
+	User OptRoleAssignmentUser `json:"user"`
+	// Present on a team role assignment. Omit on a user role assignment. Always a team-ref (`team_id`);
+	// expand adds envelope fields on this same object.
+	Team OptRoleAssignmentTeam `json:"team"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignment) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignment) GetProjectID() string {
+	return s.ProjectID
+}
+
+// GetObjectType returns the value of ObjectType.
+func (s *RoleAssignment) GetObjectType() RoleAssignmentObjectType {
+	return s.ObjectType
+}
+
+// GetRole returns the value of Role.
+func (s *RoleAssignment) GetRole() RoleAssignmentRole {
+	return s.Role
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignment) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *RoleAssignment) GetExpiresAt() OptNilDateTime {
+	return s.ExpiresAt
+}
+
+// GetUser returns the value of User.
+func (s *RoleAssignment) GetUser() OptRoleAssignmentUser {
+	return s.User
+}
+
+// GetTeam returns the value of Team.
+func (s *RoleAssignment) GetTeam() OptRoleAssignmentTeam {
+	return s.Team
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignment) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignment) SetProjectID(val string) {
+	s.ProjectID = val
+}
+
+// SetObjectType sets the value of ObjectType.
+func (s *RoleAssignment) SetObjectType(val RoleAssignmentObjectType) {
+	s.ObjectType = val
+}
+
+// SetRole sets the value of Role.
+func (s *RoleAssignment) SetRole(val RoleAssignmentRole) {
+	s.Role = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignment) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *RoleAssignment) SetExpiresAt(val OptNilDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetUser sets the value of User.
+func (s *RoleAssignment) SetUser(val OptRoleAssignmentUser) {
+	s.User = val
+}
+
+// SetTeam sets the value of Team.
+func (s *RoleAssignment) SetTeam(val OptRoleAssignmentTeam) {
+	s.Team = val
+}
+
+func (*RoleAssignment) createRoleAssignmentRes() {}
+func (*RoleAssignment) getRoleAssignmentRes()    {}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentAlreadyExists struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentAlreadyExistsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentAlreadyExists) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentAlreadyExists) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentAlreadyExists) GetDetails() OptRoleAssignmentAlreadyExistsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentAlreadyExists) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentAlreadyExists) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentAlreadyExists) SetDetails(val OptRoleAssignmentAlreadyExistsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentAlreadyExistsDetails map[string]jx.Raw
+
+func (s *RoleAssignmentAlreadyExistsDetails) init() RoleAssignmentAlreadyExistsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category RoleAssignmentCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilRoleAssignmentCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptRoleAssignmentCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       RoleAssignmentPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignmentCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignmentCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *RoleAssignmentCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *RoleAssignmentCreatedEvent) GetCategory() RoleAssignmentCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *RoleAssignmentCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *RoleAssignmentCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *RoleAssignmentCreatedEvent) GetActorType() OptNilRoleAssignmentCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *RoleAssignmentCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *RoleAssignmentCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *RoleAssignmentCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *RoleAssignmentCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *RoleAssignmentCreatedEvent) GetDelegationType() OptRoleAssignmentCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *RoleAssignmentCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *RoleAssignmentCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *RoleAssignmentCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *RoleAssignmentCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *RoleAssignmentCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *RoleAssignmentCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *RoleAssignmentCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *RoleAssignmentCreatedEvent) GetPayload() RoleAssignmentPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignmentCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignmentCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *RoleAssignmentCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *RoleAssignmentCreatedEvent) SetCategory(val RoleAssignmentCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *RoleAssignmentCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *RoleAssignmentCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *RoleAssignmentCreatedEvent) SetActorType(val OptNilRoleAssignmentCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *RoleAssignmentCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *RoleAssignmentCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *RoleAssignmentCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *RoleAssignmentCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *RoleAssignmentCreatedEvent) SetDelegationType(val OptRoleAssignmentCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *RoleAssignmentCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *RoleAssignmentCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *RoleAssignmentCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *RoleAssignmentCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *RoleAssignmentCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *RoleAssignmentCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *RoleAssignmentCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *RoleAssignmentCreatedEvent) SetPayload(val RoleAssignmentPayload) {
+	s.Payload = val
+}
+
+type RoleAssignmentCreatedEventActorType string
+
+const (
+	RoleAssignmentCreatedEventActorTypeHuman   RoleAssignmentCreatedEventActorType = "human"
+	RoleAssignmentCreatedEventActorTypeService RoleAssignmentCreatedEventActorType = "service"
+	RoleAssignmentCreatedEventActorTypeSystem  RoleAssignmentCreatedEventActorType = "system"
+	RoleAssignmentCreatedEventActorTypeAgent   RoleAssignmentCreatedEventActorType = "agent"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventActorType values.
+func (RoleAssignmentCreatedEventActorType) AllValues() []RoleAssignmentCreatedEventActorType {
+	return []RoleAssignmentCreatedEventActorType{
+		RoleAssignmentCreatedEventActorTypeHuman,
+		RoleAssignmentCreatedEventActorTypeService,
+		RoleAssignmentCreatedEventActorTypeSystem,
+		RoleAssignmentCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeService:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventActorType(data) {
+	case RoleAssignmentCreatedEventActorTypeHuman:
+		*s = RoleAssignmentCreatedEventActorTypeHuman
+		return nil
+	case RoleAssignmentCreatedEventActorTypeService:
+		*s = RoleAssignmentCreatedEventActorTypeService
+		return nil
+	case RoleAssignmentCreatedEventActorTypeSystem:
+		*s = RoleAssignmentCreatedEventActorTypeSystem
+		return nil
+	case RoleAssignmentCreatedEventActorTypeAgent:
+		*s = RoleAssignmentCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type RoleAssignmentCreatedEventCategory string
+
+const (
+	RoleAssignmentCreatedEventCategoryRequest RoleAssignmentCreatedEventCategory = "request"
+	RoleAssignmentCreatedEventCategoryAuth    RoleAssignmentCreatedEventCategory = "auth"
+	RoleAssignmentCreatedEventCategorySession RoleAssignmentCreatedEventCategory = "session"
+	RoleAssignmentCreatedEventCategoryAdmin   RoleAssignmentCreatedEventCategory = "admin"
+	RoleAssignmentCreatedEventCategoryEntity  RoleAssignmentCreatedEventCategory = "entity"
+	RoleAssignmentCreatedEventCategorySignal  RoleAssignmentCreatedEventCategory = "signal"
+	RoleAssignmentCreatedEventCategoryPolicy  RoleAssignmentCreatedEventCategory = "policy"
+	RoleAssignmentCreatedEventCategoryAuthz   RoleAssignmentCreatedEventCategory = "authz"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventCategory values.
+func (RoleAssignmentCreatedEventCategory) AllValues() []RoleAssignmentCreatedEventCategory {
+	return []RoleAssignmentCreatedEventCategory{
+		RoleAssignmentCreatedEventCategoryRequest,
+		RoleAssignmentCreatedEventCategoryAuth,
+		RoleAssignmentCreatedEventCategorySession,
+		RoleAssignmentCreatedEventCategoryAdmin,
+		RoleAssignmentCreatedEventCategoryEntity,
+		RoleAssignmentCreatedEventCategorySignal,
+		RoleAssignmentCreatedEventCategoryPolicy,
+		RoleAssignmentCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategorySession:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategorySignal:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventCategory(data) {
+	case RoleAssignmentCreatedEventCategoryRequest:
+		*s = RoleAssignmentCreatedEventCategoryRequest
+		return nil
+	case RoleAssignmentCreatedEventCategoryAuth:
+		*s = RoleAssignmentCreatedEventCategoryAuth
+		return nil
+	case RoleAssignmentCreatedEventCategorySession:
+		*s = RoleAssignmentCreatedEventCategorySession
+		return nil
+	case RoleAssignmentCreatedEventCategoryAdmin:
+		*s = RoleAssignmentCreatedEventCategoryAdmin
+		return nil
+	case RoleAssignmentCreatedEventCategoryEntity:
+		*s = RoleAssignmentCreatedEventCategoryEntity
+		return nil
+	case RoleAssignmentCreatedEventCategorySignal:
+		*s = RoleAssignmentCreatedEventCategorySignal
+		return nil
+	case RoleAssignmentCreatedEventCategoryPolicy:
+		*s = RoleAssignmentCreatedEventCategoryPolicy
+		return nil
+	case RoleAssignmentCreatedEventCategoryAuthz:
+		*s = RoleAssignmentCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type RoleAssignmentCreatedEventDelegationType string
+
+const (
+	RoleAssignmentCreatedEventDelegationTypeDirect    RoleAssignmentCreatedEventDelegationType = "direct"
+	RoleAssignmentCreatedEventDelegationTypeDelegated RoleAssignmentCreatedEventDelegationType = "delegated"
+	RoleAssignmentCreatedEventDelegationTypePatShared RoleAssignmentCreatedEventDelegationType = "pat_shared"
+	RoleAssignmentCreatedEventDelegationTypeExchanged RoleAssignmentCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all RoleAssignmentCreatedEventDelegationType values.
+func (RoleAssignmentCreatedEventDelegationType) AllValues() []RoleAssignmentCreatedEventDelegationType {
+	return []RoleAssignmentCreatedEventDelegationType{
+		RoleAssignmentCreatedEventDelegationTypeDirect,
+		RoleAssignmentCreatedEventDelegationTypeDelegated,
+		RoleAssignmentCreatedEventDelegationTypePatShared,
+		RoleAssignmentCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case RoleAssignmentCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentCreatedEventDelegationType(data) {
+	case RoleAssignmentCreatedEventDelegationTypeDirect:
+		*s = RoleAssignmentCreatedEventDelegationTypeDirect
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypeDelegated:
+		*s = RoleAssignmentCreatedEventDelegationTypeDelegated
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypePatShared:
+		*s = RoleAssignmentCreatedEventDelegationTypePatShared
+		return nil
+	case RoleAssignmentCreatedEventDelegationTypeExchanged:
+		*s = RoleAssignmentCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentDeletedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category RoleAssignmentDeletedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilRoleAssignmentDeletedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptRoleAssignmentDeletedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                   `json:"delegation_id"`
+	Grantor        OptString                                   `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString          `json:"correlation_id"`
+	Metadata      OptEventMetadata      `json:"metadata"`
+	Payload       RoleAssignmentPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *RoleAssignmentDeletedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *RoleAssignmentDeletedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentDeletedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *RoleAssignmentDeletedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *RoleAssignmentDeletedEvent) GetCategory() RoleAssignmentDeletedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *RoleAssignmentDeletedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentDeletedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *RoleAssignmentDeletedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *RoleAssignmentDeletedEvent) GetActorType() OptNilRoleAssignmentDeletedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *RoleAssignmentDeletedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *RoleAssignmentDeletedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentDeletedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *RoleAssignmentDeletedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *RoleAssignmentDeletedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *RoleAssignmentDeletedEvent) GetDelegationType() OptRoleAssignmentDeletedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *RoleAssignmentDeletedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *RoleAssignmentDeletedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *RoleAssignmentDeletedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *RoleAssignmentDeletedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *RoleAssignmentDeletedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *RoleAssignmentDeletedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *RoleAssignmentDeletedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentDeletedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *RoleAssignmentDeletedEvent) GetPayload() RoleAssignmentPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *RoleAssignmentDeletedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *RoleAssignmentDeletedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentDeletedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *RoleAssignmentDeletedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *RoleAssignmentDeletedEvent) SetCategory(val RoleAssignmentDeletedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *RoleAssignmentDeletedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentDeletedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *RoleAssignmentDeletedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *RoleAssignmentDeletedEvent) SetActorType(val OptNilRoleAssignmentDeletedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *RoleAssignmentDeletedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *RoleAssignmentDeletedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentDeletedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *RoleAssignmentDeletedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *RoleAssignmentDeletedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *RoleAssignmentDeletedEvent) SetDelegationType(val OptRoleAssignmentDeletedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *RoleAssignmentDeletedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *RoleAssignmentDeletedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *RoleAssignmentDeletedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *RoleAssignmentDeletedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *RoleAssignmentDeletedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *RoleAssignmentDeletedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *RoleAssignmentDeletedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentDeletedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *RoleAssignmentDeletedEvent) SetPayload(val RoleAssignmentPayload) {
+	s.Payload = val
+}
+
+type RoleAssignmentDeletedEventActorType string
+
+const (
+	RoleAssignmentDeletedEventActorTypeHuman   RoleAssignmentDeletedEventActorType = "human"
+	RoleAssignmentDeletedEventActorTypeService RoleAssignmentDeletedEventActorType = "service"
+	RoleAssignmentDeletedEventActorTypeSystem  RoleAssignmentDeletedEventActorType = "system"
+	RoleAssignmentDeletedEventActorTypeAgent   RoleAssignmentDeletedEventActorType = "agent"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventActorType values.
+func (RoleAssignmentDeletedEventActorType) AllValues() []RoleAssignmentDeletedEventActorType {
+	return []RoleAssignmentDeletedEventActorType{
+		RoleAssignmentDeletedEventActorTypeHuman,
+		RoleAssignmentDeletedEventActorTypeService,
+		RoleAssignmentDeletedEventActorTypeSystem,
+		RoleAssignmentDeletedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventActorTypeHuman:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeService:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeSystem:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventActorType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventActorType(data) {
+	case RoleAssignmentDeletedEventActorTypeHuman:
+		*s = RoleAssignmentDeletedEventActorTypeHuman
+		return nil
+	case RoleAssignmentDeletedEventActorTypeService:
+		*s = RoleAssignmentDeletedEventActorTypeService
+		return nil
+	case RoleAssignmentDeletedEventActorTypeSystem:
+		*s = RoleAssignmentDeletedEventActorTypeSystem
+		return nil
+	case RoleAssignmentDeletedEventActorTypeAgent:
+		*s = RoleAssignmentDeletedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type RoleAssignmentDeletedEventCategory string
+
+const (
+	RoleAssignmentDeletedEventCategoryRequest RoleAssignmentDeletedEventCategory = "request"
+	RoleAssignmentDeletedEventCategoryAuth    RoleAssignmentDeletedEventCategory = "auth"
+	RoleAssignmentDeletedEventCategorySession RoleAssignmentDeletedEventCategory = "session"
+	RoleAssignmentDeletedEventCategoryAdmin   RoleAssignmentDeletedEventCategory = "admin"
+	RoleAssignmentDeletedEventCategoryEntity  RoleAssignmentDeletedEventCategory = "entity"
+	RoleAssignmentDeletedEventCategorySignal  RoleAssignmentDeletedEventCategory = "signal"
+	RoleAssignmentDeletedEventCategoryPolicy  RoleAssignmentDeletedEventCategory = "policy"
+	RoleAssignmentDeletedEventCategoryAuthz   RoleAssignmentDeletedEventCategory = "authz"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventCategory values.
+func (RoleAssignmentDeletedEventCategory) AllValues() []RoleAssignmentDeletedEventCategory {
+	return []RoleAssignmentDeletedEventCategory{
+		RoleAssignmentDeletedEventCategoryRequest,
+		RoleAssignmentDeletedEventCategoryAuth,
+		RoleAssignmentDeletedEventCategorySession,
+		RoleAssignmentDeletedEventCategoryAdmin,
+		RoleAssignmentDeletedEventCategoryEntity,
+		RoleAssignmentDeletedEventCategorySignal,
+		RoleAssignmentDeletedEventCategoryPolicy,
+		RoleAssignmentDeletedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventCategoryRequest:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryAuth:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategorySession:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryAdmin:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryEntity:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategorySignal:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryPolicy:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventCategory) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventCategory(data) {
+	case RoleAssignmentDeletedEventCategoryRequest:
+		*s = RoleAssignmentDeletedEventCategoryRequest
+		return nil
+	case RoleAssignmentDeletedEventCategoryAuth:
+		*s = RoleAssignmentDeletedEventCategoryAuth
+		return nil
+	case RoleAssignmentDeletedEventCategorySession:
+		*s = RoleAssignmentDeletedEventCategorySession
+		return nil
+	case RoleAssignmentDeletedEventCategoryAdmin:
+		*s = RoleAssignmentDeletedEventCategoryAdmin
+		return nil
+	case RoleAssignmentDeletedEventCategoryEntity:
+		*s = RoleAssignmentDeletedEventCategoryEntity
+		return nil
+	case RoleAssignmentDeletedEventCategorySignal:
+		*s = RoleAssignmentDeletedEventCategorySignal
+		return nil
+	case RoleAssignmentDeletedEventCategoryPolicy:
+		*s = RoleAssignmentDeletedEventCategoryPolicy
+		return nil
+	case RoleAssignmentDeletedEventCategoryAuthz:
+		*s = RoleAssignmentDeletedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type RoleAssignmentDeletedEventDelegationType string
+
+const (
+	RoleAssignmentDeletedEventDelegationTypeDirect    RoleAssignmentDeletedEventDelegationType = "direct"
+	RoleAssignmentDeletedEventDelegationTypeDelegated RoleAssignmentDeletedEventDelegationType = "delegated"
+	RoleAssignmentDeletedEventDelegationTypePatShared RoleAssignmentDeletedEventDelegationType = "pat_shared"
+	RoleAssignmentDeletedEventDelegationTypeExchanged RoleAssignmentDeletedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all RoleAssignmentDeletedEventDelegationType values.
+func (RoleAssignmentDeletedEventDelegationType) AllValues() []RoleAssignmentDeletedEventDelegationType {
+	return []RoleAssignmentDeletedEventDelegationType{
+		RoleAssignmentDeletedEventDelegationTypeDirect,
+		RoleAssignmentDeletedEventDelegationTypeDelegated,
+		RoleAssignmentDeletedEventDelegationTypePatShared,
+		RoleAssignmentDeletedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentDeletedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentDeletedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case RoleAssignmentDeletedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentDeletedEventDelegationType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentDeletedEventDelegationType(data) {
+	case RoleAssignmentDeletedEventDelegationTypeDirect:
+		*s = RoleAssignmentDeletedEventDelegationTypeDirect
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypeDelegated:
+		*s = RoleAssignmentDeletedEventDelegationTypeDelegated
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypePatShared:
+		*s = RoleAssignmentDeletedEventDelegationTypePatShared
+		return nil
+	case RoleAssignmentDeletedEventDelegationTypeExchanged:
+		*s = RoleAssignmentDeletedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ask for extra fields on the bound user or team. Those extras land on `user` or `team` themselves;
+// there is no sibling `principal` object.
+//
+// `principal` adds `schema`, `attributes`, and `metadata` on `user`, or `status`, `created_at`, and
+// `updated_at` on `team`. The id (`user_id` / `team_id`) is always present. If the user or team cannot
+// be loaded, the object stays id-only — the same shape as not expanding.
+//
+// Expanding requires read on the whole of the principal's home project (the platform project when the
+// server has one), checked once per home project. A project secret of another project never has it,
+// and a session has it only with a role assignment that covers the whole of that project. A caller
+// without it gets 403 `user.permission_denied`; extras are never omitted silently. An access token
+// issued for a person also needs the scope `user.read`, and gets 403 `auth.scope_insufficient` without
+// it. Without `expand`, every caller who may read the role assignments sees `user_id`, `identifier`
+// and `display`, or the team's `name`.
+// Ref: #
+type RoleAssignmentExpand string
+
+const (
+	RoleAssignmentExpandPrincipal RoleAssignmentExpand = "principal"
+)
+
+// AllValues returns all RoleAssignmentExpand values.
+func (RoleAssignmentExpand) AllValues() []RoleAssignmentExpand {
+	return []RoleAssignmentExpand{
+		RoleAssignmentExpandPrincipal,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentExpand) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentExpandPrincipal:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentExpand) UnmarshalText(data []byte) error {
+	switch RoleAssignmentExpand(data) {
+	case RoleAssignmentExpandPrincipal:
+		*s = RoleAssignmentExpandPrincipal
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Field to filter role assignments by:
+//
+//   - `created_at`: RFC3339 timestamp
+//   - `user_id`: user principal id (`user_<opaque>`)
+//   - `team_id`: team principal id (`team_<opaque>`)
+//   - `role`: `viewer`, `editor`, or `admin`
+//   - `expires_at`: RFC3339 timestamp (null when the role assignment does not expire)
+//
+// Ref: #
+type RoleAssignmentFilterField string
+
+const (
+	RoleAssignmentFilterFieldCreatedAt RoleAssignmentFilterField = "created_at"
+	RoleAssignmentFilterFieldUserID    RoleAssignmentFilterField = "user_id"
+	RoleAssignmentFilterFieldTeamID    RoleAssignmentFilterField = "team_id"
+	RoleAssignmentFilterFieldRole      RoleAssignmentFilterField = "role"
+	RoleAssignmentFilterFieldExpiresAt RoleAssignmentFilterField = "expires_at"
+)
+
+// AllValues returns all RoleAssignmentFilterField values.
+func (RoleAssignmentFilterField) AllValues() []RoleAssignmentFilterField {
+	return []RoleAssignmentFilterField{
+		RoleAssignmentFilterFieldCreatedAt,
+		RoleAssignmentFilterFieldUserID,
+		RoleAssignmentFilterFieldTeamID,
+		RoleAssignmentFilterFieldRole,
+		RoleAssignmentFilterFieldExpiresAt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentFilterField) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentFilterFieldCreatedAt:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldUserID:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldTeamID:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldRole:
+		return []byte(s), nil
+	case RoleAssignmentFilterFieldExpiresAt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentFilterField) UnmarshalText(data []byte) error {
+	switch RoleAssignmentFilterField(data) {
+	case RoleAssignmentFilterFieldCreatedAt:
+		*s = RoleAssignmentFilterFieldCreatedAt
+		return nil
+	case RoleAssignmentFilterFieldUserID:
+		*s = RoleAssignmentFilterFieldUserID
+		return nil
+	case RoleAssignmentFilterFieldTeamID:
+		*s = RoleAssignmentFilterFieldTeamID
+		return nil
+	case RoleAssignmentFilterFieldRole:
+		*s = RoleAssignmentFilterFieldRole
+		return nil
+	case RoleAssignmentFilterFieldExpiresAt:
+		*s = RoleAssignmentFilterFieldExpiresAt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentInvalid) GetDetails() OptRoleAssignmentInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentInvalid) SetDetails(val OptRoleAssignmentInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentInvalidDetails map[string]jx.Raw
+
+func (s *RoleAssignmentInvalidDetails) init() RoleAssignmentInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentNotFound) GetDetails() OptRoleAssignmentNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentNotFound) SetDetails(val OptRoleAssignmentNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentNotFoundDetails map[string]jx.Raw
+
+func (s *RoleAssignmentNotFoundDetails) init() RoleAssignmentNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// The type of object the role applies to. Always `project` for this API.
+type RoleAssignmentObjectType string
+
+const (
+	RoleAssignmentObjectTypeProject RoleAssignmentObjectType = "project"
+)
+
+// AllValues returns all RoleAssignmentObjectType values.
+func (RoleAssignmentObjectType) AllValues() []RoleAssignmentObjectType {
+	return []RoleAssignmentObjectType{
+		RoleAssignmentObjectTypeProject,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentObjectType) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentObjectTypeProject:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentObjectType) UnmarshalText(data []byte) error {
+	switch RoleAssignmentObjectType(data) {
+	case RoleAssignmentObjectTypeProject:
+		*s = RoleAssignmentObjectTypeProject
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `role_assignment.created` and `role_assignment.deleted` events.
+// Ref: #
+type RoleAssignmentPayload struct {
+	PrincipalType OptString `json:"principal_type"`
+	PrincipalID   OptString `json:"principal_id"`
+	Role          OptString `json:"role"`
+}
+
+// GetPrincipalType returns the value of PrincipalType.
+func (s *RoleAssignmentPayload) GetPrincipalType() OptString {
+	return s.PrincipalType
+}
+
+// GetPrincipalID returns the value of PrincipalID.
+func (s *RoleAssignmentPayload) GetPrincipalID() OptString {
+	return s.PrincipalID
+}
+
+// GetRole returns the value of Role.
+func (s *RoleAssignmentPayload) GetRole() OptString {
+	return s.Role
+}
+
+// SetPrincipalType sets the value of PrincipalType.
+func (s *RoleAssignmentPayload) SetPrincipalType(val OptString) {
+	s.PrincipalType = val
+}
+
+// SetPrincipalID sets the value of PrincipalID.
+func (s *RoleAssignmentPayload) SetPrincipalID(val OptString) {
+	s.PrincipalID = val
+}
+
+// SetRole sets the value of Role.
+func (s *RoleAssignmentPayload) SetRole(val OptString) {
+	s.Role = val
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentPermissionDenied) GetDetails() OptRoleAssignmentPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentPermissionDenied) SetDetails(val OptRoleAssignmentPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentPermissionDeniedDetails map[string]jx.Raw
+
+func (s *RoleAssignmentPermissionDeniedDetails) init() RoleAssignmentPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentPrincipalNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentPrincipalNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentPrincipalNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentPrincipalNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentPrincipalNotFound) GetDetails() OptRoleAssignmentPrincipalNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentPrincipalNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentPrincipalNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentPrincipalNotFound) SetDetails(val OptRoleAssignmentPrincipalNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentPrincipalNotFoundDetails map[string]jx.Raw
+
+func (s *RoleAssignmentPrincipalNotFoundDetails) init() RoleAssignmentPrincipalNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentProjectUnclaimed struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptRoleAssignmentProjectUnclaimedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *RoleAssignmentProjectUnclaimed) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *RoleAssignmentProjectUnclaimed) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *RoleAssignmentProjectUnclaimed) GetDetails() OptRoleAssignmentProjectUnclaimedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *RoleAssignmentProjectUnclaimed) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *RoleAssignmentProjectUnclaimed) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *RoleAssignmentProjectUnclaimed) SetDetails(val OptRoleAssignmentProjectUnclaimedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type RoleAssignmentProjectUnclaimedDetails map[string]jx.Raw
+
+func (s *RoleAssignmentProjectUnclaimedDetails) init() RoleAssignmentProjectUnclaimedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// The role on the project.
+type RoleAssignmentRole string
+
+const (
+	RoleAssignmentRoleViewer RoleAssignmentRole = "viewer"
+	RoleAssignmentRoleEditor RoleAssignmentRole = "editor"
+	RoleAssignmentRoleAdmin  RoleAssignmentRole = "admin"
+)
+
+// AllValues returns all RoleAssignmentRole values.
+func (RoleAssignmentRole) AllValues() []RoleAssignmentRole {
+	return []RoleAssignmentRole{
+		RoleAssignmentRoleViewer,
+		RoleAssignmentRoleEditor,
+		RoleAssignmentRoleAdmin,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentRole) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentRoleViewer:
+		return []byte(s), nil
+	case RoleAssignmentRoleEditor:
+		return []byte(s), nil
+	case RoleAssignmentRoleAdmin:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentRole) UnmarshalText(data []byte) error {
+	switch RoleAssignmentRole(data) {
+	case RoleAssignmentRoleViewer:
+		*s = RoleAssignmentRoleViewer
+		return nil
+	case RoleAssignmentRoleEditor:
+		*s = RoleAssignmentRoleEditor
+		return nil
+	case RoleAssignmentRoleAdmin:
+		*s = RoleAssignmentRoleAdmin
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Field to sort role assignments by. Default is `created_at` ascending with `id` as the tiebreaker.
+// Ref: #
+type RoleAssignmentSortField string
+
+const (
+	RoleAssignmentSortFieldCreatedAt RoleAssignmentSortField = "created_at"
+	RoleAssignmentSortFieldExpiresAt RoleAssignmentSortField = "expires_at"
+	RoleAssignmentSortFieldID        RoleAssignmentSortField = "id"
+)
+
+// AllValues returns all RoleAssignmentSortField values.
+func (RoleAssignmentSortField) AllValues() []RoleAssignmentSortField {
+	return []RoleAssignmentSortField{
+		RoleAssignmentSortFieldCreatedAt,
+		RoleAssignmentSortFieldExpiresAt,
+		RoleAssignmentSortFieldID,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RoleAssignmentSortField) MarshalText() ([]byte, error) {
+	switch s {
+	case RoleAssignmentSortFieldCreatedAt:
+		return []byte(s), nil
+	case RoleAssignmentSortFieldExpiresAt:
+		return []byte(s), nil
+	case RoleAssignmentSortFieldID:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RoleAssignmentSortField) UnmarshalText(data []byte) error {
+	switch RoleAssignmentSortField(data) {
+	case RoleAssignmentSortFieldCreatedAt:
+		*s = RoleAssignmentSortFieldCreatedAt
+		return nil
+	case RoleAssignmentSortFieldExpiresAt:
+		*s = RoleAssignmentSortFieldExpiresAt
+		return nil
+	case RoleAssignmentSortFieldID:
+		*s = RoleAssignmentSortFieldID
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentTeam struct {
+	// The referenced team's ID (`team_<opaque>`). Always present.
+	TeamID string `json:"team_id"`
+	// The team's name. Absent when the team can no longer be loaded, or where the referencing endpoint
+	// leaves it out for a team the caller may not see.
+	Name OptString `json:"name"`
+	// Team lifecycle. Present only when the request asked for `expand: ["principal"]` and the team could
+	// be loaded.
+	Status OptTeamStatus `json:"status"`
+	// When the team was created. Present only when expand loaded the team.
+	CreatedAt OptDateTime `json:"created_at"`
+	// When the team was last updated. Present only when expand loaded the team.
+	UpdatedAt OptDateTime `json:"updated_at"`
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *RoleAssignmentTeam) GetTeamID() string {
+	return s.TeamID
+}
+
+// GetName returns the value of Name.
+func (s *RoleAssignmentTeam) GetName() OptString {
+	return s.Name
+}
+
+// GetStatus returns the value of Status.
+func (s *RoleAssignmentTeam) GetStatus() OptTeamStatus {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *RoleAssignmentTeam) GetCreatedAt() OptDateTime {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *RoleAssignmentTeam) GetUpdatedAt() OptDateTime {
+	return s.UpdatedAt
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *RoleAssignmentTeam) SetTeamID(val string) {
+	s.TeamID = val
+}
+
+// SetName sets the value of Name.
+func (s *RoleAssignmentTeam) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetStatus sets the value of Status.
+func (s *RoleAssignmentTeam) SetStatus(val OptTeamStatus) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *RoleAssignmentTeam) SetCreatedAt(val OptDateTime) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *RoleAssignmentTeam) SetUpdatedAt(val OptDateTime) {
+	s.UpdatedAt = val
+}
+
+// Merged schema.
+// Ref: #
+type RoleAssignmentUser struct {
+	// The referenced user's ID. Always present.
+	UserID UserID `json:"user_id"`
+	// The current value of the schema's designated identifier (`x-identifier`). Absent when the schema
+	// designates no identifier or the user carries no value for it.
+	Identifier OptString `json:"identifier"`
+	// The schema property `identifier` came from, so clients can reach the property's schema for semantics
+	// (a mailto link, a field label) instead of guessing from the value. Present exactly when `identifier`
+	// is.
+	IdentifierProperty OptString `json:"identifier_property"`
+	// The `x-display` rendering: the designated properties' values joined in list order. It is for display
+	// only and names no source. Absent when the schema designates no display properties or the user
+	// carries no values for them.
+	Display OptString `json:"display"`
+	// The schema that defines `attributes`. Present only when the request asked for
+	// `expand: ["principal"]` and the user could be loaded.
+	Schema OptString `json:"schema"`
+	// Present only when the request asked for `expand: ["principal"]` and the user could be loaded.
+	Attributes OptUserAttributes `json:"attributes"`
+	// Server-owned user envelope. Present only when the request asked for `expand: ["principal"]` and the
+	// user could be loaded. Role assignment expand does not populate `lifecycle_owner_team`.
+	Metadata OptUserMetadata `json:"metadata"`
+}
+
+// GetUserID returns the value of UserID.
+func (s *RoleAssignmentUser) GetUserID() UserID {
+	return s.UserID
+}
+
+// GetIdentifier returns the value of Identifier.
+func (s *RoleAssignmentUser) GetIdentifier() OptString {
+	return s.Identifier
+}
+
+// GetIdentifierProperty returns the value of IdentifierProperty.
+func (s *RoleAssignmentUser) GetIdentifierProperty() OptString {
+	return s.IdentifierProperty
+}
+
+// GetDisplay returns the value of Display.
+func (s *RoleAssignmentUser) GetDisplay() OptString {
+	return s.Display
+}
+
+// GetSchema returns the value of Schema.
+func (s *RoleAssignmentUser) GetSchema() OptString {
+	return s.Schema
+}
+
+// GetAttributes returns the value of Attributes.
+func (s *RoleAssignmentUser) GetAttributes() OptUserAttributes {
+	return s.Attributes
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *RoleAssignmentUser) GetMetadata() OptUserMetadata {
+	return s.Metadata
+}
+
+// SetUserID sets the value of UserID.
+func (s *RoleAssignmentUser) SetUserID(val UserID) {
+	s.UserID = val
+}
+
+// SetIdentifier sets the value of Identifier.
+func (s *RoleAssignmentUser) SetIdentifier(val OptString) {
+	s.Identifier = val
+}
+
+// SetIdentifierProperty sets the value of IdentifierProperty.
+func (s *RoleAssignmentUser) SetIdentifierProperty(val OptString) {
+	s.IdentifierProperty = val
+}
+
+// SetDisplay sets the value of Display.
+func (s *RoleAssignmentUser) SetDisplay(val OptString) {
+	s.Display = val
+}
+
+// SetSchema sets the value of Schema.
+func (s *RoleAssignmentUser) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// SetAttributes sets the value of Attributes.
+func (s *RoleAssignmentUser) SetAttributes(val OptUserAttributes) {
+	s.Attributes = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *RoleAssignmentUser) SetMetadata(val OptUserMetadata) {
+	s.Metadata = val
+}
+
 // RollbackDeploymentBadRequest represents sum type.
 type RollbackDeploymentBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -106544,19 +106561,19 @@ func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()        {}
 func (*ServiceUnavailableResponse) createAuthAttemptRes()               {}
 func (*ServiceUnavailableResponse) createDeploymentRes()                {}
 func (*ServiceUnavailableResponse) createFlowRes()                      {}
-func (*ServiceUnavailableResponse) createGrantRes()                     {}
 func (*ServiceUnavailableResponse) createInvitationRes()                {}
 func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()     {}
 func (*ServiceUnavailableResponse) createProjectClaimRes()              {}
 func (*ServiceUnavailableResponse) createProjectRes()                   {}
 func (*ServiceUnavailableResponse) createReleaseRes()                   {}
+func (*ServiceUnavailableResponse) createRoleAssignmentRes()            {}
 func (*ServiceUnavailableResponse) createSessionRes()                   {}
 func (*ServiceUnavailableResponse) createTeamMembershipRes()            {}
 func (*ServiceUnavailableResponse) createTeamRes()                      {}
 func (*ServiceUnavailableResponse) createUserPasskeyRegistrationRes()   {}
 func (*ServiceUnavailableResponse) createUserRes()                      {}
 func (*ServiceUnavailableResponse) deactivateTeamRes()                  {}
-func (*ServiceUnavailableResponse) deleteGrantRes()                     {}
+func (*ServiceUnavailableResponse) deleteRoleAssignmentRes()            {}
 func (*ServiceUnavailableResponse) deleteTeamMembershipRes()            {}
 func (*ServiceUnavailableResponse) deleteUserRes()                      {}
 func (*ServiceUnavailableResponse) deleteVariableRes()                  {}
@@ -106571,7 +106588,6 @@ func (*ServiceUnavailableResponse) getDeploymentRes()                   {}
 func (*ServiceUnavailableResponse) getEventRes()                        {}
 func (*ServiceUnavailableResponse) getFlowDefinitionRes()               {}
 func (*ServiceUnavailableResponse) getFlowStepRes()                     {}
-func (*ServiceUnavailableResponse) getGrantRes()                        {}
 func (*ServiceUnavailableResponse) getIdpRes()                          {}
 func (*ServiceUnavailableResponse) getIdpRevisionRes()                  {}
 func (*ServiceUnavailableResponse) getInvitationRes()                   {}
@@ -106586,6 +106602,7 @@ func (*ServiceUnavailableResponse) getPolicyRevisionRes()               {}
 func (*ServiceUnavailableResponse) getProjectClaimStatusRes()           {}
 func (*ServiceUnavailableResponse) getProjectRes()                      {}
 func (*ServiceUnavailableResponse) getReleaseRes()                      {}
+func (*ServiceUnavailableResponse) getRoleAssignmentRes()               {}
 func (*ServiceUnavailableResponse) getSchemaRes()                       {}
 func (*ServiceUnavailableResponse) getSessionRes()                      {}
 func (*ServiceUnavailableResponse) getTeamRes()                         {}
@@ -106625,9 +106642,9 @@ func (*ServiceUnavailableResponse) publishPolicyRes()                   {}
 func (*ServiceUnavailableResponse) publishSchemaRes()                   {}
 func (*ServiceUnavailableResponse) queryApplicationsRes()               {}
 func (*ServiceUnavailableResponse) queryDelegationsRes()                {}
-func (*ServiceUnavailableResponse) queryGrantsRes()                     {}
 func (*ServiceUnavailableResponse) queryIdpsRes()                       {}
 func (*ServiceUnavailableResponse) queryProjectsRes()                   {}
+func (*ServiceUnavailableResponse) queryRoleAssignmentsRes()            {}
 func (*ServiceUnavailableResponse) querySessionsRes()                   {}
 func (*ServiceUnavailableResponse) queryTeamsRes()                      {}
 func (*ServiceUnavailableResponse) queryUsersRes()                      {}
@@ -112856,8 +112873,8 @@ func (s *TeamFilterField) UnmarshalText(data []byte) error {
 
 type TeamID string
 
-// Names a team with exactly one of `team_id` or `name`. Sending both or neither is `grant.invalid`.
-// Unknown properties are rejected as `req.invalid`.
+// Names a team with exactly one of `team_id` or `name`. Sending both or neither is
+// `role_assignment.invalid`. Unknown properties are rejected as `req.invalid`.
 // Ref: #
 type TeamLocator struct {
 	// Platform-homed team id (`team_<opaque>`). The team must be active.
@@ -113816,9 +113833,9 @@ func (s *TeamProjectNotFoundDetails) init() TeamProjectNotFoundDetails {
 	return m
 }
 
-// A resolved reference to a team. It carries the team's ID and name, so a grant list is readable
-// without embedding the full team. Reading it needs only `project.read`, because it holds just the ID
-// and the name. A missing or deleted team degrades to `team_id` only.
+// A resolved reference to a team. It carries the team's ID and name, so a role assignment list is
+// readable without embedding the full team. Reading it needs only `project.read`, because it holds
+// just the ID and the name. A missing or deleted team degrades to `team_id` only.
 // Ref: #
 type TeamRef struct {
 	// The referenced team's ID (`team_<opaque>`). Always present.
@@ -115005,19 +115022,19 @@ func (*UnauthorizedResponse) createAuthAttemptChallengeRes()      {}
 func (*UnauthorizedResponse) createAuthAttemptHandoffRes()        {}
 func (*UnauthorizedResponse) createAuthAttemptRes()               {}
 func (*UnauthorizedResponse) createDeploymentRes()                {}
-func (*UnauthorizedResponse) createGrantRes()                     {}
 func (*UnauthorizedResponse) createInvitationRes()                {}
 func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()     {}
 func (*UnauthorizedResponse) createProjectClaimRes()              {}
 func (*UnauthorizedResponse) createProjectRes()                   {}
 func (*UnauthorizedResponse) createReleaseRes()                   {}
+func (*UnauthorizedResponse) createRoleAssignmentRes()            {}
 func (*UnauthorizedResponse) createSessionRes()                   {}
 func (*UnauthorizedResponse) createTeamMembershipRes()            {}
 func (*UnauthorizedResponse) createTeamRes()                      {}
 func (*UnauthorizedResponse) createUserPasskeyRegistrationRes()   {}
 func (*UnauthorizedResponse) createUserRes()                      {}
 func (*UnauthorizedResponse) deactivateTeamRes()                  {}
-func (*UnauthorizedResponse) deleteGrantRes()                     {}
+func (*UnauthorizedResponse) deleteRoleAssignmentRes()            {}
 func (*UnauthorizedResponse) deleteTeamMembershipRes()            {}
 func (*UnauthorizedResponse) deleteUserRes()                      {}
 func (*UnauthorizedResponse) deleteVariableRes()                  {}
@@ -115031,7 +115048,6 @@ func (*UnauthorizedResponse) getDelegationRes()                   {}
 func (*UnauthorizedResponse) getDeploymentRes()                   {}
 func (*UnauthorizedResponse) getEventRes()                        {}
 func (*UnauthorizedResponse) getFlowDefinitionRes()               {}
-func (*UnauthorizedResponse) getGrantRes()                        {}
 func (*UnauthorizedResponse) getIdpRes()                          {}
 func (*UnauthorizedResponse) getIdpRevisionRes()                  {}
 func (*UnauthorizedResponse) getInvitationRes()                   {}
@@ -115042,6 +115058,7 @@ func (*UnauthorizedResponse) getPolicyRevisionRes()               {}
 func (*UnauthorizedResponse) getProjectClaimStatusRes()           {}
 func (*UnauthorizedResponse) getProjectRes()                      {}
 func (*UnauthorizedResponse) getReleaseRes()                      {}
+func (*UnauthorizedResponse) getRoleAssignmentRes()               {}
 func (*UnauthorizedResponse) getSchemaRes()                       {}
 func (*UnauthorizedResponse) getSessionRes()                      {}
 func (*UnauthorizedResponse) getTeamRes()                         {}
@@ -115075,9 +115092,9 @@ func (*UnauthorizedResponse) publishPolicyRes()                   {}
 func (*UnauthorizedResponse) publishSchemaRes()                   {}
 func (*UnauthorizedResponse) queryApplicationsRes()               {}
 func (*UnauthorizedResponse) queryDelegationsRes()                {}
-func (*UnauthorizedResponse) queryGrantsRes()                     {}
 func (*UnauthorizedResponse) queryIdpsRes()                       {}
 func (*UnauthorizedResponse) queryProjectsRes()                   {}
+func (*UnauthorizedResponse) queryRoleAssignmentsRes()            {}
 func (*UnauthorizedResponse) querySessionsRes()                   {}
 func (*UnauthorizedResponse) queryTeamsRes()                      {}
 func (*UnauthorizedResponse) queryUsersRes()                      {}
@@ -119071,7 +119088,7 @@ func (s *UserDeletedEventDelegationType) UnmarshalText(data []byte) error {
 //
 // The scope requirements apply to project secrets. A console session carries no scopes; it may use
 // both expansions when it may read the whole project (the `viewer` role or above). A session whose
-// grant covers only part of the project still lists users, but an expansion is refused with
+// role covers only part of the project still lists users, but an expansion is refused with
 // `403 user.permission_denied`.
 // Ref: #
 type UserExpand string
@@ -119151,7 +119168,7 @@ func (s *UserExpand) UnmarshalText(data []byte) error {
 //
 // Filtering on `team_id` requires `team_membership.read` in addition to `user.read`: it reads the same
 // memberships that `expand: ["teams"]` embeds. A console session, which carries no scopes, may filter
-// on it when it may read the whole project (the `viewer` role or above); with a grant covering only
+// on it when it may read the whole project (the `viewer` role or above); with a role covering only
 // part of the project the filter is refused with `403 user.permission_denied`.
 // Ref: #
 type UserFilterField string
@@ -119335,16 +119352,16 @@ func (s *UserInvalidDetails) init() UserInvalidDetails {
 }
 
 // Names a user with exactly one of `user_id` or `identifier`. Sending both or neither is
-// `grant.invalid`. Unknown properties are rejected as `req.invalid`.
+// `role_assignment.invalid`. Unknown properties are rejected as `req.invalid`.
 // Ref: #
 type UserLocator struct {
-	// Platform-homed user id (`user_<opaque>`). The user must be active. Granting the session caller's own
-	// user id is `grant.invalid`.
+	// Platform-homed user id (`user_<opaque>`). The user must be active. Assigning a role to the session
+	// caller's own user id is `role_assignment.invalid`.
 	UserID OptUserID `json:"user_id"`
 	// The user schema's designated identifier (`x-identifier`), looked up in the platform project. Create
 	// answers `202` with no body on every outcome. A hit, a duplicate, a miss and several matches are
 	// indistinguishable, and a miss or several matches write nothing. The server logs the lookup outcome.
-	// Granting the session caller's own resolved user is `grant.invalid`.
+	// Assigning a role to the session caller's own resolved user is `role_assignment.invalid`.
 	Identifier OptString `json:"identifier"`
 }
 
@@ -123546,8 +123563,6 @@ func (*WebhookDelivered) authTokenIssuedRes()                {}
 func (*WebhookDelivered) authTokenRevokedRes()               {}
 func (*WebhookDelivered) authzDelegationCreatedRes()         {}
 func (*WebhookDelivered) authzDelegationRevokedRes()         {}
-func (*WebhookDelivered) authzGrantedRes()                   {}
-func (*WebhookDelivered) authzRevokedRes()                   {}
 func (*WebhookDelivered) brandingCreatedRes()                {}
 func (*WebhookDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookDelivered) claimCompletedRes()                 {}
@@ -123578,6 +123593,8 @@ func (*WebhookDelivered) projectUpdatedRes()                 {}
 func (*WebhookDelivered) releaseCreatedRes()                 {}
 func (*WebhookDelivered) releaseRevokedRes()                 {}
 func (*WebhookDelivered) requestApiRes()                     {}
+func (*WebhookDelivered) roleAssignmentCreatedRes()          {}
+func (*WebhookDelivered) roleAssignmentDeletedRes()          {}
 func (*WebhookDelivered) schemaCreatedRes()                  {}
 func (*WebhookDelivered) sessionDeletedRes()                 {}
 func (*WebhookDelivered) sessionEstablishedRes()             {}
@@ -123629,8 +123646,6 @@ func (*WebhookNotDelivered) authTokenIssuedRes()                {}
 func (*WebhookNotDelivered) authTokenRevokedRes()               {}
 func (*WebhookNotDelivered) authzDelegationCreatedRes()         {}
 func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
-func (*WebhookNotDelivered) authzGrantedRes()                   {}
-func (*WebhookNotDelivered) authzRevokedRes()                   {}
 func (*WebhookNotDelivered) brandingCreatedRes()                {}
 func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookNotDelivered) claimCompletedRes()                 {}
@@ -123661,6 +123676,8 @@ func (*WebhookNotDelivered) projectUpdatedRes()                 {}
 func (*WebhookNotDelivered) releaseCreatedRes()                 {}
 func (*WebhookNotDelivered) releaseRevokedRes()                 {}
 func (*WebhookNotDelivered) requestApiRes()                     {}
+func (*WebhookNotDelivered) roleAssignmentCreatedRes()          {}
+func (*WebhookNotDelivered) roleAssignmentDeletedRes()          {}
 func (*WebhookNotDelivered) schemaCreatedRes()                  {}
 func (*WebhookNotDelivered) sessionDeletedRes()                 {}
 func (*WebhookNotDelivered) sessionEstablishedRes()             {}
