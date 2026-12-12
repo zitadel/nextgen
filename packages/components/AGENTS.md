@@ -22,6 +22,12 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
   configured with `configureZitadel(...)` from `@zitadel/api/config`. There is
   no `api-base` attribute.
 
+## Session
+
+- Reach the page's one [`SessionBroadcast`](src/session/broadcast.ts) with `SessionBroadcast.shared()`;
+  in a unit test, construct your own with a real channel and target.
+- Without `BroadcastChannel` a tab hears no other tab. This is intentional: add no fallback and no polyfill.
+
 ## Source conventions
 
 - Declare every `@property` and `@state` with `accessor`

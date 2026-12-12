@@ -1,5 +1,9 @@
 import { applySession, clearSession, setupMockHandlers } from "@zitadel/api-mock";
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import {
+  configureZitadel,
+  _resetConfigForTesting,
+  ZITADEL_SESSION_CHANGED_EVENT,
+} from "@zitadel/api/config";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -188,6 +192,57 @@ describe("<zitadel-logout>", () => {
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".trigger")).toBeNull();
+  });
+
+  it("shows the menu closed once another tab signs out and back in", async () => {
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    clearSession();
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+    signIn();
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  it("shows the menu closed once another tab signs in another user", async () => {
+    const element = mount();
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+
+    signIn({ userId: "user_bob", display: "Bob Builder" });
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(shadowQuery<HTMLButtonElement>(element, ".trigger").getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  it("keeps the projected template once another tab signs the same user in again", async () => {
+    signIn({ display: "Bob Builder" });
+    const element = mount(`
+      <zitadel-logout>
+        <template>
+          <button data-action="logout">Sign out {{display}}</button>
+        </template>
+      </zitadel-logout>
+    `);
+    await flush(element);
+    const button = element.querySelector("button[data-action='logout']");
+
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(button?.isConnected).toBe(true);
   });
 
   it("renders nothing once signed out without a post-sign-out-url", async () => {

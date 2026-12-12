@@ -5321,10 +5321,26 @@
             "text": "[\n  \"zitadel-flow-complete\",\n  \"zitadel-flow-error\",\n  \"zitadel-flow-input\",\n  \"zitadel-flow-redirect\",\n  \"zitadel-flow-step\",\n  \"zitadel-session-error\",\n  \"zitadel-signout\",\n]"
           },
           "default": "[ \"zitadel-flow-complete\", \"zitadel-flow-error\", \"zitadel-flow-input\", \"zitadel-flow-redirect\", \"zitadel-flow-step\", \"zitadel-session-error\", \"zitadel-signout\", ]",
-          "description": "Every widget event the `@zitadel/components` elements dispatch.\n\n`events.spec.ts` scans this package's source and fails when an element\ndispatches a `zitadel-*` event missing here, or one listed here is no longer\ndispatched. `@zitadel/sdk-core` checks its SPA event contract against this\nlist, so a new event fails there until every SDK wires it."
+          "description": "Every widget event the `@zitadel/components` elements dispatch.\n\n`events.spec.ts` scans this package's source and fails when an element\ndispatches a `zitadel-*` event missing here, or one listed here is no longer\ndispatched. `@zitadel/sdk-core` checks its SPA event contract against this\nlist, so a new event fails there until every SDK wires it.\n\n`zitadel-session-changed` is not listed: it fires on `document`, not on an\nelement, so no SDK wires it as a widget event. Its detail is\nSessionChangeDetail."
         }
       ],
       "exports": [
+        {
+          "kind": "js",
+          "name": "SessionChange",
+          "declaration": {
+            "name": "SessionChange",
+            "module": "./session/broadcast.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionChangeDetail",
+          "declaration": {
+            "name": "SessionChangeDetail",
+            "module": "./session/broadcast.js"
+          }
+        },
         {
           "kind": "js",
           "name": "DISPATCHED_EVENTS",
@@ -6138,6 +6154,22 @@
           "declaration": {
             "name": "ThemeMode",
             "module": "./orchestrator/index.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionChange",
+          "declaration": {
+            "name": "SessionChange",
+            "module": "./events.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionChangeDetail",
+          "declaration": {
+            "name": "SessionChangeDetail",
+            "module": "./events.js"
           }
         }
       ]
@@ -7055,7 +7087,7 @@
           "name": "getSession",
           "return": {
             "type": {
-              "text": "Promise<SessionIdentity | null>"
+              "text": ""
             }
           },
           "parameters": [
@@ -7063,13 +7095,15 @@
               "name": "client",
               "type": {
                 "text": "ZitadelClient"
-              }
+              },
+              "description": "The API client to send the read with."
             },
             {
               "name": "projectId",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The project whose session to read; empty reads any."
             }
           ],
           "description": "Reads the current session (`GET /sessions/me`) with credentials so the\nsession cookie authenticates the request. Used by the\norchestrator's signed-in surfaces to render the user's identity.\n\nThe read names the element's project. A session of another project on the\nsame server, which the server refuses (`403 sess.project_mismatch`) or a\nserver that predates the parameter answers for, resolves to `null`: it is\nlive, but not this app's. Any other failure rejects."
@@ -7079,7 +7113,7 @@
           "name": "revokeSession",
           "return": {
             "type": {
-              "text": "Promise<void>"
+              "text": ""
             }
           },
           "parameters": [
@@ -7087,13 +7121,15 @@
               "name": "client",
               "type": {
                 "text": "ZitadelClient"
-              }
+              },
+              "description": "The API client to send the calls with."
             },
             {
               "name": "projectId",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The project whose session to revoke."
             }
           ],
           "description": "Revokes the current session (`DELETE /sessions/me`) with credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET /sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
@@ -9267,7 +9303,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: one `GET /sessions/me` once a project is resolvable,\nand `DELETE /sessions/me` that fires `zitadel-signout` on success.",
+          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: `GET /sessions/me` once a project is resolvable, again\non re-attach and on `zitadel-session-changed`, and `DELETE /sessions/me` that\nfires `zitadel-signout` on success.",
           "name": "SessionController",
           "members": [
             {
@@ -9312,12 +9348,24 @@
             },
             {
               "kind": "field",
-              "name": "identityRequested",
+              "name": "currentRead",
               "type": {
-                "text": "boolean"
+                "text": "AbortController | undefined"
               },
               "privacy": "private",
-              "default": "false"
+              "description": "The read of who is signed in for this attachment of the host. A stopped read drops its answer,\nand no other starts until it is reset. A read waits until a project resolves, at connect time\nor once a framework assigns `project` after mounting."
+            },
+            {
+              "kind": "field",
+              "name": "onSessionChanged",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Drops the error shown and reads the identity again once another tab has changed the session.",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              }
             },
             {
               "kind": "field",
@@ -9327,16 +9375,7 @@
               },
               "privacy": "private",
               "readonly": true,
-              "parameters": [
-                {
-                  "description": "Returns the host's project and API handle, throwing while no\nproject is resolvable.",
-                  "name": "resolve"
-                },
-                {
-                  "description": "Runs after the identity fetch resolves or fails.",
-                  "name": "onIdentitySettled"
-                }
-              ],
+              "description": "The element the controller reads the session for.",
               "default": "host"
             },
             {
@@ -9347,17 +9386,19 @@
               },
               "privacy": "private",
               "readonly": true,
+              "description": "Returns the host's project and API handle, throwing while no project is resolvable.",
               "default": "resolve"
             },
             {
               "kind": "field",
-              "name": "onIdentitySettled",
+              "name": "onIdentityChanged",
               "type": {
                 "text": "() => void | undefined"
               },
               "privacy": "private",
               "readonly": true,
-              "default": "onIdentitySettled"
+              "description": "Runs once a read shows a different identity than the one shown.",
+              "default": "onIdentityChanged"
             },
             {
               "kind": "method",
@@ -9366,7 +9407,18 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Reads the identity and starts hearing other tabs' session changes."
+            },
+            {
+              "kind": "method",
+              "name": "hostDisconnected",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Stops hearing other tabs and drops the answer of a read still running. Attaching it again reads\nafresh."
             },
             {
               "kind": "method",
@@ -9375,7 +9427,8 @@
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Starts the read once a project resolves after the host first rendered."
             },
             {
               "kind": "field",
@@ -9410,7 +9463,7 @@
               "name": "signOut",
               "return": {
                 "type": {
-                  "text": "Promise<boolean>"
+                  "text": ""
                 }
               },
               "parameters": [
@@ -9419,20 +9472,55 @@
                   "optional": true,
                   "type": {
                     "text": "() => void"
-                  }
+                  },
+                  "description": "Called once the session is revoked, before\n`zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu."
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was removed from the page before the\nrevoke answered, so the caller does not navigate a page the host has left.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays."
+              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was removed from the page before the\nrevoke answered, so the caller does not navigate a page the host has left.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays. Other tabs are\ntold only when this call revoked a session. Once revoked, a\nread still running is stopped, so its answer cannot show the user again."
             },
             {
               "kind": "method",
-              "name": "maybeLoadIdentity",
+              "name": "stopRead",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
                 }
-              }
+              },
+              "description": "Stops the current read: its answer is dropped and no other read starts until a reset."
+            },
+            {
+              "kind": "method",
+              "name": "resetRead",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Stops the current read and lets the next start begin a fresh one."
+            },
+            {
+              "kind": "method",
+              "name": "restartRead",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Starts a fresh read, for when what the page shows may be out of date."
+            },
+            {
+              "kind": "method",
+              "name": "startRead",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Starts a read unless one is running or the host is detached; a host whose project does not\nresolve yet waits for its next update."
             },
             {
               "kind": "method",
@@ -9440,7 +9528,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Promise<void>"
+                  "text": ""
                 }
               },
               "parameters": [
@@ -9449,8 +9537,20 @@
                   "type": {
                     "text": "Resolved"
                   }
+                },
+                {
+                  "name": "signal",
+                  "type": {
+                    "text": "AbortSignal"
+                  },
+                  "description": "Aborts once the read is stopped."
+                },
+                {
+                  "description": "The host's API client and project.",
+                  "name": "resolved"
                 }
-              ]
+              ],
+              "description": "Reads who is signed in and shows it. A read that was stopped drops its answer."
             }
           ],
           "events": [
@@ -11793,7 +11893,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, when there is no session or it cannot be read, and once signed\nout without a `post-sign-out-url`, it renders nothing.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
+          "description": "`<zitadel-logout>` — orchestrator-tier element that lets the signed-in user\nsign out without touching the flow API.\n\nReads the user's identity from the typed `getMySession` operation\n(`GET /sessions/me`, credentialed) — the same source as `<zitadel-session>`,\nso both signed-in surfaces stay consistent and work against the real backend.\nThe avatar/preview show `name`, then `email`, then the always-present\n`user_id`. NOTE: the current server response includes only the `user_id`, so\nthe avatar falls back to the id until the backend returns a human-readable\n`name`/`email`.\n\nIt renders an avatar trigger with a dropdown that exposes a \"Sign out\"\naction, and calls the typed `revokeMySession` operation in `@zitadel/api`\n(`DELETE /sessions/me`). The server clears the session cookie via\n`Set-Cookie: Max-Age=0`; on success the element fires `zitadel-signout`\nand optionally navigates to `post-sign-out-url`.\n\nIt renders only once `GET /sessions/me` names a user: while the request is\nin flight, when there is no session or it cannot be read, and once signed\nout without a `post-sign-out-url`, it renders nothing.\n\nWhen another tab of the site signs in or out with the components, the element\nreads the session again and updates in place. The page stays where it is; an\napp that wants to leave it listens for `zitadel-session-changed` on\n`document`. A read that fails keeps the user shown.\n\n## Template-slot mode\n\nWhen the consumer projects a `<template>` child the element renders the\ntemplate's clone into its light DOM with `{{display}}`, `{{identifier}}`,\nand `{{initial}}` substituted (`{{name}}` and `{{email}}` fill as legacy\naliases of the first two). Any element with `data-action=\"logout\"` inside\nthe cloned template triggers the sign-out flow. This mirrors the\nplaceholder element's contract so existing markup keeps working.\n\nDefault styles consume the `--zl-*` design tokens so tenant branding\napplies automatically.",
           "name": "ZitadelLogout",
           "members": [
             {
@@ -11864,7 +11964,7 @@
               "name": "session",
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => this.projectTemplate(), )"
+              "default": "new SessionController( this, () => resolveApi(this.project, this.projectAttrs, \"<zitadel-logout>\"), () => { this.open = false; this.projectTemplate(); }, )"
             },
             {
               "kind": "field",
@@ -12167,7 +12267,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`. A failed or\n  unauthenticated request renders the card without an identity line rather\n  than throwing.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the\n  shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.",
+          "description": "`<zitadel-session>` — the \"signed in\" card.\n\nRenders the post-sign-in confirmation surface: a\ncentred auth card reading \"Signed in as {identity}\" with a **Sign out**\naction. Composed from the same `<zl-page-shell>` / `<zl-card>` /\n`<zl-button>` atoms as the `<zitadel-login>` orchestrator, so it inherits\ntenant branding tokens with no hardcoded colour, radius, or shadow.\n\nLike `<zitadel-login>` it is widget-first: the default `variant=\"widget\"`\nis content-sized and transparent so the card drops into an app's own\npage; dedicated signed-in routes opt into `variant=\"page\"`, which claims\nthe viewport and paints the surface background (the page paint lives on\nthe internal `<zl-page-shell>`). `theme` resolves through the shared\nsurface base — explicit value, else `dark` for `page` / `auto` for\n`widget`.\n\nThis is the companion surface to `<zitadel-login>` for the \"go straight to\n/login\" flow: the orchestrator signs the user in and redirects here (or to\nthe consumer's own page); this element proves the session and offers a way\nback out. The in-app avatar menu lives in the separate `<zitadel-logout>`.\n\n- Identity is fetched from the typed `getMySession` operation\n  (`GET /sessions/me`), sent with credentials so the session cookie\n  authenticates it. The card shows `name`, then `email`, then the\n  always-present `user_id`. NOTE: the current server response includes only\n  the `user_id`, so the card displays the raw id until the backend returns a\n  human-readable `name`/`email` on `/sessions/me`. With nobody to show (a\n  failed or unauthenticated request) the card renders without the heading and\n  identity line rather than throwing.\n- **Sign out** calls the typed `revokeMySession` operation\n  (`DELETE /sessions/me`); the server clears the session cookie. On success\n  the element fires `zitadel-signout` (detail `{ display, identifier }`, matching the\n  shared SPA contract) and optionally navigates to `post-sign-out-url`.\n\nA \"Continue\" action is intentionally omitted for now: the post-sign-in\ndestination contract is still being decided. Consumers redirect after\nsign-in via the `<zitadel-login>` `post-sign-in-url`.\n\nWhen another tab of the site signs in or out with the components, the card\nreads the session again and updates in place. The page stays where it is; an\napp that wants to leave it listens for `zitadel-session-changed` on\n`document`. A read that fails keeps the user and shows the load error.",
           "name": "ZitadelSession",
           "members": [
             {
@@ -12863,6 +12963,154 @@
           "declaration": {
             "name": "ThemeMode",
             "module": "./orchestrator/theme-controller.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/broadcast.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "SESSION_CHANNEL_NAME",
+          "type": {
+            "text": "string"
+          },
+          "default": "\"zitadel-session\"",
+          "description": "The name of the `BroadcastChannel` that tells the tabs of a site that the session changed."
+        },
+        {
+          "kind": "class",
+          "description": "Carries session changes between the tabs of a site.",
+          "name": "SessionBroadcast",
+          "members": [
+            {
+              "kind": "field",
+              "name": "channel",
+              "type": {
+                "text": "BroadcastChannel | null"
+              },
+              "privacy": "private",
+              "description": "The channel to post on and listen to, or `null` where the browser has none. It is replaced by a\nnew one when the page comes back from the back-forward cache."
+            },
+            {
+              "kind": "field",
+              "name": "target",
+              "type": {
+                "text": "EventTarget"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "Where the changed event fires."
+            },
+            {
+              "kind": "field",
+              "name": "view",
+              "type": {
+                "text": "EventTarget | undefined"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "description": "The window watched for a restore from the back-forward cache, if any."
+            },
+            {
+              "kind": "method",
+              "name": "shared",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Returns the page's one broadcast, creating it on first use."
+            },
+            {
+              "kind": "method",
+              "name": "announce",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "change",
+                  "type": {
+                    "text": "SessionChange"
+                  },
+                  "description": "What changed in this tab."
+                }
+              ],
+              "description": "Tells the other tabs of this site that the session changed, so they read it again."
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Stops listening and closes the channel. The page's shared broadcast is forgotten too, so the\nnext SessionBroadcast.shared makes a new one instead of handing out a closed channel."
+            },
+            {
+              "kind": "field",
+              "name": "onMessage",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Turns a message from another tab into the changed event, and ignores anything that is not a\nSessionChangeDetail.",
+              "parameters": [
+                {
+                  "description": "The message the channel delivered.",
+                  "name": "message"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "onPageHide",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Closes the channel while the page sits in the back-forward cache.",
+              "parameters": [
+                {
+                  "description": "The `pagehide` event; `persisted` is set when the page goes into the cache.",
+                  "name": "event"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "onPageShow",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Opens the channel again and fires the changed event, with no detail, when the Back or Forward\nbutton restores the page from the back-forward cache. The page heard nothing while it was\ncached, so it reads the session.",
+              "parameters": [
+                {
+                  "description": "The `pageshow` event; `persisted` is set for a restore from the cache.",
+                  "name": "event"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SESSION_CHANNEL_NAME",
+          "declaration": {
+            "name": "SESSION_CHANNEL_NAME",
+            "module": "src/session/broadcast.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionBroadcast",
+          "declaration": {
+            "name": "SessionBroadcast",
+            "module": "src/session/broadcast.ts"
           }
         }
       ]

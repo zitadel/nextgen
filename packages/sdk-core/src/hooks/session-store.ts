@@ -72,9 +72,14 @@ export interface ZitadelSessionSnapshot {
  *
  * It reads the project and proxy path that `configureZitadel()` set up. The store holds one answer
  * for the page: it reads when something first subscribes and keeps the answer for the rest of the
- * page's life. It reads again only on `refresh()`, on sign-out, and once `configureZitadel()`
- * supplies the project it lacked. A failed read is an answer too: a later subscriber does not read
- * again, so mounting a component never starts a read after the first one.
+ * page's life. It reads again only on `refresh()`, on sign-out, when another tab of the site signs
+ * in or out with the components, when the Back button restores the page, and once
+ * `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
+ * subscriber does not read again, so mounting a component never starts a read after the first one.
+ *
+ * Other tabs and the Back button reach the store through `@zitadel/components`, which listens to
+ * the other tabs and fires the event the store reads on. A page that loads the store without the
+ * components hears neither; every framework SDK loads them.
  */
 export interface ZitadelSessionStore {
   /**
@@ -138,7 +143,7 @@ export interface ZitadelSessionStoreSource {
    */
   readonly config: () => ZitadelProject | null;
   /**
-   * Where the sign-out and configuration events arrive.
+   * Where the sign-out, session change and configuration events arrive.
    */
   readonly events: EventTarget;
 }

@@ -269,7 +269,7 @@ renders the bundled `default.liquid`. Tracked as a follow-up.
 
 ## Server rendering and late configuration
 
-A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project and fetch the identity once, with whatever resolved first.
+A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project, then fetch the identity with the configuration current at that moment. They fetch it again, with the configuration current then, when they are attached again, when the Back button restores the page and when another tab signs in or out.
 
 So the configuration has to be there when the element starts. Give a raw element `project-id` and `proxy-path` as attributes in the server markup, configure globally with `configureZitadel()` before the bundle loads, or mount the widget on the client only, after hydration. Which of these a framework wrapper supports differs, so follow the page for your SDK.
 
@@ -383,11 +383,15 @@ Console's on `localhost`, is left signed in. A session that already ended, in
 another tab or by expiring, signs out without an error. It renders only once
 the read names a user: while it loads, when there is no session or it cannot
 be read, and once signed out without a `post-sign-out-url`, it renders
-nothing. It reads the session once per page load, when a project first
-resolves, so a sign-in, a sign-out elsewhere or a recovered outage shows after
-the next load. An app that signs out in place moves focus in
-its `zitadel-signout` listener, since the menu that held it is gone. Uses the
-same token adoption as `<zitadel-login>` (`applyBaseTokens`).
+nothing. It reads the session when a project first resolves, and again when
+another tab of the site signs in or out with the components, when it is attached again, and when
+the Back button restores the page. It updates in place: a sign-in elsewhere
+shows the user, and a sign-out elsewhere hides the menu. The page itself stays
+where it is; see [Following other tabs](#following-other-tabs) to send it to
+your sign-in page. A read that fails keeps the user shown.
+An app that signs out in place moves focus in its `zitadel-signout` listener,
+since the menu that held it is gone. Uses the same token adoption as
+`<zitadel-login>` (`applyBaseTokens`).
 
 When loading the session or signing out fails with anything other than the
 backend's no-session answer, it fires `zitadel-session-error` with `{ status?,
@@ -468,6 +472,40 @@ alternative), and `<zl-card>` + `<zl-page-shell>` build the auth-screen
 chrome from design tokens.
 
 See [`src/atoms/`](src/atoms) for full TypeScript types and JSDoc.
+
+## Following other tabs
+
+When the components sign someone in or out in one tab, every other open tab
+of the site fires `zitadel-session-changed` on `document`. Its
+`detail.change` is `"signed-in"` or `"signed-out"`, and `detail` is `null`
+when the Back button restored the page. The session elements and the SDK
+session hooks (such as `useSession`) read the session again on it. `useAuth()`
+in Next.js and Nuxt does not: it keeps what the server rendered. To send a tab
+to your sign-in page once another tab signs out, listen for the event:
+
+```js
+document.addEventListener("zitadel-session-changed", (event) => {
+  if (event.detail?.change === "signed-out") {
+    window.location.assign("/login");
+  }
+});
+```
+
+In TypeScript, `event.detail` is typed once the package is imported; the
+detail type is `SessionChangeDetail` from `@zitadel/components/events`.
+
+A `null` detail means the tab was in the Back button's cache and may have
+missed a sign-out, so the example above does not redirect on it. To catch that
+case, check the session again before you decide, for example with your SDK's
+session hook.
+
+With an SDK, watch its session hook instead, which reads again on the same
+event. A sign-in is announced when `<zitadel-login>` finishes it itself, with
+a `post-sign-in-url`; an app that takes the handoff from `zitadel-flow-complete`
+does not announce one. Only tabs of the same origin (scheme, host and port)
+hear each other, so `example.com` and `www.example.com` do not. A browser
+without `BroadcastChannel`, or one that blocks the site's storage, does not hear
+other tabs.
 
 ## Project layout
 

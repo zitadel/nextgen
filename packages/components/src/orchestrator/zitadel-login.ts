@@ -9,6 +9,7 @@ import {
   type SubmitFlowStepBodyFields,
 } from "@zitadel/api/generated/model";
 import { ApiError, apiErrorMessage } from "@zitadel/api/runtime/fetch";
+import { SessionBroadcast } from "../session/broadcast.js";
 import { zitadelTrustmarkInnerHtml } from "../internal/attribution-markup.js";
 import type { Liquid, Template } from "liquidjs";
 import { Task, TaskStatus } from "@lit/task";
@@ -1418,6 +1419,7 @@ export class ZitadelLogin extends ZitadelSurface {
         "<zitadel-login>",
       );
       await exchangeSession(client, { handoff_token: handoffToken }, { project_id: cfg.projectId });
+      SessionBroadcast.shared()?.announce("signed-in");
       this.navigateTo(target());
     } catch (error) {
       this.handleTransportError(error);

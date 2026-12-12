@@ -33,6 +33,11 @@ import "../atoms/zl-icon.js";
  * in flight, when there is no session or it cannot be read, and once signed
  * out without a `post-sign-out-url`, it renders nothing.
  *
+ * When another tab of the site signs in or out with the components, the element
+ * reads the session again and updates in place. The page stays where it is; an
+ * app that wants to leave it listens for `zitadel-session-changed` on
+ * `document`. A read that fails keeps the user shown.
+ *
  * ## Template-slot mode
  *
  * When the consumer projects a `<template>` child the element renders the
@@ -203,11 +208,15 @@ export class ZitadelLogout extends ZitadelConfigured {
 
   private readonly themeController = new ThemeController(this);
 
-  // Re-projects once identity settles so template-mode markup shows it.
+  // A menu left open would show the new user's Sign out, and template markup
+  // rebuilt on an unchanged identity would lose its open state and focus.
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
-    () => this.projectTemplate(),
+    () => {
+      this.open = false;
+      this.projectTemplate();
+    },
   );
 
   override connectedCallback(): void {

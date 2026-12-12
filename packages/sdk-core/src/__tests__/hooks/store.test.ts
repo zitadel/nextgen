@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { ZITADEL_SESSION_CHANGED_EVENT } from "../../config.js";
 import { createStore, type ZitadelStore, type ZitadelStoreDefinition } from "../../hooks/store.js";
 
 /**
@@ -69,7 +70,7 @@ const test = it.extend<{
       createStore<Answer>(
         {
           ...waitingDefinition(reads),
-          readsOnSignOut: false,
+          readsOnSessionChange: false,
           mounted: () => {
             return () => {};
           },
@@ -206,23 +207,22 @@ describe("createStore()", () => {
     expect(seen).toEqual([null, "fresh"]);
   });
 
-  test("reads nothing on a sign-out when its definition opts out", async ({
-    releasable,
-    reads,
-    events,
-  }) => {
-    const unsubscribe = releasable.subscribe(() => {});
-    await started(reads, 1);
-    reads[0]?.("alice");
-    await releasable.settled();
+  test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT])(
+    "reads nothing on %s when its definition opts out",
+    async (type, { releasable, reads, events }) => {
+      const unsubscribe = releasable.subscribe(() => {});
+      await started(reads, 1);
+      reads[0]?.("alice");
+      await releasable.settled();
 
-    events.dispatchEvent(new Event("zitadel-signout"));
-    const refreshed = releasable.refresh();
-    await started(reads, 2);
-    reads[1]?.("bob");
-    await refreshed;
-    unsubscribe();
+      events.dispatchEvent(new Event(type));
+      const refreshed = releasable.refresh();
+      await started(reads, 2);
+      reads[1]?.("bob");
+      await refreshed;
+      unsubscribe();
 
-    expect(reads).toHaveLength(2);
-  });
+      expect(reads).toHaveLength(2);
+    },
+  );
 });

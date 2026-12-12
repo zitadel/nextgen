@@ -1,11 +1,16 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it as base } from "vitest";
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
+import {
+  configureZitadel,
+  _resetConfigForTesting,
+  ZITADEL_SESSION_CHANGED_EVENT,
+} from "@zitadel/api/config";
 
 import "./zitadel-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
+import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 
 /**
  * jsdom-friendly behaviour for `<zitadel-session>`. Identity is fetched from
@@ -43,19 +48,38 @@ let sessionStatus = 200;
 let revokeStatus = 204;
 let csrfStatus = 200;
 const getLog: string[] = [];
+/**
+ * The session endpoint the held read answers on.
+ */
+const SESSION_URL = `${API_BASE}/api/v1/sessions/me`;
 
-const getHandler = http.get(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
-  getLog.push(request.url);
+/**
+ * Answers a session read from the state the test has set.
+ *
+ * @returns The response the server gives for that state.
+ */
+function sessionAnswer(): Response {
   if (sessionStatus === 403) {
     return HttpResponse.json(
       { code: "sess.project_mismatch", message: "The session belongs to a different project." },
       { status: 403 },
     );
   }
+  if (sessionStatus === 401) {
+    return HttpResponse.json(
+      { code: "auth.unauthorized", message: "Missing or invalid session token." },
+      { status: 401 },
+    );
+  }
   if (sessionStatus !== 200) {
     return new HttpResponse(null, { status: sessionStatus });
   }
   return HttpResponse.json(sessionBody(currentEmail, currentUserId, currentProjectId));
+}
+
+const getHandler = http.get(SESSION_URL, ({ request }) => {
+  getLog.push(request.url);
+  return sessionAnswer();
 });
 
 const csrfHandler = http.get(`${API_BASE}/api/v1/sessions/me/csrf`, () => {
@@ -68,7 +92,7 @@ const csrfHandler = http.get(`${API_BASE}/api/v1/sessions/me/csrf`, () => {
   return HttpResponse.json({ csrf_token: CSRF_TOKEN });
 });
 
-const deleteHandler = http.delete(`${API_BASE}/api/v1/sessions/me`, ({ request }) => {
+const deleteHandler = http.delete(SESSION_URL, ({ request }) => {
   deleteLog.push({
     url: request.url,
     method: request.method,
@@ -86,6 +110,9 @@ const deleteHandler = http.delete(`${API_BASE}/api/v1/sessions/me`, ({ request }
       { code: "sess.project_mismatch", message: "The session belongs to a different project." },
       { status: 403 },
     );
+  }
+  if (revokeStatus === 500) {
+    return new HttpResponse(null, { status: 500 });
   }
   return new HttpResponse(null, { status: 204 });
 });
@@ -111,6 +138,79 @@ afterEach(() => {
 
 afterAll(() => {
   server.close();
+});
+
+/**
+ * A request the server holds until the test lets it go.
+ */
+interface HeldRequest {
+  /**
+   * Lets the held request answer.
+   */
+  release(): void;
+}
+
+/**
+ * The fixtures of this spec.
+ */
+interface SessionFixtures extends OtherTabFixtures {
+  /**
+   * Holds the next session read until the test releases it, and releases it once the test is
+   * done if the test has not.
+   */
+  heldRead: HeldRequest;
+  /**
+   * Holds the next revoke until the test releases it, and releases it once the test is done if
+   * the test has not.
+   */
+  heldRevoke: HeldRequest;
+}
+
+/**
+ * The Vitest `it`, extended with the other tab and a session read the test
+ * holds until it releases it.
+ */
+const it = base.extend<SessionFixtures>({
+  otherTab,
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  heldRead: async ({}, use) => {
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(
+        SESSION_URL,
+        async ({ request }) => {
+          getLog.push(request.url);
+          await gate;
+          return sessionAnswer();
+        },
+        { once: true },
+      ),
+    );
+    await use({ release });
+    release();
+  },
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  heldRevoke: async ({}, use) => {
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.delete(
+        SESSION_URL,
+        async () => {
+          await gate;
+          return new HttpResponse(null, { status: 204 });
+        },
+        { once: true },
+      ),
+    );
+    await use({ release });
+    release();
+  },
 });
 
 function shadowQuery<T extends Element>(host: Element, selector: string): T {
@@ -194,6 +294,165 @@ describe("<zitadel-session>", () => {
     );
   });
 
+  it("clears the load error once a later read succeeds", async () => {
+    sessionStatus = 500;
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 200;
+    element.remove();
+    host.appendChild(element);
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".error")).toBeNull();
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "alice@acme.com",
+    );
+  });
+
+  it("ignores an older read that answers after a newer one", async ({ heldRead }) => {
+    const element = mount();
+    await expect.poll(() => getLog.length).toBe(1);
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    sessionStatus = 200;
+    heldRead.release();
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("names the user in zitadel-signout when another tab signs out during the sign-out", async ({
+    heldRevoke,
+  }) => {
+    const element = mount();
+    await flush(element);
+    const signouts: unknown[] = [];
+    element.addEventListener("zitadel-signout", (event) => {
+      signouts.push((event as CustomEvent).detail);
+    });
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+    heldRevoke.release();
+
+    await expect
+      .poll(() => signouts)
+      .toEqual([expect.objectContaining({ identifier: "alice@acme.com" })]);
+  });
+
+  it("keeps the user and shows the load error when a later read fails", async () => {
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 500;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "alice@acme.com",
+    );
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Could not load the session. Please try again.",
+    );
+  });
+
+  it("reads the session again when it is attached again", async () => {
+    const element = mount();
+    await flush(element);
+    element.remove();
+
+    currentEmail = "bob@acme.com";
+    host.appendChild(element);
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe("bob@acme.com");
+  });
+
+  it("reads the session again when another tab changes it", async () => {
+    const element = mount();
+    await flush(element);
+
+    currentEmail = "carol@acme.com";
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "carol@acme.com",
+    );
+  });
+
+  it("drops a sign-out error once another tab changes the session", async () => {
+    revokeStatus = 500;
+    const element = mount();
+    await flush(element);
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".error")).toBeNull();
+  });
+
+  it("drops the identity in place once another tab signs out", async () => {
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("drops the heading once another tab signs out", async () => {
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".title")).toBeNull();
+  });
+
+  it("shows the identity once another tab signs the visitor in", async ({ otherTab }) => {
+    sessionStatus = 401;
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 200;
+    otherTab.post({ change: "signed-in" });
+
+    await expect
+      .poll(() => element.shadowRoot?.querySelector(".identity")?.textContent?.trim())
+      .toBe("alice@acme.com");
+  });
+
+  it("reads the session again when attached after a read finished while it was detached", async ({
+    heldRead,
+  }) => {
+    const element = mount();
+    await element.updateComplete;
+    element.remove();
+    heldRead.release();
+    await flush(element);
+
+    currentEmail = "dave@acme.com";
+    host.appendChild(element);
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "dave@acme.com",
+    );
+  });
+
   it("asks for the session in its own project", async () => {
     const element = mount();
     await flush(element);
@@ -270,6 +529,87 @@ describe("<zitadel-session>", () => {
     expect(deleteLog[0]?.csrf).toBe(CSRF_TOKEN);
     expect(events).toHaveLength(1);
     expect(events[0]?.detail).toMatchObject({ display: "", identifier: "alice@acme.com" });
+  });
+
+  it("tells the other tabs once the session is revoked", async ({ otherTab }) => {
+    const element = mount();
+    await flush(element);
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+
+    await expect.poll(() => otherTab.heard).toEqual([{ change: "signed-out" }]);
+  });
+
+  it("tells the other tabs nothing when the session belongs to another project", async ({
+    otherTab,
+  }) => {
+    revokeStatus = 403;
+    const element = mount();
+    await flush(element);
+    const signedOut = new Promise((resolve) => {
+      element.addEventListener("zitadel-signout", resolve, { once: true });
+    });
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await signedOut;
+    await otherTab.caughtUp();
+
+    expect(otherTab.heard).toEqual([]);
+  });
+
+  it("tells the other tabs nothing when the sign-out fails", async ({ otherTab }) => {
+    revokeStatus = 500;
+    const element = mount();
+    await flush(element);
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    await otherTab.caughtUp();
+
+    expect(otherTab.heard).toEqual([]);
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+      "Sign-out failed. Please try again.",
+    );
+  });
+
+  it("keeps showing the user once a sign-out fails", async ({ heldRead }) => {
+    revokeStatus = 500;
+    const element = mount();
+    await element.updateComplete;
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    heldRead.release();
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".identity").textContent?.trim()).toBe(
+      "alice@acme.com",
+    );
+  });
+
+  it("keeps the sign-out error once a read that began before it answers", async ({ heldRead }) => {
+    revokeStatus = 500;
+    const element = mount();
+    await element.updateComplete;
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    heldRead.release();
+    await flush(element);
+
+    expect(shadowQuery<HTMLElement>(element, ".error").textContent).toContain("Sign-out failed");
+  });
+
+  it("drops the answer of a read that began before the sign-out", async ({ heldRead }) => {
+    const element = mount();
+    await element.updateComplete;
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await flush(element);
+    heldRead.release();
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
   it.each([
@@ -457,6 +797,33 @@ describe("<zitadel-session>", () => {
 
     finish.abort();
     await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
+  });
+
+  it("stays signing out while a zitadel-signout listener finishes its work", async () => {
+    const element = mount();
+    await flush(element);
+    const finish = new AbortController();
+    const signedOut = vi.fn();
+    element.addEventListener("zitadel-signout", (event) => {
+      signedOut();
+      if (event instanceof CustomEvent) {
+        event.detail.waitUntil(
+          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
+        );
+      }
+    });
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
+    await element.updateComplete;
+
+    expect(
+      shadowQuery<HTMLElement & { loading: boolean }>(
+        element,
+        'zl-button[data-testid="zitadel-session-logout"]',
+      ).loading,
+    ).toBe(true);
+    finish.abort();
   });
 
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
