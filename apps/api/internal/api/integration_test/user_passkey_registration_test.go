@@ -78,7 +78,7 @@ func beginMgmtRegistration(t *testing.T, client *helpers.ApiClient, userID strin
 		RpID:      rp.ID,
 		RpOrigins: []url.URL{*mustParseURL(t, rp.Origin)},
 		Username:  api.NewOptString("mgmt-enroll@example.com"),
-	}, api.CreateUserPasskeyRegistrationParams{UserID: api.UserID(userID)})
+	}, api.CreateUserPasskeyRegistrationParams{ProjectID: client.ProjectID(t), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.BeginUserPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
 	return resp.(*api.BeginUserPasskeyRegistrationResponse)
@@ -108,7 +108,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		finishResp, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
 			Attestation: attestMgmtRegistration(t, begun.Options),
 			Name:        api.NewOptString("Work laptop"),
-		}, api.CompleteUserPasskeyRegistrationParams{
+		}, api.CompleteUserPasskeyRegistrationParams{ProjectID: client.ProjectID(t),
 			UserID:         api.UserID(userID),
 			RegistrationID: begun.RegistrationID,
 		})
@@ -119,7 +119,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		assert.Equal(t, "Work laptop", finished.Name)
 		assert.False(t, finished.CreatedAt.IsZero())
 
-		listResp, err := client.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{UserID: api.UserID(userID)})
+		listResp, err := client.ListUserPasskeys(t.Context(), api.ListUserPasskeysParams{ProjectID: client.ProjectID(t), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserPasskeysResponse{}, listResp)
 		listed := listResp.(*api.ListUserPasskeysResponse)
@@ -135,7 +135,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 		resp, err := client.CreateUserPasskeyRegistration(t.Context(), &api.BeginUserPasskeyRegistrationRequest{
 			RpID:      rp.ID,
 			RpOrigins: []url.URL{*mustParseURL(t, rp.Origin)},
-		}, api.CreateUserPasskeyRegistrationParams{UserID: api.UserID("user_does_not_exist")})
+		}, api.CreateUserPasskeyRegistrationParams{ProjectID: client.ProjectID(t), UserID: api.UserID("user_does_not_exist")})
 		require.NoError(t, err)
 		require.IsType(t, &api.CreateUserPasskeyRegistrationNotFound{}, resp, helpers.MustMarshal(t, resp))
 	})
@@ -150,7 +150,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 
 		rejectedResp, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
 			Attestation: garbage,
-		}, api.CompleteUserPasskeyRegistrationParams{
+		}, api.CompleteUserPasskeyRegistrationParams{ProjectID: client.ProjectID(t),
 			UserID:         api.UserID(userID),
 			RegistrationID: begun.RegistrationID,
 		})
@@ -161,7 +161,7 @@ func TestUserPasskeyRegistrationManagement(t *testing.T) {
 
 		retryResp, err := client.CompleteUserPasskeyRegistration(t.Context(), &api.FinishUserPasskeyRegistrationRequest{
 			Attestation: attestMgmtRegistration(t, begun.Options),
-		}, api.CompleteUserPasskeyRegistrationParams{
+		}, api.CompleteUserPasskeyRegistrationParams{ProjectID: client.ProjectID(t),
 			UserID:         api.UserID(userID),
 			RegistrationID: begun.RegistrationID,
 		})

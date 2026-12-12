@@ -64,7 +64,7 @@ func (f fixture) patchUser(tb testing.TB, nickname string) {
 	tb.Helper()
 	req := &api.PatchUserRequest{}
 	require.NoError(tb, req.UnmarshalJSON([]byte(`{"attributes":{"nickname":"`+nickname+`"}}`)))
-	resp, err := f.client.UpdateUser(tb.Context(), req, api.UpdateUserParams{UserID: api.UserID(f.userID)})
+	resp, err := f.client.UpdateUser(tb.Context(), req, api.UpdateUserParams{ProjectID: f.client.ProjectID(tb), UserID: api.UserID(f.userID)})
 	require.NoError(tb, err)
 	require.IsType(tb, &api.User{}, resp)
 }
@@ -193,7 +193,7 @@ func TestAuthenticatedRequestTrace(t *testing.T) {
 	spanExporter.Reset()
 	req := &api.PatchUserRequest{}
 	require.NoError(t, req.UnmarshalJSON([]byte(`{"attributes":{"nickname":"`+nickname+`"}}`)))
-	resp, err := f.client.UpdateUser(t.Context(), req, api.UpdateUserParams{UserID: "user_does-not-exist"})
+	resp, err := f.client.UpdateUser(t.Context(), req, api.UpdateUserParams{ProjectID: f.client.ProjectID(t), UserID: "user_does-not-exist"})
 	require.NoError(t, err)
 	require.IsType(t, &api.UpdateUserNotFound{}, resp)
 	notFound := resp.(*api.UpdateUserNotFound).UserNotFound

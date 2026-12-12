@@ -690,7 +690,7 @@ func TestPatchUserDryRun(t *testing.T) {
 		before := read(t, id)
 
 		// Sent raw: the generated client refuses the field before sending it.
-		status, body := cookieRequest(t, nil, http.MethodPatch, "/users/"+string(id),
+		status, body := cookieRequest(t, nil, http.MethodPatch, "/projects/"+project.ID+"/users/"+string(id),
 			`{"attributes": {"email": "changed@example.com"}, "not_a_field": true}`,
 			map[string]string{"Authorization": "Bearer " + harness.ProjectSecret(t, project)})
 

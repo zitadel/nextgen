@@ -409,7 +409,7 @@ func mustSubmitOK(t *testing.T, client *helpers.ApiClient, flowID, zflow, action
 	if fields != nil {
 		req.Fields = api.NewOptFlowSubmitRequestFields(fields)
 	}
-	resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), req, api.SubmitFlowStepParams{
+	resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), req, api.SubmitFlowStepParams{ProjectID: client.ProjectID(t),
 		FlowID: flowID,
 	})
 	require.NoError(t, err)

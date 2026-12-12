@@ -963,7 +963,7 @@ func TestPatchUser(t *testing.T) {
 		// The request schema requires at least one property, so the generated
 		// client cannot express an empty patch — raw request.
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPatch,
-			harness.APIBaseURL(t)+"/users/"+user.ID, strings.NewReader(`{}`))
+			harness.APIBaseURL(t)+"/projects/"+project.ID+"/users/"+user.ID, strings.NewReader(`{}`))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+harness.ProjectSecret(t, project))
@@ -1205,7 +1205,7 @@ func TestPatchMyUser(t *testing.T) {
 		// The generated client refuses to send an unauthenticated request, so
 		// exercise the server's missing-credential path with a raw request.
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPatch,
-			harness.APIBaseURL(t)+"/users/me", strings.NewReader(`{"attributes":{"nickname":"Nobody"}}`))
+			harness.APIBaseURL(t)+"/platform/users/me", strings.NewReader(`{"attributes":{"nickname":"Nobody"}}`))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 
@@ -1396,7 +1396,7 @@ func TestGetMyUser(t *testing.T) {
 
 		// The generated client refuses to send an unauthenticated request, so
 		// exercise the server's missing-credential path with a raw request.
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/users/me", nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/platform/users/me", nil)
 		require.NoError(t, err)
 
 		resp, err := harness.EnsureHttpClient(t).Do(req)
@@ -1672,18 +1672,18 @@ func TestSelfAccessReads(t *testing.T) {
 
 	t.Run("own schema, without a grant", func(t *testing.T) {
 		t.Parallel()
-		status, body := cookieRequest(t, cookie, http.MethodGet, "/users/me", "", nil)
+		status, body := cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+"/users/me", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
 		me := helpers.MustUnmarshal[api.User](t, []byte(body))
 
-		status, body = cookieRequest(t, cookie, http.MethodGet, "/users/me/schema", "", nil)
+		status, body = cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+"/users/me/schema", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Equal(t, me.Schema, helpers.MustUnmarshal[api.Schema](t, []byte(body)).ID)
 	})
 
 	t.Run("own teams, without a grant", func(t *testing.T) {
 		t.Parallel()
-		status, body := cookieRequest(t, cookie, http.MethodGet, "/users/me/teams", "", nil)
+		status, body := cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+"/users/me/teams", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
 		teams := helpers.MustUnmarshal[api.ListUserTeamsResponse](t, []byte(body)).Teams
 		require.Len(t, teams, 1)
@@ -1693,7 +1693,7 @@ func TestSelfAccessReads(t *testing.T) {
 	t.Run("own passkeys, without a grant", func(t *testing.T) {
 		t.Parallel()
 		harness.RegisterPasskey(t, project.ID, userID, "laptop")
-		status, body := cookieRequest(t, cookie, http.MethodGet, "/users/me/passkeys", "", nil)
+		status, body := cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+"/users/me/passkeys", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
 		passkeys := helpers.MustUnmarshal[api.ListUserPasskeysResponse](t, []byte(body)).Passkeys
 		require.Len(t, passkeys, 1)
@@ -1703,14 +1703,14 @@ func TestSelfAccessReads(t *testing.T) {
 	t.Run("own password state, without a grant", func(t *testing.T) {
 		t.Parallel()
 		// The user signs in with a cookie, not a password, so they have none.
-		status, body := cookieRequest(t, cookie, http.MethodGet, "/users/me/password", "", nil)
+		status, body := cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+"/users/me/password", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
 		assert.False(t, helpers.MustUnmarshal[api.UserPasswordState](t, []byte(body)).SetAt.IsSet())
 	})
 
 	t.Run("own identity links, without a grant", func(t *testing.T) {
 		t.Parallel()
-		status, body := cookieRequest(t, cookie, http.MethodGet, "/users/me/identity_links", "", nil)
+		status, body := cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+"/users/me/identity_links", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Empty(t, helpers.MustUnmarshal[api.ListUserIdentityLinksResponse](t, []byte(body)).IdentityLinks)
 	})
@@ -1728,7 +1728,7 @@ func TestSelfAccessReads(t *testing.T) {
 		} {
 			t.Run(path+" "+name, func(t *testing.T) {
 				t.Parallel()
-				status, body := cookieRequest(t, cookie, http.MethodGet, path, "", nil)
+				status, body := cookieRequest(t, cookie, http.MethodGet, "/projects/"+project.ID+path, "", nil)
 				assert.Equal(t, http.StatusUnauthorized, status, body)
 				details := helpers.MustUnmarshal[api.ErrorDetails](t, []byte(body))
 				assert.Equal(t, api.ErrorCode("auth.unauthorized"), details.Code)

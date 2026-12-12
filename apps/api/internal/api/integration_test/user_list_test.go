@@ -110,8 +110,8 @@ func TestQueryUsers(t *testing.T) {
 	// carries no cursor and there is no trailing empty page (#849).
 	assert.False(t, secondPage.NextPageToken.IsSet(), "the final page carries no cursor")
 
-	// Another project's bearer sees nothing: scope comes from the token, so
-	// the same call answers with that project's (empty) user list.
+	// Another project's bearer sees nothing: it is refused on this project's
+	// path before anything is looked up.
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
 	otherClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
@@ -120,8 +120,7 @@ func TestQueryUsers(t *testing.T) {
 
 	otherRes, err := otherClient.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
-	require.IsType(t, &api.QueryUsersResponse{}, otherRes, helpers.MustMarshal(t, otherRes))
-	assert.Empty(t, otherRes.(*api.QueryUsersResponse).Users)
+	assertProjectMismatch(t, otherRes)
 }
 
 // The identifier filter end to end: the schema designates the property, the

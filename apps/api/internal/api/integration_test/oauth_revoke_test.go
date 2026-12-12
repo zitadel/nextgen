@@ -112,14 +112,14 @@ func TestOAuthAnAdminRevokesAPersonsGrants(t *testing.T) {
 	tokens, _ := keeper.grant(t, "offline_access")
 	refreshToken := refreshTokenOf(t, tokens)
 
-	revoked, err := f.client.RevokeUserConsents(t.Context(), api.RevokeUserConsentsParams{UserID: api.UserID(f.userID)})
+	revoked, err := f.client.RevokeUserConsents(t.Context(), api.RevokeUserConsentsParams{ProjectID: f.client.ProjectID(t), UserID: api.UserID(f.userID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.RevokeUserConsentsNoContent{}, revoked, "%v", revoked)
 
 	resp, body := keeper.refresh(t, refreshToken)
 	requireInvalidGrant(t, resp, body)
 
-	again, err := f.client.RevokeUserConsents(t.Context(), api.RevokeUserConsentsParams{UserID: api.UserID(f.userID)})
+	again, err := f.client.RevokeUserConsents(t.Context(), api.RevokeUserConsentsParams{ProjectID: f.client.ProjectID(t), UserID: api.UserID(f.userID)})
 	require.NoError(t, err)
 	assert.IsType(t, &api.RevokeUserConsentsNoContent{}, again, "nothing left to revoke is no error")
 	assert.Equal(t, []string{domain.AuthTokenRevokedReasonAdminRevoked, domain.AuthTokenRevokedReasonAdminRevoked}, revokedReasons(t, f),

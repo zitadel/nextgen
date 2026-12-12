@@ -72,7 +72,7 @@ func TestRootPathAliasServesTheSignIn(t *testing.T) {
 	}
 	require.NotNil(t, sessionCookie, "exchange must set the __Host-zitadel_session cookie")
 
-	meReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, origin+"/sessions/me", nil)
+	meReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, origin+"/projects/"+project.ID+"/sessions/me", nil)
 	require.NoError(t, err)
 	meReq.AddCookie(sessionCookie)
 	meResp, err := httpClient.Do(meReq)

@@ -443,28 +443,26 @@ func TestIdpAccess(t *testing.T) {
 	owner := newIdpFixture(t)
 	connection := owner.create(t, helpers.OIDCConnection("google"))
 
-	t.Run("a caller without access to the project gets 404 everywhere", func(t *testing.T) {
+	t.Run("another project's secret on the project's path is refused before any lookup", func(t *testing.T) {
 		outsider := newIdpFixture(t)
 		// The outsider's own secret, pointed at the owner's project.
 		outsider.project = owner.project
 
-		notFound := domain.ErrIDPConnectionNotFound().Code
-		assertAuthzError(t, outsider.put(t, helpers.OIDCConnection("intruder")), notFound)
-		assertAuthzError(t, outsider.get(t, connection.ID), notFound)
-		assertAuthzError(t, outsider.getRevision(t, connection.RevisionID), notFound)
-		assertAuthzError(t, outsider.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}), notFound)
-		assertAuthzError(t, outsider.query(t, &api.QueryIdpsRequest{}), notFound)
+		assertProjectMismatch(t, outsider.put(t, helpers.OIDCConnection("intruder")))
+		assertProjectMismatch(t, outsider.get(t, connection.ID))
+		assertProjectMismatch(t, outsider.getRevision(t, connection.RevisionID))
+		assertProjectMismatch(t, outsider.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}))
+		assertProjectMismatch(t, outsider.query(t, &api.QueryIdpsRequest{}))
 	})
 
-	t.Run("the owner's secret naming another project gets 404", func(t *testing.T) {
-		// The secret may read the connection, but the route is scoped to the
-		// project the caller names, and the connection is not in it.
+	t.Run("the owner's secret naming another project is refused", func(t *testing.T) {
+		// The secret may read the connection, but the path names another
+		// project, which the secret is not for.
 		named := owner
 		named.project = newIdpFixture(t).project
 
-		notFound := domain.ErrIDPConnectionNotFound().Code
-		assertAuthzError(t, named.get(t, connection.ID), notFound)
-		assertAuthzError(t, named.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}), notFound)
+		assertProjectMismatch(t, named.get(t, connection.ID))
+		assertProjectMismatch(t, named.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}))
 	})
 
 	t.Run("a viewer reads but cannot write", func(t *testing.T) {

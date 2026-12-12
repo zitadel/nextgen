@@ -157,7 +157,7 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 		assertRoleAssignmentAlreadyExists(t, second)
 	})
 
-	t.Run("foreign project secret is anti-oracle 404", func(t *testing.T) {
+	t.Run("foreign project secret is refused before any lookup", func(t *testing.T) {
 		t.Parallel()
 
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
@@ -169,7 +169,7 @@ func TestRoleAssignmentCreateGetRevoke(t *testing.T) {
 		userID := harness.CreateUserWithTeam(t, platform.ID)
 		resp, err := foreign.CreateRoleAssignment(t.Context(), userIDRoleAssignment(userID, api.CreateRoleAssignmentRequestRoleViewer), params())
 		require.NoError(t, err)
-		assertRoleAssignmentNotFound(t, resp)
+		assertProjectMismatch(t, resp)
 	})
 
 	t.Run("revoke then re-create same binding", func(t *testing.T) {
@@ -275,7 +275,7 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 	t.Run("create by identifier", func(t *testing.T) {
 		t.Parallel()
 		userID := harness.CreateUserWithTeam(t, platform.ID)
-		userResp, err := platformClient.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(userID)})
+		userResp, err := platformClient.GetUser(t.Context(), api.GetUserParams{ProjectID: platformClient.ProjectID(t), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		user, ok := userResp.(*api.User)
 		require.True(t, ok, helpers.MustMarshal(t, userResp))
@@ -365,7 +365,7 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 		// Admin: the write check runs before validation, so a viewer would
 		// be refused before the self-assignment rule is ever reached.
 		harness.SeedProjectAdmin(t, project.ID, userID)
-		userResp, err := platformClient.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(userID)})
+		userResp, err := platformClient.GetUser(t.Context(), api.GetUserParams{ProjectID: platformClient.ProjectID(t), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		user, ok := userResp.(*api.User)
 		require.True(t, ok, helpers.MustMarshal(t, userResp))
@@ -388,7 +388,7 @@ func TestRoleAssignmentCreateLocators(t *testing.T) {
 	t.Run("identifier hit and miss are indistinguishable", func(t *testing.T) {
 		t.Parallel()
 		userID := harness.CreateUserWithTeam(t, platform.ID)
-		userResp, err := platformClient.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(userID)})
+		userResp, err := platformClient.GetUser(t.Context(), api.GetUserParams{ProjectID: platformClient.ProjectID(t), UserID: api.UserID(userID)})
 		require.NoError(t, err)
 		user, ok := userResp.(*api.User)
 		require.True(t, ok, helpers.MustMarshal(t, userResp))
@@ -753,7 +753,7 @@ func TestRoleAssignmentQueryExpand(t *testing.T) {
 	require.True(t, ok, helpers.MustMarshal(t, revokedRoleAssignmentResp))
 	// The user holds admin on the project, which the platform project's own
 	// secret does not: an operator deletes them (ADR 094 §4).
-	delUser, err := operatorSessionClient(t).DeleteUser(t.Context(), api.DeleteUserParams{UserID: api.UserID(revokedUserID)})
+	delUser, err := operatorSessionClient(t).DeleteUser(t.Context(), api.DeleteUserParams{ProjectID: api.ProjectID(platform.ID), UserID: api.UserID(revokedUserID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.DeleteUserNoContent{}, delUser, helpers.MustMarshal(t, delUser))
 
@@ -786,7 +786,7 @@ func TestRoleAssignmentQueryExpand(t *testing.T) {
 	require.True(t, listedUser.User.IsSet())
 	require.True(t, listedUser.User.Value.Schema.IsSet())
 	require.True(t, listedUser.User.Value.Metadata.IsSet())
-	getUser, err := platformClient.GetUser(t.Context(), api.GetUserParams{ProjectID: api.ProjectID(project.ID), UserID: api.UserID(userID)})
+	getUser, err := platformClient.GetUser(t.Context(), api.GetUserParams{ProjectID: platformClient.ProjectID(t), UserID: api.UserID(userID)})
 	require.NoError(t, err)
 	wantUser, ok := getUser.(*api.User)
 	require.True(t, ok, helpers.MustMarshal(t, getUser))
@@ -797,7 +797,7 @@ func TestRoleAssignmentQueryExpand(t *testing.T) {
 	listedTeam := got[teamRoleAssignment.ID]
 	require.True(t, listedTeam.Team.IsSet())
 	require.True(t, listedTeam.Team.Value.Status.IsSet())
-	getTeam, err := platformClient.GetTeam(t.Context(), api.GetTeamParams{ProjectID: api.ProjectID(project.ID), TeamID: api.TeamID(team.ID)})
+	getTeam, err := platformClient.GetTeam(t.Context(), api.GetTeamParams{ProjectID: platformClient.ProjectID(t), TeamID: api.TeamID(team.ID)})
 	require.NoError(t, err)
 	wantTeam, ok := getTeam.(*api.TeamResponse)
 	require.True(t, ok, helpers.MustMarshal(t, getTeam))

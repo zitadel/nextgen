@@ -12,6 +12,12 @@ import (
 
 func MustMarshal(t testing.TB, v any) string {
 	t.Helper()
+	// An error response with headers has no MarshalJSON of its own, and an
+	// unset header fails a marshal of its fields: it is shown as its status
+	// and body.
+	if rv := reflect.Indirect(reflect.ValueOf(v)); rv.Kind() == reflect.Struct && rv.FieldByName("RetryAfter").IsValid() {
+		v = map[string]any{"status_code": rv.FieldByName("StatusCode").Interface(), "response": addressable(rv.FieldByName("Response").Interface())}
+	}
 	m, err := json.Marshal(addressable(v))
 	require.NoError(t, err)
 	return string(m)

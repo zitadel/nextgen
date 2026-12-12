@@ -105,19 +105,6 @@ func TestCreateTeam(t *testing.T) {
 			})
 		}
 
-		t.Run("no project", func(t *testing.T) {
-			t.Parallel()
-
-			req := &api.CreateTeamRequest{Name: helpers.TeamName()}
-			params := api.CreateTeamParams{ProjectID: api.ProjectID(project.ID)}
-
-			resp, err := client.CreateTeam(t.Context(), req, params)
-			require.NoError(t, err)
-
-			require.IsType(t, &api.CreateTeamBadRequest{}, resp, helpers.MustMarshal(t, resp))
-			badRequest := resp.(*api.CreateTeamBadRequest)
-			assert.Equal(t, api.ErrorCode("req.invalid"), api.ErrorCode(badRequest.Type))
-		})
 
 		// The contract carries minLength/maxLength, so the generated client
 		// rejects these before a request is sent.
@@ -622,7 +609,7 @@ func TestDeleteTeam(t *testing.T) {
 				t.Parallel()
 
 				req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete,
-					harness.APIBaseURL(t)+"/teams/"+tc.teamID,
+					harness.APIBaseURL(t)+"/projects/"+project.ID+"/teams/"+tc.teamID,
 					nil,
 				)
 				require.NoError(t, err)
@@ -657,7 +644,7 @@ func TestDeleteTeam(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{
+		resp, err := client.DeactivateTeam(t.Context(), api.DeactivateTeamParams{ProjectID: client.ProjectID(t),
 			TeamID: api.TeamID(foreignTeam.ID),
 		})
 		require.NoError(t, err)
@@ -1093,7 +1080,7 @@ func TestUpdateTeamRawRequest(t *testing.T) {
 
 			body := helpers.MustMarshal(t, api.UpdateTeamRequest{Name: api.NewOptString(tc.teamName)})
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodPatch,
-				harness.APIBaseURL(t)+"/teams/"+url.PathEscape(team.ID),
+				harness.APIBaseURL(t)+"/projects/"+project.ID+"/teams/"+url.PathEscape(team.ID),
 				strings.NewReader(body),
 			)
 			require.NoError(t, err)

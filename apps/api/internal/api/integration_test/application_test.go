@@ -109,15 +109,14 @@ func TestApplicationAccess(t *testing.T) {
 	owner := newApplicationFixture(t)
 	app := owner.create(t, shopApplication(webClient("web", "")))
 
-	t.Run("a caller without access to the project gets 404", func(t *testing.T) {
+	t.Run("another project's secret on the project's path is refused before any lookup", func(t *testing.T) {
 		outsider := newApplicationFixture(t)
 		// The outsider's own secret, pointed at the owner's project.
 		outsider.project = owner.project
 
-		notFound := domain.ErrApplicationNotFound().Code
-		assertAuthzError(t, outsider.put(t, shopApplication(webClient("web", ""))), notFound)
-		assertAuthzError(t, outsider.get(t, app.ID), notFound)
-		assertAuthzError(t, outsider.query(t, &api.QueryApplicationsRequest{}), notFound)
+		assertProjectMismatch(t, outsider.put(t, shopApplication(webClient("web", ""))))
+		assertProjectMismatch(t, outsider.get(t, app.ID))
+		assertProjectMismatch(t, outsider.query(t, &api.QueryApplicationsRequest{}))
 	})
 
 	t.Run("a viewer reads but cannot write", func(t *testing.T) {

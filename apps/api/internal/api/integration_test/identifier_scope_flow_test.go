@@ -130,7 +130,7 @@ func (f *identifierScopeFixture) signIn(t *testing.T, definition api.FlowDefinit
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + identifierScopePassword + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	pwOK := resp.(*api.FlowResponseHeaders)

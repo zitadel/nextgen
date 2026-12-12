@@ -397,7 +397,7 @@ func TestGetFlowDefinitionUnauthenticated(t *testing.T) {
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 
-	getResp, err := client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{
+	getResp, err := client.GetFlowDefinition(t.Context(), api.GetFlowDefinitionParams{ProjectID: "proj_unauthenticated",
 		FlowDefinitionID: "flowDef_1234",
 	})
 

@@ -94,17 +94,17 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 		wantStatus int
 	}{
 		// By id: a foreign resource vs an id that names nothing.
-		{"get user", http.MethodGet, "/users/" + otherUserID, "/users/" + unknownLike(otherUserID), "", 0},
-		{"list user teams", http.MethodGet, "/users/" + otherUserID + "/teams", "/users/" + unknownLike(otherUserID) + "/teams", "", 0},
-		{"delete user", http.MethodDelete, "/users/" + otherUserID, "/users/" + unknownLike(otherUserID), "", 0},
-		{"get team", http.MethodGet, "/teams/" + otherTeamID, "/teams/" + unknownLike(otherTeamID), "", 0},
-		{"update team", http.MethodPatch, "/teams/" + otherTeamID, "/teams/" + unknownLike(otherTeamID), `{"name":"x"}`, 0},
-		{"get schema", http.MethodGet, "/schemas/" + schemaID, "/schemas/" + unknownLike(schemaID), "", 0},
-		{"get schema with project hint", http.MethodGet, "/schemas/" + schemaID + "?project_id=" + proj, "/schemas/" + schemaID + "?project_id=" + noProj, "", 0},
-		{"get flow definition", http.MethodGet, "/flow_definitions/" + flowID, "/flow_definitions/" + unknownLike(flowID), "", 0},
-		{"get branding", http.MethodGet, "/branding/" + brandingID, "/branding/" + unknownLike(brandingID), "", 0},
-		{"get grant", http.MethodGet, "/role_assignments/" + grant.ID + "?project_id=" + proj, "/role_assignments/" + unknownLike(grant.ID) + "?project_id=" + noProj, "", 0},
-		{"delete grant", http.MethodDelete, "/role_assignments/" + grant.ID + "?project_id=" + proj, "/role_assignments/" + unknownLike(grant.ID) + "?project_id=" + noProj, "", 0},
+		{"get user", http.MethodGet, "/projects/" + proj + "/users/" + otherUserID, "/projects/" + proj + "/users/" + unknownLike(otherUserID), "", 0},
+		{"list user teams", http.MethodGet, "/projects/" + proj + "/users/" + otherUserID + "/teams", "/projects/" + proj + "/users/" + unknownLike(otherUserID) + "/teams", "", 0},
+		{"delete user", http.MethodDelete, "/projects/" + proj + "/users/" + otherUserID, "/projects/" + proj + "/users/" + unknownLike(otherUserID), "", 0},
+		{"get team", http.MethodGet, "/projects/" + proj + "/teams/" + otherTeamID, "/projects/" + proj + "/teams/" + unknownLike(otherTeamID), "", 0},
+		{"update team", http.MethodPatch, "/projects/" + proj + "/teams/" + otherTeamID, "/projects/" + proj + "/teams/" + unknownLike(otherTeamID), `{"name":"x"}`, 0},
+		{"get schema", http.MethodGet, "/projects/" + proj + "/schemas/" + schemaID, "/projects/" + proj + "/schemas/" + unknownLike(schemaID), "", 0},
+		{"get schema of a project named in the path", http.MethodGet, "/projects/" + proj + "/schemas/" + schemaID, "/projects/" + noProj + "/schemas/" + schemaID, "", 0},
+		{"get flow definition", http.MethodGet, "/projects/" + proj + "/flow_definitions/" + flowID, "/projects/" + proj + "/flow_definitions/" + unknownLike(flowID), "", 0},
+		{"get branding", http.MethodGet, "/projects/" + proj + "/branding/" + brandingID, "/projects/" + proj + "/branding/" + unknownLike(brandingID), "", 0},
+		{"get grant", http.MethodGet, "/projects/" + proj + "/role_assignments/" + grant.ID, "/projects/" + noProj + "/role_assignments/" + unknownLike(grant.ID), "", 0},
+		{"delete grant", http.MethodDelete, "/projects/" + proj + "/role_assignments/" + grant.ID, "/projects/" + noProj + "/role_assignments/" + unknownLike(grant.ID), "", 0},
 		// Project-scoped: a foreign project vs a project that does not exist.
 		{"get project", http.MethodGet, "/projects/" + proj, "/projects/" + noProj, "", 0},
 		{"patch project", http.MethodPatch, "/projects/" + proj, "/projects/" + noProj, `{"name":"x"}`, 0},
@@ -153,7 +153,7 @@ func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 
 	t.Run("reads are allowed", func(t *testing.T) {
 		t.Parallel()
-		for _, path := range []string{"/users/" + otherUserID, "/teams/" + otherTeamID, "/projects/" + proj} {
+		for _, path := range []string{"/projects/" + proj + "/users/" + otherUserID, "/projects/" + proj + "/teams/" + otherTeamID, "/projects/" + proj} {
 			status, body := consoleCall(t, cookie, http.MethodGet, path, "")
 			assert.Equal(t, http.StatusOK, status, "%s: %s", path, body)
 		}
@@ -169,12 +169,12 @@ func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 			"schema":     test_data.UserSchemaURL,
 			"attributes": map[string]any{"email": "foothold-" + viewerID + "@example.com", "password": "my-strong-password"},
 		})},
-		{"delete user", http.MethodDelete, "/users/" + otherUserID, ""},
-		{"update team", http.MethodPatch, "/teams/" + otherTeamID, `{"name":"x"}`},
+		{"delete user", http.MethodDelete, "/projects/" + proj + "/users/" + otherUserID, ""},
+		{"update team", http.MethodPatch, "/projects/" + proj + "/teams/" + otherTeamID, `{"name":"x"}`},
 		{"create team", http.MethodPost, "/projects/" + proj + "/teams", `{"name":"x"}`},
 		{"patch project", http.MethodPatch, "/projects/" + proj, `{"name":"x"}`},
 		{"create role assignment", http.MethodPost, "/projects/" + proj + "/role_assignments", `{"principal_type":"user","principal_id":"` + otherUserID + `","role":"editor"}`},
-		{"delete role assignment", http.MethodDelete, "/role_assignments/" + grant.ID + "?project_id=" + proj, ""},
+		{"delete role assignment", http.MethodDelete, "/projects/" + proj + "/role_assignments/" + grant.ID, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -216,16 +216,16 @@ func TestConsoleSessionTeamScopedCannotProbeOtherTeams(t *testing.T) {
 	asgn.ApplyScope(domain.NewTeamAssignmentScope(teamA))
 	require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), asgn))
 
-	status, body := consoleCall(t, cookie, http.MethodGet, "/teams/"+teamA, "")
+	status, body := consoleCall(t, cookie, http.MethodGet, "/projects/"+customer.ID+"/teams/"+teamA, "")
 	require.Equal(t, http.StatusOK, status, body)
 
 	for name, tc := range map[string]struct{ method, real, unknown, body string }{
-		"get team B":      {http.MethodGet, "/teams/" + teamB, "/teams/" + unknownLike(teamB), ""},
-		"rename team B":   {http.MethodPatch, "/teams/" + teamB, "/teams/" + unknownLike(teamB), `{"name":"x"}`},
-		"get a user in B": {http.MethodGet, "/users/" + userInB, "/users/" + unknownLike(userInB), ""},
-		"list B's roster": {http.MethodGet, "/users/" + userInB + "/teams", "/users/" + unknownLike(userInB) + "/teams", ""},
+		"get team B":      {http.MethodGet, "/projects/" + customer.ID + "/teams/" + teamB, "/projects/" + customer.ID + "/teams/" + unknownLike(teamB), ""},
+		"rename team B":   {http.MethodPatch, "/projects/" + customer.ID + "/teams/" + teamB, "/projects/" + customer.ID + "/teams/" + unknownLike(teamB), `{"name":"x"}`},
+		"get a user in B": {http.MethodGet, "/projects/" + customer.ID + "/users/" + userInB, "/projects/" + customer.ID + "/users/" + unknownLike(userInB), ""},
+		"list B's roster": {http.MethodGet, "/projects/" + customer.ID + "/users/" + userInB + "/teams", "/projects/" + customer.ID + "/users/" + unknownLike(userInB) + "/teams", ""},
 		// A session holds no operator scope, so delete gets no idempotent 204.
-		"delete a user in B": {http.MethodDelete, "/users/" + userInB, "/users/" + unknownLike(userInB), ""},
+		"delete a user in B": {http.MethodDelete, "/projects/" + customer.ID + "/users/" + userInB, "/projects/" + customer.ID + "/users/" + unknownLike(userInB), ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

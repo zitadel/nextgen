@@ -64,7 +64,7 @@ func TestQueryTeamsSessionAuthorization(t *testing.T) {
 		})
 		assert.Equal(t, []string{foreignTeam.ID}, listTeams(t, &api.QueryTeamsRequest{},
 			api.QueryTeamsParams{ProjectID: api.ProjectID(foreign.ID)}))
-		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: api.ProjectID(foreign.ID)}))
+		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: api.ProjectID(home.ID)}))
 	})
 
 	t.Run("a resource grant exposes only the granted team until revoked", func(t *testing.T) {
@@ -76,14 +76,14 @@ func TestQueryTeamsSessionAuthorization(t *testing.T) {
 		grant.ApplyScope(domain.NewResourceAssignmentScope(ownTeamID))
 		require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), grant))
 
-		assert.Equal(t, []string{ownTeamID}, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{}))
+		assert.Equal(t, []string{ownTeamID}, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: api.ProjectID(home.ID)}))
 		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{Filter: []api.QueryTeamsRequestFilterItem{{
 			Field: api.TeamFilterFieldName, Operation: api.FilterOperationEquals,
 			Value: api.NewOptFilterValue(api.NewStringFilterValue(hiddenTeam.Name)),
-		}}}, api.QueryTeamsParams{}), "a name filter must not reach a team outside the grant")
+		}}}, api.QueryTeamsParams{ProjectID: api.ProjectID(home.ID)}), "a name filter must not reach a team outside the grant")
 
 		require.NoError(t, stmts.RevokeAuthzAssignment(t.Context(), grant.ProjectID, grant.ID))
-		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{}),
+		assert.Empty(t, listTeams(t, &api.QueryTeamsRequest{}, api.QueryTeamsParams{ProjectID: api.ProjectID(home.ID)}),
 			"the same session must stop seeing the team once the grant is revoked")
 	})
 }
@@ -178,7 +178,7 @@ func TestTeamReadsAcceptSession(t *testing.T) {
 		cookie := platformSessionCookie(t, claimerID).Value
 		base := harness.APIBaseURL(t)
 
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, base+"/teams/"+claimerTeamID, nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, base+"/platform/teams/"+claimerTeamID, nil)
 		require.NoError(t, err)
 		req.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: cookie})
 

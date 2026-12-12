@@ -26,7 +26,7 @@ func signupProofs(t *testing.T, step api.FlowStep) api.OptFlowSubmitRequestGateP
 }
 func currentSignupProofs(t *testing.T, client *helpers.ApiClient, id, cookie string) api.OptFlowSubmitRequestGateProofs {
 	t.Helper()
-	resp, err := client.GetFlowStep(helpers.WithFlowCookie(t.Context(), cookie), api.GetFlowStepParams{FlowID: id})
+	resp, err := client.GetFlowStep(helpers.WithFlowCookie(t.Context(), cookie), api.GetFlowStepParams{ProjectID: client.ProjectID(t), FlowID: id})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	return signupProofs(t, resp.(*api.FlowResponseHeaders).Response.Step)

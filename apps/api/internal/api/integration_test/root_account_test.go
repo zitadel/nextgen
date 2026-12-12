@@ -69,13 +69,13 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 
 	t.Run("no one deletes it", func(t *testing.T) {
 		t.Parallel()
-		status, body := reservedCall(t, h, admin, http.MethodDelete, "/users/"+rootID, "")
+		status, body := reservedCall(t, h, admin, http.MethodDelete, "/platform/users/"+rootID, "")
 		rootProtected(t, status, body)
 	})
 
 	t.Run("no one else changes its attributes", func(t *testing.T) {
 		t.Parallel()
-		status, body := reservedCall(t, h, admin, http.MethodPatch, "/users/"+rootID,
+		status, body := reservedCall(t, h, admin, http.MethodPatch, "/platform/users/"+rootID,
 			`{"attributes":{"email":"taken-`+helpers.RandString(6)+`@example.com"}}`)
 		rootProtected(t, status, body)
 	})
@@ -97,7 +97,7 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 
 	t.Run("it does not change itself", func(t *testing.T) {
 		t.Parallel()
-		status, body := reservedCall(t, h, root, http.MethodPatch, "/users/me", `{"attributes":{"email":"`+rootEmail+`"}}`)
+		status, body := reservedCall(t, h, root, http.MethodPatch, "/platform/users/me", `{"attributes":{"email":"`+rootEmail+`"}}`)
 		rootProtected(t, status, body)
 	})
 
@@ -105,7 +105,7 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		t.Parallel()
 		status, body := reservedCall(t, h, root, http.MethodPost, personalAccessTokens, patBody("root "+helpers.RandString(6), "user.read"))
 		require.Equal(t, http.StatusCreated, status, body)
-		status, body = reservedBearerCall(t, h, decodePAT(t, body).Token, http.MethodGet, "/users/me", "")
+		status, body = reservedBearerCall(t, h, decodePAT(t, body).Token, http.MethodGet, "/platform/users/me", "")
 		assert.Equal(t, http.StatusOK, status, body)
 	})
 }

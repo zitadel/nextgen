@@ -222,14 +222,11 @@ func TestPolicies(t *testing.T) {
 		require.NoError(t, err)
 		harness.SetProjectSecretOnApiClient(t, otherClient, other)
 
-		// Project B's secret, project A's id: a weaker policy for A must not
-		// land. To B, project A does not exist, so the write is refused the way
-		// schemas, flows, users and branding refuse it.
+		// Project B's secret, project A's path: a weaker policy for A must not
+		// land. The secret is for another project than the path names, so the
+		// write is refused before anything is looked up.
 		resp := publishPolicy(t, otherClient, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(1)})
-		require.IsType(t, &api.PublishPolicyBadRequest{}, resp, helpers.MustMarshal(t, resp))
-		denied := resp.(*api.PublishPolicyBadRequest)
-		assert.True(t, denied.IsPolInvalid(), helpers.MustMarshal(t, resp))
-		assert.Contains(t, denied.PolInvalid.Message, "project does not exist")
+		assertProjectMismatch(t, resp)
 
 		policies, err := harness.EnsurePolicyService(t).List(service.WithAuthzListUnrestricted(t.Context()), service.ListPoliciesInput{ProjectID: project.ID, Limit: 1})
 		require.NoError(t, err)
@@ -255,7 +252,7 @@ func TestPolicies(t *testing.T) {
 		assert.True(t, notFound.IsPolNotFound())
 	})
 
-	t.Run("the project's own credentials naming another project get not found", func(t *testing.T) {
+	t.Run("the project's own credentials naming another project are refused", func(t *testing.T) {
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
@@ -264,13 +261,11 @@ func TestPolicies(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				resp, err := client.GetPolicy(t.Context(), api.GetPolicyParams{ProjectID: api.ProjectID(projectID), PolicyID: rev1.ID})
 				require.NoError(t, err)
-				require.IsType(t, &api.GetPolicyNotFound{}, resp, helpers.MustMarshal(t, resp))
-				notFound := resp.(*api.GetPolicyNotFound)
-				assert.True(t, notFound.IsPolNotFound())
+				assertProjectMismatch(t, resp)
 
 				revisions, err := client.ListPolicyRevisions(t.Context(), api.ListPolicyRevisionsParams{ProjectID: api.ProjectID(projectID), PolicyID: rev1.ID})
 				require.NoError(t, err)
-				require.IsType(t, &api.ListPolicyRevisionsNotFound{}, revisions, helpers.MustMarshal(t, revisions))
+				assertProjectMismatch(t, revisions)
 			})
 		}
 	})
@@ -452,7 +447,7 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 		t.Helper()
 		body, err := json.Marshal(map[string]string{"project_id": project.ID, "purpose": "register"})
 		require.NoError(t, err)
-		resp, raw := postFlow(t, "/flows", body, origin, nil)
+		resp, raw := postFlow(t, "/projects/"+project.ID+"/flows", body, origin, nil)
 		require.Equal(t, http.StatusCreated, resp.StatusCode, string(raw))
 		var opened api.FlowResponse
 		require.NoError(t, opened.UnmarshalJSON(raw), string(raw))

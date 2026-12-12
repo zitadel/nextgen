@@ -125,7 +125,7 @@ func (f *ssoResolutionFixture) submitAction(t *testing.T, flow ssoFlow, action s
 		}
 		req.Fields = api.NewOptFlowSubmitRequestFields(raw)
 	}
-	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), req, api.SubmitFlowStepParams{FlowID: flow.id})
+	resp, err := f.client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), flow.zflow), req, api.SubmitFlowStepParams{ProjectID: f.client.ProjectID(t), FlowID: flow.id})
 	require.NoError(t, err)
 	return resp
 }

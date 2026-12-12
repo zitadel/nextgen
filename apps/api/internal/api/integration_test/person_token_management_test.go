@@ -47,7 +47,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		require.Equal(t, http.StatusOK, status, answer)
 		assert.Contains(t, answer, "set by an agent")
 
-		status, answer = bearerCall(t, token, http.MethodDelete, "/variables/"+name+"?project_id="+project.ID, "")
+		status, answer = bearerCall(t, token, http.MethodDelete, "/projects/"+project.ID+"/variables/"+name, "")
 		require.Less(t, status, 300, answer)
 	})
 

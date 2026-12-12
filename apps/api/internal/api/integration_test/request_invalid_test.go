@@ -27,7 +27,7 @@ func TestRequestInvalidNamesTheFieldABodyGotWrong(t *testing.T) {
 	refusal := func(t *testing.T, path, body string) (int, string, []string) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-			harness.APIBaseURL(t)+path+"?project_id="+project.ID, strings.NewReader(body))
+			harness.APIBaseURL(t)+"/projects/"+project.ID+path, strings.NewReader(body))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+harness.ProjectSecret(t, project))

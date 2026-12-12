@@ -177,7 +177,7 @@ func TestPlatformOperatorReadsUnclaimedEvents(t *testing.T) {
 	require.NotEmpty(t, stored.Items, "creating the project stores its first events")
 	eventID := stored.Items[0].ID
 	list := "/projects/" + customer.ID + "/events"
-	get := "/events/" + eventID + "?project_id=" + customer.ID
+	get := "/projects/" + customer.ID + "/events/" + eventID
 
 	listed := func(t *testing.T, status int, raw string) []string {
 		t.Helper()
@@ -241,7 +241,7 @@ func TestPlatformProjectReadGatesTheRoot(t *testing.T) {
 	t.Parallel()
 
 	platform := harness.EnsurePlatformProject(t)
-	path := "/projects/" + platform.ID
+	path := "/platform"
 
 	operatorID := platformUser(t)
 	grantPlatformOperator(t, operatorID)

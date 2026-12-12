@@ -83,9 +83,9 @@ func TestBranding(t *testing.T) {
 
 	t.Run("management API is bound to the token's project", func(t *testing.T) {
 		// A second, real project: its secret must not manage the first
-		// project's branding, and the answers must not reveal that the
-		// foreign project exists (identical to the nonexistent-project
-		// responses).
+		// project's branding. The secret is for another project than the path
+		// names, so each call is refused before anything is looked up, the
+		// same answer as for a project that does not exist.
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
@@ -97,24 +97,20 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.PublishBrandingBadRequest{}, createResp, "cross-project create: %s", helpers.MustMarshal(t, createResp))
-		createErr := createResp.(*api.PublishBrandingBadRequest)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(createErr.Type))
+		assertProjectMismatch(t, createResp)
 
 		getResp, err := foreign.GetBranding(t.Context(), api.GetBrandingParams{
 			ProjectID:  api.ProjectID(project.ID),
 			BrandingID: "brnd_irrelevant",
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.GetBrandingNotFound{}, getResp, "cross-project get: %s", helpers.MustMarshal(t, getResp))
-		getErr := getResp.(*api.GetBrandingNotFound)
-		assert.Equal(t, api.ErrorCode("brnd.not_found"), api.ErrorCode(getErr.Type))
+		assertProjectMismatch(t, getResp)
 
 		listResp, err := foreign.ListBranding(t.Context(), api.ListBrandingParams{
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListBrandingNotFound{}, listResp, "cross-project list: %s", helpers.MustMarshal(t, listResp))
+		assertProjectMismatch(t, listResp)
 	})
 
 	t.Run("preview secret cannot touch the management API", func(t *testing.T) {
@@ -141,14 +137,12 @@ func TestBranding(t *testing.T) {
 		require.IsType(t, &api.ListBrandingForbidden{}, listResp, "preview list: %s", helpers.MustMarshal(t, listResp))
 	})
 
-	t.Run("unknown project is a 400, not a 500", func(t *testing.T) {
+	t.Run("unknown project is refused, not a 500", func(t *testing.T) {
 		resp, err := client.PublishBranding(t.Context(), &api.Branding{
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, api.PublishBrandingParams{ProjectID: api.ProjectID("proj_does_not_exist")})
 		require.NoError(t, err)
-		require.IsType(t, &api.PublishBrandingBadRequest{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
-		errResp := resp.(*api.PublishBrandingBadRequest)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(errResp.Type))
+		assertProjectMismatch(t, resp)
 	})
 
 	t.Run("font_url without a font family is rejected", func(t *testing.T) {
