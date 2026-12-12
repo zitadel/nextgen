@@ -1296,7 +1296,7 @@ const platformResource = <D extends Checked>(
  */
 const YOUR_PROJECTS = {
   project: resource({
-    group: CommandGroups.projects,
+    group: CommandGroups.projectSettings,
     groupOrder: 1,
     singular: "project",
     idField: "id",

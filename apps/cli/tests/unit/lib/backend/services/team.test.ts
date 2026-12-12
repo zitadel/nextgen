@@ -4,7 +4,7 @@ import { it } from "@tests/fixtures";
 
 import { ConflictError, ForbiddenError, NotFoundError } from "@/lib/backend/errors";
 import { TeamService } from "@/lib/backend/services/team";
-import { answering, refusal } from "@tests/helpers/api-answers";
+import { answering, projectOf, refusal } from "@tests/helpers/api-answers";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** A team as the server lists and reads it. */
@@ -37,7 +37,7 @@ describe("TeamService.get", () => {
 
     await new TeamService(client, "proj_1").get("Support");
 
-    expect(queried.map(({ body, url }) => [body, url.searchParams.get("project_id")])).toEqual([
+    expect(queried.map(({ body, url }) => [body, projectOf(url)])).toEqual([
       [{ limit: 1, filter: [{ field: "name", operation: "equals", value: "Support" }] }, "proj_1"],
     ]);
   });

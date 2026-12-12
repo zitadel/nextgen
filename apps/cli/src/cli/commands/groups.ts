@@ -16,7 +16,6 @@ export const CommandGroups = {
   projectSettings: "Project settings",
   releases: "Releases",
   apiAndEvents: "API and events",
-  projects: "Projects",
   platformAccounts: "Platform accounts",
   cli: "CLI",
 } as const;

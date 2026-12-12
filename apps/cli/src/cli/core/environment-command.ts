@@ -4,7 +4,7 @@ import { Environment, type ServerAddresses } from "@/lib/environment";
 import { resolveCwd } from "@/lib/paths";
 import { SignIn } from "@/lib/sign-in";
 import { BaseCommand, type Facts, type MetaOptions } from "./base";
-import { CREDENTIALS, type CredentialKind, HOME_PROJECT_ID } from "./credentials";
+import { CREDENTIALS, type CredentialKind } from "./credentials";
 import { EFFECT } from "./effect";
 import { environmentFlags } from "./environment-flags";
 import { byName } from "@/lib/names";
@@ -30,15 +30,14 @@ const NOT_SIGNED_IN_FOR_PROJECT_REFUSAL = {
 } as const satisfies Refusal;
 
 /**
- * How a change is refused when you are signed in but nothing names the
- * project: the home project is acted on unasked only by a read, so a command
- * run in the wrong folder never changes the platform project.
+ * How a run is refused when you are signed in but nothing names the project:
+ * acting as you never falls back to a project nobody named, so a command run
+ * in the wrong folder neither reads nor changes the platform.
  */
 const UNNAMED_PROJECT_REFUSAL = {
   code: "E_VALIDATION",
-  message:
-    "Nothing names the project to change on {server}, and a change acts as you only on a project you name",
-  hint: "Pass --project with the project's id, such as --project proj_platform for your home project, or run in the folder of a project that holds its secret.",
+  message: "Nothing names the project on {server}, and acting as you needs a project you name",
+  hint: "Pass --project with the project's id, such as --project proj_platform for the platform, or run in the folder of a project that holds its secret.",
 } as const satisfies Refusal;
 
 /**
@@ -55,10 +54,9 @@ const UNNAMED_PROJECT_REFUSAL = {
  * person signed in with `zitadel login`: on the project `--project` names,
  * which the folder's secret never reaches unless it is the folder's own. A
  * read also acts as you on the folder's project when the folder holds no
- * secret and, where nothing names a project, on your home project, the
- * platform project your account lives in. A change acts as you only on a
- * project `--project` names. Without a sign-in it asks for the secret as
- * before.
+ * secret. Where nothing names a project, a run as you is refused: it never
+ * falls back to the platform. A change acts as you only on a project
+ * `--project` names. Without a sign-in it asks for the secret as before.
  */
 export abstract class EnvironmentCommand extends BaseCommand {
   static override baseFlags = { ...BaseCommand.baseFlags, ...environmentFlags };
@@ -291,11 +289,11 @@ export abstract class EnvironmentCommand extends BaseCommand {
    * It acts as you only for a command that takes `--project` and
    * authenticates with the project secret, and only where the folder's
    * secret does not fit: `--project` names another project than the
-   * folder's, or the folder holds no secret. The project is `--project`; for
-   * a read, else the folder's, else your home project, the platform project
-   * your account lives in. A change acts as you only on a project
+   * folder's, or the folder holds no secret. The project is `--project`, else
+   * for a read the folder's. A change acts as you only on a project
    * `--project` names: without it, a folder that names its project asks for
-   * the secret as before, and one that names none is refused. The server is
+   * the secret as before. A run where nothing names a project is refused,
+   * never sent to the platform unasked. The server is
    * the one the environment names, else the cloud; the sign-in is kept per
    * server, so it only ever reaches its own.
    *
@@ -305,7 +303,7 @@ export abstract class EnvironmentCommand extends BaseCommand {
    *
    * @param options - How to connect, as {@link connect} takes them.
    * @returns The connection, or undefined when the run uses the project secret.
-   * @throws {ZitadelError} When `--project` names a project and nobody signed in, or a change names none.
+   * @throws {ZitadelError} When `--project` names a project and nobody signed in, or nothing names one.
    */
   private async connectAsYou(options: ConnectOptions): Promise<Connection | undefined> {
     const { credential, targetsProject } = this.constructor as typeof EnvironmentCommand;
@@ -329,18 +327,18 @@ export abstract class EnvironmentCommand extends BaseCommand {
         project: projectFlag,
       });
     }
-    if (projectFlag === undefined && this.changesProject()) {
-      if (folderProject !== undefined) {
-        return undefined;
-      }
+    if (projectFlag === undefined && folderProject === undefined) {
       throw refusalError(UNNAMED_PROJECT_REFUSAL, { server: named });
+    }
+    if (projectFlag === undefined && this.changesProject()) {
+      return undefined;
     }
     this.credentialUsed = { credential: "person", hasEnvFile: environment.envFile !== undefined };
     // The run is about the server it acts on as you, the cloud included,
     // which the environment may not have named.
     this.meta.source ||= named;
     const server = await LocalRuntime.addressFor(this.cwd, named);
-    const projectId = projectFlag ?? folderProject ?? HOME_PROJECT_ID;
+    const projectId = projectFlag ?? folderProject ?? "";
     this.ui.ranAgainst(projectId, server);
 
     return {

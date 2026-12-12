@@ -152,7 +152,7 @@ describe("zitadel api as the person signed in", () => {
 
     expect(envelope).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/idps/idp_1?project_id=proj_other" },
+      data: { url: "http://localhost:8080/api/v1/projects/proj_other/idps/idp_1" },
     });
   });
 
@@ -163,22 +163,31 @@ describe("zitadel api as the person signed in", () => {
 
     expect(envelope).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/users/me" },
+      data: { url: "http://localhost:8080/api/v1/platform/users/me" },
     });
   });
 
-  it("calls your home project where no project was set up", async ({ dir }) => {
+  it("refuses a read where nothing names the project, never reading the platform unasked", async ({
+    dir,
+  }) => {
     await signedIn(dir);
+    const cwd = await makeProject(dir);
 
-    const envelope = await apiIn(await makeProject(dir), "getIdp", "idp_1", "--dry-run");
-
-    expect(envelope).toMatchObject({
+    expect(await failed(cwd, "getIdp", "idp_1", "--dry-run")).toMatchObject({
+      status: "error",
+      code: "E_VALIDATION",
+      message:
+        "Nothing names the project on http://localhost:8080, and acting as you needs a project you name",
+    });
+    expect(
+      await apiIn(cwd, "getIdp", "idp_1", "--project", "proj_platform", "--dry-run"),
+    ).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/idps/idp_1?project_id=proj_platform" },
+      data: { url: "http://localhost:8080/api/v1/platform/idps/idp_1" },
     });
   });
 
-  it("changes your home project only once --project names it", async ({ dir }) => {
+  it("changes the platform only once --project names it", async ({ dir }) => {
     await signedIn(dir);
     const cwd = await makeProject(dir);
 
@@ -186,13 +195,13 @@ describe("zitadel api as the person signed in", () => {
       status: "error",
       code: "E_VALIDATION",
       message:
-        "Nothing names the project to change on http://localhost:8080, and a change acts as you only on a project you name",
+        "Nothing names the project on http://localhost:8080, and acting as you needs a project you name",
     });
     expect(
       await apiIn(cwd, "deleteVariable", "FOO", "--project", "proj_platform", "--dry-run"),
     ).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/variables/FOO?project_id=proj_platform" },
+      data: { url: "http://localhost:8080/api/v1/platform/variables/FOO" },
     });
   });
 

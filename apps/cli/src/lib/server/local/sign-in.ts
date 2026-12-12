@@ -1,3 +1,4 @@
+import { platformPath } from "@zitadel/api/runtime/platform";
 import { apiBaseUrl, request } from "@/lib/backend/transport";
 
 import { createZitadelClient, AuthAttemptService } from "@/lib/backend";
@@ -70,7 +71,7 @@ export async function adminSessionCookie(
   // backend's own sender honours the signal and raises the same BackendError
   // the client would, so an unreachable server reads the same either way.
   const { res } = await request(
-    `${apiBaseUrl(serverUrl)}/sessions/exchange?project_id=${encodeURIComponent(PLATFORM_PROJECT_ID)}`,
+    `${apiBaseUrl(serverUrl)}${platformPath(`/projects/${PLATFORM_PROJECT_ID}/sessions/exchange`)}`,
     {
       ...localAdminRequest(serverUrl, {
         "content-type": "application/json",

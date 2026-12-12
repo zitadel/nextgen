@@ -46,10 +46,7 @@ const queryCollections = (operations: ClientOperations): ReadonlySet<string> =>
 const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
   origins: "a project's origins, served by the hand-written `zitadel origin` commands (STANDALONE)",
-  me: "the signed-in person's own projects and tokens, read by `zitadel project list`, `zitadel project use` and `zitadel personal-access-token`",
   readyz: "readiness probe, not a resource",
-  residencies:
-    "where a new project's data is kept, a choice `zitadel setup` and `zitadel env add` ask for",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
   // Deployments are acts, not files: creating one is `zitadel deploy`'s
@@ -79,7 +76,6 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
     "answers with the one project the calling secret is bound to; `zitadel project list` lists the projects you can act on, as you",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
-  getResidencies: "read by `zitadel setup` and `zitadel env add` before they create a project",
   // These two are reached by nothing in the CLI at all — not the registry, not
   // `zitadel claim`. Either the claim flow is incomplete or they are dead
   // generated surface; recorded as a question rather than implied to be owned.
@@ -479,6 +475,56 @@ const specCommands = async (): Promise<ReadonlyMap<string, string>> => {
 };
 
 /**
+ * The platform's twin of each operation that has one, by the operation it is
+ * the twin of: `queryUsers` to `queryPlatformUsers`. The client has no
+ * function of its own for a twin: a call with the platform project's id goes
+ * to the twin's path, so a `platform` command that calls `queryUsers` runs
+ * `queryPlatformUsers`.
+ */
+const platformTwins = async (): Promise<ReadonlyMap<string, string>> => {
+  const camel = (id: string): string => `${id.charAt(0).toLowerCase()}${id.slice(1)}`;
+  const twins = new Map<string, string>();
+  const files = (await readdir(join(SPEC_ENDPOINTS, "platform"), { recursive: true })).filter(
+    (file) => file.endsWith("methods.yaml"),
+  );
+  for (const file of files) {
+    const source = await readFile(join(SPEC_ENDPOINTS, "platform", file), "utf8");
+    const ids = [...source.matchAll(/^ +operationId: *(\S+) *$/gm)].map(([, id = ""]) => id);
+    const of = [...source.matchAll(/^ +x-zitadel-platform-of: *(\S+) *$/gm)].map(
+      ([, id = ""]) => id,
+    );
+    if (of.length === 0) {
+      continue;
+    }
+    expect(of.length, `${file}: every twin names the operation it is the twin of`).toBe(
+      ids.length,
+    );
+    ids.forEach((id, index) => {
+      twins.set(camel(of[index] ?? ""), camel(id));
+    });
+  }
+  return twins;
+};
+
+/**
+ * Each command with the operations it runs: a `platform` command runs the
+ * platform's twin of each operation it calls.
+ */
+const commandOperations = async (): Promise<ReadonlyMap<string, ReadonlySet<string>>> => {
+  const twins = await platformTwins();
+  return new Map(
+    [...(await verbOperations()), ...(await standaloneCommandOperations())].map(
+      ([command, called]) => [
+        command,
+        command.startsWith("platform ")
+          ? new Set([...called].map((operation) => twins.get(operation) ?? operation))
+          : new Set(called),
+      ],
+    ),
+  );
+};
+
+/**
  * The platform's own operations (`createPlatformUser`, `getPlatformBranding`,
  * `getPlatform` and the like, api/cmd/gen_platform_paths): the same operations
  * as a project's, for the platform. Its account commands act as the person
@@ -619,19 +665,12 @@ const SHARES_OPERATION: Readonly<Record<string, string>> = {
   // Reads the project to report its origin patterns; `project get` is the
   // command the reference shows for `GET /projects/{id}`.
   "origin list": "project get",
-  // Offers your projects to pick from, as `project list` lists them, and
-  // reads the one named; it keeps the choice on this machine, which no
-  // operation does.
-  "project use": "project list",
 };
 
 describe("the spec names the command behind each operation", () => {
   it("names one operation of every command with that command", async () => {
     const named = await specCommands();
-    const commands = new Map([
-      ...(await verbOperations()),
-      ...(await standaloneCommandOperations()),
-    ]);
+    const commands = await commandOperations();
     const unnamed = [...commands]
       .filter(([command]) => !(command in SHARES_OPERATION))
       .filter(
@@ -649,10 +688,7 @@ describe("the spec names the command behind each operation", () => {
 
   it("keeps every shared-operation reason pointed at something real", async () => {
     const named = await specCommands();
-    const commands = new Map([
-      ...(await verbOperations()),
-      ...(await standaloneCommandOperations()),
-    ]);
+    const commands = await commandOperations();
 
     for (const [command, shownAs] of Object.entries(SHARES_OPERATION)) {
       const called = commands.get(command);
@@ -670,10 +706,7 @@ describe("the spec names the command behind each operation", () => {
   });
 
   it("names only a command that calls the operation", async () => {
-    const commands = new Map([
-      ...(await verbOperations()),
-      ...(await standaloneCommandOperations()),
-    ]);
+    const commands = await commandOperations();
     const wrong = [...(await specCommands())]
       .filter(([operation, command]) => !commands.get(command)?.has(operation))
       .map(([operation, command]) => `${operation}: x-zitadel-cli: ${command}`);

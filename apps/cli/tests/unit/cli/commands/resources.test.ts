@@ -271,7 +271,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(9);
+    expect(checked.length).toBe(10);
   });
 });
 
@@ -1837,6 +1837,8 @@ describe("nested bodies", () => {
   });
 
   it("sets a project's hashing method through its nested fields", async ({ server, dir: cwd }) => {
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
+    await new SignInStore(signInsPath(configDir)).write(SERVER, aSignIn());
     const bodies: unknown[] = [];
     server.use(
       http.patch(`${SERVER}/api/v1/projects/prj_1`, async ({ request }) => {
@@ -1862,7 +1864,7 @@ describe("nested bodies", () => {
         "--json",
         "--non-interactive",
       ],
-      { XDG_CONFIG_HOME: join(cwd, ".config"), ZITADEL_TOKEN: "zpat_test" },
+      { XDG_CONFIG_HOME: join(cwd, ".config") },
     );
 
     expect(res.exitCode).toBe(0);
@@ -3209,9 +3211,6 @@ describe("an update that removes fields", () => {
 });
 
 describe("the platform's own accounts act as you", () => {
-  /** A personal access token, as `ZITADEL_TOKEN` carries one. */
-  const TOKEN = "zpat_test";
-
   /**
    * Runs a command with a config home of the test's own, so no sign-in kept on
    * the machine running the tests is read.
@@ -3224,7 +3223,7 @@ describe("the platform's own accounts act as you", () => {
   async function runAsYou(cwd: string, argv: string[], env: NodeJS.ProcessEnv = {}) {
     return runCliForTest(
       [...argv, "--cwd", cwd, "--server", SERVER, "--json", "--non-interactive"],
-      { XDG_CONFIG_HOME: join(cwd, ".config"), ZITADEL_TOKEN: "", ...env },
+      { XDG_CONFIG_HOME: join(cwd, ".config"), ...env },
     );
   }
 
@@ -3260,26 +3259,7 @@ describe("the platform's own accounts act as you", () => {
     return credentials;
   }
 
-  it("sends ZITADEL_TOKEN, never the project's secret", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
-    const credentials = platformUsers(server);
-
-    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
-
-    expect(res.exitCode).toBe(0);
-    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
-  });
-
-  it("needs no project to run in", async ({ server, dir: cwd }) => {
-    const credentials = platformUsers(server);
-
-    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
-
-    expect(res.exitCode).toBe(0);
-    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
-  });
-
-  it("sends the sign-in when no ZITADEL_TOKEN is set", async ({ server, dir: cwd }) => {
+  it("sends the sign-in, never the project's secret", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     await signInAt(cwd, "person_signed_in");
     const credentials = platformUsers(server);
@@ -3290,37 +3270,35 @@ describe("the platform's own accounts act as you", () => {
     expect(credentials).toEqual(["Bearer person_signed_in"]);
   });
 
-  it("sends ZITADEL_TOKEN ahead of the sign-in", async ({ server, dir: cwd }) => {
+  it("needs no project to run in", async ({ server, dir: cwd }) => {
     await signInAt(cwd, "person_signed_in");
     const credentials = platformUsers(server);
 
-    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: TOKEN });
+    const res = await runAsYou(cwd, ["platform", "user", "list"]);
 
     expect(res.exitCode).toBe(0);
-    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
   });
 
-  it("refuses a run with neither, naming both ways to act as you", async ({ server, dir: cwd }) => {
+  it("refuses a run without a sign-in, naming how to sign in", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     const credentials = platformUsers(server);
 
-    const res = await runAsYou(cwd, ["platform", "user", "list"], { ZITADEL_TOKEN: "  " });
+    const res = await runAsYou(cwd, ["platform", "user", "list"]);
 
     expect(res.exitCode).toBe(3);
     expect(credentials).toEqual([]);
     expect(parseJson(res.stdout)).toMatchObject({
       code: "E_CREDENTIAL_MISSING",
       message: "You are not signed in to https://preview.zitadel.com",
-      hint: expect.stringMatching(/login.*ZITADEL_TOKEN/),
+      hint: expect.stringMatching(/login/),
     });
   });
 
   it.for(["--env", "--env-file"])(
     "refuses %s, which names a project's environment",
     async (flag, { dir: cwd }) => {
-      const res = await runAsYou(cwd, ["platform", "user", "list", flag, "prod"], {
-        ZITADEL_TOKEN: TOKEN,
-      });
+      const res = await runAsYou(cwd, ["platform", "user", "list", flag, "prod"]);
 
       expect(res.exitCode).toBe(3);
       expect((parseJson(res.stdout) as { message: string }).message).toContain("Nonexistent flag");
@@ -3349,6 +3327,7 @@ describe("the platform's own accounts act as you", () => {
   });
 
   it("deletes on the platform's path as you", async ({ server, dir: cwd }) => {
+    await signInAt(cwd, "person_signed_in");
     const credentials: (string | null)[] = [];
     server.use(
       http.delete(`${SERVER}/api/v1/platform/users/user_1`, ({ request }) => {
@@ -3357,11 +3336,9 @@ describe("the platform's own accounts act as you", () => {
       }),
     );
 
-    const res = await runAsYou(cwd, ["platform", "user", "delete", "user_1", "--force"], {
-      ZITADEL_TOKEN: TOKEN,
-    });
+    const res = await runAsYou(cwd, ["platform", "user", "delete", "user_1", "--force"]);
 
     expect(res.exitCode).toBe(0);
-    expect(credentials).toEqual([`Bearer ${TOKEN}`]);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
   });
 });

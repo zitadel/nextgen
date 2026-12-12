@@ -261,7 +261,7 @@ export async function aTeamWithOneMember(
   ]);
   const userId = Created.parse(user).id;
   const teamId = Created.parse(team).id;
-  await callPlatform(`/teams/${teamId}/memberships`, secret, { user_id: userId });
+  await callPlatform(`/projects/${id}/teams/${teamId}/memberships`, secret, { user_id: userId });
   if (options.owning) {
     ownProject(teamId);
   }
