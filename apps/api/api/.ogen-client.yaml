@@ -52,7 +52,13 @@ generator:
   # Operation filtering configuration options.
   filters:
     # Regular expression to filter paths. If empty, all paths are accepted. Default is empty string.
-    path_regex: ".*"
+    # The client is generated from the project family alone: the platform's
+    # operations that api/cmd/gen_platform_paths generates from a project's
+    # (x-zitadel-platform-of) are the project's, called with
+    # PlatformProjectID, which PlatformClient puts on /platform. The /platform
+    # paths written by hand are the platform's own and stay.
+    # TestTheGoClientIsTheProjectFamily (internal/api) holds this to the spec.
+    path_regex: "^(?:/projects|/livez$|/readyz$|/platform/(?:search$|invitations/(?:lookup|accept|reject)$|users/me/(?:projects$|personal_access_tokens)))"
     # HTTP methods to keep. If empty, all methods are accepted. Default is empty list.
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"]
 

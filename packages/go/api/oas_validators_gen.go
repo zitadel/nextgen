@@ -4994,22 +4994,6 @@ func (s *BrandingTypography) Validate() error {
 	return nil
 }
 
-func (s *BuildPlatformReleaseCreated) Validate() error {
-	alias := (*Release)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *BuildPlatformReleaseOK) Validate() error {
-	alias := (*Release)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
 func (s *BuildReleaseBadRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -7482,38 +7466,6 @@ func (s *CreatePersonalAccessTokenResponseHeaders) Validate() error {
 	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s *CreatePlatformDeploymentCreated) Validate() error {
-	alias := (*Deployment)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *CreatePlatformDeploymentOK) Validate() error {
-	alias := (*Deployment)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *CreatePlatformReleaseCreated) Validate() error {
-	alias := (*Release)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *CreatePlatformReleaseOK) Validate() error {
-	alias := (*Release)(s)
-	if err := alias.Validate(); err != nil {
-		return err
 	}
 	return nil
 }
@@ -15026,107 +14978,6 @@ func (s *ListPersonalAccessTokensResponseHeaders) Validate() error {
 	return nil
 }
 
-func (s ListPlatformEventsCategoryItem) Validate() error {
-	switch s {
-	case "request":
-		return nil
-	case "auth":
-		return nil
-	case "session":
-		return nil
-	case "admin":
-		return nil
-	case "entity":
-		return nil
-	case "signal":
-		return nil
-	case "policy":
-		return nil
-	case "authz":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s ListPlatformEventsOrder) Validate() error {
-	switch s {
-	case "asc":
-		return nil
-	case "desc":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s ListPlatformEventsStatusClassItem) Validate() error {
-	switch s {
-	case "1xx":
-		return nil
-	case "2xx":
-		return nil
-	case "3xx":
-		return nil
-	case "4xx":
-		return nil
-	case "5xx":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s ListPlatformFlowDefinitionsPurpose) Validate() error {
-	switch s {
-	case "login":
-		return nil
-	case "register":
-		return nil
-	case "recovery":
-		return nil
-	case "profiling":
-		return nil
-	case "reauth":
-		return nil
-	case "link_account":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s ListPlatformFlowDefinitionsRevisions) Validate() error {
-	switch s {
-	case "all":
-		return nil
-	case "latest":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s ListPlatformSchemasKind) Validate() error {
-	switch s {
-	case "user-schema":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
-func (s ListPlatformSchemasRevisions) Validate() error {
-	switch s {
-	case "all":
-		return nil
-	case "latest":
-		return nil
-	default:
-		return errors.Errorf("invalid value: %v", s)
-	}
-}
-
 func (s *ListPoliciesResponse) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -18654,52 +18505,6 @@ func (s *PublishIdpOK) Validate() error {
 	return nil
 }
 
-func (s *PublishPlatformApplicationCreated) Validate() error {
-	alias := (*CreateApplicationResponse)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *PublishPlatformApplicationOK) Validate() error {
-	alias := (*CreateApplicationResponse)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *PublishPlatformIdpCreated) Validate() error {
-	alias := (*IdpResponse)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *PublishPlatformIdpOK) Validate() error {
-	alias := (*IdpResponse)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s PublishPlatformSchemaReq) Validate() error {
-	switch s.Type {
-	case UserSchemaPublishPlatformSchemaReq:
-		if err := s.UserSchema.Validate(); err != nil {
-			return err
-		}
-		return nil
-	case SchemaURLPublishPlatformSchemaReq:
-		return nil // no validation needed
-	default:
-		return errors.Errorf("invalid type %q", s.Type)
-	}
-}
-
 func (s PublishPolicyRequest) Validate() error {
 	switch s.Type {
 	case AuthenticationPolicyInputPublishPolicyRequest:
@@ -22075,22 +21880,6 @@ func (s *RollbackDeploymentRequest) Validate() error {
 	return nil
 }
 
-func (s *RollbackPlatformDeploymentCreated) Validate() error {
-	alias := (*Deployment)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s *RollbackPlatformDeploymentOK) Validate() error {
-	alias := (*Deployment)(s)
-	if err := alias.Validate(); err != nil {
-		return err
-	}
-	return nil
-}
-
 func (s *RotateClientSecretRequest) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -23550,43 +23339,6 @@ func (s SubmitFlowStepBadRequest) Validate() error {
 }
 
 func (s *SubmitFlowStepBadRequestHeaders) Validate() error {
-	if s == nil {
-		return validate.ErrNilPointer
-	}
-
-	var failures []validate.FieldError
-	if err := func() error {
-		if err := s.Response.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		failures = append(failures, validate.FieldError{
-			Name:  "Response",
-			Error: err,
-		})
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-	return nil
-}
-
-func (s SubmitPlatformFlowStepBadRequest) Validate() error {
-	switch s.Type {
-	case FlowResponseSubmitPlatformFlowStepBadRequest:
-		if err := s.FlowResponse.Validate(); err != nil {
-			return err
-		}
-		return nil
-	case ErrorDetailsSubmitPlatformFlowStepBadRequest:
-		return nil // no validation needed
-	default:
-		return errors.Errorf("invalid type %q", s.Type)
-	}
-}
-
-func (s *SubmitPlatformFlowStepBadRequestHeaders) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
 	}

@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
 	"github.com/zitadel/nextgen/api/client"
 	openapibundled "github.com/zitadel/nextgen/api/openapi/bundled"
@@ -283,4 +287,42 @@ func TestToolRequestsAreServedAsTheNetworksAre(t *testing.T) {
 		"/api/v1/projects/proj_platform/users/query proj_platform",
 		"/api/v1/projects/proj_acme/users/query proj_acme",
 	}, served)
+}
+
+// TestTheGoClientIsTheProjectFamily: the public Go client
+// (api/.ogen-client.yaml) is generated from every path but the platform's
+// generated twins, which it calls as their project operation with the
+// platform project (go.zitadel.com/zitadel/v5/api PlatformClient). A
+// hand-written /platform path its filter missed would leave the client
+// without that operation.
+func TestTheGoClientIsTheProjectFamily(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "api", ".ogen-client.yaml"))
+	require.NoError(t, err)
+	var cfg struct {
+		Generator struct {
+			Filters struct {
+				PathRegex string `yaml:"path_regex"`
+			} `yaml:"filters"`
+		} `yaml:"generator"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &cfg))
+	filter := regexp.MustCompile(cfg.Generator.Filters.PathRegex)
+
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	require.NoError(t, json.NewDecoder(openapibundled.Reader()).Decode(&doc))
+	for path, item := range doc.Paths {
+		twin := false
+		for _, raw := range item {
+			var op struct {
+				PlatformOf string `json:"x-zitadel-platform-of"`
+			}
+			if json.Unmarshal(raw, &op) == nil && op.PlatformOf != "" {
+				twin = true
+			}
+		}
+		assert.Equal(t, !twin, filter.MatchString(path), path)
+	}
 }
