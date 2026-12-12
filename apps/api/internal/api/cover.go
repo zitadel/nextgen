@@ -114,12 +114,10 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 		return nil
 	}
 	if reserved := domain.ReservedPlatformProjectID(h.platformProjectID); reserved != "" && targetProjectID == reserved {
-		// Where none is named, the platform project's admins, whom the gate
-		// let through, stand in for the operator under the cover check.
-		if h.operatorNamed() {
-			return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
-				"another user of the platform project is a customer account: only an operator sets their credentials, changes their identifiers or deletes them")
-		}
+		// The platform project has no admins of its own (ADR 099 §3), so
+		// nobody stands in for a platform admin here.
+		return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
+			"another user of the platform project is a customer account: only a platform admin sets their credentials, changes their identifiers or deletes them"+platformAdminsHint)
 	}
 	target := resolver.Request{
 		PrincipalType:     domain.AuthzPrincipalTypeUser,
@@ -152,17 +150,18 @@ func (h *Handler) requireUserCover(ctx context.Context, res resourceAccess, targ
 const coverMessage = "the target holds a role the caller does not: the caller must hold, on every project, at least each role the target holds there"
 
 // coverRefusedBeyondLimit refuses a target the check does not decide: one
-// who holds roles on more than coverLimit projects. An operator covers every
-// target without the walk, so only an operator acts on such a target; where
-// the deployment names none, the refusal says how to name one, the only way
-// such a target can be changed there.
+// who holds roles on more than coverLimit projects. A platform admin covers
+// every target without the walk, so only one acts on such a target, and the
+// refusal says how a deployment names one.
 func (h *Handler) coverRefusedBeyondLimit(res resourceAccess) error {
-	message := "the target holds roles on more than " + strconv.Itoa(coverLimit) + " projects: only a platform operator makes this change"
-	if !h.operatorNamed() {
-		message += ", and this deployment names none: list one in platform.operators"
-	}
-	return coverRefused(res, domain.AuthzRefusalOperatorsOnly, message)
+	return coverRefused(res, domain.AuthzRefusalOperatorsOnly,
+		"the target holds roles on more than "+strconv.Itoa(coverLimit)+" projects: only a platform admin makes this change"+platformAdminsHint)
 }
+
+// platformAdminsHint ends a refusal only a platform admin passes: it says
+// where a deployment names them, since none stands in where it names none
+// (ADR 099 §3).
+const platformAdminsHint = ": a deployment names its platform admins in platform.root_user_id and platform.operators"
 
 // requireCoversUser walks the target's projects coverChunk at a time and
 // refuses at the first one the caller does not cover. A project the target
@@ -372,9 +371,7 @@ func (h *Handler) requireLifecycleOwner(ctx context.Context, teamProjectID strin
 }
 
 // requireOperator refuses every caller who is not a platform operator, with
-// message. It is for the writes that take no stand-in (ADR 094 §7): where the
-// deployment names no operator its admins are refused too, and the refusal
-// says how to name one.
+// message, which goes on to say where a deployment names its platform admins.
 func (h *Handler) requireOperator(ctx context.Context, res resourceAccess, message string) error {
 	scope, ok := GetScopeContext(ctx)
 	if !ok || scope.PrincipalType == "" || scope.PrincipalID == "" {
@@ -385,10 +382,7 @@ func (h *Handler) requireOperator(ctx context.Context, res resourceAccess, messa
 		return err
 	}
 	if !operator {
-		if !h.operatorNamed() {
-			message += ", and this deployment names none: list one in platform.operators"
-		}
-		return coverRefused(res, domain.AuthzRefusalOperatorsOnly, message)
+		return coverRefused(res, domain.AuthzRefusalOperatorsOnly, message+platformAdminsHint)
 	}
 	markPlatformOperator(ctx, scope)
 	return nil
@@ -452,9 +446,9 @@ func ownsActiveLifecycle(ctx context.Context, stmts service.AllStatements, proje
 // requireTeamHeld is requireTeamCover with the team's holdings read. An
 // operator covers every team. A team of the platform project that holds a
 // project is managed by its admins and platform admins only (ADR 099 §2):
-// managing it there is no right of the platform project's own admins, whose
-// stand-in role ADR 099 §3 removes, since removing a member ends the team
-// roles they hold and so locks them out of the team's projects. An active
+// the platform project has no admins of its own (ADR 099 §3), and removing a
+// member ends the team roles they hold and so locks them out of the team's
+// projects. An active
 // member of the team already holds what membership confers, so needs no
 // walk; anyone else must hold each role the team's grants confer.
 func (h *Handler) requireTeamHeld(ctx context.Context, res resourceAccess, teamProjectID, teamID string, held heldRoles, owned []string) error {
@@ -510,16 +504,6 @@ func teamAdmin(ctx context.Context, stmts service.AllStatements, scope ScopeCont
 	return slices.ContainsFunc(assignments, func(a *domain.AuthzAssignment) bool {
 		return a.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
 	}), nil
-}
-
-// operatorNamed reports whether the deployment's configuration names a
-// platform operator (WithPlatformOperatorsNamed). Where it names none, the
-// platform project's admins are the deployment's highest authority, and they
-// stand in where ADR 094 asks for an operator, under the cover check. The
-// stand-in widens access, so a handler the configuration never told counts
-// one as named: only a configuration that names none grants it.
-func (h *Handler) operatorNamed() bool {
-	return h.platformOperatorsNamed == nil || h.platformOperatorsNamed.Load()
 }
 
 // teamMember reports whether the caller is an active member of the team,
