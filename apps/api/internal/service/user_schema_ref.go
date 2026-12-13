@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -76,6 +77,37 @@ func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases dom
 		return nil, domain.ErrJSONSchemaNotFound()
 	}
 	return result.Items[0], nil
+}
+
+// pinnedUserSchemaDocument reads the user schema the release pins for the
+// objectType of schemaURL, parsed the way the sign-in flow reads it. It is nil
+// when the release pins no revision of that objectType.
+//
+// @param ctx the request context.
+// @param stmts reads the schema revisions.
+// @param projectID the project the user lives in.
+// @param schemaURL the schema the user record names.
+// @param pins the schema pins of the release that serves the request.
+// @returns the pinned schema document, or nil when the release pins none.
+// @throws domain.ErrJSONSchemaNotFound when the schema or its objectType is unknown, or an internal error when a pinned revision cannot be read.
+func pinnedUserSchemaDocument(ctx context.Context, stmts userSchemaReader, projectID, schemaURL string, pins domain.ReleasePins) (*jsonschema.Schema, error) {
+	objectType, err := userSchemaObjectType(ctx, stmts, projectID, schemaURL)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to get the user schema")
+	}
+	pin, ok := pins[objectType]
+	if !ok {
+		return nil, nil
+	}
+	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+	}
+	document, err := schema.Document()
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
+	}
+	return document, nil
 }
 
 // userSchemaObjectType returns the objectType the schema id (`$id` URL or
@@ -153,4 +185,34 @@ func isUserSchemaID(ref string) bool {
 	}
 	u, err := url.Parse(ref)
 	return err == nil && u.IsAbs()
+}
+
+// pinnedSignInMethods reads whether the user's schema, as the release that
+// serves the request pins it, turns password and passkey sign-in on. A request
+// with no release, or a release that pins no revision of the schema, turns
+// nothing off.
+//
+// @param ctx the request context, which carries the release that serves it.
+// @param stmts reads the schema revisions.
+// @param projectID the project the user lives in.
+// @param schemaURL the schema the user record names.
+// @returns whether password and passkey sign-in are enabled.
+// @throws domain.ErrJSONSchemaNotFound when the schema is unknown, or an internal error when the pinned revision cannot be read.
+func pinnedSignInMethods(ctx context.Context, stmts userSchemaReader, projectID, schemaURL string) (password, passkey bool, err error) {
+	resolution := RuntimeResolutionFromContext(ctx)
+	if resolution == nil || resolution.Release == nil {
+		return true, true, nil
+	}
+	document, err := pinnedUserSchemaDocument(ctx, stmts, projectID, schemaURL, resolution.Release.Pins(domain.ReleasePointerKindSchema))
+	if err != nil {
+		return false, false, err
+	}
+	if document == nil {
+		return true, true, nil
+	}
+	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
+	if err != nil {
+		return false, false, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
+	}
+	return authMethods.IsEnabled("password"), authMethods.IsEnabled("passkey"), nil
 }

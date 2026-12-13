@@ -500,6 +500,10 @@ describe("Operation.all", () => {
       "createUserPasskeyRegistration",
       "completeUserPasskeyRegistration",
       "listMyPasskeys",
+      "createMyPasskeyRegistration",
+      "completeMyPasskeyRegistration",
+      "deleteMyPasskey",
+      "updateMyPasskey",
     ]);
   });
 

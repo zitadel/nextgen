@@ -1,0 +1,16 @@
+title: IdpIdentityLinkDeletedPayload
+type: object
+description: |
+  Payload for `idp.identity_link.deleted`, sent when a person unlinks a
+  provider account from their user. The link ID is the event's `entity_id`.
+  The provider's subject and claims are never included.
+required:
+  - connection_id
+  - user_id
+properties:
+  connection_id:
+    type: string
+    description: The IdP connection the account signed in through.
+  user_id:
+    type: string
+    description: The user the provider account was linked to.

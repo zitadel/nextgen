@@ -16,6 +16,7 @@ import (
 
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/api/integration_test/test_data"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -564,4 +565,220 @@ func replaceSecretGrant(t *testing.T, project *domain.Project, scope domain.Auth
 	}
 	viewer.ApplyScope(scope)
 	require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), viewer))
+}
+
+func TestUnlinkMyIdentity(t *testing.T) {
+	t.Parallel()
+
+	f := newIdpFixture(t)
+	google := f.create(t, helpers.OIDCConnection("google"))
+	github := helpers.OIDCConnection("github")
+	github.DisplayName = "GitHub"
+	githubConnection := f.create(t, github)
+
+	userService := harness.EnsureUserService(t)
+	newUser := func(t *testing.T, email string) *domain.User {
+		t.Helper()
+		user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  f.project.ID,
+			SchemaURL:  test_data.UserSchemaURL,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, email),
+		})
+		require.NoError(t, err)
+		return user
+	}
+	link := func(t *testing.T, connectionID string, user *domain.User, subject string) *domain.IDPIdentityLink {
+		t.Helper()
+		created := &domain.IDPIdentityLink{ProjectID: f.project.ID, ConnectionID: connectionID, Subject: subject, UserID: user.ID}
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), created))
+		return created
+	}
+	signedIn := func(t *testing.T, user *domain.User) *helpers.ApiClient {
+		t.Helper()
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, f.project.ID, user.ID)))
+		return client
+	}
+	unlink := func(t *testing.T, client *helpers.ApiClient, id string) api.DeleteMyIdentityLinkRes {
+		t.Helper()
+		resp, err := client.DeleteMyIdentityLink(t.Context(), api.DeleteMyIdentityLinkParams{LinkID: id})
+		require.NoError(t, err)
+		return resp
+	}
+	remaining := func(t *testing.T, client *helpers.ApiClient) []string {
+		t.Helper()
+		resp, err := client.ListMyIdentityLinks(t.Context(), api.ListMyIdentityLinksParams{})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListUserIdentityLinksResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
+		var ids []string
+		for _, item := range resp.(*api.ListUserIdentityLinksResponseHeaders).Response.IdentityLinks {
+			ids = append(ids, item.ID)
+		}
+		return ids
+	}
+	refusal := func(t *testing.T, resp api.DeleteMyIdentityLinkRes) (int, string) {
+		t.Helper()
+		switch refused := resp.(type) {
+		case *api.DeleteMyIdentityLinkConflict:
+			return http.StatusConflict, string(refused.Type)
+		case *api.DeleteMyIdentityLinkNotFound:
+			return http.StatusNotFound, string(refused.Type)
+		}
+		require.Fail(t, "not a refusal", helpers.MustMarshal(t, resp))
+		return 0, ""
+	}
+
+	t.Run("a user with a password can drop their only link", func(t *testing.T) {
+		user := newUser(t, "unlink.password@example.com")
+		require.NoError(t, userService.SetPassword(releaseContext(t), service.SetPasswordInput{
+			ProjectID: f.project.ID, UserID: user.ID, Password: "a-fine-long-password",
+		}))
+		only := link(t, google.ID, user, "subject-password")
+		client := signedIn(t, user)
+
+		assert.IsType(t, &api.DeleteMyIdentityLinkNoContent{}, unlink(t, client, only.ID))
+		assert.Empty(t, remaining(t, client))
+	})
+
+	t.Run("the last way to sign in stays", func(t *testing.T) {
+		user := newUser(t, "unlink.last@example.com")
+		first := link(t, google.ID, user, "subject-last-1")
+		second := link(t, githubConnection.ID, user, "subject-last-2")
+		client := signedIn(t, user)
+
+		assert.IsType(t, &api.DeleteMyIdentityLinkNoContent{}, unlink(t, client, first.ID))
+		assert.Equal(t, []string{second.ID}, remaining(t, client))
+
+		status, code := refusal(t, unlink(t, client, second.ID))
+		assert.Equal(t, http.StatusConflict, status)
+		assert.Equal(t, domain.ErrUserLastSignInMethod().Code, code)
+		assert.Equal(t, []string{second.ID}, remaining(t, client), "the refused unlink removed nothing")
+	})
+
+	t.Run("a session that signed in long ago cannot unlink", func(t *testing.T) {
+		user := newUser(t, "unlink.stale@example.com")
+		mine := link(t, google.ID, user, "subject-stale-1")
+		link(t, githubConnection.ID, user, "subject-stale-2")
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, exchangeAttempt(t, &domain.AuthAttempt{
+			ProjectID: f.project.ID,
+			Checks: []domain.AuthCheck{
+				&domain.AuthFactorUser{UserID: user.ID},
+				domain.SetAuthFactorPassword(time.Now().Add(-domain.PersonalAccessTokenSignInWindow - time.Minute)),
+			},
+		})))
+
+		refused := unlink(t, client, mine.ID)
+
+		require.IsType(t, &api.DeleteMyIdentityLinkForbidden{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), api.ErrorCode(refused.(*api.DeleteMyIdentityLinkForbidden).Type))
+		assert.Len(t, remaining(t, client), 2)
+	})
+
+	t.Run("a link the user does not have answers not found", func(t *testing.T) {
+		user := newUser(t, "unlink.own@example.com")
+		other := newUser(t, "unlink.other@example.com")
+		mine := link(t, google.ID, user, "subject-own")
+		theirs := link(t, githubConnection.ID, other, "subject-other")
+		client := signedIn(t, user)
+
+		status, code := refusal(t, unlink(t, client, "idplink_missing"))
+		assert.Equal(t, http.StatusNotFound, status)
+		assert.Equal(t, domain.ErrUserIdentityLinkNotFound().Code, code)
+
+		status, _ = refusal(t, unlink(t, client, theirs.ID))
+		assert.Equal(t, http.StatusNotFound, status, "another user's link is not reachable")
+		assert.Equal(t, []string{mine.ID}, remaining(t, client))
+	})
+
+	t.Run("a request without a session or the CSRF header is refused", func(t *testing.T) {
+		user := newUser(t, "unlink.refused@example.com")
+		mine := link(t, google.ID, user, "subject-refused-1")
+		client := signedIn(t, user)
+
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, harness.APIBaseURL(t)+"/users/me/identity_links/"+mine.ID, nil)
+		require.NoError(t, err)
+		resp, err := harness.EnsureHttpClient(t).Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+
+		noCSRF, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		noCSRF.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, f.project.ID, user.ID)))
+		noCSRF.SetOmitCSRF(true)
+		refused := unlink(t, noCSRF, mine.ID)
+		require.IsType(t, &api.DeleteMyIdentityLinkForbidden{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(refused.(*api.DeleteMyIdentityLinkForbidden).Type))
+		assert.Equal(t, []string{mine.ID}, remaining(t, client), "the link stays")
+	})
+
+	t.Run("the deployed schema decides whether a password is a way in", func(t *testing.T) {
+		deployed := newIdpFixture(t)
+		connection := deployed.create(t, helpers.OIDCConnection("google"))
+		createdUnder := deployPasswordless(t, deployed.project)
+
+		user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  deployed.project.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "unlink.deployed@example.com"),
+		})
+		require.NoError(t, err)
+		require.NoError(t, userService.SetPassword(releaseContext(t), service.SetPasswordInput{
+			ProjectID: deployed.project.ID, UserID: user.ID, Password: "a-fine-long-password",
+		}))
+		only := &domain.IDPIdentityLink{ProjectID: deployed.project.ID, ConnectionID: connection.ID, Subject: "subject-deployed", UserID: user.ID}
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), only))
+
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, deployed.project.ID, user.ID)))
+
+		status, code := refusal(t, unlink(t, client, only.ID))
+		assert.Equal(t, http.StatusConflict, status)
+		assert.Equal(t, domain.ErrUserLastSignInMethod().Code, code)
+	})
+
+	t.Run("unlinking records the event", func(t *testing.T) {
+		// A claimed project: its events are listed.
+		team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
+			ProjectID: f.project.ID,
+			Name:      helpers.TeamName(),
+		})
+		require.NoError(t, err)
+		harness.SeedOwningTeam(t, f.project.ID, team.ID)
+		user := newUser(t, "unlink.event@example.com")
+		gone := link(t, google.ID, user, "subject-event-1")
+		link(t, githubConnection.ID, user, "subject-event-2")
+		client := signedIn(t, user)
+
+		require.IsType(t, &api.DeleteMyIdentityLinkNoContent{}, unlink(t, client, gone.ID))
+
+		params := api.ListEventsParams{
+			ProjectID: f.projectID(),
+			EventType: []string{"idp.identity_link.deleted"},
+			UserID:    api.NewOptString(user.ID),
+			Limit:     api.NewOptLimit(5),
+		}
+		var raw []string
+		for pages := 0; pages < 10; pages++ {
+			events, err := f.client.ListEvents(t.Context(), params)
+			require.NoError(t, err)
+			page, ok := events.(*api.ListEventsResponse)
+			require.True(t, ok, helpers.MustMarshal(t, events))
+			for _, event := range page.Events {
+				encoded, err := event.MarshalJSON()
+				require.NoError(t, err)
+				raw = append(raw, string(encoded))
+			}
+			token, more := page.NextPageToken.Get()
+			if !more {
+				break
+			}
+			params.PageToken = api.NewOptPageToken(token)
+		}
+		assert.Contains(t, strings.Join(raw, "\n"), "idp.identity_link.deleted")
+	})
 }

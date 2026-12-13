@@ -1107,6 +1107,9 @@
             "$ref": "#/components/responses/getUserPasswordState-not-found",
             "description": "No user was found for the provided user ID."
           },
+          "409": {
+            "$ref": "#/components/responses/getUserPasswordState-conflict"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -1478,6 +1481,70 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deleteMyUser",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Delete my account",
+        "description": "Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`)\ndoes: their sessions end, their credentials, memberships and grants go,\nand it cannot be undone. The response clears the session cookie.\n\nThe session must have signed in within the last 15 minutes, and since the\nuser's current password was set. Otherwise the request answers\n`403 user.sign_in_required`: sign in again and retry.\n\nThe only owner of a project cannot delete themselves: the request answers\n`409 proj.last_owner` and changes nothing. Make someone else an owner\nfirst.\n\nWith `project_id`, the user is deleted only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The user was deleted and the cookie cleared.",
+            "headers": {
+              "Set-Cookie": {
+                "$ref": "#/components/headers/set-cookie-session-token"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyUser-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyUser-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyUser-conflict",
+            "description": "The user is the only owner of a project."
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/users/me/consents": {
@@ -1790,6 +1857,72 @@
         }
       }
     },
+    "/users/me/identity_links/{link_id}": {
+      "delete": {
+        "operationId": "deleteMyIdentityLink",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Unlink a provider account from me",
+        "description": "Removes one provider account from the signed-in user, so signing in\nthrough it no longer reaches them. The `id` is the one\n`listMyIdentityLinks` (`GET /users/me/identity_links`) returns.\n\nThe session must have signed in within the last 15 minutes, and since the\nuser's current password was set. Otherwise the request answers\n`403 user.sign_in_required`: sign in again and retry.\n\nThe last way to sign in cannot be removed: when the account is the only\none the user has, with no password the project lets them use, no passkey\nand no other linked account, the request answers `409`\n`user.last_sign_in_method` and changes nothing. A magic link or an email\ncode does not count as a way in here, so a user who relies on one keeps\na link, a password or a passkey as well. Which methods are on comes from\nthe user schema the project's primary deployment pins, read just before\nthe removal, not under its lock. A link that does not\nexist, or belongs to another user, answers `404`\n`user.identity_link_not_found`.\n\nRemoving it ends the user's personal access tokens, as setting a password\ndoes, and emits `idp.identity_link.deleted`. Their other sessions stay\nopen.\n\nWith `project_id`, the link is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/identity-link-id"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The account was unlinked."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyIdentityLink-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users/me/passkeys": {
       "get": {
         "operationId": "listMyPasskeys",
@@ -1879,12 +2012,318 @@
         }
       }
     },
+    "/users/me/passkeys/registrations": {
+      "post": {
+        "operationId": "createMyPasskeyRegistration",
+        "x-zitadel-self": true,
+        "summary": "Begin registering a passkey for me",
+        "description": "Starts a WebAuthn registration for the signed-in user and returns the\noptions for `navigator.credentials.create()`. Complete it with\n`completeMyPasskeyRegistration`\n(`POST /users/me/passkeys/registrations/{registration_id}`) within five\nminutes. Passkeys the user already has are excluded.\n\nA passkey is a new way into the account, so the session must have signed\nin within the last 15 minutes, and since the user's current password was\nset. Otherwise the request answers `403 user.sign_in_required`: sign in\nagain and retry. `details.details.reason` says which rule failed.\n\nThe relying party is the host of the request's `Origin` header, which\nbrowsers send automatically and the project must admit. With `project_id`,\nthe registration starts only when the session belongs to that project. The\nrequest carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`\nreturns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "description": "Standard browser `Origin` header. Its host becomes the passkey's\nrelying party. Browsers send it automatically; a request without it is\nrefused.\n",
+            "schema": {
+              "type": "string",
+              "format": "uri",
+              "example": "https://www.acme.com"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The started registration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/begin-user-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-bad-request",
+            "description": "The request was not valid, or carried no `Origin`.\n"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, the CSRF token is missing,\nor the project does not admit the `Origin`.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/me/passkeys/registrations/{registration_id}": {
+      "post": {
+        "operationId": "completeMyPasskeyRegistration",
+        "x-zitadel-self": true,
+        "summary": "Finish registering a passkey for me",
+        "description": "Verifies the browser's answer from `navigator.credentials.create()` and\nstores the new passkey for the signed-in user. `registration_id` is the one\n`createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`)\nreturned. Emits `auth.factor.passkey.enrolled`.\n\nThe session must still have signed in within the last 15 minutes, or the\nrequest answers `403 user.sign_in_required`: sign in again and start over.\n\nA rejected attestation leaves the registration open for a retry. An expired\none answers `att.stale_challenge`: begin a new one. An unknown or used\nregistration ID answers `att.not_found`.\n\nWith `project_id`, the passkey is stored only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/my-passkey-registration-id"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/finish-user-passkey-registration-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The registered passkey.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/finish-user-passkey-registration-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-bad-request",
+            "description": "The request or the attestation was not valid.\n"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-not-found",
+            "description": "The user has no open registration with this ID.\n"
+          },
+          "409": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests",
+            "description": "The server is hashing or checking as many passwords as it allows right\nnow and could not take on another within its wait. Nothing was changed;\nretry after the number of seconds in the `Retry-After` header.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/me/passkeys/{passkey_id}": {
+      "delete": {
+        "operationId": "deleteMyPasskey",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "summary": "Remove one of my passkeys",
+        "description": "Removes one passkey from the signed-in user, so it no longer signs them in.\nThe `id` is the one `listMyPasskeys` (`GET /users/me/passkeys`) returns.\n\nThe session must have signed in within the last 15 minutes, and since the\nuser's current password was set. Otherwise the request answers\n`403 user.sign_in_required`: sign in again and retry.\n\nThe last way to sign in cannot be removed: when the passkey is the only one\nthe user has, with no password the project lets them use and no linked\naccount, the request answers `409` `user.last_sign_in_method` and changes\nnothing. A magic link or an email code does not count as a way in here. A\npasskey that does not exist, or belongs to another user, answers `404`\n`user.passkey_not_found`.\n\nRemoving it ends the user's personal access tokens, as setting a password\ndoes, and emits `auth.factor.passkey.removed`. Their sessions stay open.\nThe browser or password manager still holds its copy of the passkey.\n\nWith `project_id`, the passkey is removed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-id"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The passkey was removed."
+          },
+          "400": {
+            "$ref": "#/components/responses/deleteMyPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/deleteMyPasskey-forbidden",
+            "description": "`user.sign_in_required`: sign in again. Otherwise the session belongs\nto a different project than `project_id`, or the CSRF token is missing.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/deleteMyPasskey-not-found",
+            "description": "The user has no passkey with this ID.\n"
+          },
+          "409": {
+            "$ref": "#/components/responses/deleteMyPasskey-conflict",
+            "description": "The passkey is the only way the user can sign in.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateMyPasskey",
+        "x-zitadel-self": true,
+        "summary": "Rename one of my passkeys",
+        "description": "Changes the name of one of the signed-in user's own passkeys. The `passkey_id`\nis the one `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name\nchanges: the credential, its transports and its last-used time stay as they are.\n\nA passkey that does not exist, or belongs to another user, answers `404`\n`user.passkey_not_found` and changes nothing. No recent sign-in is required.\n\nWith `project_id`, the passkey is renamed only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/passkey-id"
+          },
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/update-my-passkey-request"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The passkey was renamed."
+          },
+          "400": {
+            "$ref": "#/components/responses/updateMyPasskey-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/updateMyPasskey-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateMyPasskey-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/users/me/password": {
       "get": {
         "operationId": "getMyPasswordState",
         "x-zitadel-self": true,
         "summary": "Get my password state",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether the user's schema in the project's primary\ndeployment turns password sign-in on; a UI hides its password section when\nit is `false`. A project with no primary deployment reads it as `true`.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -1939,6 +2378,94 @@
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
           },
+          "409": {
+            "$ref": "#/components/responses/getMyPasswordState-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateMyPassword",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "x-zitadel-takes-secret": true,
+        "summary": "Change my password",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nA user with no password, such as one who signs in with a passkey or an\nidentity provider only, sets a first one without a current password, and\nno recent sign-in is required. Such a request needs no `current_password`,\nand any value it carries is ignored.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the release that serves\nthe caller's `Origin`, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`, and ends the user's personal\naccess tokens and their client grants, as `setUserPassword` does. It also\nends every other session of the user, in the same transaction: a browser\nthat signed in before the change is signed out, and the session that made\nthe request stays signed in. A wrong current password is not counted\nagainst any limit, as at sign-in, so the session cookie is the only thing\nthat guards it.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the release that serves the caller's `Origin`.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/session-project-id"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "description": "Standard browser `Origin` header. Selects the deployment whose password\npolicy applies. Browsers send it automatically.\n",
+            "schema": {
+              "type": "string",
+              "format": "uri",
+              "example": "https://www.acme.com"
+            }
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/update-my-password-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The password was changed."
+          },
+          "400": {
+            "$ref": "#/components/responses/updateMyPassword-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/updateMyPassword-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateMyPassword-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/updateMyPassword-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/updateMyPassword-too-many-requests"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -1970,7 +2497,7 @@
         "x-zitadel-returns-secret": true,
         "x-zitadel-agent-note": "Creates a credential in the person's name that outlives this session, for an unattended job; the token is in this answer only.",
         "summary": "Create a personal access token",
-        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
+        "description": "Creates a personal access token for the signed-in person and returns it\nonce, with its record.\n\nA personal access token (PAT) acts as the person who created it, capped by\nits `scopes`: send it as `Authorization: Bearer <token>` to the API or the\nMCP endpoint, from a CI job or an agent with no person at the keyboard. It\nreaches the operations an access token issued for a person reaches. On\neach call the person's grants at that moment decide, and an operation that\nnames a scope the token was not created with is refused with\n`auth.scope_insufficient`, naming the scope.\n\n`expires_at` is required and at most 90 days away; a token cannot be\nextended. It also stops working when it is revoked with\n`revokeMyPersonalAccessToken`, when its owner's password is set\n(`setUserPassword` or `changeMyPassword`), when its owner unlinks a\nprovider account (`deleteMyIdentityLink`) or removes a passkey (`deleteMyPasskey`), while its owner is not active, and when its owner is\ndeleted.\n\nAuthenticate with a console session cookie, or an access token issued for\nthe person with the scope `personal_access_token.create`, which consent\nnever preselects. A session creates one only within 15 minutes of a\nsign-in in that session; later it answers `403 tkn.pat_sign_in_required`,\nand the person signs in again. Neither creates one when its session\nsigned in before the person's current password was set: after a password\nset, the person signs in again first. Created with an access token, the\nPAT holds no scope that token lacks, and its record names the token's\nclient. A personal access token never creates another. The person must be\nhomed in the platform project. Cookie requests follow that scheme's CSRF rules. The\n`token` is in this response only; the server keeps a hash of its secret.\nRecords an `auth.token.issued` event.\n",
         "tags": [
           "Users"
         ],
@@ -2413,7 +2940,7 @@
         "operationId": "listMySessions",
         "x-zitadel-self": true,
         "summary": "List my sessions",
-        "description": "Lists the signed-in user's own sessions in the project they signed in to,\nnewest first, each with the IP address and user agent it began with.\n\nSessions of every lifecycle state are listed, each with its `state`, so a\nperson can see where they signed in and which of those sessions are still\nactive. Revoking one of them is an administrator's `revokeSession`\n(`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`\n(`DELETE /sessions/me`) for the session it holds. A session never carries\nits token here.\n\nWith `project_id`, the sessions are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the sessions too, when it carries\n`session.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Lists the signed-in user's own sessions in the project they signed in to,\nnewest first, each with the IP address and user agent it began with.\n\nSessions of every lifecycle state are listed, each with its `state`, so a\nperson can see where they signed in and which of those sessions are still\nactive. The person ends one of the others with `revokeSession`\n(`DELETE /sessions/{session_id}`) on their session cookie, and the one the\nbrowser holds with `revokeMySession` (`DELETE /sessions/me`). A session\nnever carries its token here.\n\nWith `project_id`, the sessions are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the sessions too, when it carries\n`session.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -2713,6 +3240,9 @@
           "401": {
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/getFlowStep-forbidden"
+          },
           "404": {
             "x-zitadel-error-codes": [
               "app.client_not_found",
@@ -2721,7 +3251,9 @@
               "flow.not_found",
               "idp.not_found",
               "rel.not_found",
-              "user.not_found"
+              "user.identity_link_not_found",
+              "user.not_found",
+              "user.passkey_not_found"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow was not found.",
@@ -2744,7 +3276,8 @@
               "rel.not_deployed",
               "rel.revoked",
               "user.already_exists",
-              "user.conflict"
+              "user.conflict",
+              "user.last_sign_in_method"
             ],
             "x-zitadel-status-override": true,
             "description": "The flow cannot continue: the flow's authentication attempt (one\nsign-in journey) expired or was already handed off\n(`flow.restart_required`), the provider's identity is linked to a user\nof a schema this flow does not serve (`flow.sso_user_schema_mismatch`,\nwhich starting again does not fix), or the sealed release was revoked\n(`rel.revoked`). Otherwise start a new flow with `createFlow`\n(`POST /flows`).\n",
@@ -4846,7 +5379,7 @@
         "operationId": "revokeSession",
         "x-zitadel-cli": "session revoke",
         "summary": "Revoke a session",
-        "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, and is allowed to the session's own\nuser, to an admin of its project and to the deployment's operators.\nEnd-user sign-out with the session cookie is `DELETE /sessions/me`\n(`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n",
+        "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, or the session cookie of the\nsession's own user, and is allowed to that user, to an admin of the\nsession's project and to the deployment's operators. A person signs out\nanother device with the cookie of the one they are on, and the request\ncarries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`\nreturns. The cookie's own session is signed out with\n`DELETE /sessions/me`: revoking it here deletes the session but leaves the\ncookie in the browser, now dead.\n\nA person who names a session that does not exist, was already revoked or\nis another user's gets `404` `sess.not_found`. A project secret or an\noperator gets `204` for a session that does not exist, so a repeated\nrevoke is safe. After revocation, any tokens derived from the session are\ninvalidated.\n",
         "tags": [
           "Sessions"
         ],
@@ -4860,11 +5393,14 @@
             "oauth2": [
               "session.delete"
             ]
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "responses": {
           "204": {
-            "description": "The session was revoked. Also returned when the session was already absent."
+            "description": "The session was revoked."
           },
           "400": {
             "$ref": "#/components/responses/revokeSession-bad-request"
@@ -14117,6 +14653,64 @@
         }
       }
     },
+    "auth.factor.passkey.removed": {
+      "post": {
+        "operationId": "authFactorPasskeyRemoved",
+        "summary": "auth.factor.passkey.removed",
+        "description": "A passkey was removed from a user.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "auth.factor.passkey.renamed": {
+      "post": {
+        "operationId": "authFactorPasskeyRenamed",
+        "summary": "auth.factor.passkey.renamed",
+        "description": "A passkey was renamed by its user.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "auth.factor.password.set": {
       "post": {
         "operationId": "authFactorPasswordSet",
@@ -14353,7 +14947,7 @@
       "post": {
         "operationId": "authTokenRevoked",
         "summary": "auth.token.revoked",
-        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`. Setting a\nperson's password ends their personal access tokens: that event carries\nthe person's `user_id`, no `entity_id`, and a payload with the `reason`,\nthe `type` and the `count` of tokens that ended. Disconnecting one app\nnames it in `client_id`, with the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
+        "description": "A token was revoked. Deleting a session revokes its tokens too. Those\nevents carry the session's `session_id` and no `entity_id`. Setting a\nperson's password or unlinking one of their provider accounts ends their\npersonal access tokens: that event carries the person's `user_id`, no\n`entity_id`, and a payload with the `reason`, the `type` and the `count`\nof tokens that ended. Disconnecting one app names it in `client_id`,\nwith the `reason` `app_disconnected`.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -14685,6 +15279,35 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/idp-identity_link-created-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
+    "idp.identity_link.deleted": {
+      "post": {
+        "operationId": "idpIdentityLinkDeleted",
+        "summary": "idp.identity_link.deleted",
+        "description": "A person unlinked a provider account from their user. The payload names\nthe connection and the user, never the provider's subject.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/idp-identity_link-deleted-event"
               }
             }
           }
@@ -16614,6 +17237,7 @@
         "required": [
           "id",
           "connection_id",
+          "connection_name",
           "created_at"
         ],
         "properties": {
@@ -16626,6 +17250,17 @@
             "type": "string",
             "description": "The ID of the identity provider connection the account signs in through,\nnot a revision ID. `getIdp` (`GET /idps/{idp_id}`) resolves it.\n",
             "example": "idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB"
+          },
+          "connection_name": {
+            "type": "string",
+            "description": "The display name of the identity provider connection, such as `Google`,\nfrom its current configuration. Use it instead of `connection_id` to tell\nthe link apart.\n",
+            "example": "Google"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "The email the provider reported for the account when the link was created.\nAbsent when the provider sent none, and for links created before it was recorded.\n",
+            "example": "jane@example.com"
           },
           "created_at": {
             "type": "string",
@@ -16689,6 +17324,11 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "The timestamp when the passkey was created."
+                },
+                "last_used_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "The timestamp when the passkey last signed the user in. Absent when\nit has never been used.\n"
                 }
               }
             }
@@ -16755,7 +17395,7 @@
         "properties": {
           "registration_id": {
             "type": "string",
-            "description": "The ID of this ceremony. Pass it back as `registration_id` on\n`POST /users/{user_id}/passkeys/registrations/{registration_id}`, together\nwith the attestation.\n"
+            "description": "The ID of this ceremony. Pass it back as `registration_id`, together with\nthe attestation, to the operation that completes it:\n`POST /users/{user_id}/passkeys/registrations/{registration_id}`, or for\nyour own passkey `POST /users/me/passkeys/registrations/{registration_id}`.\n"
           },
           "options": {
             "type": "object",
@@ -17050,21 +17690,15 @@
             "type": "string",
             "format": "date-time",
             "description": "When the current password was set. Absent when the user has no password."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether password sign-in is on for the user in the release that serves the\nrequest. A UI hides its password section when it is `false`, and a change\nis refused with `user.password_disabled`.\n"
           }
-        }
-      },
-      "set-user-password-request": {
-        "type": "object",
-        "description": "The request body for setting the user's password.",
+        },
         "required": [
-          "password"
-        ],
-        "properties": {
-          "password": {
-            "type": "string",
-            "description": "The new password for the user."
-          }
-        }
+          "enabled"
+        ]
       },
       "proj-origin_not_allowed": {
         "description": "The request origin is not an origin of this project\n\nError code: proj.origin_not_allowed\n",
@@ -17206,6 +17840,19 @@
           }
         ]
       },
+      "set-user-password-request": {
+        "type": "object",
+        "description": "The request body for setting the user's password.",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "The new password for the user."
+          }
+        }
+      },
       "list-user-teams-response": {
         "type": "object",
         "description": "Paginated list of the teams a user belongs to.",
@@ -17244,6 +17891,26 @@
               "code": {
                 "type": "string",
                 "const": "sess.project_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-sign_in_required": {
+        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.sign_in_required"
               }
             },
             "required": [
@@ -17296,6 +17963,11 @@
             "type": "string",
             "description": "The client the user consented to: a client ID of an application, or the\nURL of the client's metadata document.\n",
             "example": "https://agent.example.com/oauth/client-metadata.json"
+          },
+          "client_name": {
+            "type": "string",
+            "description": "The name the client is shown under: the client's name in the application\nit belongs to, or the application's name when the client has none. Absent\nfor a client whose name is not stored, such as a client that identifies\nitself by the URL of its metadata document, and for a client no\napplication of the project holds.\n",
+            "example": "Support assistant"
           },
           "resource": {
             "type": "string",
@@ -17378,6 +18050,167 @@
               "code": {
                 "type": "string",
                 "const": "consent.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-identity_link_not_found": {
+        "description": "The user has no such linked account.\n\nError code: user.identity_link_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.identity_link_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-last_sign_in_method": {
+        "description": "This is the only way the user can sign in. Set a password or add a passkey first.\n\nError code: user.last_sign_in_method\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.last_sign_in_method"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "attempt-id": {
+        "type": "string",
+        "pattern": "^att_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
+        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
+        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
+      },
+      "sch-not_found": {
+        "description": "Schema not found\n\nError code: sch.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sch.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-passkey_not_found": {
+        "description": "The user has no such passkey.\n\nError code: user.passkey_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.passkey_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "update-my-passkey-request": {
+        "type": "object",
+        "description": "The request body for renaming one of the signed-in user's passkeys.",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The new label for the passkey in passkey management surfaces.",
+            "example": "Work laptop"
+          }
+        }
+      },
+      "update-my-password-request": {
+        "type": "object",
+        "description": "The request body for changing the signed-in user's own password.",
+        "required": [
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "description": "The password the user has now. Required when the user has a password: a\nwrong one answers `user.password_invalid`. A user with no password sets\ntheir first one without it, and the value is ignored.\n"
+          },
+          "new_password": {
+            "type": "string",
+            "description": "The password to set. It must meet the project's password policy, which also refuses a recently used one."
+          }
+        }
+      },
+      "user-password_invalid": {
+        "description": "The password provided is invalid.\n\nError code: user.password_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_disabled": {
+        "description": "Password sign-in is turned off for this user.\n\nError code: user.password_disabled\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_disabled"
               }
             },
             "required": [
@@ -20134,13 +20967,6 @@
           }
         }
       },
-      "attempt-id": {
-        "type": "string",
-        "pattern": "^att_[a-zA-Z0-9_-]+$",
-        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
-        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
-        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
-      },
       "challenge-id": {
         "type": "string",
         "pattern": "^ch_[a-zA-Z0-9_-]+$",
@@ -21860,26 +22686,6 @@
               "code": {
                 "type": "string",
                 "const": "sch.permission_denied"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "sch-not_found": {
-        "description": "Schema not found\n\nError code: sch.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sch.not_found"
               }
             },
             "required": [
@@ -28395,6 +29201,56 @@
           }
         ]
       },
+      "auth-factor-passkey-removed-event": {
+        "title": "AuthFactorPasskeyRemovedEvent",
+        "description": "An event of type auth.factor.passkey.removed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.removed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-payload"
+              }
+            }
+          }
+        ]
+      },
+      "auth-factor-passkey-renamed-event": {
+        "title": "AuthFactorPasskeyRenamedEvent",
+        "description": "An event of type auth.factor.passkey.renamed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.passkey.renamed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-password-set-event": {
         "title": "AuthFactorPasswordSetEvent",
         "description": "An event of type auth.factor.password.set, with the shared event fields and its own payload.\n",
@@ -28682,19 +29538,21 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password, unlinking a provider\naccount or removing a passkey ended their personal access tokens, one event\nstands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n",
         "properties": {
           "reason": {
             "type": "string",
             "enum": [
               "password_set",
+              "identity_unlinked",
+              "passkey_removed",
               "apps_disconnected",
               "app_disconnected",
               "admin_revoked",
               "client_revoked",
               "user_deleted"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `identity_unlinked`: the person unlinked a\nprovider account (`deleteMyIdentityLink`), which ended their personal\naccess tokens. `passkey_removed`: the person removed a passkey\n(`deleteMyPasskey`), which ended their personal access tokens.\n`apps_disconnected`: the person disconnected every app\n(`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
           },
           "type": {
             "type": "string",
@@ -29365,6 +30223,50 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/idp-identity-link-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "idp-identity-link-deleted-payload": {
+        "title": "IdpIdentityLinkDeletedPayload",
+        "type": "object",
+        "description": "Payload for `idp.identity_link.deleted`, sent when a person unlinks a\nprovider account from their user. The link ID is the event's `entity_id`.\nThe provider's subject and claims are never included.\n",
+        "required": [
+          "connection_id",
+          "user_id"
+        ],
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "description": "The IdP connection the account signed in through."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user the provider account was linked to."
+          }
+        }
+      },
+      "idp-identity_link-deleted-event": {
+        "title": "IdpIdentityLinkDeletedEvent",
+        "description": "An event of type idp.identity_link.deleted, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "idp.identity_link.deleted"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/idp-identity-link-deleted-payload"
               }
             }
           }
@@ -30896,6 +31798,12 @@
             "$ref": "#/components/schemas/auth-factor-passkey-enrolled-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-passkey-removed-event"
+          },
+          {
+            "$ref": "#/components/schemas/auth-factor-passkey-renamed-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-password-set-event"
           },
           {
@@ -30966,6 +31874,9 @@
           },
           {
             "$ref": "#/components/schemas/idp-identity_link-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/idp-identity_link-deleted-event"
           },
           {
             "$ref": "#/components/schemas/idp-updated-event"
@@ -31082,6 +31993,8 @@
             "auth.check.succeeded": "#/components/schemas/auth-check-succeeded-event",
             "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
+            "auth.factor.passkey.removed": "#/components/schemas/auth-factor-passkey-removed-event",
+            "auth.factor.passkey.renamed": "#/components/schemas/auth-factor-passkey-renamed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
             "auth.request.created": "#/components/schemas/auth-request-created-event",
             "auth.request.exchange.failed": "#/components/schemas/auth-request-exchange-failed-event",
@@ -31106,6 +32019,7 @@
             "flowdef.updated": "#/components/schemas/flowdef-updated-event",
             "idp.created": "#/components/schemas/idp-created-event",
             "idp.identity_link.created": "#/components/schemas/idp-identity_link-created-event",
+            "idp.identity_link.deleted": "#/components/schemas/idp-identity_link-deleted-event",
             "idp.updated": "#/components/schemas/idp-updated-event",
             "invitation.accepted": "#/components/schemas/invitation-accepted-event",
             "invitation.cancelled": "#/components/schemas/invitation-cancelled-event",
@@ -32326,6 +33240,62 @@
           "message": "The session belongs to a different project."
         }
       },
+      "user-sign_in_required": {
+        "summary": "user.sign_in_required",
+        "value": {
+          "code": "user.sign_in_required",
+          "message": "Sign in again, then retry."
+        }
+      },
+      "user-identity_link_not_found": {
+        "summary": "user.identity_link_not_found",
+        "value": {
+          "code": "user.identity_link_not_found",
+          "message": "The user has no such linked account."
+        }
+      },
+      "user-last_sign_in_method": {
+        "summary": "user.last_sign_in_method",
+        "value": {
+          "code": "user.last_sign_in_method",
+          "message": "This is the only way the user can sign in. Set a password or add a passkey first."
+        }
+      },
+      "sch-not_found": {
+        "summary": "sch.not_found",
+        "value": {
+          "code": "sch.not_found",
+          "message": "schema not found"
+        }
+      },
+      "user-password_hashing_busy": {
+        "summary": "user.password_hashing_busy",
+        "value": {
+          "code": "user.password_hashing_busy",
+          "message": "The server is hashing too many passwords right now. Try again in a moment."
+        }
+      },
+      "user-passkey_not_found": {
+        "summary": "user.passkey_not_found",
+        "value": {
+          "code": "user.passkey_not_found",
+          "message": "The user has no such passkey."
+        }
+      },
+      "user-password_invalid": {
+        "summary": "user.password_invalid",
+        "value": {
+          "code": "user.password_invalid",
+          "message": "The password provided is invalid."
+        }
+      },
+      "user-password_disabled": {
+        "summary": "user.password_disabled",
+        "value": {
+          "code": "user.password_disabled",
+          "message": "Password sign-in is turned off for this user."
+        }
+      },
       "tkn-pat_owner_not_platform": {
         "summary": "tkn.pat_owner_not_platform",
         "value": {
@@ -32737,13 +33707,6 @@
         "value": {
           "code": "sch.permission_denied",
           "message": "the schema management API requires the project secret"
-        }
-      },
-      "sch-not_found": {
-        "summary": "sch.not_found",
-        "value": {
-          "code": "sch.not_found",
-          "message": "schema not found"
         }
       },
       "sch-fetch_denied": {
@@ -34505,6 +35468,12 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
                   "$ref": "#/components/schemas/user-permission_denied"
                 }
               ],
@@ -34512,6 +35481,8 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "user.permission_denied": "#/components/schemas/user-permission_denied"
                 }
               }
@@ -34519,6 +35490,12 @@
             "examples": {
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
               },
               "user.permission_denied": {
                 "$ref": "#/components/examples/user-permission_denied"
@@ -34534,19 +35511,72 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "getUserPasswordState-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               }
             }
           }
@@ -34834,6 +35864,102 @@
               },
               "sess.project_mismatch": {
                 "$ref": "#/components/examples/sess-project_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyUser-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyUser-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyUser-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-last_owner"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.last_owner": "#/components/schemas/proj-last_owner"
+                }
+              }
+            },
+            "examples": {
+              "proj.last_owner": {
+                "$ref": "#/components/examples/proj-last_owner"
               }
             }
           }
@@ -35173,6 +36299,183 @@
           }
         }
       },
+      "deleteMyIdentityLink-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-identity_link_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "user.identity_link_not_found": "#/components/schemas/user-identity_link_not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "user.identity_link_not_found": {
+                "$ref": "#/components/examples/user-identity_link_not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyIdentityLink-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-last_sign_in_method"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
+                }
+              }
+            },
+            "examples": {
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.last_sign_in_method": {
+                "$ref": "#/components/examples/user-last_sign_in_method"
+              }
+            }
+          }
+        }
+      },
       "listMyPasskeys-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -35230,6 +36533,651 @@
           }
         }
       },
+      "createMyPasskeyRegistration-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createMyPasskeyRegistration-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-invalid_proof"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_request"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.invalid_proof": "#/components/schemas/att-invalid_proof",
+                  "att.invalid_request": "#/components/schemas/att-invalid_request",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "user.invalid": "#/components/schemas/user-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "att.invalid_proof": {
+                "$ref": "#/components/examples/att-invalid_proof"
+              },
+              "att.invalid_request": {
+                "$ref": "#/components/examples/att-invalid_request"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "user.invalid": {
+                "$ref": "#/components/examples/user-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "sch.not_found": {
+                "$ref": "#/components/examples/sch-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-already_handed_off"
+                },
+                {
+                  "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-proof_rejected"
+                },
+                {
+                  "$ref": "#/components/schemas/att-stale_challenge"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.already_handed_off": "#/components/schemas/att-already_handed_off",
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.proof_rejected": "#/components/schemas/att-proof_rejected",
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge"
+                }
+              }
+            },
+            "examples": {
+              "att.already_handed_off": {
+                "$ref": "#/components/examples/att-already_handed_off"
+              },
+              "att.invalid_state": {
+                "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.proof_rejected": {
+                "$ref": "#/components/examples/att-proof_rejected"
+              },
+              "att.stale_challenge": {
+                "$ref": "#/components/examples/att-stale_challenge"
+              }
+            }
+          }
+        }
+      },
+      "completeMyPasskeyRegistration-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyPasskey-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyPasskey-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyPasskey-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkey_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              },
+              "user.passkey_not_found": {
+                "$ref": "#/components/examples/user-passkey_not_found"
+              }
+            }
+          }
+        }
+      },
+      "deleteMyPasskey-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-last_sign_in_method"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
+                }
+              }
+            },
+            "examples": {
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.last_sign_in_method": {
+                "$ref": "#/components/examples/user-last_sign_in_method"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPasskey-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-passkey_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
+                }
+              }
+            },
+            "examples": {
+              "user.passkey_not_found": {
+                "$ref": "#/components/examples/user-passkey_not_found"
+              }
+            }
+          }
+        }
+      },
       "getMyPasswordState-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -35240,6 +37188,12 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
                   "$ref": "#/components/schemas/sess-project_mismatch"
                 }
               ],
@@ -35247,6 +37201,8 @@
                 "propertyName": "code",
                 "mapping": {
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "sess.project_mismatch": "#/components/schemas/sess-project_mismatch"
                 }
               }
@@ -35254,6 +37210,12 @@
             "examples": {
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
               },
               "sess.project_mismatch": {
                 "$ref": "#/components/examples/sess-project_mismatch"
@@ -35269,19 +37231,295 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "getMyPasswordState-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_invalid": "#/components/schemas/user-password_invalid",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_invalid": {
+                "$ref": "#/components/examples/user-password_invalid"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-origin_not_allowed"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-preview_not_live"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_disabled"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
+                  "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.password_disabled": "#/components/schemas/user-password_disabled"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "proj.origin_not_allowed": {
+                "$ref": "#/components/examples/proj-origin_not_allowed"
+              },
+              "proj.preview_not_live": {
+                "$ref": "#/components/examples/proj-preview_not_live"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.password_disabled": {
+                "$ref": "#/components/examples/user-password_disabled"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_deployed"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-conflict"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.not_deployed": "#/components/schemas/rel-not_deployed",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.conflict": "#/components/schemas/user-conflict"
+                }
+              }
+            },
+            "examples": {
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.not_deployed": {
+                "$ref": "#/components/examples/rel-not_deployed"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.conflict": {
+                "$ref": "#/components/examples/user-conflict"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
               }
             }
           }
@@ -36158,6 +38396,31 @@
           }
         }
       },
+      "getFlowStep-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
       "getFlowStep-internal-server-error": {
         "description": "Internal Server Error",
         "content": {
@@ -36330,6 +38593,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
                 }
               ],
               "discriminator": {
@@ -36338,7 +38604,8 @@
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
-                  "user.root_protected": "#/components/schemas/user-root_protected"
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
                 }
               }
             },
@@ -36354,6 +38621,9 @@
               },
               "user.root_protected": {
                 "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
               }
             }
           }
@@ -36381,7 +38651,13 @@
                   "$ref": "#/components/schemas/rel-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/user-identity_link_not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkey_not_found"
                 }
               ],
               "discriminator": {
@@ -36392,7 +38668,9 @@
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
-                  "user.not_found": "#/components/schemas/user-not_found"
+                  "user.identity_link_not_found": "#/components/schemas/user-identity_link_not_found",
+                  "user.not_found": "#/components/schemas/user-not_found",
+                  "user.passkey_not_found": "#/components/schemas/user-passkey_not_found"
                 }
               }
             },
@@ -36412,8 +38690,14 @@
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
               },
+              "user.identity_link_not_found": {
+                "$ref": "#/components/examples/user-identity_link_not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              },
+              "user.passkey_not_found": {
+                "$ref": "#/components/examples/user-passkey_not_found"
               }
             }
           }
@@ -36460,6 +38744,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/user-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/user-last_sign_in_method"
                 }
               ],
               "discriminator": {
@@ -36476,7 +38763,8 @@
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
                   "user.already_exists": "#/components/schemas/user-already_exists",
-                  "user.conflict": "#/components/schemas/user-conflict"
+                  "user.conflict": "#/components/schemas/user-conflict",
+                  "user.last_sign_in_method": "#/components/schemas/user-last_sign_in_method"
                 }
               }
             },
@@ -36516,6 +38804,9 @@
               },
               "user.conflict": {
                 "$ref": "#/components/examples/user-conflict"
+              },
+              "user.last_sign_in_method": {
+                "$ref": "#/components/examples/user-last_sign_in_method"
               }
             }
           }
@@ -38845,6 +41136,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
@@ -38854,12 +41148,16 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "sess.permission_denied": "#/components/schemas/sess-permission_denied"
                 }
               }
             },
             "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
@@ -45116,6 +47414,40 @@
         },
         "example": "consent_01JD3B7K2M9P4R6T8V0X2Z4C6E"
       },
+      "identity-link-id": {
+        "name": "link_id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of an identity link: the `id` that `listMyIdentityLinks`\n(`GET /users/me/identity_links`) returns.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^idplink_[a-zA-Z0-9_-]+$",
+          "x-zitadel-pattern-message": "must be an identity link ID: idplink_ followed by letters, digits, _ or -"
+        },
+        "example": "idplink_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
+      },
+      "my-passkey-registration-id": {
+        "name": "registration_id",
+        "in": "path",
+        "required": true,
+        "description": "The `registration_id` that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`) returns.\n",
+        "schema": {
+          "$ref": "#/components/schemas/attempt-id"
+        },
+        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C"
+      },
+      "passkey-id": {
+        "name": "passkey_id",
+        "in": "path",
+        "required": true,
+        "description": "The ID of a passkey: the `id` that `listMyPasskeys`\n(`GET /users/me/passkeys`) returns.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^upk_[a-zA-Z0-9_-]+$",
+          "x-zitadel-pattern-message": "must be a passkey ID: upk_ followed by letters, digits, _ or -"
+        },
+        "example": "upk_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
+      },
       "personal-access-token-id": {
         "name": "personal_access_token_id",
         "in": "path",
@@ -45429,6 +47761,14 @@
         },
         "example": 1
       },
+      "set-cookie-session-token": {
+        "description": "The session cookie holding the token of the latest session:\n`__Host-zitadel_session` with `Secure`, or `zitadel_session` without it over\nplain http to a loopback host.\nThe server rotates it on every session exchange, and clients use it to authenticate API requests.\nThe server clears it when the session is revoked (sign-out).\n",
+        "schema": {
+          "type": "string",
+          "example": "__Host-zitadel_session=<session-token>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=<ttl-seconds>"
+        },
+        "required": true
+      },
       "cache-control-private-no-store": {
         "description": "Prevents browsers and shared caches from storing session-specific responses.",
         "schema": {
@@ -45460,14 +47800,6 @@
             ]
           }
         }
-      },
-      "set-cookie-session-token": {
-        "description": "The session cookie holding the token of the latest session:\n`__Host-zitadel_session` with `Secure`, or `zitadel_session` without it over\nplain http to a loopback host.\nThe server rotates it on every session exchange, and clients use it to authenticate API requests.\nThe server clears it when the session is revoked (sign-out).\n",
-        "schema": {
-          "type": "string",
-          "example": "__Host-zitadel_session=<session-token>; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=<ttl-seconds>"
-        },
-        "required": true
       }
     }
   }

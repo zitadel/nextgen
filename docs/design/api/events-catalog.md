@@ -167,7 +167,9 @@ event's payload equals its `correlation_id`.
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
-  `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
+  `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
+  `auth.factor.passkey.renamed`, `idp.identity_link.created`,
+  `idp.identity_link.deleted`.
 - A grant to a user: `authz.granted`, `authz.revoked`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
@@ -248,8 +250,8 @@ tracked below.
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
 | `ExchangeSession` replaced a previous session token (revoked token id from the exchange outcome) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set)_ |
-| A password set ended a person's personal access tokens (`SetPasswordUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
-| A person's refresh grants ended all at once (`EndUserGrants`): they disconnected every app (`revokeMyConsents`), an administrator revoked them (`revokeUserConsents`), someone else set their password (`setUserPassword`), or the user was deleted (`deleteUser`); none when it ended none, except an administrator's, which is written whatever it ended | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`apps_disconnected`, `admin_revoked`, `password_set` or `user_deleted`), `count` (the grants that ended; absent when none did); `user_id` column set, `entity_id` empty |
+| A password set, an unlink or a passkey removal ended a person's personal access tokens (`SetPasswordUserAction`, `UnlinkIdentityUserAction`, `DeletePasskeyUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`, `identity_unlinked` or `passkey_removed`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
+| A person's refresh grants ended all at once (`EndUserGrants`): they disconnected every app (`revokeMyConsents`), an administrator revoked them (`revokeUserConsents`), someone else set their password (`setUserPassword`), they changed it themselves (`updateMyPassword`), or the user was deleted (`deleteUser`); none when it ended none, except an administrator's, which is written whatever it ended | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`apps_disconnected`, `admin_revoked`, `password_set` or `user_deleted`), `count` (the grants that ended; absent when none did); `user_id` column set, `entity_id` empty |
 | A person disconnected one app (`revokeMyConsent`, `RevokeConsent`): its consent, refresh grants and unredeemed codes end | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`app_disconnected`); `user_id` and `client_id` columns set, `entity_id` empty |
 | `DeleteUserByID` ended the user's personal access tokens (none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`user_deleted`), `type` (`personal_access_token`), `count`; `user_id` column set, `entity_id` empty |
 | `DeleteUserByID` ended the user's sessions (one event per session) | `auth.token.revoked` | `auth` | `token` | `reason` (`user_deleted`); `user_id` and `session_id` columns set, `entity_id` empty |
@@ -260,6 +262,8 @@ tracked below.
 | Bootstrap user import (`bootstrap/users`) that created a project, team, schema, user, membership or password | `project.created` / `team.created` / `schema.created` / `user.created` / `team.membership.updated` / `auth.factor.password.set` | as each type | as each type | same payloads as the live APIs; actor type `system` |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | `DeleteUserByID` deleted the user's sessions (one event per session) | `session.deleted` | `session` | `session` | `reason` (`user_deleted`) |
+| A person's own password change ended their other sessions (`updateMyPassword`, `endOtherSessionsAction`; one event per session) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`); `user_id` and `session_id` columns set, `entity_id` empty |
+| A person's own password change ended their other sessions (`updateMyPassword`, `endOtherSessionsAction`; one event per session) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | sessions.gc reaper (SessionsGC.Perform); also deletes the expired sessions' tokens without a separate `auth.token.revoked` | `session.expired` | `session` | `session` | _(empty; actor type system) |
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
@@ -293,6 +297,7 @@ tracked below.
 | ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
 | ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated), and `rotateApplicationClientSecret` (one client) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest), `previous_secrets_end_at` |
 | `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
+| `UnlinkIdentityUserAction` (a person unlinks a provider account, same TX) | `idp.identity_link.deleted` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |
@@ -308,6 +313,8 @@ tracked below.
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user removes their own passkey (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = credential id) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user renames their own passkey (`RenameUserPasskeyAction`; `entity_id` / `factor_id` = credential id, the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019
@@ -348,4 +355,4 @@ Types planned but not yet emitted by a live producer. Follow-up issues:
 | `user.deactivated` from `UserService.Deactivate` | [#878](https://github.com/zitadel/nextgen/issues/878): no deactivate API yet; the team cascade emits it (Path B) |
 | `preview.expired` | [#2280](https://github.com/zitadel/nextgen/issues/2280) preview expiry sweep |
 | `schema.deleted` | [#882](https://github.com/zitadel/nextgen/issues/882) schema delete API |
-| `auth.factor.password.removed` / TOTP enroll+remove / passkey remove / recovery enroll+remove | [#884](https://github.com/zitadel/nextgen/issues/884) factor remove + TOTP/recovery APIs — same `AuthFactorPayload` rules |
+| `auth.factor.password.removed` / TOTP enroll+remove / recovery enroll+remove | [#884](https://github.com/zitadel/nextgen/issues/884) factor remove + TOTP/recovery APIs — same `AuthFactorPayload` rules |

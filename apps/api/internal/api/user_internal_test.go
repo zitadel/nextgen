@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -226,6 +227,9 @@ func (s *stubQueryUsersService) SetPassword(context.Context, service.SetPassword
 func (s *stubQueryUsersService) GetPasswordSetAt(context.Context, service.GetPasswordInput) (*time.Time, error) {
 	return nil, errors.New("unexpected GetPasswordSetAt")
 }
+func (s *stubQueryUsersService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+	return false, errors.New("unexpected PasswordSignInEnabled")
+}
 func (s *stubQueryUsersService) GetMyUser(context.Context, service.GetMyUserInput) (*domain.User, error) {
 	return nil, errors.New("unexpected GetMyUser")
 }
@@ -240,6 +244,30 @@ func (s *stubQueryUsersService) PatchMyUser(context.Context, service.PatchMyUser
 	return nil, errors.New("unexpected PatchMyUser")
 }
 
+func (s *stubQueryUsersService) ChangeMyPassword(context.Context, service.ChangeMyPasswordInput) error {
+	return errors.New("unexpected ChangeMyPassword")
+}
+
+func (s *stubQueryUsersService) UnlinkMyIdentity(context.Context, service.UnlinkMyIdentityInput) error {
+	return errors.New("unexpected UnlinkMyIdentity")
+}
+
+func (s *stubQueryUsersService) RequireRecentSignIn(context.Context, service.RecentSignInInput) error {
+	return errors.New("unexpected RequireRecentSignIn")
+}
+
+func (s *stubQueryUsersService) DeleteMyUser(context.Context, service.DeleteMyUserInput) error {
+	return errors.New("unexpected DeleteMyUser")
+}
+
+func (s *stubQueryUsersService) DeleteMyPasskey(context.Context, service.DeleteMyPasskeyInput) error {
+	return errors.New("unexpected DeleteMyPasskey")
+}
+
+func (s *stubQueryUsersService) RenameMyPasskey(context.Context, service.RenameMyPasskeyInput) error {
+	return errors.New("unexpected RenameMyPasskey")
+}
+
 func (s *stubQueryUsersService) SearchUsers(context.Context, service.SearchUsersInput) (*service.SearchUsersOutput, error) {
 	return nil, errors.New("unexpected SearchUsers")
 }
@@ -249,3 +277,24 @@ func (s *stubQueryUsersService) SearchUsersInProjects(context.Context, service.S
 }
 
 var _ service.UserService = (*stubQueryUsersService)(nil)
+
+// A password change refused because the release turns password sign-in off is
+// forbidden, not an internal error, and a wrong current password stays a bad
+// request.
+func TestUserErrorResponseStatus(t *testing.T) {
+	tests := []struct {
+		name   string
+		err    domain.Error
+		status int
+	}{
+		{"a disabled password is forbidden", domain.ErrUserPasswordDisabled(), http.StatusForbidden},
+		{"a wrong current password is a bad request", domain.ErrUserPasswordInvalid(), http.StatusBadRequest},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := userErrorResponse(tt.err).StatusCode; got != tt.status {
+				t.Fatalf("userErrorResponse() status = %d, want %d", got, tt.status)
+			}
+		})
+	}
+}

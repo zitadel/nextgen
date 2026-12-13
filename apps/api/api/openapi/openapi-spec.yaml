@@ -206,8 +206,16 @@ paths:
     $ref: endpoints/users/me/consents/by_id/methods.yaml
   /users/me/identity_links:
     $ref: endpoints/users/me/identity_links/methods.yaml
+  /users/me/identity_links/{link_id}:
+    $ref: endpoints/users/me/identity_links/by_id/methods.yaml
   /users/me/passkeys:
     $ref: endpoints/users/me/passkeys/methods.yaml
+  /users/me/passkeys/registrations:
+    $ref: endpoints/users/me/passkeys/registrations/methods.yaml
+  /users/me/passkeys/registrations/{registration_id}:
+    $ref: endpoints/users/me/passkeys/registrations/by_id/methods.yaml
+  /users/me/passkeys/{passkey_id}:
+    $ref: endpoints/users/me/passkeys/by_id/methods.yaml
   /users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
   /users/me/personal_access_tokens:
@@ -406,6 +414,10 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-consent-granted.yaml
   auth.factor.passkey.enrolled:
     $ref: endpoints/events/webhooks/auth-factor-passkey-enrolled.yaml
+  auth.factor.passkey.removed:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-removed.yaml
+  auth.factor.passkey.renamed:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-renamed.yaml
   auth.factor.password.set:
     $ref: endpoints/events/webhooks/auth-factor-password-set.yaml
   auth.request.created:
@@ -446,6 +458,8 @@ webhooks:
     $ref: endpoints/events/webhooks/idp-created.yaml
   idp.identity_link.created:
     $ref: endpoints/events/webhooks/idp-identity_link-created.yaml
+  idp.identity_link.deleted:
+    $ref: endpoints/events/webhooks/idp-identity_link-deleted.yaml
   idp.updated:
     $ref: endpoints/events/webhooks/idp-updated.yaml
   invitation.accepted:

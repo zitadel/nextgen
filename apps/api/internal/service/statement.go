@@ -437,6 +437,13 @@ type IDPIdentityLinkStatements interface {
 	// GetIDPIdentityLink returns the link matching filter. No match returns
 	// *database.NoRowFoundError.
 	GetIDPIdentityLink(ctx context.Context, filter database.Filter[domain.IDPIdentityLinkField]) (*domain.IDPIdentityLink, error)
+	// DeleteIDPIdentityLink removes the user's link with the given id. A link
+	// the user does not have returns *database.NoRowFoundError.
+	DeleteIDPIdentityLink(ctx context.Context, projectID, userID, linkID string) error
+	// LockUserSignInMethods serializes the changes to how one user signs in
+	// until the caller's transaction ends: a second caller waits here, then
+	// reads what the first one left. An unknown user locks nothing.
+	LockUserSignInMethods(ctx context.Context, projectID, userID string) error
 	// ListIDPIdentityLinks pages the links matching filter. No match returns an
 	// empty page, so a caller needs UserExists to tell an unknown user from a
 	// user with no links.
@@ -1018,6 +1025,11 @@ type ConsentStatements interface {
 	// ListUserConsents returns every consent of userID, expired or not, the
 	// last answered first.
 	ListUserConsents(ctx context.Context, projectID, userID string) ([]*domain.Consent, error)
+	// ListStoredClients returns, in one read, each client of clientIDs the
+	// project stores in one of its applications, with the document of that
+	// application's newest revision. A client ID no application holds is
+	// absent from the answer.
+	ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error)
 	// RevokeConsent deletes the consent id of userID, every refresh grant its
 	// client holds for userID, and every authorization request of the client
 	// for userID whose code is not redeemed yet, and returns the consent. One that is

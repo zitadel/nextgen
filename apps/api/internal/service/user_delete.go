@@ -10,6 +10,35 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
+// ---- Recent sign-in ACTION -----------------------------------------------------
+
+// RecentSignInUserAction refuses the actions after it, in their transaction,
+// unless the session that asks signed in recently (see [requireRecentSignIn]).
+type RecentSignInUserAction struct {
+	projectID string
+	userID    string
+	sessionID string
+}
+
+// NewRecentSignInUserAction asks it of sessionID, for the person userID.
+func NewRecentSignInUserAction(projectID, userID, sessionID string) *RecentSignInUserAction {
+	return &RecentSignInUserAction{projectID: projectID, userID: userID, sessionID: sessionID}
+}
+
+func (o *RecentSignInUserAction) Prepare(_ context.Context) error {
+	return nil
+}
+
+func (o *RecentSignInUserAction) Apply(ctx context.Context, stmts AllStatements) error {
+	// The row is held first, so no password is set between the check and
+	// what it guards. A missing user has no sign-in that holds.
+	err := stmts.LockUserForDelete(ctx, o.projectID, o.userID)
+	if _, missing := errors.AsType[*database.NoRowFoundError](err); err != nil && !missing {
+		return domain.ErrInternal(err).WithMessage("failed to lock the user")
+	}
+	return requireRecentSignIn(ctx, stmts, o.projectID, o.userID, o.sessionID)
+}
+
 // ---- Delete ACTION -------------------------------------------------------------
 
 type DeleteUserAction struct {

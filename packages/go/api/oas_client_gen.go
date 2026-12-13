@@ -114,6 +114,23 @@ type Invoker interface {
 	//
 	// DELETE /invitations/{invitation_id}
 	CancelInvitation(ctx context.Context, params CancelInvitationParams) (CancelInvitationRes, error)
+	// CompleteMyPasskeyRegistration invokes completeMyPasskeyRegistration operation.
+	//
+	// Verifies the browser's answer from `navigator.credentials.create()` and stores the new passkey for
+	// the signed-in user. `registration_id` is the one `createMyPasskeyRegistration`
+	// (`POST /users/me/passkeys/registrations`) returned. Emits `auth.factor.passkey.enrolled`.
+	//
+	// The session must still have signed in within the last 15 minutes, or the request answers
+	// `403 user.sign_in_required`: sign in again and start over.
+	//
+	// A rejected attestation leaves the registration open for a retry. An expired one answers
+	// `att.stale_challenge`: begin a new one. An unknown or used registration ID answers `att.not_found`.
+	//
+	// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// POST /users/me/passkeys/registrations/{registration_id}
+	CompleteMyPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (CompleteMyPasskeyRegistrationRes, error)
 	// CompleteProjectClaim invokes completeProjectClaim operation.
 	//
 	// Completes a claim by attaching the project to the signed-in developer's personal team.
@@ -376,6 +393,25 @@ type Invoker interface {
 	//
 	// POST /invitations
 	CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateMyPasskeyRegistration invokes createMyPasskeyRegistration operation.
+	//
+	// Starts a WebAuthn registration for the signed-in user and returns the options for
+	// `navigator.credentials.create()`. Complete it with `completeMyPasskeyRegistration`
+	// (`POST /users/me/passkeys/registrations/{registration_id}`) within five minutes. Passkeys the user
+	// already has are excluded.
+	//
+	// A passkey is a new way into the account, so the session must have signed in within the last 15
+	// minutes, and since the user's current password was set. Otherwise the request answers
+	// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
+	// failed.
+	//
+	// The relying party is the host of the request's `Origin` header, which browsers send automatically
+	// and the project must admit. With `project_id`, the registration starts only when the session belongs
+	// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
+	// returns.
+	//
+	// POST /users/me/passkeys/registrations
+	CreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (CreateMyPasskeyRegistrationRes, error)
 	// CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
 	//
 	// Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -388,7 +424,9 @@ type Invoker interface {
 	//
 	// `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 	// when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-	// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+	// (`setUserPassword` or `changeMyPassword`), when its owner unlinks a provider account
+	// (`deleteMyIdentityLink`) or removes a passkey (`deleteMyPasskey`), while its owner is not active,
+	// and when its owner is deleted.
 	//
 	// Authenticate with a console session cookie, or an access token issued for the person with the scope
 	// `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -638,6 +676,70 @@ type Invoker interface {
 	//
 	// DELETE /grants/{grant_id}
 	DeleteGrant(ctx context.Context, params DeleteGrantParams) (DeleteGrantRes, error)
+	// DeleteMyIdentityLink invokes deleteMyIdentityLink operation.
+	//
+	// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+	// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+	//
+	// The session must have signed in within the last 15 minutes, and since the user's current password
+	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	//
+	// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+	// password the project lets them use, no passkey and no other linked account, the request answers
+	// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+	// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+	// methods are on comes from the user schema the project's primary deployment pins, read just before
+	// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+	// `404` `user.identity_link_not_found`.
+	//
+	// Removing it ends the user's personal access tokens, as setting a password does, and emits
+	// `idp.identity_link.deleted`. Their other sessions stay open.
+	//
+	// With `project_id`, the link is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// DELETE /users/me/identity_links/{link_id}
+	DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error)
+	// DeleteMyPasskey invokes deleteMyPasskey operation.
+	//
+	// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	//
+	// The session must have signed in within the last 15 minutes, and since the user's current password
+	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	//
+	// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
+	// password the project lets them use and no linked account, the request answers `409`
+	// `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count as a
+	// way in here. A passkey that does not exist, or belongs to another user, answers `404`
+	// `user.passkey_not_found`.
+	//
+	// Removing it ends the user's personal access tokens, as setting a password does, and emits
+	// `auth.factor.passkey.removed`. Their sessions stay open. The browser or password manager still holds
+	// its copy of the passkey.
+	//
+	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// DELETE /users/me/passkeys/{passkey_id}
+	DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error)
+	// DeleteMyUser invokes deleteMyUser operation.
+	//
+	// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does: their sessions end,
+	// their credentials, memberships and grants go, and it cannot be undone. The response clears the
+	// session cookie.
+	//
+	// The session must have signed in within the last 15 minutes, and since the user's current password
+	// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+	//
+	// The only owner of a project cannot delete themselves: the request answers `409 proj.last_owner` and
+	// changes nothing. Make someone else an owner first.
+	//
+	// With `project_id`, the user is deleted only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// DELETE /users/me
+	DeleteMyUser(ctx context.Context, params DeleteMyUserParams) (DeleteMyUserRes, error)
 	// DeleteTeamMembership invokes deleteTeamMembership operation.
 	//
 	// Removes a user from a team, and revokes the user's grants that are limited to that team.
@@ -927,7 +1029,9 @@ type Invoker interface {
 	// GetMyPasswordState invokes getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned.
+	// none. The password and its hash are never returned. `enabled` says whether the user's schema in the
+	// project's primary deployment turns password sign-in on; a UI hides its password section when it is
+	// `false`. A project with no primary deployment reads it as `true`.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -1363,9 +1467,9 @@ type Invoker interface {
 	// the IP address and user agent it began with.
 	//
 	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	// signed in and which of those sessions are still active. The person ends one of the others with
+	// `revokeSession` (`DELETE /sessions/{session_id}`) on their session cookie, and the one the browser
+	// holds with `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 	//
 	// With `project_id`, the sessions are listed only when the session belongs to that project.
 	//
@@ -1931,12 +2035,17 @@ type Invoker interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's operators. End-user sign-out with the session cookie is
-	// `DELETE /sessions/me` (`sessionCookie` scheme).
+	// It requires the `session.delete` scope, or the session cookie of the session's own user, and is
+	// allowed to that user, to an admin of the session's project and to the deployment's operators. A
+	// person signs out another device with the cookie of the one they are on, and the request carries the
+	// `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns. The cookie's own session is signed out
+	// with `DELETE /sessions/me`: revoking it here deletes the session but leaves the cookie in the
+	// browser, now dead.
 	//
-	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
-	// After revocation, any tokens derived from the session are invalidated.
+	// A person who names a session that does not exist, was already revoked or is another user's gets
+	// `404` `sess.not_found`. A project secret or an operator gets `204` for a session that does not
+	// exist, so a repeated revoke is safe. After revocation, any tokens derived from the session are
+	// invalidated.
 	//
 	// DELETE /sessions/{session_id}
 	RevokeSession(ctx context.Context, params RevokeSessionParams) (RevokeSessionRes, error)
@@ -2216,6 +2325,50 @@ type Invoker interface {
 	//
 	// POST /flows/{flow_id}/submit
 	SubmitFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitFlowStepParams) (SubmitFlowStepRes, error)
+	// UpdateMyPasskey invokes updateMyPasskey operation.
+	//
+	// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
+	// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
+	// transports and its last-used time stay as they are.
+	//
+	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
+	// and changes nothing. No recent sign-in is required.
+	//
+	// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
+	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+	//
+	// PATCH /users/me/passkeys/{passkey_id}
+	UpdateMyPasskey(ctx context.Context, request *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (UpdateMyPasskeyRes, error)
+	// UpdateMyPassword invokes updateMyPassword operation.
+	//
+	// Replaces the signed-in user's password. The request carries the current password when the user has
+	// one, and a wrong one answers `user.password_invalid` without changing anything.
+	//
+	// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
+	// a first one without a current password, and no recent sign-in is required. Such a request needs no
+	// `current_password`, and any value it carries is ignored.
+	//
+	// The new password goes through the same password policy as every other way of setting one, and
+	// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+	// A refusal answers `user.password_policy_violation`.
+	//
+	// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
+	// the request is refused with `user.password_disabled` before the current password is checked and
+	// nothing changes.
+	//
+	// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+	// client grants, as `setUserPassword` does. It also ends every other session of the user, in the same
+	// transaction: a browser that signed in before the change is signed out, and the session that made the
+	// request stays signed in. A wrong current password is not counted against any limit, as at sign-in,
+	// so the session cookie is the only thing that guards it.
+	//
+	// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+	// `GET /sessions/me/csrf` returns.
+	//
+	// The policy is the one in the release that serves the caller's `Origin`.
+	//
+	// PUT /users/me/password
+	UpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error)
 	// UpdateMyUser invokes updateMyUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -3008,6 +3161,178 @@ func (c *Client) sendCancelInvitation(ctx context.Context, params CancelInvitati
 
 	stage = "DecodeResponse"
 	result, err := decodeCancelInvitationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CompleteMyPasskeyRegistration invokes completeMyPasskeyRegistration operation.
+//
+// Verifies the browser's answer from `navigator.credentials.create()` and stores the new passkey for
+// the signed-in user. `registration_id` is the one `createMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations`) returned. Emits `auth.factor.passkey.enrolled`.
+//
+// The session must still have signed in within the last 15 minutes, or the request answers
+// `403 user.sign_in_required`: sign in again and start over.
+//
+// A rejected attestation leaves the registration open for a retry. An expired one answers
+// `att.stale_challenge`: begin a new one. An unknown or used registration ID answers `att.not_found`.
+//
+// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// POST /users/me/passkeys/registrations/{registration_id}
+func (c *Client) CompleteMyPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (CompleteMyPasskeyRegistrationRes, error) {
+	res, err := c.sendCompleteMyPasskeyRegistration(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendCompleteMyPasskeyRegistration(ctx context.Context, request *FinishUserPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (res CompleteMyPasskeyRegistrationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("completeMyPasskeyRegistration"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/users/me/passkeys/registrations/{registration_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CompleteMyPasskeyRegistrationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/passkeys/registrations/"
+	{
+		// Encode "registration_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "registration_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.RegistrationID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCompleteMyPasskeyRegistrationRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CompleteMyPasskeyRegistrationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCompleteMyPasskeyRegistrationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -4533,6 +4858,173 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 	return result, nil
 }
 
+// CreateMyPasskeyRegistration invokes createMyPasskeyRegistration operation.
+//
+// Starts a WebAuthn registration for the signed-in user and returns the options for
+// `navigator.credentials.create()`. Complete it with `completeMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations/{registration_id}`) within five minutes. Passkeys the user
+// already has are excluded.
+//
+// A passkey is a new way into the account, so the session must have signed in within the last 15
+// minutes, and since the user's current password was set. Otherwise the request answers
+// `403 user.sign_in_required`: sign in again and retry. `details.details.reason` says which rule
+// failed.
+//
+// The relying party is the host of the request's `Origin` header, which browsers send automatically
+// and the project must admit. With `project_id`, the registration starts only when the session belongs
+// to that project. The request carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf`
+// returns.
+//
+// POST /users/me/passkeys/registrations
+func (c *Client) CreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (CreateMyPasskeyRegistrationRes, error) {
+	res, err := c.sendCreateMyPasskeyRegistration(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendCreateMyPasskeyRegistration(ctx context.Context, params CreateMyPasskeyRegistrationParams) (res CreateMyPasskeyRegistrationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createMyPasskeyRegistration"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/users/me/passkeys/registrations"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateMyPasskeyRegistrationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/passkeys/registrations"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "EncodeHeaderParams"
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Origin.Get(); ok {
+				return e.EncodeValue(conv.URLToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreateMyPasskeyRegistrationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateMyPasskeyRegistrationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // CreateMyPersonalAccessToken invokes createMyPersonalAccessToken operation.
 //
 // Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -4545,7 +5037,9 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 //
 // `expires_at` is required and at most 90 days away; a token cannot be extended. It also stops working
 // when it is revoked with `revokeMyPersonalAccessToken`, when its owner's password is set
-// (`setUserPassword`), while its owner is not active, and when its owner is deleted.
+// (`setUserPassword` or `changeMyPassword`), when its owner unlinks a provider account
+// (`deleteMyIdentityLink`) or removes a passkey (`deleteMyPasskey`), while its owner is not active,
+// and when its owner is deleted.
 //
 // Authenticate with a console session cookie, or an access token issued for the person with the scope
 // `personal_access_token.create`, which consent never preselects. A session creates one only within 15
@@ -6351,6 +6845,499 @@ func (c *Client) sendDeleteGrant(ctx context.Context, params DeleteGrantParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeDeleteGrantResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteMyIdentityLink invokes deleteMyIdentityLink operation.
+//
+// Removes one provider account from the signed-in user, so signing in through it no longer reaches
+// them. The `id` is the one `listMyIdentityLinks` (`GET /users/me/identity_links`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the account is the only one the user has, with no
+// password the project lets them use, no passkey and no other linked account, the request answers
+// `409` `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count
+// as a way in here, so a user who relies on one keeps a link, a password or a passkey as well. Which
+// methods are on comes from the user schema the project's primary deployment pins, read just before
+// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
+// `404` `user.identity_link_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `idp.identity_link.deleted`. Their other sessions stay open.
+//
+// With `project_id`, the link is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// DELETE /users/me/identity_links/{link_id}
+func (c *Client) DeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (DeleteMyIdentityLinkRes, error) {
+	res, err := c.sendDeleteMyIdentityLink(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteMyIdentityLink(ctx context.Context, params DeleteMyIdentityLinkParams) (res DeleteMyIdentityLinkRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteMyIdentityLink"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me/identity_links/{link_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteMyIdentityLinkOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/identity_links/"
+	{
+		// Encode "link_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "link_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.LinkID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeleteMyIdentityLinkOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteMyIdentityLinkResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteMyPasskey invokes deleteMyPasskey operation.
+//
+// Removes one passkey from the signed-in user, so it no longer signs them in. The `id` is the one
+// `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The last way to sign in cannot be removed: when the passkey is the only one the user has, with no
+// password the project lets them use and no linked account, the request answers `409`
+// `user.last_sign_in_method` and changes nothing. A magic link or an email code does not count as a
+// way in here. A passkey that does not exist, or belongs to another user, answers `404`
+// `user.passkey_not_found`.
+//
+// Removing it ends the user's personal access tokens, as setting a password does, and emits
+// `auth.factor.passkey.removed`. Their sessions stay open. The browser or password manager still holds
+// its copy of the passkey.
+//
+// With `project_id`, the passkey is removed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// DELETE /users/me/passkeys/{passkey_id}
+func (c *Client) DeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (DeleteMyPasskeyRes, error) {
+	res, err := c.sendDeleteMyPasskey(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteMyPasskey(ctx context.Context, params DeleteMyPasskeyParams) (res DeleteMyPasskeyRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteMyPasskey"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me/passkeys/{passkey_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteMyPasskeyOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/passkeys/"
+	{
+		// Encode "passkey_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "passkey_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.PasskeyID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeleteMyPasskeyOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteMyPasskeyResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DeleteMyUser invokes deleteMyUser operation.
+//
+// Deletes the signed-in user, as `deleteUser` (`DELETE /users/{user_id}`) does: their sessions end,
+// their credentials, memberships and grants go, and it cannot be undone. The response clears the
+// session cookie.
+//
+// The session must have signed in within the last 15 minutes, and since the user's current password
+// was set. Otherwise the request answers `403 user.sign_in_required`: sign in again and retry.
+//
+// The only owner of a project cannot delete themselves: the request answers `409 proj.last_owner` and
+// changes nothing. Make someone else an owner first.
+//
+// With `project_id`, the user is deleted only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// DELETE /users/me
+func (c *Client) DeleteMyUser(ctx context.Context, params DeleteMyUserParams) (DeleteMyUserRes, error) {
+	res, err := c.sendDeleteMyUser(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteMyUser(ctx context.Context, params DeleteMyUserParams) (res DeleteMyUserRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteMyUser"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/me"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteMyUserOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, DeleteMyUserOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteMyUserResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -9431,7 +10418,9 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 // GetMyPasswordState invokes getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned.
+// none. The password and its hash are never returned. `enabled` says whether the user's schema in the
+// project's primary deployment turns password sign-in on; a UI hides its password section when it is
+// `false`. A project with no primary deployment reads it as `true`.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -15345,9 +16334,9 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 // the IP address and user agent it began with.
 //
 // Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+// signed in and which of those sessions are still active. The person ends one of the others with
+// `revokeSession` (`DELETE /sessions/{session_id}`) on their session cookie, and the one the browser
+// holds with `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 //
 // With `project_id`, the sessions are listed only when the session belongs to that project.
 //
@@ -21656,12 +22645,17 @@ func (c *Client) sendRevokeRelease(ctx context.Context, params RevokeReleasePara
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
-// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-// project and to the deployment's operators. End-user sign-out with the session cookie is
-// `DELETE /sessions/me` (`sessionCookie` scheme).
+// It requires the `session.delete` scope, or the session cookie of the session's own user, and is
+// allowed to that user, to an admin of the session's project and to the deployment's operators. A
+// person signs out another device with the cookie of the one they are on, and the request carries the
+// `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns. The cookie's own session is signed out
+// with `DELETE /sessions/me`: revoking it here deletes the session but leaves the cookie in the
+// browser, now dead.
 //
-// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
-// After revocation, any tokens derived from the session are invalidated.
+// A person who names a session that does not exist, was already revoked or is another user's gets
+// `404` `sess.not_found`. A project secret or an operator gets `204` for a session that does not
+// exist, so a repeated revoke is safe. After revocation, any tokens derived from the session are
+// invalidated.
 //
 // DELETE /sessions/{session_id}
 func (c *Client) RevokeSession(ctx context.Context, params RevokeSessionParams) (RevokeSessionRes, error) {
@@ -21751,11 +22745,23 @@ func (c *Client) sendRevokeSession(ctx context.Context, params RevokeSessionPara
 				return res, errors.Wrap(err, "security \"OAuth2\"")
 			}
 		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RevokeSessionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -23114,6 +24120,362 @@ func (c *Client) sendSubmitFlowStep(ctx context.Context, request *FlowSubmitRequ
 
 	stage = "DecodeResponse"
 	result, err := decodeSubmitFlowStepResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateMyPasskey invokes updateMyPasskey operation.
+//
+// Changes the name of one of the signed-in user's own passkeys. The `passkey_id` is the one
+// `listMyPasskeys` (`GET /users/me/passkeys`) returns. Only the name changes: the credential, its
+// transports and its last-used time stay as they are.
+//
+// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`
+// and changes nothing. No recent sign-in is required.
+//
+// With `project_id`, the passkey is renamed only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// PATCH /users/me/passkeys/{passkey_id}
+func (c *Client) UpdateMyPasskey(ctx context.Context, request *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (UpdateMyPasskeyRes, error) {
+	res, err := c.sendUpdateMyPasskey(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateMyPasskey(ctx context.Context, request *UpdateMyPasskeyRequest, params UpdateMyPasskeyParams) (res UpdateMyPasskeyRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateMyPasskey"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/users/me/passkeys/{passkey_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateMyPasskeyOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/me/passkeys/"
+	{
+		// Encode "passkey_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "passkey_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.PasskeyID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateMyPasskeyRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, UpdateMyPasskeyOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateMyPasskeyResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// UpdateMyPassword invokes updateMyPassword operation.
+//
+// Replaces the signed-in user's password. The request carries the current password when the user has
+// one, and a wrong one answers `user.password_invalid` without changing anything.
+//
+// A user with no password, such as one who signs in with a passkey or an identity provider only, sets
+// a first one without a current password, and no recent sign-in is required. Such a request needs no
+// `current_password`, and any value it carries is ignored.
+//
+// The new password goes through the same password policy as every other way of setting one, and
+// because the user sets their own, the policy's `history_depth` also refuses a recently used password.
+// A refusal answers `user.password_policy_violation`.
+//
+// When the user's schema turns password sign-in off in the release that serves the caller's `Origin`,
+// the request is refused with `user.password_disabled` before the current password is checked and
+// nothing changes.
+//
+// Setting it emits `auth.factor.password.set`, and ends the user's personal access tokens and their
+// client grants, as `setUserPassword` does. It also ends every other session of the user, in the same
+// transaction: a browser that signed in before the change is signed out, and the session that made the
+// request stays signed in. A wrong current password is not counted against any limit, as at sign-in,
+// so the session cookie is the only thing that guards it.
+//
+// A state-changing request on a session cookie carries the `X-Zitadel-CSRF` header that
+// `GET /sessions/me/csrf` returns.
+//
+// The policy is the one in the release that serves the caller's `Origin`.
+//
+// PUT /users/me/password
+func (c *Client) UpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (UpdateMyPasswordRes, error) {
+	res, err := c.sendUpdateMyPassword(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendUpdateMyPassword(ctx context.Context, request *UpdateMyPasswordRequest, params UpdateMyPasswordParams) (res UpdateMyPasswordRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("updateMyPassword"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/users/me/password"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, UpdateMyPasswordOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users/me/password"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "project_id" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "project_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ProjectID.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeUpdateMyPasswordRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "EncodeHeaderParams"
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "Origin",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Origin.Get(); ok {
+				return e.EncodeValue(conv.URLToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, UpdateMyPasswordOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeUpdateMyPasswordResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

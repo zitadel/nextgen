@@ -2,14 +2,17 @@ title: AuthTokenRevokedPayload
 type: object
 description: |
   Payload for `auth.token.revoked` events. Empty for one revoked token and for
-  a session's tokens. When setting a person's password ended their personal
-  access tokens, one event stands for all of them and says so. When a refresh
+  a session's tokens. When setting a person's password, unlinking a provider
+  account or removing a passkey ended their personal access tokens, one event
+  stands for all of them and says so. When a refresh
   grant ended because someone revoked it, `reason` says who.
 properties:
   reason:
     type: string
     enum:
       - password_set
+      - identity_unlinked
+      - passkey_removed
       - apps_disconnected
       - app_disconnected
       - admin_revoked
@@ -17,8 +20,12 @@ properties:
       - user_deleted
     description: |
       Why the tokens ended. `password_set`: a password set ended the person's
-      personal access tokens. `apps_disconnected`: the person disconnected
-      every app (`revokeMyConsents`). `app_disconnected`: the person
+      personal access tokens. `identity_unlinked`: the person unlinked a
+      provider account (`deleteMyIdentityLink`), which ended their personal
+      access tokens. `passkey_removed`: the person removed a passkey
+      (`deleteMyPasskey`), which ended their personal access tokens.
+      `apps_disconnected`: the person disconnected every app
+      (`revokeMyConsents`). `app_disconnected`: the person
       disconnected one app (`revokeMyConsent`), whose `client_id` the event
       names. `admin_revoked`: an administrator disconnected every app of the
       person (`revokeUserConsents`). `client_revoked`: the client revoked its

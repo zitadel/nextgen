@@ -327,7 +327,7 @@ type resourceAccessStmts interface {
 // requireResourceAccess resolves path.id via resource_scope_index (project-scoped
 // when the credential carries project_id), then runs the project-scoped Check.
 // RSI miss on read/write → resource 404; on delete → errResourceGone for
-// operators (handlers map to 204), else readMiss. Returns project_id for DAL calls.
+// project secrets and operators (handlers map to 204), else readMiss. Returns project_id for DAL calls.
 func (h *Handler) requireResourceAccess(ctx context.Context, resourceID string, res resourceAccess, op accessOp) (projectID string, err error) {
 	return h.requireResourceAccessInProject(ctx, "", resourceID, res, op)
 }

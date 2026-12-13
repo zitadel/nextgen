@@ -27,6 +27,14 @@ apps/api/api/openapi/openapi-spec.yaml:
     - '#/paths/~1idps~1revisions~1{revision_id}'
     # The same for policies, whose ids carry the `pol_` prefix.
     - '#/paths/~1policies~1revisions~1{revision_id}'
+    # The same for a person's own passkeys: only `/users/me/passkeys/registrations`
+    # fits both this and `/users/{user_id}/passkeys/registrations`, and no
+    # passkey id is that literal, because ids carry the `upk_` prefix.
+    # Redocly reads `/users/me/passkeys/registrations` as fitting both this path
+    # and `/users/{user_id}/passkeys/registrations`. Passkey ids carry the `upk_`
+    # prefix, so the literal `registrations` is never a passkey id: a PATCH there
+    # answers 404 from the pattern, and the router's literal `me` takes the path.
+    - '#/paths/~1users~1me~1passkeys~1{passkey_id}'
 apps/api/api/openapi/components/flows/flow-definition-step.yaml:
   no-required-schema-properties-undefined:
     # Every name is a step property defined at the schema root; each arm of the

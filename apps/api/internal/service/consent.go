@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -94,11 +95,59 @@ func (s *consentService) ListMine(ctx context.Context, input ListMyConsentsInput
 	}
 	page := consents[start:]
 	limit := normalizeLimit(input.Limit)
-	if len(page) <= limit {
-		return page, "", nil
+	next := ""
+	if len(page) > limit {
+		page = page[:limit]
+		next = base64.RawURLEncoding.EncodeToString([]byte(page[len(page)-1].ID))
 	}
-	page = page[:limit]
-	return page, base64.RawURLEncoding.EncodeToString([]byte(page[len(page)-1].ID)), nil
+	if err := s.nameClients(ctx, input.ProjectID, page); err != nil {
+		return nil, "", err
+	}
+	return page, next, nil
+}
+
+// nameClients sets ClientName on each consent of page whose client an
+// application of projectID stores, in one read for the whole page. A URL
+// client keeps no stored name, so it is not looked up at all: its document is
+// fetched, never read at list time. A client no application holds keeps none.
+func (s *consentService) nameClients(ctx context.Context, projectID string, page []*domain.Consent) (err error) {
+	ctx, end := startSpan(ctx, "ConsentService.nameClients")
+	defer end(&err)
+
+	var clientIDs []string
+	for _, consent := range page {
+		if !domain.IsClientDocumentID(consent.ClientID) {
+			clientIDs = append(clientIDs, consent.ClientID)
+		}
+	}
+	slices.Sort(clientIDs)
+	clientIDs = slices.Compact(clientIDs)
+	if len(clientIDs) == 0 {
+		return nil
+	}
+	stored, err := s.db.Statements().ListStoredClients(ctx, projectID, clientIDs)
+	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to read the clients of the consents")
+	}
+	names := make(map[string]string, len(stored))
+	for _, client := range stored {
+		document, err := domain.ParseApplicationDocument(client.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse stored application")
+		}
+		i := slices.IndexFunc(document.Clients, func(entry domain.ApplicationClientDocument) bool { return entry.Slug == client.Slug })
+		if i < 0 {
+			continue
+		}
+		names[client.ClientID] = cmp.Or(document.Clients[i].Name, document.Name)
+	}
+	for _, consent := range page {
+		consent.ClientName = names[consent.ClientID]
+	}
+	return nil
 }
 
 // RevokeMine implements [ConsentService].

@@ -47,3 +47,9 @@ type UserPasskeyLastUsedAtUpdate struct {
 }
 
 func (*UserPasskeyLastUsedAtUpdate) userPasskeyUpdate() {}
+
+type UserPasskeyNameUpdate struct {
+	Name string
+}
+
+func (*UserPasskeyNameUpdate) userPasskeyUpdate() {}

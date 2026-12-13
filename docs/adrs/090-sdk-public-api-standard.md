@@ -34,8 +34,8 @@ There are two families.
 
 | Kind | Required exports |
 | --- | --- |
-| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
-| `widgets` | the components, the three props types, the six detail types and the three flow types of `ui` |
+| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelMyProfile`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelMyProfileProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
+| `widgets` | the components, the four props types, the six detail types and the three flow types of `ui` |
 | `client` | `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelProject`, `ZitadelConfig`, plus `businessLocales` when the SDK renders widgets |
 | `server` | the auth reader the entry declares, `ZitadelMiddlewareOptions`, `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelAuthState`, `ZitadelUnauthState`, `ZitadelClientAuthResult`, plus the handler when the entry declares one |
 | `other` | nothing is required |
@@ -94,9 +94,9 @@ from a `./components` entry:
 | `sdk-nuxt` | `sdk-vue` |
 
 `sdk-tanstack-start` is the one SDK whose `./components` entry does not re-export
-the three components as they are: TanStack Start renders on the server and then
-hydrates, so it wraps `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` in a
-client-only wrapper, and re-exports only the types and `businessLocales` by name.
+the components as they are: TanStack Start renders on the server and then
+hydrates, so it wraps `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` and
+`ZitadelMyProfile` in a client-only wrapper, and re-exports only the types and `businessLocales` by name.
 Its `configureZitadel` is in `./client`.
 
 The reasons, so that nobody removes the re-export as redundant:
