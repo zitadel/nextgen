@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/crypto"
+	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
 	domainmock "github.com/zitadel/nextgen/internal/domain/mock"
 	"github.com/zitadel/nextgen/internal/service"
@@ -1587,4 +1589,185 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		action.EndPersonalAccessTokensIn("proj_platform")
 		require.NoError(t, action.Apply(t.Context(), stmts))
 	})
+}
+
+// changePasswordFixture is a user service around one person who asks to change
+// their own password from the session sess_own.
+type changePasswordFixture struct {
+	svc   service.UserService
+	stmts *servicemocks.MockAllStatements
+	self  domain.Self
+}
+
+// newChangePasswordFixture wires the fixture. The current password reads as
+// current, or as none when current is nil, and verifying it answers verifyErr.
+// The write replaces the password replaced, empty when the user had none.
+func newChangePasswordFixture(t *testing.T, current *domain.UserPassword, verifyErr error, replaced string) changePasswordFixture {
+	t.Helper()
+
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockStatementPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, tx func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return tx(ctx, statementer)
+		},
+	).AnyTimes()
+	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+
+	var readErr error
+	if current == nil {
+		readErr = database.NewNoRowFoundError(nil)
+	}
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(current, readErr)
+
+	history := []*domain.UserPassword{}
+	if replaced != "" {
+		history = append(history, &domain.UserPassword{ID: replaced})
+	}
+	stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).Return(nil).MaxTimes(1)
+	stmts.EXPECT().GetUserPasswordHistory(gomock.Any(), "proj_1", "user_1").Return(history, nil).MaxTimes(1)
+
+	hasher := cryptomock.NewMockPasswordHasher(ctrl)
+	hasher.EXPECT().VerifyAndRehash(gomock.Any(), gomock.Any(), gomock.Any()).Return("", verifyErr).MaxTimes(1)
+	hasher.EXPECT().Hash(gomock.Any(), gomock.Any()).Return("hashed:new", nil).MaxTimes(1)
+
+	self, err := domain.SelfFromSession(&domain.Token{ProjectID: "proj_1", UserID: "user_1", SessionID: new("sess_own")}, time.Now())
+	require.NoError(t, err)
+
+	return changePasswordFixture{
+		svc: service.NewUserService(
+			pool,
+			domainmock.NewMockJSONSchemaStore(ctrl),
+			service.FixedProjectHasherResolver{Hasher: hasher},
+			noPolicyGate(t),
+			service.StatementsUserRefResolver{Pool: pool},
+			domain.BuiltinSchemaBases{},
+		),
+		stmts: stmts,
+		self:  self,
+	}
+}
+
+// change asks for the new password, giving the current one.
+func (f changePasswordFixture) change(t *testing.T) error {
+	t.Helper()
+	return f.svc.ChangeMyPassword(t.Context(), service.ChangeMyPasswordInput{
+		Self:            f.self,
+		CurrentPassword: "the-current-password",
+		NewPassword:     "the-new-password",
+	})
+}
+
+// ends lets the change commit: the person's grants and the sessions listed end.
+func (f changePasswordFixture) ends(sessions ...string) *[]*domain.Event {
+	events := &[]*domain.Event{}
+	listed := &database.ListResult[*domain.Session]{}
+	for _, id := range sessions {
+		listed.Items = append(listed.Items, &domain.Session{ID: id})
+	}
+	f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(0), nil)
+	f.stmts.EXPECT().ListSessions(gomock.Any(), gomock.Any()).Return(listed, nil)
+	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+		*events = append(*events, event)
+		return nil
+	}).AnyTimes()
+	return events
+}
+
+func TestUserService_ChangeMyPassword(t *testing.T) {
+	t.Parallel()
+
+	current := &domain.UserPassword{ID: "pw_current", EncodedHash: "hashed:current"}
+
+	t.Run("a wrong current password changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, crypto.ErrHashMismatch, "")
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserPasswordInvalid())
+	})
+
+	t.Run("the verified password is replaced", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		f.ends()
+
+		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a user with no password sets a first one", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		f.ends()
+
+		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a password set since the verification is not overwritten", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_reset")
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserConflict())
+	})
+
+	t.Run("a first password set by someone else is not overwritten", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "pw_reset")
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserConflict())
+	})
+}
+
+// The last way in is judged by the schema revision the release pins, not by
+// the revision the user was created under.
+func TestUserService_UnlinkMyIdentity(t *testing.T) {
+	t.Parallel()
+
+	const (
+		created = "https://example.test/schema.json"
+		pinned  = "sch_pinned"
+	)
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockStatementPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, tx func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return tx(ctx, statementer)
+		},
+	)
+	statementer.EXPECT().Statements().Return(stmts)
+	objectType := "human-user"
+	stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
+		ProjectID: "proj_1",
+		ID:        "user_1",
+		SchemaURL: created,
+	}, nil)
+	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", created).Return(&domain.JSONSchema{
+		ObjectType: &objectType,
+		Schema:     []byte(`{"x-auth-methods":{"password":{"enabled":true}}}`),
+	}, nil)
+	stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", pinned).Return(&domain.JSONSchema{
+		ObjectType: &objectType,
+		Schema:     []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","x-auth-methods":{"password":{"enabled":false}}}`),
+	}, nil)
+	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), "proj_1", "user_1").Return(nil)
+	stmts.EXPECT().GetIDPIdentityLink(gomock.Any(), gomock.Any()).Return(&domain.IDPIdentityLink{ID: "idplink_1"}, nil)
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+
+	svc := service.NewUserService(pool, domainmock.NewMockJSONSchemaStore(ctrl), nil, nil, service.StatementsUserRefResolver{Pool: pool}, domain.BuiltinSchemaBases{})
+	self, err := domain.SelfFromSession(&domain.Token{ProjectID: "proj_1", UserID: "user_1"}, time.Now())
+	require.NoError(t, err)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Release: &domain.Release{Pointers: []domain.ReleasePointer{{
+		Kind:       domain.ReleasePointerKindSchema,
+		Handle:     objectType,
+		RevisionID: pinned,
+	}}}})
+
+	err = svc.UnlinkMyIdentity(ctx, service.UnlinkMyIdentityInput{Self: self, LinkID: "idplink_1"})
+
+	assert.ErrorIs(t, err, domain.ErrUserLastSignInMethod())
 }
