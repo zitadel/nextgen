@@ -129,7 +129,7 @@ Account sections are added to the page one at a time. Each section has its own `
 
 ### Details
 
-`<zitadel-my-details>` shows the signed-in user's own attributes as a form. The form has one control for each attribute the user schema lists, such as a text field, a checkbox or a select.
+`<zitadel-my-details>` shows the signed-in user's own attributes as a form. The form has one control for each attribute the user schema lists, such as a text field, a checkbox or a select. The attributes the schema requires come first, in the order of its `required` list, and the others follow by name.
 
 The visitor can edit each attribute that the schema allows, then select "Save changes." The section sends only the attributes that changed. Emptying a field removes its value. Saving with no change sends no request and fires no event.
 

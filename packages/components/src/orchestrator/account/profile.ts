@@ -157,7 +157,8 @@ function inputValue(value: unknown, control: ProfileControl): string {
  * @param attributes - The user's attributes at the same depth.
  * @param parent - The path of the object being listed, empty for the root.
  * @param parentReadOnly - Whether the object being listed is read-only.
- * @returns The fields in the order the schema lists them.
+ * @returns The required fields in the order `required` lists them, then the others by name. The
+ *   order of `properties` is not used, because the server does not keep it from read to read.
  */
 export function profileFields(
   schema: JsonObject,
@@ -167,7 +168,19 @@ export function profileFields(
 ): ProfileField[] {
   const properties = isObject(schema.properties) ? schema.properties : {};
   const required = Array.isArray(schema.required) ? schema.required : [];
-  return Object.entries(properties).flatMap(([name, property]) => {
+  const rest = Object.entries(properties)
+    .filter(([name]) => {
+      return !required.includes(name);
+    })
+    .toSorted(([first], [second]) => {
+      return first.localeCompare(second, "en");
+    });
+  const first = required.flatMap((name) => {
+    return Object.entries(properties).filter(([property]) => {
+      return property === name;
+    });
+  });
+  return [...first, ...rest].flatMap(([name, property]) => {
     if (!isObject(property) || property.writeOnly === true) {
       return [];
     }

@@ -51,14 +51,33 @@ describe("profileFields", () => {
       }),
     ).toEqual([
       ["email", "email", "alice@acme.com"],
-      ["givenName", "text", "Alice"],
+      ["address.zip", "text", "8001"],
       ["age", "number", "40"],
+      ["employee_number", "text", "E-1"],
+      ["givenName", "text", "Alice"],
       ["newsletter", "checkbox", "true"],
       ["plan", "select", "free"],
-      ["employee_number", "text", "E-1"],
       ["tags", "text", '["a"]'],
-      ["address.zip", "text", "8001"],
     ]);
+  });
+
+  it("lists required fields first and the others by name, whatever order the document has", () => {
+    const paths = profileFields(
+      {
+        properties: {
+          zeta: { type: "string" },
+          email: { type: "string" },
+          alpha: { type: "string" },
+          name: { type: "string" },
+        },
+        required: ["name", "email"],
+      },
+      {},
+    ).map((field) => {
+      return field.path;
+    });
+
+    expect(paths).toEqual(["name", "email", "alpha", "zeta"]);
   });
 
   it("makes read-only properties and uneditable types read-only", () => {
