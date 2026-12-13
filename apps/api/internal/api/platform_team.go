@@ -93,6 +93,27 @@ func (h *Handler) refuseLeavingPersonalTeam(ctx context.Context, projectID, team
 	return h.refusePersonalTeamOf(ctx, projectID, teamID, userID)
 }
 
+// refusePersonalTeamStepDown refuses taking team admin from userID on the
+// team that is their personal team. Whoever admins a personal team is what
+// makes it personal (personalTeamOf), so the owner stepping down, or another
+// team admin demoting them, would leave them without the team that holds
+// what they create and claim.
+func (h *Handler) refusePersonalTeamStepDown(ctx context.Context, projectID, teamID, userID string) error {
+	guarded, err := h.personalTeamGuarded(ctx, projectID)
+	if err != nil || !guarded {
+		return err
+	}
+	personal, err := personalTeamOf(ctx, h.pool.Statements(), projectID, teamID, userID)
+	if err != nil {
+		return err
+	}
+	if personal {
+		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
+			"the team is the personal team of this member, who keeps admin on it: only a platform admin takes it")
+	}
+	return nil
+}
+
 // refusePersonalTeamDeactivation refuses deactivating a team that is the
 // personal team of one of its active members.
 func (h *Handler) refusePersonalTeamDeactivation(ctx context.Context, projectID, teamID string) error {
@@ -125,9 +146,10 @@ func (h *Handler) refusePersonalTeamOf(ctx context.Context, projectID, teamID, u
 }
 
 // personalTeamOf reports whether teamID is the personal team sign-up gave
-// userID: their earliest team, of which they are the admin, as
-// EnsurePersonalTeam makes them (domain.NewPersonalTeamOwnerAssignment). A
-// team a user merely joined first, without that role, is not.
+// userID: their earliest team of which they are the admin, as
+// EnsurePersonalTeam makes them (domain.NewPersonalTeamOwnerAssignment).
+// GetEarliestTeamMembership already skips teams they do not admin; the role
+// is checked again here because a team a user merely joined is not theirs.
 func personalTeamOf(ctx context.Context, stmts service.AllStatements, projectID, teamID, userID string) (bool, error) {
 	earliest, err := stmts.GetEarliestTeamMembership(ctx, projectID, userID)
 	if errors.Is(err, new(database.NoRowFoundError)) {
