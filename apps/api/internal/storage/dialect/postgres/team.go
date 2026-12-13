@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	createTeamStmt = `INSERT INTO zitadel_nextgen.teams (project_id, id, name, personal_owner_user_id) VALUES ($1, $2, $3, NULLIF($4, '')) RETURNING project_id, id, name, status, created_at, updated_at`
-	teamQuery      = `SELECT project_id, id, name, status, created_at, updated_at FROM zitadel_nextgen.teams`
-	updateTeamStmt = `UPDATE zitadel_nextgen.teams SET name = $3, updated_at = now() WHERE project_id = $1 AND id = $2 AND status = $4 RETURNING project_id, id, name, status, created_at, updated_at`
+	createTeamStmt = `INSERT INTO zitadel_nextgen.teams (project_id, id, name, personal_owner_user_id) VALUES ($1, $2, $3, NULLIF($4, '')) RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '')`
+	teamQuery      = `SELECT project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '') FROM zitadel_nextgen.teams`
+	updateTeamStmt = `UPDATE zitadel_nextgen.teams SET name = $3, updated_at = now() WHERE project_id = $1 AND id = $2 AND status = $4 RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '')`
 
 	// FOR SHARE conflicts with the row lock deactivateTeamStmt's UPDATE takes,
 	// and with nothing another reader of the team takes. A plain SELECT would
@@ -85,7 +85,7 @@ func (ts teamStatements) CreateTeam(ctx context.Context, team *domain.Team) erro
 	return withTransaction(ctx, ts.client, func(ctx context.Context, tx queryExecutor) error {
 		var status string
 		err := tx.QueryRow(ctx, createTeamStmt, team.ProjectID, team.ID, team.Name, team.PersonalOwnerUserID).
-			Scan(&team.ProjectID, &team.ID, &team.Name, &status, &team.CreatedAt, &team.UpdatedAt)
+			Scan(&team.ProjectID, &team.ID, &team.Name, &status, &team.CreatedAt, &team.UpdatedAt, &team.PersonalOwnerUserID)
 		if err != nil {
 			return wrapError(err)
 		}
@@ -149,6 +149,7 @@ func (ts teamStatements) UpdateTeam(ctx context.Context, team *domain.Team) erro
 				&team.Status,
 				&team.CreatedAt,
 				&team.UpdatedAt,
+				&team.PersonalOwnerUserID,
 			); err != nil {
 			return wrapError(err)
 		}
@@ -264,7 +265,7 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 func (ts teamStatements) scanTeam(row pgx.CollectableRow) (*domain.Team, error) {
 	team := new(domain.Team)
 	var status string
-	if err := row.Scan(&team.ProjectID, &team.ID, &team.Name, &status, &team.CreatedAt, &team.UpdatedAt); err != nil {
+	if err := row.Scan(&team.ProjectID, &team.ID, &team.Name, &status, &team.CreatedAt, &team.UpdatedAt, &team.PersonalOwnerUserID); err != nil {
 		return nil, err
 	}
 	team.Status = domain.TeamStatus(status)

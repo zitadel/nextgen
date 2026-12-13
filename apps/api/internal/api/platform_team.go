@@ -18,10 +18,10 @@ import (
 // through the team gates, which ask the team's own roles beside the
 // project's; a member who is no team admin reads it and nothing more.
 //
-// On the platform project nobody but an operator takes a user out of the
-// personal team sign-up gave them (which owns what they create and claim) or
-// deactivates one. Customers' own team names stay clear of the
-// names personal teams get.
+// On the platform project nobody but a platform admin takes a user out of
+// the personal team sign-in made for them (which owns what they create and
+// claim), adds anyone else to it or deactivates it. Customers' own team
+// names stay clear of the names personal teams get.
 
 // platformPerson returns the user a person's credential signed in to
 // projectID as, when projectID is the platform project.
@@ -91,6 +91,25 @@ func (h *Handler) refuseLeavingPersonalTeam(ctx context.Context, projectID, team
 		return err
 	}
 	return h.refusePersonalTeamOf(ctx, projectID, teamID, userID)
+}
+
+// refuseJoiningPersonalTeam refuses adding anyone but its owner to a team
+// sign-in made as someone's personal team: for now a personal team holds its
+// owner alone. Other teams take members as before.
+func (h *Handler) refuseJoiningPersonalTeam(ctx context.Context, projectID, teamID, userID string) error {
+	guarded, err := h.personalTeamGuarded(ctx, projectID)
+	if err != nil || !guarded {
+		return err
+	}
+	team, err := h.teamService.Get(ctx, projectID, teamID)
+	if err != nil {
+		return err
+	}
+	if team.PersonalOwnerUserID != "" && team.PersonalOwnerUserID != userID {
+		return coverRefused(teamAccess, domain.AuthzRefusalPersonalTeam,
+			"the team is the personal team of its owner and holds them alone: only a platform admin adds anyone to it")
+	}
+	return nil
 }
 
 // refusePersonalTeamDeactivation refuses deactivating a team that is the
