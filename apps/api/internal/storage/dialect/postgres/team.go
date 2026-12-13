@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	createTeamStmt = `INSERT INTO zitadel_nextgen.teams (project_id, id, name) VALUES ($1, $2, $3) RETURNING project_id, id, name, status, created_at, updated_at`
+	createTeamStmt = `INSERT INTO zitadel_nextgen.teams (project_id, id, name, personal_owner_user_id) VALUES ($1, $2, $3, NULLIF($4, '')) RETURNING project_id, id, name, status, created_at, updated_at`
 	teamQuery      = `SELECT project_id, id, name, status, created_at, updated_at FROM zitadel_nextgen.teams`
 	updateTeamStmt = `UPDATE zitadel_nextgen.teams SET name = $3, updated_at = now() WHERE project_id = $1 AND id = $2 AND status = $4 RETURNING project_id, id, name, status, created_at, updated_at`
 
@@ -103,7 +103,7 @@ func (ts teamStatements) CreateTeam(ctx context.Context, team *domain.Team) erro
 	}
 	return withTransaction(ctx, ts.client, func(ctx context.Context, tx queryExecutor) error {
 		var status string
-		err := tx.QueryRow(ctx, createTeamStmt, team.ProjectID, team.ID, team.Name).
+		err := tx.QueryRow(ctx, createTeamStmt, team.ProjectID, team.ID, team.Name, team.PersonalOwnerUserID).
 			Scan(&team.ProjectID, &team.ID, &team.Name, &status, &team.CreatedAt, &team.UpdatedAt)
 		if err != nil {
 			return wrapError(err)

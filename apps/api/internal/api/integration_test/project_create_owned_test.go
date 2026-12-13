@@ -35,12 +35,8 @@ type createdProject struct {
 func personWithPersonalTeam(t *testing.T) (session *domain.Session, teamID string) {
 	t.Helper()
 	platform := harness.EnsurePlatformProject(t)
-	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-		ProjectID: platform.ID,
-		Name:      helpers.TeamName(),
-	})
-	require.NoError(t, err)
 	userID := "user_" + helpers.RandString(8)
+	team := harness.CreatePersonalTeam(t, platform.ID, userID)
 	email, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
@@ -130,39 +126,52 @@ func TestCreateProjectForAPerson(t *testing.T) {
 	// holds no role on it, so a project attached there would not be theirs.
 	// That team is not their personal team: sign-in gives them one of their
 	// own, and their projects go there.
-	t.Run("a person added to another's team before their own gets their own at sign-in", func(t *testing.T) {
-		t.Parallel()
-		platform := harness.EnsurePlatformProject(t)
-		team := createLastOwnerTeam(t, platform.ID, platformMember(t, platform.ID))
-		cleanupPlatformTeam(t, platform.ID, team.ID)
-		userID := "user_" + helpers.RandString(8)
-		email, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
-		require.NoError(t, err)
-		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
-			ProjectID:               platform.ID,
-			SchemaURL:               apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
-			ID:                      userID,
-			InitialMembershipTeamID: &team.ID,
-			Attributes:              domain.CreateAttributes{*email},
-		}))
-		cleanupPlatformUserAndTeam(t, userID)
-		token := harness.AccessToken(t, harness.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "project.write")
+	for _, made := range []struct {
+		name  string
+		admin bool
+	}{
+		{"a person added to another's team before their own gets their own at sign-in", false},
+		{"a person made admin of another's team before their own gets their own at sign-in", true},
+	} {
+		t.Run(made.name, func(t *testing.T) {
+			t.Parallel()
+			platform := harness.EnsurePlatformProject(t)
+			team := createLastOwnerTeam(t, platform.ID, platformMember(t, platform.ID))
+			cleanupPlatformTeam(t, platform.ID, team.ID)
+			userID := "user_" + helpers.RandString(8)
+			email, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
+			require.NoError(t, err)
+			require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+				ProjectID:               platform.ID,
+				SchemaURL:               apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL),
+				ID:                      userID,
+				InitialMembershipTeamID: &team.ID,
+				Attributes:              domain.CreateAttributes{*email},
+			}))
+			if made.admin {
+				// A team admin may make any member admin: that does not make
+				// the team theirs either.
+				harness.SeedTeamRole(t, platform.ID, team.ID, userID, domain.ProjectRoleAdmin)
+			}
+			cleanupPlatformUserAndTeam(t, userID)
+			token := harness.AccessToken(t, harness.CreateActiveSession(t, platform.ID, userID), helpers.APIAudience, "project.write")
 
-		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
-		require.Equal(t, http.StatusForbidden, status, answer)
-		assert.Equal(t, "claim.no_personal_team", errorCode([]byte(answer)))
+			status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
+			require.Equal(t, http.StatusForbidden, status, answer)
+			assert.Equal(t, "claim.no_personal_team", errorCode([]byte(answer)))
 
-		ensurer := service.NewPersonalTeamService(harness.EnsureServiceDB(t), platform.ID)
-		require.NoError(t, ensurer.EnsurePersonalTeam(t.Context(), platform.ID, userID))
-		own, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamForUser(t.Context(), platform.ID, userID)
-		require.NoError(t, err)
-		require.NotEqual(t, team.ID, own.ID, "the team they were added to is not theirs")
+			ensurer := service.NewPersonalTeamService(harness.EnsureServiceDB(t), platform.ID)
+			require.NoError(t, ensurer.EnsurePersonalTeam(t.Context(), platform.ID, userID))
+			own, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamForUser(t.Context(), platform.ID, userID)
+			require.NoError(t, err)
+			require.NotEqual(t, team.ID, own.ID, "the team they were added to is not theirs")
 
-		status, answer = bearerCall(t, token, http.MethodPost, "/projects", body())
-		require.Equal(t, http.StatusCreated, status, answer)
-		created := decodeCreatedProject(t, answer)
-		assert.Equal(t, own.ID, owningTeam(t, created.ID), "the project is theirs, not the other team's")
-	})
+			status, answer = bearerCall(t, token, http.MethodPost, "/projects", body())
+			require.Equal(t, http.StatusCreated, status, answer)
+			created := decodeCreatedProject(t, answer)
+			assert.Equal(t, own.ID, owningTeam(t, created.ID), "the project is theirs, not the other team's")
+		})
+	}
 
 	t.Run("no credential: unowned until claimed", func(t *testing.T) {
 		t.Parallel()
