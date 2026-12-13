@@ -8,6 +8,7 @@ import "../zitadel-my-details.js";
 import "../zitadel-my-accounts.js";
 import "../zitadel-my-apps.js";
 import "../zitadel-my-passkeys.js";
+import "../zitadel-my-deletion.js";
 import "../zitadel-my-password.js";
 import "../zitadel-my-sessions.js";
 

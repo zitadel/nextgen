@@ -30,6 +30,7 @@ import {
   ZitadelMyAccounts as ReactZitadelMyAccounts,
   ZitadelMyApps as ReactZitadelMyApps,
   ZitadelMyPasskeys as ReactZitadelMyPasskeys,
+  ZitadelMyDeletion as ReactZitadelMyDeletion,
   ZitadelMySessions as ReactZitadelMySessions,
   ZitadelLogin as ReactZitadelLogin,
   ZitadelLogout as ReactZitadelLogout,
@@ -72,6 +73,7 @@ export type {
   ZitadelMyAccountsProps,
   ZitadelMyAppsProps,
   ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
   ZitadelMyProfileProps,
   ZitadelMySessionsProps,
   ZitadelLoginProps,
@@ -384,6 +386,31 @@ export const ZitadelMyApps: typeof ReactZitadelMyApps = clientOnly(
 export const ZitadelMyPasskeys: typeof ReactZitadelMyPasskeys = clientOnly(
   ReactZitadelMyPasskeys,
   "ZitadelMyPasskeys",
+);
+
+/**
+ * Renders the account deletion of the signed-in user, mounted on the client only.
+ *
+ * It is the `ZitadelMyDeletion` component of `@zitadel/sdk-react` with the same props, events and
+ * ref, wrapped so that it renders nothing on the server and during hydration, for the same reason
+ * as {@link ZitadelLogin}. The server-side guard of the page is still the middleware, because this
+ * component runs only in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyDeletion } from "@zitadel/sdk-tanstack-start/components";
+ * import { configureZitadel } from "@zitadel/sdk-tanstack-start/client";
+ *
+ * const project = configureZitadel({ projectId: "demo", proxyPath: "/__nextgen" });
+ *
+ * export function DeletionPage() {
+ *   return <ZitadelMyDeletion project={project} variant="page" />;
+ * }
+ * ```
+ */
+export const ZitadelMyDeletion: typeof ReactZitadelMyDeletion = clientOnly(
+  ReactZitadelMyDeletion,
+  "ZitadelMyDeletion",
 );
 
 /**

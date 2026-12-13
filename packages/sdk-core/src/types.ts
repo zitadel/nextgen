@@ -1089,6 +1089,14 @@ export type ZitadelMyAppsProps = ZitadelMyConfig & ZitadelMyHandlers;
  */
 export type ZitadelMyPasskeysProps = ZitadelMyConfig & ZitadelMyHandlers;
 
+/**
+ * The full prop set of a `ZitadelMyDeletion` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the deletion
+ * element fires as the profile page does.
+ */
+export type ZitadelMyDeletionProps = ZitadelMyConfig & ZitadelMyHandlers;
+
 /* ───────────────────────  Standard element attributes  ───────────────────────
  * The one definition of which props a wrapper hands to the widget element besides its own,
  * shared by every single-page-application SDK except Angular, whose component tag already
@@ -1269,6 +1277,7 @@ export const widgetNames = [
   "myAccounts",
   "myApps",
   "myPasskeys",
+  "myDeletion",
 ] as const;
 
 /**
@@ -1297,6 +1306,7 @@ export const widgetTags = {
   myAccounts: "zitadel-my-accounts",
   myApps: "zitadel-my-apps",
   myPasskeys: "zitadel-my-passkeys",
+  myDeletion: "zitadel-my-deletion",
 } as const satisfies Record<ZitadelWidgetName, `zitadel-${string}`>;
 
 /**

@@ -10,31 +10,37 @@ import type { AccountSection, AccountSectionContext } from "./section.js";
 /**
  * Turns the server's refusal to delete the account into what the visitor is told.
  *
+ * @param context - The section's context, which translates the text.
  * @param error - What the request rejected with.
  * @returns The text, or `undefined` for the general one.
  */
-function deleteRefusal(error: unknown): string | undefined {
+function deleteRefusal(context: AccountSectionContext, error: unknown): string | undefined {
   switch (apiErrorCode(error)) {
     case "user.sign_in_required":
-      return "For your security, sign out and sign in again, then delete your account within 15 minutes.";
+      return context.text("account.deletion.reauth");
     case "proj.last_owner":
-      return "You are the only owner of a project. Make someone else an owner, then delete your account.";
+      return context.text("account.deletion.last_owner");
     default:
       return undefined;
   }
 }
 
 /**
- * Deletes the account, and signs the element out once the server did.
+ * Deletes the account, reports the change, and signs the element out once the server did.
  *
  * @param context - The helpers for calling the API.
+ * @returns Once the account is deleted and the element signed out, or the refusal was shown.
  */
 async function remove(context: AccountSectionContext): Promise<void> {
   const deleted = await context.write(
     (client, init) => {
       return deleteAccount(client, context.projectId, init);
     },
-    { errorMessage: deleteRefusal, reload: false },
+    {
+      errorMessage: (error) => deleteRefusal(context, error),
+      action: "delete",
+      reload: false,
+    },
   );
   if (deleted) {
     await context.signedOut();
@@ -44,23 +50,21 @@ async function remove(context: AccountSectionContext): Promise<void> {
 /**
  * The way for the signed-in user to delete their account. It has nothing to read.
  */
-export const deleteAccountSection: AccountSection<null> = {
-  id: "delete-account",
-  title: "Delete account",
+export const deletionSection: AccountSection<null> = {
+  id: "deletion",
+  title: "account.deletion.title",
   styles: listStyles,
   load() {
     return Promise.resolve(null);
   },
   render(_data, context) {
     return html`
-      <p class="account-note">
-        Deleting your account removes your profile and every way to sign in to it.
-      </p>
+      <p class="account-note">${context.text("account.deletion.note")}</p>
       <div class="account-actions">
         ${renderConfirmed(context, {
-          key: "delete-account",
-          label: "Delete account",
-          question: "Delete your account? This signs you out everywhere and cannot be undone.",
+          key: "deletion",
+          label: context.text("account.deletion.delete"),
+          question: context.text("account.deletion.question"),
           run: () => {
             void remove(context);
           },

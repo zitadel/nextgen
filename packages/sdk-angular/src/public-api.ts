@@ -11,6 +11,7 @@ export { ZitadelMyPassword } from "./lib/zitadel-my-password.component.js";
 export { ZitadelMyAccounts } from "./lib/zitadel-my-accounts.component.js";
 export { ZitadelMyApps } from "./lib/zitadel-my-apps.component.js";
 export { ZitadelMyPasskeys } from "./lib/zitadel-my-passkeys.component.js";
+export { ZitadelMyDeletion } from "./lib/zitadel-my-deletion.component.js";
 export { ZitadelMySessions } from "./lib/zitadel-my-sessions.component.js";
 export { ZitadelMyProfile } from "./lib/zitadel-my-profile.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
@@ -52,6 +53,7 @@ export type {
   ZitadelMyAccountsProps,
   ZitadelMyAppsProps,
   ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
   ZitadelMyDetailsProps,
   ZitadelMySessionsProps,
   ZitadelMyProfileProps,

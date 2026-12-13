@@ -29,6 +29,7 @@ import ZitadelMyPassword from "../components/ZitadelMyPassword";
 import ZitadelMyAccounts from "../components/ZitadelMyAccounts";
 import ZitadelMyApps from "../components/ZitadelMyApps";
 import ZitadelMyPasskeys from "../components/ZitadelMyPasskeys";
+import ZitadelMyDeletion from "../components/ZitadelMyDeletion";
 import ZitadelMySessions from "../components/ZitadelMySessions";
 import { widgetHandlers } from "../components/events";
 import { businessLocales, configureZitadel } from "../index";
@@ -44,6 +45,7 @@ import type {
   ZitadelMyAccountsProps,
   ZitadelMyAppsProps,
   ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
   ZitadelMyDetailsProps,
   ZitadelMySessionsProps,
   ZitadelLoginProps,
@@ -68,6 +70,7 @@ function mountWithInstanceRef(
     | typeof ZitadelMyAccounts
     | typeof ZitadelMyApps
     | typeof ZitadelMyPasskeys
+    | typeof ZitadelMyDeletion
     | typeof ZitadelMyProfile
     | typeof ZitadelMyDetails
     | typeof ZitadelMySessions
@@ -181,6 +184,12 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyPasskeysProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyPasskeysProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyDeletionProps is accepted by ZitadelMyDeletion", () => {
+    type Accepted = InstanceType<typeof ZitadelMyDeletion>["$props"];
+
+    expectTypeOf<keyof ZitadelMyDeletionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDeletionProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -706,6 +715,7 @@ type WidgetProps = {
   myAccounts: InstanceType<typeof ZitadelMyAccounts>["$props"];
   myApps: InstanceType<typeof ZitadelMyApps>["$props"];
   myPasskeys: InstanceType<typeof ZitadelMyPasskeys>["$props"];
+  myDeletion: InstanceType<typeof ZitadelMyDeletion>["$props"];
   mySessions: InstanceType<typeof ZitadelMySessions>["$props"];
 };
 
@@ -721,6 +731,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     myAccounts: ZitadelMyAccounts,
     myApps: ZitadelMyApps,
     myPasskeys: ZitadelMyPasskeys,
+    myDeletion: ZitadelMyDeletion,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
   }[widget];

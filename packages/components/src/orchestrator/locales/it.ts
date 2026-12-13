@@ -387,6 +387,16 @@ export const it: Locale = {
     "Per sicurezza, esci e accedi di nuovo, poi rimuovi la passkey entro 15 minuti.",
   "account.passkeys.last_method":
     "Questa passkey è il tuo unico modo di accesso, quindi non può essere rimossa.",
+  "account.deletion.title": "Elimina account",
+  "account.deletion.note":
+    "Eliminando il tuo account rimuovi il tuo profilo e ogni modo per accedervi.",
+  "account.deletion.delete": "Elimina account",
+  "account.deletion.question":
+    "Eliminare il tuo account? Verrai disconnesso ovunque e l'operazione non può essere annullata.",
+  "account.deletion.reauth":
+    "Per sicurezza, esci e accedi di nuovo, poi elimina il tuo account entro 15 minuti.",
+  "account.deletion.last_owner":
+    "Sei l'unico proprietario di un progetto. Rendi proprietario un'altra persona, poi elimina il tuo account.",
   "account.details.title": "Dati",
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",

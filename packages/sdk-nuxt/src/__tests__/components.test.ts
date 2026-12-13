@@ -19,6 +19,7 @@ describe("@zitadel/sdk-nuxt/components", () => {
     expect(entry.ZitadelMyAccounts).toBe(ui.ZitadelMyAccounts);
     expect(entry.ZitadelMyApps).toBe(ui.ZitadelMyApps);
     expect(entry.ZitadelMyPasskeys).toBe(ui.ZitadelMyPasskeys);
+    expect(entry.ZitadelMyDeletion).toBe(ui.ZitadelMyDeletion);
     expect(entry.ZitadelMySessions).toBe(ui.ZitadelMySessions);
   });
 
@@ -41,6 +42,7 @@ describe("@zitadel/sdk-nuxt/components", () => {
       "ZitadelMyAccounts",
       "ZitadelMyApps",
       "ZitadelMyPasskeys",
+      "ZitadelMyDeletion",
       "ZitadelMyDetails",
       "ZitadelMySessions",
       "ZitadelLogin",

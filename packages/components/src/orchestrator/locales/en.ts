@@ -422,6 +422,16 @@ export const en: Record<string, string> = {
     "For your security, sign out and sign in again, then remove the passkey within 15 minutes.",
   "account.passkeys.last_method":
     "This passkey is your only way to sign in, so it cannot be removed.",
+  "account.deletion.title": "Delete account",
+  "account.deletion.note":
+    "Deleting your account removes your profile and every way to sign in to it.",
+  "account.deletion.delete": "Delete account",
+  "account.deletion.question":
+    "Delete your account? This signs you out everywhere and cannot be undone.",
+  "account.deletion.reauth":
+    "For your security, sign out and sign in again, then delete your account within 15 minutes.",
+  "account.deletion.last_owner":
+    "You are the only owner of a project. Make someone else an owner, then delete your account.",
   "account.details.title": "Details",
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",

@@ -189,7 +189,8 @@ export const Passkeys: Story = {
     html`<zitadel-my-passkeys variant=${variant} theme=${theme} lang=${lang}></zitadel-my-passkeys>`,
 };
 
-/** The delete account section on its own. */
-export const DeleteAccount: Story = {
-  render: () => html`<zitadel-account variant="page" section="delete-account"></zitadel-account>`,
+/** The deletion element on its own, which asks before deleting the account. */
+export const Deletion: Story = {
+  render: ({ variant, theme, lang }) =>
+    html`<zitadel-my-deletion variant=${variant} theme=${theme} lang=${lang}></zitadel-my-deletion>`,
 };

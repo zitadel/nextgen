@@ -9,6 +9,7 @@ import type {
   ZitadelMyAccounts as ZitadelMyAccountsElement,
   ZitadelMyApps as ZitadelMyAppsElement,
   ZitadelMyPasskeys as ZitadelMyPasskeysElement,
+  ZitadelMyDeletion as ZitadelMyDeletionElement,
   ZitadelMySessions as ZitadelMySessionsElement,
 } from "@zitadel/components";
 
@@ -57,9 +58,11 @@ import {
   ZitadelMyAccounts,
   ZitadelMyApps,
   ZitadelMyPasskeys,
+  ZitadelMyDeletion,
   type ZitadelMyAccountsProps,
   type ZitadelMyAppsProps,
   type ZitadelMyPasskeysProps,
+  type ZitadelMyDeletionProps,
   type ZitadelMyDetailsProps,
   ZitadelMySessions,
   type ZitadelMySessionsProps,
@@ -198,6 +201,12 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyPasskeysProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyPasskeysProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyDeletionProps is accepted by ZitadelMyDeletion", () => {
+    type Accepted = PropsOf<typeof ZitadelMyDeletion>;
+
+    expectTypeOf<keyof ZitadelMyDeletionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDeletionProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -736,6 +745,7 @@ type WidgetProps = {
   myAccounts: ZitadelMyAccountsProps;
   myApps: ZitadelMyAppsProps;
   myPasskeys: ZitadelMyPasskeysProps;
+  myDeletion: ZitadelMyDeletionProps;
   mySessions: ZitadelMySessionsProps;
 };
 
@@ -751,6 +761,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     myAccounts: createSignal<ZitadelMyAccountsElement | undefined>(undefined),
     myApps: createSignal<ZitadelMyAppsElement | undefined>(undefined),
     myPasskeys: createSignal<ZitadelMyPasskeysElement | undefined>(undefined),
+    myDeletion: createSignal<ZitadelMyDeletionElement | undefined>(undefined),
     myDetails: createSignal<ZitadelMyDetailsElement | undefined>(undefined),
     mySessions: createSignal<ZitadelMySessionsElement | undefined>(undefined),
   };
@@ -778,6 +789,8 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
         return <ZitadelMyApps {...given} ref={refs.myApps} />;
       case "myPasskeys":
         return <ZitadelMyPasskeys {...given} ref={refs.myPasskeys} />;
+      case "myDeletion":
+        return <ZitadelMyDeletion {...given} ref={refs.myDeletion} />;
       case "myDetails":
         return <ZitadelMyDetails {...given} ref={refs.myDetails} />;
       case "mySessions":

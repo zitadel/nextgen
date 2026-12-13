@@ -9,6 +9,7 @@ export { default as ZitadelMyPassword } from "./components/ZitadelMyPassword.js"
 export { default as ZitadelMyAccounts } from "./components/ZitadelMyAccounts.js";
 export { default as ZitadelMyApps } from "./components/ZitadelMyApps.js";
 export { default as ZitadelMyPasskeys } from "./components/ZitadelMyPasskeys.js";
+export { default as ZitadelMyDeletion } from "./components/ZitadelMyDeletion.js";
 export { default as ZitadelMySessions } from "./components/ZitadelMySessions.js";
 export { default as ZitadelMyProfile } from "./components/ZitadelMyProfile.js";
 export { default as ZitadelLogin } from "./components/ZitadelLogin.js";
@@ -60,6 +61,7 @@ export type {
   ZitadelMyAccountsProps,
   ZitadelMyAppsProps,
   ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
   ZitadelMyDetailsProps,
   ZitadelMySessionsProps,
   ZitadelMyProfileProps,

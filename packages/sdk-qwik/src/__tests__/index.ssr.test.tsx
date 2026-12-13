@@ -8,6 +8,7 @@ import { ZitadelMyPassword } from "../index";
 import { ZitadelMyAccounts } from "../index";
 import { ZitadelMyApps } from "../index";
 import { ZitadelMyPasskeys } from "../index";
+import { ZitadelMyDeletion } from "../index";
 import { ZitadelMySessions } from "../index";
 import {
   type ZitadelWidgetName,
@@ -58,6 +59,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     myAccounts: ZITADEL_MY_EVENT_HANDLERS,
     myApps: ZITADEL_MY_EVENT_HANDLERS,
     myPasskeys: ZITADEL_MY_EVENT_HANDLERS,
+    myDeletion: ZITADEL_MY_EVENT_HANDLERS,
     myDetails: ZITADEL_MY_EVENT_HANDLERS,
     mySessions: ZITADEL_MY_EVENT_HANDLERS,
   };
@@ -75,6 +77,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "myAccounts" ? ["locales"] : []),
         ...(widget === "login" || widget === "myApps" ? ["locales"] : []),
         ...(widget === "login" || widget === "myPasskeys" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myDeletion" ? ["locales"] : []),
       ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
@@ -84,6 +87,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "myAccounts" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "myApps" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "myPasskeys" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myDeletion" ? { locales: { en: {} } } : {}),
         ...(widget === "login" || widget === "mySessions" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, $(() => undefined)])),
       });
@@ -111,6 +115,7 @@ async function renderAttributes(
     myAccounts: ZitadelMyAccounts,
     myApps: ZitadelMyApps,
     myPasskeys: ZitadelMyPasskeys,
+    myDeletion: ZitadelMyDeletion,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
   }[widget];

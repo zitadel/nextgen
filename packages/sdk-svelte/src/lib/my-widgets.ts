@@ -122,3 +122,17 @@ export const MY_PASSKEYS: MyWidgetEntry = {
   attributes: ["variant", "theme", "lang"],
   events: ZITADEL_MY_EVENTS,
 };
+
+/**
+ * The entry of the deletion element, which deletes the account of the signed-in user.
+ *
+ * @example
+ * ```ts
+ * MY_DELETION.tag;
+ * ```
+ */
+export const MY_DELETION: MyWidgetEntry = {
+  tag: widgetTags.myDeletion,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};

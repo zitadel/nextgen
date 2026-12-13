@@ -14,6 +14,7 @@ import type {
   ZitadelMyAccounts as ZitadelMyAccountsElement,
   ZitadelMyApps as ZitadelMyAppsElement,
   ZitadelMyPasskeys as ZitadelMyPasskeysElement,
+  ZitadelMyDeletion as ZitadelMyDeletionElement,
   ZitadelMySessions as ZitadelMySessionsElement,
   ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
@@ -790,6 +791,15 @@ const MY_PASSKEYS: MyWidgetEntry<typeof widgetTags.myPasskeys> = {
 };
 
 /**
+ * The entry of the deletion element, which deletes the account of the signed-in user.
+ */
+const MY_DELETION: MyWidgetEntry<typeof widgetTags.myDeletion> = {
+  tag: widgetTags.myDeletion,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
  * The `createComponent` binding of the apps element.
  */
 const MyAppsElementReact = createMyElement(MY_APPS);
@@ -798,6 +808,11 @@ const MyAppsElementReact = createMyElement(MY_APPS);
  * The `createComponent` binding of the passkeys element.
  */
 const MyPasskeysElementReact = createMyElement(MY_PASSKEYS);
+
+/**
+ * The `createComponent` binding of the deletion element.
+ */
+const MyDeletionElementReact = createMyElement(MY_DELETION);
 
 /**
  * The props of {@link ZitadelMyProfile}.
@@ -1052,6 +1067,20 @@ export type ZitadelMyAppsProps = MyWidgetProps;
 export type ZitadelMyPasskeysProps = MyWidgetProps;
 
 /**
+ * The props of {@link ZitadelMyDeletion}.
+ *
+ * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
+ * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ *
+ * @example
+ * ```ts
+ * const props: ZitadelMyDeletionProps = { variant: "page", lang: "de" };
+ * ```
+ */
+export type ZitadelMyDeletionProps = MyWidgetProps;
+
+/**
  * Renders the apps the signed-in user let act for them as a React component that wraps the
  * `<zitadel-my-apps>` element.
  *
@@ -1107,5 +1136,34 @@ export const ZitadelMyPasskeys = React.forwardRef<ZitadelMyPasskeysElement, Zita
   },
 );
 
+/**
+ * Renders the account deletion of the signed-in user as a React component that wraps the
+ * `<zitadel-my-deletion>` element.
+ *
+ * The element deletes the account of the signed-in user, after a confirmation. Use
+ * it on its own, or as the deletion tab of a page. The component binds the project handle and `locales`
+ * as DOM properties, or the discrete `projectId` and `proxyPath` props as attributes. It forwards
+ * `zitadel-signout` as `onSignout`, `zitadel-session-error` as `onSessionError` and
+ * `zitadel-profile-update` as `onProfileUpdate`. A forwarded `ref` resolves to the underlying
+ * `<zitadel-my-deletion>` element.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyDeletion } from "@zitadel/sdk-react";
+ *
+ * export function DeletionPage() {
+ *   return <ZitadelMyDeletion projectId="296547382910273" variant="page" />;
+ * }
+ * ```
+ *
+ * @see {@link ZitadelMyDeletionProps}
+ */
+export const ZitadelMyDeletion = React.forwardRef<ZitadelMyDeletionElement, ZitadelMyDeletionProps>(
+  function ZitadelMyDeletion(props, ref) {
+    return renderMyWidget(MyDeletionElementReact, MY_DELETION, props, ref);
+  },
+);
+
 ZitadelMyApps.displayName = "ZitadelMyApps";
 ZitadelMyPasskeys.displayName = "ZitadelMyPasskeys";
+ZitadelMyDeletion.displayName = "ZitadelMyDeletion";

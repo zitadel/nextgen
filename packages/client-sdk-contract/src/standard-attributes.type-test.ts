@@ -20,6 +20,7 @@ type Widgets<Login, Other = Accepts> = {
   myAccounts: Other;
   myApps: Other;
   myPasskeys: Other;
+  myDeletion: Other;
   mySessions: Other;
 };
 

@@ -377,11 +377,11 @@ design tokens and `branding.font_url` into its shadow root on each update.
 
 The signed-in user's account page. It reads the identity from `GET /sessions/me`,
 shows who is signed in, and lists one tab per account section: details, sessions,
-password, passkeys, accounts and apps. When nobody is signed in it says so, and
+password, passkeys, accounts, apps and deletion. When nobody is signed in it says so, and
 when the session cannot be read it shows the error and fires `zitadel-session-error`.
 
 Each tab draws a `<zitadel-my-*>` element embedded, which reads and writes its
-section. The password tab changes the password after the visitor gives the current one, the passkeys tab adds a passkey and removes one after a confirmation, the accounts tab unlinks a linked account, and the apps tab revokes one connected app or all of them, after a confirmation.
+section. The password tab changes the password after the visitor gives the current one, the passkeys tab adds a passkey and removes one after a confirmation, the accounts tab unlinks a linked account, the apps tab revokes one connected app or all of them, after a confirmation, and the deletion tab deletes the account after a confirmation. Once the account is deleted the element shows as signed out and fires `zitadel-signout`.
 A successful write fires `zitadel-profile-update` with `{ section, action }`,
 and a sign-out fires `zitadel-signout`. The page takes `project`, `lang`,
 `locales`, `variant`, `theme` and `suppress-header`, and exposes the parts

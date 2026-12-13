@@ -9,6 +9,7 @@ import {
   ZitadelMyAccounts,
   ZitadelMyApps,
   ZitadelMyPasskeys,
+  ZitadelMyDeletion,
   ZitadelMySessions,
   ZitadelLogin,
   ZitadelLogout,
@@ -44,6 +45,7 @@ async function renderAttributes(
     myAccounts: ZitadelMyAccounts,
     myApps: ZitadelMyApps,
     myPasskeys: ZitadelMyPasskeys,
+    myDeletion: ZitadelMyDeletion,
     myDetails: ZitadelMyDetails,
     mySessions: ZitadelMySessions,
     logout: ZitadelLogout,
@@ -74,6 +76,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     myAccounts: ZITADEL_MY_EVENT_HANDLERS,
     myApps: ZITADEL_MY_EVENT_HANDLERS,
     myPasskeys: ZITADEL_MY_EVENT_HANDLERS,
+    myDeletion: ZITADEL_MY_EVENT_HANDLERS,
     myProfile: ZITADEL_MY_EVENT_HANDLERS,
     myDetails: ZITADEL_MY_EVENT_HANDLERS,
     mySessions: ZITADEL_MY_EVENT_HANDLERS,
@@ -92,6 +95,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         widget === "myAccounts" ||
         widget === "myApps" ||
         widget === "myPasskeys" ||
+        widget === "myDeletion" ||
         widget === "mySessions"
           ? ["locales"]
           : []),
@@ -105,6 +109,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         widget === "myAccounts" ||
         widget === "myApps" ||
         widget === "myPasskeys" ||
+        widget === "myDeletion" ||
         widget === "mySessions"
           ? { locales: { en: {} } }
           : {}),

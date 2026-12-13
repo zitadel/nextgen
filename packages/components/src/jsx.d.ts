@@ -145,6 +145,21 @@ declare module "react" {
           "publishable-key"?: string;
           url?: string;
         };
+      "zitadel-my-deletion": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyDeletion> & {
+          embedded?: ZitadelMyDeletion["embedded"];
+          project?: ZitadelMyDeletion["project"];
+          variant?: ZitadelMyDeletion["variant"];
+          theme?: ZitadelMyDeletion["theme"];
+          suppressHeader?: ZitadelMyDeletion["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyDeletion["lang"];
+          locales?: ZitadelMyDeletion["locales"];
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
       "zitadel-my-password": React.HTMLAttributes<HTMLElement> &
         React.RefAttributes<ZitadelMyPassword> & {
           embedded?: ZitadelMyPassword["embedded"];

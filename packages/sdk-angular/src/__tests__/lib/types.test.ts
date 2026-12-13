@@ -20,6 +20,7 @@ import type {
   ZitadelMyAccountsProps,
   ZitadelMyAppsProps,
   ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
   ZitadelMySessionsProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
@@ -34,6 +35,7 @@ import { ZitadelMyPassword } from "../../lib/zitadel-my-password.component";
 import { ZitadelMyAccounts } from "../../lib/zitadel-my-accounts.component";
 import { ZitadelMyApps } from "../../lib/zitadel-my-apps.component";
 import { ZitadelMyPasskeys } from "../../lib/zitadel-my-passkeys.component";
+import { ZitadelMyDeletion } from "../../lib/zitadel-my-deletion.component";
 import { ZitadelMyDetails } from "../../lib/zitadel-my-details.component";
 import { ZitadelMySessions } from "../../lib/zitadel-my-sessions.component";
 
@@ -222,6 +224,19 @@ const myPasskeysKeys: KeysOf<ZitadelMyPasskeysProps> = {
   onSessionError: true,
   onProfileUpdate: true,
 };
+const myDeletionKeys: KeysOf<ZitadelMyDeletionProps> = {
+  project: true,
+  projectId: true,
+  proxyPath: true,
+  lang: true,
+  locales: true,
+  variant: true,
+  theme: true,
+  suppressHeader: true,
+  onSignout: true,
+  onSessionError: true,
+  onProfileUpdate: true,
+};
 
 describe("the exported props types describe what the components accept", () => {
   it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
@@ -270,6 +285,12 @@ describe("the exported props types describe what the components accept", () => {
     expectTypeOf<keyof ZitadelMyPasskeysProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyPasskeysProps>().toExtend<Accepted>();
   });
+  it("ZitadelMyDeletionProps is accepted by ZitadelMyDeletion", () => {
+    type Accepted = InputsOf<ZitadelMyDeletion>;
+
+    expectTypeOf<keyof ZitadelMyDeletionProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDeletionProps>().toExtend<Accepted>();
+  });
 
   it("ZitadelLoginProps is accepted by ZitadelLogin", () => {
     type Accepted = InputsOf<ZitadelLogin>;
@@ -304,6 +325,7 @@ describe("the Props types equal the component inputs", () => {
     ["ZitadelMyAccounts", ZitadelMyAccounts, myAccountsKeys],
     ["ZitadelMyApps", ZitadelMyApps, myAppsKeys],
     ["ZitadelMyPasskeys", ZitadelMyPasskeys, myPasskeysKeys],
+    ["ZitadelMyDeletion", ZitadelMyDeletion, myDeletionKeys],
     ["ZitadelMySessions", ZitadelMySessions, mySessionsKeys],
   ])("%s declares exactly the keys of its Props type", (_name, component, keys) => {
     const names = inputNames(component);
@@ -328,12 +350,14 @@ describe("the Props types equal the component inputs", () => {
     expectTypeOf<ZitadelMyAccountsProps>().toEqualTypeOf<ZitadelMyConfig & ZitadelMyHandlers>();
     expectTypeOf<ZitadelMyAppsProps>().toEqualTypeOf<ZitadelMyConfig & ZitadelMyHandlers>();
     expectTypeOf<ZitadelMyPasskeysProps>().toEqualTypeOf<ZitadelMyConfig & ZitadelMyHandlers>();
+    expectTypeOf<ZitadelMyDeletionProps>().toEqualTypeOf<ZitadelMyConfig & ZitadelMyHandlers>();
     expectTypeOf<InputsOf<ZitadelMyProfile>>().toEqualTypeOf<Flattened<ZitadelMyProfileProps>>();
     expectTypeOf<InputsOf<ZitadelMyDetails>>().toEqualTypeOf<Flattened<ZitadelMyDetailsProps>>();
     expectTypeOf<InputsOf<ZitadelMyPassword>>().toEqualTypeOf<Flattened<ZitadelMyPasswordProps>>();
     expectTypeOf<InputsOf<ZitadelMyAccounts>>().toEqualTypeOf<Flattened<ZitadelMyAccountsProps>>();
     expectTypeOf<InputsOf<ZitadelMyApps>>().toEqualTypeOf<Flattened<ZitadelMyAppsProps>>();
     expectTypeOf<InputsOf<ZitadelMyPasskeys>>().toEqualTypeOf<Flattened<ZitadelMyPasskeysProps>>();
+    expectTypeOf<InputsOf<ZitadelMyDeletion>>().toEqualTypeOf<Flattened<ZitadelMyDeletionProps>>();
     expectTypeOf<InputsOf<ZitadelMySessions>>().toEqualTypeOf<Flattened<ZitadelMySessionsProps>>();
   });
 });

@@ -18,6 +18,7 @@ import { ZitadelMyPassword } from "../components";
 import { ZitadelMyAccounts } from "../components";
 import { ZitadelMyApps } from "../components";
 import { ZitadelMyPasskeys } from "../components";
+import { ZitadelMyDeletion } from "../components";
 import { ZitadelMySessions } from "../components";
 import {
   elementValues,
@@ -86,6 +87,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelMyAccounts", ZitadelMyAccounts],
     ["ZitadelMyApps", ZitadelMyApps],
     ["ZitadelMyPasskeys", ZitadelMyPasskeys],
+    ["ZitadelMyDeletion", ZitadelMyDeletion],
     ["ZitadelMySessions", ZitadelMySessions],
   ])("renders no %s markup on the server", (_name, Widget) => {
     expect(renderToString(createElement(Widget as ElementType, { project }))).toBe("");
@@ -131,6 +133,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelMyAccounts", ZitadelMyAccounts, widgetTags.myAccounts],
     ["ZitadelMyApps", ZitadelMyApps, widgetTags.myApps],
     ["ZitadelMyPasskeys", ZitadelMyPasskeys, widgetTags.myPasskeys],
+    ["ZitadelMyDeletion", ZitadelMyDeletion, widgetTags.myDeletion],
     ["ZitadelMySessions", ZitadelMySessions, widgetTags.mySessions],
   ])("forwards a ref on %s to the element", async (_name, Widget, tag) => {
     const ref = createRef<HTMLElement>();
@@ -152,6 +155,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelMyAccounts", ZitadelMyAccounts],
     ["ZitadelMyApps", ZitadelMyApps],
     ["ZitadelMyPasskeys", ZitadelMyPasskeys],
+    ["ZitadelMyDeletion", ZitadelMyDeletion],
     ["ZitadelMySessions", ZitadelMySessions],
   ])("keeps the %s display name", (name, Widget) => {
     expect(Widget.displayName).toBe(name);
@@ -172,6 +176,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelMyAccounts", tanstackReact.ZitadelMyAccounts, sdkReact.ZitadelMyAccounts],
     ["ZitadelMyApps", tanstackReact.ZitadelMyApps, sdkReact.ZitadelMyApps],
     ["ZitadelMyPasskeys", tanstackReact.ZitadelMyPasskeys, sdkReact.ZitadelMyPasskeys],
+    ["ZitadelMyDeletion", tanstackReact.ZitadelMyDeletion, sdkReact.ZitadelMyDeletion],
     ["ZitadelMySessions", tanstackReact.ZitadelMySessions, sdkReact.ZitadelMySessions],
   ])("defines %s itself, as a client-only wrapper of the @zitadel/sdk-react one", (_n, own, ui) => {
     expect(own).toBeDefined();
@@ -186,6 +191,7 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       "ZitadelMyAccounts",
       "ZitadelMyApps",
       "ZitadelMyPasskeys",
+      "ZitadelMyDeletion",
       "ZitadelMySessions",
       "ZitadelLogin",
       "ZitadelLogout",

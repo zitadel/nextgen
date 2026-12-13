@@ -212,6 +212,21 @@ export type ZitadelMyAppsProps = ZitadelMyConfig & ZitadelMyHandlers;
 export type ZitadelMyPasskeysProps = ZitadelMyConfig & ZitadelMyHandlers;
 
 /**
+ * The inputs of the {@link ZitadelMyDeletion} component, spelled as the shared widget configuration.
+ *
+ * It is the configuration of the `<zitadel-my-deletion>` element, which is the same as that of the
+ * page, and the callbacks the element fires.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelMyDeletionProps } from "@zitadel/sdk-angular";
+ *
+ * const options: ZitadelMyDeletionProps = { variant: "page" };
+ * ```
+ */
+export type ZitadelMyDeletionProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
  * The inputs of the {@link ZitadelMySessions} component, spelled as the shared widget configuration.
  *
  * It is the configuration of the `<zitadel-my-sessions>` element, which is the same as that of the

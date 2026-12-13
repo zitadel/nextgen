@@ -400,6 +400,16 @@ export const de: Locale = {
     "Aus Sicherheitsgründen melde dich ab und wieder an und entferne den Passkey dann innerhalb von 15 Minuten.",
   "account.passkeys.last_method":
     "Dieser Passkey ist deine einzige Anmeldemöglichkeit, daher kann er nicht entfernt werden.",
+  "account.deletion.title": "Konto löschen",
+  "account.deletion.note":
+    "Wenn du dein Konto löschst, werden dein Profil und alle Möglichkeiten, dich anzumelden, entfernt.",
+  "account.deletion.delete": "Konto löschen",
+  "account.deletion.question":
+    "Dein Konto löschen? Du wirst überall abgemeldet, und das kann nicht rückgängig gemacht werden.",
+  "account.deletion.reauth":
+    "Aus Sicherheitsgründen melde dich ab und wieder an und lösche dann dein Konto innerhalb von 15 Minuten.",
+  "account.deletion.last_owner":
+    "Du bist der einzige Eigentümer eines Projekts. Mache zuerst jemand anderen zum Eigentümer und lösche dann dein Konto.",
   "account.details.title": "Angaben",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",
