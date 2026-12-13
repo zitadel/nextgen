@@ -92,6 +92,10 @@ func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasske
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = h.withPasswordStateRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
 	err = h.userService.DeleteMyPasskey(ctx, service.DeleteMyPasskeyInput{
 		Self:      self,
 		SessionID: requestSessionID(ctx),

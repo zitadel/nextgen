@@ -656,6 +656,27 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		assert.Equal(t, []string{second.ID}, remaining(t, client), "the refused unlink removed nothing")
 	})
 
+	t.Run("a session that signed in long ago cannot unlink", func(t *testing.T) {
+		user := newUser(t, "unlink.stale@example.com")
+		mine := link(t, google.ID, user, "subject-stale-1")
+		link(t, githubConnection.ID, user, "subject-stale-2")
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, exchangeAttempt(t, &domain.AuthAttempt{
+			ProjectID: f.project.ID,
+			Checks: []domain.AuthCheck{
+				&domain.AuthFactorUser{UserID: user.ID},
+				domain.SetAuthFactorPassword(time.Now().Add(-domain.PersonalAccessTokenSignInWindow - time.Minute)),
+			},
+		})))
+
+		refused := unlink(t, client, mine.ID)
+
+		require.IsType(t, &api.DeleteMyIdentityLinkForbidden{}, refused, helpers.MustMarshal(t, refused))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserSignInRequired().Code), api.ErrorCode(refused.(*api.DeleteMyIdentityLinkForbidden).Type))
+		assert.Len(t, remaining(t, client), 2)
+	})
+
 	t.Run("a link the user does not have answers not found", func(t *testing.T) {
 		user := newUser(t, "unlink.own@example.com")
 		other := newUser(t, "unlink.other@example.com")
@@ -692,6 +713,32 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		require.IsType(t, &api.DeleteMyIdentityLinkForbidden{}, refused, helpers.MustMarshal(t, refused))
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(refused.(*api.DeleteMyIdentityLinkForbidden).Type))
 		assert.Equal(t, []string{mine.ID}, remaining(t, client), "the link stays")
+	})
+
+	t.Run("the deployed schema decides whether a password is a way in", func(t *testing.T) {
+		deployed := newIdpFixture(t)
+		connection := deployed.create(t, helpers.OIDCConnection("google"))
+		createdUnder := deployPasswordless(t, deployed.project)
+
+		user, err := userService.CreateUser(t.Context(), service.CreateUserInput{
+			ProjectID:  deployed.project.ID,
+			SchemaURL:  createdUnder,
+			Attributes: harness.EnsureTestData(t).Generator.GenerateUser(t, "unlink.deployed@example.com"),
+		})
+		require.NoError(t, err)
+		require.NoError(t, userService.SetPassword(releaseContext(t), service.SetPasswordInput{
+			ProjectID: deployed.project.ID, UserID: user.ID, Password: "a-fine-long-password",
+		}))
+		only := &domain.IDPIdentityLink{ProjectID: deployed.project.ID, ConnectionID: connection.ID, Subject: "subject-deployed", UserID: user.ID}
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), only))
+
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, harness.CreateActiveSession(t, deployed.project.ID, user.ID)))
+
+		status, code := refusal(t, unlink(t, client, only.ID))
+		assert.Equal(t, http.StatusConflict, status)
+		assert.Equal(t, domain.ErrUserLastSignInMethod().Code, code)
 	})
 
 	t.Run("unlinking records the event", func(t *testing.T) {
