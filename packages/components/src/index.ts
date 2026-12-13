@@ -3,9 +3,10 @@
  * Zitadel auth UI.
  *
  * Importing this module side-effect-registers every shipped `<zl-*>` atom and
- * the `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>` and
- * `<zitadel-account>` orchestrators. Tree-shake by importing the leaf subpaths instead (e.g.
- * `@zitadel/components/atoms`).
+ * the `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>`,
+ * `<zitadel-my-details>`, `<zitadel-my-sessions>`, `<zitadel-my-password>`,
+ * `<zitadel-my-accounts>` and `<zitadel-my-apps>` orchestrators. Tree-shake by importing the leaf
+ * subpaths instead (e.g. `@zitadel/components/atoms`).
  */
 
 import "./internal/lit-dev-mode.js";
@@ -82,8 +83,13 @@ export {
   ZitadelLogin,
   loginPreviewStatesFor,
   type LoginPreviewState,
-  ZitadelAccount,
   ZitadelLogout,
+  ZitadelMyDetails,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMyPassword,
+  ZitadelMySessions,
+  ZitadelMyProfile,
   ZitadelSession,
   applyBrandingTokens,
   brandingDeclarations,

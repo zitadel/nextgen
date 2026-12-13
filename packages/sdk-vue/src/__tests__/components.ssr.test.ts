@@ -5,7 +5,7 @@ import {
   type ZitadelWidgetName,
   widgetNames,
   widgetTags,
-  ZITADEL_ACCOUNT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -19,7 +19,12 @@ import {
 import ZitadelLogin from "../components/ZitadelLogin";
 import ZitadelLogout from "../components/ZitadelLogout";
 import ZitadelSession from "../components/ZitadelSession";
-import ZitadelAccount from "../components/ZitadelAccount";
+import ZitadelMyProfile from "../components/ZitadelMyProfile";
+import ZitadelMyDetails from "../components/ZitadelMyDetails";
+import ZitadelMyPassword from "../components/ZitadelMyPassword";
+import ZitadelMyAccounts from "../components/ZitadelMyAccounts";
+import ZitadelMyApps from "../components/ZitadelMyApps";
+import ZitadelMySessions from "../components/ZitadelMySessions";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
@@ -40,7 +45,12 @@ const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 async function serverAttributes(
   tag: string,
   component:
-    | typeof ZitadelAccount
+    | typeof ZitadelMyProfile
+    | typeof ZitadelMyPassword
+    | typeof ZitadelMyAccounts
+    | typeof ZitadelMyApps
+    | typeof ZitadelMyDetails
+    | typeof ZitadelMySessions
     | typeof ZitadelLogin
     | typeof ZitadelLogout
     | typeof ZitadelSession,
@@ -79,7 +89,12 @@ async function renderAttributes(
       login: ZitadelLogin,
       logout: ZitadelLogout,
       session: ZitadelSession,
-      account: ZitadelAccount,
+      myPassword: ZitadelMyPassword,
+      myAccounts: ZitadelMyAccounts,
+      myApps: ZitadelMyApps,
+      myProfile: ZitadelMyProfile,
+      myDetails: ZitadelMyDetails,
+      mySessions: ZitadelMySessions,
     }[widget],
     props,
   );
@@ -91,18 +106,36 @@ describe("properties and callbacks stay out of the server markup", () => {
   const handlers = {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
+    myPassword: ZITADEL_MY_EVENT_HANDLERS,
+    myAccounts: ZITADEL_MY_EVENT_HANDLERS,
+    myApps: ZITADEL_MY_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
-    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
+    myProfile: ZITADEL_MY_EVENT_HANDLERS,
+    myDetails: ZITADEL_MY_EVENT_HANDLERS,
+    mySessions: ZITADEL_MY_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(
     "writes no property and no callback of the %s widget as an attribute",
     async (widget) => {
       const callbacks = Object.values(handlers[widget]);
-      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const properties = [
+        "project",
+        ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
+        ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myAccounts" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myApps" ? ["locales"] : []),
+      ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
-        ...(widget === "login" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myProfile" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myDetails" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myPassword" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myAccounts" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myApps" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "mySessions" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(
           callbacks.map((name) => {
             return [name, () => undefined];

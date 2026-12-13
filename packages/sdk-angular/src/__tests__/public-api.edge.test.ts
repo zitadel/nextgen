@@ -8,7 +8,12 @@ import { createApplication } from "@angular/platform-browser";
 import { provideServerRendering, renderApplication } from "@angular/platform-server";
 import {
   businessLocales,
-  ZitadelAccount,
+  ZitadelMyProfile,
+  ZitadelMyDetails,
+  ZitadelMyPassword,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMySessions,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -39,7 +44,12 @@ const render = async <Component>(
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
-  account: ZitadelAccount,
+  myProfile: ZitadelMyProfile,
+  myPassword: ZitadelMyPassword,
+  myAccounts: ZitadelMyAccounts,
+  myApps: ZitadelMyApps,
+  myDetails: ZitadelMyDetails,
+  mySessions: ZitadelMySessions,
   logout: ZitadelLogout,
 };
 

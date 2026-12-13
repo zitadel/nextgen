@@ -24,8 +24,18 @@ import { describe, expect, expectTypeOf } from "vitest";
 
 import {
   businessLocales,
-  ZitadelAccount,
-  type ZitadelAccountProps,
+  ZitadelMyDetails,
+  type ZitadelMyDetailsProps,
+  ZitadelMyPassword,
+  type ZitadelMyPasswordProps,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  type ZitadelMyAccountsProps,
+  type ZitadelMyAppsProps,
+  ZitadelMySessions,
+  type ZitadelMySessionsProps,
+  ZitadelMyProfile,
+  type ZitadelMyProfileProps,
   ZitadelLogin,
   type ZitadelLoginProps,
   ZitadelLogout,
@@ -96,11 +106,44 @@ describe("the exported props types describe what the components accept", () => {
     expectTypeOf<ZitadelLogoutProps>().toExtend<Accepted>();
   });
 
-  it("ZitadelAccountProps is accepted by ZitadelAccount", () => {
-    type Accepted = React.ComponentProps<typeof ZitadelAccount>;
+  it("ZitadelMyDetailsProps is accepted by ZitadelMyDetails", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelMyDetails>;
 
-    expectTypeOf<keyof ZitadelAccountProps>().toExtend<keyof Accepted>();
-    expectTypeOf<ZitadelAccountProps>().toExtend<Accepted>();
+    expectTypeOf<keyof ZitadelMyDetailsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyDetailsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMySessionsProps is accepted by ZitadelMySessions", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelMySessions>;
+
+    expectTypeOf<keyof ZitadelMySessionsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMySessionsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyPasswordProps is accepted by ZitadelMyPassword", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelMyPassword>;
+
+    expectTypeOf<keyof ZitadelMyPasswordProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyPasswordProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyAccountsProps is accepted by ZitadelMyAccounts", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelMyAccounts>;
+
+    expectTypeOf<keyof ZitadelMyAccountsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyAccountsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyAppsProps is accepted by ZitadelMyApps", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelMyApps>;
+
+    expectTypeOf<keyof ZitadelMyAppsProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyAppsProps>().toExtend<Accepted>();
+  });
+
+  it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelMyProfile>;
+
+    expectTypeOf<keyof ZitadelMyProfileProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyProfileProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -500,7 +543,12 @@ type WidgetProps = {
   login: ZitadelLoginProps;
   logout: ZitadelLogoutProps;
   session: ZitadelSessionProps;
-  account: ZitadelAccountProps;
+  myProfile: ZitadelMyProfileProps;
+  myDetails: ZitadelMyDetailsProps;
+  mySessions: ZitadelMySessionsProps;
+  myPassword: ZitadelMyPasswordProps;
+  myAccounts: ZitadelMyAccountsProps;
+  myApps: ZitadelMyAppsProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -510,7 +558,12 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     login: ZitadelLogin,
     logout: ZitadelLogout,
     session: ZitadelSession,
-    account: ZitadelAccount,
+    myProfile: ZitadelMyProfile,
+    myDetails: ZitadelMyDetails,
+    mySessions: ZitadelMySessions,
+    myPassword: ZitadelMyPassword,
+    myAccounts: ZitadelMyAccounts,
+    myApps: ZitadelMyApps,
   }[widget];
   let element: HTMLElement | null = null;
   const elementFor = ({ class: className, style, hidden, tabindex, ...rest }: Attributes) => (

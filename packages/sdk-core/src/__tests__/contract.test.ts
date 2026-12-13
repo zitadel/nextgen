@@ -719,11 +719,26 @@ describe("SDK public API ↔ the standard", () => {
     readonly entries: Readonly<Record<string, EntryDeclaration>>;
   }
 
-  const COMPONENTS = ["ZitadelAccount", "ZitadelLogin", "ZitadelLogout", "ZitadelSession"];
+  const COMPONENTS = [
+    "ZitadelLogin",
+    "ZitadelLogout",
+    "ZitadelMyDetails",
+    "ZitadelMyPassword",
+    "ZitadelMyAccounts",
+    "ZitadelMyApps",
+    "ZitadelMySessions",
+    "ZitadelMyProfile",
+    "ZitadelSession",
+  ];
   const WIDGET_TYPES = [
-    "ZitadelAccountProps",
     "ZitadelLoginProps",
     "ZitadelLogoutProps",
+    "ZitadelMyPasswordProps",
+    "ZitadelMyAccountsProps",
+    "ZitadelMyAppsProps",
+    "ZitadelMyDetailsProps",
+    "ZitadelMySessionsProps",
+    "ZitadelMyProfileProps",
     "ZitadelSessionProps",
     "ZitadelFlowStepDetail",
     "ZitadelFlowInputDetail",
@@ -732,6 +747,7 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelFlowErrorDetail",
     "ZitadelSignoutDetail",
     "ZitadelSessionErrorDetail",
+    "ZitadelProfileUpdateDetail",
     "ZitadelFlowPurpose",
     "ZitadelFlowStep",
     "ZitadelFlowBehavior",

@@ -12,7 +12,12 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import * as tanstackReact from "../components";
-import { ZitadelAccount, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../components";
+import { ZitadelMyProfile, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../components";
+import { ZitadelMyDetails } from "../components";
+import { ZitadelMyPassword } from "../components";
+import { ZitadelMyAccounts } from "../components";
+import { ZitadelMyApps } from "../components";
+import { ZitadelMySessions } from "../components";
 import {
   elementValues,
   firstStepShown,
@@ -74,7 +79,12 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelLogin", ZitadelLogin],
     ["ZitadelLogout", ZitadelLogout],
     ["ZitadelSession", ZitadelSession],
-    ["ZitadelAccount", ZitadelAccount],
+    ["ZitadelMyProfile", ZitadelMyProfile],
+    ["ZitadelMyDetails", ZitadelMyDetails],
+    ["ZitadelMyPassword", ZitadelMyPassword],
+    ["ZitadelMyAccounts", ZitadelMyAccounts],
+    ["ZitadelMyApps", ZitadelMyApps],
+    ["ZitadelMySessions", ZitadelMySessions],
   ])("renders no %s markup on the server", (_name, Widget) => {
     expect(renderToString(createElement(Widget as ElementType, { project }))).toBe("");
   });
@@ -113,7 +123,12 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelLogin", ZitadelLogin, widgetTags.login],
     ["ZitadelLogout", ZitadelLogout, widgetTags.logout],
     ["ZitadelSession", ZitadelSession, widgetTags.session],
-    ["ZitadelAccount", ZitadelAccount, widgetTags.account],
+    ["ZitadelMyProfile", ZitadelMyProfile, widgetTags.myProfile],
+    ["ZitadelMyDetails", ZitadelMyDetails, widgetTags.myDetails],
+    ["ZitadelMyPassword", ZitadelMyPassword, widgetTags.myPassword],
+    ["ZitadelMyAccounts", ZitadelMyAccounts, widgetTags.myAccounts],
+    ["ZitadelMyApps", ZitadelMyApps, widgetTags.myApps],
+    ["ZitadelMySessions", ZitadelMySessions, widgetTags.mySessions],
   ])("forwards a ref on %s to the element", async (_name, Widget, tag) => {
     const ref = createRef<HTMLElement>();
     await act(async () => {
@@ -128,7 +143,12 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelLogin", ZitadelLogin],
     ["ZitadelLogout", ZitadelLogout],
     ["ZitadelSession", ZitadelSession],
-    ["ZitadelAccount", ZitadelAccount],
+    ["ZitadelMyProfile", ZitadelMyProfile],
+    ["ZitadelMyDetails", ZitadelMyDetails],
+    ["ZitadelMyPassword", ZitadelMyPassword],
+    ["ZitadelMyAccounts", ZitadelMyAccounts],
+    ["ZitadelMyApps", ZitadelMyApps],
+    ["ZitadelMySessions", ZitadelMySessions],
   ])("keeps the %s display name", (name, Widget) => {
     expect(Widget.displayName).toBe(name);
   });
@@ -142,7 +162,12 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     ["ZitadelLogin", tanstackReact.ZitadelLogin, sdkReact.ZitadelLogin],
     ["ZitadelLogout", tanstackReact.ZitadelLogout, sdkReact.ZitadelLogout],
     ["ZitadelSession", tanstackReact.ZitadelSession, sdkReact.ZitadelSession],
-    ["ZitadelAccount", tanstackReact.ZitadelAccount, sdkReact.ZitadelAccount],
+    ["ZitadelMyProfile", tanstackReact.ZitadelMyProfile, sdkReact.ZitadelMyProfile],
+    ["ZitadelMyDetails", tanstackReact.ZitadelMyDetails, sdkReact.ZitadelMyDetails],
+    ["ZitadelMyPassword", tanstackReact.ZitadelMyPassword, sdkReact.ZitadelMyPassword],
+    ["ZitadelMyAccounts", tanstackReact.ZitadelMyAccounts, sdkReact.ZitadelMyAccounts],
+    ["ZitadelMyApps", tanstackReact.ZitadelMyApps, sdkReact.ZitadelMyApps],
+    ["ZitadelMySessions", tanstackReact.ZitadelMySessions, sdkReact.ZitadelMySessions],
   ])("defines %s itself, as a client-only wrapper of the @zitadel/sdk-react one", (_n, own, ui) => {
     expect(own).toBeDefined();
     expect(own).not.toBe(ui);
@@ -150,7 +175,12 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
 
   it("exports exactly the widget values the standard requires", () => {
     expect(Object.keys(tanstackReact).sort()).toEqual([
-      "ZitadelAccount",
+      "ZitadelMyProfile",
+      "ZitadelMyDetails",
+      "ZitadelMyPassword",
+      "ZitadelMyAccounts",
+      "ZitadelMyApps",
+      "ZitadelMySessions",
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",

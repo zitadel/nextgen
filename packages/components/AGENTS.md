@@ -2,7 +2,7 @@
 
 The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
 (`<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`,
-`<zitadel-account>`). Consumer docs:
+`<zitadel-my-profile>`). Consumer docs:
 [`README.md`](README.md). To add an atom, follow the recipe in
 [`apps/storybook/AGENTS.md`](../../apps/storybook/AGENTS.md).
 

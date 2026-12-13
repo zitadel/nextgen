@@ -1,6 +1,6 @@
 import type {
   ZitadelStandardAttributeProps,
-  ZitadelAccountProps as ZitadelAccountWidgetProps,
+  ZitadelMyProfileProps as ZitadelMyProfileWidgetProps,
   ZitadelLoginProps as ZitadelLoginWidgetProps,
   ZitadelLogoutProps as ZitadelLogoutWidgetProps,
   ZitadelSessionProps as ZitadelSessionWidgetProps,
@@ -26,6 +26,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-core/types";
 
 /**
@@ -69,10 +70,26 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttribu
 export type ZitadelSessionProps = ZitadelSessionWidgetProps & ZitadelWidgetAttributes;
 
 /**
- * Props of {@link ZitadelAccount}: the widget's own props and event callback
+ * Props of {@link ZitadelMyProfile}: the widget's own props and event callbacks
  * plus the standard HTML attributes.
  *
  * Every widget prop is optional; one that is unset keeps the widget's own
  * default.
  */
-export type ZitadelAccountProps = ZitadelAccountWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyProfileProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
+ * Props of {@link ZitadelMyDetails}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMySessions}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyPassword}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyAccounts}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyApps}: the widget's own props and event callbacks plus the standard
+ * HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own default.
+ */
+export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;

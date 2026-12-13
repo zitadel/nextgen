@@ -2,12 +2,17 @@ import { $ } from "@qwik.dev/core";
 import { renderToString } from "@qwik.dev/core/server";
 import { describe, expect, it } from "vitest";
 
-import { ZitadelAccount, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import { ZitadelMyProfile, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import { ZitadelMyDetails } from "../index";
+import { ZitadelMyPassword } from "../index";
+import { ZitadelMyAccounts } from "../index";
+import { ZitadelMyApps } from "../index";
+import { ZitadelMySessions } from "../index";
 import {
   type ZitadelWidgetName,
   widgetNames,
   widgetTags,
-  ZITADEL_ACCOUNT_EVENT_HANDLERS,
+  ZITADEL_MY_EVENT_HANDLERS,
   ZITADEL_LOGIN_EVENT_HANDLERS,
   ZITADEL_LOGOUT_EVENT_HANDLERS,
   ZITADEL_SESSION_EVENT_HANDLERS,
@@ -47,17 +52,35 @@ describe("properties and callbacks stay out of the server markup", () => {
     login: ZITADEL_LOGIN_EVENT_HANDLERS,
     logout: ZITADEL_LOGOUT_EVENT_HANDLERS,
     session: ZITADEL_SESSION_EVENT_HANDLERS,
-    account: ZITADEL_ACCOUNT_EVENT_HANDLERS,
+    myProfile: ZITADEL_MY_EVENT_HANDLERS,
+    myPassword: ZITADEL_MY_EVENT_HANDLERS,
+    myAccounts: ZITADEL_MY_EVENT_HANDLERS,
+    myApps: ZITADEL_MY_EVENT_HANDLERS,
+    myDetails: ZITADEL_MY_EVENT_HANDLERS,
+    mySessions: ZITADEL_MY_EVENT_HANDLERS,
   };
 
   it.each(widgetNames)(
     "writes no property and no callback of the %s widget as an attribute",
     async (widget) => {
       const callbacks = Object.values(handlers[widget]);
-      const properties = ["project", ...(widget === "login" ? ["locales"] : [])];
+      const properties = [
+        "project",
+        ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
+        ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myAccounts" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myApps" ? ["locales"] : []),
+      ];
       const attributes = await renderAttributes(widget, {
         project: { projectId: "p1", proxyPath: "/px" },
-        ...(widget === "login" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myProfile" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myDetails" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myPassword" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myAccounts" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "myApps" ? { locales: { en: {} } } : {}),
+        ...(widget === "login" || widget === "mySessions" ? { locales: { en: {} } } : {}),
         ...Object.fromEntries(callbacks.map((name) => [name, $(() => undefined)])),
       });
 
@@ -79,7 +102,12 @@ async function renderAttributes(
     login: ZitadelLogin,
     logout: ZitadelLogout,
     session: ZitadelSession,
-    account: ZitadelAccount,
+    myProfile: ZitadelMyProfile,
+    myPassword: ZitadelMyPassword,
+    myAccounts: ZitadelMyAccounts,
+    myApps: ZitadelMyApps,
+    myDetails: ZitadelMyDetails,
+    mySessions: ZitadelMySessions,
   }[widget];
   const { tabindex, ...rest } = props;
   return serverAttributes(

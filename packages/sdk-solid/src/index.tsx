@@ -1,7 +1,12 @@
 import type {
-  ZitadelAccount as ZitadelAccountElement,
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
+  ZitadelMyDetails as ZitadelMyDetailsElement,
+  ZitadelMyPassword as ZitadelMyPasswordElement,
+  ZitadelMyAccounts as ZitadelMyAccountsElement,
+  ZitadelMyApps as ZitadelMyAppsElement,
+  ZitadelMySessions as ZitadelMySessionsElement,
+  ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
@@ -13,7 +18,13 @@ import "@zitadel/components";
 import type { JSX } from "solid-js";
 import { Dynamic } from "solid-js/web";
 
-import { withDetail, standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
+import {
+  withDetail,
+  standardAttributes,
+  widgetTags,
+  ZITADEL_MY_EVENT_HANDLERS,
+  ZITADEL_MY_EVENTS,
+} from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
   getApi,
@@ -30,18 +41,26 @@ import type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
   ZitadelWidgetAttributes,
 } from "./types.js";
 import type {
-  ZitadelAccountProps as CoreAccountProps,
   ZitadelLoginProps as CoreLoginProps,
   ZitadelLogoutProps as CoreLogoutProps,
+  ZitadelMyEventMap,
+  ZitadelWidgetTag,
+  ZitadelMyDetailsProps as CoreMyDetailsProps,
+  ZitadelMyPasswordProps as CoreMyPasswordProps,
+  ZitadelMyAccountsProps as CoreMyAccountsProps,
+  ZitadelMyAppsProps as CoreMyAppsProps,
+  ZitadelMySessionsProps as CoreMySessionsProps,
+  ZitadelMyProfileProps as CoreMyProfileProps,
   ZitadelSessionProps as CoreSessionProps,
 } from "@zitadel/sdk-core/types";
 
 /**
  * Adds the widget tags to Solid's JSX typing, so `<zitadel-login>`, `<zitadel-logout>`,
- * `<zitadel-session>` and `<zitadel-account>` type-check as intrinsic elements.
+ * `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-details>` type-check as intrinsic elements.
  *
  * The components in this package render these tags through `Dynamic`, which does not need the
  * typing, but an app that writes a widget tag by hand in JSX does. Properties that carry objects
@@ -191,14 +210,14 @@ declare module "solid-js" {
         "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
       };
       /**
-       * The signed-in user's account area. Its attributes and properties mirror the props of
-       * {@link ZitadelAccount}.
+       * The signed-in user's account page. Its attributes and properties mirror the props of
+       * {@link ZitadelMyProfile}.
        */
-      [widgetTags.account]: Omit<HTMLAttributes<HTMLElement>, "ref"> & {
+      [widgetTags.myProfile]: Omit<HTMLAttributes<HTMLElement>, "ref"> & {
         /**
          * The element reference, as a variable or a callback.
          */
-        ref?: ZitadelAccountElement | ((el: ZitadelAccountElement) => void);
+        ref?: ZitadelMyProfileElement | ((el: ZitadelMyProfileElement) => void);
         /**
          * The project handle, assigned as a DOM property because it carries the publishable key.
          */
@@ -220,9 +239,13 @@ declare module "solid-js" {
          */
         "publishable-key"?: string;
         /**
-         * The attribute that names the only account section to show.
+         * The BCP-47 language tag attribute.
          */
-        section?: string;
+        lang?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
         /**
          * The layout attribute: a framed widget or a full page.
          */
@@ -236,10 +259,334 @@ declare module "solid-js" {
          */
         "attr:suppress-header"?: string;
         /**
-         * Called when loading the session fails.
+         * Called when the session ends.
+         */
+        "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
+        /**
+         * Called when loading the session or signing out fails.
          */
         "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
+        /**
+         * Called after the signed-in user changed something on the page.
+         */
+        "on:zitadel-profile-update"?: (event: CustomEvent<ZitadelProfileUpdateDetail>) => void;
       };
+
+      /**
+       * The signed-in user's own details. Its attributes and properties mirror the props of
+       * {@link ZitadelMyDetails}.
+       */
+      [widgetTags.myDetails]: Omit<HTMLAttributes<HTMLElement>, "ref"> & {
+        /**
+         * The element reference, as a variable or a callback.
+         */
+        ref?: ZitadelMyDetailsElement | ((el: ZitadelMyDetailsElement) => void);
+        /**
+         * The project handle, assigned as a DOM property because it carries the publishable key.
+         */
+        "prop:project"?: ZitadelProject;
+        /**
+         * The project id attribute, present in server markup.
+         */
+        "project-id"?: string;
+        /**
+         * The same-origin proxy path attribute, present in server markup.
+         */
+        "proxy-path"?: string;
+        /**
+         * The base URL attribute of the Zitadel instance.
+         */
+        url?: string;
+        /**
+         * The publishable key attribute, which is browser-safe.
+         */
+        "publishable-key"?: string;
+        /**
+         * The BCP-47 language tag attribute.
+         */
+        lang?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
+        /**
+         * The layout attribute: a framed widget or a full page.
+         */
+        variant?: "widget" | "page";
+        /**
+         * The color scheme attribute.
+         */
+        theme?: "light" | "dark" | "auto";
+        /**
+         * Whether to hide the widget heading, as a boolean attribute.
+         */
+        "attr:suppress-header"?: string;
+        /**
+         * Called when the session ends.
+         */
+        "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
+        /**
+         * Called when loading the session or signing out fails.
+         */
+        "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
+        /**
+         * Called after the signed-in user changed something on the page.
+         */
+        "on:zitadel-profile-update"?: (event: CustomEvent<ZitadelProfileUpdateDetail>) => void;
+      };
+
+      /**
+       * The places the signed-in user is signed in. Its attributes and properties mirror the props of
+       * {@link ZitadelMySessions}.
+       */
+      [widgetTags.mySessions]: Omit<HTMLAttributes<HTMLElement>, "ref"> & {
+        /**
+         * The element reference, as a variable or a callback.
+         */
+        ref?: ZitadelMySessionsElement | ((el: ZitadelMySessionsElement) => void);
+        /**
+         * The project handle, assigned as a DOM property because it carries the publishable key.
+         */
+        "prop:project"?: ZitadelProject;
+        /**
+         * The project id attribute, present in server markup.
+         */
+        "project-id"?: string;
+        /**
+         * The same-origin proxy path attribute, present in server markup.
+         */
+        "proxy-path"?: string;
+        /**
+         * The base URL attribute of the Zitadel instance.
+         */
+        url?: string;
+        /**
+         * The publishable key attribute, which is browser-safe.
+         */
+        "publishable-key"?: string;
+        /**
+         * The BCP-47 language tag attribute.
+         */
+        lang?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
+        /**
+         * The layout attribute: a framed widget or a full page.
+         */
+        variant?: "widget" | "page";
+        /**
+         * The color scheme attribute.
+         */
+        theme?: "light" | "dark" | "auto";
+        /**
+         * Whether to hide the widget heading, as a boolean attribute.
+         */
+        "attr:suppress-header"?: string;
+        /**
+         * Called when the session ends.
+         */
+        "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
+        /**
+         * Called when loading the session or signing out fails.
+         */
+        "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
+        /**
+         * Called after the signed-in user changed something on the page.
+         */
+        "on:zitadel-profile-update"?: (event: CustomEvent<ZitadelProfileUpdateDetail>) => void;
+      };
+
+      /**
+       * The password change of the signed-in user. Its attributes and properties mirror the props of
+       * {@link ZitadelMyPassword}.
+       */
+      [widgetTags.myPassword]: Omit<HTMLAttributes<HTMLElement>, "ref"> & {
+        /**
+         * The element reference, as a variable or a callback.
+         */
+        ref?: ZitadelMyPasswordElement | ((el: ZitadelMyPasswordElement) => void);
+        /**
+         * The project handle, assigned as a DOM property because it carries the publishable key.
+         */
+        "prop:project"?: ZitadelProject;
+        /**
+         * The project id attribute, present in server markup.
+         */
+        "project-id"?: string;
+        /**
+         * The same-origin proxy path attribute, present in server markup.
+         */
+        "proxy-path"?: string;
+        /**
+         * The base URL attribute of the Zitadel instance.
+         */
+        url?: string;
+        /**
+         * The publishable key attribute, which is browser-safe.
+         */
+        "publishable-key"?: string;
+        /**
+         * The BCP-47 language tag attribute.
+         */
+        lang?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
+        /**
+         * The layout attribute: a framed widget or a full page.
+         */
+        variant?: "widget" | "page";
+        /**
+         * The color scheme attribute.
+         */
+        theme?: "light" | "dark" | "auto";
+        /**
+         * Whether to hide the widget heading, as a boolean attribute.
+         */
+        "attr:suppress-header"?: string;
+        /**
+         * Called when the session ends.
+         */
+        "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
+        /**
+         * Called when loading the session or signing out fails.
+         */
+        "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
+        /**
+         * Called after the signed-in user changed something on the page.
+         */
+        "on:zitadel-profile-update"?: (event: CustomEvent<ZitadelProfileUpdateDetail>) => void;
+      };
+
+      /**
+       * The linked accounts of the signed-in user. Its attributes and properties mirror the props of
+       * {@link ZitadelMyAccounts}.
+       */
+      [widgetTags.myAccounts]: Omit<HTMLAttributes<HTMLElement>, "ref"> & {
+        /**
+         * The element reference, as a variable or a callback.
+         */
+        ref?: ZitadelMyAccountsElement | ((el: ZitadelMyAccountsElement) => void);
+        /**
+         * The project handle, assigned as a DOM property because it carries the publishable key.
+         */
+        "prop:project"?: ZitadelProject;
+        /**
+         * The project id attribute, present in server markup.
+         */
+        "project-id"?: string;
+        /**
+         * The same-origin proxy path attribute, present in server markup.
+         */
+        "proxy-path"?: string;
+        /**
+         * The base URL attribute of the Zitadel instance.
+         */
+        url?: string;
+        /**
+         * The publishable key attribute, which is browser-safe.
+         */
+        "publishable-key"?: string;
+        /**
+         * The BCP-47 language tag attribute.
+         */
+        lang?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
+        /**
+         * The layout attribute: a framed widget or a full page.
+         */
+        variant?: "widget" | "page";
+        /**
+         * The color scheme attribute.
+         */
+        theme?: "light" | "dark" | "auto";
+        /**
+         * Whether to hide the widget heading, as a boolean attribute.
+         */
+        "attr:suppress-header"?: string;
+        /**
+         * Called when the session ends.
+         */
+        "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
+        /**
+         * Called when loading the session or signing out fails.
+         */
+        "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
+        /**
+         * Called after the signed-in user changed something on the page.
+         */
+        "on:zitadel-profile-update"?: (event: CustomEvent<ZitadelProfileUpdateDetail>) => void;
+      };
+
+      /**
+       * The connected apps of the signed-in user. Its attributes and properties mirror the props of
+       * {@link ZitadelMyApps}.
+       */
+      [widgetTags.myApps]: Omit<HTMLAttributes<HTMLElement>, "ref"> & {
+        /**
+         * The element reference, as a variable or a callback.
+         */
+        ref?: ZitadelMyAppsElement | ((el: ZitadelMyAppsElement) => void);
+        /**
+         * The project handle, assigned as a DOM property because it carries the publishable key.
+         */
+        "prop:project"?: ZitadelProject;
+        /**
+         * The project id attribute, present in server markup.
+         */
+        "project-id"?: string;
+        /**
+         * The same-origin proxy path attribute, present in server markup.
+         */
+        "proxy-path"?: string;
+        /**
+         * The base URL attribute of the Zitadel instance.
+         */
+        url?: string;
+        /**
+         * The publishable key attribute, which is browser-safe.
+         */
+        "publishable-key"?: string;
+        /**
+         * The BCP-47 language tag attribute.
+         */
+        lang?: string;
+        /**
+         * The locale overlays, assigned as a DOM property.
+         */
+        "prop:locales"?: Record<string, Partial<Record<string, string>>>;
+        /**
+         * The layout attribute: a framed widget or a full page.
+         */
+        variant?: "widget" | "page";
+        /**
+         * The color scheme attribute.
+         */
+        theme?: "light" | "dark" | "auto";
+        /**
+         * Whether to hide the widget heading, as a boolean attribute.
+         */
+        "attr:suppress-header"?: string;
+        /**
+         * Called when the session ends.
+         */
+        "on:zitadel-signout"?: (event: CustomEvent<ZitadelSignoutDetail>) => void;
+        /**
+         * Called when loading the session or signing out fails.
+         */
+        "on:zitadel-session-error"?: (event: CustomEvent<ZitadelSessionErrorDetail>) => void;
+        /**
+         * Called after the signed-in user changed something on the page.
+         */
+        "on:zitadel-profile-update"?: (event: CustomEvent<ZitadelProfileUpdateDetail>) => void;
+      };
+
       /**
        * The signed-in session card. Its attributes and properties mirror the props of
        * {@link ZitadelSession}.
@@ -446,22 +793,22 @@ export type ZitadelSessionProps = CoreSessionProps &
   };
 
 /**
- * The props of {@link ZitadelAccount}: the widget props from `@zitadel/sdk-core`, the standard HTML
- * attributes and a `ref`.
+ * The props of {@link ZitadelMyProfile}: the widget props from `@zitadel/sdk-core`, the standard
+ * HTML attributes and a `ref`.
  *
- * The standard HTML attributes let an app style and label the account area without a wrapper
+ * The standard HTML attributes let an app style and label the account page without a wrapper
  * element. Nothing else reaches the element: a prop outside the widget props and those attributes
  * is a type error, so nothing the type accepts is dropped.
  *
  * @example
  * ```tsx
- * const props: ZitadelAccountProps = { project, class: "account" };
+ * const props: ZitadelMyProfileProps = { project, class: "account" };
  * ```
  */
-export type ZitadelAccountProps = CoreAccountProps &
+export type ZitadelMyProfileProps = CoreMyProfileProps &
   ZitadelWidgetAttributes & {
     /**
-     * Receives the underlying `<zitadel-account>` element, either as a variable or through a
+     * Receives the underlying `<zitadel-my-profile>` element, either as a variable or through a
      * callback.
      *
      * Solid resolves the reference after it creates the element, which happens in the browser
@@ -469,10 +816,160 @@ export type ZitadelAccountProps = CoreAccountProps &
      *
      * @example
      * ```tsx
-     * <ZitadelAccount project={project} ref={(el) => console.log(el.tagName)} />
+     * <ZitadelMyProfile project={project} ref={(el) => console.log(el.tagName)} />
      * ```
      */
-    ref?: ZitadelAccountElement | ((el: ZitadelAccountElement) => void);
+    ref?: ZitadelMyProfileElement | ((el: ZitadelMyProfileElement) => void);
+  };
+
+/**
+ * The props of {@link ZitadelMyDetails}: the widget props from `@zitadel/sdk-core`, the standard
+ * HTML attributes and a `ref`.
+ *
+ * The standard HTML attributes let an app style and label the account page without a wrapper
+ * element. Nothing else reaches the element: a prop outside the widget props and those attributes
+ * is a type error, so nothing the type accepts is dropped.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyDetailsProps = { project, class: "account" };
+ * ```
+ */
+export type ZitadelMyDetailsProps = CoreMyDetailsProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Receives the underlying `<zitadel-my-details>` element, either as a variable or through a
+     * callback.
+     *
+     * Solid resolves the reference after it creates the element, which happens in the browser
+     * only.
+     *
+     * @example
+     * ```tsx
+     * <ZitadelMyDetails project={project} ref={(el) => console.log(el.tagName)} />
+     * ```
+     */
+    ref?: ZitadelMyDetailsElement | ((el: ZitadelMyDetailsElement) => void);
+  };
+
+/**
+ * The props of {@link ZitadelMySessions}: the widget props from `@zitadel/sdk-core`, the standard
+ * HTML attributes and a `ref`.
+ *
+ * The standard HTML attributes let an app style and label the account page without a wrapper
+ * element. Nothing else reaches the element: a prop outside the widget props and those attributes
+ * is a type error, so nothing the type accepts is dropped.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMySessionsProps = { project, class: "account" };
+ * ```
+ */
+export type ZitadelMySessionsProps = CoreMySessionsProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Receives the underlying `<zitadel-my-sessions>` element, either as a variable or through a
+     * callback.
+     *
+     * Solid resolves the reference after it creates the element, which happens in the browser
+     * only.
+     *
+     * @example
+     * ```tsx
+     * <ZitadelMySessions project={project} ref={(el) => console.log(el.tagName)} />
+     * ```
+     */
+    ref?: ZitadelMySessionsElement | ((el: ZitadelMySessionsElement) => void);
+  };
+
+/**
+ * The props of {@link ZitadelMyPassword}: the widget props from `@zitadel/sdk-core`, the standard
+ * HTML attributes and a `ref`.
+ *
+ * The standard HTML attributes let an app style and label the account page without a wrapper
+ * element. Nothing else reaches the element: a prop outside the widget props and those attributes
+ * is a type error, so nothing the type accepts is dropped.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyPasswordProps = { project, class: "account" };
+ * ```
+ */
+export type ZitadelMyPasswordProps = CoreMyPasswordProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Receives the underlying `<zitadel-my-password>` element, either as a variable or through a
+     * callback.
+     *
+     * Solid resolves the reference after it creates the element, which happens in the browser
+     * only.
+     *
+     * @example
+     * ```tsx
+     * <ZitadelMyPassword project={project} ref={(el) => console.log(el.tagName)} />
+     * ```
+     */
+    ref?: ZitadelMyPasswordElement | ((el: ZitadelMyPasswordElement) => void);
+  };
+
+/**
+ * The props of {@link ZitadelMyAccounts}: the widget props from `@zitadel/sdk-core`, the standard
+ * HTML attributes and a `ref`.
+ *
+ * The standard HTML attributes let an app style and label the account page without a wrapper
+ * element. Nothing else reaches the element: a prop outside the widget props and those attributes
+ * is a type error, so nothing the type accepts is dropped.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyAccountsProps = { project, class: "account" };
+ * ```
+ */
+export type ZitadelMyAccountsProps = CoreMyAccountsProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Receives the underlying `<zitadel-my-accounts>` element, either as a variable or through a
+     * callback.
+     *
+     * Solid resolves the reference after it creates the element, which happens in the browser
+     * only.
+     *
+     * @example
+     * ```tsx
+     * <ZitadelMyAccounts project={project} ref={(el) => console.log(el.tagName)} />
+     * ```
+     */
+    ref?: ZitadelMyAccountsElement | ((el: ZitadelMyAccountsElement) => void);
+  };
+
+/**
+ * The props of {@link ZitadelMyApps}: the widget props from `@zitadel/sdk-core`, the standard
+ * HTML attributes and a `ref`.
+ *
+ * The standard HTML attributes let an app style and label the apps page without a wrapper
+ * element. Nothing else reaches the element: a prop outside the widget props and those attributes
+ * is a type error, so nothing the type accepts is dropped.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyAppsProps = { project, class: "apps" };
+ * ```
+ */
+export type ZitadelMyAppsProps = CoreMyAppsProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Receives the underlying `<zitadel-my-apps>` element, either as a variable or through a
+     * callback.
+     *
+     * Solid resolves the reference after it creates the element, which happens in the browser
+     * only.
+     *
+     * @example
+     * ```tsx
+     * <ZitadelMyApps project={project} ref={(el) => console.log(el.tagName)} />
+     * ```
+     */
+    ref?: ZitadelMyAppsElement | ((el: ZitadelMyAppsElement) => void);
   };
 
 /**
@@ -496,6 +993,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "./types.js";
 
 /*
@@ -710,41 +1208,274 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
 }
 
 /**
- * Renders the `<zitadel-account>` area of the signed-in user.
+ * What one `<zitadel-my-*>` wrapper is made of.
  *
- * The widget shows who is signed in and the account sections, and says so when nobody is signed in.
- * Pass `section` to show one section inside your own navigation. The component binds the
- * {@link ZitadelProject} handle as a DOM property, writes the project coordinates as attributes (so
- * they are in server markup), and forwards the `zitadel-session-error` event of the widget to the
- * optional `onSessionError` callback. It builds its element with Solid's `Dynamic`, for the reason
- * given at {@link ZitadelSession}.
+ * @example
+ * ```ts
+ * const entry: MyWidgetEntry = MY_PROFILE;
+ * ```
+ */
+interface MyWidgetEntry<Tag extends ZitadelWidgetTag = ZitadelWidgetTag> {
+  /**
+   * The custom element the wrapper renders.
+   */
+  readonly tag: Tag;
+  /**
+   * The string props written onto the element besides the project coordinates.
+   */
+  readonly attributes: readonly ("variant" | "theme" | "lang")[];
+  /**
+   * The element events the wrapper forwards to its callback props.
+   */
+  readonly events: readonly (keyof ZitadelMyEventMap)[];
+}
+
+/**
+ * Builds the Solid component that wraps one `<zitadel-my-*>` element.
+ *
+ * It builds its element with `Dynamic`, for the reason given at {@link ZitadelSession}.
+ *
+ * @param entry - The tag, attributes and events of the element.
+ * @returns A component taking the widget props, the standard HTML attributes and a `ref`.
+ * @example
+ * ```ts
+ * const Widget = createMyWidget(MY_PROFILE);
+ * ```
+ */
+function createMyWidget<
+  Tag extends ZitadelWidgetTag,
+  Props extends
+    | ZitadelMyProfileProps
+    | ZitadelMyDetailsProps
+    | ZitadelMySessionsProps
+    | ZitadelMyPasswordProps
+    | ZitadelMyAccountsProps
+    | ZitadelMyAppsProps,
+>(entry: MyWidgetEntry<Tag>): (props: Props) => JSX.Element {
+  return function MyWidget(props: Props): JSX.Element {
+    // The standard HTML attributes are the only extra props the element takes. Solid would assign
+    // them to a custom element as properties, so they take its `attr:` prefix.
+    const attributes = () => standardAttributes(props, "attr:");
+    const values = () => Object.fromEntries(entry.attributes.map((name) => [name, props[name]]));
+    const listeners = () =>
+      Object.fromEntries(
+        entry.events.map((name) => [
+          `on:${name}`,
+          (event: Event) => {
+            withDetail<never>(event, props[ZITADEL_MY_EVENT_HANDLERS[name]]);
+          },
+        ]),
+      );
+    return (
+      <Dynamic
+        component={entry.tag as string}
+        {...attributes()}
+        ref={props.ref}
+        prop:project={props.project}
+        prop:locales={props.locales}
+        {...projectAttributes(props)}
+        {...values()}
+        attr:suppress-header={flag(props.suppressHeader)}
+        {...listeners()}
+      />
+    );
+  };
+}
+
+/**
+ * The entry of the account page.
+ */
+const MY_PROFILE: MyWidgetEntry<typeof widgetTags.myProfile> = {
+  tag: widgetTags.myProfile,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * Renders the `<zitadel-my-profile>` page of the signed-in user.
+ *
+ * The widget shows who is signed in and the account tabs, and says so when nobody is signed in.
+ * The component binds the {@link ZitadelProject} handle and `locales` as DOM properties, writes the
+ * project coordinates as attributes (so they are in server markup), and forwards the widget's
+ * `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events to the optional
+ * `onSignout`, `onSessionError` and `onProfileUpdate` callbacks.
  *
  * @param props - The widget props, the standard HTML attributes and an optional `ref`.
  * @returns The JSX element of the widget.
  *
  * @example
  * ```tsx
- * import { ZitadelAccount } from "@zitadel/sdk-solid";
+ * import { ZitadelMyProfile } from "@zitadel/sdk-solid";
  *
- * <ZitadelAccount project={project} variant="page" />;
+ * <ZitadelMyProfile project={project} variant="page" />;
  * ```
  */
-export function ZitadelAccount(props: ZitadelAccountProps): JSX.Element {
-  // The standard HTML attributes are the only extra props the element takes. Solid would assign
-  // them to a custom element as properties, so they take its `attr:` prefix.
-  const attributes = () => standardAttributes(props, "attr:");
-  return (
-    <Dynamic
-      component={widgetTags.account}
-      {...attributes()}
-      ref={props.ref}
-      prop:project={props.project}
-      {...projectAttributes(props)}
-      section={props.section}
-      variant={props.variant}
-      theme={props.theme}
-      attr:suppress-header={flag(props.suppressHeader)}
-      on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
-    />
-  );
-}
+export const ZitadelMyProfile: (props: ZitadelMyProfileProps) => JSX.Element = createMyWidget<
+  typeof widgetTags.myProfile,
+  ZitadelMyProfileProps
+>(MY_PROFILE);
+
+/**
+ * The entry of the details element.
+ */
+const MY_DETAILS: MyWidgetEntry<typeof widgetTags.myDetails> = {
+  tag: widgetTags.myDetails,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * The entry of the sessions element.
+ */
+const MY_SESSIONS: MyWidgetEntry<typeof widgetTags.mySessions> = {
+  tag: widgetTags.mySessions,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * The entry of the password element.
+ */
+const MY_PASSWORD: MyWidgetEntry<typeof widgetTags.myPassword> = {
+  tag: widgetTags.myPassword,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * The entry of the accounts element.
+ */
+const MY_ACCOUNTS: MyWidgetEntry<typeof widgetTags.myAccounts> = {
+  tag: widgetTags.myAccounts,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * The entry of the apps element.
+ */
+const MY_APPS: MyWidgetEntry<typeof widgetTags.myApps> = {
+  tag: widgetTags.myApps,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
+ * Renders the `<zitadel-my-details>` element of the signed-in user.
+ *
+ * The element shows a form with the user's attributes, as far as the user schema lets them be edited.
+ * The component binds the {@link ZitadelProject} handle and `locales` as DOM properties, writes the
+ * project coordinates as attributes (so they are in server markup), and forwards the widget's
+ * `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events to the optional
+ * `onSignout`, `onSessionError` and `onProfileUpdate` callbacks.
+ *
+ * @param props - The widget props, the standard HTML attributes and an optional `ref`.
+ * @returns The JSX element of the widget.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyDetails } from "@zitadel/sdk-solid";
+ *
+ * <ZitadelMyDetails project={project} variant="page" />;
+ * ```
+ */
+export const ZitadelMyDetails: (props: ZitadelMyDetailsProps) => JSX.Element = createMyWidget<
+  typeof widgetTags.myDetails,
+  ZitadelMyDetailsProps
+>(MY_DETAILS);
+
+/**
+ * Renders the `<zitadel-my-sessions>` element of the signed-in user.
+ *
+ * The element shows a form with the user's attributes, as far as the user schema lets them be edited.
+ * The component binds the {@link ZitadelProject} handle and `locales` as DOM properties, writes the
+ * project coordinates as attributes (so they are in server markup), and forwards the widget's
+ * `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events to the optional
+ * `onSignout`, `onSessionError` and `onProfileUpdate` callbacks.
+ *
+ * @param props - The widget props, the standard HTML attributes and an optional `ref`.
+ * @returns The JSX element of the widget.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMySessions } from "@zitadel/sdk-solid";
+ *
+ * <ZitadelMySessions project={project} variant="page" />;
+ * ```
+ */
+export const ZitadelMySessions: (props: ZitadelMySessionsProps) => JSX.Element = createMyWidget<
+  typeof widgetTags.mySessions,
+  ZitadelMySessionsProps
+>(MY_SESSIONS);
+
+/**
+ * Renders the `<zitadel-my-password>` element of the signed-in user.
+ *
+ * The element asks for the current password and the new one, and changes the password.
+ * The component binds the {@link ZitadelProject} handle and `locales` as DOM properties, writes the
+ * project coordinates as attributes (so they are in server markup), and forwards the widget's
+ * `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events to the optional
+ * `onSignout`, `onSessionError` and `onProfileUpdate` callbacks.
+ *
+ * @param props - The widget props, the standard HTML attributes and an optional `ref`.
+ * @returns The JSX element of the widget.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyPassword } from "@zitadel/sdk-solid";
+ *
+ * <ZitadelMyPassword project={project} variant="page" />;
+ * ```
+ */
+export const ZitadelMyPassword: (props: ZitadelMyPasswordProps) => JSX.Element = createMyWidget<
+  typeof widgetTags.myPassword,
+  ZitadelMyPasswordProps
+>(MY_PASSWORD);
+
+/**
+ * Renders the `<zitadel-my-accounts>` element of the signed-in user.
+ *
+ * The element lists the linked accounts of the signed-in user and unlinks one.
+ * The component binds the {@link ZitadelProject} handle and `locales` as DOM properties, writes the
+ * project coordinates as attributes (so they are in server markup), and forwards the widget's
+ * `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events to the optional
+ * `onSignout`, `onSessionError` and `onProfileUpdate` callbacks.
+ *
+ * @param props - The widget props, the standard HTML attributes and an optional `ref`.
+ * @returns The JSX element of the widget.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyAccounts } from "@zitadel/sdk-solid";
+ *
+ * <ZitadelMyAccounts project={project} variant="page" />;
+ * ```
+ */
+export const ZitadelMyAccounts: (props: ZitadelMyAccountsProps) => JSX.Element = createMyWidget<
+  typeof widgetTags.myAccounts,
+  ZitadelMyAccountsProps
+>(MY_ACCOUNTS);
+
+/**
+ * Renders the `<zitadel-my-apps>` element of the signed-in user.
+ *
+ * The element lists the connected apps of the signed-in user and revokes one or all of them.
+ * The component binds the {@link ZitadelProject} handle and `locales` as DOM properties, writes the
+ * project coordinates as attributes (so they are in server markup), and forwards the widget's
+ * `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events to the optional
+ * `onSignout`, `onSessionError` and `onProfileUpdate` callbacks.
+ *
+ * @param props - The widget props, the standard HTML attributes and an optional `ref`.
+ * @returns The JSX element of the widget.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyApps } from "@zitadel/sdk-solid";
+ *
+ * <ZitadelMyApps project={project} variant="page" />;
+ * ```
+ */
+export const ZitadelMyApps: (props: ZitadelMyAppsProps) => JSX.Element = createMyWidget<
+  typeof widgetTags.myApps,
+  ZitadelMyAppsProps
+>(MY_APPS);

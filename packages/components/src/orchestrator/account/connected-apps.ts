@@ -5,7 +5,7 @@ import { t } from "../../styles/index.js";
 import { listConsents, revokeAllConsents, revokeConsent } from "../api-client.js";
 
 import { renderConfirmed } from "./confirm.js";
-import { formatTimestamp, listStyles } from "./list.js";
+import { breakableText, formatTimestamp, listStyles } from "./list.js";
 import type { AccountSection, AccountSectionContext } from "./section.js";
 
 /**
@@ -24,27 +24,36 @@ const ALL = "*";
  */
 function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountSectionContext) {
   const granted =
-    consent.scopes.length > 0 ? `Granted: ${consent.scopes.join(", ")}` : "Nothing granted";
+    consent.scopes.length > 0
+      ? context.text("account.apps.granted", { scopes: consent.scopes.join(", ") })
+      : context.text("account.apps.nothing_granted");
   return html`
     <li class="account-item" data-consent=${consent.id}>
       <div class="account-item-body">
-        <span>${consent.client_id}</span>
+        <span>${breakableText(consent.client_id)}</span>
         ${
           consent.resource
-            ? html`<span class="account-item-detail">For ${consent.resource}</span>`
+            ? html`<span class="account-item-detail">
+                ${context.text("account.apps.resource", { resource: consent.resource })}
+              </span>`
             : ""
         }
         <span class="account-item-detail">${granted}</span>
-        <span class="account-item-detail">Expires ${formatTimestamp(consent.expires_at)}</span>
+        <span class="account-item-detail">
+          ${context.text("account.apps.expires", { time: formatTimestamp(consent.expires_at) })}
+        </span>
       </div>
       ${renderConfirmed(context, {
         key: consent.id,
-        label: "Revoke",
-        question: "Revoke this app's access? It has to ask you again before it can reconnect.",
+        label: context.text("account.apps.revoke"),
+        question: context.text("account.apps.revoke_question"),
         run: () => {
-          void context.write((client, init) => {
-            return revokeConsent(client, context.projectId, consent.id, init);
-          });
+          void context.write(
+            (client, init) => {
+              return revokeConsent(client, context.projectId, consent.id, init);
+            },
+            { action: "revoke" },
+          );
         },
       })}
     </li>
@@ -55,9 +64,9 @@ function renderConsent(consent: ListMyConsents200ConsentsItem, context: AccountS
  * The apps the signed-in user let act for them.
  */
 export const connectedAppsSection: AccountSection<readonly ListMyConsents200ConsentsItem[]> = {
-  id: "connected-apps",
-  title: "Connected apps",
-  emptyMessage: "No apps are connected.",
+  id: "apps",
+  title: "account.apps.title",
+  emptyMessage: "account.apps.empty",
   styles: css`
     ${listStyles}
     .connected-apps {
@@ -88,12 +97,15 @@ export const connectedAppsSection: AccountSection<readonly ListMyConsents200Cons
         </ul>
         ${renderConfirmed(context, {
           key: ALL,
-          label: "Revoke all",
-          question: "Disconnect every app? Each one has to sign you in again.",
+          label: context.text("account.apps.revoke_all"),
+          question: context.text("account.apps.revoke_all_question"),
           run: () => {
-            void context.write((client, init) => {
-              return revokeAllConsents(client, context.projectId, init);
-            });
+            void context.write(
+              (client, init) => {
+                return revokeAllConsents(client, context.projectId, init);
+              },
+              { action: "revoke" },
+            );
           },
         })}
       </div>
