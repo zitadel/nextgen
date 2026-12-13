@@ -147,9 +147,9 @@ func personalTeamRefusal(ctx context.Context, stmts interface {
 
 // requirePersonalTeamAdmin refuses attaching a project to the team
 // GetPersonalTeamForUser resolved unless userID is its admin (ADR 099 §2).
-// The earliest team is the one sign-up made them admin of, but a user added
-// to a team before their first sign-in has that team as their earliest and
-// may hold no role on it: the project would then be its admins', not theirs.
+// GetPersonalTeamForUser only resolves teams the user admins, so this holds
+// already; it stays as the last word before a project gets attached, since a
+// project on a team the user does not admin would be its admins', not theirs.
 func requirePersonalTeamAdmin(ctx context.Context, stmts interface {
 	ListAuthzAssignments(ctx context.Context, projectID string, principalType domain.AuthzPrincipalType, principalID string, includeRevoked bool) ([]*domain.AuthzAssignment, error)
 }, platformProjectID, teamID, userID string) error {

@@ -128,7 +128,9 @@ func TestCreateProjectForAPerson(t *testing.T) {
 
 	// ADR 099 §2: a person whose first team is one they were only added to
 	// holds no role on it, so a project attached there would not be theirs.
-	t.Run("a person who is no admin of their first team is refused", func(t *testing.T) {
+	// That team is not their personal team: sign-in gives them one of their
+	// own, and their projects go there.
+	t.Run("a person added to another's team before their own gets their own at sign-in", func(t *testing.T) {
 		t.Parallel()
 		platform := harness.EnsurePlatformProject(t)
 		team := createLastOwnerTeam(t, platform.ID, platformMember(t, platform.ID))
@@ -149,6 +151,17 @@ func TestCreateProjectForAPerson(t *testing.T) {
 		status, answer := bearerCall(t, token, http.MethodPost, "/projects", body())
 		require.Equal(t, http.StatusForbidden, status, answer)
 		assert.Equal(t, "claim.no_personal_team", errorCode([]byte(answer)))
+
+		ensurer := service.NewPersonalTeamService(harness.EnsureServiceDB(t), platform.ID)
+		require.NoError(t, ensurer.EnsurePersonalTeam(t.Context(), platform.ID, userID))
+		own, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamForUser(t.Context(), platform.ID, userID)
+		require.NoError(t, err)
+		require.NotEqual(t, team.ID, own.ID, "the team they were added to is not theirs")
+
+		status, answer = bearerCall(t, token, http.MethodPost, "/projects", body())
+		require.Equal(t, http.StatusCreated, status, answer)
+		created := decodeCreatedProject(t, answer)
+		assert.Equal(t, own.ID, owningTeam(t, created.ID), "the project is theirs, not the other team's")
 	})
 
 	t.Run("no credential: unowned until claimed", func(t *testing.T) {
