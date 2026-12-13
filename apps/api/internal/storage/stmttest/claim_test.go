@@ -471,3 +471,39 @@ func TestClaimStatements_OwningTeamGrant(t *testing.T) {
 		})
 	})
 }
+
+func TestClaimStatements_AdoptPersonalTeam(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		t.Run("a member's team of that name is adopted once", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-adopt-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Old")))
+			team := newTestTeam(projectID, "team-adopt-"+uniqueSuffix(t))
+			team.Name = "Personal " + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+				ProjectID: projectID, TeamID: team.ID, UserID: userID, Status: domain.MembershipStatusRemoved,
+			}))
+
+			require.NoError(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name))
+			got, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
+			require.NoError(t, err)
+			assert.Equal(t, team.ID, got.TeamID)
+			assert.Equal(t, domain.MembershipStatusRemoved, got.Status)
+
+			assert.ErrorIs(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name), new(database.NoRowFoundError),
+				"a team that has an owner is not adopted again")
+		})
+
+		t.Run("a team the user is no member of is not adopted", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-adopt-out-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Out")))
+			team := newTestTeam(projectID, "team-adopt-out-"+uniqueSuffix(t))
+			team.Name = "Personal " + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+
+			assert.ErrorIs(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name), new(database.NoRowFoundError))
+		})
+	})
+}

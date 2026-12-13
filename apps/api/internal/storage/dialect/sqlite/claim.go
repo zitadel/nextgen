@@ -37,6 +37,14 @@ WHERE t.project_id = ? AND t.personal_owner_user_id = ? AND t.status = 'active' 
 	// needs a team created, the second must be left alone -- so it asks this
 	// question instead. A personal team without the owner's membership reads
 	// as one they were removed from.
+	// adoptPersonalTeamStmt records the owner of a personal team made before
+	// teams recorded it, found by its reserved name and the owner's
+	// membership. Customers cannot take that name (refuseReservedTeamName).
+	adoptPersonalTeamStmt = `UPDATE teams SET personal_owner_user_id = ?, updated_at = ?
+WHERE project_id = ? AND name = ? AND personal_owner_user_id IS NULL
+  AND EXISTS (SELECT 1 FROM team_memberships m
+              WHERE m.project_id = teams.project_id AND m.team_id = teams.id AND m.user_id = ?)`
+
 	personalTeamMembershipStmt = `SELECT t.project_id, t.id, t.personal_owner_user_id,
        COALESCE(m.status, 'removed'), COALESCE(m.created_at, t.created_at), COALESCE(m.updated_at, t.updated_at)
 FROM teams t
@@ -112,6 +120,18 @@ func (s claimStatements) GetPersonalTeamMembership(ctx context.Context, projectI
 		return nil, wrapError(err)
 	}
 	return membership, nil
+}
+
+// AdoptPersonalTeam implements [service.ClaimStatements].
+func (s claimStatements) AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error {
+	n, err := execAffected(ctx, s.client, adoptPersonalTeamStmt, userID, nowUnixNano(), projectID, teamName, userID)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
 }
 
 func scanClaimChallengeRow(row *sql.Row) (*domain.ClaimChallenge, error) {
