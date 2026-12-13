@@ -213,6 +213,7 @@ export const EVENT_TYPES = [
   "flowdef.updated",
   "idp.created",
   "idp.identity_link.created",
+  "idp.identity_link.deleted",
   "idp.updated",
   "invitation.accepted",
   "invitation.cancelled",
