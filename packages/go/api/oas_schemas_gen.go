@@ -31402,6 +31402,7 @@ type DeleteUserConflict struct {
 	// Type selects the active sum variant, switch on this field.
 	Type          DeleteUserConflictType
 	ProjLastOwner ProjLastOwner
+	TeamLastAdmin TeamLastAdmin
 }
 
 // DeleteUserConflictType is oneOf type of DeleteUserConflict.
@@ -31410,10 +31411,14 @@ type DeleteUserConflictType string
 // Possible values for DeleteUserConflictType.
 const (
 	ProjLastOwnerDeleteUserConflict DeleteUserConflictType = "proj.last_owner"
+	TeamLastAdminDeleteUserConflict DeleteUserConflictType = "team.last_admin"
 )
 
 // IsProjLastOwner reports whether DeleteUserConflict is ProjLastOwner.
 func (s DeleteUserConflict) IsProjLastOwner() bool { return s.Type == ProjLastOwnerDeleteUserConflict }
+
+// IsTeamLastAdmin reports whether DeleteUserConflict is TeamLastAdmin.
+func (s DeleteUserConflict) IsTeamLastAdmin() bool { return s.Type == TeamLastAdminDeleteUserConflict }
 
 // SetProjLastOwner sets DeleteUserConflict to ProjLastOwner.
 func (s *DeleteUserConflict) SetProjLastOwner(v ProjLastOwner) {
@@ -31433,6 +31438,27 @@ func (s DeleteUserConflict) GetProjLastOwner() (v ProjLastOwner, ok bool) {
 func NewProjLastOwnerDeleteUserConflict(v ProjLastOwner) DeleteUserConflict {
 	var s DeleteUserConflict
 	s.SetProjLastOwner(v)
+	return s
+}
+
+// SetTeamLastAdmin sets DeleteUserConflict to TeamLastAdmin.
+func (s *DeleteUserConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminDeleteUserConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if DeleteUserConflict is TeamLastAdmin.
+func (s DeleteUserConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminDeleteUserConflict returns new DeleteUserConflict from TeamLastAdmin.
+func NewTeamLastAdminDeleteUserConflict(v TeamLastAdmin) DeleteUserConflict {
+	var s DeleteUserConflict
+	s.SetTeamLastAdmin(v)
 	return s
 }
 
@@ -109518,9 +109544,11 @@ type RoleAssignmentPayload struct {
 	PrincipalType OptString `json:"principal_type"`
 	PrincipalID   OptString `json:"principal_id"`
 	Role          OptString `json:"role"`
-	// What the role is on: `project`, `team` or `platform`. Absent on events recorded before it was added.
+	// The type of object the role is on, such as `project`, `team` or `platform` for the built-in roles,
+	// or an object type of the project's own role catalog. Absent on events recorded before it was added.
 	Resource OptString `json:"resource"`
-	// The team a role on a team is on.
+	// The team the role is limited to: a role on a team, or a project role held through that team. Absent
+	// when the role is not limited to a team.
 	TeamID OptString `json:"team_id"`
 }
 
@@ -117883,6 +117911,7 @@ type SubmitFlowStepConflict struct {
 	ProjLastOwner             ProjLastOwner
 	RelNotDeployed            RelNotDeployed
 	RelRevoked                RelRevoked
+	TeamLastAdmin             TeamLastAdmin
 	UserAlreadyExists         UserAlreadyExists
 	UserConflict              UserConflict
 }
@@ -117902,6 +117931,7 @@ const (
 	ProjLastOwnerSubmitFlowStepConflict             SubmitFlowStepConflictType = "proj.last_owner"
 	RelNotDeployedSubmitFlowStepConflict            SubmitFlowStepConflictType = "rel.not_deployed"
 	RelRevokedSubmitFlowStepConflict                SubmitFlowStepConflictType = "rel.revoked"
+	TeamLastAdminSubmitFlowStepConflict             SubmitFlowStepConflictType = "team.last_admin"
 	UserAlreadyExistsSubmitFlowStepConflict         SubmitFlowStepConflictType = "user.already_exists"
 	UserConflictSubmitFlowStepConflict              SubmitFlowStepConflictType = "user.conflict"
 )
@@ -117954,6 +117984,11 @@ func (s SubmitFlowStepConflict) IsRelNotDeployed() bool {
 // IsRelRevoked reports whether SubmitFlowStepConflict is RelRevoked.
 func (s SubmitFlowStepConflict) IsRelRevoked() bool {
 	return s.Type == RelRevokedSubmitFlowStepConflict
+}
+
+// IsTeamLastAdmin reports whether SubmitFlowStepConflict is TeamLastAdmin.
+func (s SubmitFlowStepConflict) IsTeamLastAdmin() bool {
+	return s.Type == TeamLastAdminSubmitFlowStepConflict
 }
 
 // IsUserAlreadyExists reports whether SubmitFlowStepConflict is UserAlreadyExists.
@@ -118173,6 +118208,27 @@ func (s SubmitFlowStepConflict) GetRelRevoked() (v RelRevoked, ok bool) {
 func NewRelRevokedSubmitFlowStepConflict(v RelRevoked) SubmitFlowStepConflict {
 	var s SubmitFlowStepConflict
 	s.SetRelRevoked(v)
+	return s
+}
+
+// SetTeamLastAdmin sets SubmitFlowStepConflict to TeamLastAdmin.
+func (s *SubmitFlowStepConflict) SetTeamLastAdmin(v TeamLastAdmin) {
+	s.Type = TeamLastAdminSubmitFlowStepConflict
+	s.TeamLastAdmin = v
+}
+
+// GetTeamLastAdmin returns TeamLastAdmin and true boolean if SubmitFlowStepConflict is TeamLastAdmin.
+func (s SubmitFlowStepConflict) GetTeamLastAdmin() (v TeamLastAdmin, ok bool) {
+	if !s.IsTeamLastAdmin() {
+		return v, false
+	}
+	return s.TeamLastAdmin, true
+}
+
+// NewTeamLastAdminSubmitFlowStepConflict returns new SubmitFlowStepConflict from TeamLastAdmin.
+func NewTeamLastAdminSubmitFlowStepConflict(v TeamLastAdmin) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetTeamLastAdmin(v)
 	return s
 }
 

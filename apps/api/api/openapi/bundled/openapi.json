@@ -3024,6 +3024,7 @@
               "proj.last_owner",
               "rel.not_deployed",
               "rel.revoked",
+              "team.last_admin",
               "user.already_exists",
               "user.conflict"
             ],
@@ -16577,6 +16578,7 @@
               "proj.last_owner",
               "rel.not_deployed",
               "rel.revoked",
+              "team.last_admin",
               "user.already_exists",
               "user.conflict"
             ],
@@ -28837,6 +28839,26 @@
           }
         ]
       },
+      "team-last_admin": {
+        "description": "This user is the team's last active admin. Make another member the team's admin, then try again.\n\nError code: team.last_admin\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "team.last_admin"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "patch-user-request": {
         "title": "PatchUserRequest",
         "description": "A partial update, merged into the user's current state. At least one of\n`schema` and `attributes` must be present; an empty patch is rejected with\n`user.invalid`.\n\n`attributes` is merged key by key into the stored attributes: an omitted\nkey stays untouched, an object merges recursively, `null` deletes the\nattribute, and any other value replaces the stored one. The merged result\nis validated as a whole against the user's schema, so a patch that deletes\nor invalidates a required property is rejected with `req.invalid`.\n\n`schema` moves the user to another registered schema, which is how a user\nupgrades to a newer schema revision. The target must be a revision of the\nuser's current schema (the same `objectType`), newer or older; a schema of\nanother `objectType` is rejected with `user.invalid`. A schema stored\nwithout an `objectType` is a revision of nothing, so a user cannot move to\nor from one. The request must be self-contained: merged attributes are\nvalidated against the new schema before commit, and every uniqueness claim\nis recomputed under the new schema's annotations. Values removed by an\nearlier move are not restored by moving back.\n",
@@ -35644,26 +35666,6 @@
               "code": {
                 "type": "string",
                 "const": "team.user_not_active"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "team-last_admin": {
-        "description": "This user is the team's last active admin. Make another member the team's admin, then try again.\n\nError code: team.last_admin\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "team.last_admin"
               }
             },
             "required": [
@@ -42844,11 +42846,11 @@
           },
           "resource": {
             "type": "string",
-            "description": "What the role is on: `project`, `team` or `platform`. Absent on events\nrecorded before it was added.\n"
+            "description": "The type of object the role is on, such as `project`, `team` or\n`platform` for the built-in roles, or an object type of the project's\nown role catalog. Absent on events recorded before it was added.\n"
           },
           "team_id": {
             "type": "string",
-            "description": "The team a role on a team is on."
+            "description": "The team the role is limited to: a role on a team, or a project role\nheld through that team. Absent when the role is not limited to a team.\n"
           }
         }
       },
@@ -44797,6 +44799,13 @@
           "message": "This user is the last active admin of the team that holds a project. Make another member the team's admin, then try again."
         }
       },
+      "team-last_admin": {
+        "summary": "team.last_admin",
+        "value": {
+          "code": "team.last_admin",
+          "message": "This user is the team's last active admin. Make another member the team's admin, then try again."
+        }
+      },
       "user-conflict": {
         "summary": "user.conflict",
         "value": {
@@ -45537,13 +45546,6 @@
         "value": {
           "code": "team.user_not_active",
           "message": "The user is not active, so they cannot be added to the team."
-        }
-      },
-      "team-last_admin": {
-        "summary": "team.last_admin",
-        "value": {
-          "code": "team.last_admin",
-          "message": "This user is the team's last active admin. Make another member the team's admin, then try again."
         }
       },
       "team-role_not_found": {
@@ -46509,18 +46511,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/proj-last_owner"
+                },
+                {
+                  "$ref": "#/components/schemas/team-last_admin"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "proj.last_owner": "#/components/schemas/proj-last_owner"
+                  "proj.last_owner": "#/components/schemas/proj-last_owner",
+                  "team.last_admin": "#/components/schemas/team-last_admin"
                 }
               }
             },
             "examples": {
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
+              },
+              "team.last_admin": {
+                "$ref": "#/components/examples/team-last_admin"
               }
             }
           }
@@ -49660,6 +49669,9 @@
                   "$ref": "#/components/schemas/rel-revoked"
                 },
                 {
+                  "$ref": "#/components/schemas/team-last_admin"
+                },
+                {
                   "$ref": "#/components/schemas/user-already_exists"
                 },
                 {
@@ -49679,6 +49691,7 @@
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
+                  "team.last_admin": "#/components/schemas/team-last_admin",
                   "user.already_exists": "#/components/schemas/user-already_exists",
                   "user.conflict": "#/components/schemas/user-conflict"
                 }
@@ -49714,6 +49727,9 @@
               },
               "rel.revoked": {
                 "$ref": "#/components/examples/rel-revoked"
+              },
+              "team.last_admin": {
+                "$ref": "#/components/examples/team-last_admin"
               },
               "user.already_exists": {
                 "$ref": "#/components/examples/user-already_exists"
