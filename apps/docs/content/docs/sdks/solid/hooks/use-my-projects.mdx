@@ -12,7 +12,7 @@ import { useMyProjects } from "@zitadel/sdk-solid";
 import { For, Match, Switch } from "solid-js";
 
 export function ProjectList() {
-  const projects = useMyProjects({ exclude_platform: true });
+  const projects = useMyProjects();
   return (
     <Switch>
       <Match when={projects.status === "error"}>
@@ -32,7 +32,7 @@ Read the result by property access, as in `projects.status`, so that it stays re
 
 ## Options
 
-The hook takes optional `limit`, `page_token`, `name_contains`, `order`, `exclude_platform` and `project_id`. `exclude_platform: true` leaves out the deployment's platform project, the one the console signs in to. To read the next page, pass the `next_page_token` of `data` as `page_token`, with the same other options. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+The hook takes optional `limit`, `page_token`, `name_contains`, `order` and `project_id`. The list never holds the deployment's platform project, the one the console signs in to. To read the next page, pass the `next_page_token` of `data` as `page_token`, with the same other options. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
 
 ## Setup
 

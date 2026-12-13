@@ -26,7 +26,7 @@ import { injectMyProjects } from "@zitadel/sdk-angular";
   `,
 })
 export class ProjectList {
-  protected readonly projects = injectMyProjects({ exclude_platform: true });
+  protected readonly projects = injectMyProjects();
 }
 ```
 
@@ -34,7 +34,7 @@ Call it in an injection context, such as a field initializer or the constructor 
 
 ## Options
 
-The hook takes optional `limit`, `page_token`, `name_contains`, `order`, `exclude_platform` and `project_id`. `exclude_platform: true` leaves out the deployment's platform project, the one the console signs in to. To read the next page, pass the `next_page_token` of `data` as `page_token`, with the same other options. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+The hook takes optional `limit`, `page_token`, `name_contains`, `order` and `project_id`. The list never holds the deployment's platform project, the one the console signs in to. To read the next page, pass the `next_page_token` of `data` as `page_token`, with the same other options. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
 
 ## Setup
 

@@ -75,7 +75,7 @@ The account hooks read the signed-in user's own data, for an account page or a s
 
 ### Account hook options
 
-Each account hook takes one optional argument: the query parameters of its operation. The list hooks take `limit` (1 to 100) and `page_token`, the `next_page_token` of the previous page. `useMyProjects` also takes `name_contains`, `order` (`asc` or `desc`) and `exclude_platform`.
+Each account hook takes one optional argument: the query parameters of its operation. The list hooks take `limit` (1 to 100) and `page_token`, the `next_page_token` of the previous page. `useMyProjects` also takes `name_contains` and `order` (`asc` or `desc`).
 
 The hook fills `project_id` with the project from `configureZitadel()` when the operation takes it. A `project_id` that you pass is sent as you pass it. The server answers `403` for a project that the session does not belong to.
 

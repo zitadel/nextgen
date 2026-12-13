@@ -197,6 +197,15 @@ function rows(container: HTMLElement): string[] {
     });
 }
 
+/**
+ * The screen is the root's, the platform project's (D42), which no
+ * `?project=` in the URL stands for (D44).
+ */
+function expectAtTheRoot(router: ReturnType<typeof renderShell>): void {
+  expect(router.state.resolvedLocation?.search).not.toHaveProperty("project");
+  expect(router.state.matches.at(-1)?.search).toMatchObject({ project: "proj_platform" });
+}
+
 function renderShell(path = "/") {
   const router = createAppRouter({ history: createMemoryHistory({ initialEntries: [path] }) });
   render(<RouterProvider router={router} />);
@@ -379,7 +388,7 @@ describe("app shell navigation", () => {
   // The reserved platform project is the root's, for someone who may act on
   // it (D42). Anyone else is never in it: a URL that names it goes on without.
   it("drops a selection of the platform project for someone who may not act on it", async () => {
-    const router = renderShell("/users?project=proj_platform");
+    const router = renderShell("/users");
 
     // Their only project is selected instead, as for any project they cannot choose.
     await waitFor(() =>
@@ -433,6 +442,28 @@ describe("app shell navigation", () => {
 describe("platform root", () => {
   beforeEach(actsOnPlatform);
 
+  it("opens the platform's own screen at a URL that names no project (D44)", async () => {
+    const router = renderShell("/users");
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users"));
+    await waitFor(() => expectAtTheRoot(router));
+    expect(await screen.findByRole("navigation", { name: "Account" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Primary" })).not.toBeInTheDocument();
+  });
+
+  it("takes the platform out of a URL that names it, keeping the screen the root's", async () => {
+    const router = renderShell("/teams?project=proj_platform");
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams"));
+    await waitFor(() => expectAtTheRoot(router));
+  });
+
+  it("keeps a customer's project in the URL", async () => {
+    const router = renderShell(scopedPath("/users", "proj_1"));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_1" }),
+    );
+    expect(await screen.findByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+  });
+
   it("lists the platform project's screens at the root, each selecting it", async () => {
     const router = renderShell("/projects");
     const nav = within(await screen.findByRole("navigation", { name: "Account" }));
@@ -442,23 +473,12 @@ describe("platform root", () => {
       ),
     );
     // A project's own screens, under a project's names, for the platform project.
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute(
-      "href",
-      scopedPath("/users", "proj_platform"),
-    );
-    expect(nav.getByRole("link", { name: "Deployments" })).toHaveAttribute(
-      "href",
-      scopedPath("/deployments", "proj_platform"),
-    );
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("href", "/users");
+    expect(nav.getByRole("link", { name: "Deployments" })).toHaveAttribute("href", "/deployments");
     // The root's own screens hold the platform too (D44): Projects is opened
     // with it selected, not the one project, and so are its rows.
-    await waitFor(() =>
-      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" }),
-    );
-    expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute(
-      "href",
-      scopedPath("/projects", "proj_platform"),
-    );
+    await waitFor(() => expectAtTheRoot(router));
+    expect(nav.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects");
     // The bar names the root, the platform, whose screen this is (D44).
     const pill = screen.getByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(pill).toHaveTextContent("Platform"));
@@ -469,7 +489,7 @@ describe("platform root", () => {
 
     await userEvent.click(nav.getByRole("link", { name: "Users" }));
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users"));
-    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
+    expectAtTheRoot(router);
     // Still the root's list, with the screen marked, and never a project's.
     const root = within(await screen.findByRole("navigation", { name: "Account" }));
     expect(root.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "true");
@@ -491,7 +511,7 @@ describe("platform root", () => {
         { id: "proj_1", name: "console-dev" },
       ]),
     );
-    const router = renderShell("/users?project=proj_platform");
+    const router = renderShell("/users");
     const pill = await screen.findByRole("button", { name: /^Switch project/ });
     await waitFor(() => expect(pill).toHaveTextContent("Platform"));
 
@@ -540,9 +560,7 @@ describe("platform root", () => {
 
     // Choosing the platform keeps the screen: the root has Users too.
     await userEvent.click(platform);
-    await waitFor(() =>
-      expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" }),
-    );
+    await waitFor(() => expectAtTheRoot(router));
     expect(router.state.resolvedLocation?.pathname).toBe("/users");
     expect(await screen.findByRole("navigation", { name: "Account" })).toBeInTheDocument();
     expect(bar.queryByRole("link", { name: "Platform" })).not.toBeInTheDocument();
@@ -576,7 +594,7 @@ describe("platform root", () => {
     );
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/projects"));
     // The platform is the selection then, not the project left behind.
-    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
+    expectAtTheRoot(router);
     await waitFor(() => expect(pill).toHaveTextContent("Platform"));
   });
 
@@ -588,14 +606,8 @@ describe("platform root", () => {
         PLATFORM_SETTINGS_ORDER,
       ),
     );
-    expect(nav.getByRole("link", { name: "General" })).toHaveAttribute(
-      "href",
-      scopedPath("/project/general", "proj_platform"),
-    );
-    expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute(
-      "href",
-      scopedPath("/project/members", "proj_platform"),
-    );
+    expect(nav.getByRole("link", { name: "General" })).toHaveAttribute("href", "/project/general");
+    expect(nav.getByRole("link", { name: "Members" })).toHaveAttribute("href", "/project/members");
     expect(nav.getByRole("link", { name: "Settings: back to Projects" })).toBeInTheDocument();
   });
 
@@ -612,7 +624,7 @@ describe("platform root", () => {
         HttpResponse.json({ invitations: [], next_page_token: null }),
       ),
     );
-    renderShell("/project/members?project=proj_platform");
+    renderShell("/project/members");
 
     // Not the project's Settings list, whose heading leads back to a project.
     const nav = within(await screen.findByRole("navigation", { name: "Settings" }));
@@ -627,11 +639,11 @@ describe("platform root", () => {
   });
 
   it("opens the platform project's Events under a heading that leads back to Projects", async () => {
-    renderShell("/events?project=proj_platform");
+    renderShell("/events");
     const nav = within(await screen.findByRole("navigation", { name: "Events" }));
     expect(nav.getByRole("link", { name: "Events: back to Projects" })).toHaveAttribute(
       "href",
-      scopedPath("/projects", "proj_platform"),
+      "/projects",
     );
     expect(nav.getByRole("button", { name: "View: Audit events" })).toBeInTheDocument();
   });
@@ -644,7 +656,7 @@ describe("platform root", () => {
         return HttpResponse.json({ results: [], incomplete_types: [], more_projects: false });
       }),
     );
-    renderShell("/events?project=proj_platform");
+    renderShell("/events");
     await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const palette = await screen.findByRole("dialog", { name: "Go to" });
     // The dialog's corners are 8px (D18).
@@ -666,7 +678,7 @@ describe("platform root", () => {
   });
 
   it("finds the root's screens in search as above every project, never in a project named Platform", async () => {
-    renderShell("/users?project=proj_platform");
+    renderShell("/users");
     await userEvent.click(await screen.findByRole("button", { name: "Search…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Go to" }));
     // Before anything is typed, the root's screens are the root's, named the
@@ -773,7 +785,7 @@ describe("platform root", () => {
 
     await userEvent.click(dialog.getByRole("option", { name: /^Ada Admin/ }));
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/users/user_p"));
-    expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_platform" });
+    expectAtTheRoot(router);
     expect(screen.getByRole("button", { name: /^Switch project/ })).toHaveTextContent("Platform");
   });
 });

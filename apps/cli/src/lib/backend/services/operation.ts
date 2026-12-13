@@ -217,9 +217,7 @@ export class Operation {
    * @returns Whether it is called as you.
    */
   get asYou(): boolean {
-    return (
-      this.auth === "person" || (this.auth === "secret" && this.path.startsWith("/platform"))
-    );
+    return this.auth === "person" || (this.auth === "secret" && this.path.startsWith("/platform"));
   }
 
   /**

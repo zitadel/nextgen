@@ -11,7 +11,7 @@ description: Read the projects the signed-in user can act on from React componen
 import { useMyProjects } from "@zitadel/sdk-react";
 
 export function ProjectList() {
-  const { status, data } = useMyProjects({ exclude_platform: true });
+  const { status, data } = useMyProjects();
   return (
     <>
       {status === "error" && <p role="alert">Could not load your projects.</p>}
@@ -29,7 +29,7 @@ Call it inside a component and read the fields from the result. Destructuring is
 
 ## Options
 
-The hook takes optional `limit`, `page_token`, `name_contains`, `order`, `exclude_platform` and `project_id`. `exclude_platform: true` leaves out the deployment's platform project, the one the console signs in to. To read the next page, pass the `next_page_token` of `data` as `page_token`, with the same other options. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+The hook takes optional `limit`, `page_token`, `name_contains`, `order` and `project_id`. The list never holds the deployment's platform project, the one the console signs in to. To read the next page, pass the `next_page_token` of `data` as `page_token`, with the same other options. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
 
 ## Setup
 

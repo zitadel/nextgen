@@ -74,24 +74,36 @@ server with no platform project answers the twins `404`.
 A person's own account is `/platform/users/me/…`, beside the rest of the
 platform, not a tree of its own.
 
-### 3. Clients name the project, and swap the prefix for the platform
+### 3. Clients name the project, and call the platform's own operations
 
-- **TypeScript (`@zitadel/api`) and Go clients** are generated from the
-  project family only. `platformPath()` (TS) and `api.PlatformClient` (Go)
-  turn `/projects/proj_platform/…` into `/platform/…` before the request
-  leaves, so one generated method reaches both and the SDKs need no twin
-  methods.
+The platform's id is an id the server keeps for itself: no client takes it,
+sends it or swaps it. Response bodies still carry it where a resource says
+which project it belongs to (`project_id`), and `GET /platform` answers it as
+`id`.
+
+- **TypeScript (`@zitadel/api`) and Go clients** are generated from every
+  path: the platform's operations are methods of their own
+  (`queryPlatformUsers` beside `queryUsers`, `getMyPlatformUser`), and each
+  carries the project operation it stands for (`platformOf`,
+  `x-zitadel-platform-of`). Neither client has a platform id or a prefix
+  swap.
 - **MCP:** a project tool takes `project_id`. A person's call must name it;
   a project secret's own project stands in when left out. The platform's
   tools are listed only where the connection URL names the `platform` or
   `platform_accounts` set. The person's own (`getMyPlatformUser`) is also
   listed on a connection that names no sets, or all of them.
-- **CLI:** a command acts on the platform only when `--project proj_platform`
-  (or a `platform …` command) names it. Acting as you without a project
-  named, and outside a project's folder, is refused with a hint, instead of
-  falling back to the platform.
-- **Console:** calls the project paths, and the platform's through the
-  prefix swap.
+- **CLI:** acts on the platform only through `zitadel platform …` commands
+  (`platform user list`, `platform team member add`, `platform team role
+  set`, `platform admin list`) and `zitadel api` with a platform operation.
+  Acting as you without a project named, and outside a project's folder, is
+  refused with a hint to those commands, instead of falling back to the
+  platform.
+- **Console:** learns the platform's id from `runtime.json` and keeps it to
+  itself: its screens for the platform are the root's, `/users` with no
+  `?project=` (D44), and its one client sends a call on the platform's id to
+  `/platform`.
+- **`listMyProjects`** never lists the platform, so no client asks it to
+  leave it out.
 
 ### 4. No aliases for the old paths
 
