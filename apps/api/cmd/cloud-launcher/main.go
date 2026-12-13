@@ -1,4 +1,6 @@
-// Command launcher starts the nextgen server on Vercel's Go runtime.
+// Command launcher starts the nextgen server on Vercel's Go runtime, or, with
+// CLOUD_RUNTIME=container, as a long-lived container (container.go), which
+// the AWS test environment runs (apps/cloud/Dockerfile).
 //
 // Vercel's Go framework preset runs one binary with no script in front of
 // it, so the binary itself turns the environment a Vercel function receives
@@ -185,7 +187,7 @@ func runMigrate(extra []string) error {
 	}
 	if err := executeServer(args); err == nil {
 		return nil
-	} else if os.Getenv("VERCEL_ENV") != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
+	} else if deploymentEnv() != "preview" || !shouldRecreatePreviewOnMigrateError(err) {
 		return err
 	}
 
@@ -211,7 +213,7 @@ func runMigrate(extra []string) error {
 // would otherwise each store the platform's schema and deploy a release of
 // their own. A local run has no build step and seeds when it starts.
 func runSeed() error {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	if !deployed(env) {
 		fmt.Fprintln(os.Stderr, "launcher: not a deployment, nothing to seed here: a local run seeds its database when it starts")
 		return nil
@@ -236,7 +238,7 @@ func runSeed() error {
 // fails instead.
 func deploymentDatabase(env string) (dsn, preview string, err error) {
 	ref := gitRef()
-	if env == "production" {
+	if env == "production" && !containerRuntime() {
 		if branch := productionBranch(); ref != branch {
 			return "", "", fmt.Errorf("refusing to change production from %q: production deploys from %q (CLOUD_PRODUCTION_BRANCH)", ref, branch)
 		}
@@ -535,15 +537,19 @@ func vercelDefaults() error {
 // URL of the deployment's database (deploymentDatabase). A local run migrates
 // whatever the migrator URL, or else the server's own configuration, names.
 func prepareMigration(extra []string) ([]string, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	dsn := os.Getenv(migratorDatabaseURLVar)
 	if deployed(env) {
 		target, preview, err := deploymentDatabase(env)
 		if err != nil {
 			return nil, err
 		}
-		if err := checkServedThroughPooler(os.Getenv(databaseURLVar), dsn); err != nil {
-			return nil, err
+		// A container holds one bounded pool for days (poolParams), not a
+		// pool per instance of a burst, so it may serve on the direct port.
+		if !containerRuntime() {
+			if err := checkServedThroughPooler(os.Getenv(databaseURLVar), dsn); err != nil {
+				return nil, err
+			}
 		}
 		// The function's own configuration, parsed here without writing
 		// anything: a missing database URL or a garbled master key would
@@ -602,6 +608,11 @@ type serving struct {
 
 func parseServing(env string) (*serving, error) {
 	s := &serving{}
+	if containerRuntime() {
+		if err := checkContainer(); err != nil {
+			return nil, err
+		}
+	}
 	keyB64 := os.Getenv("MASTER_KEY_PEM_B64")
 	if keyB64 == "" {
 		return nil, errors.New("MASTER_KEY_PEM_B64 must be set (base64 of the master key: an AES-256 JSON Web Key, or a legacy RSA PEM)")
@@ -648,7 +659,7 @@ func parseServing(env string) (*serving, error) {
 	}
 	if dsn != "" {
 		s.database = describeDatabase(dsn)
-		if s.dsn, err = withParams(dsn, servingParams); err != nil {
+		if s.dsn, err = withParams(dsn, poolParams()); err != nil {
 			return nil, err
 		}
 	}
@@ -677,7 +688,7 @@ func parseServing(env string) (*serving, error) {
 	// Without it a deployment would never purge or drain jobs: the cron jobs
 	// are the only callers, and the server refuses a call without the secret.
 	s.cronSecret = os.Getenv("CRON_SECRET")
-	if s.cronSecret == "" && deployed(env) {
+	if s.cronSecret == "" && deployed(env) && !containerRuntime() {
 		return nil, fmt.Errorf("CRON_SECRET must be set for a %s deployment: the cron jobs that purge expired audit events and drain due background jobs authenticate with it", env)
 	}
 	if s.cronSecret != "" {
@@ -710,7 +721,7 @@ type rendered struct {
 // the environment once they are on disk or parsed, so the server process does
 // not carry them.
 func render() (*rendered, error) {
-	env := os.Getenv("VERCEL_ENV")
+	env := deploymentEnv()
 	s, err := parseServing(env)
 	if err != nil {
 		return nil, err
@@ -753,13 +764,25 @@ func render() (*rendered, error) {
 	// which reuses its connections, so the server never closes an idle one:
 	// an instance wakes from a pause with its idle timer long expired, and a
 	// POST the proxy sent on the connection the server then closed was a 502.
-	for key, value := range map[string]string{
+	//
+	// A container serves the console itself, from the binary (the image
+	// builds it in), at the same path, and takes CloudFront's request ID.
+	// Its clients are the load balancer's connections, which the balancer
+	// closes once idle, so the server never closes one first either: a
+	// request the balancer sent on a connection the server had just closed
+	// would be a 502.
+	shape := map[string]string{
 		"NEXTGEN_SERVER_ADDRESS":           ":" + port,
 		"NEXTGEN_SERVER_CONSOLE_ENABLED":   "false",
 		"NEXTGEN_SERVER_CONSOLE_PATH":      consolePath,
 		"NEXTGEN_SERVER_REQUEST_ID_HEADER": "x-vercel-id",
 		"NEXTGEN_SERVER_IDLE_TIMEOUT":      "0",
-	} {
+	}
+	if containerRuntime() {
+		shape["NEXTGEN_SERVER_CONSOLE_ENABLED"] = "true"
+		shape["NEXTGEN_SERVER_REQUEST_ID_HEADER"] = containerRequestIDHeader
+	}
+	for key, value := range shape {
 		if err := os.Setenv(key, value); err != nil {
 			return nil, err
 		}
@@ -767,7 +790,7 @@ func render() (*rendered, error) {
 	// Defaults: what makes this deployment a hosted cloud rather than a
 	// self-hosted standalone server. The console signs into the platform
 	// project instead of whichever project was created first.
-	for key, value := range map[string]string{
+	defaults := map[string]string{
 		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT": "true",
 		"NEXTGEN_INSTRUMENTATION_LOG_FORMAT": "json",
 		"NEXTGEN_SERVER_PUBLIC_BASE":         publicBase(env),
@@ -792,7 +815,13 @@ func render() (*rendered, error) {
 		// API until the Console offers it. The step is still shown, with the
 		// person's last answer ticked.
 		"NEXTGEN_OAUTH_CONSENT_SKIP": "false",
-	} {
+	}
+	if containerRuntime() {
+		// A container keeps running after the response, so the server
+		// writes a request's audit event after it, as a standalone server does.
+		delete(defaults, "NEXTGEN_EVENTS_REQUEST_FLUSH_WAIT")
+	}
+	for key, value := range defaults {
 		if err := setDefault(key, value); err != nil {
 			return nil, err
 		}
@@ -846,8 +875,11 @@ func prepareServer(extra []string) ([]string, error) {
 	// names another).
 	if deployed(r.env) {
 		args = append(args, "--seed=false")
-		if err := vercelDefaults(); err != nil {
-			return nil, err
+		// A container's cgroup tells the server its memory limit itself.
+		if !containerRuntime() {
+			if err := vercelDefaults(); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		if r.dsn == "" {
@@ -894,7 +926,9 @@ func prepareServer(extra []string) ([]string, error) {
 		// instance pauses in. Exporting the records over OTLP as well would
 		// send each one twice, so there only a logs endpoint of its own
 		// turns the log exporter on.
-		if signal.name == "LOG" && deployed(r.env) && !own {
+		// A container has no drain: its records reach the backend only
+		// through the exporter.
+		if signal.name == "LOG" && deployed(r.env) && !containerRuntime() && !own {
 			continue
 		}
 		exporting = true
@@ -945,8 +979,14 @@ func prepareServer(extra []string) ([]string, error) {
 			// for Vercel's own spans; the sampled flag it could force costs
 			// nothing extra while the server samples every request
 			// (instrumentation.trace.fraction 1).
-			if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
-				return nil, err
+			//
+			// A container is reached through CloudFront, which starts no
+			// trace, so a traceparent there is a client's own and the server
+			// starts its own trace instead.
+			if !containerRuntime() {
+				if err := setDefault("NEXTGEN_INSTRUMENTATION_TRACE_TRUST_REMOTE_SPANS", "true"); err != nil {
+					return nil, err
+				}
 			}
 			// Vercel pauses an instance once no request is in flight, and
 			// an export it pauses in is lost. No response waits for
@@ -956,23 +996,29 @@ func prepareServer(extra []string) ([]string, error) {
 			// for less still finishes. The OTLP exporters (10 s) and the
 			// span batcher (30 s) bound each export on their own, so they
 			// get the same minute, or a shorter pause still drops it.
-			if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
-				return nil, err
-			}
-			for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
-				// Milliseconds, as OpenTelemetry reads them.
-				if err := setDefault(key, "60000"); err != nil {
+			// A container is never paused and exports on the exporters'
+			// own cadence.
+			if !containerRuntime() {
+				if err := setDefault("NEXTGEN_INSTRUMENTATION_IDLE_FLUSH", "1m"); err != nil {
 					return nil, err
+				}
+				for _, key := range []string{"OTEL_EXPORTER_OTLP_TIMEOUT", "OTEL_BSP_EXPORT_TIMEOUT", "OTEL_METRIC_EXPORT_TIMEOUT"} {
+					// Milliseconds, as OpenTelemetry reads them.
+					if err := setDefault(key, "60000"); err != nil {
+						return nil, err
+					}
 				}
 			}
 			attrs := os.Getenv("OTEL_RESOURCE_ATTRIBUTES")
 			if !strings.Contains(attrs, "deployment.environment") {
-				attrs = strings.Trim(attrs+",deployment.environment.name="+r.env+",deployment.environment="+r.env, ",")
+				name := environmentName(r.env)
+				attrs = strings.Trim(attrs+",deployment.environment.name="+name+",deployment.environment="+name, ",")
 			}
 			// Each region runs its own instances, so a slow or failing
 			// region shows on its own: VERCEL_REGION is the function's
-			// region (iad1, fra1, ...) on every signal, metrics included.
-			if region := os.Getenv("VERCEL_REGION"); region != "" && !strings.Contains(attrs, "cloud.region") {
+			// region (iad1, fra1, ...), AWS_REGION a container's, on every
+			// signal, metrics included.
+			if region := cloudRegion(); region != "" && !strings.Contains(attrs, "cloud.region") {
 				attrs = strings.Trim(attrs+",cloud.region="+region, ",")
 			}
 			if err := os.Setenv("OTEL_RESOURCE_ATTRIBUTES", attrs); err != nil {
@@ -1088,7 +1134,7 @@ func describeEnv(env string) string {
 	if env == "" {
 		return "local"
 	}
-	return env
+	return environmentName(env)
 }
 
 // describeDatabase names the host and database of a URL, never its

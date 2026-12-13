@@ -1,0 +1,11 @@
+# The repository root's .dockerignore admits only release binaries; this
+# image builds from source, so it takes the tree minus what each install or
+# build recreates.
+**/node_modules
+**/.turbo
+**/.next
+**/.vercel
+**/dist
+**/coverage
+.git
+apps/api/internal/staticui/console/dist
