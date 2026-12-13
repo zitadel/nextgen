@@ -179,6 +179,29 @@ WHERE catalog_id = 'cat_sys_1' AND principal_type = 'user'
   AND revoked_at IS NULL AND delegation_id IS NULL AND grantor_type IS NULL;
 -- +goose StatementEnd
 
+-- A platform team left with no admin by the steps above, such as the header
+-- team a bootstrap user file made before it gave its user team.admin, keeps
+-- what membership gave: its active members become its admins. Without it, a
+-- local admin whose team holds no project could not create or claim one.
+-- +goose StatementBegin
+INSERT OR IGNORE INTO authz_assignments (
+    id, project_id, catalog_id, principal_type, principal_id,
+    object_type, relation, scope_kind, scope_team_id, created_at, updated_at
+)
+SELECT 'asgn_' || lower(hex(randomblob(16))),
+       m.project_id, 'cat_sys_1', 'user', m.user_id,
+       'team', 'admin', 'team', m.team_id, m.created_at, m.created_at
+FROM team_memberships m
+WHERE m.status = 'active' AND m.project_id = 'proj_platform'
+  AND NOT EXISTS (
+      SELECT 1 FROM authz_assignments ta
+      WHERE ta.catalog_id = 'cat_sys_1' AND ta.principal_type = 'user'
+        AND ta.object_type = 'team' AND ta.relation = 'admin'
+        AND ta.scope_kind = 'team' AND ta.scope_team_id = m.team_id
+        AND ta.revoked_at IS NULL
+  );
+-- +goose StatementEnd
+
 -- +goose Down
 -- Team role rows go (membership gives admin again through the old edge), and
 -- platform.admin turns back into platform.operator. Personal teams' owner rows

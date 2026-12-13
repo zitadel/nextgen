@@ -218,7 +218,7 @@ func teamErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrTeamAlreadyExists().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrTeamUserNotActive().Code:
+	case domain.ErrTeamUserNotActive().Code, domain.ErrTeamLastAdmin().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	// Conflict, not forbidden: the caller has the permission, the team's
 	// current state is what refuses.
