@@ -71,6 +71,27 @@ const Base = defineComponent({
      */
     postSignOutUrl: { type: String, default: undefined },
     /**
+     * The BCP-47 language tag that overrides the language of the card texts.
+     *
+     * Unset, the widget uses the browser language.
+     */
+    lang: { type: String, default: undefined },
+    /**
+     * The copy overrides that the widget merges over its built-in dictionaries.
+     *
+     * The component hands the widget the raw object and not Vue's reactive proxy, and binds it as a
+     * DOM property.
+     *
+     * @example
+     * ```html
+     * <ZitadelSession :project="project" :locales="{ en: { 'signed-in.logout': 'Leave' } }" />
+     * ```
+     */
+    locales: {
+      type: Object as PropType<Record<string, Partial<Record<string, string>>>>,
+      default: undefined,
+    },
+    /**
      * The text of the heading of the card.
      *
      * Unset, the widget keeps its own text, "Signed in as". The component binds it as an
@@ -141,7 +162,7 @@ const Base = defineComponent({
       default: undefined,
     },
   },
-  setup(props, { attrs, expose }) {
+  setup(props, { attrs, expose, slots }) {
     const element = ref<ZitadelSessionElement | null>(null);
     expose({ element });
     // Resolves the callback, so a `.once` template listener still reaches its handler.
@@ -151,42 +172,48 @@ const Base = defineComponent({
       // The standard HTML attributes are the only extra props the element takes.
       const attributes = standardAttributes(attrs);
       const attr = forceAttr();
-      return h(widgetTags.session, {
-        ...attributes,
-        ref: element,
-        // Hand the Lit element the raw SDK handle, not Vue's reactive proxy.
-        project: toRaw(props.project),
-        // Kebab-case attributes are what the element reads at upgrade, and the
-        // only form a server-rendered page carries (the camelCase keys below
-        // render as `projectid=`-style names the element never reads). The
-        // handle's fields are mirrored, and win over the discrete props as they
-        // do in the widget's `resolveApi`, so a page that passes only `project`
-        // is configured before hydration and both channels agree.
-        "project-id": props.project?.projectId ?? props.projectId,
-        "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
-        url: props.project?.url,
-        "publishable-key": props.project?.publishableKey,
-        projectId: props.project?.projectId ?? props.projectId,
-        proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
-        "post-sign-out-url": props.postSignOutUrl || undefined,
-        // A string prop with a default is bound as an attribute (the "^" prefix on
-        // the client, see `forceAttr`): Vue assigns an unset property as "", which
-        // the element cannot tell from an intended empty string, while an unset
-        // attribute is simply removed.
-        [`${attr}heading`]: props.heading,
-        [`${attr}logout-label`]: props.logoutLabel,
-        [`${attr}variant`]: props.variant,
-        [`${attr}theme`]: props.theme,
-        "suppress-header": props.suppressHeader ? "" : undefined,
-        // The callback is a prop, not an `emits` list: `withDetail` hands the
-        // detail to the callback and registers what it returns on the detail's
-        // `waitUntil`, which an `emit` cannot do because it drops the handler's
-        // return value.
-        onZitadelSignout: (event: Event) =>
-          withDetail(event, handlerFor("onSignout", props.onSignout)),
-        onZitadelSessionError: (event: Event) =>
-          withDetail(event, handlerFor("onSessionError", props.onSessionError)),
-      });
+      return h(
+        widgetTags.session,
+        {
+          ...attributes,
+          ref: element,
+          // Hand the Lit element the raw SDK handle, not Vue's reactive proxy.
+          project: toRaw(props.project),
+          // Kebab-case attributes are what the element reads at upgrade, and the
+          // only form a server-rendered page carries (the camelCase keys below
+          // render as `projectid=`-style names the element never reads). The
+          // handle's fields are mirrored, and win over the discrete props as they
+          // do in the widget's `resolveApi`, so a page that passes only `project`
+          // is configured before hydration and both channels agree.
+          "project-id": props.project?.projectId ?? props.projectId,
+          "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
+          url: props.project?.url,
+          "publishable-key": props.project?.publishableKey,
+          projectId: props.project?.projectId ?? props.projectId,
+          proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
+          "post-sign-out-url": props.postSignOutUrl || undefined,
+          [`${attr}lang`]: props.lang,
+          locales: props.locales === undefined ? undefined : toRaw(props.locales),
+          // A string prop with a default is bound as an attribute (the "^" prefix on
+          // the client, see `forceAttr`): Vue assigns an unset property as "", which
+          // the element cannot tell from an intended empty string, while an unset
+          // attribute is simply removed.
+          [`${attr}heading`]: props.heading,
+          [`${attr}logout-label`]: props.logoutLabel,
+          [`${attr}variant`]: props.variant,
+          [`${attr}theme`]: props.theme,
+          "suppress-header": props.suppressHeader ? "" : undefined,
+          // The callback is a prop, not an `emits` list: `withDetail` hands the
+          // detail to the callback and registers what it returns on the detail's
+          // `waitUntil`, which an `emit` cannot do because it drops the handler's
+          // return value.
+          onZitadelSignout: (event: Event) =>
+            withDetail(event, handlerFor("onSignout", props.onSignout)),
+          onZitadelSessionError: (event: Event) =>
+            withDetail(event, handlerFor("onSessionError", props.onSessionError)),
+        },
+        slots.default?.(),
+      );
     };
   },
 });

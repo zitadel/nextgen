@@ -14,8 +14,9 @@ The package exports:
 - **Orchestrators** — `<zitadel-login>`, a single drop-in element that calls
   the flow API, renders each step through a Liquid template, manages focus
   and form submission, and applies branding/theme/locale; `<zitadel-logout>`
-  for sign-out; and `<zitadel-session>`, the post-sign-in "signed in" card
-  (session read + sign-out in one element).
+  for sign-out; `<zitadel-session>`, the post-sign-in "signed in" card
+  (session read + sign-out in one element); and `<zitadel-my-profile>`, the
+  signed-in user's account page.
 - **Tokens & manifests** — design tokens (`--zl-*` CSS custom properties), a
   Liquid template registry, and per-atom manifests describing allowed
   attributes/parts/events for sanitiser allowlists.
@@ -267,6 +268,11 @@ payload's `liquid_template` field; a dedicated declarative `template`
 surface on `<zitadel-login>` is not yet exposed. The orchestrator otherwise
 renders the bundled `default.liquid`. Tracked as a follow-up.
 
+The account elements (`<zitadel-my-*>`, `<zitadel-my-profile>`), `<zitadel-session>`
+and `<zitadel-logout>` add `::part()` names, `:state()` custom states and slots. The
+naming scheme and examples are in
+[Customize the account page](https://github.com/zitadel/nextgen/blob/main/apps/docs/content/docs/sdks/my-profile.mdx).
+
 ## Server rendering and late configuration
 
 A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project and fetch the identity once, with whatever resolved first.
@@ -371,6 +377,21 @@ asks.
 
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
+
+### `<zitadel-my-profile>`
+
+The signed-in user's account page. It reads the identity from `GET /sessions/me`,
+shows who is signed in, and lists one tab per account section: details, sessions,
+password, passkeys, accounts, apps and deletion. When nobody is signed in it says so, and
+when the session cannot be read it shows the error and fires `zitadel-session-error`.
+
+Each tab draws a `<zitadel-my-*>` element embedded, which reads and writes its
+section. The password tab changes the password after the visitor gives the current one, the passkeys tab adds a passkey with an optional name, renames one and removes one after a confirmation, the accounts tab unlinks a linked account, the apps tab revokes one connected app or all of them, after a confirmation, and the deletion tab deletes the account after the visitor types the phrase "Delete account" and confirms it. Once the account is deleted the element shows as signed out and fires `zitadel-signout`.
+A successful write fires `zitadel-profile-update` with `{ section, action }`,
+and a sign-out fires `zitadel-signout`. The page takes `project`, `lang`,
+`locales`, `variant`, `theme`, `suppress-header` and `sign-in-url`, and exposes the parts
+`heading`, `identity`, `identity-name`, `identity-identifier`, `nav`, `nav-item`,
+`panel` and `state`.
 
 ### `<zitadel-logout>`
 
@@ -478,7 +499,8 @@ packages/components/
 │   │                       zl-card, zl-checkbox, zl-select, zl-page-shell,
 │   │                       zl-sso-providers, zl-passkey + tests
 │   ├── orchestrator/      <zitadel-login>, <zitadel-logout>, <zitadel-session>,
-│   │                       api-client, liquid, branding
+│   │                       <zitadel-my-profile>, api-client, liquid, branding
+│   │   ├── account/       the base of <zitadel-my-*> elements, their sections and tabs
 │   │   ├── locales/       bundled en, on-demand de and it, business copy
 │   │   └── templates/     default.liquid (all steps) + layout-chrome.css
 │   ├── tokens/            re-export of @zitadel/design-tokens

@@ -3,11 +3,16 @@ import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
 
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
+import { LocaleController } from "./locale-controller.js";
+import type { Locale } from "./locales/index.js";
 import { resolveApi } from "./resolve-api.js";
+import { webAddress } from "./return-path.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
 import { ThemeController, type ThemeMode } from "./theme-controller.js";
 import { baseHostStyles, focusVisibleStyles, t } from "../styles/index.js";
+import { syncStates } from "../internal/states.js";
+import { stampExportparts } from "./exportparts.js";
 
 import "../atoms/zl-icon.js";
 
@@ -44,6 +49,22 @@ import "../atoms/zl-icon.js";
  *
  * Default styles consume the `--zl-*` design tokens so tenant branding
  * applies automatically.
+ * @csspart trigger - The avatar button that opens the menu.
+ * @csspart menu - The menu.
+ * @csspart preview - The block naming the signed-in user at the top of the menu.
+ * @csspart preview-avatar - The avatar of that block.
+ * @csspart identity-name - The user's name, else identifier, else id.
+ * @csspart identity-identifier - The identifier, shown under a name.
+ * @csspart actions - The list of actions of the menu.
+ * @csspart profile-link - The link to the account page.
+ * @csspart sign-out - The sign-out button.
+ * @csspart state - The error message.
+ * @slot heading - Replaces the block naming the signed-in user.
+ * @slot actions - Extra menu entries, before the sign-out button.
+ * @cssstate loading - The identity is being read, or the sign-out is in flight.
+ * @cssstate error - Loading the session or signing out failed.
+ * @cssstate signed-out - Nobody is signed in, so nothing is shown.
+ * @cssstate open - The menu is open.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
  */
 @customElement("zitadel-logout")
@@ -151,6 +172,24 @@ export class ZitadelLogout extends ZitadelConfigured {
         font-weight: ${t.font.weight.medium};
         box-sizing: border-box;
       }
+      .profile-link {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        box-sizing: border-box;
+        padding: ${t.spacing["2"]} ${t.spacing["4"]};
+        border-radius: ${t.radius.md};
+        color: ${t.theme.foreground};
+        font-size: ${t.text.sm.size};
+        font-weight: ${t.font.weight.medium};
+        text-decoration: none;
+      }
+      .profile-link:hover {
+        background: color-mix(in srgb, ${t.theme.foreground} 8%, transparent);
+      }
+      .profile-link:focus-visible {
+        ${focusVisibleStyles};
+      }
       .signout-btn:hover:not([disabled]) {
         background: color-mix(in srgb, ${t.theme.destructive} 12%, transparent);
       }
@@ -179,6 +218,26 @@ export class ZitadelLogout extends ZitadelConfigured {
   @property({ type: String, attribute: "post-sign-out-url" }) accessor postSignOutUrl = "";
 
   /**
+   * Address of the account page the "Manage account" link in the menu goes to. Leave it empty for no
+   * link. Only an `http:` or `https:` address is used: a `javascript:` or other value shows no link.
+   */
+  @property({ type: String, attribute: "profile-url" }) accessor profileUrl = "";
+
+  /**
+   * BCP 47 language tag (for example `"de"` or `"en-US"`) the menu texts are shown in. It falls back
+   * to `navigator.language`, then to `document.documentElement.lang`.
+   */
+  @property({ type: String }) override accessor lang = "";
+
+  /**
+   * Custom locale dictionaries keyed by language code. Each entry is merged over the built-in
+   * dictionary of its language, and the `en` entries fill the gaps of any other language.
+   */
+  @property({ attribute: false }) accessor locales:
+    | Readonly<Record<string, Partial<Locale>>>
+    | undefined;
+
+  /**
    * Colour mode: `light`, `dark`, or `auto` (follow `prefers-color-scheme`).
    * Empty means "not stated" and defaults to `auto` — the control lives
    * inside the app's own chrome, so it follows the visitor's preference
@@ -188,6 +247,10 @@ export class ZitadelLogout extends ZitadelConfigured {
   @property({ type: String }) accessor theme: "" | ThemeMode = "";
 
   @state() private accessor open = false;
+
+  @state() private accessor identitySettled = false;
+
+  private readonly internals = this.attachInternals();
 
   // Set once in `connectedCallback` based on whether a `<template>` child is
   // present. Not reactive — switching modes mid-life would require re-running
@@ -207,8 +270,17 @@ export class ZitadelLogout extends ZitadelConfigured {
   private readonly session = new SessionController(
     this,
     () => resolveApi(this.project, this.projectAttrs, "<zitadel-logout>"),
-    () => this.projectTemplate(),
+    (key) => this.i18n.text(key),
+    () => {
+      this.identitySettled = true;
+      this.projectTemplate();
+    },
   );
+
+  private readonly i18n = new LocaleController(this, () => ({
+    lang: this.lang,
+    locales: this.locales,
+  }));
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -241,6 +313,20 @@ export class ZitadelLogout extends ZitadelConfigured {
       applyBrandingTokens(root, undefined);
     }
     stampTheme(this, this.themeController);
+  }
+
+  /**
+   * Forwards the parts of the atoms and sets the custom states after every render.
+   */
+  override updated(): void {
+    stampExportparts(this.renderRoot);
+    const failed = this.session.errorMessage !== "";
+    syncStates(this.internals.states, {
+      loading: !this.identitySettled || this.session.loading,
+      error: failed,
+      "signed-out": this.identitySettled && !this.session.userId && !failed,
+      open: this.open,
+    });
   }
 
   /**
@@ -356,7 +442,7 @@ export class ZitadelLogout extends ZitadelConfigured {
       allowed = false;
     }
     if (!allowed) {
-      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
+      this.session.fail("signed-in.refused");
       this.open = true;
       this.requestUpdate();
       return false;
@@ -381,11 +467,15 @@ export class ZitadelLogout extends ZitadelConfigured {
       return nothing;
     }
 
+    const profile = this.profileUrl
+      ? webAddress(this.profileUrl, document.baseURI)?.href
+      : undefined;
     return html`
       <button
+        part="trigger"
         class="trigger"
         type="button"
-        aria-label=${this.open ? "Close user menu" : "Open user menu"}
+        aria-label=${this.open ? this.i18n.text("logout.trigger.close") : this.i18n.text("logout.trigger.open")}
         aria-expanded=${this.open ? "true" : "false"}
         aria-haspopup="dialog"
         @click=${this.toggleOpen}
@@ -396,21 +486,40 @@ export class ZitadelLogout extends ZitadelConfigured {
       ${
         this.open
           ? html`
-            <div class="dropdown" role="dialog" aria-label="User menu">
-              <div class="preview">
-                <div class="preview-avatar" aria-hidden="true">${this.initial}</div>
-                <div class="preview-info">
-                  <div class="preview-name">${this.session.label}</div>
-                  ${
-                    this.session.display && this.session.identifier
-                      ? html`<div class="preview-email">${this.session.identifier}</div>`
-                      : nothing
-                  }
+            <div part="menu" class="dropdown" role="dialog" aria-label=${this.i18n.text("logout.menu")}>
+              <slot name="heading">
+                <div part="preview" class="preview">
+                  <div part="preview-avatar" class="preview-avatar" aria-hidden="true">
+                    ${this.initial}
+                  </div>
+                  <div class="preview-info">
+                    <div part="identity-name" class="preview-name">${this.session.label}</div>
+                    ${
+                      this.session.display && this.session.identifier
+                        ? html`<div part="identity-identifier" class="preview-email">
+                          ${this.session.identifier}
+                        </div>`
+                        : nothing
+                    }
+                  </div>
                 </div>
-              </div>
+              </slot>
 
-              <div class="actions">
+              <div part="actions" class="actions">
+                ${
+                  profile
+                    ? html`<a
+                        part="profile-link"
+                        class="profile-link"
+                        href=${profile}
+                        data-testid="zitadel-logout-profile"
+                        >${this.i18n.text("logout.profile")}</a
+                      >`
+                    : nothing
+                }
+                <slot name="actions"></slot>
                 <button
+                  part="sign-out"
                   class="signout-btn"
                   type="button"
                   ?disabled=${this.session.loading}
@@ -437,13 +546,19 @@ export class ZitadelLogout extends ZitadelConfigured {
                         </svg>
                       `
                   }
-                  <span>${this.session.loading ? "Signing out…" : "Sign out"}</span>
+                  <span
+                    >${
+                      this.session.loading
+                        ? this.i18n.text("logout.signing_out")
+                        : this.i18n.text("signed-in.logout")
+                    }</span
+                  >
                 </button>
               </div>
 
               ${
                 this.session.errorMessage
-                  ? html`<div class="error-bar" role="alert">${this.session.errorMessage}</div>`
+                  ? html`<div part="state" class="error-bar" role="alert">${this.session.errorMessage}</div>`
                   : nothing
               }
             </div>

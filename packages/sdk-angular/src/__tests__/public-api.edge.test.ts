@@ -6,7 +6,20 @@ import { DOCUMENT } from "@angular/common";
 import { createComponent } from "@angular/core";
 import { createApplication } from "@angular/platform-browser";
 import { provideServerRendering, renderApplication } from "@angular/platform-server";
-import { businessLocales, ZitadelLogin, ZitadelLogout, ZitadelSession } from "@zitadel/sdk-angular";
+import {
+  businessLocales,
+  ZitadelMyProfile,
+  ZitadelMyDetails,
+  ZitadelMyPassword,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMyPasskeys,
+  ZitadelMyDeletion,
+  ZitadelMySessions,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+} from "@zitadel/sdk-angular";
 
 const render = async <Component>(
   component: Type<Component>,
@@ -33,6 +46,14 @@ const render = async <Component>(
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
+  myProfile: ZitadelMyProfile,
+  myPassword: ZitadelMyPassword,
+  myAccounts: ZitadelMyAccounts,
+  myApps: ZitadelMyApps,
+  myPasskeys: ZitadelMyPasskeys,
+  myDeletion: ZitadelMyDeletion,
+  myDetails: ZitadelMyDetails,
+  mySessions: ZitadelMySessions,
   logout: ZitadelLogout,
 };
 

@@ -13,6 +13,14 @@ describe("@zitadel/sdk-nuxt/components", () => {
     expect(entry.ZitadelLogin).toBe(ui.ZitadelLogin);
     expect(entry.ZitadelLogout).toBe(ui.ZitadelLogout);
     expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
+    expect(entry.ZitadelMyProfile).toBe(ui.ZitadelMyProfile);
+    expect(entry.ZitadelMyDetails).toBe(ui.ZitadelMyDetails);
+    expect(entry.ZitadelMyPassword).toBe(ui.ZitadelMyPassword);
+    expect(entry.ZitadelMyAccounts).toBe(ui.ZitadelMyAccounts);
+    expect(entry.ZitadelMyApps).toBe(ui.ZitadelMyApps);
+    expect(entry.ZitadelMyPasskeys).toBe(ui.ZitadelMyPasskeys);
+    expect(entry.ZitadelMyDeletion).toBe(ui.ZitadelMyDeletion);
+    expect(entry.ZitadelMySessions).toBe(ui.ZitadelMySessions);
   });
 
   it("re-exports the helpers @zitadel/sdk-vue ships", () => {
@@ -31,6 +39,14 @@ describe("@zitadel/sdk-nuxt/components", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "ZitadelLogin",
       "ZitadelLogout",
+      "ZitadelMyAccounts",
+      "ZitadelMyApps",
+      "ZitadelMyDeletion",
+      "ZitadelMyDetails",
+      "ZitadelMyPasskeys",
+      "ZitadelMyPassword",
+      "ZitadelMyProfile",
+      "ZitadelMySessions",
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",

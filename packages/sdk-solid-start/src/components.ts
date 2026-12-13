@@ -1,8 +1,9 @@
 /**
  * The Solid widget components of `@zitadel/sdk-solid-start`, for routes and components.
  *
- * {@link ZitadelLogin}, {@link ZitadelLogout} and {@link ZitadelSession} wrap the
- * `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` custom elements. They come from
+ * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and the
+ * `ZitadelMy*` section components each wrap the `<zitadel-*>` custom element of the same name.
+ * They come from
  * `@zitadel/sdk-solid`, which this entry re-exports by name. The re-export exists so that an app
  * imports everything Zitadel adds to SolidStart from one package: the middleware from
  * the server entry, the browser configuration from the client entry and the widgets from this one.
@@ -34,7 +35,15 @@
 
 export {
   businessLocales,
+  ZitadelMyPassword,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMyPasskeys,
+  ZitadelMyDeletion,
   configureZitadel,
+  ZitadelMyDetails,
+  ZitadelMySessions,
+  ZitadelMyProfile,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -46,13 +55,22 @@ export type {
   ZitadelFlowCompleteDetail,
   ZitadelFlowErrorDetail,
   ZitadelFlowInputDetail,
+  ZitadelMyPasswordProps,
+  ZitadelMyAccountsProps,
+  ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
+  ZitadelMyDetailsProps,
+  ZitadelMySessionsProps,
+  ZitadelMyProfileProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-solid";
 
 /**

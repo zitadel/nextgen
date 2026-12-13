@@ -1,5 +1,13 @@
 import type {
   ZitadelStandardAttributeProps,
+  ZitadelMyDetailsProps as CoreMyDetailsProps,
+  ZitadelMyPasswordProps as CoreMyPasswordProps,
+  ZitadelMyAccountsProps as CoreMyAccountsProps,
+  ZitadelMyAppsProps as CoreMyAppsProps,
+  ZitadelMyPasskeysProps as CoreMyPasskeysProps,
+  ZitadelMyDeletionProps as CoreMyDeletionProps,
+  ZitadelMySessionsProps as CoreMySessionsProps,
+  ZitadelMyProfileProps as CoreMyProfileProps,
   ZitadelLoginProps as CoreLoginProps,
   ZitadelLogoutProps as CoreLogoutProps,
   ZitadelSessionProps as CoreSessionProps,
@@ -21,6 +29,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-core/types";
 
 /**
@@ -46,6 +55,56 @@ export type ZitadelLogoutProps = CoreLogoutProps & ZitadelWidgetAttributes;
  * the standard HTML attributes.
  */
 export type ZitadelSessionProps = CoreSessionProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMyProfile}.
+ *
+ * It combines the widget props that `@zitadel/sdk-core` documents, its event callbacks and
+ * the standard HTML attributes.
+ */
+export type ZitadelMyProfileProps = CoreMyProfileProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMyDetails}: the widget's props plus the standard HTML
+ * attributes.
+ */
+export type ZitadelMyDetailsProps = CoreMyDetailsProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMyPassword}: the widget's props plus the standard HTML
+ * attributes.
+ */
+export type ZitadelMyPasswordProps = CoreMyPasswordProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMyAccounts}: the widget's props plus the standard HTML
+ * attributes.
+ */
+export type ZitadelMyAccountsProps = CoreMyAccountsProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMyApps}: the widget's props plus the standard HTML
+ * attributes.
+ */
+export type ZitadelMyAppsProps = CoreMyAppsProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMyPasskeys}: the widget's props plus the standard HTML
+ * attributes.
+ */
+export type ZitadelMyPasskeysProps = CoreMyPasskeysProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMyDeletion}: the widget's props plus the standard HTML
+ * attributes.
+ */
+export type ZitadelMyDeletionProps = CoreMyDeletionProps & ZitadelWidgetAttributes;
+
+/**
+ * The complete props type of {@link ZitadelMySessions}: the widget's props plus the standard HTML
+ * attributes.
+ */
+export type ZitadelMySessionsProps = CoreMySessionsProps & ZitadelWidgetAttributes;
 
 /**
  * The standard HTML attributes that a widget component accepts besides its own props.

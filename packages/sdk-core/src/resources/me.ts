@@ -64,6 +64,13 @@ export const selfReadOperations = [
  */
 export const pendingWriteOperations = [
   "updateMyUser",
+  "updateMyPassword",
+  "deleteMyIdentityLink",
+  "createMyPasskeyRegistration",
+  "completeMyPasskeyRegistration",
+  "updateMyPasskey",
+  "deleteMyPasskey",
+  "deleteMyUser",
   "revokeMySession",
   "revokeMyConsents",
   "revokeMyConsent",

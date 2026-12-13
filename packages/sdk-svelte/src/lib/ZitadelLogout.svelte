@@ -13,9 +13,13 @@
     projectId,
     proxyPath,
     postSignOutUrl,
+    profileUrl,
+    lang,
+    locales,
     theme,
     onSignout,
     onSessionError,
+    children,
     ...rest
   }: ZitadelLogoutProps = $props();
 
@@ -70,8 +74,11 @@
   url={project?.url}
   publishable-key={project?.publishableKey}
   post-sign-out-url={postSignOutUrl || undefined}
+  profile-url={profileUrl || undefined}
+  lang={lang}
+  locales={onClient(locales)}
   {...serverOnly({ theme })}
-></zitadel-logout>
+>{@render children?.()}</zitadel-logout>
 
 <!--
   @component

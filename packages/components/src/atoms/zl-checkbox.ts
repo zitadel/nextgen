@@ -34,6 +34,11 @@ export class ZlCheckbox extends FormAtom {
   static override styles = [baseHostStyles, ...surfaceStyles(sharedStyles, checkboxStyles)];
 
   @property() accessor label = "";
+
+  /**
+   * The `autocomplete` token of the native checkbox, so a browser knows what the field holds.
+   */
+  @property() accessor autocomplete: string | undefined = undefined;
   @property() accessor value = "on";
   @property({ type: Boolean, reflect: true }) accessor checked = false;
   @property({ type: Boolean }) accessor required = false;
@@ -112,6 +117,7 @@ export class ZlCheckbox extends FormAtom {
             name=${this.name || nothing}
             .checked=${live(this.checked)}
             value=${this.value}
+            autocomplete=${ifDefined(this.autocomplete)}
             ?required=${this.required}
             ?disabled=${this.isDisabled}
             aria-label=${ifDefined(labelText ? undefined : this.ariaLabelText)}
@@ -174,6 +180,7 @@ export const zlCheckboxManifest: AtomManifest = {
     "name",
     "label",
     "value",
+    "autocomplete",
     "checked",
     "disabled",
     "required",

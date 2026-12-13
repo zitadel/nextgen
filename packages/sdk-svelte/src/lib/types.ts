@@ -1,9 +1,11 @@
 import type {
   ZitadelStandardAttributeProps,
+  ZitadelMyProfileProps as ZitadelMyProfileWidgetProps,
   ZitadelLoginProps as ZitadelLoginWidgetProps,
   ZitadelLogoutProps as ZitadelLogoutWidgetProps,
   ZitadelSessionProps as ZitadelSessionWidgetProps,
 } from "@zitadel/sdk-core/types";
+import type { Snippet } from "svelte";
 import type { HTMLAttributes } from "svelte/elements";
 
 /**
@@ -25,6 +27,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-core/types";
 
 /**
@@ -56,7 +59,18 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps & ZitadelWidgetAttribute
  * Every widget prop is optional; one that is unset keeps the widget's own
  * default.
  */
-export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelLogoutProps = ZitadelLogoutWidgetProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: Snippet;
+  };
 
 /**
  * Props of {@link ZitadelSession}: the widget's own props and event callback
@@ -65,4 +79,44 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttribu
  * Every widget prop is optional; one that is unset keeps the widget's own
  * default.
  */
-export type ZitadelSessionProps = ZitadelSessionWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelSessionProps = ZitadelSessionWidgetProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * Content for the named slots of the element, such as a link with `slot="actions"`.
+     *
+     * Pass it as `{#snippet children()}`. Svelte takes a `slot` attribute on a direct child of the
+     * component as its own named slot, so the element never receives that form.
+     *
+     * @defaultValue Unset: the element shows only its own content.
+     */
+    children?: Snippet;
+  };
+
+/**
+ * Props of {@link ZitadelMyProfile}: the widget's own props and event callbacks
+ * plus the standard HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own
+ * default.
+ */
+export type ZitadelMyProfileProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+
+/**
+ * Props of {@link ZitadelMyDetails}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMySessions}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyPassword}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyAccounts}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyApps}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyPasskeys}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyDeletion}: the widget's own props and event callbacks plus the standard
+ * HTML attributes.
+ *
+ * Every widget prop is optional; one that is unset keeps the widget's own default.
+ */
+export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyDeletionProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;

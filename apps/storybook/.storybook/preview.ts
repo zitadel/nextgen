@@ -91,7 +91,9 @@ const preview: Preview = {
       const key = context.parameters?.msw
         ? `${context.id}:${JSON.stringify(context.args)}`
         : context.id;
-      return html`${keyed(key, html`<div class="sb-canvas">${story()}</div>`)}`;
+      const canvas =
+        context.parameters?.layout === "fullscreen" ? "sb-canvas sb-canvas--bleed" : "sb-canvas";
+      return html`${keyed(key, html`<div class="${canvas}">${story()}</div>`)}`;
     },
   ],
 };

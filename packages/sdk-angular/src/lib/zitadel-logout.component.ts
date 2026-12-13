@@ -49,10 +49,13 @@ import "@zitadel/components";
     [attr.url]="project()?.url ?? null"
     [attr.publishable-key]="project()?.publishableKey ?? null"
     [attr.post-sign-out-url]="postSignOutUrl() || null"
+    [attr.profile-url]="profileUrl() || null"
+    [attr.lang]="lang() ?? null"
+    [locales]="locales()"
     [attr.theme]="theme() ?? null"
     (zitadel-signout)="forwardSignout($event)"
     (zitadel-session-error)="forwardSessionError($event)"
-  ></zitadel-logout>`,
+  ><ng-content></ng-content></zitadel-logout>`,
 })
 export class ZitadelLogout {
   /**
@@ -114,6 +117,42 @@ export class ZitadelLogout {
    * ```
    */
   readonly postSignOutUrl = input<string>();
+  /**
+   * The account page the menu links to as "Manage account".
+   *
+   * Unset shows no link. Only an `http:` or `https:` address is used. It is written as the
+   * `profile-url` attribute.
+   *
+   * @example
+   * ```html
+   * <zitadel-auth-logout profileUrl="/account" />
+   * ```
+   */
+  readonly profileUrl = input<string>();
+  /**
+   * The BCP 47 language the menu texts are shown in.
+   *
+   * Unset omits the `lang` attribute, so the widget uses the browser language. It is written as an
+   * attribute, so server-rendered markup carries it.
+   *
+   * @example
+   * ```html
+   * <zitadel-auth-logout lang="de" />
+   * ```
+   */
+  readonly lang = input<string>();
+  /**
+   * Copy overrides merged over the built-in dictionaries, keyed by primary language subtag.
+   *
+   * It is bound as a DOM property, so it is not part of server markup and the widget shows the
+   * built-in copy until the browser upgrades it. Unset keeps the built-in copy.
+   *
+   * @example
+   * ```ts
+   * locales = { en: { "logout.profile": "Account" } };
+   * ```
+   */
+  readonly locales = input<Record<string, Partial<Record<string, string>>>>();
   /**
    * The colour mode of the widget.
    *

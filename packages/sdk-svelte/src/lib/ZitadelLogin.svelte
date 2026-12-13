@@ -15,6 +15,7 @@
     purpose = 'login',
     flowName,
     postSignInUrl,
+    loginHint,
     forcePostSignInUrl,
     resumeFlowId,
     locales,
@@ -114,6 +115,7 @@
   url={project?.url}
   publishable-key={project?.publishableKey}
   post-sign-in-url={postSignInUrl || undefined}
+  login-hint={loginHint || undefined}
   resume-flow-id={resumeFlowId || undefined}
   flow-name={flowName}
 ></zitadel-login>

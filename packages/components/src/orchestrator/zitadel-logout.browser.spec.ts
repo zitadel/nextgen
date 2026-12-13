@@ -89,3 +89,15 @@ describe("<zitadel-logout> open/close (chromium)", () => {
     expect(logout().shadowRoot?.activeElement).toBe(trigger().element());
   });
 });
+
+describe("the styling hooks of the user menu (chromium)", () => {
+  it("matches the open state and takes extra menu entries", async () => {
+    logout().insertAdjacentHTML("beforeend", `<a slot="actions" href="/billing">Billing</a>`);
+
+    await trigger().click();
+
+    await expect.poll(() => logout().matches(":state(open)")).toBe(true);
+    await expect.element(page.getByRole("link", { name: "Billing" })).toBeVisible();
+    expect(logout().shadowRoot?.querySelector('[part="menu"]')).not.toBeNull();
+  });
+});

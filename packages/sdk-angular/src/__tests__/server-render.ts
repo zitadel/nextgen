@@ -6,6 +6,14 @@ import { BindHarness, UserBindHarness } from "./lib/hooks/bind-harness.component
 import { ZitadelLogin } from "../lib/zitadel-login.component";
 import { ZitadelLogout } from "../lib/zitadel-logout.component";
 import { ZitadelSession } from "../lib/zitadel-session.component";
+import { ZitadelMyProfile } from "../lib/zitadel-my-profile.component";
+import { ZitadelMyDetails } from "../lib/zitadel-my-details.component";
+import { ZitadelMyPassword } from "../lib/zitadel-my-password.component";
+import { ZitadelMyAccounts } from "../lib/zitadel-my-accounts.component";
+import { ZitadelMyApps } from "../lib/zitadel-my-apps.component";
+import { ZitadelMyPasskeys } from "../lib/zitadel-my-passkeys.component";
+import { ZitadelMyDeletion } from "../lib/zitadel-my-deletion.component";
+import { ZitadelMySessions } from "../lib/zitadel-my-sessions.component";
 
 /**
  * Renders `template` to a document string with the real Angular server renderer.
@@ -25,7 +33,21 @@ export async function renderServer(
   @Component({
     selector: "app-root",
     standalone: true,
-    imports: [BindHarness, UserBindHarness, ZitadelLogin, ZitadelLogout, ZitadelSession],
+    imports: [
+      BindHarness,
+      UserBindHarness,
+      ZitadelMyProfile,
+      ZitadelMyPassword,
+      ZitadelMyAccounts,
+      ZitadelMyApps,
+      ZitadelMyPasskeys,
+      ZitadelMyDeletion,
+      ZitadelMyDetails,
+      ZitadelMySessions,
+      ZitadelLogin,
+      ZitadelLogout,
+      ZitadelSession,
+    ],
     template,
   })
   class Root {

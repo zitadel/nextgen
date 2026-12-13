@@ -1,0 +1,353 @@
+---
+title: My profile
+description: The account page of the signed-in user, as a web component or from a framework SDK.
+---
+
+`<zitadel-my-profile>` is the account page of the signed-in user. It shows who is signed in, a navigation over the account sections and the section of the selected tab. Each section reads its own data and sends its own writes with the visitor's session cookie.
+
+## Prerequisites
+
+- A Zitadel project and a same-origin proxy at `/__nextgen`. See the [components prerequisites](/docs/sdks/components#prerequisites) and the [SDK proxy](/docs/sdks/proxy).
+- A signed-in visitor. Sign the visitor in with the [login component](/docs/sdks/components#the-login) or your framework SDK first.
+
+## Use the page
+
+Use the web component directly, or the component of your framework SDK.
+
+### Use the web component
+
+Configure the project once, then render the element. `configureZitadel` sets the project, and the element reads it:
+
+```html
+<script type="module">
+  import "@zitadel/components";
+  import { configureZitadel } from "@zitadel/api/config";
+
+  configureZitadel({ projectId: "proj_123", proxyPath: "/__nextgen" });
+</script>
+
+<zitadel-my-profile variant="page"></zitadel-my-profile>
+```
+
+Replace `proj_123` with the project ID that `zitadel project create` writes to `.env.local`.
+
+### Use a framework SDK
+
+Each SDK exports `ZitadelMyProfile`, a wrapper of the same element with the same props and events. Import it from the package below.
+
+| Framework | Import from | Component |
+| --- | --- | --- |
+| React | `@zitadel/sdk-react` | `ZitadelMyProfile` |
+| Vue | `@zitadel/sdk-vue` | `ZitadelMyProfile` |
+| Svelte | `@zitadel/sdk-svelte` | `ZitadelMyProfile` |
+| Solid | `@zitadel/sdk-solid` | `ZitadelMyProfile` |
+| Qwik | `@zitadel/sdk-qwik` | `ZitadelMyProfile` |
+| Angular | `@zitadel/sdk-angular` | `ZitadelMyProfile`, with the selector `zitadel-auth-my-profile` |
+| Next.js | `@zitadel/sdk-next/components` | `ZitadelMyProfile` |
+| Nuxt | `@zitadel/sdk-nuxt/components` | `ZitadelMyProfile` |
+| SvelteKit | `@zitadel/sdk-sveltekit/components` | `ZitadelMyProfile` |
+| SolidStart | `@zitadel/sdk-solid-start/components` | `ZitadelMyProfile` |
+| Qwik Router | `@zitadel/sdk-qwik-router/components` | `ZitadelMyProfile` |
+| TanStack Start | `@zitadel/sdk-tanstack-start/components` | `ZitadelMyProfile` |
+
+In React, pass the project handle from `configureZitadel`:
+
+```tsx
+import { ZitadelMyProfile, configureZitadel } from "@zitadel/sdk-react";
+
+const project = configureZitadel({ projectId: "proj_123", proxyPath: "/__nextgen" });
+
+export function AccountPage() {
+  return <ZitadelMyProfile project={project} variant="page" />;
+}
+```
+
+In the Next.js App Router, `configureZitadel` and the component run in the browser. Start the page file with `"use client"` and import both from `@zitadel/sdk-next/components`:
+
+```tsx title="app/account/page.tsx"
+"use client";
+
+import { configureZitadel, ZitadelMyProfile } from "@zitadel/sdk-next/components";
+
+const project = configureZitadel({ projectId: "proj_123", proxyPath: "/__nextgen" });
+
+export default function AccountPage() {
+  return <ZitadelMyProfile project={project} variant="page" />;
+}
+```
+
+In Angular, the selector is `zitadel-auth-my-profile`:
+
+```html
+<zitadel-auth-my-profile [project]="project" variant="page" />
+```
+
+## Attributes
+
+The element and the SDK props take the same settings. Set an attribute in markup, or the prop in a framework.
+
+| Attribute | SDK prop | Behaviour |
+| --- | --- | --- |
+| `project-id` | `projectId` | The project ID. Ignored when a project handle is set. |
+| `proxy-path` | `proxyPath` | The path of the same-origin proxy. Defaults to `/__nextgen`. |
+| `url` | Set through the project handle | The URL of the Zitadel backend. Optional. |
+| `publishable-key` | Set through the project handle | The project's browser-safe publishable key. Never put a project secret here. |
+| `lang` | `lang` | The language of the texts and dates, as a BCP 47 tag such as `de`. Falls back to the browser language, then the page's `lang`. |
+| `variant` | `variant` | `widget` (the default) is sized to its content. `page` fills the viewport. |
+| `theme` | `theme` | `light`, `dark` or `auto`. Unset, it is `dark` for `variant="page"` and `auto` for `variant="widget"`. |
+| `suppress-header` | `suppressHeader` | Hides the "My profile" heading visually. It stays in the accessibility tree. |
+| `sign-in-url` | `signInUrl` | The sign-in page that the "Sign in again" link goes to when a change needs a recent sign-in, such as adding a passkey. Unset, the section shows the message without a link. |
+| none | `locales` | Custom texts keyed by language code. Set as a JavaScript property only. |
+
+The sign-in page comes from your page, not from the visitor, so point `sign-in-url` only at your own sign-in page. The link carries the visitor's current path, query and hash in the `next` parameter, and the login component returns only to a path on its own origin. An address that is not `http` or `https`, such as a `javascript:` address, never becomes a link.
+
+## Events
+
+The page emits these events. They bubble out of the page, so listen on the element or on any ancestor. Framework SDKs expose each one as a callback prop.
+
+| Event | Detail | Fires when | SDK prop |
+| --- | --- | --- | --- |
+| `zitadel-profile-update` | `{ section, action }` | A write in a section succeeded. | `onProfileUpdate` (Qwik: `onProfileUpdate$`) |
+| `zitadel-signout` | `{ display, identifier }` | The visitor signed out, or deleted the account. | `onSignout` |
+| `zitadel-session-error` | `{ status, code, message }` | Loading the session or signing out failed. | `onSessionError` |
+
+`section` is the id of the section that changed, and `action` says what changed. A write that names no action reports `update`.
+
+```html
+<zitadel-my-profile id="account" variant="page"></zitadel-my-profile>
+
+<script type="module">
+  document.getElementById("account").addEventListener("zitadel-profile-update", (event) => {
+    console.log(event.detail.section, event.detail.action);
+  });
+</script>
+```
+
+## What a signed-out visitor sees
+
+The page shows no identity and no sections to a visitor who is not signed in. It shows "Loading your account…" until the session is checked, then "You are not signed in." If the session cannot be loaded, it shows "Could not load the session. Please try again." Sign the visitor in with the [login component](/docs/sdks/components#the-login), then reload the page. Sessions are described in [sessions and auth attempts](/docs/concepts/sessions-auth-attempts).
+
+The `<zitadel-session>` card shows such a visitor "You are not signed in." in place of its heading and sign-out button, also after they sign out on the card.
+
+## Show one section
+
+Account sections are added to the page one at a time. Each section has its own `<zitadel-my-*>` tag, which draws that section alone.
+
+| Tag | Section |
+| --- | --- |
+| `<zitadel-my-details>` | Details, the signed-in user's own attributes |
+| `<zitadel-my-sessions>` | Sessions, the places the signed-in user is signed in |
+| `<zitadel-my-password>` | Password, changed by giving the current one or set as a first one |
+| `<zitadel-my-accounts>` | Accounts, the identity provider accounts linked to the user |
+| `<zitadel-my-apps>` | Connected apps, the apps that act for the signed-in user |
+| `<zitadel-my-passkeys>` | Passkeys, the passkeys the user can sign in with |
+| `<zitadel-my-deletion>` | Delete account |
+
+### Details
+
+`<zitadel-my-details>` shows the signed-in user's own attributes as a form. The form has one control for each attribute the user schema lists, such as a text field, a checkbox or a select. The attributes the schema requires come first, in the order of its `required` list, and the others follow by name.
+
+The visitor can edit each attribute that the schema allows, then select "Save changes." The section sends only the attributes that changed. Emptying a field removes its value. Saving with no change sends no request and fires no event.
+
+The visitor cannot edit an attribute that the schema marks read-only or fixes to one value. Those show as read-only, and so do attributes of a type with no input, such as a list. Attributes that the schema marks write-only do not appear.
+
+A saved change reads the section again and shows "Your profile was saved." A refused save marks the fields that the server names. A save that hits a concurrent change shows "Your profile changed while it was being saved."
+
+A successful save fires `zitadel-profile-update` with `section` set to `details` and `action` set to `update`.
+
+### Sessions
+
+`<zitadel-my-sessions>` lists the places the signed-in user is signed in, newest first. Each entry names the browser and operating system of the session, such as "Chrome on macOS", and shows the IP address, when the session began and "Expired" for an expired session. The entry keeps the raw user agent as a tooltip, and shows it unchanged when the browser or system is unknown. The session of the current browser is marked "This device".
+
+The visitor can sign out any listed session. Every sign-out asks the visitor to confirm first. Signing out another session removes it from the list. Signing out this browser ends the current session, and the page switches to its signed-out state.
+
+When another session is listed, the section shows "Sign out all other devices". It asks first, then signs out every other session and reads the list again. The current session is never signed out by this button. If one session cannot be signed out, the section shows an error and the list as it is now.
+
+Signing out another session fires `zitadel-profile-update` with `section` set to `sessions` and `action` set to `revoke`. Signing out all other sessions fires it once with the same values, when every session was signed out. Signing out this browser fires `zitadel-signout` with the display and identifier of the user, and no `zitadel-profile-update`.
+
+### Password
+
+`<zitadel-my-password>` changes the signed-in user's password. The visitor gives the current password, then the new password twice. A repeat that does not match is marked on its field, and nothing is sent.
+
+Before the change is sent, the visitor confirms it. The confirmation says that other devices will be signed out and all connected apps will be disconnected.
+
+A user with no password sees a form that sets a first password. It asks for the new password twice, and no current password.
+
+When password sign-in is off for the user, the section says "Password sign-in is turned off for your account." and shows no form. The page does not show the password tab in that case.
+
+A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long, a busy server and password sign-in that is off each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently.
+
+A successful change clears the fields and shows "Your password was changed." A first password shows "Your password was set." The password values are not sent in any event.
+
+A successful change fires `zitadel-profile-update` with `section` set to `password` and `action` set to `change`.
+
+### Accounts
+
+`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry is titled with the display name of its identity provider connection, or with the connection ID when the name is empty. The entry shows the email the provider reported, when it sent one, and when the account was linked.
+
+The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation names the provider, says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
+
+The section cannot link a new account. The server refuses to unlink the account that is the visitor's only way to sign in, and the section shows "This account is your only way to sign in, so it cannot be unlinked."
+
+A successful unlink reads the list again. It fires `zitadel-profile-update` with `section` set to `accounts` and `action` set to `unlink`.
+
+### Connected apps
+
+`<zitadel-my-apps>` lists the apps that act for the signed-in user. Each entry names the app by its client name when the API has one. Otherwise it names the app by the host of its client ID when that is a URL, and by the client ID itself. The full client ID is the tooltip of the name. Each entry also shows the resource it was granted for when there is one, one line per granted scope, and when the grant expires. An app with no scopes shows "Nothing granted".
+
+A scope is worded by its `consent.scope.<scope>` line, the same line the consent step of the sign-in shows, so a `locales` override of that key changes both. A scope with no line shows its code.
+
+The visitor can revoke one app, or every app with "Revoke all". Each one asks for confirmation first. The confirmation names the app and says that a revoked app has to ask the visitor again before it can reconnect.
+
+The section cannot change the scopes of an app. It has no control to edit a grant, only to revoke it.
+
+A successful revoke reads the list again. Revoking one app and revoking all of them both fire `zitadel-profile-update` with `section` set to `apps` and `action` set to `revoke`.
+
+### Passkeys
+
+`<zitadel-my-passkeys>` lists the passkeys the signed-in user can sign in with. Each entry shows the passkey's name, or "Passkey" when it has none, when it was added, and when it was last used, or "Never used".
+
+The visitor can type an optional name before adding a passkey with "Add passkey". The browser then asks for the passkey, and the name is sent with it. The visitor can rename a passkey in its row with "Rename". The visitor can remove a passkey, and removing asks for confirmation first. The confirmation says that the visitor can no longer sign in with the passkey, and that personal access tokens stop working.
+
+The server limits a name to 64 characters, and the section says when a name is refused. A browser without WebAuthn shows "This browser does not support passkeys." A cancelled or timed-out prompt adds nothing. A device that already holds a passkey for the account is refused. A removal of the only way to sign in is refused.
+
+A change that needs a recent sign-in, such as unlinking an account or adding or removing a passkey, is refused with the text "sign out and sign in again" and a 15-minute limit. When the page sets `sign-in-url`, the section also shows a "Sign in again" link to that page. The link returns the visitor to the page they were on. Without `sign-in-url`, the section shows the message alone.
+
+A successful add shows "Your passkey was added." A successful rename shows "Your passkey was renamed." Adding fires `zitadel-profile-update` with `section` set to `passkeys` and `action` set to `add`. Renaming fires it with `action` set to `rename`, and removing fires it with `action` set to `remove`.
+
+### Delete account
+
+`<zitadel-my-deletion>` deletes the signed-in user's account. The section has no data to read. Its note says that deleting removes the profile and every way to sign in to it.
+
+Pressing "Delete account" asks for confirmation first. The confirmation says that the deletion signs the visitor out everywhere and cannot be undone. It also asks the visitor to type "Delete account" into a field, and the confirming button stays disabled until the text matches. The match ignores surrounding spaces and letter case. The section cannot undo a deletion.
+
+A deletion is refused when the account needs a recent sign-in, which the text says must happen within 15 minutes. When the page sets `sign-in-url`, the section also shows a "Sign in again" link to that page, as the other sections do. It is also refused for the only owner of a project, and the text asks the visitor to make someone else an owner first.
+
+A successful deletion fires `zitadel-profile-update` with `section` set to `deletion` and `action` set to `delete`. It then fires `zitadel-signout`, and the element switches to its signed-out state. The section does not read its data again.
+
+## Nest sections in the page
+
+Each nested `<zitadel-my-*>` section becomes a tab of `<zitadel-my-profile>`, titled with its own section title, in the order you write them. Only the selected tab is shown, and the URL hash keeps it. The page passes its project, locales, language and theme to each nested section that does not set them itself, and embeds it. Other children are not shown, unless they name one of the page's [slots](#fill-a-slot).
+
+```html
+<zitadel-my-profile project-id="296547382910273" variant="page">
+  <zitadel-my-details></zitadel-my-details>
+  <zitadel-my-sessions></zitadel-my-sessions>
+</zitadel-my-profile>
+```
+
+The framework SDKs pass the same children through, so `<ZitadelMyProfile projectId="296547382910273" variant="page">` in React takes the sections as its children.
+
+## Customize the account page
+
+The account elements, `<zitadel-session>` and `<zitadel-logout>` take the same hooks. Each element lists its parts, slots and states in the `custom-elements.json` file of `@zitadel/components`.
+
+### Set design tokens
+
+All colours, fonts and radii come from the `--zl-*` design tokens, so light and dark work without extra rules. Set a token on the element or on any ancestor:
+
+```css
+zitadel-my-profile {
+  --zl-radius-md: 0.25rem;
+}
+```
+
+### Style a part
+
+Style one node with `::part()`. Part names follow two rules:
+
+- A node of a section has a short role name: `section`, `section-title`, `state`, `list`, `item`, `item-body`, `item-title`, `item-detail`, `badge`, `form`, `control`, `action`, `actions`, `confirm`, `confirm-question` and `note`.
+- A node inside a Zitadel atom is named `<atom>-<part>`, the same names the login component uses, such as `button-root`, `field-input` or `card-card`.
+
+```css
+zitadel-my-profile::part(item) {
+  padding-block: 1rem;
+}
+
+zitadel-my-profile::part(button-root) {
+  text-transform: uppercase;
+}
+```
+
+The page re-exports the parts of the tab it draws. A section that you nest yourself is part of your own page, so style it by its own tag:
+
+```css
+zitadel-my-sessions::part(item) {
+  padding-block: 1rem;
+}
+```
+
+### Style a state
+
+An element sets custom states, which `:state()` matches. The states are read-only: your page can style them but cannot set them. A browser without `:state()` ignores these rules.
+
+| State | Elements | The element is in it when |
+| --- | --- | --- |
+| `loading` | all | The identity or the data is being read. |
+| `error` | all | Loading or a change failed. |
+| `signed-out` | all | Nobody is signed in. |
+| `empty` | sections | The section has nothing to show. |
+| `confirming` | sections | A question or an inline edit is open. |
+| `open` | `<zitadel-logout>` | The menu is open. |
+
+```css
+zitadel-my-sessions:state(loading) {
+  min-height: 12rem;
+}
+
+zitadel-my-profile::part(tab-content):state(confirming) {
+  outline: 2px solid var(--zl-ring);
+}
+```
+
+### Fill a slot
+
+| Slot | Elements | Content |
+| --- | --- | --- |
+| `heading` | all | Replaces the heading text. In `<zitadel-logout>` it replaces the block that names the user. |
+| `empty` | sections | Replaces the message of an empty section. |
+| `signed-out` | sections, the page and `<zitadel-session>` | Replaces the signed-out message. |
+| `actions` | all | Adds your own links or buttons. |
+
+```html
+<zitadel-my-profile project-id="296547382910273" variant="page">
+  <span slot="heading">Your Acme account</span>
+  <zitadel-my-sessions>
+    <p slot="empty">No other devices.</p>
+    <a slot="actions" href="/help/devices">Help with devices</a>
+  </zitadel-my-sessions>
+</zitadel-my-profile>
+
+<zitadel-logout project-id="296547382910273">
+  <a slot="actions" href="/billing">Billing</a>
+</zitadel-logout>
+```
+
+Plain text goes through the `heading` attribute of `<zitadel-session>` or through `locales`; markup goes through a slot, which shows that text when you leave it empty.
+
+A tab that the page draws itself takes no content from your page. Nest the section to fill its slots. The framework SDKs pass the same children through.
+
+In Svelte, pass content with a `slot` attribute inside a `children` snippet. Svelte takes a `slot` attribute on a direct child of a component as its own named slot, so the element never receives it:
+
+```svelte
+<ZitadelLogout {project}>
+  {#snippet children()}
+    <a slot="actions" href="/billing">Billing</a>
+  {/snippet}
+</ZitadelLogout>
+```
+
+### Templates
+
+The account elements take no template. The login component's template is a server-side branding template, sanitised to static markup, and these sections need live forms and buttons. `<zitadel-logout>` keeps its `<template>` child, which replaces the whole menu.
+
+## Check that it works
+
+1. Sign in as a test user, then open the page. The page shows the user's name, or the identifier when no name is set.
+2. Open the page in a private window. It shows "You are not signed in."
+3. Add the listener from [Events](#events), change a field in Details and select "Save changes". The listener logs an event with `section` set to `details`.
+
+## See also
+
+- [Components](/docs/sdks/components): the login component and the web components the account page uses.
+- [SDK proxy](/docs/sdks/proxy): the same-origin path the account page calls.

@@ -3,8 +3,9 @@
 /**
  * The React widget components of `@zitadel/sdk-next`, for Client Components.
  *
- * {@link ZitadelLogin}, {@link ZitadelLogout} and {@link ZitadelSession} wrap the
- * `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` custom elements. Use them instead
+ * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and the
+ * `ZitadelMy*` section components each wrap the `<zitadel-*>` custom element of the same name.
+ * Use them instead
  * of the raw elements in Next.js apps. The wrappers set the object-valued `project` and `locales`
  * as DOM properties on React 18 and React 19, including after a server-rendered hydration. The raw
  * elements lose those values during hydration on React 19, and React 18 writes them as
@@ -37,7 +38,15 @@
 
 export {
   businessLocales,
+  ZitadelMyPassword,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMyPasskeys,
+  ZitadelMyDeletion,
   configureZitadel,
+  ZitadelMyDetails,
+  ZitadelMySessions,
+  ZitadelMyProfile,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -49,13 +58,22 @@ export type {
   ZitadelFlowCompleteDetail,
   ZitadelFlowErrorDetail,
   ZitadelFlowInputDetail,
+  ZitadelMyPasswordProps,
+  ZitadelMyAccountsProps,
+  ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
+  ZitadelMyDetailsProps,
+  ZitadelMySessionsProps,
+  ZitadelMyProfileProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-react";
 
 /**
