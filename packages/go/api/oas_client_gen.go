@@ -570,7 +570,8 @@ type Invoker interface {
 	//
 	// With `team_id`, the new user joins that team, which confers its roles: the team rule of
 	// `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
-	// it.
+	// it. A personal team of the platform project holds its owner alone: nobody but a platform admin
+	// creates a user into it (reason `personal_team`).
 	//
 	// With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 	// `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
@@ -5878,7 +5879,8 @@ func (c *Client) sendCreateTeamMembership(ctx context.Context, request *CreateTe
 //
 // With `team_id`, the new user joins that team, which confers its roles: the team rule of
 // `createTeamMembership` applies, answering `403 user.permission_denied` when the caller does not pass
-// it.
+// it. A personal team of the platform project holds its owner alone: nobody but a platform admin
+// creates a user into it (reason `personal_team`).
 //
 // With `lifecycle_owner_team_id`, that team also owns the user's lifecycle: deactivating the team with
 // `deactivateTeam` (`DELETE /teams/{team_id}`) deactivates the user. The user joins the team too, so
