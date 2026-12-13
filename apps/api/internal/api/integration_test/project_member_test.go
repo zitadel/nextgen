@@ -33,7 +33,7 @@ func TestProjectMembers(t *testing.T) {
 		t.Cleanup(func() {
 			ctx := context.Background()
 			stmts := harness.EnsureServiceDB(t).Statements()
-			if membership, err := stmts.GetEarliestTeamMembership(ctx, platform.ID, userID); err == nil {
+			if membership, err := stmts.GetPersonalTeamMembership(ctx, platform.ID, userID); err == nil {
 				_, _ = stmts.DeactivateTeam(ctx, platform.ID, membership.TeamID)
 			}
 			_ = stmts.DeleteUserByID(ctx, platform.ID, userID)

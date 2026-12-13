@@ -20,47 +20,28 @@ FROM claim_challenges WHERE id = ? AND project_id = ?`
 	markClaimChallengeCompletedStmt = `UPDATE claim_challenges SET status = 'completed'
 WHERE id = ? AND project_id = ? AND status = 'pending'`
 
-	// adminOfTeamCond keeps the memberships whose team the user holds an
-	// unrevoked, unexpired team.admin on (ADR 099 §2). A personal team is a
-	// team the user admins: membership alone says nothing about who chose it,
-	// since any team admin can add a user who has no team yet, and that team
-	// must not become the one their projects go to. On a deactivated team the
-	// role row counts even though the deactivation revoked it, so a
-	// deactivated personal team stays the user's and is reported, not replaced.
-	// The third parameter is now, as unix nanoseconds.
-	adminOfTeamCond = `
-      AND EXISTS (SELECT 1 FROM authz_assignments a
-        WHERE a.project_id = m.project_id AND a.principal_type = 'user' AND a.principal_id = m.user_id
-          AND a.catalog_id = 'cat_sys_1' AND a.object_type = 'team' AND a.relation = 'admin'
-          AND a.scope_kind = 'team' AND a.scope_team_id = m.team_id
-          AND ((a.revoked_at IS NULL AND (a.expires_at IS NULL OR a.expires_at > ?))
-            OR EXISTS (SELECT 1 FROM teams dt
-              WHERE dt.project_id = m.project_id AND dt.id = m.team_id AND dt.status <> 'active')))`
-
-	// personalTeamForUserStmt resolves the user's personal team without any
-	// membership fallback: of the memberships on teams the user admins, it
-	// picks the earliest unconditionally (ORDER BY created_at, team_id LIMIT 1)
-	// and returns it only when both that membership and its team are active.
-	// A deactivated earliest team never falls through to a later membership;
-	// zero rows flow to NoRowFoundError.
+	// personalTeamForUserStmt resolves the user's personal team: the team
+	// sign-in made for them (teams.personal_owner_user_id), only while both
+	// the team and their membership of it are active. No other team stands
+	// in, whatever roles the user holds; zero rows flow to NoRowFoundError.
 	personalTeamForUserStmt = `SELECT t.project_id, t.id, t.name, t.status, t.created_at, t.updated_at
-FROM (SELECT m.project_id, m.team_id, m.status FROM team_memberships m
-      WHERE m.project_id = ? AND m.user_id = ?` + adminOfTeamCond + `
-      ORDER BY m.created_at, m.team_id LIMIT 1) m
-JOIN teams t ON t.project_id = m.project_id AND t.id = m.team_id
-WHERE m.status = 'active' AND t.status = 'active'`
+FROM teams t
+JOIN team_memberships m ON m.project_id = t.project_id AND m.team_id = t.id AND m.user_id = t.personal_owner_user_id
+WHERE t.project_id = ? AND t.personal_owner_user_id = ? AND t.status = 'active' AND m.status = 'active'`
 
-	// earliestTeamMembershipStmt is the other half of personalTeamForUserStmt:
-	// the same earliest pick among teams the user admins, without the active
-	// filters and without the team join. personalTeamForUserStmt answers "may
-	// this user claim", so it collapses "admins no team" and "personal team is
-	// deactivated" into one NoRowFoundError. Provisioning has to tell those
-	// apart -- the first needs a team created, the second must be left alone --
-	// so it asks this question instead. Zero rows here means the user admins no
-	// team; memberships without the role do not count.
-	earliestTeamMembershipStmt = `SELECT m.project_id, m.team_id, m.user_id, m.status, m.created_at, m.updated_at
-FROM team_memberships m WHERE m.project_id = ? AND m.user_id = ?` + adminOfTeamCond + `
-ORDER BY m.created_at, m.team_id LIMIT 1`
+	// personalTeamMembershipStmt is the other half of personalTeamForUserStmt:
+	// the user's membership of the team sign-in made for them, whatever its
+	// status. personalTeamForUserStmt answers "may this user claim", so it
+	// collapses "has no personal team" and "personal team is not active" into
+	// one NoRowFoundError. Provisioning has to tell those apart -- the first
+	// needs a team created, the second must be left alone -- so it asks this
+	// question instead. A personal team without the owner's membership reads
+	// as one they were removed from.
+	personalTeamMembershipStmt = `SELECT t.project_id, t.id, t.personal_owner_user_id,
+       COALESCE(m.status, 'removed'), COALESCE(m.created_at, t.created_at), COALESCE(m.updated_at, t.updated_at)
+FROM teams t
+LEFT JOIN team_memberships m ON m.project_id = t.project_id AND m.team_id = t.id AND m.user_id = t.personal_owner_user_id
+WHERE t.project_id = ? AND t.personal_owner_user_id = ?`
 )
 
 type claimStatements struct{ statement }
@@ -107,7 +88,7 @@ func (s claimStatements) MarkChallengeCompleted(ctx context.Context, projectID, 
 
 // GetPersonalTeamForUser implements [service.ClaimStatements].
 func (s claimStatements) GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error) {
-	rows, err := s.client.Query(ctx, personalTeamForUserStmt, projectID, userID, nowUnixNano())
+	rows, err := s.client.Query(ctx, personalTeamForUserStmt, projectID, userID)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -119,9 +100,9 @@ func (s claimStatements) GetPersonalTeamForUser(ctx context.Context, projectID, 
 	return team, nil
 }
 
-// GetEarliestTeamMembership implements [service.ClaimStatements].
-func (s claimStatements) GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
-	rows, err := s.client.Query(ctx, earliestTeamMembershipStmt, projectID, userID, nowUnixNano())
+// GetPersonalTeamMembership implements [service.ClaimStatements].
+func (s claimStatements) GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
+	rows, err := s.client.Query(ctx, personalTeamMembershipStmt, projectID, userID)
 	if err != nil {
 		return nil, wrapError(err)
 	}

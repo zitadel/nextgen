@@ -129,17 +129,12 @@ func TestClaimHappyPath(t *testing.T) {
 	require.IsType(t, &api.ClaimStatusResponse{}, statusResp, helpers.MustMarshal(t, statusResp))
 	assert.True(t, statusResp.(*api.ClaimStatusResponse).IsClaimStatusPending(), helpers.MustMarshal(t, statusResp))
 
-	// The human on the platform project: their earliest active membership is
+	// The human on the platform project: the team sign-in made for them is
 	// the personal team the claim lands on.
 	platform := harness.EnsurePlatformProject(t)
-	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-		ProjectID: platform.ID,
-		Name:      helpers.TeamName(),
-	})
-	require.NoError(t, err)
-
 	schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 	userID := "user_" + helpers.RandString(8)
+	team := harness.CreatePersonalTeam(t, platform.ID, userID)
 	userEmail := helpers.RandString(8) + "@example.com"
 	const userPass = "correct-horse-battery-staple"
 
@@ -409,13 +404,8 @@ func TestCompleteClaimPersonalTeamNotActive(t *testing.T) {
 	initOK := mustInitClaim(t, client, project.ID)
 
 	platformID := harness.EnsurePlatformProject(t).ID
-	team, err := harness.EnsureTeamService(t).Create(t.Context(), service.CreateTeamInput{
-		ProjectID: platformID,
-		Name:      helpers.TeamName(),
-	})
-	require.NoError(t, err)
-
 	userID := "user_" + helpers.RandString(8)
+	team := harness.CreatePersonalTeam(t, platformID, userID)
 	emailAttr, err := domain.NewCreateAttribute("email", helpers.RandString(8)+"@example.com", domain.AttributeUniquenessProject)
 	require.NoError(t, err)
 	require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{

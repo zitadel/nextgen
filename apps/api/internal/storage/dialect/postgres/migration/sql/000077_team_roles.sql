@@ -132,6 +132,29 @@ WHERE m.status = 'active'
   )
 ON CONFLICT DO NOTHING;
 
+-- A personal team is the team sign-in made for its user, and the team says
+-- so itself: roles on it may change, whose it is may not. One per user and
+-- project. Existing personal teams are found by their owner row (editor on
+-- the project, scoped to the team, with no grantor), the earliest per user,
+-- before the step below replaces those rows.
+ALTER TABLE zitadel_nextgen.teams
+    ADD COLUMN personal_owner_user_id TEXT COLLATE "C" CHECK (personal_owner_user_id <> '');
+CREATE UNIQUE INDEX uq_teams_personal_owner
+    ON zitadel_nextgen.teams (project_id, personal_owner_user_id)
+    WHERE personal_owner_user_id IS NOT NULL;
+
+UPDATE zitadel_nextgen.teams t
+SET personal_owner_user_id = o.principal_id
+FROM (
+    SELECT DISTINCT ON (a.project_id, a.principal_id) a.project_id, a.principal_id, a.scope_team_id
+    FROM zitadel_nextgen.authz_assignments a
+    WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
+      AND a.object_type = 'project' AND a.relation = 'editor' AND a.scope_kind = 'team'
+      AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL
+    ORDER BY a.project_id, a.principal_id, a.created_at, a.scope_team_id
+) o
+WHERE t.project_id = o.project_id AND t.id = o.scope_team_id AND t.personal_owner_user_id IS NULL;
+
 -- The team-scoped rows that stood in for team.admin become it: a personal
 -- team's owner row (editor, whatever the team is now called) and a platform
 -- team creator's row (admin). Only those two writers made team-scoped user
@@ -177,6 +200,9 @@ WHERE m.status = 'active' AND m.project_id = 'proj_platform'
 ON CONFLICT DO NOTHING;
 
 -- +goose Down
+DROP INDEX zitadel_nextgen.uq_teams_personal_owner;
+ALTER TABLE zitadel_nextgen.teams DROP COLUMN personal_owner_user_id;
+
 -- Team role rows go (membership gives admin again through the old edge), and
 -- platform.admin turns back into platform.operator. Personal teams' owner rows
 -- are not restored: their owners stay project admins through the old edge.

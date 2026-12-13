@@ -501,7 +501,7 @@ func cleanupPlatformUserAndTeam(t *testing.T, userID string) {
 	t.Cleanup(func() {
 		ctx := context.Background()
 		stmts := harness.EnsureServiceDB(t).Statements()
-		if membership, err := stmts.GetEarliestTeamMembership(ctx, platformID, userID); err == nil {
+		if membership, err := stmts.GetPersonalTeamMembership(ctx, platformID, userID); err == nil {
 			_, err = stmts.DeactivateTeam(ctx, platformID, membership.TeamID)
 			assert.NoError(t, err)
 		}

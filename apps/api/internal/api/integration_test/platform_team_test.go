@@ -91,7 +91,7 @@ func TestPlatformTeamsOfTheirAdmins(t *testing.T) {
 		status, body := consoleCall(t, creator, http.MethodPost, "/platform/teams/query", `{}`)
 		require.Equal(t, http.StatusOK, status, body)
 		assert.Contains(t, body, teamID, "a team's own roles open it in the list as by id (ADR 099 §1)")
-		outsiderTeam, err := harness.EnsureServiceDB(t).Statements().GetEarliestTeamMembership(t.Context(), platform.ID, outsiderID)
+		outsiderTeam, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamMembership(t.Context(), platform.ID, outsiderID)
 		require.NoError(t, err)
 		assert.NotContains(t, body, outsiderTeam.TeamID)
 	})
@@ -125,7 +125,7 @@ func TestPlatformTeamsOfTheirAdmins(t *testing.T) {
 	t.Run("the team admin reaches nothing else of the platform project", func(t *testing.T) {
 		status, body := consoleCall(t, creator, http.MethodGet, "/platform/users/"+outsiderID, "")
 		assert.NotEqual(t, http.StatusOK, status, body)
-		outsiderTeam, err := harness.EnsureServiceDB(t).Statements().GetEarliestTeamMembership(t.Context(), platform.ID, outsiderID)
+		outsiderTeam, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamMembership(t.Context(), platform.ID, outsiderID)
 		require.NoError(t, err)
 		status, body = consoleCall(t, creator, http.MethodPatch, "/platform/teams/"+outsiderTeam.TeamID, `{"name":"`+helpers.TeamName()+`"}`)
 		assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, status, body)
@@ -234,7 +234,7 @@ func TestPlatformTeamPersonalTeamStays(t *testing.T) {
 	harness.SeedProjectAdmin(t, platform.ID, platformAdminID)
 	platformAdmin := platformSessionCookie(t, platformAdminID)
 
-	personal, err := harness.EnsureServiceDB(t).Statements().GetEarliestTeamMembership(t.Context(), platform.ID, ownerID)
+	personal, err := harness.EnsureServiceDB(t).Statements().GetPersonalTeamMembership(t.Context(), platform.ID, ownerID)
 	require.NoError(t, err)
 	cleanupPlatformTeam(t, platform.ID, personal.TeamID)
 	teamPath := "/platform/teams/" + personal.TeamID
