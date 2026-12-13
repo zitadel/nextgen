@@ -9,7 +9,7 @@ import { Runtime } from "@/lib/runtime";
 import { AbstractSanityCheck, type CheckContext } from "./types";
 
 /**
- * The env file the CLI reads, which setup fills with the project's credentials.
+ * The env file the CLI reads, which `project create` fills with the project's credentials.
  */
 const DEVELOPMENT_ENV_FILE = ".env.development.local";
 

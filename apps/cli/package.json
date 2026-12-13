@@ -67,6 +67,9 @@
       "session": {
         "description": "View and revoke sessions."
       },
+      "delegation": {
+        "description": "View and revoke what agents may do for users."
+      },
       "event": {
         "description": "View events."
       },
@@ -74,7 +77,7 @@
         "description": "Manage access grants."
       },
       "project": {
-        "description": "View and update projects."
+        "description": "Create, view and update projects."
       },
       "schema": {
         "description": "View user schemas."
@@ -138,12 +141,6 @@
       },
       "api": {
         "description": "Call any operation of the Zitadel API."
-      },
-      "skills": {
-        "description": "Give coding agents the Zitadel skills."
-      },
-      "tests": {
-        "description": "Add end-to-end tests of the sign-in."
       }
     }
   },
@@ -152,7 +149,6 @@
     "build": "tsdown && oclif manifest",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run --coverage",
-    "check-advisories": "vitest run --config vitest.advisories.config.ts",
     "readme": "oclif readme",
     "prepack": "publint --strict",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/cli --reporter symbols --reporter github-actions"

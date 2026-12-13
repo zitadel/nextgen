@@ -13,7 +13,7 @@
  * `/console/runtime.json` itself — which is the point of the lane after
  * Console ADR 0004 §3: the console tells a server it cannot reach apart from
  * a deployment that has no project yet, and only the second one is the "run
- * `zitadel setup`" hint. Leaving the endpoint unstubbed would exercise the
+ * `project create`" hint. Leaving the endpoint unstubbed would exercise the
  * connectivity error, not the guard. (The build under test carries no
  * `VITE_CONSOLE_RUNTIME_FALLBACK`, deliberately: that opt-in is for humans
  * running a backend-less preview, and a lane that set it could no longer see
@@ -43,7 +43,7 @@ test("unauthenticated console redirects to login under the embed base", async ({
   // The console build is served under `/ui/console/` (it embeds in the Go
   // server), so the app only mounts there — not at the origin root. With no
   // session backend, the `_authed` guard must land on the login route, where
-  // the project-less runtime document renders the setup hint.
+  // the project-less runtime document renders the `project create` hint.
   await serveRuntime(page, AWAITING_SETUP);
   await page.goto("/ui/console/");
   await expect(page.getByRole("heading", { name: "No project yet" })).toBeVisible();
@@ -66,7 +66,7 @@ test("deep links survive the auth guard via ?next=", async ({ page }) => {
 
 test("an erroring runtime endpoint renders a retryable connectivity error", async ({ page }) => {
   // The failure this replaces: a 500 used to render "No project yet", sending
-  // an operator to `zitadel setup` for a server outage (Console ADR 0004 §3).
+  // an operator to `project create` for a server outage (Console ADR 0004 §3).
   const recover = await breakRuntime(
     page,
     { status: 500, contentType: "application/json", body: `{"error":"boom"}` },

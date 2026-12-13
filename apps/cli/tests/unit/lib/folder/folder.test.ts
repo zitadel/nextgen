@@ -45,7 +45,44 @@ const acrossDevices = it.extend<{ away: string }>({
 });
 
 describe("Folder", () => {
+  describe("isWindowsAlias", () => {
+    it.for([
+      ".zitadel.",
+      "secret ",
+      "secret...",
+      "secret::$DATA",
+      ".env:stream",
+      "ZITADE~1",
+      "env~1.loc",
+    ])("says %j can stand for another name", (name) => {
+      expect(Folder.isWindowsAlias(name)).toBe(true);
+    });
+
+    it.for([
+      ".zitadel",
+      "secret",
+      ".env.local",
+      "my file.json",
+      "notes~",
+      "a~b.json",
+      "report~202601.md",
+    ])("says %j is only itself", (name) => {
+      expect(Folder.isWindowsAlias(name)).toBe(false);
+    });
+  });
+
   describe("readIfExists", () => {
+    it("refuses a name that Windows reads as another file", async ({ dir, terminal }) => {
+      terminal.platform("win32");
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).readIfExists(".zitadel./secret");
+      });
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toMatchObject({ code: "EALIAS" });
+    });
+
     it("reads a file inside its folder", async ({ dir }) => {
       await writeFile(join(dir, "a.txt"), "hello");
 
@@ -909,6 +946,78 @@ describe("Folder", () => {
         });
 
         expect(error).toBeInstanceOf(Error);
+        expect(error).toMatchObject({ code: "EACCES" });
+      },
+    );
+  });
+
+  describe("checkWritable", () => {
+    it("accepts a file in a folder still to be created", async ({ dir }) => {
+      await expect(Folder.of(dir).checkWritable("a/b/c.txt")).resolves.toBeUndefined();
+      expect(await readdir(dir)).toEqual([]);
+    });
+
+    it("accepts a file that is there", async ({ dir }) => {
+      await writeFile(join(dir, "a.txt"), "x");
+
+      await expect(Folder.of(dir).checkWritable("a.txt")).resolves.toBeUndefined();
+    });
+
+    it("refuses a sensitive file on a link inside the folder", async ({ dir }) => {
+      await writeFile(join(dir, "real"), "");
+      await symlink(join(dir, "real"), join(dir, "secret"));
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).checkWritable("secret", { sensitive: true });
+      });
+
+      expect(error).toMatchObject({ code: "ELINK" });
+    });
+
+    it("refuses a folder where the file belongs", async ({ dir }) => {
+      await mkdir(join(dir, "a.txt"));
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).checkWritable("a.txt");
+      });
+
+      expect(error).toMatchObject({ code: "EISDIR" });
+    });
+
+    it("refuses a file where a folder belongs", async ({ dir }) => {
+      await writeFile(join(dir, "a"), "");
+
+      const error = await rejectionOf(() => {
+        return Folder.of(dir).checkWritable("a/b.txt");
+      });
+
+      expect(error).toMatchObject({ code: "ENOTDIR" });
+    });
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses a file in a folder it cannot write to",
+      async ({ dir }) => {
+        await mkdir(join(dir, "locked"));
+        await chmod(join(dir, "locked"), 0o500);
+
+        const error = await rejectionOf(() => {
+          return Folder.of(dir).checkWritable("locked/sub/a.txt");
+        });
+
+        expect(error).toMatchObject({ code: "EACCES" });
+      },
+    );
+
+    it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+      "refuses a read-only file",
+      async ({ dir }) => {
+        await writeFile(join(dir, "a.txt"), "x");
+        await chmod(join(dir, "a.txt"), 0o400);
+
+        const error = await rejectionOf(() => {
+          return Folder.of(dir).checkWritable("a.txt");
+        });
+
         expect(error).toMatchObject({ code: "EACCES" });
       },
     );

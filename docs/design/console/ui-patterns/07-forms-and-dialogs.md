@@ -28,6 +28,8 @@ Use current `useSubmit` and Button Loading behavior to prevent repeat requests. 
 
 Form validation may have synchronous, asynchronous or server-side dependencies; their implementation details must preserve the common **error timing and presentation** rules. Use existing accessible controls/variants; a specialized workflow must not silently undo the shared optional-marker/helper conventions.
 
+**Schema field tables:** In a form most fields are required, so the optional ones are marked `(optional)`. In a schema most fields are optional, so a field table's `Req.` column states each row's status in words: **`Yes`** in foreground, **`No`** in muted-foreground, and no icon. It is the same principle, marking the exception, in a different context.
+
 ## 6. States & Responsive Behavior
 
 Respect default, focus, invalid, disabled, loading, success and error variants; maintain accessible announcements and actual `required` semantics. Long labels, helper descriptions and errors must wrap within dialogs/sheets; don't expand viewport width or hide the primary/Cancel actions on small screens. A failure retains form data and error context; pending blocks duplicate submission.

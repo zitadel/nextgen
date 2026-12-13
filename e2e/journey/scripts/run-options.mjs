@@ -2,12 +2,6 @@ import { existsSync } from "node:fs";
 
 import { frameworkForId, frameworkIds } from "./frameworks.mjs";
 
-// The pre-existing-app lane covers the widget posture (ADR 044), which is
-// scoped to the route-based frameworks: only their patchers leave the host
-// app a shell for the widget to embed into. Mirrors ROUTE_BASED_FRAMEWORKS
-// in apps/cli/src/lib/orca/patchers/posture.ts.
-const PREEXISTING_FRAMEWORK_IDS = ["next", "nuxt"];
-
 // The options CI sets, as environment variables beside the arguments. CI's
 // turbo job cannot pass them after `--`: turbo puts those arguments into the
 // cache key of every task in the run (vercel/turborepo#14770), so the
@@ -82,17 +76,14 @@ export function parseLocalJourneyArgs(args) {
     keep: false,
     matrix: "full",
     only: "",
-    preexistingApp: false,
     preset: "",
     remote: false,
     runtime: "binary",
     packed: false,
-    suite: "frameworks",
     tarballsDir: "",
     workDir: "",
   };
   let explicitFramework = false;
-  let explicitSuite = false;
   let explicitPreset = false;
   let explicitMatrix = false;
 
@@ -142,11 +133,6 @@ export function parseLocalJourneyArgs(args) {
         explicitFramework = true;
         break;
       }
-      case "--suite": {
-        parsed.suite = parseSuite(readValue(args, ++index, arg));
-        explicitSuite = true;
-        break;
-      }
       case "--image": {
         parsed.image = readValue(args, ++index, arg);
         parsed.runtime = "docker";
@@ -167,10 +153,6 @@ export function parseLocalJourneyArgs(args) {
       }
       case "--packed": {
         parsed.packed = true;
-        break;
-      }
-      case "--preexisting-app": {
-        parsed.preexistingApp = true;
         break;
       }
       case "--remote": {
@@ -206,13 +188,11 @@ export function parseLocalJourneyArgs(args) {
   }
   if (parsed.ci) {
     // --ci runs a fixed set of variants (fresh-app matrix, passkey preset,
-    // pre-existing app, testkit, remote https) in one process, so the flags
-    // that pick a single variant's shape have no meaning alongside it.
+    // remote https) in one process, so the flags that pick a single
+    // variant's shape have no meaning alongside it.
     const conflicting = [
       explicitFramework && "--framework",
-      explicitSuite && "--suite",
       explicitPreset && "--preset",
-      parsed.preexistingApp && "--preexisting-app",
       parsed.remote && "--remote",
     ].filter(Boolean);
     if (conflicting.length > 0) {
@@ -227,50 +207,7 @@ export function parseLocalJourneyArgs(args) {
   if (explicitMatrix) {
     throw new Error("--matrix only applies with --ci; drop it or add --ci");
   }
-  if (parsed.suite === "testkit") {
-    if (explicitFramework) {
-      throw new Error(
-        "--suite testkit runs a fixed next app; drop --framework (the SDK matrix is the frameworks suite's job)",
-      );
-    }
-    if (parsed.preexistingApp) {
-      throw new Error(
-        "--preexisting-app applies to the frameworks suite only; the testkit suite always scaffolds fresh",
-      );
-    }
-    if (parsed.remote) {
-      throw new Error(
-        "--remote applies to the frameworks suite only; the testkit suite boots its own instance",
-      );
-    }
-    // The testkit consumer journey scaffolds one next app and runs the
-    // @zitadel/testing suite inside it.
-    parsed.frameworkIds = ["next"];
-  }
-  if (parsed.preexistingApp) {
-    if (explicitFramework) {
-      const unsupported = parsed.frameworkIds.filter(
-        (id) => !PREEXISTING_FRAMEWORK_IDS.includes(id),
-      );
-      if (unsupported.length > 0) {
-        throw new Error(
-          `--preexisting-app supports ${PREEXISTING_FRAMEWORK_IDS.join(" and ")} only ` +
-            `(the widget posture is scoped to route-based frameworks, ADR 044), got ${unsupported.join(", ")}`,
-        );
-      }
-    } else {
-      parsed.frameworkIds = [...PREEXISTING_FRAMEWORK_IDS];
-    }
-  }
-
   return parsed;
-}
-
-function parseSuite(value) {
-  if (value === "frameworks" || value === "testkit") {
-    return value;
-  }
-  throw new Error(`--suite must be frameworks or testkit, got ${value}`);
 }
 
 function parseMatrix(value) {

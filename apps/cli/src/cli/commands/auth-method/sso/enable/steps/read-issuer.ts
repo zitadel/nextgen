@@ -9,8 +9,8 @@ import { WizardStep } from "@/lib/wizard";
  */
 const NO_ISSUER_REFUSAL = {
   message: "This project has no development issuer",
-  hint: "Set the project up first, or set ZITADEL_ISSUER to the origin your app serves from.",
-  next: [{ id: "setup" }],
+  hint: "Create the project first, or set ZITADEL_ISSUER to the origin your app serves from.",
+  next: [{ id: "project:create", flags: { origin: "<url>" } }],
 } as const satisfies Refusal;
 
 /**

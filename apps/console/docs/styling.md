@@ -112,6 +112,7 @@ Canonical examples:
 | Users table | `Table`, `Avatar`, `Badge`, `DropdownMenu`, `Button`; `HoverCard` (identity), `Popover` (attributes) |
 | Panel around a screen's content | `Card` |
 | Attribute chip / CLI command in prose | `InlineCode` |
+| How to change a panel from the CLI (a sentence, then the command with a copy button) | `CliHint` (`src/components/cli-hint.tsx`) |
 | Any searchable picker | `Combobox` (`src/components/ui/combobox.tsx`) |
 | Labelled form control | `Field` + `FieldLabel` (+ `FieldError` for invalid) |
 | Create or edit drawer | `FormSheet` (`src/components/form-sheet.tsx`) |
@@ -174,7 +175,7 @@ own. Do not add a per-screen wrapper with its own padding.
 | Page gutter | 16px |
 | Page bottom | 32px |
 | Title row | 36px, title centred: `PAGE_TITLE_ROW` in `typography.ts`, used by lists, settings and System; a detail screen's `DetailHeader` has its own 24px title row |
-| Fill | `fill`: at `lg`, exactly the height under the 56px top bar, as a column; the part that should take the rest uses `flex-1 min-h-0` (Branding's preview). Never a `100vh` offset |
+| Fill | `fill`: at `lg`, exactly the height under the 56px top bar, as a column; the part that should take the rest uses `flex-1` with `min-h-0`, or with the least height it can show (Branding's card). Never a `100vh` offset |
 | Beside a sheet | `besideSheet`: while a sheet that is not modal stands open (Events' event drawer), the page ends a gutter before it from `xl`; narrower, the sheet covers the page's right. Never let page content sit under an open non-modal sheet at `xl` |
 
 ## Resource list layout — one shell for every list screen

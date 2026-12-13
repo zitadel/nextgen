@@ -119,7 +119,7 @@ const WAIT_STOPPED_REFUSAL = {
  */
 const WINDOW_CLOSED_REFUSAL = {
   message: `This project was not claimed within ${ClaimWindow.WINDOW_DAYS} days of creation, so it can no longer be claimed.`,
-  hint: "The project still works for now, but it stays temporary and its data may be lost. To get a claimable project, run `zitadel setup` in a fresh directory (here it would just skip as already initialized) and claim the new one within the window.",
+  hint: "The project still works for now, but it stays temporary and its data may be lost. To get a claimable project, run `zitadel project create` in a fresh directory (this one already holds a project) and claim the new one within the window.",
 } as const satisfies Refusal;
 
 const CHALLENGE_ID: Refused<string> = {

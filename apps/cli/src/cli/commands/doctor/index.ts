@@ -22,7 +22,6 @@ import {
   renderNextSteps,
   stepsOf,
 } from "@/cli/core/next-steps";
-import { createOrca } from "@/lib/orca";
 import {
   Guidance,
   shellCommand,
@@ -364,7 +363,7 @@ export function advisoryForWarnings(
   ) {
     nextActions.push(
       "Start Docker Desktop, Docker Engine, or a Docker-compatible runtime such as Colima.",
-      "If you are not using the managed local runtime, run setup with --server <url> instead.",
+      "If you are not using the managed local runtime, pass --server <url> to the command you ran.",
     );
     nextCommands.push(shellCommand("docker", "version"), again.rerun);
   }
@@ -399,8 +398,8 @@ export function advisoryForWarnings(
           ? Claim.windowClosedNudge(
               local({ id: "claim" }),
               local({
-                id: "setup",
-                flags: { cwd: Claim.FRESH_DIRECTORY },
+                id: "project:create",
+                flags: { origin: "<url>", cwd: Claim.FRESH_DIRECTORY },
               }),
             )
           : Claim.nudge(local({ id: "claim" }), undefined),
@@ -660,7 +659,6 @@ export default class Doctor extends Telemetered(
   protected async preview({ flags }: Admitted<typeof Doctor>): Promise<CommandResult> {
     const ctx: CheckContext = {
       folder: this.folder,
-      orca: createOrca(LocalRuntime.DIR),
       cliVersion: this.cliVersion,
       suggest: this.suggest,
       dryRun: true,
@@ -684,7 +682,6 @@ export default class Doctor extends Telemetered(
   protected async apply({ flags }: Admitted<typeof Doctor>): Promise<CommandResult> {
     const ctx: CheckContext = {
       folder: this.folder,
-      orca: createOrca(LocalRuntime.DIR),
       cliVersion: this.cliVersion,
       suggest: this.suggest,
       dryRun: false,
@@ -707,9 +704,9 @@ export default class Doctor extends Telemetered(
    * person's to approve, not one that failed, so it is said, the other repairs
    * still run, and the check afterwards still reports what is left.
    *
-   * The claim check reads the local `.zitadel/secret`, which is setup's
-   * project, so a claim is suggested only pinned to the file setup wrote for
-   * it, as setup's own claim suggestion is: `--env-file` outranks the process
+   * The claim check reads the local `.zitadel/secret`, which is `project create`'s
+   * project, so a claim is suggested only pinned to the file `project create` wrote for
+   * it, as `project create`'s own claim suggestion is: `--env-file` outranks the process
    * environment and the other `.env` files, which a bare claim would read
    * first and could name another project. Without a file that names that very
    * project nothing a command can carry selects it, so the advice says so
@@ -1115,7 +1112,7 @@ export default class Doctor extends Telemetered(
    * The server of a project set up against a hosted server, for which doctor
    * checks no local runtime: no local server runs for it, so the runtime says
    * nothing about it, and a port another app holds would fail it. `undefined`
-   * (check the runtime) before setup, for a project on a local server or with
+   * (check the runtime) before `project create`, for a project on a local server or with
    * a `zitadel.json` that does not parse, where a server was started in the
    * directory or a parent, and when a flag asks about the runtime.
    */

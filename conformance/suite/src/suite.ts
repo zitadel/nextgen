@@ -4,7 +4,7 @@ import { expect, loginWithPassword, type SeededUser, test } from "@zitadel/testi
 /** What a fixture declares about its framework; everything else is shared. */
 export interface ConformanceOptions {
   /**
-   * A route the framework's server SDK guards, which `zitadel setup` writes
+   * A route the framework's server SDK guards, which the SDK's skill writes
    * for it: a signed-out visit must land on `/login`. Omit it for a
    * single-page app, which has no server to guard a route.
    */
@@ -16,7 +16,7 @@ const profileUrl = /\/profile(?:[/?#]|$)/;
 
 /**
  * Registers the conformance test in the fixture's spec file: what every app
- * `zitadel setup` scaffolds must do against a fresh project on a real server.
+ * wired the way its SDK's skill says must do against a fresh project on a real server.
  * The pages are the scaffold's own: `/login` renders `<ZitadelLogin>`, which
  * sends a signed-in user to `/profile`, and `/profile` renders
  * `<ZitadelSession>`, whose Sign out returns to `/login`.

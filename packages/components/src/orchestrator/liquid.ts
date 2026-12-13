@@ -30,6 +30,7 @@ import {
 } from "./locales/index.js";
 import { hookName } from "../internal/hook-name.js";
 import { registerZitadelAtomTag } from "./atom-tag.js";
+import { upperFirst, usableLanguage } from "../internal/text-case.js";
 import { consentChoices } from "./consent-choices.js";
 import { mandatoryGatesMarkerComment } from "./mandatory-gates.js";
 import defaultTemplate from "./templates/default.liquid";
@@ -44,6 +45,11 @@ export type CreateLiquidOptions = {
    * loads LiquidJS while the dictionary is still loading.
    */
   locale: Locale | Promise<Locale>;
+  /**
+   * The language tag the page renders in, for plural forms and case mapping.
+   * The host's default when absent or malformed.
+   */
+  language?: string;
   /**
    * Additional in-memory templates merged on top of the bundled defaults.
    * Useful for tests and for tenant-supplied `branding.liquid_template`
@@ -81,6 +87,7 @@ const fieldErrorKeys: Record<string, string> = {
  */
 export async function createLiquidEngine(options: CreateLiquidOptions): Promise<Liquid> {
   const [{ Liquid }, locale] = await Promise.all([import("liquidjs"), options.locale]);
+  const language = usableLanguage(options.language);
 
   const templates: Record<string, string> = {
     [TEMPLATE_NAMES.default]: defaultTemplate,
@@ -125,7 +132,7 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
       let template =
         locale[lookupKey] ??
         injectedKeyFallback(locale, lookupKey) ??
-        fieldLabelFallback(lookupKey) ??
+        fieldLabelFallback(lookupKey, language) ??
         consentScopeFallback(lookupKey);
       if (template === undefined) {
         template = lookupKey;
@@ -191,7 +198,7 @@ export async function createLiquidEngine(options: CreateLiquidOptions): Promise<
     const { type, validation } = (field ?? {}) as Partial<CreateFlow201StepFieldsItem>;
     const minLength = validation?.min_length;
     if (type !== "password" || minLength === undefined || minLength <= 0) return "";
-    const template = locale["hint.field_min_length"];
+    const template = pluralTemplate(locale, "hint.field_min_length", minLength, language);
     return template === undefined ? "" : interpolate(template, [String(minLength)]);
   });
 
@@ -377,7 +384,7 @@ function collectsCustomIdentifier(fields: readonly CreateFlow201StepFieldsItem[]
  * form. Sub-keys like `.placeholder`/`.help` are excluded — they resolve
  * through their own filters, which stay empty on a miss.
  */
-function fieldLabelFallback(key: string): string | undefined {
+function fieldLabelFallback(key: string, language?: string): string | undefined {
   const marker = ".field.";
   // Last occurrence: step names are tenant-chosen and may themselves
   // contain ".field."; the property name always follows the final marker.
@@ -385,7 +392,28 @@ function fieldLabelFallback(key: string): string | undefined {
   if (index === -1) return undefined;
   const field = key.slice(index + marker.length);
   if (field === "" || field.includes(".")) return undefined;
-  return capitaliseFirst(humaniseFieldName(field));
+  return upperFirst(humaniseFieldName(field, language), language);
+}
+
+/**
+ * The template a count selects: its `.one` variant when the language's plural
+ * rules call the count singular and the dictionary has one, else the key
+ * itself. A dictionary without the variant keeps the plural wording.
+ *
+ * @param locale - The dictionary.
+ * @param key - The text key.
+ * @param count - The number the text names.
+ * @param language - The language tag, or `undefined` for the host's default.
+ * @returns The template, or `undefined` when the dictionary has no entry.
+ */
+function pluralTemplate(
+  locale: Locale,
+  key: string,
+  count: number,
+  language: string | undefined,
+): string | undefined {
+  const category = new Intl.PluralRules(language).select(count);
+  return (category === "one" ? locale[`${key}.one`] : undefined) ?? locale[key];
 }
 
 /** What a render's scope lets a filter read. */
@@ -429,6 +457,8 @@ export type FlowErrorKeyContext = {
   locale: Locale;
   /** Step name, for `<step>.field.<name>` label lookups. */
   stepName: string;
+  /** The language tag, for plural forms and case mapping. */
+  language?: string;
   /**
    * Names of the fields the step renders. When provided, an inline-routed
    * key (see `fieldErrorKeys`) whose field is absent is downgraded to a
@@ -504,7 +534,9 @@ const FLOW_ERROR_CATCH_ALL_KEY = "error.field_invalid";
 export function localiseFlowErrorKeys(raw: string, ctx: FlowErrorKeyContext): FlowError[] | null {
   const segments = raw.split("; ");
   if (!segments.every((segment) => segment.startsWith("error."))) return null;
-  return segments.map((key) => localiseFlowErrorKey(key, ctx));
+  // A malformed tag makes `Intl` throw, so the tag is checked once here.
+  const scope = { ...ctx, language: usableLanguage(ctx.language) };
+  return segments.map((key) => localiseFlowErrorKey(key, scope));
 }
 
 function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError {
@@ -531,14 +563,18 @@ function localiseFlowErrorKey(key: string, ctx: FlowErrorKeyContext): FlowError 
     // sentence.
     const validation = ctx.validations?.[field];
     const bound = withBound && validation ? withBound.bound(validation) : undefined;
-    const boundTemplate = withBound ? ctx.locale[withBound.key] : undefined;
-    const message = capitaliseFirst(
-      typeof bound === "number" && bound > 0 && boundTemplate !== undefined
+    const boundTemplate =
+      withBound && typeof bound === "number" && bound > 0
+        ? pluralTemplate(ctx.locale, withBound.key, bound, ctx.language)
+        : undefined;
+    const message = upperFirst(
+      boundTemplate !== undefined && bound !== undefined
         ? interpolate(boundTemplate, [label, String(bound)])
         : interpolate(
             ctx.locale[generic] ?? ctx.locale[FLOW_ERROR_CATCH_ALL_KEY] ?? "Please check {0}.",
             [label],
           ),
+      ctx.language,
     );
     // Route inline when the step renders this field (the inline outlet exists);
     // otherwise keep it a banner message so it can never silently vanish. A
@@ -571,25 +607,20 @@ function renderedField(
 /** `<step>.field.<name>` from the locale, else a humanised field name. */
 function fieldLabel(ctx: FlowErrorKeyContext, field: string): string {
   const fromStep = ctx.locale[`${ctx.stepName}.field.${field}`];
-  return fromStep ?? humaniseFieldName(field);
+  return fromStep ?? humaniseFieldName(field, ctx.language);
 }
 
 /**
  * `x-auth-methods#password` → "password", `givenName` → "given name",
  * `date_of_birth` → "date of birth".
  */
-function humaniseFieldName(field: string): string {
+function humaniseFieldName(field: string, language?: string): string {
   const afterHash = field.includes("#") ? (field.split("#").pop() as string) : field;
   return afterHash
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_.-]+/g, " ")
     .trim()
-    .toLowerCase();
-}
-
-/** Messages may open with a lowercase field label; sentence-case them. */
-function capitaliseFirst(text: string): string {
-  return text.length > 0 ? text[0]?.toUpperCase() + text.slice(1) : text;
+    .toLocaleLowerCase(language);
 }
 
 function stringify(value: unknown): string {

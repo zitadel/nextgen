@@ -96,7 +96,7 @@ MCP, `llms.txt`, Open Graph images, `.md` pages) live under `/docs` here.
   package, wires it up and checks it works. `hooks/` holds one page per hook it
   exports; `sdks/hooks.mdx` holds the result, statuses and refresh rules they share.
 - In a guide, list prerequisites before the first command, and say where each
-  required input comes from: "the project ID that `zitadel setup` prints".
+  required input comes from: "the project ID that `zitadel project create` prints".
 - In a guide, show what a step prints or returns, and end with a check that
   the outcome works.
 - Give a page only the parts it needs; no section is required on every page.

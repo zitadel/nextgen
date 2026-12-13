@@ -13,7 +13,7 @@ import { Project, type GitignoreRule } from "@/lib/project";
  *
  * A secret git would commit fails the check. An ignored `.env.example` only
  * warns: sign-in still works, but the variable names it documents never reach
- * the repository, as in an app an older setup left with `.env*` after the
+ * the repository, as in an app an older `project create` left with `.env*` after the
  * generator's own `!.env.example`.
  *
  * Implements {@link SanityCheck} directly: the abstract base's verify-throws

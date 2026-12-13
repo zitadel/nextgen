@@ -70,7 +70,7 @@ export class ProjectSecret {
 
   /**
    * Reads, parses and structurally validates `.zitadel/secret`. A missing file
-   * becomes an actionable `E_VALIDATION` error pointing at `setup` and
+   * becomes an actionable `E_VALIDATION` error pointing at `project create` and
    * `doctor --fix`; a present-but-incomplete file throws.
    *
    * @param folder - The project's folder.
@@ -124,7 +124,7 @@ export class ProjectSecret {
    * Atomic by construction: the bytes land in a sibling temp file that is
    * locked down and then renamed over the target, so a crash mid-write can
    * never leave a truncated or world-readable credentials file. Serialised
-   * with the stable stringifier at mode `0600`, as setup's patcher first wrote
+   * with the stable stringifier at mode `0600`, as `project create`'s patcher first wrote
    * it, so a claim does not churn the file's formatting or loosen the
    * permissions `doctor` asserts.
    *

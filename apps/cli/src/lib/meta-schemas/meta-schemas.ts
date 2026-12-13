@@ -9,7 +9,7 @@ import type { MetaSchemaPath, MetaSchemaState, MetaSchemaWrites, ProjectMetaSche
 /**
  * The editor meta-schemas a project carries in `.zitadel/meta/`, as this CLI
  * writes them, and the one way into reading and writing them. {@link
- * MetaSchemas.write} is the one writer for `setup`, `branding eject` and
+ * MetaSchemas.write} is the one writer for `project create`, `branding eject` and
  * `doctor`, so the file a project holds and the file `doctor` compares it
  * with cannot drift, and none of them writes through a symlink.
  *

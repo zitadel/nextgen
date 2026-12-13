@@ -95,18 +95,6 @@ export default class EnvList extends Telemetered(ReadCommand) {
       extra,
     });
 
-    return items.length === 0
-      ? {
-          ...result,
-          next: {
-            commands: [
-              this.suggest({
-                id: "env:add",
-                args: { name: "<name>" },
-              }),
-            ],
-          },
-        }
-      : result;
+    return result;
   }
 }

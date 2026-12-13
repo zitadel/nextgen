@@ -34,7 +34,7 @@ export type JourneyMetadata = {
 /**
  * The journey's own metadata, plus the lanes a framework-independent suite
  * stays out of: the fresh next lane already covers it, a preset lane keeps to
- * its sign-in journey, and the docker lane keeps to the scaffold journey.
+ * its sign-in journey, and the docker lane keeps to the sign-in journey.
  */
 export async function journeyMetadataOrSkip(): Promise<
   JourneyMetadata & { localRuntimeUrl: string }
@@ -48,12 +48,8 @@ export async function journeyMetadataOrSkip(): Promise<
     "the fresh-app lane already runs this suite; a preset lane keeps to its sign-in journey",
   );
   test.skip(
-    process.env.JOURNEY_PREEXISTING_APP === "1",
-    "the fresh-app lane already runs this suite; keep the preexisting lane lean",
-  );
-  test.skip(
     metadata.runtime === "docker",
-    "the binary lane runs this suite; the docker lane keeps to the scaffold journey",
+    "the binary lane runs this suite; the docker lane keeps to the sign-in journey",
   );
   if (!metadata.localRuntimeUrl) throw new Error("metadata.json has no localRuntimeUrl");
   return { ...metadata, localRuntimeUrl: metadata.localRuntimeUrl };

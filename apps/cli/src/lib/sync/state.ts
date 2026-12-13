@@ -3,9 +3,9 @@ import { isErrno } from "@/lib/errno";
 import type { Folder } from "@/lib/folder";
 import { isObject } from "@/lib/json";
 
-import type { ScaffoldManifest, StoredState } from "./types.js";
+import type { StoredState } from "./types.js";
 
-export type { StoredState, ZitadelState } from "./types.js";
+export type { StoredState } from "./types.js";
 
 /**
  * Where the state file lives, relative to the project root.
@@ -16,8 +16,7 @@ const STATE_PATH = ".zitadel/state.json";
  * Read and parse `.zitadel/state.json`.
  *
  * @remarks
- * Callers run `zitadel setup` first to bring the file into existence. Only
- * the root is checked here: each section is narrowed by the code that reads
+ * Only the root is checked here: each section is narrowed by the code that reads
  * it, so a section this CLI does not know survives a rewrite.
  *
  * @param folder - The project folder.
@@ -37,26 +36,6 @@ export async function readState(folder: Folder): Promise<StoredState> {
     throw new Error(`${STATE_PATH} does not hold an object`);
   }
   return parsed;
-}
-
-/**
- * Replace the scaffold manifest section wholesale, preserving the rest of the
- * file.
- *
- * @remarks
- * Setup owns the full manifest (it knows exactly what it wrote); `doctor --fix`
- * re-writes it after restoring files. Kept here so state.json retains a single
- * writer module.
- *
- * @param folder - The project folder.
- * @param scaffold - The manifest to record.
- * @returns Nothing, once the file is written.
- * @throws {@link Error} When the file cannot be read or written.
- */
-export async function updateScaffold(folder: Folder, scaffold: ScaffoldManifest): Promise<void> {
-  const current = await readState(folder);
-  const updated: StoredState = { ...current, scaffold };
-  await folder.writeText(STATE_PATH, JSON.stringify(updated, null, 2));
 }
 
 /**

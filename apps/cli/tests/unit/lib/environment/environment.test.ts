@@ -430,17 +430,19 @@ describe("Environment.require", () => {
     }
   });
 
-  it("points a development environment at setup and any other at env add", async ({ dir }) => {
+  it("points a development environment at project create and suggests nothing for another", async ({
+    dir,
+  }) => {
     const development = await resolve(dir);
     const production = await resolve(dir, { envName: "production" });
 
     expect(() => development.require("ZITADEL_URL")).toThrow(
-      expect.objectContaining({ nextCommands: [{ id: "setup", flags: { cwd: dir } }] }),
+      expect.objectContaining({
+        nextCommands: [{ id: "project:create", flags: { origin: "<url>", cwd: dir } }],
+      }),
     );
     expect(() => production.require("ZITADEL_URL")).toThrow(
-      expect.objectContaining({
-        nextCommands: [{ id: "env:add", args: { name: "production" }, flags: { cwd: dir } }],
-      }),
+      expect.objectContaining({ nextCommands: [] }),
     );
   });
 
@@ -455,7 +457,7 @@ describe("Environment.require", () => {
     );
   });
 
-  it("never sends an --env-file run to setup, which would create a new project", async ({
+  it("never sends an --env-file run to project create, which would create a new project", async ({
     dir,
   }) => {
     await write(dir, "ci.env", { ZITADEL_URL: "https://ci.example" });
@@ -466,7 +468,7 @@ describe("Environment.require", () => {
     );
   });
 
-  it("points an environment env add already bound at its own file", async ({ dir }) => {
+  it("points a bound environment at its own file", async ({ dir }) => {
     await write(dir, ".env.production.local", { ZITADEL_PROJECT_ID: "proj_production" });
     const environment = await resolve(dir, { envName: "production" });
 
@@ -478,7 +480,7 @@ describe("Environment.require", () => {
     );
   });
 
-  it("sends no one to env add when the process environment already names the project", async ({
+  it("sends no one to project create when the process environment already names the project", async ({
     dir,
   }) => {
     const environment = await resolve(dir, {
@@ -488,16 +490,6 @@ describe("Environment.require", () => {
 
     expect(() => environment.require("ZITADEL_PROJECT_SECRET")).toThrow(
       expect.objectContaining({ nextCommands: undefined }),
-    );
-  });
-
-  it("runs the env add it suggests in the directory this run addressed", async ({ dir }) => {
-    const environment = await resolve(dir, { envName: "staging" });
-
-    expect(() => environment.require("ZITADEL_PROJECT_ID")).toThrow(
-      expect.objectContaining({
-        nextCommands: [{ id: "env:add", args: { name: "staging" }, flags: { cwd: dir } }],
-      }),
     );
   });
 

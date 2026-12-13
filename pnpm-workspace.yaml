@@ -37,7 +37,6 @@ catalog:
   "@clack/prompts": ^1.8.1
   "@custom-elements-manifest/analyzer": ^0.11.0
   "@dagrejs/dagre": ^3.1.3
-  "@datadog/browser-rum-slim": ^7.19.0
   "@edge-runtime/vm": ^5.0.0
   "@faker-js/faker": ^10.5.0
   '@fontsource/arimo': ^5.2.8
@@ -48,9 +47,10 @@ catalog:
   "@fumadocs/story": ^1.5.3
   "@lit/task": ^1.0.3
   "@modelcontextprotocol/server": ^2.4.0
+  "@mridang/vite-plugin-nuxt-module": ^0.5.0
   "@mswjs/http-middleware": ^0.10.3
-  "@nuxt/kit": ^4.6.3
-  "@nuxt/schema": ^4.6.3
+  "@nuxt/kit": ^4.7.0
+  "@nuxt/schema": ^4.7.0
   '@oclif/core': ^4.14.0
   '@oclif/plugin-autocomplete': ^3.3.0
   '@oclif/plugin-commands': ^4.2.0
@@ -68,9 +68,9 @@ catalog:
   # call the library the Redocly CLI is built on, so they must agree.
   "@redocly/openapi-core": 2.76.0
   "@sindresorhus/slugify": ^4.0.1
-  "@storybook/addon-a11y": ^10.6.2
-  "@storybook/addon-vitest": ^10.6.2
-  "@storybook/web-components-vite": ^10.6.2
+  "@storybook/addon-a11y": ^11.0.4
+  "@storybook/addon-vitest": ^11.0.4
+  "@storybook/web-components-vite": ^11.0.4
   "@tailwindcss/postcss": ^4.3.5
   "@tailwindcss/vite": ^4.3.5
   "@tanstack/devtools-vite": ^0.8.6
@@ -132,7 +132,7 @@ catalog:
   msw-storybook-addon: ^3.0.3
   nanostores: ^1.5.5
   next: ^16.4.2
-  nuxt: ^4.6.4
+  nuxt: ^4.7.0
   oauth4webapi: ^3.8.9
   oclif: ^4.24.0
   open: ^11.0.4
@@ -158,13 +158,12 @@ catalog:
   shiki: ^4.6.0
   sonner: ^2.0.8
   sort-keys: ^6.0.1
-  storybook: ^10.6.6
+  storybook: ^11.0.4
   tailwind-merge: ^3.7.0
   tailwindcss: ^4.3.5
   ts-lit-plugin: ^2.0.2
   tsdown: ^0.23.0
   tslib: ^2.8.1
-  tsup: ^8.3.5
   tsx: ^4.23.15
   # Exact: turbo.json turns on experimental futureFlags (Go workspaces, task
   # commands), whose behavior any turbo release may change.
@@ -175,11 +174,11 @@ catalog:
   typescript: ^6.0.3
   ufo: ^1.6.4
   unplugin-dts: ^1.1.2
-  vite: ^8.3.6
+  vite: ^8.4.2
   vite-plugin-dts: ^5.1.2
   vite-plugin-web-components-hmr: ^0.1.3
   vitest: ^4.1.12
-  vue: ^3.5.45
+  vue: ^3.5.47
   vue-tsc: ^3.3.13
   workflow: ^5.4.0
   xstate: ^5.33.4

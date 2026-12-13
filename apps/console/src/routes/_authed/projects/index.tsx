@@ -59,7 +59,7 @@ import { useSearchedLoad } from "@/hooks/use-searched-load";
  * Opened for itself it is a list screen like every other: the title row with
  * its search and its action, then the table. A project is created from the
  * app it connects, so
- * `New project` opens a drawer with the CLI's `setup` command and how a
+ * `New project` opens a drawer with the CLI's `project create` command and how a
  * project goes from that command to production, not a form. With no project
  * yet there is nothing to list, so the page is that command and that guide
  * (`NewProjectCard`, `ProjectLifecycle`).

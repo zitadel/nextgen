@@ -27,8 +27,8 @@ const ROW =
   "-mx-2 grid rounded-md px-2 py-1 text-left sm:col-span-2 sm:grid-cols-subgrid sm:items-baseline";
 
 /**
- * What setup writes into the app, in a terminal in the app's folder: the
- * setup command at its prompt, typed once it is on screen, then the new files
+ * What a command writes into the app, in a terminal in the app's folder: the
+ * command at its prompt, typed once it is on screen, then the new files
  * it leaves printed one by one (typing.tsx), each path, added, with what it
  * is; the user model and the login
  * flow, which the next steps edit, in the accent. A page's row is a button

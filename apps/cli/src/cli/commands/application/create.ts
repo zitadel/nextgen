@@ -19,7 +19,7 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 import type { ServerAddresses } from "@/lib/environment";
 import { MetaSchemas } from "@/lib/meta-schemas";
 import { ZitadelRuntime } from "@/lib/server";
-import { isLoopbackHost } from "@/lib/server/host";
+import { isLoopbackHost } from "@/lib/host";
 import { WHAT_CHANGED, type SuggestedCommand } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 import type { Questions } from "@/lib/ui";
@@ -573,7 +573,7 @@ const DECLARED_SLUG_REFUSAL = {
 /** How a missing ZITADEL_ISSUER is refused before questions or a dry run. */
 const MISSING_ISSUER_REFUSAL = {
   message: "ZITADEL_ISSUER is not set for this environment",
-  hint: "Set ZITADEL_ISSUER to the origin your app serves from (for example http://localhost:3000), or run setup first.",
+  hint: "Set ZITADEL_ISSUER to the origin your app serves from (for example http://localhost:3000), or run `zitadel project create` first.",
 } as const satisfies Refusal;
 
 /** How missing required flags are refused in one shot. */

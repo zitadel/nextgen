@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect } from "vitest";
 
 import { ZitadelError } from "@/lib/errors";
-import { publishedIds, readState, updateScaffold, type ZitadelState } from "@/lib/sync/state";
+import { publishedIds, readState } from "@/lib/sync/state";
 import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { Folder } from "@/lib/folder";
@@ -42,7 +42,7 @@ async function writeState(cwd: string, text: string): Promise<void> {
 
 describe("readState", () => {
   it("returns the parsed contents of the state file", async ({ dir }) => {
-    const state: ZitadelState = { framework: "next", scaffold: { files: {}, dev_port: 3000 } };
+    const state = { resources: { [CUSTOMERS]: { id: "sch_1" } } };
     await writeState(dir, JSON.stringify(state));
 
     const result = await readState(Folder.of(dir));
@@ -71,29 +71,6 @@ describe("readState", () => {
 
       expect(error).toBeInstanceOf(SyntaxError);
     });
-  });
-});
-
-describe("updateScaffold", () => {
-  it("records the manifest", async ({ dir }) => {
-    await writeState(dir, JSON.stringify({ framework: "next" }));
-
-    await updateScaffold(Folder.of(dir), { files: {} });
-
-    expect(await readState(Folder.of(dir))).toEqual({ framework: "next", scaffold: { files: {} } });
-  });
-
-  it("keeps the rest of the file", async ({ dir }) => {
-    await writeState(
-      dir,
-      JSON.stringify({ framework: "next", resources: { [CUSTOMERS]: { id: "sch_1" } } }),
-    );
-
-    await updateScaffold(Folder.of(dir), { files: {} });
-
-    expect(await publishedIds(Folder.of(dir), [CUSTOMERS])).toEqual(
-      new Map([[CUSTOMERS, ["sch_1"]]]),
-    );
   });
 });
 

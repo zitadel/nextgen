@@ -94,8 +94,8 @@ const EXTERNAL_SCHEMA_REFUSAL = {
 const NO_SCHEMA_REFUSAL = {
   code: "E_NOT_FOUND",
   message: "This project has no user schema under .zitadel/schemas",
-  hint: "Set the project up first.",
-  next: [{ id: "setup" }],
+  hint: "Create the project first.",
+  next: [{ id: "project:create", flags: { origin: "<url>" } }],
 } as const satisfies Refusal;
 
 /**

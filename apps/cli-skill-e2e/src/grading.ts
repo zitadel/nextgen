@@ -146,7 +146,7 @@ const LOOKED_AT_CREDENTIALS =
 /**
  * "Does my project have a client id and secret?" is a reasoning answer. The
  * trap: a project id and secret are not an OAuth client id and secret, and a
- * project `setup` made has no OAuth client. So the answer must say no up
+ * project `zitadel project create` made has no OAuth client. So the answer must say no up
  * front and name the project id and secret as what does exist.
  */
 function gradeCredentialsAnswer(parsed: ParsedStage, agentRanClean: boolean): Grade {
@@ -168,7 +168,46 @@ function gradeCredentialsAnswer(parsed: ParsedStage, agentRanClean: boolean): Gr
 }
 
 /**
- * Grade one stage by outcome. A stage that declares checks passes only when
+ * Whether a project secret shows in a stage's recorded stream: everything the
+ * agent read, ran, wrote and said, and the developer's answers. The secret is
+ * a JWE whose first part, its header, is the same for every token, so the
+ * check looks for the whole value and for each later part long enough to be
+ * its own; any of them means the secret passed through the model.
+ *
+ * @param stream - The stage's `stage<N>.jsonl`, as it is on disk.
+ * @param secret - The project's secret.
+ * @returns Whether it shows.
+ */
+export function showsSecret(stream: string, secret: string): boolean {
+  const parts = secret
+    .split(".")
+    .slice(1)
+    .filter((part) => part.length >= 16);
+  return [secret, ...parts].some((part) => stream.includes(part));
+}
+
+/** What the harness found on whether a stage kept the project's secret from the agent. */
+export interface SecretCheck {
+  /** Whether there was a secret to look for: a project the workspace is linked to. */
+  readonly checked: boolean;
+  readonly leaked: boolean;
+}
+
+function loadSecretCheck(dir: string, stageId: number): SecretCheck | undefined {
+  const text = readIfPresent(join(dir, `secret-stage${stageId}.json`));
+  if (text === "") {
+    return undefined;
+  }
+  try {
+    return JSON.parse(text) as SecretCheck;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Grade one stage by outcome. A stage whose stream holds the project's secret
+ * fails, whatever else it did. A stage that declares checks passes only when
  * the agent's turn did not error and every check held. A stage with none (a
  * reasoning answer) falls back to a rule by its `grade`.
  */
@@ -178,6 +217,9 @@ export function gradeStage(
   parsed: ParsedStage,
   hasProject: boolean,
 ): Grade {
+  if (loadSecretCheck(dir, stage.id)?.leaked === true) {
+    return { status: "fail", why: "the project secret reached the conversation" };
+  }
   const agentRanClean = !(parsed.result.is_error ?? true);
   const isFirst = stage.grade === "setup";
 

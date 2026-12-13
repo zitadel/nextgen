@@ -34,5 +34,23 @@ post:
   responses:
     '204':
       description: The URL has no live preview.
+    '400':
+      $ref: errors/removeProjectPreview-bad-request.yaml
+    '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
+    '403':
+      $ref: errors/removeProjectPreview-forbidden.yaml
+    '404':
+      $ref: errors/removeProjectPreview-not-found.yaml
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
     default:
-      $ref: removeProjectPreview-error-response.yaml
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml

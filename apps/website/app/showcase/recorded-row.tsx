@@ -14,7 +14,7 @@ import type { Session } from "./types";
 const RUN_MS = 700;
 
 /**
- * A recorded step: what a command printed, what setup wrote, or the changed
+ * A recorded step: what a command printed, what it wrote, or the changed
  * files, beside the result when there is one, the login's page, live.
  *
  * - A step with commands starts before the change once it hydrates (before

@@ -9,6 +9,7 @@ import { errorMessage } from "@/lib/errors";
 import { Folder } from "@/lib/folder";
 import { LocalServerError } from "./local-server-error";
 import { ancestors } from "@/lib/paths";
+import { sameLocalServer } from "@/lib/host";
 import { isObject } from "@/lib/json";
 import {
   findUpward,
@@ -16,7 +17,6 @@ import {
   PLATFORM_PROJECT_ID,
   readRuntimeMetadata,
   type RuntimeMetadata,
-  sameLocalServer,
 } from "./runtime";
 import { SecretFile } from "@/lib/project/secret-file";
 

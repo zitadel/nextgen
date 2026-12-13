@@ -1,5 +1,6 @@
 import type { BillingWrite, Caller, Team } from "../ports";
 import { onboardingSystems } from "../systems";
+import { withOutcome } from "./outcome";
 
 /**
  * A Stripe customer for each of a person's teams, with no subscription (root
@@ -10,7 +11,9 @@ import { onboardingSystems } from "../systems";
  */
 export async function provisionBilling(person: Caller, teams: Team[]): Promise<void> {
   "use workflow";
-  for (const team of teams) await ensureCustomer(team, person);
+  await withOutcome("provision-billing", async () => {
+    for (const team of teams) await ensureCustomer(team, person);
+  });
 }
 
 async function ensureCustomer(

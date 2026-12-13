@@ -106,7 +106,7 @@ describe("login flows list", () => {
     // The steps read on the flow's own page, and a populated list carries no
     // CLI hint under it.
     expect(screen.queryByText("passkey-upsell")).not.toBeInTheDocument();
-    expect(screen.queryByText(/deploy your changes/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/deploy via CLI/)).not.toBeInTheDocument();
     // The schema name comes from the `expand=user_schema` embed, not the id,
     // and links to the schema it names.
     const schema = screen.getByRole("link", { name: "Minimal" });

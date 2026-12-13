@@ -87,15 +87,15 @@ export function SignInScreen({
  * Rendered while the deployment has no project. Under Console ADR 0004 §2's
  * transitional cutover rule, the server still discovers the first-created or
  * explicitly pinned project until a human-usable seed transport replaces that
- * fallback. Refreshing after `zitadel setup` picks the new project up via the
+ * fallback. Refreshing after `zitadel project create` picks the new project up via the
  * runtime document.
  */
 function NoProjectSetupHint() {
   return (
     <NoProjectYet>
       This deployment has no project to sign in to. Create one from your application with{" "}
-      <InlineCode>npx @zitadel/cli setup</InlineCode> — the first project becomes the console&apos;s
-      default. Then refresh this page.
+      <InlineCode>npx @zitadel/cli project create --origin &lt;your app&apos;s URL&gt;</InlineCode>{" "}
+      — the first project becomes the console&apos;s default. Then refresh this page.
     </NoProjectYet>
   );
 }

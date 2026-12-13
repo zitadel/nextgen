@@ -72,8 +72,8 @@ export class SchemaCheck extends AbstractSanityCheck {
           status: "warn",
           message:
             `No schema files found in ${CONFIG_DIRECTORIES.schemas} — this project predates editable ` +
-            "schema configuration or setup was interrupted. New projects scaffold editable " +
-            `defaults via ${ctx.suggest({ id: "setup" })}.`,
+            "schema configuration or its creation was interrupted. A new project gets editable " +
+            `defaults from ${ctx.suggest({ id: "project:create", flags: { origin: "<url>" } })}.`,
           path: this.path,
         };
       }
