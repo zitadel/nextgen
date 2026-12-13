@@ -124,7 +124,7 @@ describe("the profile section", () => {
   accountTest("shows the user's values, read-only ones read-only", async ({ api, mount }) => {
     api.use(...profileReads(() => ATTRIBUTES));
 
-    const element = mount("profile");
+    const element = mount("zitadel-my-details");
 
     expect((await found<ZlField>(element, '[data-path="givenName"]')).value).toBe("Alice");
     expect((await found<ZlField>(element, '[data-path="employee_number"]')).readOnly).toBe(true);
@@ -148,7 +148,7 @@ describe("the profile section", () => {
         });
       }),
     );
-    const element = mount("profile");
+    const element = mount("zitadel-my-details");
     (await found<ZlField>(element, '[data-path="givenName"]')).value = "Alicia";
 
     (await found<HTMLFormElement>(element, "form")).requestSubmit();
@@ -174,7 +174,7 @@ describe("the profile section", () => {
           );
         }),
       );
-      const element = mount("profile");
+      const element = mount("zitadel-my-details");
       const field = await found<ZlField>(element, '[data-path="givenName"]');
       field.value = "x";
 
@@ -196,7 +196,7 @@ describe("the profile section", () => {
       }),
     );
 
-    const element = mount("profile");
+    const element = mount("zitadel-my-details");
 
     await shows(element, 'section [role="alert"]', "Could not load this section.");
     await found(element, ".retry");
@@ -216,7 +216,7 @@ describe("the profile section", () => {
       }),
     );
 
-    const element = mount("profile");
+    const element = mount("zitadel-my-details");
 
     expect((await found<ZlField>(element, '[data-path="verified"]')).value).toBe("Yes");
   });

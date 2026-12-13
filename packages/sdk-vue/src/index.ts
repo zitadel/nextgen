@@ -4,7 +4,11 @@
  */
 import "@zitadel/components";
 
-export { default as ZitadelAccount } from "./components/ZitadelAccount.js";
+export { default as ZitadelMyDetails } from "./components/ZitadelMyDetails.js";
+export { default as ZitadelMyPassword } from "./components/ZitadelMyPassword.js";
+export { default as ZitadelMyAccounts } from "./components/ZitadelMyAccounts.js";
+export { default as ZitadelMySessions } from "./components/ZitadelMySessions.js";
+export { default as ZitadelMyProfile } from "./components/ZitadelMyProfile.js";
 export { default as ZitadelLogin } from "./components/ZitadelLogin.js";
 export { default as ZitadelLogout } from "./components/ZitadelLogout.js";
 export { default as ZitadelSession } from "./components/ZitadelSession.js";
@@ -50,12 +54,17 @@ export type {
   ZitadelFlowInputDetail,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
-  ZitadelAccountProps,
+  ZitadelMyPasswordProps,
+  ZitadelMyAccountsProps,
+  ZitadelMyDetailsProps,
+  ZitadelMySessionsProps,
+  ZitadelMyProfileProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "./types.js";
 
 /*

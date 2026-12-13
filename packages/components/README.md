@@ -15,8 +15,8 @@ The package exports:
   the flow API, renders each step through a Liquid template, manages focus
   and form submission, and applies branding/theme/locale; `<zitadel-logout>`
   for sign-out; `<zitadel-session>`, the post-sign-in "signed in" card
-  (session read + sign-out in one element); and `<zitadel-account>`, the
-  signed-in user's account area.
+  (session read + sign-out in one element); and `<zitadel-my-profile>`, the
+  signed-in user's account page.
 - **Tokens & manifests** — design tokens (`--zl-*` CSS custom properties), a
   Liquid template registry, and per-atom manifests describing allowed
   attributes/parts/events for sanitiser allowlists.
@@ -373,33 +373,20 @@ asks.
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
 
-### `<zitadel-account>`
+### `<zitadel-my-profile>`
 
-The signed-in user's account area. It reads the identity from `getMySession`
-(`GET /sessions/me`), shows who is signed in and lists the account sections.
-When nobody is signed in it says so, and when the session cannot be read it shows
-the error and fires `zitadel-session-error`.
+The signed-in user's account page. It reads the identity from `GET /sessions/me`,
+shows who is signed in, and lists one tab per account section: details, sessions,
+password and accounts. When nobody is signed in it says so, and
+when the session cannot be read it shows the error and fires `zitadel-session-error`.
 
-The sections, by id:
-
-- `profile`: the user's own attributes, one input per property of their user
-  schema. Properties marked `readOnly`, fixed by `const`, or of a type no input
-  can edit are read-only; `writeOnly` ones are left out. Saving sends only what
-  changed.
-- `sessions`: where the user is signed in, with the current session marked. Each
-  other session can be signed out; signing out the current one revokes it and
-  fires `zitadel-signout`, as `<zitadel-logout>` does.
-- `password`: changes the password, given the current one. A user without a
-  password is told so; a first password cannot be set here.
-- `linked-accounts`: the identity provider accounts linked to the user, each
-  with an Unlink button that asks first. The user's only way to sign in cannot
-  be unlinked.
-
-Set `section` to the id of one section to show only that one, without the
-navigation. The element takes `project`, `variant`, `theme` and
-`suppress-header` as `<zitadel-session>` does, and exposes the parts `heading`,
-`identity`, `identity-name`, `identity-identifier`, `nav`, `nav-item`,
-`section`, `section-title`, `state` and `retry`.
+Each tab draws a `<zitadel-my-*>` element embedded, which reads and writes its
+section. The password tab changes the password after the visitor gives the current one, and the accounts tab unlinks a linked account after a confirmation.
+A successful write fires `zitadel-profile-update` with `{ section, action }`,
+and a sign-out fires `zitadel-signout`. The page takes `project`, `lang`,
+`locales`, `variant`, `theme` and `suppress-header`, and exposes the parts
+`heading`, `identity`, `identity-name`, `identity-identifier`, `nav`, `nav-item`,
+`panel` and `state`.
 
 ### `<zitadel-logout>`
 
@@ -507,8 +494,8 @@ packages/components/
 │   │                       zl-card, zl-checkbox, zl-select, zl-page-shell,
 │   │                       zl-sso-providers, zl-passkey + tests
 │   ├── orchestrator/      <zitadel-login>, <zitadel-logout>, <zitadel-session>,
-│   │                       <zitadel-account>, api-client, liquid, branding
-│   │   ├── account/       the sections of <zitadel-account>
+│   │                       <zitadel-my-profile>, api-client, liquid, branding
+│   │   ├── account/       the base of <zitadel-my-*> elements, their sections and tabs
 │   │   ├── locales/       bundled en, on-demand de and it, business copy
 │   │   └── templates/     default.liquid (all steps) + layout-chrome.css
 │   ├── tokens/            re-export of @zitadel/design-tokens

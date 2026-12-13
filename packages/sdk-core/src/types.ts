@@ -382,6 +382,21 @@ export interface ZitadelSignoutDetail extends ZitadelNavigationDetail {
  * ───────────────────────────────────────────────────────────────────────── */
 
 /**
+ * The detail of `zitadel-profile-update`: which section of the account area changed, and what the
+ * visitor did to it.
+ */
+export interface ZitadelProfileUpdateDetail {
+  /**
+   * The id of the section that changed, such as `details`.
+   */
+  readonly section: string;
+  /**
+   * What changed, such as `update` for the profile or `change` for the password.
+   */
+  readonly action: string;
+}
+
+/**
  * The events that the `<zitadel-login>` widget emits, keyed to their detail payloads.
  *
  * @internal
@@ -418,12 +433,15 @@ export interface ZitadelSessionEventMap {
 }
 
 /**
- * The events that the `<zitadel-account>` widget emits, keyed to their detail payloads.
+ * The events that the `<zitadel-my-profile>` widget and the `<zitadel-my-*>` elements emit, keyed to
+ * their detail payloads.
  *
  * @internal
  */
-export interface ZitadelAccountEventMap {
+export interface ZitadelMyEventMap {
+  "zitadel-signout": ZitadelSignoutDetail;
   "zitadel-session-error": ZitadelSessionErrorDetail;
+  "zitadel-profile-update": ZitadelProfileUpdateDetail;
 }
 
 /**
@@ -464,13 +482,15 @@ export const ZITADEL_SESSION_EVENT_HANDLERS = {
 } as const satisfies Record<keyof ZitadelSessionEventMap, `on${string}`>;
 
 /**
- * The map from the `<zitadel-account>` event to the callback prop that the SDKs expose for it.
+ * The map from the `<zitadel-my-profile>` events to the callback props that the SDKs expose for it.
  *
  * @internal
  */
-export const ZITADEL_ACCOUNT_EVENT_HANDLERS = {
+export const ZITADEL_MY_EVENT_HANDLERS = {
+  "zitadel-signout": "onSignout",
   "zitadel-session-error": "onSessionError",
-} as const satisfies Record<keyof ZitadelAccountEventMap, `on${string}`>;
+  "zitadel-profile-update": "onProfileUpdate",
+} as const satisfies Record<keyof ZitadelMyEventMap, `on${string}`>;
 
 /**
  * The runtime list of the `<zitadel-login>` event names.
@@ -502,13 +522,13 @@ export const ZITADEL_SESSION_EVENTS = Object.keys(
 ) as (keyof ZitadelSessionEventMap)[];
 
 /**
- * The runtime list of the `<zitadel-account>` event names.
+ * The runtime list of the `<zitadel-my-profile>` event names.
  *
  * @internal
  */
-export const ZITADEL_ACCOUNT_EVENTS = Object.keys(
-  ZITADEL_ACCOUNT_EVENT_HANDLERS,
-) as (keyof ZitadelAccountEventMap)[];
+export const ZITADEL_MY_EVENTS = Object.keys(
+  ZITADEL_MY_EVENT_HANDLERS,
+) as (keyof ZitadelMyEventMap)[];
 
 /**
  * The configuration props shared by every `ZitadelLogin` wrapper.
@@ -830,16 +850,17 @@ export interface ZitadelSessionConfig {
 }
 
 /**
- * The configuration props shared by every `ZitadelAccount` wrapper.
+ * The configuration props shared by every `<zitadel-my-*>` wrapper: the page `ZitadelMyProfile` and each
+ * element it embeds.
  *
- * They are the attributes of the `<zitadel-account>` element in camel case.
+ * They are the attributes of the `<zitadel-my-profile>` element in camel case.
  */
-export interface ZitadelAccountConfig {
+export interface ZitadelMyConfig {
   /**
    * The project handle of the account the widget shows.
    *
    * When set, the handle supplies the project id and the same-origin proxy path, and the
-   * {@link ZitadelAccountProps.projectId} and {@link ZitadelAccountProps.proxyPath} props are
+   * {@link ZitadelMyProfileProps.projectId} and {@link ZitadelMyProfileProps.proxyPath} props are
    * ignored. Use it when the app calls `configureZitadel` and has the handle at hand.
    */
   readonly project?: ZitadelProject;
@@ -847,7 +868,7 @@ export interface ZitadelAccountConfig {
    * The project id of the account the widget shows.
    *
    * Use it in an app that does not use a project handle. It is ignored when
-   * {@link ZitadelAccountProps.project} is set. A session counts as signed in only for this project,
+   * {@link ZitadelMyProfileProps.project} is set. A session counts as signed in only for this project,
    * so a wrong id makes the widget say that nobody is signed in.
    *
    * @example "296547382910273"
@@ -858,7 +879,7 @@ export interface ZitadelAccountConfig {
    *
    * Calling the proxy keeps the session cookie first-party and needs no CORS setup. The server
    * middleware of the SDK serves the proxy. It is ignored when
-   * {@link ZitadelAccountProps.project} is set. Change it only when the proxy is mounted
+   * {@link ZitadelMyProfileProps.project} is set. Change it only when the proxy is mounted
    * somewhere else, and keep the value equal to the `proxyPath` of the server middleware.
    *
    * @defaultValue "/__nextgen"
@@ -866,13 +887,15 @@ export interface ZitadelAccountConfig {
    */
   readonly proxyPath?: string;
   /**
-   * The id of the only account section to show, without the widget's own navigation.
-   *
-   * Use it when the app has its own navigation and gives each section a place of its own. Unset,
-   * the widget lists every section it has. An id the widget does not know shows a message saying
-   * the section is not available.
+   * The language the texts and the dates of the account area are shown in, as a BCP 47 tag such as
+   * `"de"`. Unset, the widget uses the browser's language, then the page's.
    */
-  readonly section?: string;
+  readonly lang?: string;
+  /**
+   * Custom texts keyed by language code, merged over the built-in dictionary of each language. The
+   * same precedence applies as on `<zitadel-login>`.
+   */
+  readonly locales?: Record<string, Partial<Record<string, string>>>;
   /**
    * The sizing and chrome mode of the widget.
    *
@@ -886,7 +909,7 @@ export interface ZitadelAccountConfig {
   /**
    * The color mode of the widget.
    *
-   * When unset, the mode comes from the default of the {@link ZitadelAccountProps.variant}:
+   * When unset, the mode comes from the default of the {@link ZitadelMyProfileProps.variant}:
    * `dark` for `page` and `auto` for `widget`. The `auto` mode follows `prefers-color-scheme`. Set
    * it when the surface of the app is fixed, so the widget does not render dark on a light page.
    */
@@ -963,7 +986,7 @@ export type ZitadelSessionHandlers = {
 };
 
 /**
- * The callback prop for the `<zitadel-account>` event.
+ * The callback prop for the `<zitadel-my-profile>` event.
  *
  * The prop is `onSessionError`, which receives a {@link ZitadelSessionErrorDetail}. It is derived
  * from the event list of the widget in the same way as the callback props of
@@ -971,15 +994,15 @@ export type ZitadelSessionHandlers = {
  *
  * @example
  * ```tsx
- * const handlers: ZitadelAccountHandlers = {
+ * const handlers: ZitadelMyHandlers = {
  *   onSessionError: ({ message }) => console.error(message),
  * };
  * ```
  */
-export type ZitadelAccountHandlers = {
-  readonly [E in keyof ZitadelAccountEventMap as (typeof ZITADEL_ACCOUNT_EVENT_HANDLERS)[E]]?: (
-    detail: ZitadelAccountEventMap[E],
-  ) => ZitadelAccountEventMap[E] extends ZitadelNavigationDetail ? unknown : void;
+export type ZitadelMyHandlers = {
+  readonly [E in keyof ZitadelMyEventMap as (typeof ZITADEL_MY_EVENT_HANDLERS)[E]]?: (
+    detail: ZitadelMyEventMap[E],
+  ) => ZitadelMyEventMap[E] extends ZitadelNavigationDetail ? unknown : void;
 };
 
 /**
@@ -1005,11 +1028,50 @@ export type ZitadelLogoutProps = ZitadelLogoutConfig & ZitadelLogoutHandlers;
 export type ZitadelSessionProps = ZitadelSessionConfig & ZitadelSessionHandlers;
 
 /**
- * The full prop set of a `ZitadelAccount` wrapper.
+ * The full prop set of a `ZitadelMyProfile` wrapper.
  *
  * It combines the configuration props with the `onSessionError` callback prop.
  */
-export type ZitadelAccountProps = ZitadelAccountConfig & ZitadelAccountHandlers;
+export type ZitadelMyProfileProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The full prop set of a `ZitadelMyDetails` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the details
+ * element fires as the profile page does.
+ */
+export type ZitadelMyDetailsProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The full prop set of a `ZitadelMySessions` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the sessions
+ * element fires as the profile page does.
+ */
+
+/**
+ * The full prop set of a `ZitadelMySessions` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the sessions
+ * element fires as the profile page does.
+ */
+export type ZitadelMySessionsProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The full prop set of a `ZitadelMyPassword` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the password
+ * element fires as the profile page does.
+ */
+export type ZitadelMyPasswordProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The full prop set of a `ZitadelMyAccounts` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the accounts
+ * element fires as the profile page does.
+ */
+export type ZitadelMyAccountsProps = ZitadelMyConfig & ZitadelMyHandlers;
 
 /* ───────────────────────  Standard element attributes  ───────────────────────
  * The one definition of which props a wrapper hands to the widget element besides its own,
@@ -1180,7 +1242,16 @@ export function standardAttributes(props: object, prefix = ""): Record<string, u
  *
  * @internal
  */
-export const widgetNames = ["login", "logout", "session", "account"] as const;
+export const widgetNames = [
+  "login",
+  "logout",
+  "session",
+  "myProfile",
+  "myDetails",
+  "mySessions",
+  "myPassword",
+  "myAccounts",
+] as const;
 
 /**
  * The name of a widget.
@@ -1201,8 +1272,12 @@ export const widgetTags = {
   login: "zitadel-login",
   logout: "zitadel-logout",
   session: "zitadel-session",
-  account: "zitadel-account",
-} as const satisfies Record<ZitadelWidgetName, `zitadel-${ZitadelWidgetName}`>;
+  myProfile: "zitadel-my-profile",
+  myDetails: "zitadel-my-details",
+  mySessions: "zitadel-my-sessions",
+  myPassword: "zitadel-my-password",
+  myAccounts: "zitadel-my-accounts",
+} as const satisfies Record<ZitadelWidgetName, `zitadel-${string}`>;
 
 /**
  * The tag name of a widget element.

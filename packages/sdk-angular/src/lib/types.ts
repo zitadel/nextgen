@@ -1,10 +1,10 @@
 import type {
-  ZitadelAccountConfig,
-  ZitadelAccountHandlers,
   ZitadelLoginConfig,
   ZitadelLoginHandlers,
   ZitadelLogoutConfig,
   ZitadelLogoutHandlers,
+  ZitadelMyConfig,
+  ZitadelMyHandlers,
   ZitadelSessionConfig,
   ZitadelSessionHandlers,
 } from "@zitadel/sdk-core/types";
@@ -120,17 +120,78 @@ export type ZitadelLogoutProps = ZitadelLogoutConfig & ZitadelLogoutHandlers;
 export type ZitadelSessionProps = ZitadelSessionConfig & ZitadelSessionHandlers;
 
 /**
- * The inputs of the {@link ZitadelAccount} component, spelled as the shared widget configuration.
+ * The inputs of the {@link ZitadelMyProfile} component, spelled as the shared widget configuration.
  *
- * It is the configuration of the `<zitadel-account>` widget that every SDK of the package family
- * shares, plus the same `onSessionError` callback prop the other SDKs take. A unit test fails when
- * the signal inputs of the component and the keys of this type differ.
+ * It is the configuration of the `<zitadel-my-profile>` widget that every SDK of the package family
+ * shares, plus the same `onSignout`, `onSessionError` and `onProfileUpdate` callback props the other
+ * SDKs take. A unit test fails when the signal inputs of the component and the keys of this type
+ * differ.
  *
  * @example
  * ```ts
- * import type { ZitadelAccountProps } from "@zitadel/sdk-angular";
+ * import type { ZitadelMyProfileProps } from "@zitadel/sdk-angular";
  *
- * const options: ZitadelAccountProps = { variant: "page" };
+ * const options: ZitadelMyProfileProps = { variant: "page" };
  * ```
  */
-export type ZitadelAccountProps = ZitadelAccountConfig & ZitadelAccountHandlers;
+export type ZitadelMyProfileProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The inputs of the {@link ZitadelMyDetails} component, spelled as the shared widget configuration.
+ *
+ * It is the configuration of the `<zitadel-my-details>` element, which is the same as that of the
+ * page, and the callbacks the element fires.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelMyDetailsProps } from "@zitadel/sdk-angular";
+ *
+ * const options: ZitadelMyDetailsProps = { variant: "page" };
+ * ```
+ */
+export type ZitadelMyDetailsProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The inputs of the {@link ZitadelMyPassword} component, spelled as the shared widget configuration.
+ *
+ * It is the configuration of the `<zitadel-my-password>` element, which is the same as that of the
+ * page, and the callbacks the element fires.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelMyPasswordProps } from "@zitadel/sdk-angular";
+ *
+ * const options: ZitadelMyPasswordProps = { variant: "page" };
+ * ```
+ */
+export type ZitadelMyPasswordProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The inputs of the {@link ZitadelMyAccounts} component, spelled as the shared widget configuration.
+ *
+ * It is the configuration of the `<zitadel-my-accounts>` element, which is the same as that of the
+ * page, and the callbacks the element fires.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelMyAccountsProps } from "@zitadel/sdk-angular";
+ *
+ * const options: ZitadelMyAccountsProps = { variant: "page" };
+ * ```
+ */
+export type ZitadelMyAccountsProps = ZitadelMyConfig & ZitadelMyHandlers;
+
+/**
+ * The inputs of the {@link ZitadelMySessions} component, spelled as the shared widget configuration.
+ *
+ * It is the configuration of the `<zitadel-my-sessions>` element, which is the same as that of the
+ * page, and the callbacks the element fires.
+ *
+ * @example
+ * ```ts
+ * import type { ZitadelMySessionsProps } from "@zitadel/sdk-angular";
+ *
+ * const options: ZitadelMySessionsProps = { variant: "page" };
+ * ```
+ */
+export type ZitadelMySessionsProps = ZitadelMyConfig & ZitadelMyHandlers;
