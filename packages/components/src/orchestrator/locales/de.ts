@@ -345,8 +345,14 @@ export const de: Locale = {
   "account.sessions.this_device": "Dieses Gerät",
   "account.sessions.sign_out": "Abmelden",
   "account.password.title": "Passwort",
-  "account.password.none":
-    "Du hast noch kein Passwort. Ein erstes Passwort kann hier nicht festgelegt werden.",
+  "account.password.disabled": "Die Anmeldung mit Passwort ist für dein Konto ausgeschaltet.",
+  "account.password.repeat": "Neues Passwort wiederholen",
+  "account.password.enter_repeat": "Gib das neue Passwort noch einmal ein.",
+  "account.password.mismatch": "Die beiden neuen Passwörter stimmen nicht überein.",
+  "account.password.set": "Passwort festlegen",
+  "account.password.set_done": "Dein Passwort wurde festgelegt.",
+  "account.password.change_question":
+    "Andere Geräte werden abgemeldet und alle verbundenen Apps getrennt.",
   "account.password.current": "Aktuelles Passwort",
   "account.password.new": "Neues Passwort",
   "account.password.change": "Passwort ändern",

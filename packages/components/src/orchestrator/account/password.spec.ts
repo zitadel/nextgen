@@ -4,78 +4,176 @@ import { describe, expect } from "vitest";
 import type { ZlField } from "../../atoms/zl-field.js";
 import { accountTest, found, shows } from "../__tests__/account-fixture.js";
 
-/** A user who has a password. */
+/** A user who has a password, and password sign-in on. */
 function hasPassword() {
   return http.get("*/users/me/password", () => {
-    return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z" });
+    return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z", enabled: true });
   });
 }
 
-/** Fills both inputs and submits. */
-async function submit(element: Element, current: string, next: string) {
-  const currentField = await found<ZlField>(element, '[name="current_password"]');
+/** A user with no password yet, and password sign-in on. */
+function hasNoPassword() {
+  return http.get("*/users/me/password", () => {
+    return HttpResponse.json({ enabled: true });
+  });
+}
+
+/** Accepts the change. */
+function accepts() {
+  return http.put("*/users/me/password", () => {
+    return new HttpResponse(null, { status: 204 });
+  });
+}
+
+/**
+ * Fills the inputs and submits the form, which asks for the confirmation and sends nothing yet.
+ *
+ * @param element - The mounted element.
+ * @param next - The new password.
+ * @param repeat - The new password, typed again.
+ * @param current - The current password, when the form asks for it.
+ * @returns The inputs that were filled in.
+ */
+async function submit(element: Element, next: string, repeat: string, current?: string) {
   const nextField = await found<ZlField>(element, '[name="new_password"]');
-  currentField.value = current;
+  const repeatField = await found<ZlField>(element, '[name="repeat_password"]');
   nextField.value = next;
+  repeatField.value = repeat;
+  if (current !== undefined) {
+    (await found<ZlField>(element, '[name="current_password"]')).value = current;
+  }
   (await found<HTMLFormElement>(element, "form")).requestSubmit();
-  return { currentField, nextField };
+  return { nextField, repeatField };
+}
+
+/**
+ * Confirms the change the form asked for, which is what sends it.
+ *
+ * @param element - The mounted element.
+ */
+async function confirm(element: Element) {
+  (await found<HTMLElement>(element, "[data-confirm]")).click();
 }
 
 describe("the password section", () => {
-  accountTest("asks for both passwords, for password managers", async ({ api, mount }) => {
-    api.use(hasPassword());
+  accountTest(
+    "asks for the current password and the new one twice, for password managers",
+    async ({ api, mount }) => {
+      api.use(hasPassword());
 
+      const element = mount("zitadel-my-password");
+
+      expect((await found<ZlField>(element, '[name="current_password"]')).autocomplete).toBe(
+        "current-password",
+      );
+      expect((await found<ZlField>(element, '[name="new_password"]')).autocomplete).toBe(
+        "new-password",
+      );
+      expect((await found<ZlField>(element, '[name="repeat_password"]')).autocomplete).toBe(
+        "new-password",
+      );
+    },
+  );
+
+  accountTest("sets a first password without asking for a current one", async ({ api, mount }) => {
+    api.use(hasNoPassword(), accepts());
     const element = mount("zitadel-my-password");
 
-    expect((await found<ZlField>(element, '[name="current_password"]')).autocomplete).toBe(
-      "current-password",
-    );
-    expect((await found<ZlField>(element, '[name="new_password"]')).autocomplete).toBe(
-      "new-password",
-    );
+    await found<ZlField>(element, '[name="new_password"]');
+
+    expect(element.shadowRoot?.querySelector('[name="current_password"]')).toBeNull();
+    await submit(element, "new secret", "new secret");
+    await confirm(element);
+
+    await shows(element, 'section [role="status"]', "Your password was set.");
   });
 
-  accountTest("says when there is no password to change", async ({ api, mount }) => {
+  accountTest("says that password sign-in is off, and draws no form", async ({ api, mount }) => {
     api.use(
       http.get("*/users/me/password", () => {
-        return HttpResponse.json({});
+        return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z", enabled: false });
       }),
     );
 
     const element = mount("zitadel-my-password");
 
-    await shows(
-      element,
-      "section .state",
-      "You do not have a password. A first password cannot be set here.",
-    );
+    await shows(element, "section .state", "Password sign-in is turned off for your account.");
     expect(element.shadowRoot?.querySelector("form")).toBeNull();
   });
 
-  accountTest("changes the password and empties the inputs", async ({ api, mount }) => {
-    api.use(
-      hasPassword(),
-      http.put("*/users/me/password", () => {
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
+  accountTest("marks a repeat that does not match, and sends nothing", async ({ api, mount }) => {
+    api.use(hasPassword());
     const element = mount("zitadel-my-password");
 
-    const { currentField, nextField } = await submit(element, "old secret", "new secret");
+    const { repeatField } = await submit(element, "new secret", "other secret", "old secret");
+
+    expect(repeatField.error).toBe("The two new passwords do not match.");
+    expect(element.shadowRoot?.querySelector("[data-confirm]")).toBeNull();
+  });
+
+  accountTest("marks an empty repeat", async ({ api, mount }) => {
+    api.use(hasPassword());
+    const element = mount("zitadel-my-password");
+
+    const { repeatField } = await submit(element, "new secret", "", "old secret");
+
+    expect(repeatField.error).toBe("Type the new password again.");
+  });
+
+  accountTest(
+    "asks for confirmation before the change, saying what it ends",
+    async ({ api, mount }) => {
+      api.use(hasPassword());
+      const element = mount("zitadel-my-password");
+
+      await submit(element, "new secret", "new secret", "old secret");
+
+      await shows(
+        element,
+        "section .account-confirm > span",
+        "Other devices will be signed out and all connected apps will be disconnected.",
+      );
+    },
+  );
+
+  accountTest("offers Cancel, which sends nothing", async ({ api, mount }) => {
+    api.use(hasPassword());
+    const element = mount("zitadel-my-password");
+
+    await submit(element, "new secret", "new secret", "old secret");
+
+    expect((await found<HTMLElement>(element, "[data-cancel]")).getAttribute("label")).toBe(
+      "Cancel",
+    );
+  });
+
+  accountTest("changes the password and empties the inputs", async ({ api, mount }) => {
+    api.use(hasPassword(), accepts());
+    const element = mount("zitadel-my-password");
+
+    const { nextField, repeatField } = await submit(
+      element,
+      "new secret",
+      "new secret",
+      "old secret",
+    );
+    await confirm(element);
 
     await shows(element, 'section [role="status"]', "Your password was changed.");
-    await expect.poll(() => currentField.value).toBe("");
-    expect(nextField.value).toBe("");
+    await expect.poll(() => nextField.value).toBe("");
+    expect(repeatField.value).toBe("");
   });
 
   accountTest("marks an empty input", async ({ api, mount }) => {
     api.use(hasPassword());
     const element = mount("zitadel-my-password");
 
-    const { currentField, nextField } = await submit(element, "", "new secret");
+    await submit(element, "new secret", "new secret", "");
 
-    expect(currentField.error).toBe("Enter your current password.");
-    expect(nextField.error).toBe("");
+    expect((await found<ZlField>(element, '[name="current_password"]')).error).toBe(
+      "Enter your current password.",
+    );
+    expect((await found<ZlField>(element, '[name="new_password"]')).error).toBe("");
   });
 
   accountTest.for([
@@ -88,6 +186,7 @@ describe("the password section", () => {
     ],
     [400, "user.password_too_long", {}, "The new password is too long."],
     [429, "user.password_hashing_busy", {}, "The server is busy. Please try again in a moment."],
+    [403, "user.password_disabled", {}, "Password sign-in is turned off for your account."],
   ] as const)(
     "explains a %s %s refusal",
     async ([status, code, details, expected], { api, mount }) => {
@@ -99,7 +198,8 @@ describe("the password section", () => {
       );
       const element = mount("zitadel-my-password");
 
-      await submit(element, "old secret", "new secret");
+      await submit(element, "new secret", "new secret", "old secret");
+      await confirm(element);
 
       await shows(element, 'section [role="alert"]', expected);
     },

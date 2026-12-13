@@ -153,13 +153,17 @@ The framework SDKs pass the same children through, so `<ZitadelMyProfile project
 
 ### Password
 
-`<zitadel-my-password>` changes the signed-in user's password. The visitor gives the current password and a new one, and both are required.
+`<zitadel-my-password>` changes the signed-in user's password. The visitor gives the current password, then the new password twice. A repeat that does not match is marked on its field, and nothing is sent.
 
-The section cannot set a first password. A user with no password sees "You do not have a password. A first password cannot be set here." instead of the form.
+Before the change is sent, the visitor confirms it. The confirmation says that other devices will be signed out and all connected apps will be disconnected.
 
-A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long and a busy server each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently. The change keeps other browsers signed in, and disconnects every connected app.
+A user with no password sees a form that sets a first password. It asks for the new password twice, and no current password.
 
-A successful change clears both fields and shows "Your password was changed." The password values are not sent in any event.
+When password sign-in is off for the user, the section says "Password sign-in is turned off for your account." and shows no form. The page does not show the password tab in that case.
+
+A refused change shows the reason. A wrong current password, a new password that breaks the password policy, a new password that is too long, a busy server and password sign-in that is off each have their own text. A policy refusal names the broken rules: the minimum and maximum length, and a password used recently.
+
+A successful change clears the fields and shows "Your password was changed." A first password shows "Your password was set." The password values are not sent in any event.
 
 A successful change fires `zitadel-profile-update` with `section` set to `password` and `action` set to `change`.
 

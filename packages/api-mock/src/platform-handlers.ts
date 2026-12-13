@@ -4875,6 +4875,14 @@ export function setupPlatformHandlers() {
       return HttpResponse.json(out.data, { status: 201 });
     }),
 
+    http.get("*/users/me/password", () => {
+      return HttpResponse.json({ set_at: "2026-11-01T08:00:00Z", enabled: true });
+    }),
+
+    http.put("*/users/me/password", () => {
+      return new HttpResponse(null, { status: 204 });
+    }),
+
     http.get("*/users/me/personal_access_tokens", ({ request }) => {
       const owner = bearerToken(request);
       if (owner === "") {
