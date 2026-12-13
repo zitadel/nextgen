@@ -214,4 +214,23 @@ describe("<zitadel-my-profile>", () => {
       expect(element.shadowRoot?.querySelector('[data-tab="password"]')).toBeNull();
     });
   });
+
+  it("hands the sign-in address to every tab", async () => {
+    tabs = [
+      {
+        id: "first",
+        titleKey: "Title of first",
+        render: (props) => html`<p data-sign-in=${props.signInUrl}>Body</p>`,
+      },
+    ];
+    const element = mount(
+      '<test-my-profile sign-in-url="https://auth.example.com/ui/login"></test-my-profile>',
+    );
+
+    await vi.waitFor(() => {
+      expect(
+        element.shadowRoot?.querySelector("[data-sign-in]")?.getAttribute("data-sign-in"),
+      ).toBe("https://auth.example.com/ui/login");
+    });
+  });
 });

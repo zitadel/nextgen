@@ -429,6 +429,13 @@ export const en: Record<string, string> = {
     "For your security, sign out and sign in again, then remove the passkey within 15 minutes.",
   "account.passkeys.last_method":
     "This passkey is your only way to sign in, so it cannot be removed.",
+  "account.passkeys.name": "Name",
+  "account.passkeys.name_optional": "Name (optional)",
+  "account.passkeys.rename": "Rename",
+  "account.passkeys.renamed": "Your passkey was renamed.",
+  "account.passkeys.last_used": "Last used {time}",
+  "account.passkeys.never_used": "Never used",
+  "account.sign_in_again": "Sign in again",
   "account.apps.scope.application.read": "View applications",
   "account.apps.scope.application.write": "Register applications and rotate their client secrets",
   "account.apps.scope.branding.read": "View branding",

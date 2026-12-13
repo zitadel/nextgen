@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { returnPathFromLocation, safeReturnPath } from "./return-path.js";
+import { returnPathFromLocation, safeReturnPath, signInAgainHref } from "./return-path.js";
 
 const PAGE = "https://app.example.com/login?next=%2Fdashboard";
 
@@ -64,4 +64,37 @@ describe("returnPathFromLocation", () => {
 
     expect(returnPathFromLocation()).toBeUndefined();
   });
+});
+
+describe("signInAgainHref", () => {
+  const HERE = "https://app.example.com/account/passkeys?tab=security#top";
+
+  it("sends the visitor to the sign-in page with the page they are on as next", () => {
+    const href = signInAgainHref("https://auth.example.com/ui/login", HERE);
+
+    expect(new URL(href as string).searchParams.get("next")).toBe(
+      "/account/passkeys?tab=security#top",
+    );
+  });
+
+  it("keeps the parameters the sign-in page already has", () => {
+    const href = signInAgainHref("https://auth.example.com/ui/login?client=app", HERE);
+
+    expect(new URL(href as string).searchParams.get("client")).toBe("app");
+  });
+
+  it("resolves a relative sign-in page against the page", () => {
+    const href = signInAgainHref("/login", HERE);
+
+    expect(href).toBe(
+      "https://app.example.com/login?next=%2Faccount%2Fpasskeys%3Ftab%3Dsecurity%23top",
+    );
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,hello", "ftp://files.example.com/login", ""])(
+    "is undefined for %j",
+    (signInUrl) => {
+      expect(signInAgainHref(signInUrl, HERE)).toBeUndefined();
+    },
+  );
 });

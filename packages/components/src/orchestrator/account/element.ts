@@ -1,8 +1,10 @@
+import { apiErrorCode } from "@zitadel/api/runtime/fetch";
 import { adoptStyles, css, html, nothing } from "lit";
 
 import { emit } from "../../internal/emit.js";
 import { property } from "../../internal/property.js";
 import { apiRequestInit, csrfRequestInit } from "../api-client.js";
+import { signInAgainHref } from "../return-path.js";
 import { isNoSession } from "../session-controller.js";
 import { focusVisibleStyles, t } from "../../styles/index.js";
 
@@ -29,6 +31,7 @@ interface SectionState {
   readonly writeError: string;
   readonly writeNotice: string;
   readonly confirming: string;
+  readonly signIn: boolean;
 }
 
 const INITIAL_SECTION_STATE: SectionState = {
@@ -37,6 +40,7 @@ const INITIAL_SECTION_STATE: SectionState = {
   writeError: "",
   writeNotice: "",
   confirming: "",
+  signIn: false,
 };
 
 /**
@@ -108,6 +112,14 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         color: ${t.theme.foreground};
       }
       .retry:focus-visible {
+        ${focusVisibleStyles};
+      }
+      .sign-in {
+        color: ${t.theme.foreground};
+        font-weight: ${t.font.weight.semibold};
+        text-decoration: underline;
+      }
+      .sign-in:focus-visible {
         ${focusVisibleStyles};
       }
     `,
@@ -206,6 +218,9 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
 
   private renderSection(section: AccountSection) {
     const current = this.stateOf(section);
+    const signInHref = current.signIn
+      ? signInAgainHref(this.signInUrl, window.location.href)
+      : undefined;
     return html`
       <section
         part="section"
@@ -224,6 +239,15 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         ${
           current.writeError
             ? html`<p part="state" class="state" role="alert">${current.writeError}</p>`
+            : nothing
+        }
+        ${
+          signInHref
+            ? html`<p part="state" class="state" role="status">
+                <a part="sign-in" class="sign-in" href=${signInHref}>
+                  ${this.text("account.sign_in_again")}
+                </a>
+              </p>`
             : nothing
         }
         ${
@@ -336,7 +360,13 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
     if (this.stateOf(section).busy) {
       return false;
     }
-    this.patchState(section, { busy: true, writeError: "", writeNotice: "", confirming: "" });
+    this.patchState(section, {
+      busy: true,
+      writeError: "",
+      writeNotice: "",
+      confirming: "",
+      signIn: false,
+    });
     try {
       const { client, project } = this.resolve();
       await request(client, await csrfRequestInit(client, project.projectId));
@@ -348,6 +378,7 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
       this.patchState(section, {
         busy: false,
         writeError: options.errorMessage?.(error) ?? this.text(WRITE_FAILED_KEY),
+        signIn: apiErrorCode(error) === "user.sign_in_required",
       });
       return false;
     }

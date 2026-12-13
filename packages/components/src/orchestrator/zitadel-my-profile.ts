@@ -64,8 +64,8 @@ function panelId(tab: MyTab): string {
  * and `zitadel-session-error` already bubble out of the page. It listens for a signed-out event
  * from its elements, to switch its own identity to the signed-out state.
  *
- * `lang`, `locales`, `variant`, `theme`, `suppress-header` and the project attributes behave as on
- * the other orchestrator elements.
+ * `lang`, `locales`, `variant`, `theme`, `suppress-header`, `sign-in-url` and the project attributes
+ * behave as on the other orchestrator elements.
  *
  * @csspart heading - The "Account" heading.
  * @csspart identity - The block naming the signed-in user.
@@ -336,6 +336,9 @@ export class ZitadelMyProfile extends ZitadelMyBase {
     if (unset(child.locales, passed.locales)) {
       patch.locales = props.locales;
     }
+    if (unset(child.signInUrl, passed.signInUrl)) {
+      patch.signInUrl = props.signInUrl;
+    }
     this.passedSettings.set(child, { ...passed, ...patch });
     Object.assign(child, { ...patch, embedded: true });
   }
@@ -445,6 +448,7 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       theme: this.theme,
       lang: this.lang,
       locales: this.locales,
+      signInUrl: this.signInUrl,
     };
   }
 

@@ -394,6 +394,13 @@ export const it: Locale = {
     "Per sicurezza, esci e accedi di nuovo, poi rimuovi la passkey entro 15 minuti.",
   "account.passkeys.last_method":
     "Questa passkey è il tuo unico modo di accesso, quindi non può essere rimossa.",
+  "account.passkeys.name": "Nome",
+  "account.passkeys.name_optional": "Nome (facoltativo)",
+  "account.passkeys.rename": "Rinomina",
+  "account.passkeys.renamed": "La tua passkey è stata rinominata.",
+  "account.passkeys.last_used": "Usata l'ultima volta {time}",
+  "account.passkeys.never_used": "Mai usata",
+  "account.sign_in_again": "Accedi di nuovo",
   "account.apps.scope.application.read": "Vedere le applicazioni",
   "account.apps.scope.application.write": "Registrare applicazioni e rinnovarne i client secret",
   "account.apps.scope.branding.read": "Vedere il branding",

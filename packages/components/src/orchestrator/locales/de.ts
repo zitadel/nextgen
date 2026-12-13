@@ -406,6 +406,13 @@ export const de: Locale = {
     "Aus Sicherheitsgründen melde dich ab und wieder an und entferne den Passkey dann innerhalb von 15 Minuten.",
   "account.passkeys.last_method":
     "Dieser Passkey ist deine einzige Anmeldemöglichkeit, daher kann er nicht entfernt werden.",
+  "account.passkeys.name": "Name",
+  "account.passkeys.name_optional": "Name (optional)",
+  "account.passkeys.rename": "Umbenennen",
+  "account.passkeys.renamed": "Dein Passkey wurde umbenannt.",
+  "account.passkeys.last_used": "Zuletzt verwendet {time}",
+  "account.passkeys.never_used": "Noch nie verwendet",
+  "account.sign_in_again": "Erneut anmelden",
   "account.apps.scope.application.read": "Anwendungen ansehen",
   "account.apps.scope.application.write":
     "Anwendungen registrieren und ihre Client-Secrets erneuern",
