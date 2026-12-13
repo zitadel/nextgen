@@ -114,7 +114,13 @@ export const Accounts: Story = {
         http.get("*/users/me/identity_links", () => {
           return HttpResponse.json({
             identity_links: [
-              { id: "idl_1", connection_id: "google", created_at: "2026-10-12T14:05:00Z" },
+              {
+                id: "idl_1",
+                connection_id: "google",
+                connection_name: "Google",
+                email: "jane@example.com",
+                created_at: "2026-10-12T14:05:00Z",
+              },
             ],
           });
         }),

@@ -394,9 +394,10 @@ export const en: Record<string, string> = {
   "account.accounts.title": "Accounts",
   "account.accounts.empty": "No accounts are linked.",
   "account.accounts.linked": "Linked {time}",
+  "account.accounts.linked_email": "{email}, linked {time}",
   "account.accounts.unlink": "Unlink",
   "account.accounts.unlink_question":
-    "Unlink this account? You can no longer sign in with it, and your personal access tokens stop working.",
+    "Unlink {provider}? You can no longer sign in with this account, and your personal access tokens stop working.",
   "account.accounts.last_method":
     "This account is your only way to sign in, so it cannot be unlinked.",
   "account.sessions.sign_out_question": "Sign out {device}?",

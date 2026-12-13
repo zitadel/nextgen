@@ -170,9 +170,9 @@ A successful change fires `zitadel-profile-update` with `section` set to `passwo
 
 ### Accounts
 
-`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry shows the ID of the identity provider connection and when the account was linked. The list names no provider by its display name.
+`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry is titled with the display name of its identity provider connection, or with the connection ID when the name is empty. The entry shows the email the provider reported, when it sent one, and when the account was linked.
 
-The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
+The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation names the provider, says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
 
 The section cannot link a new account. The server refuses to unlink the account that is the visitor's only way to sign in, and the section shows "This account is your only way to sign in, so it cannot be unlinked."
 

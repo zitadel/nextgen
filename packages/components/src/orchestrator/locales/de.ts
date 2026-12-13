@@ -370,9 +370,10 @@ export const de: Locale = {
   "account.accounts.title": "Konten",
   "account.accounts.empty": "Es sind keine Konten verknüpft.",
   "account.accounts.linked": "Verknüpft am {time}",
+  "account.accounts.linked_email": "{email}, verknüpft am {time}",
   "account.accounts.unlink": "Verknüpfung lösen",
   "account.accounts.unlink_question":
-    "Dieses Konto trennen? Sie können sich damit nicht mehr anmelden, und Ihre persönlichen Zugriffstoken funktionieren nicht mehr.",
+    "{provider} trennen? Sie können sich mit diesem Konto nicht mehr anmelden, und Ihre persönlichen Zugriffstoken funktionieren nicht mehr.",
   "account.accounts.last_method":
     "Dieses Konto ist Ihre einzige Anmeldemöglichkeit, daher kann die Verknüpfung nicht gelöst werden.",
   "account.sessions.sign_out_question": "{device} abmelden?",

@@ -357,9 +357,10 @@ export const it: Locale = {
   "account.accounts.title": "Account",
   "account.accounts.empty": "Nessun account è collegato.",
   "account.accounts.linked": "Collegato il {time}",
+  "account.accounts.linked_email": "{email}, collegato il {time}",
   "account.accounts.unlink": "Scollega",
   "account.accounts.unlink_question":
-    "Scollegare questo account? Non potrai più accedere con esso e i tuoi token di accesso personali smetteranno di funzionare.",
+    "Scollegare {provider}? Non potrai più accedere con questo account, e i tuoi token di accesso personali smetteranno di funzionare.",
   "account.accounts.last_method":
     "Questo account è il tuo unico modo per accedere, quindi non può essere scollegato.",
   "account.sessions.sign_out_question": "Uscire da {device}?",
