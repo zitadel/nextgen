@@ -8,7 +8,7 @@
   `withDetail` in `src/lib/events.ts`.
 - **The Props types equal the inputs.** `ZitadelLoginProps`, `ZitadelLogoutProps`,
   `ZitadelSessionProps`, `ZitadelMyProfileProps`, `ZitadelMyDetailsProps`, `ZitadelMySessionsProps`
-  `ZitadelMyPasswordProps`, `ZitadelMyAccountsProps` and `ZitadelMyAppsProps` in `src/lib/types.ts` are the shared config plus handler types of
+  `ZitadelMyPasswordProps`, `ZitadelMyPasskeysProps`, `ZitadelMyAccountsProps` and `ZitadelMyAppsProps` in `src/lib/types.ts` are the shared config plus handler types of
   `sdk-core`, and `src/__tests__/lib/types.test.ts` fails when a component's inputs and those keys
   differ; change both.
 - **Minimum Angular is 19**, the first release where signal inputs are stable. Keep the peer

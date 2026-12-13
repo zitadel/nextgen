@@ -30,8 +30,10 @@ import {
   type ZitadelMyPasswordProps,
   ZitadelMyAccounts,
   ZitadelMyApps,
+  ZitadelMyPasskeys,
   type ZitadelMyAccountsProps,
   type ZitadelMyAppsProps,
+  type ZitadelMyPasskeysProps,
   ZitadelMySessions,
   type ZitadelMySessionsProps,
   ZitadelMyProfile,
@@ -137,6 +139,12 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyAppsProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyAppsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyPasskeysProps is accepted by ZitadelMyPasskeys", () => {
+    type Accepted = React.ComponentProps<typeof ZitadelMyPasskeys>;
+
+    expectTypeOf<keyof ZitadelMyPasskeysProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyPasskeysProps>().toExtend<Accepted>();
   });
 
   it("ZitadelMyProfileProps is accepted by ZitadelMyProfile", () => {
@@ -549,6 +557,7 @@ type WidgetProps = {
   myPassword: ZitadelMyPasswordProps;
   myAccounts: ZitadelMyAccountsProps;
   myApps: ZitadelMyAppsProps;
+  myPasskeys: ZitadelMyPasskeysProps;
 };
 
 const staleOnRemoval: readonly string[] = [];
@@ -564,6 +573,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     myPassword: ZitadelMyPassword,
     myAccounts: ZitadelMyAccounts,
     myApps: ZitadelMyApps,
+    myPasskeys: ZitadelMyPasskeys,
   }[widget];
   let element: HTMLElement | null = null;
   const elementFor = ({ class: className, style, hidden, tabindex, ...rest }: Attributes) => (

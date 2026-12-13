@@ -13,6 +13,7 @@ import type {
   ZitadelMyPassword as ZitadelMyPasswordElement,
   ZitadelMyAccounts as ZitadelMyAccountsElement,
   ZitadelMyApps as ZitadelMyAppsElement,
+  ZitadelMyPasskeys as ZitadelMyPasskeysElement,
   ZitadelMySessions as ZitadelMySessionsElement,
   ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
@@ -780,9 +781,23 @@ const MY_APPS: MyWidgetEntry<typeof widgetTags.myApps> = {
 };
 
 /**
+ * The entry of the passkeys element, which lists the passkeys of the signed-in user and adds or removes them.
+ */
+const MY_PASSKEYS: MyWidgetEntry<typeof widgetTags.myPasskeys> = {
+  tag: widgetTags.myPasskeys,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};
+
+/**
  * The `createComponent` binding of the apps element.
  */
 const MyAppsElementReact = createMyElement(MY_APPS);
+
+/**
+ * The `createComponent` binding of the passkeys element.
+ */
+const MyPasskeysElementReact = createMyElement(MY_PASSKEYS);
 
 /**
  * The props of {@link ZitadelMyProfile}.
@@ -1023,6 +1038,20 @@ ZitadelMyAccounts.displayName = "ZitadelMyAccounts";
 export type ZitadelMyAppsProps = MyWidgetProps;
 
 /**
+ * The props of {@link ZitadelMyPasskeys}.
+ *
+ * It is the widget's own props and event callbacks, inherited from `@zitadel/sdk-core` and
+ * documented there, plus the standard HTML attributes (`className`, `style`, `id`, `title`,
+ * `slot`, `hidden`, `role`, `tabIndex`, `data-*` and `aria-*`). Any other prop is ignored.
+ *
+ * @example
+ * ```ts
+ * const props: ZitadelMyPasskeysProps = { variant: "page", lang: "de" };
+ * ```
+ */
+export type ZitadelMyPasskeysProps = MyWidgetProps;
+
+/**
  * Renders the apps the signed-in user let act for them as a React component that wraps the
  * `<zitadel-my-apps>` element.
  *
@@ -1050,4 +1079,33 @@ export const ZitadelMyApps = React.forwardRef<ZitadelMyAppsElement, ZitadelMyApp
   },
 );
 
+/**
+ * Renders the passkeys the signed-in user let act for them as a React component that wraps the
+ * `<zitadel-my-passkeys>` element.
+ *
+ * The element lists the passkeys of the signed-in user and adds or removes them. Use
+ * it on its own, or as the passkeys tab of a page. The component binds the project handle and `locales`
+ * as DOM properties, or the discrete `projectId` and `proxyPath` props as attributes. It forwards
+ * `zitadel-signout` as `onSignout`, `zitadel-session-error` as `onSessionError` and
+ * `zitadel-profile-update` as `onProfileUpdate`. A forwarded `ref` resolves to the underlying
+ * `<zitadel-my-passkeys>` element.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyPasskeys } from "@zitadel/sdk-react";
+ *
+ * export function PasskeysPage() {
+ *   return <ZitadelMyPasskeys projectId="296547382910273" variant="page" />;
+ * }
+ * ```
+ *
+ * @see {@link ZitadelMyPasskeysProps}
+ */
+export const ZitadelMyPasskeys = React.forwardRef<ZitadelMyPasskeysElement, ZitadelMyPasskeysProps>(
+  function ZitadelMyPasskeys(props, ref) {
+    return renderMyWidget(MyPasskeysElementReact, MY_PASSKEYS, props, ref);
+  },
+);
+
 ZitadelMyApps.displayName = "ZitadelMyApps";
+ZitadelMyPasskeys.displayName = "ZitadelMyPasskeys";

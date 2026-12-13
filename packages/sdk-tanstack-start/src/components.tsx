@@ -29,6 +29,7 @@ import {
   ZitadelMyPassword as ReactZitadelMyPassword,
   ZitadelMyAccounts as ReactZitadelMyAccounts,
   ZitadelMyApps as ReactZitadelMyApps,
+  ZitadelMyPasskeys as ReactZitadelMyPasskeys,
   ZitadelMySessions as ReactZitadelMySessions,
   ZitadelLogin as ReactZitadelLogin,
   ZitadelLogout as ReactZitadelLogout,
@@ -70,6 +71,7 @@ export type {
   ZitadelMyPasswordProps,
   ZitadelMyAccountsProps,
   ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
   ZitadelMyProfileProps,
   ZitadelMySessionsProps,
   ZitadelLoginProps,
@@ -357,6 +359,31 @@ export const ZitadelMyAccounts: typeof ReactZitadelMyAccounts = clientOnly(
 export const ZitadelMyApps: typeof ReactZitadelMyApps = clientOnly(
   ReactZitadelMyApps,
   "ZitadelMyApps",
+);
+
+/**
+ * Renders the passkeys the signed-in user let act for them, mounted on the client only.
+ *
+ * It is the `ZitadelMyPasskeys` component of `@zitadel/sdk-react` with the same props, events and
+ * ref, wrapped so that it renders nothing on the server and during hydration, for the same reason
+ * as {@link ZitadelLogin}. The server-side guard of the page is still the middleware, because this
+ * component runs only in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyPasskeys } from "@zitadel/sdk-tanstack-start/components";
+ * import { configureZitadel } from "@zitadel/sdk-tanstack-start/client";
+ *
+ * const project = configureZitadel({ projectId: "demo", proxyPath: "/__nextgen" });
+ *
+ * export function PasskeysPage() {
+ *   return <ZitadelMyPasskeys project={project} variant="page" />;
+ * }
+ * ```
+ */
+export const ZitadelMyPasskeys: typeof ReactZitadelMyPasskeys = clientOnly(
+  ReactZitadelMyPasskeys,
+  "ZitadelMyPasskeys",
 );
 
 /**

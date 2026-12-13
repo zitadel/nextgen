@@ -10,6 +10,7 @@ import "../zitadel-my-accounts.js";
 import "../zitadel-my-apps.js";
 import "../zitadel-my-details.js";
 import "../zitadel-my-password.js";
+import "../zitadel-my-passkeys.js";
 import "../zitadel-my-sessions.js";
 
 /**
@@ -123,6 +124,21 @@ export const MY_TABS: readonly MyTab[] = [
       lang=${props.lang}
       .locales=${props.locales}
     ></zitadel-my-password>`,
+  },
+  {
+    id: "passkeys",
+    titleKey: "account.passkeys.title",
+    render: (props) => html`<zitadel-my-passkeys
+      embedded
+      .project=${props.project}
+      project-id=${props.projectId}
+      proxy-path=${props.proxyPath}
+      url=${props.url}
+      publishable-key=${props.publishableKey}
+      theme=${props.theme}
+      lang=${props.lang}
+      .locales=${props.locales}
+    ></zitadel-my-passkeys>`,
   },
   {
     id: "accounts",

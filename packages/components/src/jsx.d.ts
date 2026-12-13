@@ -130,6 +130,21 @@ declare module "react" {
           "publishable-key"?: string;
           url?: string;
         };
+      "zitadel-my-passkeys": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyPasskeys> & {
+          embedded?: ZitadelMyPasskeys["embedded"];
+          project?: ZitadelMyPasskeys["project"];
+          variant?: ZitadelMyPasskeys["variant"];
+          theme?: ZitadelMyPasskeys["theme"];
+          suppressHeader?: ZitadelMyPasskeys["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyPasskeys["lang"];
+          locales?: ZitadelMyPasskeys["locales"];
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
       "zitadel-my-password": React.HTMLAttributes<HTMLElement> &
         React.RefAttributes<ZitadelMyPassword> & {
           embedded?: ZitadelMyPassword["embedded"];

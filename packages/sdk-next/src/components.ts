@@ -7,8 +7,8 @@
  * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-details>`
  * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and {@link ZitadelMyPassword} wrap the
  * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-password>`
- * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and {@link ZitadelMyAccounts} and {@link ZitadelMyApps} wrap the
- * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-accounts>` and `<zitadel-my-apps>`
+ * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and {@link ZitadelMyAccounts}, {@link ZitadelMyPasskeys} and {@link ZitadelMyApps} wrap the
+ * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-accounts>`, `<zitadel-my-passkeys>` and `<zitadel-my-apps>`
  * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and {@link ZitadelMySessions} wrap the
  * `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-sessions>`
  * custom elements. Use them instead
@@ -47,6 +47,7 @@ export {
   ZitadelMyPassword,
   ZitadelMyAccounts,
   ZitadelMyApps,
+  ZitadelMyPasskeys,
   configureZitadel,
   ZitadelMyDetails,
   ZitadelMySessions,
@@ -65,6 +66,7 @@ export type {
   ZitadelMyPasswordProps,
   ZitadelMyAccountsProps,
   ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
   ZitadelMyDetailsProps,

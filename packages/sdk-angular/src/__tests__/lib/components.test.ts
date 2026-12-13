@@ -567,6 +567,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     myPassword: ZITADEL_MY_EVENT_HANDLERS,
     myAccounts: ZITADEL_MY_EVENT_HANDLERS,
     myApps: ZITADEL_MY_EVENT_HANDLERS,
+    myPasskeys: ZITADEL_MY_EVENT_HANDLERS,
     mySessions: ZITADEL_MY_EVENT_HANDLERS,
   };
   const selectors = {
@@ -577,6 +578,7 @@ describe("properties and callbacks stay out of the server markup", () => {
     myPassword: "zitadel-auth-my-password",
     myAccounts: "zitadel-auth-my-accounts",
     myApps: "zitadel-auth-my-apps",
+    myPasskeys: "zitadel-auth-my-passkeys",
     myDetails: "zitadel-auth-my-details",
     mySessions: "zitadel-auth-my-sessions",
   };
@@ -590,6 +592,7 @@ describe("properties and callbacks stay out of the server markup", () => {
         ...(widget === "login" || widget === "myPassword" ? ["locales"] : []),
         ...(widget === "login" || widget === "myAccounts" ? ["locales"] : []),
         ...(widget === "login" || widget === "myApps" ? ["locales"] : []),
+        ...(widget === "login" || widget === "myPasskeys" ? ["locales"] : []),
         ...(widget === "login" || widget === "myProfile" ? ["locales"] : []),
         ...(widget === "login" || widget === "myDetails" ? ["locales"] : []),
         ...(widget === "login" || widget === "mySessions" ? ["locales"] : []),

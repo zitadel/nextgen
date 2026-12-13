@@ -404,6 +404,24 @@ export const en: Record<string, string> = {
   "account.apps.revoke_all": "Revoke all",
   "account.apps.revoke_all_question": "Disconnect every app? Each one has to sign you in again.",
   "account.confirm.cancel": "Cancel",
+  "account.passkeys.title": "Passkeys",
+  "account.passkeys.empty": "You have no passkeys.",
+  "account.passkeys.default_name": "Passkey",
+  "account.passkeys.created": "Added {time}",
+  "account.passkeys.remove": "Remove",
+  "account.passkeys.remove_question":
+    "Remove this passkey? You can no longer sign in with it, and your personal access tokens stop working.",
+  "account.passkeys.add": "Add passkey",
+  "account.passkeys.saved": "Your passkey was added.",
+  "account.passkeys.unsupported": "This browser does not support passkeys.",
+  "account.passkeys.duplicate": "This device already has a passkey for your account.",
+  "account.passkeys.cancelled": "No passkey was added: the request was cancelled or timed out.",
+  "account.passkeys.reauth_add":
+    "For your security, sign out and sign in again, then add the passkey within 15 minutes.",
+  "account.passkeys.reauth_remove":
+    "For your security, sign out and sign in again, then remove the passkey within 15 minutes.",
+  "account.passkeys.last_method":
+    "This passkey is your only way to sign in, so it cannot be removed.",
   "account.details.title": "Details",
   "account.details.empty": "Your profile has no fields.",
   "account.details.save": "Save changes",

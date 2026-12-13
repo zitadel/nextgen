@@ -108,3 +108,17 @@ export const MY_APPS: MyWidgetEntry = {
   attributes: ["variant", "theme", "lang"],
   events: ZITADEL_MY_EVENTS,
 };
+
+/**
+ * The entry of the passkeys element, which lists the passkeys of the signed-in user and adds or removes them.
+ *
+ * @example
+ * ```ts
+ * MY_PASSKEYS.tag;
+ * ```
+ */
+export const MY_PASSKEYS: MyWidgetEntry = {
+  tag: widgetTags.myPasskeys,
+  attributes: ["variant", "theme", "lang"],
+  events: ZITADEL_MY_EVENTS,
+};

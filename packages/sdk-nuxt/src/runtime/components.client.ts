@@ -9,7 +9,7 @@ import { businessLocales } from "@zitadel/components";
  * Importing `@zitadel/components` registers `<zitadel-login>`, `<zitadel-logout>`,
  * `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-details>` as custom elements, so an app does not depend on that package itself. It runs
  * `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-password>` as custom elements, so an app does not depend on that package itself. It runs
- * `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-accounts>` and `<zitadel-my-apps>` as custom elements, so an app does not depend on that package itself. It runs
+ * `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-accounts>`, `<zitadel-my-passkeys>` and `<zitadel-my-apps>` as custom elements, so an app does not depend on that package itself. It runs
  * `<zitadel-session>`, `<zitadel-my-profile>` and `<zitadel-my-sessions>` as custom elements, so an app does not depend on that package itself. It runs
  * in the browser only, because registering custom elements during server rendering would fail: the
  * server renders the unupgraded tags and the browser upgrades them after hydration. The plugin

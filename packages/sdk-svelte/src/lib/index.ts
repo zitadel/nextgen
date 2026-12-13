@@ -8,6 +8,7 @@ export { default as ZitadelMyDetails } from "./ZitadelMyDetails.svelte";
 export { default as ZitadelMyPassword } from "./ZitadelMyPassword.svelte";
 export { default as ZitadelMyAccounts } from "./ZitadelMyAccounts.svelte";
 export { default as ZitadelMyApps } from "./ZitadelMyApps.svelte";
+export { default as ZitadelMyPasskeys } from "./ZitadelMyPasskeys.svelte";
 export { default as ZitadelMySessions } from "./ZitadelMySessions.svelte";
 export { default as ZitadelMyProfile } from "./ZitadelMyProfile.svelte";
 export { default as ZitadelLogin } from "./ZitadelLogin.svelte";

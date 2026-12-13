@@ -1081,6 +1081,14 @@ export type ZitadelMyAccountsProps = ZitadelMyConfig & ZitadelMyHandlers;
  */
 export type ZitadelMyAppsProps = ZitadelMyConfig & ZitadelMyHandlers;
 
+/**
+ * The full prop set of a `ZitadelMyPasskeys` wrapper.
+ *
+ * It combines the configuration props with the account element callbacks, which the passkeys
+ * element fires as the profile page does.
+ */
+export type ZitadelMyPasskeysProps = ZitadelMyConfig & ZitadelMyHandlers;
+
 /* ───────────────────────  Standard element attributes  ───────────────────────
  * The one definition of which props a wrapper hands to the widget element besides its own,
  * shared by every single-page-application SDK except Angular, whose component tag already
@@ -1260,6 +1268,7 @@ export const widgetNames = [
   "myPassword",
   "myAccounts",
   "myApps",
+  "myPasskeys",
 ] as const;
 
 /**
@@ -1287,6 +1296,7 @@ export const widgetTags = {
   myPassword: "zitadel-my-password",
   myAccounts: "zitadel-my-accounts",
   myApps: "zitadel-my-apps",
+  myPasskeys: "zitadel-my-passkeys",
 } as const satisfies Record<ZitadelWidgetName, `zitadel-${string}`>;
 
 /**

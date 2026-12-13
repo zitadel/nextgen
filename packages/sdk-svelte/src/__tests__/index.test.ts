@@ -26,6 +26,7 @@ import type {
   ZitadelMyPasswordProps,
   ZitadelMyAccountsProps,
   ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
   ZitadelMySessionsProps,
   ZitadelMyDetailsProps,
   ZitadelLoginProps,
@@ -39,6 +40,7 @@ import ZitadelMyProfile from "../lib/ZitadelMyProfile.svelte";
 import ZitadelMyPassword from "../lib/ZitadelMyPassword.svelte";
 import ZitadelMyAccounts from "../lib/ZitadelMyAccounts.svelte";
 import ZitadelMyApps from "../lib/ZitadelMyApps.svelte";
+import ZitadelMyPasskeys from "../lib/ZitadelMyPasskeys.svelte";
 import ZitadelMySessions from "../lib/ZitadelMySessions.svelte";
 import ZitadelMyDetails from "../lib/ZitadelMyDetails.svelte";
 
@@ -143,6 +145,12 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyAppsProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyAppsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyPasskeysProps is accepted by ZitadelMyPasskeys", () => {
+    type Accepted = ComponentProps<typeof ZitadelMyPasskeys>;
+
+    expectTypeOf<keyof ZitadelMyPasskeysProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyPasskeysProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -601,6 +609,7 @@ type WidgetProps = {
   myPassword: ZitadelMyPasswordProps;
   myAccounts: ZitadelMyAccountsProps;
   myApps: ZitadelMyAppsProps;
+  myPasskeys: ZitadelMyPasskeysProps;
   myDetails: ZitadelMyDetailsProps;
 };
 
@@ -627,6 +636,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     myPassword: () => render(ZitadelMyPassword, { props }),
     myAccounts: () => render(ZitadelMyAccounts, { props }),
     myApps: () => render(ZitadelMyApps, { props }),
+    myPasskeys: () => render(ZitadelMyPasskeys, { props }),
     myDetails: () => render(ZitadelMyDetails, { props }),
   }[widget]();
   return {

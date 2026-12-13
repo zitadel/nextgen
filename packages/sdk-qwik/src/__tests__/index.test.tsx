@@ -8,6 +8,7 @@ import type {
   ZitadelMyPassword as ZitadelMyPasswordElement,
   ZitadelMyAccounts as ZitadelMyAccountsElement,
   ZitadelMyApps as ZitadelMyAppsElement,
+  ZitadelMyPasskeys as ZitadelMyPasskeysElement,
   ZitadelMySessions as ZitadelMySessionsElement,
 } from "@zitadel/components";
 
@@ -55,8 +56,10 @@ import {
   type ZitadelMyPasswordProps,
   ZitadelMyAccounts,
   ZitadelMyApps,
+  ZitadelMyPasskeys,
   type ZitadelMyAccountsProps,
   type ZitadelMyAppsProps,
+  type ZitadelMyPasskeysProps,
   type ZitadelMyDetailsProps,
   ZitadelMySessions,
   type ZitadelMySessionsProps,
@@ -189,6 +192,12 @@ describe("the exported props types describe what the components accept", () => {
 
     expectTypeOf<keyof ZitadelMyAppsProps>().toExtend<keyof Accepted>();
     expectTypeOf<ZitadelMyAppsProps>().toExtend<Accepted>();
+  });
+  it("ZitadelMyPasskeysProps is accepted by ZitadelMyPasskeys", () => {
+    type Accepted = PropsOf<typeof ZitadelMyPasskeys>;
+
+    expectTypeOf<keyof ZitadelMyPasskeysProps>().toExtend<keyof Accepted>();
+    expectTypeOf<ZitadelMyPasskeysProps>().toExtend<Accepted>();
   });
 
   it("ZitadelSessionProps is accepted by ZitadelSession", () => {
@@ -726,6 +735,7 @@ type WidgetProps = {
   myPassword: ZitadelMyPasswordProps;
   myAccounts: ZitadelMyAccountsProps;
   myApps: ZitadelMyAppsProps;
+  myPasskeys: ZitadelMyPasskeysProps;
   mySessions: ZitadelMySessionsProps;
 };
 
@@ -740,6 +750,7 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
     myPassword: createSignal<ZitadelMyPasswordElement | undefined>(undefined),
     myAccounts: createSignal<ZitadelMyAccountsElement | undefined>(undefined),
     myApps: createSignal<ZitadelMyAppsElement | undefined>(undefined),
+    myPasskeys: createSignal<ZitadelMyPasskeysElement | undefined>(undefined),
     myDetails: createSignal<ZitadelMyDetailsElement | undefined>(undefined),
     mySessions: createSignal<ZitadelMySessionsElement | undefined>(undefined),
   };
@@ -765,6 +776,8 @@ async function mountWidget(widget: ZitadelWidgetName, attributes: Attributes) {
         return <ZitadelMyAccounts {...given} ref={refs.myAccounts} />;
       case "myApps":
         return <ZitadelMyApps {...given} ref={refs.myApps} />;
+      case "myPasskeys":
+        return <ZitadelMyPasskeys {...given} ref={refs.myPasskeys} />;
       case "myDetails":
         return <ZitadelMyDetails {...given} ref={refs.myDetails} />;
       case "mySessions":

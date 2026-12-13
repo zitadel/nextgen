@@ -8,6 +8,7 @@ import { ZitadelLogout } from "./orchestrator/zitadel-logout.js";
 import { ZitadelMyDetails } from "./orchestrator/zitadel-my-details.js";
 import { ZitadelMyAccounts } from "./orchestrator/zitadel-my-accounts.js";
 import { ZitadelMyApps } from "./orchestrator/zitadel-my-apps.js";
+import { ZitadelMyPasskeys } from "./orchestrator/zitadel-my-passkeys.js";
 import { ZitadelMyPassword } from "./orchestrator/zitadel-my-password.js";
 import { ZitadelMySessions } from "./orchestrator/zitadel-my-sessions.js";
 import { ZitadelMyProfile } from "./orchestrator/zitadel-my-profile.js";
@@ -35,6 +36,7 @@ type ElementCtor = (
   | typeof ZitadelMyDetails
   | typeof ZitadelMyAccounts
   | typeof ZitadelMyApps
+  | typeof ZitadelMyPasskeys
   | typeof ZitadelMyPassword
   | typeof ZitadelMySessions
   | typeof ZitadelLogin
@@ -79,6 +81,7 @@ describe.each([
   ["zitadel-my-details", ZitadelMyDetails],
   ["zitadel-my-accounts", ZitadelMyAccounts],
   ["zitadel-my-apps", ZitadelMyApps],
+  ["zitadel-my-passkeys", ZitadelMyPasskeys],
   ["zitadel-my-password", ZitadelMyPassword],
   ["zitadel-my-sessions", ZitadelMySessions],
 ] as const)("jsx.d.ts declarations for <%s>", (tag, ctor) => {

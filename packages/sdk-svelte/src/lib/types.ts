@@ -84,6 +84,7 @@ export type ZitadelMyProfileProps = ZitadelMyProfileWidgetProps & ZitadelWidgetA
  * Props of {@link ZitadelMyPassword}: the widget's own props and event callbacks plus the standard
  * Props of {@link ZitadelMyAccounts}: the widget's own props and event callbacks plus the standard
  * Props of {@link ZitadelMyApps}: the widget's own props and event callbacks plus the standard
+ * Props of {@link ZitadelMyPasskeys}: the widget's own props and event callbacks plus the standard
  * HTML attributes.
  *
  * Every widget prop is optional; one that is unset keeps the widget's own default.
@@ -92,4 +93,5 @@ export type ZitadelMyDetailsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetA
 export type ZitadelMyPasswordProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
 export type ZitadelMyAccountsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
 export type ZitadelMyAppsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+export type ZitadelMyPasskeysProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
 export type ZitadelMySessionsProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;

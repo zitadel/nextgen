@@ -368,6 +368,25 @@ export const it: Locale = {
   "account.apps.revoke_all_question":
     "Scollegare tutte le app? Ognuna dovrà farti accedere di nuovo.",
   "account.confirm.cancel": "Annulla",
+  "account.passkeys.title": "Passkey",
+  "account.passkeys.empty": "Non hai passkey.",
+  "account.passkeys.default_name": "Passkey",
+  "account.passkeys.created": "Aggiunta il {time}",
+  "account.passkeys.remove": "Rimuovi",
+  "account.passkeys.remove_question":
+    "Rimuovere questa passkey? Non potrai più accedere con essa e i tuoi token di accesso personali smetteranno di funzionare.",
+  "account.passkeys.add": "Aggiungi passkey",
+  "account.passkeys.saved": "La tua passkey è stata aggiunta.",
+  "account.passkeys.unsupported": "Questo browser non supporta le passkey.",
+  "account.passkeys.duplicate": "Questo dispositivo ha già una passkey per il tuo account.",
+  "account.passkeys.cancelled":
+    "Nessuna passkey è stata aggiunta: la richiesta è stata annullata o è scaduta.",
+  "account.passkeys.reauth_add":
+    "Per sicurezza, esci e accedi di nuovo, poi aggiungi la passkey entro 15 minuti.",
+  "account.passkeys.reauth_remove":
+    "Per sicurezza, esci e accedi di nuovo, poi rimuovi la passkey entro 15 minuti.",
+  "account.passkeys.last_method":
+    "Questa passkey è il tuo unico modo di accesso, quindi non può essere rimossa.",
   "account.details.title": "Dati",
   "account.details.empty": "Il tuo profilo non ha campi.",
   "account.details.save": "Salva modifiche",

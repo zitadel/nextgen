@@ -381,6 +381,25 @@ export const de: Locale = {
   "account.apps.revoke_all": "Alle widerrufen",
   "account.apps.revoke_all_question": "Alle Apps trennen? Jede muss dich danach erneut anmelden.",
   "account.confirm.cancel": "Abbrechen",
+  "account.passkeys.title": "Passkeys",
+  "account.passkeys.empty": "Du hast keine Passkeys.",
+  "account.passkeys.default_name": "Passkey",
+  "account.passkeys.created": "Hinzugefügt am {time}",
+  "account.passkeys.remove": "Entfernen",
+  "account.passkeys.remove_question":
+    "Diesen Passkey entfernen? Damit kannst du dich nicht mehr anmelden, und deine persönlichen Zugriffstoken funktionieren nicht mehr.",
+  "account.passkeys.add": "Passkey hinzufügen",
+  "account.passkeys.saved": "Dein Passkey wurde hinzugefügt.",
+  "account.passkeys.unsupported": "Dieser Browser unterstützt keine Passkeys.",
+  "account.passkeys.duplicate": "Auf diesem Gerät gibt es bereits einen Passkey für dein Konto.",
+  "account.passkeys.cancelled":
+    "Es wurde kein Passkey hinzugefügt: Die Anfrage wurde abgebrochen oder ist abgelaufen.",
+  "account.passkeys.reauth_add":
+    "Aus Sicherheitsgründen melde dich ab und wieder an und füge den Passkey dann innerhalb von 15 Minuten hinzu.",
+  "account.passkeys.reauth_remove":
+    "Aus Sicherheitsgründen melde dich ab und wieder an und entferne den Passkey dann innerhalb von 15 Minuten.",
+  "account.passkeys.last_method":
+    "Dieser Passkey ist deine einzige Anmeldemöglichkeit, daher kann er nicht entfernt werden.",
   "account.details.title": "Angaben",
   "account.details.empty": "Dein Profil hat keine Felder.",
   "account.details.save": "Änderungen speichern",

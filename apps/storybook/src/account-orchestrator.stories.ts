@@ -168,3 +168,23 @@ export const Apps: Story = {
   render: ({ variant, theme, lang }) =>
     html`<zitadel-my-apps variant=${variant} theme=${theme} lang=${lang}></zitadel-my-apps>`,
 };
+
+/** The passkeys element on its own, with one passkey the user can remove. */
+export const Passkeys: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        ...setupMockHandlers().handlers,
+        http.get("*/users/me/passkeys", () => {
+          return HttpResponse.json({
+            passkeys: [
+              { id: "upk_story", name: "Work laptop", created_at: "2026-10-12T14:05:00Z" },
+            ],
+          });
+        }),
+      ],
+    },
+  },
+  render: ({ variant, theme, lang }) =>
+    html`<zitadel-my-passkeys variant=${variant} theme=${theme} lang=${lang}></zitadel-my-passkeys>`,
+};
