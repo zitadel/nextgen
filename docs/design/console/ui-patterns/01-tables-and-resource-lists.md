@@ -14,7 +14,7 @@ Link appearance is owned by UI-02, ID typography by UI-03, state semantics by UI
 
 **EXISTING — primary list action placement (historical D19):** The list’s primary Create/Add action stays in `ResourceTitle`’s `action` slot beside the page title at every supported breakpoint. Do not stretch it to full width, move it below the title, or substitute a new layout merely because filters wrap. Filters remain in their separate `filter` slot. This restates the existing Console list contract; it does not prescribe screen-specific button labels.
 
-**PRESERVE baseline layout contracts from `styling.md`:** page gutter 16px (24px at `sm` with panel inset), page top 20px at `lg` / 16px below, list header gutter 24px at `lg` / 16px below, title row 36px, table top gap 20px at `lg` / 16px below, body cell height **56px** and horizontal inset 24px. Header cells retain the existing **24px leading / 16px trailing** insets. Preserve existing screen toolbar composition and per-table column layout.
+**PRESERVE baseline layout contracts from `styling.md`:** page gutter 24px at `lg` / 16px below, page top 20px at `lg` / 16px below, the list header flush with its table, title row 36px, table top gap 20px at `lg` / 16px below, body cell height **56px** and horizontal inset 24px. Header cells retain the existing **24px leading / 16px trailing** insets. Preserve existing screen toolbar composition and per-table column layout.
 
 Resource identity cells should display meaningful, nonduplicated identity information; when an identifier has its own column, do not unnecessarily repeat it within the main identity cell. **The exact fields and columns of each screen are not defined here.**
 

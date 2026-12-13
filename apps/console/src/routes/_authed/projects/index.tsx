@@ -13,6 +13,7 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
+  RESOURCE_CELL_LEAD,
   RESOURCE_CLAMP,
   RESOURCE_TABLE,
   RESOURCE_TABLE_TOP,
@@ -199,9 +200,8 @@ function ProjectsScreen() {
         </div>
       ) : (
         <>
-          {/* As the Users table: the Name cell clamps, the ID takes the slack
-              and truncates first, and the date and row menu keep their own
-              width. */}
+          {/* As the Users table: the Name column takes the spare width, and the
+              ID, the date and the row menu keep their own. */}
           <FormError message={searchError} className="mt-3" />
           {/* The rows of the last search stand, dimmed, until the next answers. */}
           <ResourceScrollCard
@@ -237,7 +237,9 @@ function ProjectsScreen() {
                         {/* The mark and the host are the project switcher's: what
                             tells two projects of one name apart (D20's pattern of
                             a second line under the name). */}
-                        <TableCell className={`${RESOURCE_CELL} ${RESOURCE_CLAMP} text-sm`}>
+                        <TableCell
+                          className={`${RESOURCE_CELL} ${RESOURCE_CELL_LEAD} ${RESOURCE_CLAMP} text-sm`}
+                        >
                           <span className="flex min-w-0 items-center gap-2.5">
                             <ProjectMark projectId={project.id} className="size-6" />
                             <span className="min-w-0">

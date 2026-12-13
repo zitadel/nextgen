@@ -1,6 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { DETAIL_CARD, DETAIL_TITLE } from "@/components/detail-page";
-import { Page, SettingsColumn } from "@/components/layout";
+import { Page } from "@/components/layout";
 import { SettingsCard, SettingsSection } from "@/components/settings-card";
 import {
   IdentityLinks,
@@ -123,85 +123,77 @@ function ProfileScreen() {
   const savedValues = Object.fromEntries(editable.map((entry) => [entry.key, saved(entry)]));
 
   return (
-    <Page>
-      <SettingsColumn>
-        {/* No header gutter: the settings design aligns the title with the card,
-            where a resource detail insets its title lockup by 8px. */}
-        <div className={PAGE_TITLE_ROW}>
-          <h1 className={DETAIL_TITLE}>Profile</h1>
-        </div>
-        {/* Says whose settings these are: the nav label alone does not. */}
-        <SettingsSection
-          title="Your profile"
-          description="How you appear in the console. What you sign in with cannot be changed here."
-        >
-          <SettingsCard>
-            <Field orientation="responsive" className={ROW}>
-              <FieldContent className={LABEL_HALF}>
-                <FieldTitle>Avatar</FieldTitle>
-                <FieldDescription>Generated for you.</FieldDescription>
-              </FieldContent>
-              <FieldContent className="items-start @md/field-group:items-end">
-                <UserAvatar
-                  seed={avatarSeed({
-                    identifier: field(record, "identifier"),
-                    userId: field(record, "id"),
-                  })}
-                  className="size-10"
-                />
-              </FieldContent>
-            </Field>
-            {fixed.map((entry) => (
-              <ProfileRow key={entry.key} field={entry} value={saved(entry)} readOnly />
-            ))}
-            {/* Keyed by the saved values: a save re-runs the loader, and the
-                form starts again from what was saved. */}
-            {editable.length > 0 && (
-              <ProfileForm
-                key={JSON.stringify(savedValues)}
-                fields={editable}
-                saved={savedValues}
+    <Page width="narrow">
+      <div className={PAGE_TITLE_ROW}>
+        <h1 className={DETAIL_TITLE}>Profile</h1>
+      </div>
+      {/* Says whose settings these are: the nav label alone does not. */}
+      <SettingsSection
+        title="Your profile"
+        description="How you appear in the console. What you sign in with cannot be changed here."
+      >
+        <SettingsCard>
+          <Field orientation="responsive" className={ROW}>
+            <FieldContent className={LABEL_HALF}>
+              <FieldTitle>Avatar</FieldTitle>
+              <FieldDescription>Generated for you.</FieldDescription>
+            </FieldContent>
+            <FieldContent className="items-start @md/field-group:items-end">
+              <UserAvatar
+                seed={avatarSeed({
+                  identifier: field(record, "identifier"),
+                  userId: field(record, "id"),
+                })}
+                className="size-10"
               />
-            )}
-          </SettingsCard>
-        </SettingsSection>
+            </FieldContent>
+          </Field>
+          {fixed.map((entry) => (
+            <ProfileRow key={entry.key} field={entry} value={saved(entry)} readOnly />
+          ))}
+          {/* Keyed by the saved values: a save re-runs the loader, and the
+                form starts again from what was saved. */}
+          {editable.length > 0 && (
+            <ProfileForm key={JSON.stringify(savedValues)} fields={editable} saved={savedValues} />
+          )}
+        </SettingsCard>
+      </SettingsSection>
 
-        <SettingsSection
-          title="Sign-in methods"
-          description="Your password, the passkeys you registered, and the identity provider accounts linked to you when you signed in with them."
-        >
-          <Card className={DETAIL_CARD}>
-            <h3 className={METHOD_HEAD}>Password</h3>
-            <MethodNote>{passwordState(passwordSetAt)}</MethodNote>
-            <Separator />
-            <h3 className={METHOD_HEAD}>Passkeys</h3>
-            <Passkeys passkeys={passkeys} empty="You have not added a passkey." />
-            <Separator />
-            <h3 className={METHOD_HEAD}>Linked accounts</h3>
-            <IdentityLinks
-              links={identityLinks}
-              idps={idps}
-              empty="No identity provider account is linked to you."
-              linkIdps={false}
-            />
-          </Card>
-        </SettingsSection>
+      <SettingsSection
+        title="Sign-in methods"
+        description="Your password, the passkeys you registered, and the identity provider accounts linked to you when you signed in with them."
+      >
+        <Card className={DETAIL_CARD}>
+          <h3 className={METHOD_HEAD}>Password</h3>
+          <MethodNote>{passwordState(passwordSetAt)}</MethodNote>
+          <Separator />
+          <h3 className={METHOD_HEAD}>Passkeys</h3>
+          <Passkeys passkeys={passkeys} empty="You have not added a passkey." />
+          <Separator />
+          <h3 className={METHOD_HEAD}>Linked accounts</h3>
+          <IdentityLinks
+            links={identityLinks}
+            idps={idps}
+            empty="No identity provider account is linked to you."
+            linkIdps={false}
+          />
+        </Card>
+      </SettingsSection>
 
-        <SettingsSection
-          title="Connected apps"
-          description="Apps and agents you allowed to act for you, and what you allowed each to do. Revoke one to end its access."
-        >
-          <Card className={DETAIL_CARD}>
-            <ConnectedApps
-              consents={consents}
-              tokens={tokens}
-              onRevoked={() => void router.invalidate()}
-            />
-            <Separator />
-            <DisconnectAllApps onRevoked={() => void router.invalidate()} />
-          </Card>
-        </SettingsSection>
-      </SettingsColumn>
+      <SettingsSection
+        title="Connected apps"
+        description="Apps and agents you allowed to act for you, and what you allowed each to do. Revoke one to end its access."
+      >
+        <Card className={DETAIL_CARD}>
+          <ConnectedApps
+            consents={consents}
+            tokens={tokens}
+            onRevoked={() => void router.invalidate()}
+          />
+          <Separator />
+          <DisconnectAllApps onRevoked={() => void router.invalidate()} />
+        </Card>
+      </SettingsSection>
     </Page>
   );
 }
