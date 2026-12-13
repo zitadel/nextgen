@@ -1,0 +1,41 @@
+name: aws-test-sync
+
+# Keeps the aws-test branch within a day of main: merges main into it every
+# night, and the push starts the Ravion pipeline that deploys the AWS test
+# environment (apps/cloud/ravion/release.ravion-pipeline.yaml). aws-test is
+# main plus the commits the test needs; a merge conflict fails this job and
+# leaves the branch as it was, for a person to resolve. Nothing here touches
+# main or production.
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: aws-test-sync
+  cancel-in-progress: false
+
+jobs:
+  merge-main:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: aws-test
+          fetch-depth: 0
+      - name: Merge main into aws-test
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "aws-test already contains main"
+            exit 0
+          fi
+          git merge --no-edit origin/main
+          git push origin HEAD:aws-test

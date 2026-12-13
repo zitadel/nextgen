@@ -1,0 +1,417 @@
+# The AWS test environment of the hosted cloud, run by Ravion
+# (docs/runbooks/aws-test.md). Production stays on Vercel; nothing here
+# serves it.
+#
+# The Ravion GitHub App plans this file on pull requests and applies it when
+# it reaches main. The `release` pipeline (release.ravion-pipeline.yaml)
+# builds and deploys the `aws-test` branch into it.
+#
+# Every resource lives in eu-central-1 of the AWS account Ravion already runs
+# the CI runners in. aws_account_id is Ravion's id for that account, not the
+# AWS account number.
+project:
+  givenId: nextgen
+  name: Nextgen
+autoapprove: true
+environments:
+  - givenId: aws-test
+    name: AWS test
+    description: The cloud on AWS in Frankfurt, deployed from the aws-test branch.
+    moduleInstances:
+      - givenId: vpc
+        name: Network
+        type: rvn-aws-network
+        version: 1.4.0
+        input:
+          aws_account_id: awsact_3NNrKsoXEygu7sgpykuRQqjSyWQ
+          aws_region: eu-central-1
+          vpc_cidr: 10.30.0.0/16
+          nat_gateway_enabled: true
+          nat_gateway_high_availability_enabled: false
+          vpc_endpoint_s3_gateway_enabled: true
+
+      - givenId: db
+        name: Database
+        type: rvn-aurora
+        version: 1.7.0
+        input:
+          network:
+            moduleGivenIdRef: vpc
+          restore_mode: none
+          database_name: zitadel
+          master_username: dbadmin
+          engine: aurora-postgresql
+          engine_major_version: "17"
+          capacity_mode: serverless_v2
+          serverless_min_capacity: 0.5
+          serverless_max_capacity: 4
+          # Only the services in the VPC reach it.
+          allowed_cidr_blocks:
+            - 10.30.0.0/16
+          # A test: tearing it down must not leave a snapshot or need a
+          # second apply.
+          deletion_protection_enabled: false
+          final_snapshot_creation_enabled: false
+
+      - givenId: cluster
+        name: ECS cluster
+        type: rvn-ecs-cluster
+        version: 2.6.0
+        input:
+          network:
+            moduleGivenIdRef: vpc
+          # Every service answers on <service>.zitadel-nextgen-aws.ravion.app
+          # with a certificate Ravion issues; CloudFront reaches them there.
+          use_ravion_managed_domains: true
+          ravion_cluster_name: zitadel-nextgen-aws
+          public_alb_enabled: true
+          public_alb_https_enabled: true
+          load_balancer_deletion_protection_enabled: false
+          fargate_enabled: true
+          fargate_spot_enabled: true
+          container_insights: enabled
+          log_retention_days: 7
+
+      # The Go server with the console built in (apps/cloud/Dockerfile). The
+      # pre-deploy task migrates and seeds before new tasks serve.
+      - givenId: server
+        name: Server
+        type: rvn-ecs-web
+        version: 2.11.0
+        input:
+          cluster:
+            moduleGivenIdRef: cluster
+          build_source: ecr
+          container_port: 8080
+          health_check_path: /readyz
+          health_check_matcher: "200"
+          health_check_grace_period_seconds: 60
+          target_group_deregistration_delay: 30
+          target_group_stickiness_enabled: false
+          capacity_provider: fargate
+          fargate_size:
+            vcpu: 1
+            memory_gb: 2
+          cpu_architecture: X86_64
+          auto_scaling_enabled: true
+          min_tasks: 2
+          max_tasks: 4
+          deployment_strategy: rolling
+          stop_timeout: 30
+          pre_deploy_enabled: true
+          pre_deploy_command:
+            - release
+          pre_deploy_timeout: 900
+          environment_variables:
+            - name: CLOUD_ENVIRONMENT
+              value: aws-test
+            - name: NEXTGEN_SERVER_PUBLIC_BASE
+              value: https://aws.zitadel.com
+            - name: CLOUD_DATABASE_HOST
+              value: << modules.db.output.cluster_endpoint >>
+            - name: CLOUD_DATABASE_PORT
+              value: << string(modules.db.output.cluster_port) >>
+            - name: CLOUD_DATABASE_NAME
+              value: zitadel
+            - name: CLOUD_DATABASE_USER
+              value: dbadmin
+          secrets:
+            # Aurora's master password, managed and rotated by AWS.
+            - name: CLOUD_DATABASE_PASSWORD
+              value_from: << modules.db.output.cluster_master_user_secret_arn + ":password::" >>
+            # Parameter Store values written once by
+            # apps/cloud/ravion/create-parameters.sh.
+            - name: MASTER_KEY_ID
+              value_from: /nextgen/aws-test/MASTER_KEY_ID
+            - name: MASTER_KEY_PEM_B64
+              value_from: /nextgen/aws-test/MASTER_KEY_PEM_B64
+            - name: BOOTSTRAP_ADMIN_USER_JSON_B64
+              value_from: /nextgen/aws-test/BOOTSTRAP_ADMIN_USER_JSON_B64
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value_from: /nextgen/aws-test/OTEL_EXPORTER_OTLP_ENDPOINT
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              value_from: /nextgen/aws-test/OTEL_EXPORTER_OTLP_HEADERS
+          log_retention_days: 7
+
+      # The three Next.js apps, each a standalone image from
+      # apps/cloud/next.Dockerfile.
+      - givenId: website
+        name: Website
+        type: rvn-ecs-web
+        version: 2.11.0
+        input:
+          cluster:
+            moduleGivenIdRef: cluster
+          build_source: ecr
+          container_port: 3000
+          health_check_path: /
+          health_check_grace_period_seconds: 30
+          target_group_deregistration_delay: 30
+          target_group_stickiness_enabled: false
+          capacity_provider: fargate
+          fargate_size:
+            vcpu: 0.5
+            memory_gb: 1
+          cpu_architecture: X86_64
+          auto_scaling_enabled: true
+          min_tasks: 1
+          max_tasks: 2
+          deployment_strategy: rolling
+          log_retention_days: 7
+
+      - givenId: docs
+        name: Docs
+        type: rvn-ecs-web
+        version: 2.11.0
+        input:
+          cluster:
+            moduleGivenIdRef: cluster
+          build_source: ecr
+          container_port: 3000
+          health_check_path: /docs
+          health_check_grace_period_seconds: 30
+          target_group_deregistration_delay: 30
+          target_group_stickiness_enabled: false
+          capacity_provider: fargate
+          fargate_size:
+            vcpu: 0.5
+            memory_gb: 1
+          cpu_architecture: X86_64
+          auto_scaling_enabled: true
+          min_tasks: 1
+          max_tasks: 2
+          deployment_strategy: rolling
+          log_retention_days: 7
+
+      - givenId: functions
+        name: Cloud functions
+        type: rvn-ecs-web
+        version: 2.11.0
+        input:
+          cluster:
+            moduleGivenIdRef: cluster
+          build_source: ecr
+          container_port: 3000
+          # The app has no page at /; its 404 still proves it serves.
+          health_check_path: /
+          health_check_matcher: 200-404
+          health_check_grace_period_seconds: 30
+          target_group_deregistration_delay: 30
+          target_group_stickiness_enabled: false
+          capacity_provider: fargate
+          fargate_size:
+            vcpu: 0.5
+            memory_gb: 1
+          cpu_architecture: X86_64
+          auto_scaling_enabled: true
+          min_tasks: 1
+          max_tasks: 2
+          deployment_strategy: rolling
+          log_retention_days: 7
+
+      # One distribution on aws.zitadel.com takes the role of vercel.json's
+      # rewrites: the website by default, the paths below to the other
+      # services, each reached on its ravion.app name. The paths follow
+      # vercel.json; CloudFront allows 25 of them by default. Not here yet:
+      # /schemas/v1/ (static schemas) and go.zitadel.com (go-import).
+      - givenId: cdn
+        name: CloudFront
+        type: rvn-cloudfront
+        version: 1.10.0
+        input:
+          aws_account_id: awsact_3NNrKsoXEygu7sgpykuRQqjSyWQ
+          aws_region: us-east-1
+          ravion_managed_domains: true
+          managed_domains:
+            - aws.zitadel.com
+          origin_source: custom
+          origin_domain_name: << modules.website.output.ravion_domain_fqdn >>
+          origin_protocol_policy: https-only
+          origin_read_timeout: 60
+          # The load balancer routes by Host, so each origin gets its own
+          # name as Host; the public one travels as X-Forwarded-Host.
+          origin_request_policy: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          origin_custom_headers:
+            - name: X-Forwarded-Host
+              value: aws.zitadel.com
+          cache_policy: origin_cache_control_accept
+          viewer_protocol_policy: redirect-to-https
+          allowed_methods: all
+          price_class: PriceClass_100
+          additional_origins:
+            - origin_id: server
+              domain_name: << modules.server.output.ravion_domain_fqdn >>
+              origin_protocol_policy: https-only
+              origin_read_timeout: 60
+              custom_headers:
+                - name: X-Forwarded-Host
+                  value: aws.zitadel.com
+            - origin_id: docs
+              domain_name: << modules.docs.output.ravion_domain_fqdn >>
+              origin_protocol_policy: https-only
+              custom_headers:
+                - name: X-Forwarded-Host
+                  value: aws.zitadel.com
+            - origin_id: functions
+              domain_name: << modules.functions.output.ravion_domain_fqdn >>
+              origin_protocol_policy: https-only
+              origin_read_timeout: 60
+              custom_headers:
+                - name: X-Forwarded-Host
+                  value: aws.zitadel.com
+          cache_behaviors:
+            # Server and cloud functions: nothing cached, every method, the
+            # viewer's headers without Host (CachingDisabled,
+            # AllViewerExceptHostHeader).
+            - path_pattern: "/api/*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/console*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/readyz"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/csp-report"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/oauth/*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/.well-known/oauth-*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/idp*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/__nextgen/*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/auth_attempts*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/branding*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/deployments*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/events*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/flow*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/grants*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/policies*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/projects*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/releases*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/schemas*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/sessions*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/teams*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/users*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/variables*"
+              target_origin_id: server
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/cloud/*"
+              target_origin_id: functions
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            - path_pattern: "/telemetry/*"
+              target_origin_id: functions
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: all
+              cache_policy_id: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            # Docs: cached as the app's own Cache-Control says
+            # (UseOriginCacheControlHeaders-QueryStrings).
+            - path_pattern: "/docs*"
+              target_origin_id: docs
+              viewer_protocol_policy: redirect-to-https
+              allowed_methods: read_options
+              cache_policy_id: 4cc15a8a-d715-48a4-82b8-cc0b614638fe
+              origin_request_policy_id: b689b0a8-53d0-40ab-baf2-68738e2966ac

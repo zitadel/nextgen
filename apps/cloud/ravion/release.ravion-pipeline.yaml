@@ -1,0 +1,168 @@
+# Builds the aws-test branch and deploys it to the AWS test environment
+# (nextgen.ravion.yaml, docs/runbooks/aws-test.md). A push to aws-test starts
+# it; so can "Run" in Ravion, for any branch or commit.
+#
+# The images build in sandboxes of the execution environment the CI runners
+# use and go to each service's ECR repository in Frankfurt. The server's
+# deploy runs `launcher release` (migrate, then seed) as its pre-deploy task
+# before new tasks serve; a failure there stops the deploy and the old tasks
+# keep serving.
+pipeline:
+  givenId: release
+  project: nextgen
+  name: Release
+variants:
+  - id: aws-test
+    name: AWS test
+inputs:
+  - id: branch
+    type: string
+    description: Branch to build
+    default: aws-test
+  - id: commit
+    type: string
+    required: false
+    description: Commit to build; the branch's head when empty
+triggers:
+  - id: push-aws-test
+    type: webhook:github
+    event: push
+    repo: zitadel/nextgen
+    filter:
+      branch: aws-test
+    run:
+      aws-test:
+        description: Push to aws-test
+        input:
+          branch: << trigger.payload.branch >>
+          commit: << trigger.payload.commit >>
+steps:
+  - parallel:
+      - id: build_server
+        name: Build server
+        type: build:image
+        source: &source
+          type: git
+          repo: https://github.com/zitadel/nextgen
+          branch: << pipeline.input.branch >>
+          ref: << pipeline.input.commit || pipeline.input.branch >>
+        builder:
+          type: dockerfile
+          dockerfile: apps/cloud/Dockerfile
+          context: .
+          build_args:
+            COMMIT: << pipeline.input.commit || pipeline.input.branch >>
+        destinations:
+          - id: ecr
+            type: ecr
+            repository_arn: << environments.aws-test.modules.server.output.ecr_repository_arn >>
+            tags:
+              - << pipeline.input.commit || pipeline.input.branch >>
+        infrastructure: &infrastructure
+          type: sandbox
+          execution_environment_id: zitadel-sponsored-us-west-2
+          cpu: auto
+          memory: auto
+          disk: auto
+          disk_cache: auto
+          interruptible: true
+      - id: build_website
+        name: Build website
+        type: build:image
+        source: *source
+        builder:
+          type: dockerfile
+          dockerfile: apps/cloud/next.Dockerfile
+          context: .
+          build_args:
+            APP: website
+            COMMIT: << pipeline.input.commit || pipeline.input.branch >>
+        destinations:
+          - id: ecr
+            type: ecr
+            repository_arn: << environments.aws-test.modules.website.output.ecr_repository_arn >>
+            tags:
+              - << pipeline.input.commit || pipeline.input.branch >>
+        infrastructure: *infrastructure
+      - id: build_docs
+        name: Build docs
+        type: build:image
+        source: *source
+        builder:
+          type: dockerfile
+          dockerfile: apps/cloud/next.Dockerfile
+          context: .
+          build_args:
+            APP: docs
+            COMMIT: << pipeline.input.commit || pipeline.input.branch >>
+        destinations:
+          - id: ecr
+            type: ecr
+            repository_arn: << environments.aws-test.modules.docs.output.ecr_repository_arn >>
+            tags:
+              - << pipeline.input.commit || pipeline.input.branch >>
+        infrastructure: *infrastructure
+      - id: build_functions
+        name: Build cloud functions
+        type: build:image
+        source: *source
+        builder:
+          type: dockerfile
+          dockerfile: apps/cloud/next.Dockerfile
+          context: .
+          build_args:
+            APP: cloud-functions
+            COMMIT: << pipeline.input.commit || pipeline.input.branch >>
+        destinations:
+          - id: ecr
+            type: ecr
+            repository_arn: << environments.aws-test.modules.functions.output.ecr_repository_arn >>
+            tags:
+              - << pipeline.input.commit || pipeline.input.branch >>
+        infrastructure: *infrastructure
+    fail_strategy: cancel-all
+  # The server first: its pre-deploy task migrates the database the apps
+  # sign in against.
+  - id: deploy_server
+    name: Deploy server (migrate, seed, serve)
+    type: deploy
+    module_instance: << pipeline.variant.id >>.server
+    input:
+      image_ref: << steps.build_server.output.image_digest >>
+  - parallel:
+      - id: deploy_website
+        name: Deploy website
+        type: deploy
+        module_instance: << pipeline.variant.id >>.website
+        input:
+          image_ref: << steps.build_website.output.image_digest >>
+      - id: deploy_docs
+        name: Deploy docs
+        type: deploy
+        module_instance: << pipeline.variant.id >>.docs
+        input:
+          image_ref: << steps.build_docs.output.image_digest >>
+      - id: deploy_functions
+        name: Deploy cloud functions
+        type: deploy
+        module_instance: << pipeline.variant.id >>.functions
+        input:
+          image_ref: << steps.build_functions.output.image_digest >>
+  - id: smoke
+    name: Smoke check through CloudFront
+    type: custom
+    commands:
+      - |
+        set -eu
+        base=https://aws.zitadel.com
+        for path in /readyz /console/ / /docs; do
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$base$path")
+          echo "$path $code"
+          [ "$code" = 200 ] || exit 1
+        done
+    infrastructure:
+      type: sandbox
+      execution_environment_id: zitadel-sponsored-us-west-2
+      cpu: 1
+      memory: 2
+      interruptible: true
