@@ -200,6 +200,40 @@ describe("<zitadel-session>", () => {
     expect(new URL(getLog[0] ?? "").searchParams.get("project_id")).toBe("test");
   });
 
+  it("shows the signed-out message in place of the heading and the button", async () => {
+    server.use(
+      http.get(`${API_BASE}/api/v1/sessions/me`, () => {
+        return HttpResponse.json(
+          { code: "auth.unauthorized", message: "Missing or invalid session token." },
+          { status: 401 },
+        );
+      }),
+    );
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      "You are not signed in.",
+    );
+    expect(element.shadowRoot?.querySelector(".title")).toBeNull();
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
+  });
+
+  it("forgets the identity after Sign out, in the status region that was already there", async () => {
+    const element = mount();
+    await flush(element);
+    const status = shadowQuery<HTMLElement>(element, '[role="status"]');
+    expect(status.textContent).toBe("");
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await new Promise((resolve) => setTimeout(resolve, 32));
+    await element.updateComplete;
+
+    expect(status.isConnected).toBe(true);
+    expect(status.textContent).toBe("You are not signed in.");
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
+  });
+
   // One host's cookie reaches every app on it, so the session it holds may be
   // another project's: the server refuses it, or an older one answers for it.
   it.each([
@@ -210,6 +244,7 @@ describe("<zitadel-session>", () => {
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
   });
 
   it("suppress-header visually hides the heading but keeps it accessible", async () => {
@@ -366,15 +401,11 @@ describe("<zitadel-session>", () => {
   });
 
   // On a shared host the cookie may hold another project's session (the
-  // Console's, on localhost), whether the identity read found it or the cookie
-  // changed since (the Console signed in, in another tab). Signing out of this
+  // Console's, on localhost) since the identity read (the Console signed in, in
+  // another tab). Signing out of this
   // app sends the revoke in its own project, which the server refuses: that
   // session stays, and sign-out completes.
-  it.each([
-    ["the identity read found it", () => (sessionStatus = 403)],
-    ["the cookie changed after the identity read", () => undefined],
-  ])("leaves another project's session alone on Sign out when %s", async (_label, arrange) => {
-    arrange();
+  it("leaves another project's session alone on Sign out when the cookie changed", async () => {
     revokeStatus = 403;
     const loc = stubLocation();
     const element = mount();
@@ -393,26 +424,6 @@ describe("<zitadel-session>", () => {
     expect(events).toHaveLength(1);
     expect(element.shadowRoot?.querySelector(".error")).toBeNull();
     expect(loc.current).toBe("https://app.test/login");
-  });
-
-  // The reverse: the page loaded while the cookie held another project's
-  // session, and the app was signed in since (in another tab). Sign out ends
-  // the app's session.
-  it("signs out of this app's session when the cookie held another project's at load", async () => {
-    sessionStatus = 403;
-    const element = mount();
-    await flush(element);
-
-    const events: CustomEvent[] = [];
-    element.addEventListener("zitadel-signout", (e) => events.push(e as CustomEvent));
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await new Promise((resolve) => setTimeout(resolve, 16));
-    await element.updateComplete;
-
-    expect(deleteLog).toHaveLength(1);
-    expect(new URL(deleteLog[0]?.url ?? "").searchParams.get("project_id")).toBe("test");
-    expect(events).toHaveLength(1);
   });
 
   // A session that ended elsewhere (signed out in another tab, or expired) is

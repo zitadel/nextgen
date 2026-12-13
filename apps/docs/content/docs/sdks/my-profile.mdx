@@ -127,6 +127,8 @@ The page emits these events. They bubble out of the page, so listen on the eleme
 
 The page shows no identity and no sections to a visitor who is not signed in. It shows "Loading your account…" until the session is checked, then "You are not signed in." If the session cannot be loaded, it shows "Could not load the session. Please try again." Sign the visitor in with the [login component](/docs/sdks/components#the-login), then reload the page. Sessions are described in [sessions and auth attempts](/docs/concepts/sessions-auth-attempts).
 
+The `<zitadel-session>` card shows such a visitor "You are not signed in." in place of its heading and sign-out button, also after they sign out on the card.
+
 ## Show one section
 
 Account sections are added to the page one at a time. Each section has its own `<zitadel-my-*>` tag, which draws that section alone.
@@ -304,7 +306,7 @@ zitadel-my-profile::part(tab-content):state(confirming) {
 | --- | --- | --- |
 | `heading` | all | Replaces the heading text. In `<zitadel-logout>` it replaces the block that names the user. |
 | `empty` | sections | Replaces the message of an empty section. |
-| `signed-out` | sections and the page | Replaces the signed-out message. |
+| `signed-out` | sections, the page and `<zitadel-session>` | Replaces the signed-out message. |
 | `actions` | all | Adds your own links or buttons. |
 
 ```html

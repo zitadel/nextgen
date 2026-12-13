@@ -54,9 +54,10 @@ import "../atoms/index.js";
  * @csspart heading - The heading.
  * @csspart identity - The line naming the signed-in user.
  * @csspart action - The sign-out button.
- * @csspart state - The error message.
+ * @csspart state - The signed-out or error message.
  * @slot heading - Replaces the text of the heading.
  * @slot actions - Extra controls after the sign-out button.
+ * @slot signed-out - Replaces the message shown when nobody is signed in.
  * @cssstate loading - The identity is being read, or the sign-out is in flight.
  * @cssstate error - Loading the session or signing out failed.
  * @cssstate signed-out - Nobody is signed in.
@@ -92,6 +93,18 @@ export class ZitadelSession extends ZitadelSurface {
         color: ${t.theme.mutedForeground};
         text-align: left;
         overflow-wrap: anywhere;
+      }
+      .state {
+        margin: 0;
+        font-family: ${t.font.family.sans};
+        font-size: ${t.text.sm.size};
+        line-height: ${t.text.sm.leading};
+        color: ${t.theme.mutedForeground};
+        text-align: left;
+      }
+      .live {
+        position: absolute;
+        margin: 0;
       }
       .error {
         margin: 0;
@@ -180,12 +193,23 @@ export class ZitadelSession extends ZitadelSurface {
     });
   }
 
-  /** Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. */
+  /**
+   * Signs out, then optionally navigates to `postSignOutUrl` and forgets the identity. A failed
+   * sign-out or a refused address keeps the card, which shows why.
+   *
+   * @returns Once the sign-out has settled and any navigation has started.
+   */
   private async doLogout(): Promise<void> {
-    if (!(await this.session.signOut())) return;
-    if (this.postSignOutUrl && typeof window !== "undefined") {
-      this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
+    if (!(await this.session.signOut())) {
+      return;
     }
+    if (this.postSignOutUrl && typeof window !== "undefined") {
+      const navigated = this.navigateTo(this.postSignOutUrl, (url) => window.location.assign(url));
+      if (!navigated) {
+        return;
+      }
+    }
+    this.session.clearIdentity();
   }
 
   /**
@@ -195,8 +219,9 @@ export class ZitadelSession extends ZitadelSurface {
    *
    * @param target - The app-supplied URL to navigate to.
    * @param assign - Performs the navigation once the scheme is allowed.
+   * @returns Whether the navigation went ahead.
    */
-  private navigateTo(target: string, assign: (url: string) => void): void {
+  private navigateTo(target: string, assign: (url: string) => void): boolean {
     let allowed = false;
     try {
       const { protocol } = new URL(target, document.baseURI);
@@ -206,9 +231,10 @@ export class ZitadelSession extends ZitadelSurface {
     }
     if (!allowed) {
       this.session.fail("signed-in.refused");
-      return;
+      return false;
     }
     assign(target);
+    return true;
   }
 
   private handleLogout(event: Event): void {
@@ -220,12 +246,22 @@ export class ZitadelSession extends ZitadelSurface {
     // Static template, so widget polarity is a plain binding — unlike
     // `<zitadel-login>`, whose `zl-page-shell` lives in unsafeHTML-parsed
     // markup and needs the imperative re-stamp loop.
+    const signedOut =
+      this.identitySettled && !this.session.userId && this.session.errorMessage === "";
     return html`
       <zl-page-shell ?data-widget=${this.variant !== "page"}>
         <zl-card ?data-suppress-header=${this.suppressHeader}>
-          <h1 slot="header" part="heading" class="title ${this.suppressHeader ? "sr-only" : ""}">
-            <slot name="heading">${this.heading || this.i18n.text("signed-in.heading")}</slot>
-          </h1>
+          ${
+            signedOut
+              ? nothing
+              : html`<h1
+                slot="header"
+                part="heading"
+                class="title ${this.suppressHeader ? "sr-only" : ""}"
+              >
+                <slot name="heading">${this.heading || this.i18n.text("signed-in.heading")}</slot>
+              </h1>`
+          }
           ${
             this.session.label
               ? html`<p slot=${this.suppressHeader ? nothing : "header"} part="identity" class="identity">
@@ -234,17 +270,25 @@ export class ZitadelSession extends ZitadelSurface {
               : nothing
           }
 
-          <zl-button
-            part="action"
-            hierarchy="primary"
-            size="medium"
-            block
-            ?loading=${this.session.loading}
-            data-testid="zitadel-session-logout"
-            label=${this.logoutLabel || this.i18n.text("signed-in.logout")}
-            @zl-submit=${this.handleLogout}
-          ></zl-button>
-          <slot name="actions"></slot>
+          ${
+            signedOut
+              ? nothing
+              : html`<zl-button
+                  part="action"
+                  hierarchy="primary"
+                  size="medium"
+                  block
+                  ?loading=${this.session.loading}
+                  data-testid="zitadel-session-logout"
+                  label=${this.logoutLabel || this.i18n.text("signed-in.logout")}
+                  @zl-submit=${this.handleLogout}
+                ></zl-button>
+                <slot name="actions"></slot>`
+          }
+
+          <slot name=${signedOut ? "signed-out" : "pending"}>
+            <p role="status" part=${signedOut ? "state" : nothing} class=${signedOut ? "state" : "live"}>${signedOut ? this.i18n.text("account.signed_out") : ""}</p>
+          </slot>
 
           ${
             this.session.errorMessage
