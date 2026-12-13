@@ -3,6 +3,7 @@
 package integration_test
 
 import (
+	"slices"
 	"sync"
 	"testing"
 
@@ -213,6 +214,51 @@ func TestTeamRoleGuards(t *testing.T) {
 		resp := set(t, admin, team.ID, memberID, api.TeamRoleNameViewer)
 		assert.Contains(t, string(helpers.MustMarshal(t, resp)), "team.user_not_active")
 		assert.Empty(t, rolesOn(t, team.ID, memberID))
+	})
+
+	t.Run("a team that holds no project keeps its last admin", func(t *testing.T) {
+		t.Parallel()
+		team, adminID, admin := newTeam(t)
+		memberID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, memberID)
+
+		resp := set(t, admin, team.ID, adminID, api.TeamRoleNameEditor)
+		assert.Contains(t, string(helpers.MustMarshal(t, resp)), "team.last_admin")
+		taken, err := admin.DeleteTeamRole(t.Context(), api.DeleteTeamRoleParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(adminID)})
+		require.NoError(t, err)
+		assert.Contains(t, string(helpers.MustMarshal(t, taken)), "team.last_admin")
+		left, err := admin.DeleteTeamMembership(t.Context(), api.DeleteTeamMembershipParams{ProjectID: api.ProjectID(f.platform.ID), TeamID: api.TeamID(team.ID), UserID: api.UserID(adminID)})
+		require.NoError(t, err)
+		assert.Contains(t, string(helpers.MustMarshal(t, left)), "team.last_admin")
+		assert.Equal(t, []string{domain.ProjectRoleAdmin}, rolesOn(t, team.ID, adminID))
+
+		removeTeamMember(t, admin, f.platform.ID, team.ID, memberID)
+		removeTeamMember(t, admin, f.platform.ID, team.ID, adminID)
+		assert.Empty(t, rolesOn(t, team.ID, adminID), "the last member may leave")
+	})
+
+	t.Run("two admins taking each other's admin leave one", func(t *testing.T) {
+		t.Parallel()
+		team, adminID, admin := newTeam(t)
+		otherID := platformMember(t, f.platform.ID)
+		addTeamMember(t, admin, f.platform.ID, team.ID, otherID)
+		_, ok := set(t, admin, team.ID, otherID, api.TeamRoleNameAdmin).(*api.TeamRole)
+		require.True(t, ok)
+		other := sessionClient(t, otherID)
+
+		answers := make([]api.SetTeamRoleRes, 2)
+		var wg sync.WaitGroup
+		wg.Go(func() { answers[0] = set(t, admin, team.ID, otherID, api.TeamRoleNameEditor) })
+		wg.Go(func() { answers[1] = set(t, other, team.ID, adminID, api.TeamRoleNameEditor) })
+		wg.Wait()
+
+		admins := 0
+		for _, userID := range []string{adminID, otherID} {
+			if slices.Contains(rolesOn(t, team.ID, userID), domain.ProjectRoleAdmin) {
+				admins++
+			}
+		}
+		assert.Equal(t, 1, admins, "%s / %s", helpers.MustMarshal(t, answers[0]), helpers.MustMarshal(t, answers[1]))
 	})
 
 	t.Run("concurrent changes leave one role", func(t *testing.T) {
