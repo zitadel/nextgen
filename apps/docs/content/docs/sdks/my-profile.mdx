@@ -62,6 +62,20 @@ export function AccountPage() {
 }
 ```
 
+In the Next.js App Router, `configureZitadel` and the component run in the browser. Start the page file with `"use client"` and import both from `@zitadel/sdk-next/components`:
+
+```tsx title="app/account/page.tsx"
+"use client";
+
+import { configureZitadel, ZitadelMyProfile } from "@zitadel/sdk-next/components";
+
+const project = configureZitadel({ projectId: "proj_123", proxyPath: "/__nextgen" });
+
+export default function AccountPage() {
+  return <ZitadelMyProfile project={project} variant="page" />;
+}
+```
+
 In Angular, the selector is `zitadel-auth-my-profile`:
 
 ```html
@@ -214,7 +228,10 @@ A successful deletion fires `zitadel-profile-update` with `section` set to `dele
 Each nested `<zitadel-my-*>` section becomes a tab of `<zitadel-my-profile>`, titled with its own section title, in the order you write them. Only the selected tab is shown, and the URL hash keeps it. The page passes its project, locales, language and theme to each nested section that does not set them itself, and embeds it. Other children are not shown, unless they name one of the page's [slots](#fill-a-slot).
 
 ```html
-<zitadel-my-profile project-id="296547382910273" variant="page"></zitadel-my-profile>
+<zitadel-my-profile project-id="296547382910273" variant="page">
+  <zitadel-my-details></zitadel-my-details>
+  <zitadel-my-sessions></zitadel-my-sessions>
+</zitadel-my-profile>
 ```
 
 The framework SDKs pass the same children through, so `<ZitadelMyProfile projectId="296547382910273" variant="page">` in React takes the sections as its children.
