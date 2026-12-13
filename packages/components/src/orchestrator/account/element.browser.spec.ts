@@ -156,6 +156,15 @@ describe("the focus of a confirmed action (chromium)", () => {
     await expect.poll(() => node('[data-session="sess_there"]')).toBeNull();
     await expect.poll(focused).toBe(node("section"));
   });
+
+  it("keeps the focus ring of the section clear of its text", async ({ worker }) => {
+    serveSessions(worker);
+    await press('[data-session="sess_there"] [data-ask]');
+    await press("[data-confirm]");
+    await expect.poll(focused).toBe(node("section"));
+
+    await expect.poll(() => computed(node("section"), "outline-offset")).toBe("8px");
+  });
 });
 
 describe("the styling hooks of a section (chromium)", () => {

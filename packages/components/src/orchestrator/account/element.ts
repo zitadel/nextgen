@@ -130,6 +130,10 @@ export abstract class ZitadelMyElement extends ZitadelMyBase {
         font-weight: ${t.font.weight.semibold};
         color: ${t.theme.foreground};
       }
+      .section:focus-visible {
+        ${focusVisibleStyles};
+        outline-offset: ${t.spacing["2"]};
+      }
       .retry:focus-visible {
         ${focusVisibleStyles};
       }
