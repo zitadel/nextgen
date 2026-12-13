@@ -119,6 +119,7 @@ Each account section also has its own tag, `<zitadel-my-*>`, which draws that se
 | `<zitadel-my-details>` | Details, the signed-in user's own attributes |
 | `<zitadel-my-sessions>` | Sessions, the places the signed-in user is signed in |
 | `<zitadel-my-password>` | Password, changed by giving the current one |
+| `<zitadel-my-accounts>` | Accounts, the identity provider accounts linked to the user |
 
 ### Details
 
@@ -153,6 +154,16 @@ A refused change shows the reason. A wrong current password, a new password that
 A successful change clears both fields and shows "Your password was changed." The password values are not sent in any event.
 
 A successful change fires `zitadel-profile-update` with `section` set to `password` and `action` set to `change`.
+
+### Accounts
+
+`<zitadel-my-accounts>` lists the identity provider accounts linked to the signed-in user. Each entry shows the ID of the identity provider connection and when the account was linked. The list names no provider by its display name.
+
+The visitor can unlink an account. Pressing Unlink asks for confirmation first. The confirmation says that the visitor can no longer sign in with the account, and that personal access tokens stop working.
+
+The section cannot link a new account. The server refuses to unlink the account that is the visitor's only way to sign in, and the section shows "This account is your only way to sign in, so it cannot be unlinked."
+
+A successful unlink reads the list again. It fires `zitadel-profile-update` with `section` set to `accounts` and `action` set to `unlink`.
 
 ## Check that it works
 
