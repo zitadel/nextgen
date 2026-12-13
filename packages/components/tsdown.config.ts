@@ -161,4 +161,7 @@ export default defineConfig([
   // entry point: the Go login SDK's generator reads this file from dist/, and
   // nothing imports it through the package.
   standalone("passkey-standalone", "src/passkey-standalone.ts"),
+  // `solveSignupPow` alone, for the same page's sign-up step. Also not an npm
+  // entry point: the Go login SDK's generator reads it from dist/.
+  standalone("signup-pow-standalone", "src/signup-pow-standalone.ts"),
 ]);

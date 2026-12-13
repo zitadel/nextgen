@@ -24,6 +24,7 @@
       "!**/*.vue",
       "!**/mockServiceWorker.js",
       "!packages/go/login/assets/passkey-standalone.mjs",
+      "!packages/go/login/assets/signup-pow-standalone.mjs",
       "!**/generated",
       "!**/dist",
       "!**/out-tsc",

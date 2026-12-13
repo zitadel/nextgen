@@ -24,3 +24,16 @@ var passkeyFormJS string
 //
 //go:embed assets/passkey-standalone.mjs
 var passkeyStandaloneJS string
+
+// signupPowFormJS is the login's own glue between the sign-up gate and its
+// form. Unlike the passkey glue it runs after its bundle, which leaves the
+// solver on the window.
+//
+//go:embed assets/signup-pow-form.js
+var signupPowFormJS string
+
+// signupPowStandaloneJS is a generated copy of the components package's
+// self-contained build of solveSignupPow, by the same script as tokensCSS.
+//
+//go:embed assets/signup-pow-standalone.mjs
+var signupPowStandaloneJS string

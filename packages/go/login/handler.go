@@ -29,16 +29,20 @@ func Mount(mux *http.ServeMux, prefix string, cfg Config) error {
 		return err
 	}
 	prefix = strings.TrimSuffix(prefix, "/")
-	js := passkeyFormJS + passkeyStandaloneJS
 	h := &handler{
-		cfg:    cfg,
-		flow:   flow,
-		texts:  Texts{Locale: cfg.Locale},
-		log:    cfg.logger(),
-		css:    tokensCSS + loginCSS,
-		js:     js,
-		jsETag: fmt.Sprintf(`"%x"`, sha256.Sum256([]byte(js))),
-		path:   prefix + "/",
+		cfg:   cfg,
+		flow:  flow,
+		texts: Texts{Locale: cfg.Locale},
+		log:   cfg.logger(),
+		css:   tokensCSS + loginCSS,
+		// Each step loads at most one of these, and only when it needs it.
+		// The passkey glue listens, so it comes before its atom; the sign-up
+		// glue calls a global its bundle leaves, so it comes after.
+		scripts: map[string]string{
+			"passkey.js":    passkeyFormJS + passkeyStandaloneJS,
+			"signup-pow.js": signupPowStandaloneJS + signupPowFormJS,
+		},
+		path: prefix + "/",
 		// The __Host- prefix needs Path=/ and makes the cookie unsettable by
 		// a sibling subdomain, the one way to plant a flow; over plain http
 		// the prefix is not allowed, and the login's own path will do.
@@ -50,7 +54,11 @@ func Mount(mux *http.ServeMux, prefix string, cfg Config) error {
 	}
 	mux.HandleFunc("GET "+prefix+"/{$}", h.get)
 	mux.HandleFunc("POST "+prefix+"/{$}", h.post)
-	mux.HandleFunc("GET "+prefix+"/passkey.js", h.passkeyJS)
+	h.etags = make(map[string]string, len(h.scripts))
+	for name, body := range h.scripts {
+		h.etags[name] = fmt.Sprintf(`"%x"`, sha256.Sum256([]byte(body)))
+		mux.HandleFunc("GET "+prefix+"/"+name, h.script(name))
+	}
 	return nil
 }
 
@@ -68,9 +76,10 @@ type handler struct {
 	texts Texts
 	log   *slog.Logger
 	css   string
-	// js is passkey.js, the one script a step loads: the glue, then the atom.
-	js     string
-	jsETag string
+	// scripts are the browser assets a step may load, by the name they are
+	// served under; etags are their hashes, taken once in Mount.
+	scripts map[string]string
+	etags   map[string]string
 	// path is the login's route, where its cookie and redirects point.
 	path string
 	// cookie is the browser's copy of a flow cookie, without a name or a
@@ -192,6 +201,14 @@ func (h *handler) post(w http.ResponseWriter, r *http.Request) {
 		res, err = flow.Submit(r.Context(), id, r.PostForm.Get("action"), fields, challenge)
 	}
 	if err != nil {
+		// A gate answer that was stale, spent or never given is not a dead
+		// end: reading the step again issues a fresh puzzle for the browser
+		// to answer, which is the retry the sign-up glue counts on.
+		if e, ok := errors.AsType[*APIError](err); ok && e.Code == proofInvalid {
+			q := url.Values{"flow": {id}, "error": {"error.signup_check_failed"}}
+			http.Redirect(w, r, "?"+q.Encode(), http.StatusSeeOther)
+			return
+		}
 		h.fail(w, r, err)
 		return
 	}
@@ -274,10 +291,12 @@ func (h *handler) render(w http.ResponseWriter, r *http.Request, res *api.FlowRe
 // passkeyJS serves the passkey step's script, which is part of the binary:
 // cached by the browser and revalidated against its ETag, so an update
 // reaches it with the page.
-func (h *handler) passkeyJS(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("ETag", h.jsETag)
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeContent(w, r, "passkey.js", time.Time{}, strings.NewReader(h.js))
+func (h *handler) script(name string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", h.etags[name])
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeContent(w, r, name, time.Time{}, strings.NewReader(h.scripts[name]))
+	}
 }
 
 // fail answers an error: a flow the API will not continue starts over,
@@ -383,6 +402,9 @@ func (h *handler) message(code string, client bool) string {
 	}
 	return h.texts.Text("error.sign_in_server.title") + " " + h.texts.Text("error.sign_in_server.body")
 }
+
+// proofInvalid is the API's code for a sign-up gate answer it will not take.
+const proofInvalid api.ErrorCode = "flow.proof_invalid"
 
 // setFlowCookie hands the browser its copy of the flow cookie, expiring
 // with the API's; an empty value clears it. Lax, not the API's Strict: a

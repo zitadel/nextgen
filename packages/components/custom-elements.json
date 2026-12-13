@@ -13025,6 +13025,12 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/signup-pow-standalone.ts",
+      "declarations": [],
+      "exports": []
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/styles/base.ts",
       "declarations": [
         {

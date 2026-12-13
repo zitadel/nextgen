@@ -63,3 +63,11 @@ writeFileSync(
   `// ${MARKER} Source: ${PASSKEY}; re-run: turbo run generate --filter=@zitadel/server\n${readFileSync(join(BUILT_ROOT, PASSKEY), "utf8")}`,
 );
 console.log(`${PASSKEY} → ${PASSKEY_OUT}`);
+
+const SIGNUP_POW = "packages/components/dist/signup-pow-standalone.mjs";
+const SIGNUP_POW_OUT = "packages/go/login/assets/signup-pow-standalone.mjs";
+writeFileSync(
+  join(ROOT, SIGNUP_POW_OUT),
+  `// ${MARKER} Source: ${SIGNUP_POW}; re-run: turbo run generate --filter=@zitadel/server\n${readFileSync(join(BUILT_ROOT, SIGNUP_POW), "utf8")}`,
+);
+console.log(`${SIGNUP_POW} → ${SIGNUP_POW_OUT}`);
