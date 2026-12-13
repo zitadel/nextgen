@@ -86167,6 +86167,52 @@ func (o OptTeamRef) Or(d TeamRef) TeamRef {
 	return d
 }
 
+// NewOptTeamRoleName returns new OptTeamRoleName with value set to v.
+func NewOptTeamRoleName(v TeamRoleName) OptTeamRoleName {
+	return OptTeamRoleName{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTeamRoleName is optional TeamRoleName.
+type OptTeamRoleName struct {
+	Value TeamRoleName
+	Set   bool
+}
+
+// IsSet returns true if OptTeamRoleName was set.
+func (o OptTeamRoleName) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTeamRoleName) Reset() {
+	var v TeamRoleName
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTeamRoleName) SetTo(v TeamRoleName) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTeamRoleName) Get() (v TeamRoleName, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTeamRoleName) Or(d TeamRoleName) TeamRoleName {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptTeamRoleNotFoundDetails returns new OptTeamRoleNotFoundDetails with value set to v.
 func NewOptTeamRoleNotFoundDetails(v TeamRoleNotFoundDetails) OptTeamRoleNotFoundDetails {
 	return OptTeamRoleNotFoundDetails{
@@ -128346,6 +128392,15 @@ type UserTeam struct {
 	Name string `json:"name"`
 	// The user's participation state on this team. Memberships the user was removed from are not returned.
 	MembershipStatus UserTeamMembershipStatus `json:"membership_status"`
+	// Whether the team is the user's personal team: the team their first sign-in made for them, which
+	// holds what they create and claim. Only a platform admin adds anyone else to it. It holds whatever
+	// the membership's status.
+	Personal bool `json:"personal"`
+	// The role the user holds on this team, absent when they hold none. It is reported whatever the
+	// membership's status, so a client deciding what the user may do on the team also checks
+	// `membership_status`. Only the team lists (`listUserTeams`, `listMyTeams`) carry it; the teams a user
+	// read embeds with `expand: ["teams"]` leave it out.
+	Role OptTeamRoleName `json:"role"`
 	// The time when the user joined this team.
 	CreatedAt time.Time `json:"created_at"`
 	// The time when this membership was last changed.
@@ -128365,6 +128420,16 @@ func (s *UserTeam) GetName() string {
 // GetMembershipStatus returns the value of MembershipStatus.
 func (s *UserTeam) GetMembershipStatus() UserTeamMembershipStatus {
 	return s.MembershipStatus
+}
+
+// GetPersonal returns the value of Personal.
+func (s *UserTeam) GetPersonal() bool {
+	return s.Personal
+}
+
+// GetRole returns the value of Role.
+func (s *UserTeam) GetRole() OptTeamRoleName {
+	return s.Role
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -128390,6 +128455,16 @@ func (s *UserTeam) SetName(val string) {
 // SetMembershipStatus sets the value of MembershipStatus.
 func (s *UserTeam) SetMembershipStatus(val UserTeamMembershipStatus) {
 	s.MembershipStatus = val
+}
+
+// SetPersonal sets the value of Personal.
+func (s *UserTeam) SetPersonal(val bool) {
+	s.Personal = val
+}
+
+// SetRole sets the value of Role.
+func (s *UserTeam) SetRole(val OptTeamRoleName) {
+	s.Role = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.

@@ -3918,6 +3918,9 @@ export function setupPlatformHandlers() {
                 id: team.id,
                 name: team.name,
                 membership_status: membership.status,
+                // The mock makes no personal teams: sign-in does, and the
+                // mock has none.
+                personal: false,
                 created_at: membership.createdAt,
                 updated_at: membership.updatedAt,
               };

@@ -661,13 +661,18 @@ func domainUserToApiUser(user *domain.User) (*api.User, error) {
 }
 
 func apiUserTeam(team domain.UserTeam) api.UserTeam {
-	return api.UserTeam{
+	res := api.UserTeam{
 		ID:               team.TeamID,
 		Name:             team.TeamName,
 		MembershipStatus: api.UserTeamMembershipStatus(team.Status),
+		Personal:         team.Personal,
 		CreatedAt:        team.CreatedAt,
 		UpdatedAt:        team.UpdatedAt,
 	}
+	if team.Role != "" {
+		res.Role = api.NewOptTeamRoleName(api.TeamRoleName(team.Role))
+	}
+	return res
 }
 
 // ------------------ Errors ---------------

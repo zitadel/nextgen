@@ -133,7 +133,8 @@ JOIN (SELECT project_id AS ` + v2user.SearchProjectIDColumn + `, user_id AS ` + 
 	// rejects analytic functions, and stmttest asserts all three dialects
 	// behave alike, so the portable shape wins over the tighter one.
 	userTeamsByIDsQuery = `
-SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at
+SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at,
+  COALESCE(t.personal_owner_user_id = m.user_id, false)
 FROM zitadel_nextgen.team_memberships m
 JOIN zitadel_nextgen.teams t
   ON t.project_id = m.project_id AND t.id = m.team_id
@@ -806,7 +807,7 @@ func (us userStatements) hydrateUserTeams(ctx context.Context, groups []v2user.P
 				team   domain.UserTeam
 				status string
 			)
-			if err := row.Scan(&userID, &team.TeamID, &team.TeamName, &status, &team.CreatedAt, &team.UpdatedAt); err != nil {
+			if err := row.Scan(&userID, &team.TeamID, &team.TeamName, &status, &team.CreatedAt, &team.UpdatedAt, &team.Personal); err != nil {
 				return struct{}{}, err
 			}
 			team.ProjectID = group.ProjectID

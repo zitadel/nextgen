@@ -51,7 +51,8 @@ AND key IN (SELECT value FROM json_each(?))`
 	// (ADR 059), ordered so each user's rows arrive together and by team name.
 	// The cap is applied in Go — see the note on the postgres query for why a
 	// per-user window function is not used.
-	userTeamsByIDsQuery = `SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at
+	userTeamsByIDsQuery = `SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at,
+  COALESCE(t.personal_owner_user_id = m.user_id, 0)
 FROM team_memberships m
 JOIN teams t ON t.project_id = m.project_id AND t.id = m.team_id
 WHERE m.project_id = ?
@@ -557,7 +558,7 @@ func (us userStatements) hydrateUserGroupTeams(ctx context.Context, group v2user
 		)
 		// Timestamps come back as unix nanos here, the same way scanUserTeam
 		// reads them for the paginated membership list.
-		if err := rows.Scan(&userID, &team.TeamID, &team.TeamName, &status, &createdNano, &updNano); err != nil {
+		if err := rows.Scan(&userID, &team.TeamID, &team.TeamName, &status, &createdNano, &updNano, &team.Personal); err != nil {
 			return err
 		}
 		team.ProjectID = group.ProjectID
