@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -144,9 +145,7 @@ func TestUpdateRecordsThePlannedProject(t *testing.T) {
 		}
 		// A copy: the map As gives is the state's own.
 		values := map[string]tftypes.Value{}
-		for name, value := range stateValues {
-			values[name] = value
-		}
+		maps.Copy(values, stateValues)
 		values["project_id"] = tftypes.NewValue(tftypes.String, "proj_planned")
 		plan := tfsdk.Plan{Schema: state.Schema, Raw: tftypes.NewValue(objectType, values)}
 		resp := &resource.UpdateResponse{State: state}
