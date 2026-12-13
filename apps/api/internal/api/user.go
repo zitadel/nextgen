@@ -35,6 +35,11 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 		if err := h.requireTeamCover(ctx, userAccess, string(params.ProjectID), *teamID); err != nil {
 			return nil, err
 		}
+		// A new user is never a personal team's owner, so this keeps
+		// everyone but a platform admin from creating one into it.
+		if err := h.refuseJoiningPersonalTeam(ctx, userAccess, string(params.ProjectID), *teamID, ""); err != nil {
+			return nil, err
+		}
 	}
 	if ownerTeamID != nil {
 		if err := h.requireLifecycleOwner(ctx, string(params.ProjectID)); err != nil {

@@ -1103,6 +1103,12 @@ type ClaimStatements interface {
 	// membership of it is not active (a row with a non-active status).
 	// Provisioning must create a team for the first and leave the second alone.
 	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	// AdoptPersonalTeam records userID as the owner of the team named
+	// teamName, the name reserved for their personal team, when it has no
+	// owner yet and they hold a membership of it in any status: a personal
+	// team made before teams recorded their owner. It returns
+	// NoRowFoundError when there is no such team.
+	AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error
 }
 
 // ResourceScopeStatements persists resource_scope_index rows (path.id → project/team).
