@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { candidates, resources } from "./cleanup.mjs";
+import { previewMigrator } from "./database.mjs";
 import { lifetime, plan, preview, previewKey, releaseTag } from "./lifecycle.mjs";
 import { forward, route } from "./routes.mjs";
 
@@ -56,6 +57,24 @@ test("QA and explicit production tags are stable and outside the PR namespace", 
     assert.throws(() => preview(invalid));
   assert.throws(() => plan({ ...config, subdomain: "evil.invalid" }));
   assert.throws(() => plan({ ...config, target: "production", version: "main" }));
+});
+
+test("preview migration requires a direct base URL and never echoes malformed credentials", () => {
+  const url = "postgresql://role:private@preview.psdb.cloud:5432/postgres";
+  const parsed = previewMigrator(`${url}?sslmode=disable`);
+  assert.equal(parsed.searchParams.get("sslmode"), "verify-full");
+  for (const invalid of [
+    "malformed:private@",
+    "private value",
+    url.replace("5432", "6432"),
+    url.replace("psdb.cloud", "psdb.cloud.example"),
+    url.replace("/postgres", "/preview_db"),
+  ]) {
+    assert.throws(
+      () => previewMigrator(invalid),
+      (error) => !error.input && !error.message.includes("private"),
+    );
+  }
 });
 
 test("cleanup rechecks expiry and selects only the exact PR and its objects", () => {

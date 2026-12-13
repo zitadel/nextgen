@@ -1,8 +1,11 @@
 import { launcher, need, preview, pscale, run } from "./lifecycle.mjs";
 
 function connection(value, port) {
-  const url = new URL(value);
+  // URL's constructor includes the input in its error. A freshly minted
+  // role password is not one of the secrets known to GitHub's log filter.
+  const url = URL.parse(value);
   if (
+    !url ||
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     !url.hostname.endsWith(".psdb.cloud") ||
     url.port !== String(port) ||
@@ -14,8 +17,8 @@ function connection(value, port) {
   return url;
 }
 
-export function previewMigrator() {
-  const url = connection(need("CLOUD_PREVIEW_MIGRATOR_DATABASE_URL"), 5432);
+export function previewMigrator(value = need("CLOUD_PREVIEW_MIGRATOR_DATABASE_URL")) {
+  const url = connection(value, 5432);
   if (url.pathname !== "/postgres") throw new Error("Expected the preview cluster base database");
   return url;
 }

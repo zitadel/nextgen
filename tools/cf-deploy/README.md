@@ -40,15 +40,17 @@ or zero-downtime guarantee.
    full Worker deployments. On a shared account target only
    `nextgen-cf-pr-*.<CF_SUBDOMAIN>.workers.dev` and verify enforcement
    on a test host before connecting the database. Restrict people to the
-   team and give the CI
-   service token a Service Auth policy. An account-wide change affects
+   team and give the CI service token a Service Auth policy.
+   An account-wide change affects
    every Worker there. Avoid applying it to an unrelated shared account.
-3. Create the GitHub environment. Set the variables and secrets below
+3. Create the GitHub preview environment. Allow only
+   [`refs/pull/*/merge` and `main`](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#deployment-branches-and-tags)
+   for PR events and scheduled cleanup. Set the variables and secrets below
    **on that environment**. Keep QA and production credentials separate.
-   Use a Cloudflare token scoped to the intended account with Worker,
-   Durable Object, Container and registry deployment and cleanup rights.
-   Use a PlanetScale token limited to listing, creating and deleting roles
-   for the preview database. Record its expiry and rotate it before then.
+   Scope the Cloudflare deploy token to the preview account with Account
+   Settings Read, Workers Scripts Write and Workers Containers Write.
+   Record the expiry of the deploy, Access and PlanetScale tokens. Rotate
+   them before expiry so cleanup can still run.
 4. For initial setup, set the repository variable `CF_PREVIEWS_ENABLED`
    to `validate` for a build and read-only checks on trusted PRs. A test
    Worker on the PR hostname serving `/console/` allows the job to check
@@ -82,7 +84,12 @@ No admin document is shipped to the running Worker.
   for the direct `postgres` base database on PlanetScale `zitadel/preview/main`.
   Use the same cluster as the [nightly sweep](../../.github/workflows/preview-cleanup.yml).
 - `PLANETSCALE_SERVICE_TOKEN_ID` and `PLANETSCALE_SERVICE_TOKEN` are used
-  by the pinned PlanetScale CLI. The workflow grants a temporary application
+  by the pinned PlanetScale CLI. Scope the token to the **preview** cluster
+  only. Its `main` is a production branch in PlanetScale terminology.
+  Use `read_branch` for listing roles and
+  [`connect_production_branch` and `delete_production_branch_password`](https://planetscale.com/blog/one-postgres-cluster-many-apps)
+  for creating and deleting roles. Those permissions cover the whole
+  preview cluster. The workflow grants a temporary application
   role DML in one preview database. Its lifetime is 73 hours, allowing one
   extra hour for cleanup. A new push gets a new role.
 - `CF_PREVIEW_KEY_SEED` is a random 32-byte value encoded as base64. Generate
