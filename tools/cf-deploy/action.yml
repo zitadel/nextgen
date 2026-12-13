@@ -1,0 +1,21 @@
+name: Install Cloudflare release tools
+description: Install the locked Cloudflare CLI and, for preview lifecycle jobs, the PlanetScale CLI
+inputs:
+  preview:
+    description: Install preview role management
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        run_install: false
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        package-manager-cache: false
+    - shell: bash
+      run: pnpm install --frozen-lockfile --filter @zitadel/cf-deploy --os=current --cpu=current
+    - shell: bash
+      if: inputs.preview == 'true'
+      run: bash tools/cf-deploy/install-pscale.sh

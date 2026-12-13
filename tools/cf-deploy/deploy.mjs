@@ -1,0 +1,94 @@
+import { randomBytes } from "node:crypto";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { prepare } from "./database.mjs";
+import { cloudflare, dir, need, previewKey } from "./lifecycle.mjs";
+
+const release = JSON.parse(readFileSync(join(dir, "release.json"), "utf8"));
+if (release.target !== need("TARGET")) throw new Error("Unexpected build target");
+const base = release.launcher.NEXTGEN_SERVER_PUBLIC_BASE;
+const preview = release.target === "preview";
+const keys = {
+  MASTER_KEY_PEM_B64: preview
+    ? previewKey(need("CF_PREVIEW_KEY_SEED"), release.launcher.VERCEL_GIT_COMMIT_REF)
+    : need("CF_MASTER_KEY_PEM_B64"),
+  CRON_SECRET: randomBytes(42).toString("base64url"),
+};
+need("CLOUDFLARE_ACCOUNT_ID");
+need("CLOUDFLARE_API_TOKEN");
+const headers = {
+  "CF-Access-Client-Id": need("CF_ACCESS_CLIENT_ID"),
+  "CF-Access-Client-Secret": need("CF_ACCESS_CLIENT_SECRET"),
+};
+const temporary = mkdtempSync(join(tmpdir(), "nextgen-cf-"));
+try {
+  const url = prepare(release, keys, temporary);
+  const secrets = join(temporary, "secrets.json");
+  writeFileSync(secrets, JSON.stringify({ ...keys, CLOUD_DATABASE_URL: url }), { mode: 0o600 });
+  cloudflare(
+    [
+      "deploy",
+      "--prebuilt",
+      "--secrets-file",
+      secrets,
+      "--durable-objects-code-update-mode",
+      "immediate",
+    ],
+    { cwd: dir },
+  );
+} finally {
+  rmSync(temporary, { recursive: true, force: true });
+}
+
+// Never pass Access headers to a redirected host. A stale release returning
+// 200 is not a successful rollout.
+for (const path of ["/readyz", "/console/runtime.json", "/console/"]) {
+  const deadline = Date.now() + 120_000;
+  let ready = false;
+  do {
+    try {
+      const res = await fetch(base + path, {
+        redirect: "manual",
+        headers,
+        signal: AbortSignal.timeout(45_000),
+      });
+      const matches = res.status === 200 && res.headers.get("x-nextgen-release") === release.slot;
+      if (matches && path.endsWith(".json")) ready = !!(await res.json());
+      else if (matches && path === "/console/")
+        ready = (await res.text()).includes("/console/assets/");
+      else {
+        await res.body?.cancel();
+        ready = matches;
+      }
+    } catch {
+      /* DNS, propagation or cold start */
+    }
+    if (!ready) await sleep(3000);
+  } while (!ready && Date.now() < deadline);
+  if (!ready) throw new Error(`Readiness failed for ${path}`);
+}
+const anonymous = await fetch(`${base}/console/`, {
+  redirect: "manual",
+  signal: AbortSignal.timeout(15000),
+});
+await anonymous.body?.cancel();
+if (
+  ![302, 303, 401, 403].includes(anonymous.status) ||
+  anonymous.headers.has("x-nextgen-release")
+) {
+  throw new Error(
+    "Expected Cloudflare Access to block anonymous requests. Check the account policy.",
+  );
+}
+const summary =
+  "[Open console](" +
+  base +
+  "/console/) · [API readiness](" +
+  base +
+  "/readyz) · " +
+  release.launcher.VERCEL_GIT_COMMIT_SHA +
+  (preview ? ` · expires ${new Date(release.expires).toISOString()}` : "");
+appendFileSync(need("GITHUB_STEP_SUMMARY"), `${summary}\n`);
+appendFileSync(need("GITHUB_OUTPUT"), `url=${base}/console/\n`);

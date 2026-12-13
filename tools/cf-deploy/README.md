@@ -1,0 +1,139 @@
+# Cloudflare console and Go API
+
+[cloudflare.yml](../../.github/workflows/cloudflare.yml) deploys the standard
+console, built-in schemas and the Go cloud launcher. Each environment gets
+one Worker with static assets and one on-demand EU Container. A new deployment
+starts a fresh Durable Object so the previous image can drain. The public
+base is `https://<worker>.<CF_SUBDOMAIN>.workers.dev`. Find the console link
+and commit in the GitHub deployment and the run summary.
+
+| GitHub environment | Repository variable to set to `true` | Trigger | Worker |
+| --- | --- | --- | --- |
+| `cloudflare-preview` | `CF_PREVIEWS_ENABLED` | Open, reopen or push to a trusted PR | `nextgen-cf-pr-<number>` |
+| `cloudflare-qa` | `CF_QA_ENABLED` | Push to `main` | `nextgen-cf-qa` |
+| `cloudflare-production` | `CF_PRODUCTION_ENABLED` | Manually run the workflow on `main` with an exact release version or tag | `nextgen-cf-production` |
+
+All switches default off. These control the Cloudflare trial only. Vercel
+still deploys `main` to **`preview.zitadel.com`**, its current production
+domain. No custom domains, cloud console add-on, business functions, docs,
+marketing pages, cron delivery or external telemetry are configured here.
+The production target is a protected release of this subset. Keep it off
+until the team is ready for that scope. There is no automatic traffic switch
+or zero-downtime guarantee.
+
+## Enable previews first
+
+1. Run the controller and cleanup scripts from the default branch. To
+   test the introducing PR before merge, set the preview environment
+   variable `CF_PREVIEW_BOOTSTRAP_SHA` to a reviewed full commit SHA.
+   It applies only when the default branch lacks the controller. Remove it
+   after merge. The scheduled sweep runs only from the default branch. The PR supplies the console and Go binary. A same-repo
+   PR by a member, owner or collaborator runs trusted code, including
+   migrations. Never run unreviewed outside contributions by copying them
+   to a trusted branch. Forks, bots, release automation and merge queue
+   test branches do not deploy.
+2. Use a dedicated preview Cloudflare account on Workers Paid with a
+   registered `workers.dev` subdomain and Containers enabled. Before enabling
+   the job, configure [Cloudflare Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
+   for the preview hostnames, including ordinary deployments. These are
+   full Worker deployments. On a shared account target only
+   `nextgen-cf-pr-*.<CF_SUBDOMAIN>.workers.dev` and verify enforcement
+   on a test host before connecting the database. Restrict people to the team and give the CI
+   service token a Service Auth policy. An account-wide change affects
+   every Worker there. Avoid applying it to an unrelated shared account.
+3. Create the GitHub environment. Set the variables and secrets below
+   **on that environment**. Keep QA and production credentials separate.
+   Use a Cloudflare token scoped to the intended account with Worker,
+   Durable Object, Container and registry deployment and cleanup rights.
+   Use a PlanetScale token limited to listing, creating and deleting roles
+   for the preview database. Record its expiry and rotate it before then.
+4. Enable `CF_PREVIEWS_ENABLED` at repository level. Open a trusted PR.
+   Check the run summary, sign in, push again and confirm the same URL and
+   data. Close the PR and check the cleanup job. Test a second PR to
+   verify isolation. The action requires Linux amd64, Docker, the PostgreSQL
+   client, GitHub CLI and the checked-in pnpm lockfile.
+
+### Settings shared by each environment
+
+| Key | Type | Value |
+| --- | --- | --- |
+| `CF_SUBDOMAIN` | Variable | Only the account's subdomain label, without `.workers.dev` |
+| `CLOUDFLARE_ACCOUNT_ID` | Variable | Target account |
+| `CLOUDFLARE_API_TOKEN` | Secret | Deployment token |
+| `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | Secrets | Access service token for the smoke tests |
+| `CF_BOOTSTRAP_ADMIN_USER_JSON_B64` | Secret | Base64 bootstrap document for `user_platformadmin` |
+
+Use [admin-document.mjs](../../apps/cloud/admin-document.mjs) with its
+default user ID in a private directory outside the checkout. Store the
+login item in the team's password manager. Encode only `admin-user.json`
+for the seed step. Each environment needs its own admin. Numbered PRs share
+the preview test login, so use synthetic data and a preview-only password.
+No admin document is shipped to the running Worker.
+
+### Preview-only secrets
+
+- `CLOUD_PREVIEW_MIGRATOR_DATABASE_URL` is the existing repository secret
+  for the direct `postgres` base database on PlanetScale `zitadel/preview/main`.
+  Use the same cluster as the [nightly sweep](../../.github/workflows/preview-cleanup.yml).
+- `PLANETSCALE_SERVICE_TOKEN_ID` and `PLANETSCALE_SERVICE_TOKEN` are used
+  by the pinned PlanetScale CLI. The workflow grants a temporary application
+  role DML in one preview database. Its lifetime is 73 hours, allowing one
+  extra hour for cleanup. A new push gets a new role.
+- `CF_PREVIEW_KEY_SEED` is a random 32-byte value encoded as base64. Generate
+  once, for example with `openssl rand -base64 32` piped directly to the
+  secret store. Keep it stable. The launcher gets an AES key derived for
+  its own PR. Changing the seed makes existing preview data unreadable.
+
+### Stable environment secrets
+
+Set `CF_MIGRATOR_DATABASE_URL` (direct, 5432), `CF_DATABASE_URL`
+(PgBouncer, 6432) and `CF_MASTER_KEY_PEM_B64` independently for QA and
+production. Use distinct pre-provisioned databases and roles. Both URLs
+in each pair must point to the same PlanetScale host and database. The
+launcher uses its fixed-database mode for both environments. Follow the
+[cloud runbook](../../docs/runbooks/cloud.md#one-time-setup) for master key
+material, seed privileges and rotation planning. Use a new key per target
+and preserve it across releases. Verify compatibility before deploying a
+tag that predates the current key format.
+
+Restrict QA and production GitHub environments to `main`. Require a production
+reviewer. In **Actions → Cloudflare console and API → Run workflow** choose
+`main` and supply the release (for example `0.10.0` or `v0.10.0`). The workflow
+resolves an existing tag to its commit, checks ancestry and the server
+package version, then checks the tag again before migrating. Pushing a tag,
+publishing a release or merging a PR cannot start this production job.
+
+## Lifecycle and recovery
+
+- PR push renews the 72-hour lease. Expiry starts when the release is staged.
+  The Worker returns 410 after expiry. The hourly sweep at minute 37 UTC
+  deletes expired resources even if the PR is still open. Closing a PR
+  triggers earlier cleanup. Reopening or pushing after deletion starts empty.
+- The reserved prefixes are `nextgen-cf-pr-<number>`, `ng_cf_pr_<number>_`
+  for roles and `cf:pr:<number>` for the launcher's logical database ref.
+  Keep these exclusive to the workflow. It never deletes the PlanetScale
+  branch or cluster. The separate CF-1 and CF-2 trials remain manual.
+- Deployment and cleanup share a per-PR lock. An expired cleanup rechecks
+  the current deployment time, and a close cleanup verifies the PR is still
+  closed. Registry tags remain until last for retry. Inspect failed jobs,
+  rerun a failed close job or wait for the next scheduled sweep. Turning
+  off the preview switch also stops scheduled cleanup. Retire previews first.
+- A failed smoke test can leave the new Worker active. Check the active
+  release ID and the Worker and Container logs. Redeploy a known good
+  compatible release for production or revert the source for QA. Database
+  changes survive a rollback. Use backward-compatible migrations and seeds.
+  Monitor registry storage, including previous stable release images.
+- This deployment deliberately keeps the API and console together. The
+  [hosted cloud](../../docs/design/cloud/architecture.md) has additional services.
+
+## Local checks
+
+Run `pnpm exec turbo run test --filter=@zitadel/cf-deploy` and
+`actionlint .github/workflows/cloudflare.yml .github/workflows/preview-cleanup.yml`.
+With Docker and dependencies installed, the following performs a local
+build and Cloudflare dry run. It uses no deployment secrets.
+
+```sh
+SOURCE="$PWD" TARGET=preview PR=123 CF_SUBDOMAIN=example \
+  GITHUB_RUN_ID=1001 GITHUB_RUN_ATTEMPT=1 bash tools/cf-deploy/build.sh
+```

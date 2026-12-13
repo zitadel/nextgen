@@ -97,8 +97,11 @@ jobs:
           set -euo pipefail
           : > "$RUNNER_TEMP/open-branches"
           for page in $(seq 1 50); do
-            count=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100&page=$page" --jq '.[].head.ref' \
-              | tee -a "$RUNNER_TEMP/open-branches" | wc -l)
+            # Keep both names until the dedicated Cloudflare cleanup runs.
+            # Count PRs, not the two output lines for each pull request.
+            gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100&page=$page" > "$RUNNER_TEMP/pr-page"
+            jq -r '.[] | .head.ref, ("cf:pr:" + (.number|tostring))' "$RUNNER_TEMP/pr-page" >> "$RUNNER_TEMP/open-branches"
+            count=$(jq length "$RUNNER_TEMP/pr-page")
             if [ "$count" -lt 100 ]; then break; fi
           done
           echo "$(sort -u "$RUNNER_TEMP/open-branches" | wc -l) open pull request branches"
