@@ -2035,6 +2035,32 @@ func TestListUserIdentityLinks(t *testing.T) {
 		assert.NotContains(t, helpers.MustMarshal(t, resp), "google-subject")
 	})
 
+	t.Run("names each connection and reports the email only when the provider sent one", func(t *testing.T) {
+		t.Parallel()
+
+		fixture, user := dependencies(t)
+		google := fixture.create(t, helpers.OIDCConnection("google"))
+		github := fixture.create(t, helpers.OIDCConnection("github"))
+		require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), &domain.IDPIdentityLink{
+			ProjectID:    fixture.project.ID,
+			ConnectionID: google.ID,
+			Subject:      "google-subject",
+			Email:        "alice@example.com",
+			UserID:       user.ID,
+		}))
+		link(t, fixture.project.ID, github.ID, "github-subject", user.ID)
+
+		resp, err := fixture.client.ListUserIdentityLinks(t.Context(), api.ListUserIdentityLinksParams{UserID: api.UserID(user.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.ListUserIdentityLinksResponse{}, resp, helpers.MustMarshal(t, resp))
+		links := resp.(*api.ListUserIdentityLinksResponse).IdentityLinks
+		require.Len(t, links, 2)
+		assert.Equal(t, "Google", links[0].ConnectionName)
+		assert.Equal(t, api.OptString{Value: "alice@example.com", Set: true}, links[0].Email)
+		assert.Equal(t, "Google", links[1].ConnectionName)
+		assert.False(t, links[1].Email.Set, "a provider that sent no email leaves the field absent")
+	})
+
 	t.Run("pages", func(t *testing.T) {
 		t.Parallel()
 
