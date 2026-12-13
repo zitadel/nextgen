@@ -29,6 +29,14 @@ const (
 		` WHERE t.project_id = $1 AND t.personal_owner_user_id = $2` +
 		` AND t.status = 'active' AND m.status = 'active'`
 
+	// adoptPersonalTeamStmt records the owner of a personal team made before
+	// teams recorded it, found by its reserved name and the owner's
+	// membership. Customers cannot take that name (refuseReservedTeamName).
+	adoptPersonalTeamStmt = `UPDATE zitadel_nextgen.teams t SET personal_owner_user_id = $2, updated_at = now()` +
+		` WHERE t.project_id = $1 AND t.name = $3 AND t.personal_owner_user_id IS NULL` +
+		` AND EXISTS (SELECT 1 FROM zitadel_nextgen.team_memberships m` +
+		` WHERE m.project_id = t.project_id AND m.team_id = t.id AND m.user_id = $2)`
+
 	// personalTeamMembershipStmt is the other half of personalTeamForUserStmt:
 	// the user's membership of the team sign-in made for them, whatever its
 	// status. personalTeamForUserStmt answers "may this user claim", so it
@@ -114,6 +122,18 @@ func (s claimStatements) GetPersonalTeamMembership(ctx context.Context, projectI
 		return nil, wrapError(err)
 	}
 	return membership, nil
+}
+
+// AdoptPersonalTeam implements [service.ClaimStatements].
+func (s claimStatements) AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error {
+	tag, err := s.client.Exec(ctx, adoptPersonalTeamStmt, projectID, userID, teamName)
+	if err != nil {
+		return wrapError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
 }
 
 func scanClaimChallenge(row pgx.CollectableRow) (*domain.ClaimChallenge, error) {

@@ -602,9 +602,10 @@ func TestClaimService_Complete(t *testing.T) {
 			wantErr: domain.ErrClaimNoPersonalTeam(),
 		},
 		{
-			// ADR 099 §2: the earliest team may be one the user was only added
-			// to; the project would then be its admins', not theirs.
-			name: "a member who is not the admin of their first team is refused",
+			// ADR 099 §2: a platform admin may have taken admin on their
+			// personal team from its owner; the project would then be its
+			// admins', not theirs.
+			name: "an owner who no longer admins their personal team is refused",
 			setupStmt: func(t *testing.T, s *servicemocks.MockAllStatements) {
 				s.EXPECT().GetChallengeByID(gomock.Any(), "proj_1", claimTokenID).Return(pendingClaimChallenge(future), nil)
 				unclaimedProjectStmts(s)

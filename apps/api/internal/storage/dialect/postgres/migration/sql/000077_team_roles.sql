@@ -136,7 +136,11 @@ ON CONFLICT DO NOTHING;
 -- so itself: roles on it may change, whose it is may not. One per user and
 -- project. Existing personal teams are found by their owner row (editor on
 -- the project, scoped to the team, with no grantor), the earliest per user,
--- before the step below replaces those rows.
+-- before the step below replaces those rows. A revoked owner row counts too:
+-- the team stays theirs, and sign-in reports it as not active rather than
+-- making a second one. Personal teams made before owner rows existed are
+-- adopted by their reserved name on the owner's next sign-in. The column has
+-- no foreign key: a deleted owner leaves a team only a platform admin adds to.
 ALTER TABLE zitadel_nextgen.teams
     ADD COLUMN personal_owner_user_id TEXT COLLATE "C" CHECK (personal_owner_user_id <> '');
 CREATE UNIQUE INDEX uq_teams_personal_owner
@@ -146,12 +150,16 @@ CREATE UNIQUE INDEX uq_teams_personal_owner
 UPDATE zitadel_nextgen.teams t
 SET personal_owner_user_id = o.principal_id
 FROM (
-    SELECT DISTINCT ON (a.project_id, a.principal_id) a.project_id, a.principal_id, a.scope_team_id
-    FROM zitadel_nextgen.authz_assignments a
-    WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
-      AND a.object_type = 'project' AND a.relation = 'editor' AND a.scope_kind = 'team'
-      AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL
-    ORDER BY a.project_id, a.principal_id, a.created_at, a.scope_team_id
+    SELECT DISTINCT ON (f.project_id, f.scope_team_id) f.project_id, f.principal_id, f.scope_team_id
+    FROM (
+        SELECT DISTINCT ON (a.project_id, a.principal_id) a.project_id, a.principal_id, a.scope_team_id
+        FROM zitadel_nextgen.authz_assignments a
+        WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
+          AND a.object_type = 'project' AND a.relation = 'editor' AND a.scope_kind = 'team'
+          AND a.delegation_id IS NULL AND a.grantor_type IS NULL
+        ORDER BY a.project_id, a.principal_id, a.created_at, a.scope_team_id
+    ) f
+    ORDER BY f.project_id, f.scope_team_id, f.principal_id
 ) o
 WHERE t.project_id = o.project_id AND t.id = o.scope_team_id AND t.personal_owner_user_id IS NULL;
 
@@ -179,8 +187,8 @@ WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
 
 -- A platform team left with no admin by the steps above, such as the header
 -- team a bootstrap user file made before it gave its user team.admin, keeps
--- what membership gave: its active members become its admins. Without it, a
--- local admin whose team holds no project could not create or claim one.
+-- what membership gave: its active members become its admins, so nobody
+-- loses the changes they could make to it.
 INSERT INTO zitadel_nextgen.authz_assignments (
     id, project_id, catalog_id, principal_type, principal_id,
     object_type, relation, scope_kind, scope_team_id, created_at, updated_at

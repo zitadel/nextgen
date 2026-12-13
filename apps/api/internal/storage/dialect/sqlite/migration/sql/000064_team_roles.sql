@@ -158,7 +158,11 @@ WHERE m.status = 'active'
 -- so itself: roles on it may change, whose it is may not. One per user and
 -- project. Existing personal teams are found by their owner row (editor on
 -- the project, scoped to the team, with no grantor), the earliest per user,
--- before the step below replaces those rows.
+-- before the step below replaces those rows. A revoked owner row counts too:
+-- the team stays theirs, and sign-in reports it as not active rather than
+-- making a second one. Personal teams made before owner rows existed are
+-- adopted by their reserved name on the owner's next sign-in. The column has
+-- no foreign key: a deleted owner leaves a team only a platform admin adds to.
 -- +goose StatementBegin
 ALTER TABLE teams ADD COLUMN personal_owner_user_id TEXT CHECK (personal_owner_user_id <> '');
 -- +goose StatementEnd
@@ -176,7 +180,7 @@ WITH o AS (
     FROM authz_assignments a
     WHERE a.catalog_id = 'cat_sys_1' AND a.principal_type = 'user'
       AND a.object_type = 'project' AND a.relation = 'editor' AND a.scope_kind = 'team'
-      AND a.revoked_at IS NULL AND a.delegation_id IS NULL AND a.grantor_type IS NULL
+      AND a.delegation_id IS NULL AND a.grantor_type IS NULL
 )
 UPDATE teams
 SET personal_owner_user_id = (
@@ -217,8 +221,8 @@ WHERE catalog_id = 'cat_sys_1' AND principal_type = 'user'
 
 -- A platform team left with no admin by the steps above, such as the header
 -- team a bootstrap user file made before it gave its user team.admin, keeps
--- what membership gave: its active members become its admins. Without it, a
--- local admin whose team holds no project could not create or claim one.
+-- what membership gave: its active members become its admins, so nobody
+-- loses the changes they could make to it.
 -- +goose StatementBegin
 INSERT OR IGNORE INTO authz_assignments (
     id, project_id, catalog_id, principal_type, principal_id,
