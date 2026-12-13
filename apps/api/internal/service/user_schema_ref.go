@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -76,6 +77,37 @@ func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases dom
 		return nil, domain.ErrJSONSchemaNotFound()
 	}
 	return result.Items[0], nil
+}
+
+// pinnedUserSchemaDocument reads the user schema the release pins for the
+// objectType of schemaURL, parsed the way the sign-in flow reads it. It is nil
+// when the release pins no revision of that objectType.
+//
+// @param ctx the request context.
+// @param stmts reads the schema revisions.
+// @param projectID the project the user lives in.
+// @param schemaURL the schema the user record names.
+// @param pins the schema pins of the release that serves the request.
+// @returns the pinned schema document, or nil when the release pins none.
+// @throws domain.ErrJSONSchemaNotFound when the schema or its objectType is unknown, or an internal error when a pinned revision cannot be read.
+func pinnedUserSchemaDocument(ctx context.Context, stmts userSchemaReader, projectID, schemaURL string, pins domain.ReleasePins) (*jsonschema.Schema, error) {
+	objectType, err := userSchemaObjectType(ctx, stmts, projectID, schemaURL)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to get the user schema")
+	}
+	pin, ok := pins[objectType]
+	if !ok {
+		return nil, nil
+	}
+	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+	}
+	document, err := schema.Document()
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
+	}
+	return document, nil
 }
 
 // userSchemaObjectType returns the objectType the schema id (`$id` URL or

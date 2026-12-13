@@ -44,7 +44,7 @@ export function myWidgetTemplate(
     (zitadel-signout)="forwardSignout($event)"
     (zitadel-session-error)="forwardSessionError($event)"
     (zitadel-profile-update)="forwardProfileUpdate($event)"
-  ></${tag}>`;
+  ><ng-content></ng-content></${tag}>`;
 }
 
 /**

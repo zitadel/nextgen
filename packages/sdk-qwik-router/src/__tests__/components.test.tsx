@@ -34,13 +34,13 @@ describe("@zitadel/sdk-qwik-router/components", () => {
 
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
-      "ZitadelMyProfile",
-      "ZitadelMyPassword",
-      "ZitadelMyAccounts",
-      "ZitadelMyDetails",
-      "ZitadelMySessions",
       "ZitadelLogin",
       "ZitadelLogout",
+      "ZitadelMyAccounts",
+      "ZitadelMyDetails",
+      "ZitadelMyPassword",
+      "ZitadelMyProfile",
+      "ZitadelMySessions",
       "ZitadelSession",
       "businessLocales",
       "configureZitadel",

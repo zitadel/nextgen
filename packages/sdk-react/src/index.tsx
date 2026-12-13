@@ -627,7 +627,16 @@ interface MyWidgetEntry<Tag extends ZitadelWidgetTag> {
  * const props: MyWidgetProps = { variant: "page" };
  * ```
  */
-type MyWidgetProps = ZitadelMyProfileWidgetProps & ZitadelWidgetAttributes;
+type MyWidgetProps = ZitadelMyProfileWidgetProps &
+  ZitadelWidgetAttributes & {
+    /**
+     * The `<zitadel-my-*>` sections nested in the page, each one a tab of it, in written order.
+     * Other children are not shown.
+     *
+     * @defaultValue Unset: the page shows its registry tabs.
+     */
+    children?: React.ReactNode;
+  };
 
 /**
  * Builds the `createComponent` binding of one `<zitadel-my-*>` element.
@@ -695,7 +704,9 @@ function renderMyWidget<Tag extends ZitadelWidgetTag>(
       suppress-header={flag(props.suppressHeader)}
       {...projectAttributes(props)}
       {...Object.fromEntries(listeners)}
-    />
+    >
+      {props.children}
+    </Element>
   );
 }
 

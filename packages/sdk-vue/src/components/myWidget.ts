@@ -199,7 +199,7 @@ export function defineMyWidget(entry: MyWidgetEntry) {
         default: undefined,
       },
     },
-    setup(props, { attrs, expose }) {
+    setup(props, { attrs, expose, slots }) {
       const element = ref<HTMLElement | null>(null);
       expose({ element });
       // Resolves the callback, so a `.once` template listener still reaches its handler.
@@ -209,39 +209,43 @@ export function defineMyWidget(entry: MyWidgetEntry) {
         // The standard HTML attributes are the only extra props the element takes.
         const attributes = standardAttributes(attrs);
         const attr = forceAttr();
-        return h(entry.tag, {
-          ...attributes,
-          ref: element,
-          // Hand the Lit element the raw SDK handle, not Vue's reactive proxy.
-          project: toRaw(props.project),
-          locales: props.locales === undefined ? undefined : toRaw(props.locales),
-          // Kebab-case attributes are what the element reads at upgrade, and the only form a
-          // server-rendered page carries. The handle's fields win over the discrete props, as they
-          // do in the widget itself.
-          "project-id": props.project?.projectId ?? props.projectId,
-          "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
-          url: props.project?.url,
-          "publishable-key": props.project?.publishableKey,
-          projectId: props.project?.projectId ?? props.projectId,
-          proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
-          // A string prop with a default is bound as an attribute (see `forceAttr`), so an unset
-          // prop removes the attribute instead of assigning an empty string.
-          ...Object.fromEntries(entry.attributes.map((name) => [`${attr}${name}`, props[name]])),
-          "suppress-header": props.suppressHeader ? "" : undefined,
-          // The callbacks are props, not an `emits` list: `withDetail` registers what a callback
-          // returns on the detail's `waitUntil`, which an `emit` cannot do.
-          ...Object.fromEntries(
-            entry.events.map((name) => {
-              const key = ZITADEL_MY_EVENT_HANDLERS[name];
-              return [
-                listenerName(name),
-                (event: Event) => {
-                  withDetail<never>(event, handlerFor<never>(key, props[key]));
-                },
-              ];
-            }),
-          ),
-        });
+        return h(
+          entry.tag,
+          {
+            ...attributes,
+            ref: element,
+            // Hand the Lit element the raw SDK handle, not Vue's reactive proxy.
+            project: toRaw(props.project),
+            locales: props.locales === undefined ? undefined : toRaw(props.locales),
+            // Kebab-case attributes are what the element reads at upgrade, and the only form a
+            // server-rendered page carries. The handle's fields win over the discrete props, as they
+            // do in the widget itself.
+            "project-id": props.project?.projectId ?? props.projectId,
+            "proxy-path": proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
+            url: props.project?.url,
+            "publishable-key": props.project?.publishableKey,
+            projectId: props.project?.projectId ?? props.projectId,
+            proxyPath: proxyPathAttr(props.project?.proxyPath ?? props.proxyPath),
+            // A string prop with a default is bound as an attribute (see `forceAttr`), so an unset
+            // prop removes the attribute instead of assigning an empty string.
+            ...Object.fromEntries(entry.attributes.map((name) => [`${attr}${name}`, props[name]])),
+            "suppress-header": props.suppressHeader ? "" : undefined,
+            // The callbacks are props, not an `emits` list: `withDetail` registers what a callback
+            // returns on the detail's `waitUntil`, which an `emit` cannot do.
+            ...Object.fromEntries(
+              entry.events.map((name) => {
+                const key = ZITADEL_MY_EVENT_HANDLERS[name];
+                return [
+                  listenerName(name),
+                  (event: Event) => {
+                    withDetail<never>(event, handlerFor<never>(key, props[key]));
+                  },
+                ];
+              }),
+            ),
+          },
+          slots.default?.(),
+        );
       };
     },
   });

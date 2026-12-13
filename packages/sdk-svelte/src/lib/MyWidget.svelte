@@ -2,6 +2,7 @@
   import '@zitadel/components';
   import { standardAttributes, withDetail, ZITADEL_MY_EVENT_HANDLERS } from '@zitadel/sdk-core/types';
   import type { ZitadelMyHandlers } from '@zitadel/sdk-core/types';
+  import type { Snippet } from 'svelte';
 
   import type { MyWidgetEntry } from './my-widgets';
   import type { ZitadelMyProfileProps } from './types';
@@ -10,6 +11,7 @@
 
   let {
     entry,
+    children,
     project,
     projectId,
     proxyPath,
@@ -22,7 +24,7 @@
     onSessionError,
     onProfileUpdate,
     ...rest
-  }: ZitadelMyProfileProps & { entry: MyWidgetEntry } = $props();
+  }: ZitadelMyProfileProps & { entry: MyWidgetEntry; children?: Snippet } = $props();
 
   // The standard HTML attributes are the only extra props the element takes.
   const attributes = $derived(standardAttributes(rest));
@@ -93,4 +95,4 @@
     ...serverAttributes(),
     'suppress-header': flag(suppressHeader)
   })}
-></svelte:element>
+>{@render children?.()}</svelte:element>
