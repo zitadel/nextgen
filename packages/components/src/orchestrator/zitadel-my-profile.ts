@@ -106,7 +106,8 @@ export class ZitadelMyProfile extends ZitadelMyBase {
       /* The foreground colour, not the ring role: the ring is too faint on the light card to read. */
       .nav-item:focus-visible {
         outline: ${t.focus.width} solid ${t.theme.foreground};
-        outline-offset: calc(-1 * ${t.focus.width});
+        --focus-inset: ${t.focus.width};
+        outline-offset: calc(-1 * var(--focus-inset));
       }
       .panel {
         display: flex;
