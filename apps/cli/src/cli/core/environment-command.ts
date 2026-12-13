@@ -11,7 +11,6 @@ import {
   CREDENTIALS,
   type CredentialKind,
   givenPersonToken,
-  projectOfSecret,
   refuseGivenTokenTo,
 } from "./credentials";
 import { EFFECT } from "./effect";
@@ -36,29 +35,6 @@ const NOT_SIGNED_IN_FOR_PROJECT_REFUSAL = {
   message: "You are not signed in to {server}, so {project} cannot be acted on as you",
   hint: "Sign in at {server} in a terminal first, or set ZITADEL_TOKEN to a personal access token. A project secret in this folder is sent only to the project the folder names.",
   next: [{ id: "login" }],
-} as const satisfies Refusal;
-
-/**
- * How a project command is refused when the folder's secret is for another
- * project than the one it would act on, and nobody signed in to act as.
- */
-const SECRET_FOR_ANOTHER_PROJECT_REFUSAL = {
-  code: "E_CREDENTIAL_MISSING",
-  message:
-    "The project secret here is for {secretProject}, not {project}, and you are not signed in to {server}",
-  hint: "Run `zitadel login` in a terminal to act on {project} as yourself, or set ZITADEL_TOKEN to a personal access token. The secret here acts on {secretProject} alone.",
-  next: [{ id: "login" }],
-} as const satisfies Refusal;
-
-/**
- * How a run is refused when the secret it would send is for another project
- * than the one it acts on: a `zsk_<project>.…` secret goes to its own project
- * alone, whatever names the project and whoever is signed in.
- */
-const SECRET_NOT_FOR_THIS_PROJECT_REFUSAL = {
-  code: "E_CREDENTIAL_MISSING",
-  message: "The project secret here is for {secretProject}, not {project}",
-  hint: "Use the secret of {project}, or pass --project {project} to act on it as yourself. The secret here acts on {secretProject} alone.",
 } as const satisfies Refusal;
 
 /**
@@ -338,15 +314,6 @@ export abstract class EnvironmentCommand extends BaseCommand {
     const server = await LocalRuntime.addressFor(this.cwd, named);
     const projectId = await environment.requireInteractive("ZITADEL_PROJECT_ID", ask);
     const token = await environment.requireInteractive(CREDENTIALS[credential], ask);
-    // Every path that sends a project secret passes here, so a secret that
-    // names another project never leaves, whatever named this one.
-    const secretProject = projectOfSecret(token);
-    if (secretProject !== undefined && secretProject !== projectId) {
-      throw refusalError(SECRET_NOT_FOR_THIS_PROJECT_REFUSAL, {
-        secretProject,
-        project: projectId,
-      });
-    }
     this.ui.ranAgainst(projectId, server);
 
     return {
@@ -401,28 +368,16 @@ export abstract class EnvironmentCommand extends BaseCommand {
     const folderProject = chosen ? undefined : project?.value;
     const target = projectFlag ?? project?.value;
     const secret = environment.values[CREDENTIALS[credential]]?.value;
-    const secretProject = secret === undefined ? undefined : projectOfSecret(secret);
-    // The folder's secret goes only to its own project: the one it names, and
-    // where it names none, the one the folder names.
+    // The folder's secret goes only to the project the folder names; the
+    // server refuses it on any other project's path as well.
     const namedElsewhere = chosen || (projectFlag !== undefined && projectFlag !== folderProject);
-    if (
-      secret !== undefined &&
-      !namedElsewhere &&
-      (secretProject === undefined || secretProject === target)
-    ) {
+    if (secret !== undefined && !namedElsewhere) {
       return undefined;
     }
     const serverSource = environment.values.ZITADEL_URL?.source ?? this.defaultServerSource;
     const named = environment.values.ZITADEL_URL?.value ?? this.defaultServer;
     const token = await this.personToken(named, serverSource);
     if (token === undefined) {
-      if (secretProject !== undefined && target !== undefined && secretProject !== target) {
-        throw refusalError(SECRET_FOR_ANOTHER_PROJECT_REFUSAL, {
-          secretProject,
-          project: target,
-          server: named,
-        });
-      }
       if (projectFlag === undefined && !chosen) {
         return undefined;
       }

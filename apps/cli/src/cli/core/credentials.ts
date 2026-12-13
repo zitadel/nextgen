@@ -26,18 +26,6 @@ export type CredentialKind = keyof typeof CREDENTIALS;
 const PERSON_TOKEN_VARIABLE = "ZITADEL_TOKEN";
 
 /**
- * The project a project secret is for, as its prefix names it:
- * `zsk_<project>.<jwe>`.
- *
- * @param secret - The secret.
- * @returns The project's id, or undefined when the secret names none.
- */
-export function projectOfSecret(secret: string): string | undefined {
-  const named = /^zsk_(proj_[A-Za-z0-9_-]{1,64})\.[^.]/.exec(secret);
-  return named?.[1];
-}
-
-/**
  * Where a server may come from for `ZITADEL_TOKEN` to be sent to it: named on
  * the command line, in the process environment, or with
  * `zitadel project use`. A file in the folder is not one of them, because

@@ -1,25 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { givenPersonToken, projectOfSecret } from "@/cli/core/credentials";
+import { givenPersonToken } from "@/cli/core/credentials";
 import { Environment } from "@/lib/environment";
-
-describe("projectOfSecret", () => {
-  it.each([
-    ["zsk_proj_01M97AR369CZ7DE2926434HH4H.eyJhbGc.a_b.c.d.e", "proj_01M97AR369CZ7DE2926434HH4H"],
-  ])("reads the project %s names", (secret, project) => {
-    expect(projectOfSecret(secret)).toBe(project);
-  });
-
-  it.each([
-    ["a secret that names no project", "zsk_eu1_eyJhbGc.a_b.c.d.e"],
-    ["a secret that names a cell", "zsk_eu1_proj_01M97AR369CZ7DE2926434HH4H.eyJhbGc.a_b.c.d.e"],
-    ["a secret with nothing after its project", "zsk_proj_1."],
-    ["a secret of no known shape", "sk_proj_test_full"],
-    ["a project id with a character no id has", "zsk_proj_a/b.x"],
-  ])("reads none from %s", (_case, secret) => {
-    expect(projectOfSecret(secret)).toBeUndefined();
-  });
-});
 
 describe("givenPersonToken", () => {
   const env = { ZITADEL_TOKEN: " zpat_given " };
