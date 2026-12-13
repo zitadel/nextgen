@@ -4,6 +4,7 @@ package integration_test
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	internalapi "github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	api "go.zitadel.com/zitadel/v5/api"
@@ -22,10 +24,11 @@ import (
 func TestMyPasskeys(t *testing.T) {
 	t.Parallel()
 
-	// A loopback origin, which every project admits.
-	rp := virtualwebauthn.RelyingParty{ID: "localhost", Name: "localhost", Origin: "http://localhost:3000"}
-	origin, err := url.Parse(rp.Origin)
-	require.NoError(t, err)
+	// The test server's own origin on localhost, a loopback origin that every
+	// project admits and WebAuthn takes as a domain. A browser on that origin
+	// calls the server on the same host, so the request is same-origin.
+	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
+	rp := virtualwebauthn.RelyingParty{ID: "localhost", Name: "localhost", Origin: origin.String()}
 
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
@@ -47,7 +50,7 @@ func TestMyPasskeys(t *testing.T) {
 	}
 	clientOf := func(t *testing.T, session *domain.Session) *helpers.ApiClient {
 		t.Helper()
-		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		client, err := helpers.NewApiClient(origin.String())
 		require.NoError(t, err)
 		client.SetSessionToken(harness.SessionToken(t, session))
 		return client
@@ -242,13 +245,17 @@ func TestMyPasskeys(t *testing.T) {
 
 	t.Run("an empty name is refused and nothing changes", func(t *testing.T) {
 		t.Parallel()
-		client := signedIn(t, newUser(t))
+		session := harness.CreateActiveSession(t, project.ID, newUser(t))
+		client := clientOf(t, session)
+		token := harness.SessionToken(t, session)
 		id := register(t, client)
 		before := listed(t, client)[id].Name
 
-		resp := rename(t, client, id, "")
+		status, body := cookieRequest(t, &http.Cookie{Name: "__Host-zitadel_session", Value: token},
+			http.MethodPatch, "/users/me/passkeys/"+id, `{"name":""}`,
+			map[string]string{internalapi.CSRFHeader: internalapi.CSRFToken(token)})
 
-		require.IsType(t, &api.UpdateMyPasskeyBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, http.StatusBadRequest, status, body)
 		assert.Equal(t, before, listed(t, client)[id].Name)
 	})
 
