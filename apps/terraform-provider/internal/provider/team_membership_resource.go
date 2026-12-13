@@ -112,12 +112,12 @@ func (r *teamMembershipResource) Read(ctx context.Context, req resource.ReadRequ
 		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 		return
 	}
-	// The API also answers not found when the credential cannot see the
-	// team: only forget the membership when the team can still be read.
 	if legacy && isNotFound(err) {
 		resp.Diagnostics.AddError("Cannot read the team membership", notInAssumedProject(err, string(projectID)).Error())
 		return
 	}
+	// The API also answers not found when the credential cannot see the
+	// team: only forget the membership when the team can still be read.
 	if isNotFound(err) {
 		_, teamErr := successResponse[*api.TeamResponse](r.data.client.GetTeam(ctx, api.GetTeamParams{ProjectID: projectID, TeamID: api.TeamID(state.TeamID.ValueString())}))
 		if teamErr == nil {
@@ -130,8 +130,8 @@ func (r *teamMembershipResource) Read(ctx context.Context, req resource.ReadRequ
 	resp.Diagnostics.AddError("Cannot read the team membership", err.Error())
 }
 
-func (r *teamMembershipResource) Update(context.Context, resource.UpdateRequest, *resource.UpdateResponse) {
-	// Every attribute requires replacement.
+func (r *teamMembershipResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	recordPlannedProjectID(ctx, req, resp)
 }
 
 func (r *teamMembershipResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -141,9 +141,27 @@ func (r *teamMembershipResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 
+	legacy := legacyProjectID(state.ProjectID)
 	projectID := r.data.stateProjectID(&state.ProjectID, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if legacy {
+		// Removing a user who is no member answers 204, so a state with no
+		// project would forget a membership of another project: check that
+		// the provider's project holds it first.
+		_, err := successResponse[*api.User](r.data.client.GetUser(ctx, api.GetUserParams{
+			ProjectID: api.ProjectID(projectID),
+			UserID:    api.UserID(state.UserID.ValueString()),
+			TeamID:    api.NewOptTeamID(api.TeamID(state.TeamID.ValueString())),
+		}))
+		if isNotFound(err) {
+			err = notInAssumedProject(err, projectID)
+		}
+		if err != nil {
+			resp.Diagnostics.AddError("Cannot remove the user from the team", err.Error())
+			return
+		}
 	}
 	_, err := successResponse[*api.DeleteTeamMembershipNoContent](r.data.client.DeleteTeamMembership(ctx,
 		api.DeleteTeamMembershipParams{
