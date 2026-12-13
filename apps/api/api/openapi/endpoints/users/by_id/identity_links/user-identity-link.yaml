@@ -4,6 +4,7 @@ description: One provider account linked to the user.
 required:
   - id
   - connection_id
+  - connection_name
   - created_at
 properties:
   id:
@@ -16,6 +17,20 @@ properties:
       The ID of the identity provider connection the account signs in through,
       not a revision ID. `getIdp` (`GET /idps/{idp_id}`) resolves it.
     example: idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB
+  connection_name:
+    type: string
+    description: |
+      The display name of the identity provider connection, such as `Google`,
+      from its current configuration. Use it instead of `connection_id` to tell
+      the link apart.
+    example: Google
+  email:
+    type: string
+    format: email
+    description: |
+      The email the provider reported for the account when the link was created.
+      Absent when the provider sent none, and for links created before it was recorded.
+    example: jane@example.com
   created_at:
     type: string
     format: date-time

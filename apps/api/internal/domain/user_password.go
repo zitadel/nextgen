@@ -77,6 +77,13 @@ func ErrUserPasswordEmpty() Error {
 	return newError("user.password_empty", "The password must not be empty.", nil, nil)
 }
 
+// ErrUserPasswordDisabled refuses a password change for a user whose schema,
+// in the release that serves the request, turns password sign-in off with
+// x-auth-methods.password.enabled.
+func ErrUserPasswordDisabled() Error {
+	return newError("user.password_disabled", "Password sign-in is turned off for this user.", nil, nil)
+}
+
 func ErrUserPasswordTooLong() Error {
 	return newError("user.password_too_long", "The password is too long for the project's password hashing method.", nil, nil)
 }
