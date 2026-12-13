@@ -1202,6 +1202,7 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // user has no password yet.
 // @returns domain.ErrUserPasswordDisabled when the user's schema turns password
 // sign-in off, domain.ErrUserPasswordInvalid when the current password is wrong,
+// domain.ErrUserConflict when the password changed after it was verified,
 // a policy error when the new one is refused, or an internal error.
 func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.ChangeMyPassword")
@@ -1219,21 +1220,25 @@ func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswo
 		database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
 		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
 	))
+	var verifiedPasswordID string
 	if err == nil {
 		if err := s.verifyCurrentPassword(ctx, projectID, current, input.CurrentPassword); err != nil {
 			return err
 		}
+		verifiedPasswordID = current.ID
 	} else if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
 		return domain.ErrInternal(err).WithMessage("failed to get user password from database")
 	}
 
+	set := NewSetUserPasswordAction(SetPasswordInput{
+		ProjectID:   projectID,
+		UserID:      userID,
+		Password:    input.NewPassword,
+		SelfService: true,
+	}, s.hashers, s.passwords)
+	set.replaces = &verifiedPasswordID
 	return s.ApplyActions(ctx,
-		NewSetUserPasswordAction(SetPasswordInput{
-			ProjectID:   projectID,
-			UserID:      userID,
-			Password:    input.NewPassword,
-			SelfService: true,
-		}, s.hashers, s.passwords),
+		set,
 		&endUserGrantsAction{ProjectID: projectID, UserID: userID},
 		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID()},
 	)
@@ -1691,6 +1696,9 @@ type SetPasswordUserAction struct {
 
 	hash  string
 	check PasswordCheck
+	// replaces is the ID of the password this write must replace, empty when
+	// the user must still have none; nil replaces whatever there is.
+	replaces *string
 	// tokenProjectID is the project whose people hold personal access
 	// tokens; [userService.ApplyActions] sets it.
 	tokenProjectID string
@@ -1776,17 +1784,17 @@ func (o *SetPasswordUserAction) Apply(ctx context.Context, stmts AllStatements) 
 	})
 }
 
-// checkReplacedPassword rejects the write when the history check ran against
-// a password that is no longer the one this write replaces. Prepare compared
-// the candidate outside this transaction, so a change that committed in
-// between could have set the candidate itself, and the comparison would have
-// missed it. Read after the write, the newest kept password is the one it
+// checkReplacedPassword rejects the write when the history check or the
+// verification of the current password ran against a password that is no
+// longer the one this write replaces. Both ran outside this transaction, so a
+// change that committed in between could have set the candidate itself, or an
+// administrator's reset would be overwritten. Read after the write, the newest kept password is the one it
 // replaced, and no other change can slip in before the commit: Postgres holds
 // the user's lock SetUserPassword took, SQLite the write lock BEGIN IMMEDIATE
 // took, and Spanner aborts and replays the transaction when a change commits
 // against what it read.
 func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts AllStatements) error {
-	if !o.check.HistoryChecked {
+	if !o.check.HistoryChecked && o.replaces == nil {
 		return nil
 	}
 	kept, err := stmts.GetUserPasswordHistory(ctx, o.ProjectID, o.UserID)
@@ -1797,7 +1805,10 @@ func (o *SetPasswordUserAction) checkReplacedPassword(ctx context.Context, stmts
 	if len(kept) > 0 {
 		replaced = kept[0].ID
 	}
-	if replaced != o.check.CurrentPasswordID {
+	if o.check.HistoryChecked && replaced != o.check.CurrentPasswordID {
+		return domain.ErrUserConflict()
+	}
+	if o.replaces != nil && replaced != *o.replaces {
 		return domain.ErrUserConflict()
 	}
 	return nil
