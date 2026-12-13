@@ -564,7 +564,7 @@ describe("a command that takes --project", () => {
       code: "E_VALIDATION",
       message:
         "Nothing names the project on https://staging.example, and acting as you needs a project you name",
-      hint: expect.stringContaining("`zitadel platform …`"),
+      hint: expect.stringContaining("`zitadel platform user list`"),
     });
   });
 

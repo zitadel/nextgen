@@ -491,7 +491,7 @@ describe("api", () => {
       it("refuses an operation that reads the person who calls it when nobody signed in", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.api("getMyUser");
+        const result = await app.api("getMyPlatformUser");
 
         expect(result).toFailWith("E_CREDENTIAL_MISSING");
       });
